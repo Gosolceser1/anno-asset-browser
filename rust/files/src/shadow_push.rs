@@ -22,7 +22,9 @@ pub(crate) fn of_all(codes: &HashMap<String, String>) -> HashMap<String, f64> {
     let short = |path: &str| path.rsplit('/').next().unwrap_or(path).to_owned();
     let said: HashMap<String, (Option<f64>, Vec<String>)> = codes
         .iter()
-        .map(|(path, code)| (short(path), (push(code), included(code).map(str::to_owned).collect())))
+        .map(|(path, code)| {
+            (short(path), (push(code), included(code).map(str::to_owned).collect()))
+        })
         .collect();
     let effects = codes.keys().filter(|path| path.ends_with(".fx"));
     effects.filter_map(|path| Some((path.clone(), nearest(&short(path), &said)?))).collect()
@@ -47,7 +49,9 @@ fn push(code: &str) -> Option<f64> {
     let words = words(code);
     let calls = |name: &str| {
         let own = words.windows(2).enumerate();
-        own.filter(|(_, own)| own[0] == name && own[1] == "(").map(|own| own.0 + 2).collect::<Vec<_>>()
+        own.filter(|(_, own)| own[0] == name && own[1] == "(")
+            .map(|own| own.0 + 2)
+            .collect::<Vec<_>>()
     };
     let far = PUSHES.iter().flat_map(|name| calls(name)).find_map(|at| {
         let given = given(&words[at..]);
@@ -89,10 +93,22 @@ mod tests {
 
     #[test]
     fn a_call_says_how_far_and_the_function_itself_does_not() {
-        assert_eq!(push("vsObj2ShadowNormalOffsetBias(float4(p, 1), a, b, 0.0, n, 0.10);"), Some(0.1));
-        assert_eq!(push("CalculatePropShadowCullClipDistances(a, b, c, d, float3(0, 0, 0), 0.0f);"), Some(0.0));
-        assert_eq!(push("void vsObj2ShadowNormalOffsetBias(in float4 a, b, c, d, e, in float s) {}"), None);
-        assert_eq!(push("vsObj2ShadowNormalOffsetBiasEx(a, b, c, d, n, normalOffsetScale, e);"), None);
+        assert_eq!(
+            push("vsObj2ShadowNormalOffsetBias(float4(p, 1), a, b, 0.0, n, 0.10);"),
+            Some(0.1)
+        );
+        assert_eq!(
+            push("CalculatePropShadowCullClipDistances(a, b, c, d, float3(0, 0, 0), 0.0f);"),
+            Some(0.0)
+        );
+        assert_eq!(
+            push("void vsObj2ShadowNormalOffsetBias(in float4 a, b, c, d, e, in float s) {}"),
+            None
+        );
+        assert_eq!(
+            push("vsObj2ShadowNormalOffsetBiasEx(a, b, c, d, n, normalOffsetScale, e);"),
+            None
+        );
         assert_eq!(push("vsObj2Shadow(positionWS, a, b);"), Some(0.0));
         assert_eq!(push("void vsObj2Shadow(in float4 a) {}"), None);
     }
@@ -100,7 +116,10 @@ mod tests {
     #[test]
     fn the_nearest_source_counts() {
         let codes = [
-            ("fx/own.fx", "#include \"../include/far.fxh\"\nvsObj2ShadowNormalOffsetBias(a, b, c, d, e, 0.2);"),
+            (
+                "fx/own.fx",
+                "#include \"../include/far.fxh\"\nvsObj2ShadowNormalOffsetBias(a, b, c, d, e, 0.2);",
+            ),
             ("fx/asks.fx", "#include \"../include/between.fxh\""),
             ("fx/none.fx", ""),
             // As model_cutout.fx of Anno 117: it takes in a file that pushes and calls the plain function itself.
@@ -109,7 +128,14 @@ mod tests {
             ("include/far.fxh", "vsObj2ShadowNormalOffsetBias(a, b, c, d, e, 0.3);"),
         ];
         let found = of_all(&codes.map(|(path, code)| (path.to_owned(), code.to_owned())).into());
-        assert_eq!(found, HashMap::from([("fx/own.fx".to_owned(), 0.2), ("fx/asks.fx".to_owned(), 0.3), ("fx/plain.fx".to_owned(), 0.0)]));
+        assert_eq!(
+            found,
+            HashMap::from([
+                ("fx/own.fx".to_owned(), 0.2),
+                ("fx/asks.fx".to_owned(), 0.3),
+                ("fx/plain.fx".to_owned(), 0.0)
+            ])
+        );
     }
 
     #[test]

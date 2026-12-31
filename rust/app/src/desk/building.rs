@@ -583,6 +583,7 @@ mod tests {
         assert!(said.held.is_some_and(|own| !own.is_moved), "it goes on");
         let is_like = |own: &Stand| (own.cfg.clone(), own.turn);
         assert_eq!(is_like(&said.stands[1]), is_like(&first));
+        assert_eq!([first.farm, said.stands[1].farm], [7, 0], "a copy belongs to no farm");
         // The first one goes, and keeps its place in the list.
         assert_eq!(picks(town, [0.1, 0.1], true), first);
         town.goes(Some([0.1, 0.1]));
@@ -599,6 +600,7 @@ mod tests {
         assert!(own.is_dropped && own.held.is_none() && own.stands[1] == said.stands[1]);
         assert_eq!(is_like(&own.stands[0]), is_like(&first));
         assert_ne!(own.stands[0], first);
+        assert_eq!(own.stands[0].farm, first.farm);
         town.goes(Some([-60.1, -60.1]));
         town.does(Order::Picks { moves: true });
         let own = town.news().unwrap();
@@ -637,7 +639,7 @@ mod tests {
                 };
                 slowest = slowest.max(clock.elapsed().as_secs_f64());
                 looks += own[0].looks.len();
-                let first = Stand { cfg: file, ..Stand::default() };
+                let first = Stand { cfg: file, farm: 7, ..Stand::default() };
                 let mut town = book.town(&shelf, vec![first]);
                 town.does(Order::Holds(own));
                 town.goes(Some([0.1, 0.1]));

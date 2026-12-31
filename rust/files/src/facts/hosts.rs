@@ -17,7 +17,9 @@ fn placed(text: &str, which: Which) -> Vec<String> {
     let mut found = Vec::new();
     let mut rest = text;
     // The files do not all write FileName the same way.
-    while let Some(at) = rest.as_bytes().windows(10).position(|part| part.eq_ignore_ascii_case(b"<filename>")) {
+    while let Some(at) =
+        rest.as_bytes().windows(10).position(|part| part.eq_ignore_ascii_case(b"<filename>"))
+    {
         rest = rest.get(at + 10..).unwrap_or("");
         let Some((name, behind)) = rest.split_once('<') else { break };
         let is_closed = behind.get(..10).is_some_and(|end| end.eq_ignore_ascii_case("/filename>"));
@@ -31,7 +33,11 @@ fn placed(text: &str, which: Which) -> Vec<String> {
     found
 }
 
-fn index(named: &[&str], places: &HashMap<String, Vec<String>>, which: Which) -> HashMap<String, Vec<String>> {
+fn index(
+    named: &[&str],
+    places: &HashMap<String, Vec<String>>,
+    which: Which,
+) -> HashMap<String, Vec<String>> {
     let mut away: HashMap<String, (usize, Vec<String>)> = HashMap::new();
     for host in named {
         let first = source(host, which);
@@ -94,9 +100,13 @@ mod tests {
 
     #[test]
     fn the_nearest_hosts_count() {
-        assert_eq!(placed("<FileName> data\\A.cfg </Filename><FILENAME>b.prp</FILENAME>", Which::Anno1800), ["data/a.cfg"]);
+        assert_eq!(
+            placed("<FileName> data\\A.cfg </Filename><FILENAME>b.prp</FILENAME>", Which::Anno1800),
+            ["data/a.cfg"]
+        );
         let places = [("a", vec!["b"]), ("b", vec!["c", "a"]), ("d", vec!["c"])];
-        let places = places.map(|(own, all)| (own.to_string(), all.into_iter().map(str::to_string).collect()));
+        let places = places
+            .map(|(own, all)| (own.to_string(), all.into_iter().map(str::to_string).collect()));
         let found = index(&["a", "d"], &HashMap::from(places), Which::Anno1800);
         assert_eq!((&found["b"], &found["c"]), (&vec!["a".to_string()], &vec!["d".to_string()]));
         assert_eq!(found.get("a"), None);

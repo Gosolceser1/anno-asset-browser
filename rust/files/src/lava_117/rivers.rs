@@ -42,7 +42,8 @@ impl Flags {
         let (rivers, corners) = (ShaderText::read(game, FLAGS)?, ShaderText::read(game, CORNERS)?);
         let number = |text: &str, name: &str| {
             let own = text.trim();
-            let own = own.strip_prefix("0x").map_or(own.parse(), |own| u32::from_str_radix(own, 16));
+            let own =
+                own.strip_prefix("0x").map_or(own.parse(), |own| u32::from_str_radix(own, 16));
             own.map_err(|_| format!("{name} in the shaders of water"))
         };
         let bit = |name: &str| {
@@ -106,7 +107,8 @@ pub(super) fn islands(game: &Game, phases: &Phases, flags: Flags) -> Result<Vec<
     let mut found = Vec::new();
     for path in paths {
         let map = game.bytes(path)?;
-        let file = |name: &str| inside(&map, |own| own.to_lowercase().rsplit('/').next() == Some(name));
+        let file =
+            |name: &str| inside(&map, |own| own.to_lowercase().rsplit('/').next() == Some(name));
         let Some(data) = file("gamedata.data")? else { continue };
         if !data.windows(MARK.len()).any(|own| own == MARK) {
             continue;
@@ -116,7 +118,10 @@ pub(super) fn islands(game: &Game, phases: &Phases, flags: Flags) -> Result<Vec<
         visit(&tree, &mut |node| {
             let Some(guid) = bytes(node, "guid").and_then(whole) else { return };
             let guid = i64::from(guid);
-            if let Some(place) = bytes(node, "Position").and_then(floats).filter(|_| phases.volcanoes.contains(&guid)) {
+            if let Some(place) = bytes(node, "Position")
+                .and_then(floats)
+                .filter(|_| phases.volcanoes.contains(&guid))
+            {
                 let turned = child(node, "Mesh").and_then(|own| floats(bytes(own, "Orientation")?));
                 places.insert(guid, (place, turned.unwrap_or([0.0, 0.0, 0.0, 1.0])));
             }
@@ -156,7 +161,11 @@ fn whole(raw: &[u8]) -> Option<u32> {
 }
 
 fn floats<const N: usize>(raw: &[u8]) -> Option<[f64; N]> {
-    let own = raw.chunks_exact(4).map(|own| f64::from(f32::from_le_bytes([own[0], own[1], own[2], own[3]])));
+    let own = raw
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|own| f64::from(f32::from_le_bytes([own[0], own[1], own[2], own[3]])));
     own.collect::<Vec<_>>().try_into().ok()
 }
 
@@ -199,18 +208,22 @@ impl River {
         }
         let (mut corners, mut along, last) = (Vec::new(), 0.0, knots.len() - 1);
         for (number, own) in knots.iter().enumerate() {
-            let (before, after) = (knots[number.saturating_sub(1)].place, knots[last.min(number + 1)].place);
+            let (before, after) =
+                (knots[number.saturating_sub(1)].place, knots[last.min(number + 1)].place);
             along += size(minus(own.place, before));
             let tangent = unit(minus(after, before));
             let (ahead, behind) = (level(own.place, after), level(before, own.place));
             let course = unit(std::array::from_fn(|axis| ahead[axis] + behind[axis]));
             let side = [course[2], 0.0, -course[0]];
             let normal = unit(cross(tangent, side));
-            let end = if number == 0 { flags.start } else { 0 } | if number == last { flags.end } else { 0 };
+            let end = if number == 0 { flags.start } else { 0 }
+                | if number == last { flags.end } else { 0 };
             for (sign, across) in [(0.5, 0.0), (-0.5, own.width)] {
                 let is_right = (sign < 0.0) != is_reverse;
                 let mut put = |own: &[f64]| corners.extend(own.iter().map(|&own| own as f32));
-                put(&std::array::from_fn::<_, 3, _>(|axis| own.place[axis] + sign * own.width * side[axis]));
+                put(&std::array::from_fn::<_, 3, _>(|axis| {
+                    own.place[axis] + sign * own.width * side[axis]
+                }));
                 [normal, tangent, side].into_iter().for_each(|axis| put(&packed(axis)));
                 put(&[along, across]);
                 put(&own.speeds);
@@ -227,7 +240,9 @@ impl River {
             let (a, b) = (own[0], own[1]);
             for piece in 0..pieces {
                 let far = piece as f64 / pieces as f64;
-                let mixed = |a: Place, b: Place| std::array::from_fn(|axis| a[axis] + (b[axis] - a[axis]) * far);
+                let mixed = |a: Place, b: Place| {
+                    std::array::from_fn(|axis| a[axis] + (b[axis] - a[axis]) * far)
+                };
                 found.push(Point {
                     place: mixed(a.place, b.place),
                     width: a.width + (b.width - a.width) * far,
@@ -291,10 +306,15 @@ mod tests {
     fn a_straight_river_has_its_shores_half_a_width_away() {
         let flags = Flags { lava: 4, reverse: 8, right_shore: 1, start: 2, end: 4 };
         let point = |z| Point { place: [0.0, 1.0, z], width: 4.0, speeds: [1.0; 3] };
-        let mut river = River { flags: 4, offset: 0.0, order: 0, points: vec![point(0.0), point(10.0)] };
+        let mut river =
+            River { flags: 4, offset: 0.0, order: 0, points: vec![point(0.0), point(10.0)] };
         let (corners, patches) = river.mesh(2, flags);
-        assert_eq!((corners.len(), &patches[..]), (6 * CORNER_FLOATS, &[0, 1, 3, 2, 2, 3, 5, 4][..]));
-        let of = |own: usize| (&corners[own * CORNER_FLOATS..][..3], corners[own * CORNER_FLOATS + 20]);
+        assert_eq!(
+            (corners.len(), &patches[..]),
+            (6 * CORNER_FLOATS, &[0, 1, 3, 2, 2, 3, 5, 4][..])
+        );
+        let of =
+            |own: usize| (&corners[own * CORNER_FLOATS..][..3], corners[own * CORNER_FLOATS + 20]);
         assert_eq!((of(0), of(1)), ((&[2.0, 1.0, 0.0][..], 2.0), (&[-2.0, 1.0, 0.0][..], 3.0)));
         assert_eq!((river.length(), corners[5 * CORNER_FLOATS + 15]), (10.0, 10.0));
         river.flags |= 8;

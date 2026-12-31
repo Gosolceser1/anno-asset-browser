@@ -104,11 +104,14 @@ impl Unsaid {
                 Prop::Loop => loops = Some((raw as i32).into()),
                 Prop::Share => share = Some(f32::from_bits(raw).into()),
                 Prop::Stretch => stretch = Some(f32::from_bits(raw).into()),
-                _ if raw != 0 => return Err(format!("the property {:#x} begins at {raw:#x}", own.number)),
+                _ if raw != 0 => {
+                    return Err(format!("the property {:#x} begins at {raw:#x}", own.number));
+                }
                 _ => {}
             }
         }
-        let found = chance.zip(loops).map(|(chance, loops)| Self { chance, loops, silent, share, stretch });
+        let found =
+            chance.zip(loops).map(|(chance, loops)| Self { chance, loops, silent, share, stretch });
         found.ok_or_else(|| "not in the table".into())
     }
 }
@@ -189,7 +192,9 @@ impl Source {
     pub fn is_no_sound(&self) -> Option<&'static str> {
         match self.plugin {
             _ if self.is_motion => Some("only shakes the gamepad"),
-            SILENCE if self.silence.is_none() => Some("is a silence whose length its bank does not say"),
+            SILENCE if self.silence.is_none() => {
+                Some("is a silence whose length its bank does not say")
+            }
             _ => None,
         }
     }
@@ -218,14 +223,24 @@ pub struct Turns {
 #[derive(Clone, Debug, PartialEq)]
 pub enum What {
     Sound(Source),
-    Action { kind: u16, target: u32 },
+    Action {
+        kind: u16,
+        target: u32,
+    },
     Event(Vec<u32>),
     Random(Turns),
     /// Which nodes each switch plays, who turns it, and the one that is on where the game says nothing. None: not found.
-    Switch { by: Option<By>, usual: Option<u32>, switches: Vec<(u32, Vec<u32>)> },
+    Switch {
+        by: Option<By>,
+        usual: Option<u32>,
+        switches: Vec<(u32, Vec<u32>)>,
+    },
     Mixer,
     /// The curves of its layers act on the children that they name.
-    Blend { children: Vec<u32>, curves: Vec<(u32, Vec<Curve>)> },
+    Blend {
+        children: Vec<u32>,
+        curves: Vec<(u32, Vec<Curve>)>,
+    },
     Bus,
     /// What a distance does to a sound, by curves that name no parameter; none: everywhere the same. And its cone.
     Attenuation(Vec<Curve>, Option<Cone>),
@@ -621,7 +636,13 @@ pub(crate) fn blend(
             let points = from.list(point)?;
             let mut all = curves.clone();
             if !points.is_empty() {
-                all.push(Curve { parameter, drives: Drives::Fade, scaling: 0, points, silent: UNTOLD });
+                all.push(Curve {
+                    parameter,
+                    drives: Drives::Fade,
+                    scaling: 0,
+                    points,
+                    silent: UNTOLD,
+                });
             }
             match acting.iter_mut().find(|own| own.0 == child) {
                 Some(own) => own.1.extend(all),
@@ -661,12 +682,12 @@ pub(crate) fn place(from: &mut Reader) -> Result<Option<Placing>, String> {
 
 fn path(from: &mut Reader) -> Result<Path, String> {
     let (mode, change) = (from.u8()?, from.i32()?);
-    let point = |from: &mut Reader| {
-        Ok::<_, String>(([from.f32()?, from.f32()?, from.f32()?], from.i32()?))
-    };
+    let point =
+        |from: &mut Reader| Ok::<_, String>(([from.f32()?, from.f32()?, from.f32()?], from.i32()?));
     let points = (0..from.u32()?).map(|_| point(from)).collect::<Result<_, _>>()?;
     let count = from.u32()?;
-    let lists = (0..count).map(|_| Ok((from.u32()?, from.u32()?))).collect::<Result<_, String>>()?;
+    let lists =
+        (0..count).map(|_| Ok((from.u32()?, from.u32()?))).collect::<Result<_, String>>()?;
     let spread = |_| Ok([from.f32()?, from.f32()?, from.f32()?]);
     let spreads = (0..count).map(spread).collect::<Result<_, String>>()?;
     Ok(Path { mode, change, points, lists, spreads })
@@ -710,11 +731,18 @@ pub(crate) fn attenuation(from: &mut Reader, uses: &[Drives]) -> Result<What, St
     let one = |_| {
         let scaling = from.u8()?;
         let points = (0..from.u16()?).map(|_| point(from)).collect::<Result<_, _>>()?;
-        Ok::<_, String>(Curve { parameter: 0, drives: Drives::Other, scaling, points, silent: UNTOLD })
+        Ok::<_, String>(Curve {
+            parameter: 0,
+            drives: Drives::Other,
+            scaling,
+            points,
+            silent: UNTOLD,
+        })
     };
     let all = (0..count).map(one).collect::<Result<Vec<_>, _>>()?;
     let used = uses.iter().zip(numbers).filter(|own| *own.0 != Drives::Other);
-    let used = used.filter_map(|(&drives, at)| Some(Curve { drives, ..all.get(usize::from(at))?.clone() }));
+    let used = used
+        .filter_map(|(&drives, at)| Some(Curve { drives, ..all.get(usize::from(at))?.clone() }));
     Ok(What::Attenuation(used.collect(), cone))
 }
 
@@ -762,21 +790,31 @@ mod tests {
             })
         };
         let half = 50.0_f32.to_bits();
-        assert_eq!(read([0, half, 2]), Ok(Unsaid { chance: 50.0, loops: 2, silent: -99.0, share: None, stretch: None }));
+        assert_eq!(
+            read([0, half, 2]),
+            Ok(Unsaid { chance: 50.0, loops: 2, silent: -99.0, share: None, stretch: None })
+        );
         assert!(read([half, half, 2]).is_err());
     }
 
     #[test]
     fn what_a_distance_does_can_have_a_cone() {
-        let floats = |all: &[f32]| all.iter().flat_map(|own| own.to_le_bytes()).collect::<Vec<u8>>();
+        let floats =
+            |all: &[f32]| all.iter().flat_map(|own| own.to_le_bytes()).collect::<Vec<u8>>();
         // Two uses, of which the second has no curve; one curve with one point.
-        let curves = [&[0, 255, 1, 2, 1, 0][..], &floats(&[50.0, -9.0]), &4_u32.to_le_bytes()].concat();
+        let curves =
+            [&[0, 255, 1, 2, 1, 0][..], &floats(&[50.0, -9.0]), &4_u32.to_le_bytes()].concat();
         let read = |all: Vec<u8>| {
             let mut from = Reader::new(&all);
-            let Ok(What::Attenuation(own, cone)) = attenuation(&mut from, &[Drives::Volume, Drives::Width]) else {
+            let Ok(What::Attenuation(own, cone)) =
+                attenuation(&mut from, &[Drives::Volume, Drives::Width])
+            else {
                 panic!("not read")
             };
-            assert_eq!((own.len(), own[0].drives, &own[0].points[..]), (1, Drives::Volume, &[(50.0, -9.0, 4)][..]));
+            assert_eq!(
+                (own.len(), own[0].drives, &own[0].points[..]),
+                (1, Drives::Volume, &[(50.0, -9.0, 4)][..])
+            );
             assert!(from.u8().is_err(), "all of it is read");
             cone
         };

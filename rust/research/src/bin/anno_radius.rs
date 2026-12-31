@@ -111,6 +111,7 @@ struct Held(Handle);
 
 impl Drop for Held {
     fn drop(&mut self) {
+        // SAFETY: `Held` owns the handle, and this is its last use.
         unsafe { CloseHandle(self.0) };
     }
 }
@@ -122,15 +123,18 @@ fn is_game(name: &[u16]) -> bool {
 
 /// The number of the running game.
 fn running() -> Option<u32> {
-    // Plain numbers: all bytes 0 is a value of it.
+    // SAFETY: plain numbers and a pointer: all bytes 0 is a value of it.
     let mut own: ProcessEntry = unsafe { std::mem::zeroed() };
     own.size = size_of::<ProcessEntry>() as u32;
+    // SAFETY: it takes plain numbers only.
     let list = Held(unsafe { CreateToolhelp32Snapshot(LIST_PROCESSES, 0) });
+    // SAFETY: the list is open, and *own* says its own size.
     let mut is_there = list.0 != NO_HANDLE && unsafe { Process32FirstW(list.0, &mut own) } != 0;
     while is_there {
         if is_game(&own.name) {
             return Some(own.id);
         }
+        // SAFETY: as for the first one.
         is_there = unsafe { Process32NextW(list.0, &mut own) } != 0;
     }
     None
@@ -138,14 +142,18 @@ fn running() -> Option<u32> {
 
 /// Where the exe of the *process* lies in its memory.
 fn begins(process: u32) -> Option<u64> {
+    // SAFETY: plain numbers and a pointer: all bytes 0 is a value of it.
     let mut own: ModuleEntry = unsafe { std::mem::zeroed() };
     own.size = size_of::<ModuleEntry>() as u32;
+    // SAFETY: it takes plain numbers only.
     let list = Held(unsafe { CreateToolhelp32Snapshot(LIST_MODULES, process) });
+    // SAFETY: the list is open, and *own* says its own size.
     let mut is_there = list.0 != NO_HANDLE && unsafe { Module32FirstW(list.0, &mut own) } != 0;
     while is_there {
         if is_game(&own.name) {
             return Some(own.base as u64);
         }
+        // SAFETY: as for the first one.
         is_there = unsafe { Module32NextW(list.0, &mut own) } != 0;
     }
     None
@@ -157,6 +165,7 @@ fn failed(what: &str, at: u64) -> String {
 
 fn read(game: &Held, at: u64, size: usize) -> Result<Vec<u8>, String> {
     let (mut own, mut done) = (vec![0; size], 0);
+    // SAFETY: *own* has room for *size* bytes; an address that the process does not have is refused.
     let is_done = unsafe {
         ReadProcessMemory(game.0, at as *const c_void, own.as_mut_ptr().cast(), size, &mut done)
     };
@@ -165,13 +174,17 @@ fn read(game: &Held, at: u64, size: usize) -> Result<Vec<u8>, String> {
 
 fn write(game: &Held, at: u64, bytes: &[u8]) -> Result<(), String> {
     let (place, size, mut before) = (at as *mut c_void, bytes.len(), 0);
+    // SAFETY: the process is open; it is another one's memory, so nothing of ours is touched;
+    // *before* outlives the call.
     if unsafe { VirtualProtectEx(game.0, place, size, OPEN_PAGE, &mut before) } == 0 {
         return Err(failed("cannot open the page", at));
     }
     let mut done = 0;
+    // SAFETY: *bytes* has *size* bytes; an address that the process does not have is refused.
     let is_done =
         unsafe { WriteProcessMemory(game.0, place, bytes.as_ptr().cast(), size, &mut done) };
     let own = if is_done == 0 || done != size { Err(failed("cannot write", at)) } else { Ok(()) };
+    // SAFETY: as above.
     unsafe {
         VirtualProtectEx(game.0, place, size, before, &mut before);
         FlushInstructionCache(game.0, place, size);
@@ -267,6 +280,7 @@ fn run(asked: &Asked) -> Result<(), String> {
     }
     let id = running().ok_or("Anno 1800 is not running.")?;
     let rights = if asked.checks { READS } else { READS | WRITES };
+    // SAFETY: it takes plain numbers only.
     let game = unsafe { OpenProcess(rights, 0, id) };
     if game.is_null() {
         return Err("Windows does not open the game for this program. Start it as the same user, \

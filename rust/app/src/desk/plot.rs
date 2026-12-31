@@ -961,7 +961,7 @@ impl Fields {
     fn stand(&self, own: &Placed) -> Option<Stand> {
         let cfg = self.site.kind(own.guid)?.files.get(own.variation)?.clone();
         let [x, z] = [own.place[0], own.place[2]].map(f64::from);
-        Some(Stand { cfg, x: -x, z, turn: f64::from(own.turn).to_degrees() })
+        Some(Stand { cfg, x: -x, z, turn: f64::from(own.turn).to_degrees(), farm: 0 })
     }
 
     /// Where the model on the mouse stands, and whether it may stand there. None: there is none, a
@@ -1293,6 +1293,7 @@ fn stands(owner: Option<&Owner>, cfg: &str, laid: &[Placed]) -> Vec<Stand> {
             x: -f64::from(own.place[0]), // the picture is mirrored (`Stand::place`)
             z: own.place[2].into(),
             turn: f64::from(own.turn).to_degrees(),
+            farm: 0,
         });
     }
     all

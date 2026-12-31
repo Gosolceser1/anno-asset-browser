@@ -36,18 +36,25 @@ impl Shares {
     fn of(which: Which, effect: &str, light: &str, common: &str) -> Option<Self> {
         let (effect, light, common) = (words(effect), words(light), words(common));
         let one = |all: &[String], pattern: &str| find(all, pattern).map(|own| own[0]);
-        let falls = "nDotL = AbsPow ( mad ( dot ( normal , - cLgtDirection . xyz ) , 0.5 , 0.5 ) , # )";
+        let falls =
+            "nDotL = AbsPow ( mad ( dot ( normal , - cLgtDirection . xyz ) , 0.5 , 0.5 ) , # )";
         let (sun, least_glow, ramp_level, least_way) = match which {
-            Which::Anno1800 => (one(&light, "diffuseFactor = lerp ( 1.0 , cLgtDiffuse , # )")?, 0.0, 0.0, 0.0),
+            Which::Anno1800 => {
+                (one(&light, "diffuseFactor = lerp ( 1.0 , cLgtDiffuse , # )")?, 0.0, 0.0, 0.0)
+            }
             Which::Anno117 => {
                 // particles.frag looks up the ramps by the root, and has one level for both.
                 find(&common, "float3 FastLinearToGamma ( float3 x ) { return sqrt ( x ) ; }")?;
                 let level = |of: &str, by: &str| {
-                    let at = format!("float2 ( FastLinearToGamma ( texSample ) . {by} , 0.5 ) , # )");
+                    let at =
+                        format!("float2 ( FastLinearToGamma ( texSample ) . {by} , 0.5 ) , # )");
                     one(&effect, &format!("data . DrawCall . {of} , cPointClampSampler , {at}"))
                 };
                 let glows = level("EmissiveRampID", "g")?;
-                let glow = one(&effect, "emissiveSample . a * = LinearStep ( # , 1.0 , emissiveSample . a )")?;
+                let glow = one(
+                    &effect,
+                    "emissiveSample . a * = LinearStep ( # , 1.0 , emissiveSample . a )",
+                )?;
                 let way = one(&light, "if ( length ( lightDir ) < # )")?;
                 (1.0, glow, level("AlbedoRampID", "r").filter(|own| *own == glows)?, way)
             }
@@ -61,7 +68,10 @@ impl Shares {
             occludes: one(&effect, "define SELF_OCCLUSION_INFLUENCE #")?,
             sun,
             least_glow,
-            gamma: one(&common, "float3 GammaToLinear ( float3 x ) { return AbsPow ( x , ToFloat3 ( # ) ) ; }")?,
+            gamma: one(
+                &common,
+                "float3 GammaToLinear ( float3 x ) { return AbsPow ( x , ToFloat3 ( # ) ) ; }",
+            )?,
             ramp_level,
             least_way,
         })
@@ -125,10 +135,15 @@ fn out_of_step(game: &Game) -> Option<[f64; 2]> {
 fn comes_and_goes(game: &Game) -> Option<f64> {
     let program = Program::open(&game.exe()).ok()?;
     let [own] = match game.which {
-        Which::Anno1800 => {
-            loads(&program, 0x1_41CB_4A44, "48 8b 2d ?? ?? ?? ?? f3 0f 10 2d ?? ?? ?? ?? f3 0f 10 1d ?? ?? ?? ??", [15])
+        Which::Anno1800 => loads(
+            &program,
+            0x1_41CB_4A44,
+            "48 8b 2d ?? ?? ?? ?? f3 0f 10 2d ?? ?? ?? ?? f3 0f 10 1d ?? ?? ?? ??",
+            [15],
+        ),
+        Which::Anno117 => {
+            loads(&program, 0x1_424C_5378, "c5 fa 10 2d ?? ?? ?? ?? c5 fa 10 1d ?? ?? ?? ??", [8])
         }
-        Which::Anno117 => loads(&program, 0x1_424C_5378, "c5 fa 10 2d ?? ?? ?? ?? c5 fa 10 1d ?? ?? ?? ??", [8]),
     }?;
     Some(own / 1000.0)
 }
@@ -136,11 +151,18 @@ fn comes_and_goes(game: &Game) -> Option<f64> {
 impl ParticleRules {
     /// What was not found goes to *without*.
     pub fn read(game: &Game, without: &mut Vec<String>) -> Self {
-        let text =
-            |name: &str| game.bytes(name).map(|own| String::from_utf8_lossy(&own).into_owned()).unwrap_or_default();
+        let text = |name: &str| {
+            game.bytes(name)
+                .map(|own| String::from_utf8_lossy(&own).into_owned())
+                .unwrap_or_default()
+        };
         let (effect, functions) = match game.which {
-            Which::Anno1800 => ("data/shaders/fx/particle.fx", "data/shaders/include/functions_particle.fxh"),
-            Which::Anno117 => ("data/shaders/fx/particle_bindless.fx", "data/shaders/fx/particle_bindless.fx"),
+            Which::Anno1800 => {
+                ("data/shaders/fx/particle.fx", "data/shaders/include/functions_particle.fxh")
+            }
+            Which::Anno117 => {
+                ("data/shaders/fx/particle_bindless.fx", "data/shaders/fx/particle_bindless.fx")
+            }
         };
         let mut own = Self::of(game.which, &text(effect), &text(functions));
         let light = match game.which {
@@ -149,11 +171,18 @@ impl ParticleRules {
         };
         own.out_of_step = out_of_step(game);
         own.comes_and_goes = comes_and_goes(game);
-        own.shares = Shares::of(game.which, &text(effect), &text(light), &text("data/shaders/include/functions.fxh"));
+        own.shares = Shares::of(
+            game.which,
+            &text(effect),
+            &text(light),
+            &text("data/shaders/include/functions.fxh"),
+        );
         if game.which == Which::Anno117 {
             let lamps = words(&text("data/shaders/include/functions_lighting_base.fxh"));
             let one = |name: &str| find(&lamps, &format!("define {name} #")).map(|own| own[0]);
-            own.lamp_size = one("LIGHT_RADIUS_RANGE_FACTOR").zip(one("LIGHT_RADIUS_RANGE_MIN")).map(|(a, b)| [a, b]);
+            own.lamp_size = one("LIGHT_RADIUS_RANGE_FACTOR")
+                .zip(one("LIGHT_RADIUS_RANGE_MIN"))
+                .map(|(a, b)| [a, b]);
         }
         let mut needs = |is_there: bool, what: &str| {
             if !is_there {
@@ -169,7 +198,10 @@ impl ParticleRules {
         needs(own.out_of_step.is_some(), "the being out of step");
         needs(own.comes_and_goes.is_some(), "how long an effect takes to come and go");
         needs(own.shares.is_some(), "NOT DRAWN: the light");
-        needs(own.strong_pull.is_some() || game.which == Which::Anno117, "the strong pull to the camera");
+        needs(
+            own.strong_pull.is_some() || game.which == Which::Anno117,
+            "the strong pull to the camera",
+        );
         own
     }
 
@@ -180,7 +212,9 @@ impl ParticleRules {
         let most = one(&functions, "softThresholdVS = min ( # ,");
         let soft = share.zip(most).map(|own| [own.0, own.1]);
         let impact = match which {
-            Which::Anno1800 => "cParticlePerConfig [ cParticleOffsets . y ] . ParticleWindImpactPerFrame * #",
+            Which::Anno1800 => {
+                "cParticlePerConfig [ cParticleOffsets . y ] . ParticleWindImpactPerFrame * #"
+            }
             Which::Anno117 => "data . PerConfig . WindImpactPerFrame * #",
         };
         let wind = one(&effect, &format!("windOffsetPerFrame = {impact}"));

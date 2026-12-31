@@ -38,14 +38,33 @@ impl Afar {
                 let share = "f30f1035????????4533fff30f103d????????450f57edf3440f1005????????";
                 loads(&program, 0x1_41E4_9005, worth, [8, 39])
                     .zip(loads(&program, 0x1_41E4_5C0D, share, [8, 19, 32]))
-                    .map(|([near, least], [from, over, whole])| Self { gain: 1.0, near, least, from, over, whole })
+                    .map(|([near, least], [from, over, whole])| Self {
+                        gain: 1.0,
+                        near,
+                        least,
+                        from,
+                        over,
+                        whole,
+                    })
             }
             Which::Anno117 => {
                 let share = "c5fa1035????????c57a100d????????c57a1015????????";
                 loads(&program, 0x1_4AC5_C7E1, "c5ea5935????????", [8])
-                    .zip(loads(&program, 0x1_4AC5_C818, "c5fa5c05????????c5fa5f05????????", [8, 16]))
+                    .zip(loads(
+                        &program,
+                        0x1_4AC5_C818,
+                        "c5fa5c05????????c5fa5f05????????",
+                        [8, 16],
+                    ))
                     .zip(loads(&program, 0x1_4251_B0FA, share, [8, 16, 24]))
-                    .map(|(([gain], [near, least]), [whole, from, over])| Self { gain, near, least, from, over, whole })
+                    .map(|(([gain], [near, least]), [whole, from, over])| Self {
+                        gain,
+                        near,
+                        least,
+                        from,
+                        over,
+                        whole,
+                    })
             }
         };
         found.ok_or_else(|| "how far lamps shine, in the exe".into())

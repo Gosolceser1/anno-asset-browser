@@ -86,7 +86,7 @@ impl Shape {
 /// next number of the `rand` of Microsoft's C library, begun with 666666. A last one stays.
 fn decrypt(bytes: &mut [u8]) {
     let mut state: u32 = 666_666;
-    for two in bytes.chunks_exact_mut(2) {
+    for two in bytes.as_chunks_mut::<2>().0 {
         state = state.wrapping_mul(214_013).wrapping_add(2_531_011);
         let key = ((state >> 16) as u16 & 0x7fff).to_le_bytes();
         two[0] ^= key[0];
@@ -152,7 +152,7 @@ pub struct Archive {
 pub enum Loose {
     File(PathBuf),
     /// One of the game with what mods change in it.
-    Changed(Changed),
+    Changed(Box<Changed>),
 }
 
 impl Archive {
@@ -299,7 +299,9 @@ impl Archive {
         }
         entries.extend(list.chunks_exact(shape.entry).filter_map(|entry| {
             let letters: Vec<u16> = entry[..NAME]
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|two| u16::from_le_bytes([two[0], two[1]]))
                 .take_while(|&one| one != 0)
                 .collect();
@@ -310,7 +312,8 @@ impl Archive {
                     return None;
                 }
             }
-            let [offset, stored, size, time] = [0, 1, 2, 3].map(|own| shape.number(entry, NAME, own));
+            let [offset, stored, size, time] =
+                [0, 1, 2, 3].map(|own| shape.number(entry, NAME, own));
             Some(Entry {
                 flags,
                 name,
@@ -449,7 +452,9 @@ fn chosen(archives: &[Archive], wanted: impl Fn(&str) -> bool) -> HashMap<String
         for entry in archive.entries.iter().filter(|entry| entry.is_deleted()) {
             found.remove(&entry.name.to_lowercase());
         }
-        for (number, entry) in archive.entries.iter().enumerate().filter(|(_, one)| !one.is_deleted()) {
+        for (number, entry) in
+            archive.entries.iter().enumerate().filter(|(_, one)| !one.is_deleted())
+        {
             let name = entry.name.to_lowercase();
             if wanted(&name) {
                 found.insert(name, (index, number));
@@ -599,8 +604,11 @@ pub fn inside(bytes: &[u8], wanted: impl Fn(&str) -> bool) -> Result<Option<Vec<
     own.map(|own| taken(&mut file, own)).transpose()
 }
 
+/// The name of a file in an archive and its bytes, or why they cannot be read.
+pub type Member = (String, Result<Vec<u8>, String>);
+
 /// All files of such an archive, by their names.
-pub fn members(bytes: &[u8]) -> Result<Vec<(String, Result<Vec<u8>, String>)>, String> {
+pub fn members(bytes: &[u8]) -> Result<Vec<Member>, String> {
     let mut file = Cursor::new(bytes);
     let entries = Archive::lists(&mut file, bytes.len() as u64)?;
     let live = entries.iter().filter(|own| !own.is_deleted());
@@ -707,7 +715,8 @@ mod tests {
             let told = std::fs::read_to_string(path.with_extension("txt")).unwrap();
             if told.starts_with("ERROR") {
                 let bytes = std::fs::read(&path).unwrap();
-                let is_bad = members(&bytes).map_or(true, |own| own.iter().any(|own| own.1.is_err()));
+                let is_bad =
+                    members(&bytes).map_or(true, |own| own.iter().any(|own| own.1.is_err()));
                 assert!(is_bad, "{}: {told}", path.display());
                 broken += 1;
                 continue;

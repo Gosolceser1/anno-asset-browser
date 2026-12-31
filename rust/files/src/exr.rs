@@ -31,11 +31,17 @@ pub fn top_left(file: &[u8], size: [usize; 2]) -> Result<Vec<u8>, String> {
     let names = channels(told.get("channels").ok_or_else(damaged)?)?;
     let mut places = [0; 3];
     for (place, name) in places.iter_mut().zip(["R", "G", "B"]) {
-        *place = names.iter().position(|own| own == name).ok_or(format!("an EXR picture without {name}"))?;
+        *place = names
+            .iter()
+            .position(|own| own == name)
+            .ok_or(format!("an EXR picture without {name}"))?;
     }
     let mut found = Vec::with_capacity(size[0] * size[1] * 6);
     for line in 0..size[1] {
-        let start = file.get(lines + 8 * line..).and_then(|rest| rest.first_chunk::<8>()).ok_or_else(damaged)?;
+        let start = file
+            .get(lines + 8 * line..)
+            .and_then(|rest| rest.first_chunk::<8>())
+            .ok_or_else(damaged)?;
         let start = usize::try_from(u64::from_le_bytes(*start)).map_err(|_| damaged())?;
         let plane = |place: usize| {
             let start = start.checked_add(LINE_HEAD + place * across * 2)?;
@@ -84,7 +90,9 @@ fn channels(table: &[u8]) -> Result<Vec<String>, String> {
         let (own, after) = name(table, at).ok_or(damaged)?;
         let told = [0, 8, 12].map(|part| number(table, after + part));
         if told != [Some(HALF), Some(1), Some(1)] {
-            return Err(format!("the channel {own} of an EXR picture is not in half floats for each pixel"));
+            return Err(format!(
+                "the channel {own} of an EXR picture is not in half floats for each pixel"
+            ));
         }
         names.push(own.to_owned());
         at = after + 16;
@@ -108,7 +116,9 @@ mod tests {
         }
         table.push(0);
         let window: Vec<u8> = [0_i32, 0, 2, 1].iter().flat_map(|own| own.to_le_bytes()).collect();
-        for (name, own) in [("channels", table), ("compression", vec![packing]), ("dataWindow", window)] {
+        for (name, own) in
+            [("channels", table), ("compression", vec![packing]), ("dataWindow", window)]
+        {
             file.extend(name.as_bytes());
             file.extend(b"\0kind\0");
             file.extend((own.len() as u32).to_le_bytes());
@@ -133,7 +143,8 @@ mod tests {
     #[test]
     fn the_top_left_part_in_red_green_and_blue() {
         let own = top_left(&picture(0, HALF), [2, 2]).unwrap();
-        let own: Vec<u16> = own.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).collect();
+        let own: Vec<u16> =
+            own.as_chunks::<2>().0.iter().map(|two| u16::from_le_bytes([two[0], two[1]])).collect();
         assert_eq!(own, [3, 2, 1, 13, 12, 11, 103, 102, 101, 113, 112, 111]);
     }
 
@@ -141,7 +152,10 @@ mod tests {
     fn another_sort_is_refused_and_a_damaged_one_too() {
         let file = picture(0, HALF);
         assert!(top_left(&file, [4, 1]).is_err() && top_left(&file, [3, 3]).is_err());
-        assert!(top_left(&picture(4, HALF), [1, 1]).is_err() && top_left(&picture(0, 2), [1, 1]).is_err());
+        assert!(
+            top_left(&picture(4, HALF), [1, 1]).is_err()
+                && top_left(&picture(0, 2), [1, 1]).is_err()
+        );
         assert!((0..file.len()).all(|end| top_left(&file[..end], [3, 2]).is_err()));
     }
 }

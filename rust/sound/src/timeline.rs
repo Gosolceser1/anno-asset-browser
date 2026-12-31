@@ -109,6 +109,9 @@ enum Track {
     Row(Box<RowTrack>),
 }
 
+/// The samples of a sound, and whether they are of one channel.
+type Samples = (Arc<[Frame]>, bool);
+
 struct VoiceTrack {
     voice: Arc<Voice>,
     start: f64,
@@ -120,8 +123,8 @@ struct VoiceTrack {
     /// 0: for ever.
     loops: i64,
     count: i64,
-    /// Its seconds and samples, when it has begun, and whether they are of one channel.
-    sound: Option<(f64, Option<(Arc<[Frame]>, bool)>)>,
+    /// Its seconds and samples, when it has begun.
+    sound: Option<(f64, Option<Samples>)>,
 }
 
 /// A container.
@@ -208,9 +211,10 @@ impl Track {
                 (own.count >= own.loops).then_some(own.start + own.loops as f64 * seconds)
             }
             Self::Layer(own, start) if own.is_empty() => Some(*start),
-            Self::Layer(own, _) => {
-                own.iter().map(Self::end).try_fold(f64::NEG_INFINITY, |last, own| Some(last.max(own?)))
-            }
+            Self::Layer(own, _) => own
+                .iter()
+                .map(Self::end)
+                .try_fold(f64::NEG_INFINITY, |last, own| Some(last.max(own?))),
             Self::Row(own) => {
                 let is_over = own.turn.is_over && own.now.is_none() && own.earlier.is_empty();
                 is_over.then_some(own.last_end)
@@ -236,8 +240,11 @@ impl VoiceTrack {
             return;
         }
         if self.sound.is_none() {
-            let frames = (play.clips)(&self.voice).map(|own| (own.pitched(self.cents), own.is_mono));
-            let seconds = frames.as_ref().map_or(0.0, |own| own.0.len() as f64 / f64::from(crate::clip::RATE));
+            let frames =
+                (play.clips)(&self.voice).map(|own| (own.pitched(self.cents), own.is_mono));
+            let seconds = frames
+                .as_ref()
+                .map_or(0.0, |own| own.0.len() as f64 / f64::from(crate::clip::RATE));
             if frames.is_none() {
                 self.loops = 1;
             }
@@ -276,7 +283,8 @@ impl RowTrack {
         }
         loop {
             if self.now.is_none() && !self.turn.is_over && self.next < until {
-                self.now = self.turn.next().map(|own| (self.next, Track::new(&own, self.next, play)));
+                self.now =
+                    self.turn.next().map(|own| (self.next, Track::new(&own, self.next, play)));
             }
             let Some((start, own)) = &mut self.now else { return };
             let start = *start;

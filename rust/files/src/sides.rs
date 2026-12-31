@@ -44,11 +44,21 @@ struct Usual {
 
 const USUAL_1800: Usual = Usual {
     load: (0x1_41D4_C335, "486305????????488d1d????????4d8bd84c8bca8b8483????????8982c8010000", 7),
-    name: (0x1_41CE_3F8F, "488d15????????488d4c2420e8????????90488d542420488bcbe8????????c700????????", 7, 33),
+    name: (
+        0x1_41CE_3F8F,
+        "488d15????????488d4c2420e8????????90488d542420488bcbe8????????c700????????",
+        7,
+        33,
+    ),
 };
 const USUAL_117: Usual = Usual {
     load: (0x1_4238_4464, "486305????????c64130008b048289412c", 7),
-    name: (0x1_424F_07A2, "488d15????????488d4dd0e8????????90488d55d0488bcbe8????????c700????????", 7, 31),
+    name: (
+        0x1_424F_07A2,
+        "488d15????????488d4dd0e8????????90488d55d0488bcbe8????????c700????????",
+        7,
+        31,
+    ),
 };
 
 /// Whether only the front of a material is drawn. None: its source does not tell, or has no such step.
@@ -146,7 +156,8 @@ impl<'a> Condition<'a, '_> {
         if name == "defined" {
             let in_brackets = self.goes_on("(");
             let own = self.name()?;
-            return (!in_brackets || self.goes_on(")")).then(|| self.defined.contains_key(own).into());
+            return (!in_brackets || self.goes_on(")"))
+                .then(|| self.defined.contains_key(own).into());
         }
         match named(name, self.defined) {
             "true" => Some(1),
@@ -180,7 +191,8 @@ fn kept(code: &str) -> String {
     let mut goes_on = false;
     for line in code.lines() {
         let line = line.trim();
-        let begins = line.starts_with('#') || [STATE, STEP, SIDE, TARGET, SETS].iter().any(|own| line.starts_with(own));
+        let begins = line.starts_with('#')
+            || [STATE, STEP, SIDE, TARGET, SETS].iter().any(|own| line.starts_with(own));
         let is_kept = if goes_on { found.ends_with(' ') } else { begins };
         goes_on = line.ends_with('\\');
         if is_kept {
@@ -292,7 +304,8 @@ impl<'a> Found<'a> {
 
     /// The states of the steps that draw into one of the *targets*.
     fn states(&self, targets: &[&str]) -> impl Iterator<Item = &&'a str> {
-        let own = self.steps.iter().filter(move |own| own.0.iter().any(|own| targets.contains(own)));
+        let own =
+            self.steps.iter().filter(move |own| own.0.iter().any(|own| targets.contains(own)));
         own.flat_map(|own| &own.1)
     }
 
@@ -315,7 +328,11 @@ impl<'a> Found<'a> {
 }
 
 /// The *codes* of all sources without their remarks, by their paths.
-pub(crate) fn read(which: Which, program: Option<&Program>, codes: &HashMap<String, String>) -> Followed {
+pub(crate) fn read(
+    which: Which,
+    program: Option<&Program>,
+    codes: &HashMap<String, String>,
+) -> Followed {
     let usual = program.and_then(|own| usual(which, own));
     let mut all = Followed::default();
     if usual.is_none() {
@@ -324,7 +341,8 @@ pub(crate) fn read(which: Which, program: Option<&Program>, codes: &HashMap<Stri
     let name = |path: &String| path.rsplit('/').next().unwrap_or(path).to_owned();
     let files: Vec<(&String, &String)> = codes.iter().collect();
     let kept = shared(files.len(), |at| (name(files[at].0), kept(files[at].1)));
-    let sources: HashMap<&str, &str> = kept.iter().map(|(name, code)| (name.as_str(), code.as_str())).collect();
+    let sources: HashMap<&str, &str> =
+        kept.iter().map(|(name, code)| (name.as_str(), code.as_str())).collect();
     let mut effects: Vec<&String> = codes.keys().filter(|path| path.ends_with(".fx")).collect();
     effects.sort();
     let found = shared(effects.len(), |at| {
@@ -382,7 +400,10 @@ mod tests {
     }
 
     fn of(files: &[(&str, &str)], which: Which) -> Followed {
-        let all = files.iter().map(|(name, code)| (format!("data/shaders/fx/{name}"), (*code).to_owned())).collect();
+        let all = files
+            .iter()
+            .map(|(name, code)| (format!("data/shaders/fx/{name}"), (*code).to_owned()))
+            .collect();
         let own = read(which, None, &all);
         // Without an exe nobody knows the usual side; nothing else may be missing.
         assert_eq!(own.not_found.len(), 1, "{:?}", own.not_found);
@@ -399,13 +420,18 @@ mod tests {
             SetStateBlock(sbModel);\n }\n#endif\n}\ntechnique Mirror\n{\n RenderTarget[0] = RTT_REFLECTION;\n\
             SetStateBlock(sbMirror, 0);\n}\ntechnique Shadow\n{\n RenderTarget = RTT_SHADOW;\n\
             SetStateBlock(sbModel);\n}\n";
-        let both = "#ifdef DOUBLE_SIDED\n#define SIDE NONE\n#endif\n#include \"../include/Shared.fxh\"\n";
-        let files = [("shared.fxh", shared), ("both.fx", both), ("one.fx", "#include \"shared.fxh\"\n")];
+        let both =
+            "#ifdef DOUBLE_SIDED\n#define SIDE NONE\n#endif\n#include \"../include/Shared.fxh\"\n";
+        let files =
+            [("shared.fxh", shared), ("both.fx", both), ("one.fx", "#include \"shared.fxh\"\n")];
         let own = of(&files, Which::Anno117);
         let same = |own: bool| Fronts { in_picture: Some(own), in_shadow: Some(own) };
         assert_eq!(own.sides["data/shaders/fx/both.fx"], [same(true), same(false)]);
         assert_eq!(own.sides["data/shaders/fx/one.fx"], [same(true); 2]);
-        assert_eq!(own.steps["data/shaders/fx/one.fx"], ["RTT_NORMALS", "RTT_REFLECTION", "RTT_SHADOW"]);
+        assert_eq!(
+            own.steps["data/shaders/fx/one.fx"],
+            ["RTT_NORMALS", "RTT_REFLECTION", "RTT_SHADOW"]
+        );
         // Anno 1800 does not draw that way: here is no step that makes the picture.
         let own = of(&files, Which::Anno1800);
         assert!(own.sides.is_empty());
@@ -415,17 +441,28 @@ mod tests {
     #[test]
     fn steps_that_differ_or_say_nothing_have_no_answer() {
         let of = |states: &str| {
-            let step =
-                "technique Default\n RenderTarget = RTT_DEFAULT;\n SetStateBlock(sbA, 0);\n SetStateBlock(sbB, 1);";
+            let step = "technique Default\n RenderTarget = RTT_DEFAULT;\n SetStateBlock(sbA, 0);\n SetStateBlock(sbB, 1);";
             let own = of(&[("own.fx", &format!("{states}\n{step}\n"))], Which::Anno1800);
             let own = own.sides["data/shaders/fx/own.fx"][0];
             assert_eq!(own.in_shadow, None);
             own.in_picture
         };
-        assert_eq!(of("renderstateblock sbA\nCullMode = NONE;\nrenderstateblock sbB\nCullMode = NONE;"), Some(false));
-        assert_eq!(of("renderstateblock sbA\nCullMode = NONE;\nrenderstateblock sbB\nCullMode = CCW;"), None);
-        assert_eq!(of("renderstateblock sbA\nCullMode = CCW;\nrenderstateblock sbB\nZEnable = TRUE;"), None);
-        assert_eq!(of("renderstateblock sbA\nCullMode = CW;\nrenderstateblock sbB\nCullMode = CW;"), None);
+        assert_eq!(
+            of("renderstateblock sbA\nCullMode = NONE;\nrenderstateblock sbB\nCullMode = NONE;"),
+            Some(false)
+        );
+        assert_eq!(
+            of("renderstateblock sbA\nCullMode = NONE;\nrenderstateblock sbB\nCullMode = CCW;"),
+            None
+        );
+        assert_eq!(
+            of("renderstateblock sbA\nCullMode = CCW;\nrenderstateblock sbB\nZEnable = TRUE;"),
+            None
+        );
+        assert_eq!(
+            of("renderstateblock sbA\nCullMode = CW;\nrenderstateblock sbB\nCullMode = CW;"),
+            None
+        );
     }
 
     /// ANNO_1800 and ANNO_117: the folders of the games.
@@ -462,21 +499,35 @@ mod tests {
             let game = Game::open(std::env::var(variable).unwrap().as_ref()).unwrap();
             let start = std::time::Instant::now();
             let shaders = game.shaders();
-            println!("{variable}: the sources read in {:.0} ms", start.elapsed().as_secs_f64() * 1000.0);
+            println!(
+                "{variable}: the sources read in {:.0} ms",
+                start.elapsed().as_secs_f64() * 1000.0
+            );
             assert_eq!(shaders.not_found, [""; 0]);
             let named = |wanted: [Option<bool>; 2], which: fn(&Fronts) -> Option<bool>| {
-                let all = shaders.sides.iter().filter(|(_, own)| own.each_ref().map(which) == wanted);
-                let name = |path: &str| path.rsplit('/').next().unwrap().trim_end_matches(".fx").to_owned();
+                let all =
+                    shaders.sides.iter().filter(|(_, own)| own.each_ref().map(which) == wanted);
+                let name = |path: &str| {
+                    path.rsplit('/').next().unwrap().trim_end_matches(".fx").to_owned()
+                };
                 let mut own: Vec<String> = all.map(|(path, _)| name(path)).collect();
-                own.retain(|own| ["model_", "prop_", "decal_", "cloth"].iter().any(|kind| own.starts_with(kind)));
+                own.retain(|own| {
+                    ["model_", "prop_", "decal_", "cloth"].iter().any(|kind| own.starts_with(kind))
+                });
                 own.sort();
                 own
             };
             let of = |wanted| named(wanted, |own| own.in_picture);
             let front = of([Some(true); 2]);
             println!("{variable}: only the front of {} effects: {front:?}", front.len());
-            for own in ["model_glass", "model_water", "model_decal", "model_frame_cycle", "decal_pbr", "decal_terrain"]
-            {
+            for own in [
+                "model_glass",
+                "model_water",
+                "model_decal",
+                "model_frame_cycle",
+                "decal_pbr",
+                "decal_terrain",
+            ] {
                 assert!(front.iter().any(|name| name == own), "{own}");
             }
             assert_eq!(of([Some(false); 2]), ["cloth"]);
@@ -485,10 +536,16 @@ mod tests {
             assert!(of([Some(false), Some(true)]).is_empty());
             let in_shadow = |wanted| named(wanted, |own| own.in_shadow);
             let switched = in_shadow([Some(true), Some(false)]);
-            println!("{variable}: in the sun's shadow the switch counts for {} effects: {switched:?}", switched.len());
+            println!(
+                "{variable}: in the sun's shadow the switch counts for {} effects: {switched:?}",
+                switched.len()
+            );
             println!("{variable}: no shadow of its own: {:?}", in_shadow([None; 2]));
             assert_eq!(in_shadow([Some(false); 2]), ["cloth"]);
-            assert!(with_shadow.iter().all(|own| switched.iter().any(|name| name == own)), "{switched:?}");
+            assert!(
+                with_shadow.iter().all(|own| switched.iter().any(|name| name == own)),
+                "{switched:?}"
+            );
         }
     }
 }

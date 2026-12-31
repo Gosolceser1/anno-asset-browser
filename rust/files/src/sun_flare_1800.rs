@@ -15,8 +15,10 @@ use crate::volume_rules::wide;
 /// What the stretch does is a few hundred instructions; this only stops one that goes round.
 const MOST_STEPS: usize = 4096;
 /// Where the stretch begins: it empties the list, and the first piece follows.
-const BEGINS: (u64, &str) =
-    (0x1_41E7_8878, "488b87780100004889 8780010000 f30f1005???????? f30f11442428 0f57c9 f30f114c2420");
+const BEGINS: (u64, &str) = (
+    0x1_41E7_8878,
+    "488b87780100004889 8780010000 f30f1005???????? f30f11442428 0f57c9 f30f114c2420",
+);
 /// Behind the last piece: whether the picture is there, else its path.
 const ENDS: (u64, &str) = (0x1_41E7_8B3C, "4883bf9001000000 75?? 488d15???????? 488d4def");
 /// Of the list in that object: its begin and end, and the end of its room.
@@ -47,22 +49,36 @@ impl SunFlare {
         let number = |at, code, end, what: &str| {
             loads(&program, at, code, [end]).map(|[own]| own).ok_or(format!("{what} in the exe"))
         };
-        let (end, code) = program.located(ENDS.0, ENDS.1).ok_or("the end of the sun's flare in the exe")?;
+        let (end, code) =
+            program.located(ENDS.0, ENDS.1).ok_or("the end of the sun's flare in the exe")?;
         let picture = place(end, &code, 17, 17).and_then(|at| wide(&program, at));
         let outer = written(&program, 0x1_4F90_1F78, "c78184000000???????? c78188000000", [6]);
         Ok(Self {
             pieces: pieces(&program, end)?,
             picture: picture.ok_or("the picture of the sun's flare")?,
-            far: number(0x1_41E7_9EA2, "410f57e6 f30f1005???????? 410f57d6", 12, "how far the sun is")?,
-            power: number(0x1_41E7_A0B0, "0f118bc8010000 f30f100d????????", 15, "the fading of the sun's flare")?,
-            outer: outer.map(|[own]| f32::from_le_bytes(own).into()).ok_or("the size of the sun in the exe")?,
+            far: number(
+                0x1_41E7_9EA2,
+                "410f57e6 f30f1005???????? 410f57d6",
+                12,
+                "how far the sun is",
+            )?,
+            power: number(
+                0x1_41E7_A0B0,
+                "0f118bc8010000 f30f100d????????",
+                15,
+                "the fading of the sun's flare",
+            )?,
+            outer: outer
+                .map(|[own]| f32::from_le_bytes(own).into())
+                .ok_or("the size of the sun in the exe")?,
         })
     }
 }
 
 /// What the stretch up to *end* puts into the list.
 fn pieces(program: &Program, end: u64) -> Result<Vec<[f32; 8]>, String> {
-    let (begin, _) = program.located(BEGINS.0, BEGINS.1).ok_or("the pieces of the sun's flare in the exe")?;
+    let (begin, _) =
+        program.located(BEGINS.0, BEGINS.1).ok_or("the pieces of the sun's flare in the exe")?;
     let mut memory = Memory::new(program);
     let [object, list] = [(); 2].map(|()| memory.block());
     memory.keep(object + LIST[0], list, 8);
@@ -78,11 +94,15 @@ fn pieces(program: &Program, end: u64) -> Result<Vec<[f32; 8]>, String> {
     }
     let last = memory.bytes(object + LIST[1], 8);
     let last = u64::from_le_bytes(last.try_into().expect("8 bytes"));
-    let size = last.checked_sub(list).filter(|own| (1..=0x1000).contains(own) && own % EACH as u64 == 0);
+    let size =
+        last.checked_sub(list).filter(|own| (1..=0x1000).contains(own) && own % EACH as u64 == 0);
     let raw = memory.bytes(list, size.ok_or("the list of the sun's flare")? as usize);
-    let one =
-        |own: &[u8]| std::array::from_fn(|at| f32::from_le_bytes(own[4 * at..4 * at + 4].try_into().expect("4 bytes")));
-    Ok(raw.chunks_exact(EACH).map(one).collect())
+    let one = |own: &[u8; EACH]| {
+        std::array::from_fn(|at| {
+            f32::from_le_bytes(own[4 * at..4 * at + 4].try_into().expect("4 bytes"))
+        })
+    };
+    Ok(raw.as_chunks::<EACH>().0.iter().map(one).collect())
 }
 
 #[cfg(test)]

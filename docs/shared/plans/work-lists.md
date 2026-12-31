@@ -137,6 +137,71 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## files
 
+- [ ] **F62 A farm's fields go before its building (checks, 2026-12-30: both games take the fields away first when a farm's building is
+  torn down; ours leaves them standing).** The games' way is the rule (AGENTS.md section 2). Read it again in each game's exe before
+  building; in a scene and in "Build on one ground"; window's file by a line with its yes. Check: a tour in each game, the fields
+  gone before the building. After F61's table.
+- [ ] **F61 A mod that changes the game's settings is shown (user, 2026-12-30: "i have a mods im just wondering if its possible to
+  visualize it. in our viever", then "Yes, give the job").** Two mods of the user's own for Anno 117, in his Downloads folder:
+  `roman-quay-ground-patterns-130-5wqv.zip` (333 .cfg + 333 .bfg of quay tops in nine shapes for 37 patterns, an assets.xml with 7
+  ModOps and 37 `PolygonObject` assets and one `ConstructionCategory`, texts in 12 languages, no pictures of its own: the 75 it names
+  are the game's) and `celticlumberjacktrees-4tl6.zip` (only an assets.xml: 3 ModOps, two `merge`, naming 60 of the game's tree .cfg;
+  planting chance 100 %). Read by main as lists only; read them as data, each unpacked in its own empty folder, nothing in them run.
+  Goal, what the user sees: he opens the zip (v0.0.19's menu entry); the quay mod's 37 quays stand in the list with their names, and
+  one opened shows a quay AREA in its pattern, laid from the nine shapes as the game lays it; the tree mod shows the Celtic
+  lumberjack with its work area planted by the mod's list. And any other mod that only changes settings shows what it changes.
+  Steps: 1. try both today and write down what opens and what not (no guessing). 2. apply a mod's assets.xml over the game's (the
+  mod loader's ModOps: `add`, `addNextSibling`, `addPrevSibling`, `merge`, `replace`, `remove`, with `GUID`/`Path` and conditions;
+  jakobharder.github.io/anno-mod-loader is the word on them); what is not understood is counted and named, never skipped silently.
+  3. the mod's new assets in the list. 4. the quay area: how Anno 117 picks a top's shape for a tile of a polygon is the engine's
+  rule; if our files do not have it yet, ask main for a decode job (which file waits, what one sees). 5. with shows: the lumberjack's
+  trees from the changed settings (S26's tree list).
+  Files: yours (`rust/files`, the mod reading in app that is yours); the window's list and shows' trees by "Lines in others' files"
+  or a message to the owner. NOT part of it: Anno 1800's mods beyond what falls out of the same reader (say what does); writing
+  mods; a mod reading outside its own folder or the game's files (never); the mod's options (`showQuayProps`) beyond their default.
+  Check: both zips opened without a window (`--check`), one picture each looked at; the count of ModOps applied / not understood;
+  the game's own objects unchanged without a mod (anno_research `apart` before and after). Result to `main` and `checks`.
+  Order: after the farm with its modules and F60 step 0.
+  **Widened by the user the same evening ("we have so many mods and everyone folows mod loader rules and game rules ... our viver
+  needs to support all. possible?"):** the reader of step 2 is built for the mod loader's whole rule set, not for these two mods:
+  every ModOp type, `Include`, `Condition`, `modinfo.json` (dependencies, load order, options at their defaults), several mods at
+  once in their order. Measured, not claimed: a table "mod, ModOps, applied, not understood, files it brings, opened / failed" over
+  a set of mods the user has downloaded himself (ask main for the folder; we download none), in `docs/shared/fixes/`. What a mod
+  changes that the viewer has no picture for (prices, needs, texts of quests) is listed as "changes rules, nothing to see".
+- [ ] **F60 Everything of an object in Blender (user, 2026-12-30, with "Greco gateway": "does blender supports all of it, if does make it fully ported ... plan it").**
+  Goal: "Open in Blender" brings what the viewer shows: the line "Not in the file" gets shorter with every step until only what Blender
+  cannot hold is left, each such thing named with its reason. Today's gateway (Anno 117): 41 of 41 parts, 36 materials, 32 pictures;
+  NOT in the file: 25 effects of particles, 6 meshes with what the corners say of wind and ground, 1 material that wind moves.
+  Files (all yours): `rust/export`, `rust/app/src/blender*.rs`, `rust/app/src/blender_sets_up.py`, `tools/blender-addons/`; the add-on
+  stays Python (AGENTS.md section 1). NOT part of it: sending changed objects back into a game; a renderer that equals the game's (it
+  stays CLOSE, and says so). Known, as leads: what is left out is counted in `rust/export/src/lib.rs` (lines 180, 313) and `unsaid.rs`
+  (11 kinds); glTF has no word for most of it, so the data rides in the file's extras and as named vertex attributes and the add-on
+  builds it in Blender. Formulas come from each game's shipped shader source, per game, never from the other one.
+  Read first: `docs/shared/fixes/blender-and-export.md`, "What Blender's own source says we can lean on" (main, 2026-12-30): the
+  importer makes a mesh attribute of every glTF attribute named `_...` by itself, writes extras as custom properties, and has hooks
+  (`gather_import_mesh_after_hook`, `gather_import_node_after_hook`) our add-on can build in; every Geometry Nodes node the plan needs
+  is in the source. A lead until step 0 has tried it in the installed Blender.
+  Steps, each its own commit, in this order (the first decides the rest):
+  0. **What the installed Blender can do, tried and not guessed:** one script run without a window in the installed Blender (5.3):
+     named mesh attributes read by Geometry Nodes; a simulation zone that emits, moves and ends points; instances that face the
+     camera with a picture cut into frames; a value driven by the frame number in a shader and in Geometry Nodes; displacement in the
+     renderer of the viewport; speakers. A table in `docs/shared/fixes/blender-and-export.md`: works / works with a limit / does not.
+  1. **The corners' data** (the 6 meshes): what each game's vertices say of wind and ground goes into the GLB as named attributes
+     (not as colours that Blender would paint), and the add-on keeps them.
+  2. **Wind** (plants, cloth, flags, the 1 material): a node group per game after that game's shader (`cloth.fx`, the plants' sway),
+     fed by the attributes of step 1 and one wind direction and strength for the scene; the cloth of the gateway moves on Play.
+  3. **Materials that move or change** (`unsaid.rs`): a picture that slides, a picture that changes, a second picture over the first,
+     a second map of shade, light that glows at night (one switch "night" for the scene), water, rooms behind windows, depth by a
+     map of heights, pieces that fly: each as a node group, or named as what Blender cannot show.
+  4. **Particles** (the 25): our reader of the games' particle files gives emitters (where, how many, how long, speed, size, colour
+     over life, the picture and its frames); the add-on builds each as a node system that plays on the timeline. First the gateway's
+     fires and smoke, then every kind the games ship, counted: N of M kinds built, the others named.
+  5. **All sequences and what comes and goes:** every clip as an action of its own, not only the first; what is there only at night
+     or only in a state, in collections one can switch.
+  6. **Sounds** as speakers where the object has them, if step 0 says they work.
+  Check: for each step the gateway and two objects of Anno 1800 (one with cloth, one with smoke) opened in Blender without a window,
+  one picture rendered at the viewer's camera and compared with the viewer's `--check` picture of the same moment in numbers
+  (the share of pixels that differ, and where); the count in "Not in the file" before and after. Result to `main` and `checks`.
 - [>] 2026-12-30, 17:30: a farm goes into a scene with its modules (window's yes is given); the count beside each finding of the style report; job 222 when checks has read it; R1 (files has most of the layout and Clippy findings, and the test in `island_xml.rs:346` that checks nothing).
 - [>] 2026-12-30: F51 to F54 merged (b1db1c2, 74fdc1b: a mod never reads outside its folder or the game's files; `.lnk` of Anno 1800 NOT followed until the user says yes). F55 the style report on the games' own buildings (still about one remark for every two; name the measures), F56 its speed (24 s, then 8.5 s), F59 a real mod of Anno 1800: handed in, 631394c BACK for the stamp of the kept measurements. Then: neighbours of a mod's building (Vintner first), window's kit, F57 save and load of what is built, F58 a building of Anno 117 turned by 45 degrees.
 

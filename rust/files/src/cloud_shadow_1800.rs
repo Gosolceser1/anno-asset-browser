@@ -48,7 +48,8 @@ impl Clouds {
         let path = format!("{LOCAL}{}.xml", name.to_lowercase());
         let own = Document::read(game, &path).map_err(|own| own.join(", "))?;
         let is_turned = own.number("invertcloudshadows").ok_or("InvertCloudShadows")? != 0.0;
-        let says = own.numbers("cloudshadowparams", ["x", "y", "z", "w"]).ok_or("CloudShadowParams")?;
+        let says =
+            own.numbers("cloudshadowparams", ["x", "y", "z", "w"]).ok_or("CloudShadowParams")?;
         let source = String::from_utf8_lossy(&game.bytes(SOURCE)?).into_owned();
         let shader = Shader::read(&source).ok_or("the clouds of functions_shadow.fxh")?;
         let program = Program::open(&game.exe())?;
@@ -70,7 +71,8 @@ impl Clouds {
 /// What the wind is multiplied with for each of the four, behind cInvertCloudShadows of a document with 0.
 fn of_frame(program: &Program) -> Option<[f64; 5]> {
     // The products stand in the order 4, 2, 1, 3.
-    let [lit, fourth, second, first, third] = loads(program, 0x1_41E9_E554, FRAME, [8, 189, 197, 210, 218])?;
+    let [lit, fourth, second, first, third] =
+        loads(program, 0x1_41E9_E554, FRAME, [8, 189, 197, 210, 218])?;
     Some([lit, first, second, third, fourth])
 }
 

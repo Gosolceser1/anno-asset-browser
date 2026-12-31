@@ -130,7 +130,8 @@ impl Regions {
         let clock_bit = 1 << (tags.len() - 1);
         let tags = tags.join("\n");
         let wanted = Wanted::new(b"", tags.as_bytes()).ok_or("too many tags")?;
-        let entries = assets::entries(text, &wanted, Reading::Bytes).ok_or("assets.xml: not readable")?;
+        let entries =
+            assets::entries(text, &wanted, Reading::Bytes).ok_or("assets.xml: not readable")?;
         let part = |from: i64, to: i64| String::from_utf8_lossy(&text[from as usize..to as usize]);
         // Anno 1800's pieces are not named after their region.
         let mut found = Self { has_pieces: game.which == Which::Anno117, ..Self::default() };
@@ -154,7 +155,9 @@ impl Regions {
     fn add(&mut self, guid: i64, template: &str, base: i64, text: &str) {
         self.assets.insert(guid, Entry::read(template, base, text));
         if template == "MapTemplate" {
-            let Some((region, path)) = first(text, "<TemplateRegion>").zip(first(text, "<TemplateFilename>")) else {
+            let Some((region, path)) =
+                first(text, "<TemplateRegion>").zip(first(text, "<TemplateFilename>"))
+            else {
                 return;
             };
             let path = path.replace('\\', "/").to_lowercase();
@@ -180,8 +183,10 @@ impl Regions {
             let piece = values(text, "<WorldMapAsset>").find_map(|path| path.strip_suffix(".cfg"));
             if let Some((region, piece)) = region.zip(piece) {
                 let name = piece.rsplit(['/', '\\']).next().unwrap_or("").to_lowercase();
-                let is_word = |word: &&str| !word.is_empty() && word.chars().all(char::is_alphabetic);
-                self.pieces.push((region, name.split('_').filter(is_word).map(str::to_string).collect()));
+                let is_word =
+                    |word: &&str| !word.is_empty() && word.chars().all(char::is_alphabetic);
+                self.pieces
+                    .push((region, name.split('_').filter(is_word).map(str::to_string).collect()));
             }
         }
     }
@@ -192,7 +197,8 @@ impl Regions {
         let starts = templates.match_indices("<Template>").filter_map(|(at, tag)| {
             let rest = templates[at + tag.len()..].trim_start().strip_prefix("<Name>")?;
             let (name, _) = rest.split_once("</Name>")?;
-            let is_name = !name.is_empty() && name.chars().all(|one| one.is_alphanumeric() || one == '_');
+            let is_name =
+                !name.is_empty() && name.chars().all(|one| one.is_alphanumeric() || one == '_');
             is_name.then_some((name, at))
         });
         for next in starts.map(Some).chain([None]) {
@@ -215,8 +221,11 @@ impl Regions {
             parts.pop();
             parts
         };
-        let everywhere: Words =
-            self.maps.iter().map(|(name, paths)| (name.clone(), paths.iter().flat_map(folders).collect())).collect();
+        let everywhere: Words = self
+            .maps
+            .iter()
+            .map(|(name, paths)| (name.clone(), paths.iter().flat_map(folders).collect()))
+            .collect();
         let own: Words = self
             .maps
             .iter()
@@ -268,7 +277,9 @@ impl Regions {
         let shared = self.templates.get(template);
         match shared {
             Some(shared) if !shared.regions.is_empty() => self.split(&shared.regions),
-            _ if is_building || shared.is_some_and(|own| own.is_building) => self.split(&self.default),
+            _ if is_building || shared.is_some_and(|own| own.is_building) => {
+                self.split(&self.default)
+            }
             _ => Vec::new(),
         }
     }
@@ -305,7 +316,8 @@ impl Regions {
         };
         // Of equal ones max_by_key takes the last, and the first is wanted.
         let named = |name: &&str| by_path.get(name).copied().unwrap_or((0, 0));
-        let region = maps().filter(is_among).collect::<Vec<_>>().into_iter().rev().max_by_key(named)?;
+        let region =
+            maps().filter(is_among).collect::<Vec<_>>().into_iter().rev().max_by_key(named)?;
         let why = match (own.len(), by_path.is_empty()) {
             (1, _) => Why::Only,
             (0, false) => Why::Path,
@@ -351,8 +363,12 @@ impl Regions {
 /// GlobalAmbientName of a map file.
 fn starts_with(map: &[u8]) -> Option<String> {
     let document = archive::inside(map, |name| name.to_lowercase().ends_with(DOCUMENT)).ok()??;
-    let letters: Vec<u16> =
-        value(&document, AMBIENT)?.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).collect();
+    let letters: Vec<u16> = value(&document, AMBIENT)?
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|two| u16::from_le_bytes([two[0], two[1]]))
+        .collect();
     let name = String::from_utf16_lossy(&letters);
     let name = name.trim_matches('\0').trim().to_lowercase();
     (!name.is_empty()).then_some(name)
@@ -455,7 +471,9 @@ mod tests {
     /// Node 2 with a long value 0x8004, which holds the id that is looked for, and the ambient 0x8002.
     fn older_document() -> Vec<u8> {
         let text = wide("Some_Sky");
-        let mut own = [&[1, 0x80, 4, 0, 0, 0, 0, 2, 0, 4, 0x80, 0xC8, 1][..], &[2, 0x80].repeat(100)].concat();
+        let mut own =
+            [&[1, 0x80, 4, 0, 0, 0, 0, 2, 0, 4, 0x80, 0xC8, 1][..], &[2, 0x80].repeat(100)]
+                .concat();
         own.extend([2, 0x80, text.len() as u8]);
         own.extend(text);
         own.extend([0; 10]);
@@ -467,7 +485,9 @@ mod tests {
 
     fn newer_document() -> Vec<u8> {
         let mut own = Vec::new();
-        for (id, bytes) in [(0x8001_u32, vec![0; 4]), (2, vec![]), (0x8002, wide("Sky_1")), (0, vec![])] {
+        for (id, bytes) in
+            [(0x8001_u32, vec![0; 4]), (2, vec![]), (0x8002, wide("Sky_1")), (0, vec![])]
+        {
             own.extend((bytes.len() as u32).to_le_bytes());
             own.extend(id.to_le_bytes());
             own.extend(&bytes);
@@ -497,12 +517,16 @@ mod tests {
             (2, "South", "data/base/maps/south/b.a7t"),
             (3, "South", "data/dlc9/maps/south/c.a7t"),
         ] {
-            let text = format!("<TemplateFilename>{path}</TemplateFilename><TemplateRegion>{region}</TemplateRegion>");
+            let text = format!(
+                "<TemplateFilename>{path}</TemplateFilename><TemplateRegion>{region}</TemplateRegion>"
+            );
             own.add(guid, "MapTemplate", -1, &text);
         }
         own.add(4, "Region", -1, "<RegionID>South</RegionID>");
         own.add(5, "Region", -1, "<Name>no id</Name>");
-        for (guid, region, piece, air) in [(6, 4, "token_summer_01", SHIMMER), (7, 5, "token_winter_02", "<Other>")] {
+        for (guid, region, piece, air) in
+            [(6, 4, "token_summer_01", SHIMMER), (7, 5, "token_winter_02", "<Other>")]
+        {
             let text = format!(
                 "<Session><Region>{region}</Region><WorldMapAsset>data/ui/{piece}.cfg</WorldMapAsset></Session>\
                  {air}0.75</MirageEffectIntensity>"
@@ -536,7 +560,12 @@ mod tests {
         own.add(8, "Session", -1, "<Session><Region>4</Region></Session><MirageEffectIntensity>2<");
         own.add(9, "Region", -1, "<RegionID>North</RegionID>");
         own.add(15, "Session", -1, "<Session><Region>9</Region></Session>");
-        own.add(16, "Session", -1, "<Session><Region>9</Region></Session><MirageEffectIntensity>3<");
+        own.add(
+            16,
+            "Session",
+            -1,
+            "<Session><Region>9</Region></Session><MirageEffectIntensity>3<",
+        );
         assert_eq!(["South", "North", "West"].map(|region| own.shimmer(region)), [0.75, 0.0, 0.0]);
         assert_eq!(table(false).shimmer("South"), 0.0);
     }
@@ -544,10 +573,15 @@ mod tests {
     #[test]
     fn a_ship_is_known_by_its_template_or_that_of_its_parent() {
         let mut own = table(true);
-        for (guid, template, base) in [(20, SWIMS, -1), (21, "", 20), (22, "", 21), (23, "House", 20)] {
+        for (guid, template, base) in
+            [(20, SWIMS, -1), (21, "", 20), (22, "", 21), (23, "House", 20)]
+        {
             own.add(guid, template, base, "");
         }
-        assert_eq!([20, 21, 22, 23, 99].map(|guid| own.swims(guid)), [true, true, true, false, false]);
+        assert_eq!(
+            [20, 21, 22, 23, 99].map(|guid| own.swims(guid)),
+            [true, true, true, false, false]
+        );
     }
 
     #[test]
@@ -576,7 +610,10 @@ mod tests {
         assert_eq!(table(true).choose(&[], path), Some(("South", Why::Path)));
         assert_eq!(table(false).choose(&[], path), Some(("North", Why::First)));
         // "token" is on both pieces, so it names neither.
-        assert_eq!(table(true).choose(&[], "data/base/graphics/token/a.cfg"), Some(("North", Why::First)));
+        assert_eq!(
+            table(true).choose(&[], "data/base/graphics/token/a.cfg"),
+            Some(("North", Why::First))
+        );
         assert_eq!(Regions::default().choose(&[], path), None);
     }
 }

@@ -168,3 +168,40 @@ check's 15 minutes, before and after the rocks of the same day. Now 139 s with a
   with the old version, which never finished. Round trips OK: 3 objects per game,
   and the Coliseum (7,292 objects, 463,540 faces, 277 of 277 images; 211 s with staging, reopening and export).
 - TESTS: `test_blender_import_speed`.
+
+## What Blender's own source says we can lean on (read on github.com/blender/blender, branch main, 2026-12-30)
+
+For job F60 (everything of an object in Blender). Read by a helper of main in Blender's source, file by file; **a lead until step 0
+of F60 has tried each point in the installed Blender 5.3** (main's branch is newer than an installed version). GitHub holds mirrors;
+Blender is developed at projects.blender.org.
+
+- **Our own vertex data arrives by itself.** The glTF importer (`scripts/addons_core/io_scene_gltf2/blender/imp/mesh.py`,
+  `do_primitives`) takes every primitive attribute whose name begins with `_` (or `KHR_`) and makes a mesh attribute of that name on
+  the domain `POINT` (`mesh.attributes.new(name, type, 'POINT')`), with no option to switch on. So `_WIND` and the like need nothing
+  from our add-on but to be written into the GLB. `COLOR_n` becomes a `BYTE_COLOR` colour attribute (`Color`, `Color.001`): bytes, so
+  not the place for exact numbers.
+- **Extras arrive as custom properties.** `blender/com/extras.py`, `set_extras`: each key of a glTF `extras` dict is written as a
+  custom property on the mesh, the object and the bones (`blender/imp/node.py`, `create_object`). Option `import_scene_extras`
+  (default on; read from a summary, not the raw line). What the export puts there for particles and materials can be read back
+  from `obj["..."]`.
+- **The importer can be extended without changing it.** `io/imp/user_extensions.py`, `import_user_extensions(hook_name, gltf, ...)`
+  calls a method of that name on each registered extension. Hooks seen: `gather_import_mesh_before_hook`,
+  `gather_import_mesh_after_hook`, `gather_import_mesh_options`, `gather_import_decode_primitive`,
+  `gather_import_node_before_hook`, `gather_import_node_after_hook`, `gather_import_light_after_hook`,
+  `gather_import_camera_after_hook`, and two for point clouds. Our add-on can build wind and particles in the `after` hooks.
+- **Geometry Nodes has every node the plan needs** (`source/blender/nodes/geometry/nodes/`, each file opened): Simulation Input and
+  Output (`node_geo_simulation.cc`), Named Attribute, Store Named Attribute, Set Position, Scene Time, Points, Mesh to Points,
+  Instance on Points, Delete Geometry, Set Material, Image Texture, and Camera Info (`node_geo_camera_info.cc`: Projection Matrix,
+  Focal Length, Sensor, Shift, clip distances, Is Orthographic). Wind is Named Attribute + Scene Time + Set Position; a particle
+  effect is a simulation zone that makes, moves and deletes points, with a quad instanced on each. Camera Info gives no view
+  direction by itself: quads that face the camera need the camera object's transform as well (to try in step 0).
+- **Attribute types** (`source/blender/makesrna/intern/rna_attribute.cc`): FLOAT, INT, BOOLEAN, FLOAT_VECTOR, FLOAT_COLOR,
+  QUATERNION, FLOAT4X4, STRING, INT8, INT16_2D, INT32_2D, FLOAT2, FLOAT4, BYTE_COLOR; on a mesh the domains POINT, EDGE, FACE, CORNER.
+- **The old particle system is still in the source** (`blenkernel/intern/particle_system.cc`, `particle.cc`), not marked as removed
+  in the parts read. We do not build on it: it cannot take a formula of ours for colour and size over life; nodes can.
+- **Speakers exist** (`makesrna/intern/rna_speaker.cc`): `sound`, `volume`, `pitch`, `distance_max`, `distance_reference`,
+  `attenuation`, cone angles, `muted`.
+- **Displacement in a material** (`rna_material.cc`): `BUMP`, `DISPLACEMENT`, `BOTH`. Whether the viewport's renderer moves the
+  mesh by it was NOT found in the source read; wind goes through Geometry Nodes, which does not depend on it.
+- NOT read: the importer's handling of extras on materials; `conversion.py` (which glTF component type becomes which attribute
+  type); the 11 repositories of the organisation that the page did not list.

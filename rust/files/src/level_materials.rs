@@ -83,8 +83,9 @@ fn is_alike(one: &Material, other: &Material) -> bool {
 /// names.
 pub fn numbers(entry: &Node, level: usize, count: usize) -> Vec<Option<usize>> {
     let row = |at: usize| {
-        let rows = entry.child("materiallodinfos")?.children.iter().filter(|one| one.name == "i");
-        let own = rows.skip(at).next()?.child("indices");
+        let mut rows =
+            entry.child("materiallodinfos")?.children.iter().filter(|one| one.name == "i");
+        let own = rows.nth(at)?.child("indices");
         let all = own.into_iter().flat_map(|own| &own.children).filter(|one| !one.text.is_empty());
         let number = |one: &Node| one.text.parse().ok().filter(|&own: &usize| own < count);
         Some(all.map(number).collect::<Vec<_>>())

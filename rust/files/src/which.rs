@@ -45,9 +45,7 @@ pub fn why(folder: &Path) -> String {
             continue;
         }
         let mut head = Vec::new();
-        match File::open(own.path())
-            .and_then(|file| file.take(MAGIC_SIZE).read_to_end(&mut head))
-        {
+        match File::open(own.path()).and_then(|file| file.take(MAGIC_SIZE).read_to_end(&mut head)) {
             Ok(_) => {
                 let is_of = Shape::told(&head).map(Shape::is_old);
                 is_new |= is_of == Some(false);

@@ -25,10 +25,13 @@ pub struct Groups {
 }
 
 pub fn groups(paths: &[&str], words: &Words) -> Option<Groups> {
-    let low: Vec<String> = paths.iter().map(|path| {
-        let plain = path.is_ascii() && !path.contains(['\\', '\n']);
-        plain.then(|| path.to_ascii_lowercase())
-    }).collect::<Option<_>>()?;
+    let low: Vec<String> = paths
+        .iter()
+        .map(|path| {
+            let plain = path.is_ascii() && !path.contains(['\\', '\n']);
+            plain.then(|| path.to_ascii_lowercase())
+        })
+        .collect::<Option<_>>()?;
     let keys: Vec<String> = low.iter().map(|path| key(path, words)).collect();
     let mut numbers = HashMap::with_capacity(keys.len());
     let mut present: HashMap<&str, ()> = HashMap::with_capacity(keys.len());
@@ -90,8 +93,9 @@ fn parent(path: &str) -> &str {
 fn split_kind(path: &str) -> (&str, &str) {
     let name = path.len() - last(path).len();
     match path.rfind('.') {
-        Some(at) if at > name && path[name..at].bytes().any(|byte| byte != b'.') =>
-            (&path[..at], &path[at + 1..]),
+        Some(at) if at > name && path[name..at].bytes().any(|byte| byte != b'.') => {
+            (&path[..at], &path[at + 1..])
+        }
         _ => (path, ""),
     }
 }
@@ -111,8 +115,10 @@ fn is_lod(folder: &str) -> bool {
 /// *stem* without the longest of what `_GROUP_SUFFIX_RE` matches at its end: a LOD, a word
 /// for the kind of picture, a number and again a LOD, each if it is there.
 fn without_ending<'a>(stem: &'a str, words: &Words) -> &'a str {
-    stem.char_indices().filter(|(_, letter)| matches!(letter, '_' | '-'))
-        .find(|&(at, _)| is_ending(&stem[at..], 0, words)).map_or(stem, |(at, _)| &stem[..at])
+    stem.char_indices()
+        .filter(|(_, letter)| matches!(letter, '_' | '-'))
+        .find(|&(at, _)| is_ending(&stem[at..], 0, words))
+        .map_or(stem, |(at, _)| &stem[..at])
 }
 
 fn is_ending(text: &str, step: u8, words: &Words) -> bool {
@@ -122,22 +128,30 @@ fn is_ending(text: &str, step: u8, words: &Words) -> bool {
     let behind = text.strip_prefix(['_', '-']);
     let taken = behind.is_some_and(|rest| match step {
         0 | 3 => lod(rest).is_some_and(|(_, rest)| is_ending(rest, step + 1, words)),
-        1 => words.endings.iter().filter_map(|word| rest.strip_prefix(word))
+        1 => words
+            .endings
+            .iter()
+            .filter_map(|word| rest.strip_prefix(word))
             .any(|rest| is_ending(rest, step + 1, words)),
-        _ => rest.strip_prefix(|letter: char| letter.is_ascii_digit())
+        _ => rest
+            .strip_prefix(|letter: char| letter.is_ascii_digit())
             .is_some_and(|rest| is_ending(rest, step + 1, words)),
     });
     taken || is_ending(text, step + 1, words)
 }
 
 /// What orders the files of one asset.
-fn rank<'a>(path: &'a str, words: &Words) -> (Reverse<usize>, bool, u8, String) {
+fn rank(path: &str, words: &Words) -> (Reverse<usize>, bool, u8, String) {
     let (stem, kind) = split_kind(path);
     let stem = last(stem);
     let place = words.kinds.iter().rev().position(|&one| one == kind).map_or(0, |at| at + 1);
     let number = stem.match_indices("lod").find_map(|(at, _)| lod(&stem[at..]));
-    (Reverse(place), stem.contains("cutout"), number.map_or(0, |(digit, _)| digit),
-     path.to_string())
+    (
+        Reverse(place),
+        stem.contains("cutout"),
+        number.map_or(0, |(digit, _)| digit),
+        path.to_string(),
+    )
 }
 
 #[cfg(test)]
@@ -154,8 +168,13 @@ mod tests {
 
     #[test]
     fn the_parts_of_an_asset_share_its_key() {
-        for path in ["data/a/x.cfg", "shared/a/x.cfg", "data/a/rdm/x_lod0.rdm",
-                     "data/a/maps/lod4/pbr_x_lod4_diff_0.dds", "data/a/maps/x-cutout_1_lod-2.dds"] {
+        for path in [
+            "data/a/x.cfg",
+            "shared/a/x.cfg",
+            "data/a/rdm/x_lod0.rdm",
+            "data/a/maps/lod4/pbr_x_lod4_diff_0.dds",
+            "data/a/maps/x-cutout_1_lod-2.dds",
+        ] {
             assert_eq!(key(path, &words()), "data/a/x", "{path}");
         }
         assert_eq!(key("_lod1.rdm", &words()), "/_lod1");
@@ -164,8 +183,14 @@ mod tests {
 
     #[test]
     fn the_leading_file_comes_first() {
-        let paths = ["d/x/maps/x_diff_0.dds", "d/x/rdm/x_lod1.rdm", "d/x/rdm/x_lod0.rdm",
-                     "d/x/rdm/y.rdm", "d/x/x.cfg", "e/z.cfg"];
+        let paths = [
+            "d/x/maps/x_diff_0.dds",
+            "d/x/rdm/x_lod1.rdm",
+            "d/x/rdm/x_lod0.rdm",
+            "d/x/rdm/y.rdm",
+            "d/x/x.cfg",
+            "e/z.cfg",
+        ];
         let found = groups(&paths, &words()).unwrap();
         assert_eq!(found.order, [4, 2, 3, 1, 0, 5]);
         assert_eq!(found.sizes, [5, 1]);

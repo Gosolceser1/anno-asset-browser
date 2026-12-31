@@ -79,7 +79,11 @@ impl Reader<'_> {
             condition: around.value("visibilitycondition").into(),
         };
         Some(match kind {
-            "Headline" => row(Kind::Headline, "", if self.is_117() { value("headline") } else { value("headlineheadline") }),
+            "Headline" => row(
+                Kind::Headline,
+                "",
+                if self.is_117() { value("headline") } else { value("headlineheadline") },
+            ),
             "Combobox" => {
                 let entries = values.find("entries").map_or(&[][..], |own| &own.children);
                 let entries = entries.iter().map(|own| self.text(own.value("text"))).collect();
@@ -99,7 +103,9 @@ impl Reader<'_> {
         for one in &node.children {
             // What only consoles have.
             let is_elsewhere = one.name == "alternativecontainer"
-                || one.child("visibleonplatform").is_some_and(|own| !own.text.split(';').any(|own| own == "PC"))
+                || one
+                    .child("visibleonplatform")
+                    .is_some_and(|own| !own.text.split(';').any(|own| own == "PC"))
                 || one.value("hideonplatform").split(';').any(|own| own == "PC");
             if is_elsewhere {
                 continue;
@@ -140,12 +146,21 @@ pub fn menus(game: &Game) -> Result<Vec<Menu>, String> {
         let start = assets[..at].rfind("<Asset>").unwrap_or(at);
         let end = assets[at..].find("</Asset>").map_or(assets.len(), |own| at + own);
         let Some(menu) = reader.menu(&assets[start..end]) else { continue };
-        let is_known = |row: &Row| found.iter().any(|own| own.rows.iter().any(|own| own.option == row.option));
-        if !menu.rows.iter().any(|row| ABOUT_PICTURES.contains(&row.option.as_str()) && is_known(row)) {
+        let is_known =
+            |row: &Row| found.iter().any(|own| own.rows.iter().any(|own| own.option == row.option));
+        if !menu
+            .rows
+            .iter()
+            .any(|row| ABOUT_PICTURES.contains(&row.option.as_str()) && is_known(row))
+        {
             found.push(menu);
         }
     }
-    if found.is_empty() { Err("NOT FOUND: the options menus of the game".into()) } else { Ok(found) }
+    if found.is_empty() {
+        Err("NOT FOUND: the options menus of the game".into())
+    } else {
+        Ok(found)
+    }
 }
 
 /// `DLSSFrameGen` as `dlss`, `frame`, `gen`.
@@ -158,8 +173,8 @@ fn words(name: &str) -> Vec<String> {
         }
         let before = at.checked_sub(1).map(|own| letters[own]);
         let is_next_small = letters.get(at + 1).is_some_and(|own| own.is_lowercase());
-        let begins = letter.is_uppercase()
-            && before.is_none_or(|own| !own.is_uppercase() || is_next_small);
+        let begins =
+            letter.is_uppercase() && before.is_none_or(|own| !own.is_uppercase() || is_next_small);
         if begins || found.is_empty() {
             found.push(String::new());
         }
@@ -181,7 +196,9 @@ pub fn fits(option: &str, key: &str) -> usize {
     }
     let many = option.len().min(key.len());
     let same = |one: &[String], other: &[String]| {
-        one.iter().zip(other).all(|(one, other)| one.starts_with(other.as_str()) || other.starts_with(one.as_str()))
+        one.iter()
+            .zip(other)
+            .all(|(one, other)| one.starts_with(other.as_str()) || other.starts_with(one.as_str()))
     };
     let begins = same(&option[..many], &key[..many]);
     let ends = same(&option[option.len() - many..], &key[key.len() - many..]);
@@ -203,15 +220,32 @@ mod tests {
     #[test]
     fn options_and_the_keys_of_the_files() {
         let keys = [
-            "Water", "AA", "FeedbackQualityLevel", "Upscaling", "DLSS", "XeSS", "DLSSModel", "Reflex", "XeLL",
-            "FrameGeneration", "DLSSFrameGenMode", "FSRFrameGenMode", "VSync",
+            "Water",
+            "AA",
+            "FeedbackQualityLevel",
+            "Upscaling",
+            "DLSS",
+            "XeSS",
+            "DLSSModel",
+            "Reflex",
+            "XeLL",
+            "FrameGeneration",
+            "DLSSFrameGenMode",
+            "FSRFrameGenMode",
+            "VSync",
         ];
         let of = |option| key_of(option, keys.into_iter()).unwrap_or("");
         assert_eq!(of("AntiAlias"), "AA");
         assert_eq!(of("Feedback"), "FeedbackQualityLevel");
-        assert_eq!((of("UpscalingIndex"), of("DLSS"), of("DLSSModel")), ("Upscaling", "DLSS", "DLSSModel"));
+        assert_eq!(
+            (of("UpscalingIndex"), of("DLSS"), of("DLSSModel")),
+            ("Upscaling", "DLSS", "DLSSModel")
+        );
         assert_eq!((of("NvidiaReflex"), of("IntelXeLL")), ("Reflex", "XeLL"));
-        assert_eq!((of("FrameGenerationIndex"), of("DLSSFrameGenerationIndex")), ("FrameGeneration", "DLSSFrameGenMode"));
+        assert_eq!(
+            (of("FrameGenerationIndex"), of("DLSSFrameGenerationIndex")),
+            ("FrameGeneration", "DLSSFrameGenMode")
+        );
         assert_eq!((of("Resolution"), of("Terrain")), ("", ""));
         let keys = ["Anti-Aliasing", "SMAA", "PostEffects", "VSYNC", "FSRUpscaling"];
         let of = |option| key_of(option, keys.into_iter()).unwrap_or("");
@@ -221,10 +255,11 @@ mod tests {
 
     #[test]
     fn the_shapes_of_the_two_games() {
-        let texts: HashMap<String, String> = [("1", "Shadow Quality"), ("2", "Low"), ("3", "High"), ("4", "Graphics")]
-            .into_iter()
-            .map(|(id, text)| (id.into(), text.into()))
-            .collect();
+        let texts: HashMap<String, String> =
+            [("1", "Shadow Quality"), ("2", "Low"), ("3", "High"), ("4", "Graphics")]
+                .into_iter()
+                .map(|(id, text)| (id.into(), text.into()))
+                .collect();
         let box_of = |source: &str| {
             format!(
                 "<Template>OptionCombobox</Template><Values><OptionCombobox><Entries><Item><Text>2</Text></Item><Item>\
@@ -233,7 +268,9 @@ mod tests {
             )
         };
         let (one, other) = (box_of("[Options GraphicsQuality]"), box_of("Options.GraphicsQuality"));
-        let old = format!("<Asset><SettingsMenu><SettingsTabText>4</SettingsTabText><Item><Controls>{one}</Controls></Item></SettingsMenu>");
+        let old = format!(
+            "<Asset><SettingsMenu><SettingsTabText>4</SettingsTabText><Item><Controls>{one}</Controls></Item></SettingsMenu>"
+        );
         let new = format!(
             "<Asset><SettingsMenu><Item><Element><Template>OptionHeadline</Template><Values><Headline><Headline>4\
              </Headline></Headline></Values></Element></Item><Item><Element>{other}</Element></Item></SettingsMenu>"
@@ -263,8 +300,12 @@ mod tests {
                 println!("MENU {}", menu.title);
                 for own in &menu.rows {
                     assert!(!own.title.is_empty(), "{own:?}");
-                    let key = key_of(&own.option, quality.settings.iter().map(|own| own.name.as_str()));
-                    println!("  {:?} {} | {} | {key:?} | {} | {}", own.kind, own.option, own.title, own.condition, own.picture);
+                    let key =
+                        key_of(&own.option, quality.settings.iter().map(|own| own.name.as_str()));
+                    println!(
+                        "  {:?} {} | {} | {key:?} | {} | {}",
+                        own.kind, own.option, own.title, own.condition, own.picture
+                    );
                 }
             }
             assert_eq!(found.len(), if game.which == Which::Anno117 { 2 } else { 1 });

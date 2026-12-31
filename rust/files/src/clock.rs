@@ -126,7 +126,9 @@ impl Clock {
     /// at 0 and 23.999, Anno 117 goes around.)
     pub fn period(&self, hour: f64) -> Period {
         let start = self.spans[0].rem_euclid(HOURS);
-        let later = |own: f64| own.rem_euclid(HOURS) + if own.rem_euclid(HOURS) < start { HOURS } else { 0.0 };
+        let later = |own: f64| {
+            own.rem_euclid(HOURS) + if own.rem_euclid(HOURS) < start { HOURS } else { 0.0 }
+        };
         let [rise, risen, set, gone] = self.spans.map(later);
         let hour = later(hour);
         let (part, from, to) = if hour < risen {
@@ -180,12 +182,13 @@ pub(crate) mod tests {
             .filter(|(name, _)| **name != without)
             .map(|(name, hour)| format!("<{name}>{hour}</{name}>"))
             .collect();
-        format!("<FixTimes><Dawn><Time>6</Time></Dawn><Night><Icon>1</Icon></Night></FixTimes>{hours}{SUNSET}")
+        format!(
+            "<FixTimes><Dawn><Time>6</Time></Dawn><Night><Icon>1</Icon></Night></FixTimes>{hours}{SUNSET}"
+        )
     }
 
     /// As both games ship them.
-    const SUNSET: &str =
-        "<NightTimespans><BeginSunset>19.8</BeginSunset><EndSunset>22.8</EndSunset></NightTimespans>";
+    const SUNSET: &str = "<NightTimespans><BeginSunset>19.8</BeginSunset><EndSunset>22.8</EndSunset></NightTimespans>";
     const USUAL: &str = "<DefaultContainerValues><DayNightFeature><FixTimes /></DayNightFeature>\
         </DefaultContainerValues><DefaultValues><DayNightFeature><NightTimespans><BeginSunrise>2.4</BeginSunrise>\
         <EndSunrise>7.2</EndSunrise><BeginSunset>16.8</BeginSunset><EndSunset>21.6</EndSunset></NightTimespans>\
@@ -198,7 +201,15 @@ pub(crate) mod tests {
         assert_eq!(clock.day, None);
         let says = "<A><DayCycleDuration>1500</DayCycleDuration></A>";
         assert_eq!(day(&Node::read(says)), Some(1.5));
-        for (hour, light) in [(0.0, 0.0), (6.0, 6.0), (8.0, 8.0), (13.0, 11.5), (18.0, 15.0), (21.0, 18.0), (22.5, 21.0)] {
+        for (hour, light) in [
+            (0.0, 0.0),
+            (6.0, 6.0),
+            (8.0, 8.0),
+            (13.0, 11.5),
+            (18.0, 15.0),
+            (21.0, 18.0),
+            (22.5, 21.0),
+        ] {
             assert!((clock.light(hour) * HOURS - light).abs() < 1e-12, "{hour}");
         }
     }

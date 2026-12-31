@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-const DEEPEST: usize = 64;      // includes inside each other, as in Python
+const DEEPEST: usize = 64; // includes inside each other, as in Python
 
 pub struct Sources<'a> {
     /// The text of each file that was read, by its path.
@@ -38,7 +38,10 @@ pub struct Material {
 pub enum Problem {
     Told(String),
     /// A word that does not belong into a material: Python writes it its own way.
-    Unexpected { material: String, word: String },
+    Unexpected {
+        material: String,
+        word: String,
+    },
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -57,14 +60,18 @@ pub fn read(effects: &[&str], sources: &Sources, grammar: &Grammar) -> Option<Ve
     let next = AtomicUsize::new(0);
     let cores = thread::available_parallelism().map_or(1, |cores| cores.get()).min(effects.len());
     let mut done: Vec<(usize, Option<Effect>)> = thread::scope(|scope| {
-        let running: Vec<_> = (0..cores).map(|_| scope.spawn(|| {
-            let mut mine = Vec::new();
-            loop {
-                let number = next.fetch_add(1, Ordering::Relaxed);
-                let Some(&path) = effects.get(number) else { break mine };
-                mine.push((number, effect(path, &lines, sources, grammar)));
-            }
-        })).collect();
+        let running: Vec<_> = (0..cores)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut mine = Vec::new();
+                    loop {
+                        let number = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(&path) = effects.get(number) else { break mine };
+                        mine.push((number, effect(path, &lines, sources, grammar)));
+                    }
+                })
+            })
+            .collect();
         running.into_iter().flat_map(|one| one.join().expect("an effect")).collect()
     });
     done.sort_by_key(|(number, _)| *number);
@@ -76,20 +83,22 @@ type Lines<'a> = HashMap<&'a str, Vec<String>>;
 fn effect(path: &str, lines: &Lines, sources: &Sources, grammar: &Grammar) -> Option<Effect> {
     let strange = Cell::new(false);
     let mut reader = Preprocessor {
-        lines, sources, strange: &strange, defines: HashMap::new(),
-        output: String::new(), problems: Vec::new(),
+        lines,
+        sources,
+        strange: &strange,
+        defines: HashMap::new(),
+        output: String::new(),
+        problems: Vec::new(),
     };
     reader.file(path, lines.get(path)?, 0)?;
     let Preprocessor { mut output, problems, .. } = reader;
-    output.pop();               // the line break is between the lines, not behind the last
+    output.pop(); // the line break is between the lines, not behind the last
     let words = words(&output, &strange);
     if strange.get() {
         return None;
     }
-    let mut found = Effect {
-        entries: Vec::new(),
-        problems: problems.into_iter().map(Problem::Told).collect(),
-    };
+    let mut found =
+        Effect { entries: Vec::new(), problems: problems.into_iter().map(Problem::Told).collect() };
     materials(&words, grammar, &mut found);
     Some(found)
 }
@@ -149,7 +158,8 @@ fn whole_number(text: &str, strange: &Cell<bool>) -> Option<i64> {
     let text = text.trim();
     let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
     if digits.starts_with(|letter: char| letter.is_ascii_digit() || !letter.is_ascii())
-        && digits.contains(|letter: char| letter == '_' || !letter.is_ascii()) {
+        && digits.contains(|letter: char| letter == '_' || !letter.is_ascii())
+    {
         strange.set(true);
     }
     if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -198,7 +208,9 @@ impl<'a> Preprocessor<'a> {
             let rest = directive[word.len()..].trim();
             match word {
                 "ifdef" | "ifndef" => {
-                    let known = rest.split_whitespace().next()
+                    let known = rest
+                        .split_whitespace()
+                        .next()
                         .is_some_and(|name| self.defines.contains_key(name));
                     let value = known == (word == "ifdef");
                     stack.push(Branch { taking: value, taken: value, parent: live });
@@ -216,12 +228,15 @@ impl<'a> Preprocessor<'a> {
                 },
                 "else" => match stack.pop() {
                     None => self.problems.push(format!("{path}: #else without #if")),
-                    Some(Branch { taken, parent, .. }) =>
-                        stack.push(Branch { taking: !taken, taken: true, parent }),
+                    Some(Branch { taken, parent, .. }) => {
+                        stack.push(Branch { taking: !taken, taken: true, parent })
+                    }
                 },
-                "endif" => if stack.pop().is_none() {
-                    self.problems.push(format!("{path}: #endif without #if"));
-                },
+                "endif" => {
+                    if stack.pop().is_none() {
+                        self.problems.push(format!("{path}: #endif without #if"));
+                    }
+                }
                 "define" if live => {
                     let name = first_word(rest, self.strange);
                     if !name.is_empty() {
@@ -236,8 +251,9 @@ impl<'a> Preprocessor<'a> {
                     let resolved = *self.sources.includes.get(&(path, target))?;
                     match self.lines.get(resolved) {
                         Some(lines) => self.file(resolved, lines, depth + 1)?,
-                        None => self.problems.push(
-                            format!("{path}: #include \"{target}\" not found")),
+                        None => {
+                            self.problems.push(format!("{path}: #include \"{target}\" not found"))
+                        }
                     }
                 }
                 _ => {}
@@ -252,7 +268,8 @@ impl<'a> Preprocessor<'a> {
     fn holds(&self, expression: &str) -> bool {
         let text = expression.split("//").next().unwrap_or("");
         Condition { rest: text, defines: &self.defines, strange: self.strange }
-            .either().is_some_and(|value| value != 0)
+            .either()
+            .is_some_and(|value| value != 0)
     }
 }
 
@@ -299,9 +316,15 @@ impl<'b> Condition<'_, 'b> {
     }
 
     fn compared(&mut self) -> Option<i64> {
-        const SIGNS: [(&str, fn(&i64, &i64) -> bool); 6] =
-            [("==", i64::eq), ("!=", i64::ne), (">=", i64::ge), ("<=", i64::le),
-             (">", i64::gt), ("<", i64::lt)];
+        type Holds = fn(&i64, &i64) -> bool;
+        const SIGNS: [(&str, Holds); 6] = [
+            ("==", i64::eq),
+            ("!=", i64::ne),
+            (">=", i64::ge),
+            ("<=", i64::le),
+            (">", i64::gt),
+            ("<", i64::lt),
+        ];
         let mut value = self.single()?;
         while let Some((_, holds)) = SIGNS.iter().find(|(sign, _)| self.skip(sign)) {
             value = i64::from(holds(&value, &self.single()?));
@@ -347,14 +370,17 @@ fn words<'a>(text: &'a str, strange: &Cell<bool>) -> Vec<&'a str> {
     let mut found = Vec::new();
     let mut rest = text;
     while let Some(letter) = rest.chars().next() {
-        let run = |from: usize| rest[from..].find(|letter| !in_word(letter) && letter != '.')
-            .map_or(rest.len(), |at| from + at);
+        let run = |from: usize| {
+            rest[from..]
+                .find(|letter| !in_word(letter) && letter != '.')
+                .map_or(rest.len(), |at| from + at)
+        };
         let length = if letter.is_whitespace() {
             rest.len() - rest.trim_start().len()
         } else if rest.starts_with("//") {
             rest.find('\n').map_or(rest.len(), |at| at + 1)
-        } else if rest.starts_with("/*") {
-            rest[2..].find("*/").map_or(rest.len(), |at| at + 4)
+        } else if let Some(comment) = rest.strip_prefix("/*") {
+            comment.find("*/").map_or(rest.len(), |at| at + 4)
         } else {
             let length = match letter {
                 '"' => rest[1..].find('"').map_or(rest.len(), |at| at + 2),
@@ -362,8 +388,10 @@ fn words<'a>(text: &'a str, strange: &Cell<bool>) -> Vec<&'a str> {
                 _ if in_word(letter) || letter == '.' => run(0),
                 _ => letter.len_utf8(),
             };
-            if letter != '"' && !(rest[..length].is_ascii()
-                && rest[length..].chars().next().is_none_or(|next| next.is_ascii())) {
+            if letter != '"'
+                && !(rest[..length].is_ascii()
+                    && rest[length..].chars().next().is_none_or(|next| next.is_ascii()))
+            {
                 strange.set(true);
             }
             found.push(&rest[..length]);
@@ -388,7 +416,10 @@ fn materials(words: &[&str], grammar: &Grammar, found: &mut Effect) {
         while at < words.len() && words[at] != "}" {
             let head = words[at];
             let entry = |kind: &str, name: &str, fields| Material {
-                kind: kind.into(), name: name.into(), material: material.into(), fields,
+                kind: kind.into(),
+                name: name.into(),
+                material: material.into(),
+                fields,
             };
             if head == ";" {
                 at += 1;
@@ -396,7 +427,8 @@ fn materials(words: &[&str], grammar: &Grammar, found: &mut Effect) {
                 found.entries.push(entry("category", words[at + 1], Vec::new()));
                 at += 2;
             } else if (head == grammar.define || grammar.types.contains(&head))
-                && at + 1 < words.len() {
+                && at + 1 < words.len()
+            {
                 let name = words[at + 1];
                 let mut fields = Vec::new();
                 at += 2;
@@ -406,9 +438,9 @@ fn materials(words: &[&str], grammar: &Grammar, found: &mut Effect) {
                 let kind = if head == grammar.define { "define" } else { head };
                 found.entries.push(entry(kind, name, fields));
             } else {
-                found.problems.push(Problem::Unexpected {
-                    material: material.into(), word: head.into(),
-                });
+                found
+                    .problems
+                    .push(Problem::Unexpected { material: material.into(), word: head.into() });
                 at += 1;
             }
         }
@@ -452,7 +484,10 @@ mod tests {
             includes: [(("a.fx", "b.fxh"), "b.fxh"), (("a.fx", "none"), "none")].into(),
         };
         let grammar = Grammar {
-            material: "material", category: "category", define: "define", types: vec!["float"],
+            material: "material",
+            category: "category",
+            define: "define",
+            types: vec!["float"],
         };
         read(&["a.fx"], &sources, &grammar).map(|mut all| all.remove(0))
     }
@@ -460,19 +495,28 @@ mod tests {
     #[test]
     fn a_material_behind_an_include_and_a_condition() {
         let found = told(&[
-            ("a.fx", "#define A 2 // two\n#include \"b.fxh\"\n#if defined(B) && A >= 2\n\
+            (
+                "a.fx",
+                "#define A 2 // two\n#include \"b.fxh\"\n#if defined(B) && A >= 2\n\
               material M { category X; float f { min = -1.5, default = color(1, 2) } odd }\n\
-              #else\nmaterial N { category Y }\n#endif\n#include <none>"),
+              #else\nmaterial N { category Y }\n#endif\n#include <none>",
+            ),
             ("b.fxh", "/* #endif\n */#define \\\n B"),
-        ]).unwrap();
+        ])
+        .unwrap();
         let kinds: Vec<_> = found.entries.iter().map(|one| (&*one.kind, &*one.name)).collect();
         assert_eq!(kinds, [("category", "X"), ("float", "f")]);
-        assert_eq!(found.entries[1].fields,
-                   [("min".into(), "-1.5".into()), ("default".into(), "color(1,2)".into())]);
-        assert_eq!(found.problems, [
-            Problem::Told("a.fx: #include \"none\" not found".into()),
-            Problem::Unexpected { material: "M".into(), word: "odd".into() },
-        ]);
+        assert_eq!(
+            found.entries[1].fields,
+            [("min".into(), "-1.5".into()), ("default".into(), "color(1,2)".into())]
+        );
+        assert_eq!(
+            found.problems,
+            [
+                Problem::Told("a.fx: #include \"none\" not found".into()),
+                Problem::Unexpected { material: "M".into(), word: "odd".into() },
+            ]
+        );
     }
 
     #[test]

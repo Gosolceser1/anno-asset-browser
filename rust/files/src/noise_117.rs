@@ -47,7 +47,8 @@ pub struct Noise {
 impl Noise {
     /// `None`: NOT FOUND.
     pub fn read(program: &Program) -> Option<Self> {
-        let fade = format!("c5c2590d{ANY}c5f857c0c5fa2ac0c54a5cc0c5f25c05{ANY}c5fa59d7c5ea581d{ANY}");
+        let fade =
+            format!("c5c2590d{ANY}c5f857c0c5fa2ac0c54a5cc0c5f25c05{ANY}c5fa59d7c5ea581d{ANY}");
         let rises = format!("c5fa590d{ANY}c5fa1005{ANY}e8{ANY}c5fa5c05{ANY}");
         let falls = format!("c5c2590d{ANY}c5fa1005{ANY}e8{ANY}c5ca5cc0");
         Some(Self {
@@ -86,7 +87,10 @@ impl Noise {
         let mix = |share: f64, one: f64, two: f64| one + share * (two - one);
         // The corner of the cell that is so many steps away along each axis.
         let corner = |dx: u8, dy: u8, dz: u8| {
-            let hash = next(next(next(cells[0], dx), cells[1].wrapping_add(dy)), cells[2].wrapping_add(dz));
+            let hash = next(
+                next(next(cells[0], dx), cells[1].wrapping_add(dy)),
+                cells[2].wrapping_add(dz),
+            );
             slope(hash, [x - f64::from(dx), y - f64::from(dy), z - f64::from(dz)])
         };
         let along = |dy: u8, dz: u8| mix(fx, corner(0, dy, dz), corner(1, dy, dz));
@@ -126,7 +130,7 @@ fn table(program: &Program) -> Option<[u8; 256]> {
     let mut found = Vec::new();
     for at in (0..code.len()).filter(|&at| code[at..].starts_with(&LOAD)) {
         let own: [u8; EACH] = program.exactly(place(start, &code, at + 8, at + 8)?)?;
-        found.extend(own.chunks_exact(4).map(|own| own[0]));
+        found.extend(own.as_chunks::<4>().0.iter().map(|own| own[0]));
     }
     let table: [u8; 256] = found.try_into().ok()?;
     let mut sorted = table;
@@ -157,11 +161,16 @@ pub(crate) mod tests {
     #[test]
     fn a_curve_goes_from_nothing_to_all() {
         let noise = noise();
-        for name in ["Linear", "EaseInCubic", "EaseInOutCubic", "EaseInCirc", "EaseInExpo", "EaseOutExpo"] {
+        for name in
+            ["Linear", "EaseInCubic", "EaseInOutCubic", "EaseInCirc", "EaseInExpo", "EaseOutExpo"]
+        {
             let own = |share| noise.bent(Curve::named(name).unwrap(), share);
             assert_eq!(own(0.0), 0.0, "{name}");
             assert!((own(1.0) - 1.0).abs() < 0.0011, "{name}");
-            assert!((0..100).all(|at| own(0.01 * (at + 1) as f64) >= own(0.01 * at as f64)), "{name}");
+            assert!(
+                (0..100).all(|at| own(0.01 * (at + 1) as f64) >= own(0.01 * at as f64)),
+                "{name}"
+            );
         }
         assert_eq!(Curve::named("EaseInBounce"), None);
     }
@@ -170,7 +179,9 @@ pub(crate) mod tests {
     #[test]
     #[ignore]
     fn the_exe_has_it() {
-        let game = crate::game::Game::open(std::path::Path::new(&std::env::var("ANNO_117").unwrap())).unwrap();
+        let game =
+            crate::game::Game::open(std::path::Path::new(&std::env::var("ANNO_117").unwrap()))
+                .unwrap();
         let found = Noise::read(&Program::open(&game.exe()).unwrap()).expect("NOT FOUND");
         assert_eq!(found.table[..8], [151, 160, 137, 91, 90, 15, 131, 13]);
         let near = |one: f64, two: f64| assert!((one - two).abs() < 1e-6, "{one} {two}");

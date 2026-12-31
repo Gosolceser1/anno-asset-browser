@@ -65,7 +65,8 @@ mod tests {
 
     #[test]
     fn an_octave_higher_is_half_as_long() {
-        let sound = Sound { channels: 1, rate: RATE, is_vorbis: false, samples: vec![0, 10, 20, 30] };
+        let sound =
+            Sound { channels: 1, rate: RATE, is_vorbis: false, samples: vec![0, 10, 20, 30] };
         let own = Clip::of(&sound);
         assert_eq!(own.pitched(0.0)[..], own.frames[..]);
         assert_eq!(own.pitched(1200.0)[..], [[0; 2], [20; 2]]);

@@ -32,9 +32,21 @@ pub(crate) fn read(game: &Game) -> Result<Occlusion, String> {
     let missing = |what: &str| format!("{what} of the shade in corners in the exe");
     let settings = written(program, 0x1_422A_7FA4, STORES, [6, 16, 26, 36, 47, 57, 67, 77, 87, 97]);
     let settings = settings.ok_or_else(|| missing("the settings"))?.map(float);
-    let [usual, bias, power, sharpness, near_sharpness, far_depth, small_scale, large_scale, foreground, background] = settings;
+    let [
+        usual,
+        bias,
+        power,
+        sharpness,
+        near_sharpness,
+        far_depth,
+        small_scale,
+        large_scale,
+        foreground,
+        background,
+    ] = settings;
     let quality = counts(program).ok_or_else(|| missing("the quality"))?;
-    let [nearest] = written(program, 0x1_4AE9_6955, NEAREST, [16]).ok_or_else(|| missing("the nearest distance"))?;
+    let [nearest] = written(program, 0x1_4AE9_6955, NEAREST, [16])
+        .ok_or_else(|| missing("the nearest distance"))?;
     let dice = dice(program).ok_or_else(|| missing("the table of turns"))?;
     Ok(Occlusion {
         is_on: quality.is_on,
@@ -84,7 +96,15 @@ fn counts(program: &Program) -> Option<Counts> {
         let [directions, steps, kernel, shrink, adaptive] =
             written(program, 0x1_4A1E_7D00, SECOND, [23, 33, 43, 53, 63])?;
         let [directions, steps, kernel, shrink] = [directions, steps, kernel, shrink].map(whole);
-        own = Counts { directions, steps, kernel, shrink, is_adaptive: adaptive[0] != 0, radius: None, ..own };
+        own = Counts {
+            directions,
+            steps,
+            kernel,
+            shrink,
+            is_adaptive: adaptive[0] != 0,
+            radius: None,
+            ..own
+        };
     }
     if level == 0 {
         own.is_on = written(program, 0x1_4A1E_7D49, LOWEST, [16])?[0][0] != 0;
@@ -95,7 +115,8 @@ fn counts(program: &Program) -> Option<Counts> {
 
 fn dice(program: &Program) -> Option<Dice> {
     let [seed, rows] = written(program, 0x1_423D_7AC6, SEED, [1, 51])?.map(u32::from_le_bytes);
-    let [multiplier, increment, shift, mask] = written(program, 0x1_55C6_EEB9, RAND, [3, 9, 18, 21])?;
+    let [multiplier, increment, shift, mask] =
+        written(program, 0x1_55C6_EEB9, RAND, [3, 9, 18, 21])?;
     let (at, code) = program.located(0x1_423D_7AC6, SEED)?;
     Some(Dice {
         seed,
@@ -111,7 +132,8 @@ fn dice(program: &Program) -> Option<Dice> {
 
 fn in_code(program: &Program) -> Option<InCode> {
     let one = |at, code: &str, end| loads(program, at, code, [end]).map(|[own]| own);
-    let [one_, four, minus_one, epsilon, half] = loads(program, 0x1_423D_7EC1, FACTORS, [8, 16, 31, 39, 47])?;
+    let [one_, four, minus_one, epsilon, half] =
+        loads(program, 0x1_423D_7EC1, FACTORS, [8, 16, 31, 39, 47])?;
     let fifth = one(0x1_423D_7FE0, "c5fa1082c0010000c5fa5989b4000000c5f2590d????????", 24)?;
     let again = one(0x1_423D_810F, "c5f25992b4010000c5ea591d????????", 16)?;
     (fifth == again).then_some(InCode {

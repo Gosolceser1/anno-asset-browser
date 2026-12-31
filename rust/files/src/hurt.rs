@@ -37,8 +37,7 @@ const SEEN_1800: &str = "return ( ( clothConstant . y > > # ) & 0xff ) / # ;";
 const MODELS_117: (u64, &str) = (0x1_424B_392E, "44 0f b6 6a 28 41 c1 ed ?? f7 87 88 00 00 00");
 /// Where their shader takes it out again.
 const MODELS_SHADER_117: &str = "data/shaders/include/functions_model.fxh";
-const MODELS_SEEN_117: &str =
-    "damageInt = ( instanceData . Data . y ) & 0x0F ; return saturate ( ( float ) damageInt / # ) ;";
+const MODELS_SEEN_117: &str = "damageInt = ( instanceData . Data . y ) & 0x0F ; return saturate ( ( float ) damageInt / # ) ;";
 
 /// The brown dirt on the damaged models of Anno 117 (`cApplyDamageDirt`): the number that `GetDamage` of
 /// functions_model.fxh makes of the hit points that are gone.
@@ -94,8 +93,7 @@ impl Hurt {
                 Self::of_1800(&program, &shader)
             }
         };
-        let fits =
-            |own: &Self| own.all > 0.0 && own.shift < u32::BITS && own.most >> own.shift > 0;
+        let fits = |own: &Self| own.all > 0.0 && own.shift < u32::BITS && own.most >> own.shift > 0;
         own.filter(fits).ok_or_else(|| "NOT FOUND: what damage makes of cloth, in the exe".into())
     }
 
@@ -163,7 +161,9 @@ mod tests {
 
     #[test]
     fn the_shader_of_anno_1800_says_where_the_byte_is_and_its_most() {
-        let text = words("float GetDamage(uint4 clothConstant)\n{ return ((clothConstant.y >> 8) & 0xff) / 255.0; }");
+        let text = words(
+            "float GetDamage(uint4 clothConstant)\n{ return ((clothConstant.y >> 8) & 0xff) / 255.0; }",
+        );
         assert_eq!(find(&text, SEEN_1800), Some(vec![8.0, 255.0]));
     }
 
@@ -176,7 +176,8 @@ mod tests {
             let game = Game::open(format!("{steam}{folder}").as_ref()).unwrap();
             let hurt = Hurt { all: 255.0, adds, most: 255, shift };
             assert_eq!(Hurt::read(&game), Ok(hurt), "{folder}");
-            let dirt = (game.which == Which::Anno117).then_some(Stains { hurt, shift: 4, most: 15.0 });
+            let dirt =
+                (game.which == Which::Anno117).then_some(Stains { hurt, shift: 4, most: 15.0 });
             assert_eq!(Stains::read(&game), Ok(dirt), "{folder}");
         }
     }

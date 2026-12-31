@@ -3,7 +3,8 @@ use super::ProbeRules;
 use super::sum::byte;
 use crate::filedb::{Entry, Held, bytes, child, read};
 
-pub(super) const PARTS: [&str; 4] = ["Occlusion", "IrradianceRed", "IrradianceGreen", "IrradianceBlue"];
+pub(super) const PARTS: [&str; 4] =
+    ["Occlusion", "IrradianceRed", "IrradianceGreen", "IrradianceBlue"];
 /// Numbers of one cell.
 pub(super) const CELL: usize = 4 * PARTS.len();
 
@@ -20,19 +21,24 @@ pub struct Grid {
 }
 
 fn numbers<const N: usize>(data: Option<&[u8]>) -> Option<[[u8; 4]; N]> {
-    let own: Vec<[u8; 4]> = data?.chunks_exact(4).filter_map(|own| own.try_into().ok()).collect();
-    own.try_into().ok()
+    data?.as_chunks::<4>().0.try_into().ok()
 }
 
 impl Grid {
     /// None: there is none, or an empty one.
     pub fn read(data: &[u8]) -> Result<Option<Self>, String> {
         let nodes = read(data).ok_or("no FileDB")?;
-        let Some(own) = child(&nodes, "Config").and_then(|own| child(own, "ProbeGrid")) else { return Ok(None) };
+        let Some(own) = child(&nodes, "Config").and_then(|own| child(own, "ProbeGrid")) else {
+            return Ok(None);
+        };
         let size = numbers::<3>(bytes(own, "Dimensions")).map(|own| own.map(i32::from_le_bytes));
-        let origin = numbers::<3>(bytes(own, "GridOriginRS")).map(|own| own.map(|own| f32::from_le_bytes(own).into()));
-        let cell = numbers::<1>(bytes(own, "VoxelSizeRS")).map(|own| f32::from_le_bytes(own[0]).into());
-        let (Some(size), Some(origin), Some(cell), Some(cells)) = (size, origin, cell, child(own, "Data")) else {
+        let origin = numbers::<3>(bytes(own, "GridOriginRS"))
+            .map(|own| own.map(|own| f32::from_le_bytes(own).into()));
+        let cell =
+            numbers::<1>(bytes(own, "VoxelSizeRS")).map(|own| f32::from_le_bytes(own[0]).into());
+        let (Some(size), Some(origin), Some(cell), Some(cells)) =
+            (size, origin, cell, child(own, "Data"))
+        else {
             return Ok(None);
         };
         if size.iter().any(|&own| own <= 0) {
@@ -43,9 +49,9 @@ impl Grid {
             return Err(format!("a grid of {size:?} with {} cells", cells.len()));
         }
         let mut values = vec![0.0; CELL * cells.len()];
-        for (cell, to) in cells.iter().zip(values.chunks_exact_mut(CELL)) {
+        for (cell, to) in cells.iter().zip(values.as_chunks_mut::<CELL>().0.iter_mut()) {
             let Entry { held: Held::Nodes(own), .. } = cell else { continue };
-            for (name, to) in PARTS.iter().zip(to.chunks_exact_mut(4)) {
+            for (name, to) in PARTS.iter().zip(to.as_chunks_mut::<4>().0.iter_mut()) {
                 if let Some(own) = numbers::<4>(bytes(own, name)) {
                     to.copy_from_slice(&own.map(f32::from_le_bytes));
                 }

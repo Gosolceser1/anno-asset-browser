@@ -72,7 +72,10 @@ const WAY_1800: Way = Way {
 };
 const WAY_117: Way = Way {
     codes: &[
-        (0x1_424B_5CB0, "40534883ec504c8b4910488bd94d85c9750833c04883c4505bc34d8b595848b8abaaaaaaaaaaaa2a498b4960"),
+        (
+            0x1_424B_5CB0,
+            "40534883ec504c8b4910488bd94d85c9750833c04883c4505bc34d8b595848b8abaaaaaaaaaaaa2a498b4960",
+        ),
         (
             0x1_424B_5D33,
             "498b71404533d2498b4148482bc648c1f803443bc07309418bc0488b34c6eb03498bf2488b05????????41bd08000000440fbe7675\
@@ -93,7 +96,8 @@ const WAY_117: Way = Way {
     seen: &[0x48, 0x54, 0x84],
 };
 /// Which step of an effect draws into the maps of the lamps, from 0 (0x1424812b0).
-const STEP: Says = (0x1_4248_148D, "ba????????488bcfe8????????33ed8944244089ac24????????85c00f84", 1);
+const STEP: Says =
+    (0x1_4248_148D, "ba????????488bcfe8????????33ed8944244089ac24????????85c00f84", 1);
 
 /// How a material throws shadows. What no file describes is whole and throws one.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -141,7 +145,10 @@ impl Casters {
             Which::Anno1800 => &WAY_1800,
             Which::Anno117 => &WAY_117,
         };
-        match program.ok_or_else(|| "the exe".to_owned()).and_then(|program| sun(program, way, numbers)) {
+        match program
+            .ok_or_else(|| "the exe".to_owned())
+            .and_then(|program| sun(program, way, numbers))
+        {
             Ok((sun, file)) => (own.sun, own.file) = (sun, file),
             Err(why) => missing.push(format!("which materials throw a shadow: {why}")),
         }
@@ -151,7 +158,8 @@ impl Casters {
             let step = program.and_then(|program| written(program, STEP.0, STEP.1, [STEP.2]));
             match step.map(|[own]| u32::from_le_bytes(own) as usize) {
                 Some(step) => {
-                    let has = |own: &&String| targets[*own].get(step).is_some_and(|own| own == LAMPS);
+                    let has =
+                        |own: &&String| targets[*own].get(step).is_some_and(|own| own == LAMPS);
                     own.lamps = targets.keys().filter(has).cloned().collect();
                 }
                 None => missing.push("which materials throw a shadow of a lamp".into()),
@@ -174,7 +182,14 @@ impl Casters {
 
     /// Of a part of a model: *number* and *effect* of its material, whether one sees *through* it, the limit that its
     /// field `LIMIT` says, and the one that all shaders of the game have.
-    pub(crate) fn model(&self, number: u32, effect: &str, through: bool, own: Option<f64>, usual: f64) -> Casts {
+    pub(crate) fn model(
+        &self,
+        number: u32,
+        effect: &str,
+        through: bool,
+        own: Option<f64>,
+        usual: f64,
+    ) -> Casts {
         let own = own.filter(|_| self.limited.contains(effect)).unwrap_or(usual);
         let is_asked = self.sun.get(&number).is_some_and(|own| own[usize::from(through)]);
         let sun = is_asked && self.drawn.contains(effect);
@@ -183,7 +198,11 @@ impl Casters {
 
     /// Of a cloth that has no see-through material. The list for the lamps takes none (0x1424857ec).
     pub(crate) fn cloth(&self, through: bool) -> Casts {
-        Casts { sun: !through && self.cloth.is_some(), lamps: false, limits: [self.cloth.unwrap_or(0.0), 0.0] }
+        Casts {
+            sun: !through && self.cloth.is_some(),
+            lamps: false,
+            limits: [self.cloth.unwrap_or(0.0), 0.0],
+        }
     }
 
     /// Whether a file with those *flags* lets anything in it throw one.
@@ -207,19 +226,28 @@ fn sun(program: &Program, way: &Way, numbers: &[u32]) -> Result<Sun, String> {
         function = function.or(Some(at));
     }
     let function = function.ok_or("no function")?;
-    let of = |(at, code, place): Says| written(program, at, code, [place]).ok_or_else(|| missing(at));
+    let of =
+        |(at, code, place): Says| written(program, at, code, [place]).ok_or_else(|| missing(at));
     let pass = u32::from_le_bytes(of(way.pass)?[0]);
     let file = 1_u32.checked_shl(of(way.file)?[0][0].into()).ok_or_else(|| missing(way.file.0))?;
     if pass.count_ones() != 1 {
         return Err(missing(way.pass.0));
     }
-    let of = |number, through| passes(program, function, way, number, through).map(|own| own & pass != 0);
+    let of = |number, through| {
+        passes(program, function, way, number, through).map(|own| own & pass != 0)
+    };
     let found = numbers.iter().map(|&own| Ok((own, [of(own, false)?, of(own, true)?])));
     Ok((found.collect::<Result<_, String>>()?, file))
 }
 
 /// The passes of a part with the material *number*, as the *function* of the engine gives them.
-fn passes(program: &Program, function: u64, way: &Way, number: u32, through: bool) -> Result<u32, String> {
+fn passes(
+    program: &Program,
+    function: u64,
+    way: &Way,
+    number: u32,
+    through: bool,
+) -> Result<u32, String> {
     let mut memory = Memory::new(program);
     // Each lies in the middle of its room: the function also looks before a part.
     let [part, model, list, material] = [(); 4].map(|()| memory.block() + 0x1000);
@@ -248,8 +276,11 @@ mod tests {
 
     #[test]
     fn a_limit_of_its_own_is_only_the_suns() {
-        let mut own =
-            Casters { sun: HashMap::from([(8, [true; 2]), (2, [true, false])]), file: 0x80, ..Casters::default() };
+        let mut own = Casters {
+            sun: HashMap::from([(8, [true; 2]), (2, [true, false])]),
+            file: 0x80,
+            ..Casters::default()
+        };
         own.lamps.insert("tree.fx".into());
         own.drawn = HashSet::from(["tree.fx".into(), "wall.fx".into()]);
         own.notes("tree.fx", "ENABLE_SHADOW_ALPHA_REF_MATERIAL_PARAMETERS,");
@@ -257,10 +288,16 @@ mod tests {
         let tree = own.model(8, "tree.fx", false, Some(0.3), 0.5);
         assert_eq!(tree, Casts { sun: true, lamps: true, limits: [0.3, 0.5] });
         assert_eq!(own.model(8, "wall.fx", true, Some(0.3), 0.5).limits, [0.5; 2]);
-        assert!(own.model(2, "wall.fx", false, None, 0.5).sun && !own.model(2, "wall.fx", true, None, 0.5).sun);
+        assert!(
+            own.model(2, "wall.fx", false, None, 0.5).sun
+                && !own.model(2, "wall.fx", true, None, 0.5).sun
+        );
         // An effect without a step for it, and a number that the game does not know.
         assert!(!own.model(8, "film.fx", false, None, 0.5).sun);
-        assert_eq!(own.model(99, "", false, None, 0.5), Casts { sun: false, lamps: false, limits: [0.5; 2] });
+        assert_eq!(
+            own.model(99, "", false, None, 0.5),
+            Casts { sun: false, lamps: false, limits: [0.5; 2] }
+        );
         assert!(own.allows(0x80f0) && !own.allows(0x20400));
     }
 
@@ -294,8 +331,13 @@ mod tests {
             }
             assert_eq!((casters.file, casters.cloth), (0x80, Some(0.1)));
             let is_117 = game.which == Which::Anno117;
-            assert_eq!((casters.limited.len(), casters.lamps.is_empty()), (if is_117 { 3 } else { 0 }, !is_117));
-            for (name, casts) in [("water", true), ("decal", true), ("frame_cycle", false), ("volume_cutout", false)] {
+            assert_eq!(
+                (casters.limited.len(), casters.lamps.is_empty()),
+                (if is_117 { 3 } else { 0 }, !is_117)
+            );
+            for (name, casts) in
+                [("water", true), ("decal", true), ("frame_cycle", false), ("volume_cutout", false)]
+            {
                 let own = casters.lamps.contains(&format!("data/shaders/fx/model_{name}.fx"));
                 assert_eq!(own, casts && is_117, "{name}");
             }

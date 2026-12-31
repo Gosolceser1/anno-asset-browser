@@ -140,22 +140,37 @@ fn found(file: &[u8]) -> Counts {
 
 /// Objects of which an asset puts more on them than their .cfg has, and what that is called there.
 const MOUNTED_1800: [(&str, &str); 11] = [
-    ("data/dlc03/graphics/buildings/production/production_colony03_01/production_colony03_01.cfg", "quay on"),
+    (
+        "data/dlc03/graphics/buildings/production/production_colony03_01/production_colony03_01.cfg",
+        "quay on",
+    ),
     ("data/graphics/buildings/production/agriculture_01/agriculture_01_field_06.cfg", "quay on"),
-    ("data/dlc07/graphics/buildings/special/harbor_module_01/harbor_module_01_export_cross.cfg", "quay on"),
-    ("data/dlc07/graphics/buildings/special/harbor_module_04/harbor_module_04_pier_tcross.cfg", "quay on"),
+    (
+        "data/dlc07/graphics/buildings/special/harbor_module_01/harbor_module_01_export_cross.cfg",
+        "quay on",
+    ),
+    (
+        "data/dlc07/graphics/buildings/special/harbor_module_04/harbor_module_04_pier_tcross.cfg",
+        "quay on",
+    ),
     ("data/graphics/buildings/special/harbor_01/harbor_01_var02.cfg", "quay on"),
     ("data/cdlc04/graphics/vehicles/skinpack_ships_01/battle_cruiser/battle_cruiser.cfg", "turret"),
     ("data/dlc11/graphics/vehicle/ships/monitor_flak/monitor_flak_01.cfg", "turret"),
     ("data/cdlc15/graphics/buildings/special/kontor_01/kontor_01_01.cfg", "flag of war"),
     ("data/dlc06/graphics/vehicle/animal_handler/animal_handler_colony_02_03_back.cfg", "part"),
-    ("data/dlc09/graphics/buildings/residence/residence_tier05_01/residence_tier05_01_01.cfg", "roof"),
+    (
+        "data/dlc09/graphics/buildings/residence/residence_tier05_01/residence_tier05_01_01.cfg",
+        "roof",
+    ),
     ("data/graphics/buildings/special/harbor_06_colony01/harbor_06_colony01.cfg", "turret"),
 ];
 const MOUNTED_117: [(&str, &str); 5] = [
     ("data/base/graphics/roman/buildings/harbor/kontor_01/kontor_01.cfg", "element"),
     ("data/base/graphics/roman/infrastructure/walls/tower_stone/roman_tower_02.cfg", "element"),
-    ("data/base/graphics/roman/infrastructure/walls/gate_stone_empty/gate_stone_empty.cfg", "gate in the wall"),
+    (
+        "data/base/graphics/roman/infrastructure/walls/gate_stone_empty/gate_stone_empty.cfg",
+        "gate in the wall",
+    ),
     ("data/dlc02/graphics/roman/units/vehicles/quadriga/quadriga_front_01.cfg", "part"),
     ("data/base/graphics/roman/units/army/slinger_lean_m_01/slinger_lean_m_01.cfg", "soldier"),
 ];

@@ -4,8 +4,8 @@
 //! _117.py and of app/sequence_events.py, which name the code of the games.
 use std::collections::{HashMap, HashSet};
 
-use super::reach::{self, Clips};
 use super::numbers::Numbers;
+use super::reach::{self, Clips};
 use super::working_1800;
 use crate::assets::{self, Reading, Wanted};
 use crate::catalogue;
@@ -97,7 +97,8 @@ pub struct Event {
 impl Event {
     /// What it can show on an object that has the sequences *owned*.
     pub fn shown_by(&self, owned: &HashSet<i64>) -> Vec<i64> {
-        let mut found: Vec<i64> = self.choices.iter().map(|own| own.0).filter(|own| owned.contains(own)).collect();
+        let mut found: Vec<i64> =
+            self.choices.iter().map(|own| own.0).filter(|own| owned.contains(own)).collect();
         if found.is_empty() {
             found.extend(self.usual.filter(|own| owned.contains(own)));
         }
@@ -134,7 +135,9 @@ pub(crate) fn events_called<const N: usize>(
 }
 
 /// Anno 117: what gives the number of a sequence in a .cfg from the names of its action and info, and its variant.
-pub(crate) fn sequence_117(game: &Game) -> Result<impl Fn([&str; 3]) -> Option<i64> + use<>, String> {
+pub(crate) fn sequence_117(
+    game: &Game,
+) -> Result<impl Fn([&str; 3]) -> Option<i64> + use<>, String> {
     let names = Datasets::read(&String::from_utf8_lossy(&game.bytes(DATASETS)?));
     let legacy = super::numbers::legacy(game)?;
     Ok(move |own: [&str; 3]| names.number(own, &legacy))
@@ -165,7 +168,9 @@ impl SequenceNames {
 
     /// Its action, info and variant. One of the action 0 has an old number, which only the exe knows.
     pub fn of(&self, id: i64) -> Option<(&str, &str, i64)> {
-        let named = |set: &str, id: i64| self.sets.all(set).iter().find(|own| own.1 == id).map(|own| &own.0[..]);
+        let named = |set: &str, id: i64| {
+            self.sets.all(set).iter().find(|own| own.1 == id).map(|own| &own.0[..])
+        };
         let action = named("SequenceAction", id >> 24)?;
         if id >> 24 != 0 {
             return Some((action, named("SequenceInfo", (id >> 8) & 0xffff)?, id & 0xff));
@@ -181,11 +186,13 @@ impl SequenceNames {
 /// What an object can show, by number: properties.xml of both games has the names in FeedbackSequenceIDs, without *usual*,
 /// which is what nothing else is. None: NOT FOUND.
 fn states(properties: &str, usual: &str) -> Option<Vec<String>> {
-    let list = properties.split_once("<FeedbackSequenceIDs>")?.1.split_once("</FeedbackSequenceIDs>")?.0;
+    let list =
+        properties.split_once("<FeedbackSequenceIDs>")?.1.split_once("</FeedbackSequenceIDs>")?.0;
     let mut found = vec![usual.to_owned()];
     for own in list.split('<').filter(|own| !own.starts_with('/')) {
         let Some((name, number)) = own.split_once('>') else { continue };
-        let place: usize = number.trim().parse().ok().filter(|&own| own > 0 && own < u8::MAX.into())?;
+        let place: usize =
+            number.trim().parse().ok().filter(|&own| own > 0 && own < u8::MAX.into())?;
         found.resize(found.len().max(place + 1), String::new());
         found[place] = name.to_owned();
     }
@@ -240,11 +247,13 @@ impl Said {
         let mut controllers = Vec::new();
         gather(node, "feedbackcontroller", &mut controllers);
         // properties.xml has empty ones before it.
-        let controller = controllers.into_iter().find(|one| !one.children.is_empty()).unwrap_or(&nothing);
+        let controller =
+            controllers.into_iter().find(|one| !one.children.is_empty()).unwrap_or(&nothing);
         let (section, fields) = walking(which);
         let mut sections = Vec::new();
         gather(node, section, &mut sections);
-        let own = |name: &str| sections.iter().map(|one| first(one, name)).find(|text| !text.is_empty());
+        let own =
+            |name: &str| sections.iter().map(|one| first(one, name)).find(|text| !text.is_empty());
         let own = |name: &str| own(name).unwrap_or_default();
         let mut moves: [String; 10] = Default::default();
         for (place, name) in fields.into_iter().enumerate() {
@@ -253,7 +262,8 @@ impl Said {
         let mut found = Self { moves, ..Self::default() };
         found.state = first(controller, "defaultfeedbacksequence");
         found.changes = first(controller, "updatemeshsequence");
-        (found.hides, found.own_night) = (first(controller, "nightbehavior"), first(node, "unitnightbehavior"));
+        (found.hides, found.own_night) =
+            (first(controller, "nightbehavior"), first(node, "unitnightbehavior"));
         found.size = first(node, "localfeedbackobjectsizecategory");
         match which {
             Which::Anno1800 => {
@@ -265,9 +275,12 @@ impl Said {
                     for name in ["moduleguid", "additionalmodule", "module"] {
                         gather(owner, name, &mut modules);
                     }
-                    found.modules = modules.iter().filter_map(|one| one.text.parse().ok()).collect();
+                    found.modules =
+                        modules.iter().filter_map(|one| one.text.parse().ok()).collect();
                 }
-                found.work_area = node.find("slot").map_or(0, |slot| first(slot, "workarea").parse().unwrap_or(0));
+                found.work_area = node
+                    .find("slot")
+                    .map_or(0, |slot| first(slot, "workarea").parse().unwrap_or(0));
             }
             Which::Anno117 => {
                 found.pauses = first(controller, "pausemeshsequence");
@@ -284,7 +297,8 @@ impl Said {
 
     fn set_looks(&mut self, node: &Node, game: &Game) {
         let list = down(node, &["values", "object", "variations"]);
-        let items = list.into_iter().flat_map(|list| &list.children).filter(|one| one.name == "item");
+        let items =
+            list.into_iter().flat_map(|list| &list.children).filter(|one| one.name == "item");
         for item in items {
             let mut own = Vec::new();
             catalogue::files(item, game, &mut own);
@@ -300,7 +314,10 @@ fn templates(text: &str) -> Vec<(&str, &str)> {
     let starts: Vec<(usize, &str)> = text
         .match_indices("<Template>")
         .filter_map(|(at, tag)| {
-            let (name, _) = text[at + tag.len()..].trim_start().strip_prefix("<Name>")?.split_once("</Name>")?;
+            let (name, _) = text[at + tag.len()..]
+                .trim_start()
+                .strip_prefix("<Name>")?
+                .split_once("</Name>")?;
             Some((at, name))
         })
         .collect();
@@ -316,10 +333,20 @@ impl Assets {
         let properties: Vec<&str> = own_117.map_or(Vec::new(), |own| {
             vec![&own.race_track, &own.monument_event, &own.movement_feedback, &own.factory]
         });
-        let mut tags: Vec<String> = ["Cfg>", "Filename>", "FileName>", "FeedbackController>", "UnitNightBehavior>"]
-            .map(|tag| format!("<{tag}"))
-            .into();
-        tags.extend(["ModuleOwner>", "Slot>", "SequenceEvents>", "LocalFeedbackObjectSizeCategory>", "ClippingInfos>"].map(|tag| format!("<{tag}")));
+        let mut tags: Vec<String> =
+            ["Cfg>", "Filename>", "FileName>", "FeedbackController>", "UnitNightBehavior>"]
+                .map(|tag| format!("<{tag}"))
+                .into();
+        tags.extend(
+            [
+                "ModuleOwner>",
+                "Slot>",
+                "SequenceEvents>",
+                "LocalFeedbackObjectSizeCategory>",
+                "ClippingInfos>",
+            ]
+            .map(|tag| format!("<{tag}")),
+        );
         let of_game: &[&str] = match which {
             Which::Anno1800 => &["<Walking>"],
             Which::Anno117 => &["<Movement>", "<GUIType>"],
@@ -338,7 +365,8 @@ impl Assets {
             gather(node, "clippinginfos", &mut found);
             all.extend(found.into_iter().cloned());
         };
-        let cut = |start: i64, end: i64| String::from_utf8_lossy(&text[start as usize..end as usize]);
+        let cut =
+            |start: i64, end: i64| String::from_utf8_lossy(&text[start as usize..end as usize]);
         for entry in &entries {
             let mut said = Said::default();
             if entry.tags != 0 {
@@ -348,24 +376,30 @@ impl Assets {
                 gather_clipping(&node, &mut clipping);
                 let mut files = Vec::new();
                 catalogue::files(&node, game, &mut files);
-                files.into_iter().for_each(|file| own.shown.entry(file).or_default().push(entry.guid));
-                config = down(&node, &["values", "globalconfig", "sequenceevents"]).cloned().or(config);
+                files
+                    .into_iter()
+                    .for_each(|file| own.shown.entry(file).or_default().push(entry.guid));
+                config =
+                    down(&node, &["values", "globalconfig", "sequenceevents"]).cloned().or(config);
             }
             said.base = Some(entry.base).filter(|&base| base != -1);
             said.template = cut(entry.template_start, entry.template_end).into_owned();
             own.all.insert(entry.guid, said);
         }
-        let small = |name: &str| game.bytes(name).map(|raw| String::from_utf8_lossy(&raw).into_owned());
+        let small =
+            |name: &str| game.bytes(name).map(|raw| String::from_utf8_lossy(&raw).into_owned());
         let text = small(from.properties)?;
         let usual = Node::read(&text);
         own.usual = Said::of(&usual, which, &properties);
         gather_clipping(&usual, &mut clipping);
         own.clips = reach::clips(&clipping);
         own.usual.state = first(&usual, "defaultfeedbacksequence");
-        own.states = states(&text, &own.usual.state).ok_or("NOT FOUND: the states of an object in properties.xml")?;
-        own.work = own.number_of(WORK).ok_or("NOT FOUND: the state of what works in properties.xml")?;
+        own.states = states(&text, &own.usual.state)
+            .ok_or("NOT FOUND: the states of an object in properties.xml")?;
+        own.work =
+            own.number_of(WORK).ok_or("NOT FOUND: the state of what works in properties.xml")?;
         let least = match which {
-            Which::Anno1800 => "nightpopulationfactorpersons",             // +0x14: 0x142239647
+            Which::Anno1800 => "nightpopulationfactorpersons", // +0x14: 0x142239647
             Which::Anno117 => "nightpopulationfactorpersonslocalfeedack", // +0x18: 0x14291aab0
         };
         own.least_at_night = first(&usual, least).parse().ok();
@@ -396,7 +430,8 @@ impl Assets {
                 let event = own.events.get(&id)?;
                 Some(event.choices.iter().map(|own| own.0).chain(event.usual).collect())
             };
-            own.at_work = of(own_117.idle + 1).zip(of(own_117.idle)).map(|(works, rests)| [works, rests]);
+            own.at_work =
+                of(own_117.idle + 1).zip(of(own_117.idle)).map(|(works, rests)| [works, rests]);
         }
         Ok(own)
     }
@@ -408,7 +443,10 @@ impl Assets {
     }
 
     fn template(&self, guid: i64) -> &str {
-        self.chain(guid).map(|own| own.template.as_str()).find(|name| !name.is_empty()).unwrap_or("")
+        self.chain(guid)
+            .map(|own| own.template.as_str())
+            .find(|name| !name.is_empty())
+            .unwrap_or("")
     }
 
     /// The first text that the asset, one above it, its template or properties.xml has.
@@ -442,10 +480,15 @@ impl Assets {
             *number = value(place)?.parse().ok()?;
         }
         let Some(own) = &numbers.own_117 else {
-            let density = ["Low", "Medium", "High"].iter().position(|&name| Some(name) == value(8))?;
+            let density =
+                ["Low", "Medium", "High"].iter().position(|&name| Some(name) == value(8))?;
             return Some(Moves { numbers: found, density, is_primitive: value(9) == Some("1") });
         };
-        Some(Moves { numbers: found, density: 0, is_primitive: self.has(guid, &own.movement_feedback) })
+        Some(Moves {
+            numbers: found,
+            density: 0,
+            is_primitive: self.has(guid, &own.movement_feedback),
+        })
     }
 
     /// Anno 117: does the object have that property?
@@ -504,7 +547,8 @@ impl Assets {
     fn find_owned(&self) -> HashSet<i64> {
         let mut found = HashSet::new();
         for &guid in self.all.keys() {
-            let modules = self.chain(guid).map(|own| &own.modules).find(|modules| !modules.is_empty());
+            let modules =
+                self.chain(guid).map(|own| &own.modules).find(|modules| !modules.is_empty());
             let area = self.chain(guid).map(|own| own.work_area).find(|&area| area != 0);
             if modules.is_none() && area.is_none() {
                 continue;
@@ -519,8 +563,10 @@ impl Assets {
     /// The state that an object shows which is one of the assets *guids*. A factory produces and a shipyard builds:
     /// that is the viewer's choice. *states*: those that its .fc lists.
     pub fn state(&self, guids: &[i64], states: &[i64], numbers: &Numbers) -> i64 {
-        let is_allowed =
-            |state: &i64| *state != DEFAULT && (numbers.accepted_states >> state & 1 == 1 || states.contains(state));
+        let is_allowed = |state: &i64| {
+            *state != DEFAULT
+                && (numbers.accepted_states >> state & 1 == 1 || states.contains(state))
+        };
         let Some(own) = &numbers.own_117 else {
             if guids.is_empty() {
                 return self.work; // no asset names it: show what it can do
@@ -534,7 +580,8 @@ impl Assets {
         let planned = |&guid: &i64| {
             let rests = self.text(guid, |own| &own.pauses) == "1"
                 || self.has(guid, &own.race_track)
-                || !self.has(guid, &own.monument_event) && self.text(guid, |own| &own.gui_type) == own.music_hall;
+                || !self.has(guid, &own.monument_event)
+                    && self.text(guid, |own| &own.gui_type) == own.music_hall;
             if rests { self.usual_state(guid) } else { self.work }
         };
         let work = guids.is_empty().then_some(self.work);
@@ -562,7 +609,9 @@ impl Datasets {
             let mut items = Vec::new();
             gather(set, "item", &mut items);
             let named = items.iter().filter(|one| !one.value("name").is_empty());
-            named.map(|one| (one.value("name").to_string(), one.value("id").parse().unwrap_or(0))).collect()
+            named
+                .map(|one| (one.value("name").to_string(), one.value("id").parse().unwrap_or(0)))
+                .collect()
         };
         Self(sets.iter().map(|set| (set.value("name").to_string(), names(set))).collect())
     }
@@ -583,7 +632,12 @@ impl Datasets {
     }
 
     /// The events of *config* by number. *usual*: properties.xml, for what an entry leaves out.
-    fn events(&self, config: &Node, usual: &Node, legacy: &[Vec<(u8, i64)>]) -> HashMap<i64, Event> {
+    fn events(
+        &self,
+        config: &Node,
+        usual: &Node,
+        legacy: &[Vec<(u8, i64)>],
+    ) -> HashMap<i64, Event> {
         const TAGS: [&str; 3] = ["actiontag", "infotag", "variant"];
         let mut values = Vec::new();
         gather(usual, "defaultcontainervalues", &mut values);
@@ -596,19 +650,25 @@ impl Datasets {
         let usual_weight = sequences.find("probability").map_or("", |one| &one.text);
         let number = |node: Option<&Node>, without: [&str; 3]| {
             let own = |tag| node.map_or("", |node| node.value(tag));
-            let said = |place: usize| Some(own(TAGS[place])).filter(|own| !own.is_empty()).unwrap_or(without[place]);
+            let said = |place: usize| {
+                Some(own(TAGS[place])).filter(|own| !own.is_empty()).unwrap_or(without[place])
+            };
             self.number([said(0), said(1), said(2)], legacy)
         };
         let event = |node: &Node| {
             let items = down(node, &["sequences"]).into_iter().flat_map(|list| &list.children);
             let choice = |item: &Node| {
-                let own = Some(item.value("probability")).filter(|own| !own.is_empty()).unwrap_or(usual_weight);
+                let own = Some(item.value("probability"))
+                    .filter(|own| !own.is_empty())
+                    .unwrap_or(usual_weight);
                 Some((number(item.child("cfg_sequence"), of_item)?, own.parse().unwrap_or(0.0)))
             };
             let choices = items.filter(|one| one.name == "item").filter_map(choice).collect();
             Event { choices, usual: number(node.child("default"), of_usual) }
         };
-        let named = |(name, number): &(String, i64)| Some((*number, event(config.child(&name.to_lowercase())?)));
+        let named = |(name, number): &(String, i64)| {
+            Some((*number, event(config.child(&name.to_lowercase())?)))
+        };
         self.all("SequenceEvent").iter().filter_map(named).collect()
     }
 }
@@ -640,13 +700,19 @@ mod tests {
         let text = "<A><Template><Name>One</Name><Template><B/></Template></Template><Template>\n<Name>Two</Name></A>";
         let found = templates(text);
         assert_eq!(found.iter().map(|(name, _)| *name).collect::<Vec<_>>(), ["One", "Two"]);
-        assert!(Node::read(found[0].1).find("b").is_some() && Node::read(found[1].1).find("b").is_none());
+        assert!(
+            Node::read(found[0].1).find("b").is_some()
+                && Node::read(found[1].1).find("b").is_none()
+        );
     }
 
     #[test]
     fn the_states_have_the_names_of_the_game() {
         let text = "<A><FeedbackSequenceIDs><Go>1</Go><Rest>3</Rest></FeedbackSequenceIDs><Else>2</Else></A>";
-        assert_eq!(states(text, "Usual"), Some(["Usual", "Go", "", "Rest"].map(str::to_owned).into()));
+        assert_eq!(
+            states(text, "Usual"),
+            Some(["Usual", "Go", "", "Rest"].map(str::to_owned).into())
+        );
         assert_eq!(states(text, ""), None);
         assert_eq!(states("<Else>2</Else>", "Usual"), None);
         assert_eq!(states("<FeedbackSequenceIDs><Go>x</Go></FeedbackSequenceIDs>", "Usual"), None);

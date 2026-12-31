@@ -623,7 +623,8 @@ impl Shaders {
         }
         if game.which == Which::Anno1800 {
             // Anno1800.exe switches it on for every model; model_lowpoly.fx takes it back.
-            let lit = included_by(&codes, |code| code.contains("ApplyModelDamage(psBase.LitResult"));
+            let lit =
+                included_by(&codes, |code| code.contains("ApplyModelDamage(psBase.LitResult"));
             let stays = |own: &String| {
                 own.ends_with(".fx") && !codes[own].contains("#undef VOLUME_DAMAGE_EFFECT")
             };
@@ -798,7 +799,8 @@ impl Shaders {
             // model_water.fx and model_glass.fx of Anno 117 say so for all that they light.
             let is_without = which == Which::Anno117
                 && code.split("brdfInput.Flags").skip(1).any(|own| {
-                    let own = own.trim_start().strip_prefix('=').and_then(|own| own.split(';').next());
+                    let own =
+                        own.trim_start().strip_prefix('=').and_then(|own| own.split(';').next());
                     own.is_some_and(|own| own.contains("BRDF_FLAG_DISABLE_AO"))
                 });
             let takes = !set.contains("DISABLE_SSAO_SAMPLING") && !is_without;
@@ -1199,14 +1201,16 @@ mod tests {
     #[ignore = "reads the installed games"]
     fn water_and_glass_of_anno_117_take_no_shade_of_corners() {
         // The glass of Anno 1800 says so by DISABLE_SSAO_SAMPLING.
-        for (name, wanted) in [("Anno 1800", [true, false]), ("Anno 117 - Pax Romana", [false; 2])] {
+        for (name, wanted) in [("Anno 1800", [true, false]), ("Anno 117 - Pax Romana", [false; 2])]
+        {
             let folder = format!("C:/Program Files (x86)/Steam/steamapps/common/{name}");
             let game = Game::open(folder.as_ref()).unwrap();
             let own = game.shaders();
             let takes = |own_name: &str| own.corners(&format!("{EFFECTS}{own_name}.fx")).takes;
             assert_eq!(["model_water", "model_glass"].map(takes), wanted, "{name}");
             assert!(takes("model_pbr"), "{name}");
-            let mut without: Vec<_> = own.corners.iter().filter(|own| !own.1.takes).map(|own| own.0).collect();
+            let mut without: Vec<_> =
+                own.corners.iter().filter(|own| !own.1.takes).map(|own| own.0).collect();
             without.sort();
             println!("{name}: {} of {} take none: {without:?}", without.len(), own.corners.len());
         }
@@ -1293,7 +1297,12 @@ mod tests {
                     if game.has(&own) { there += 1 } else { missing.push(own) }
                 }
             }
-            println!("{:?}: {there} there, {} not: {:?}", game.which, missing.len(), missing.iter().take(9).collect::<Vec<_>>());
+            println!(
+                "{:?}: {there} there, {} not: {:?}",
+                game.which,
+                missing.len(),
+                missing.iter().take(9).collect::<Vec<_>>()
+            );
             assert_eq!(there > 0, game.which == Which::Anno1800);
             assert!(missing.len() * 10 <= there);
         }

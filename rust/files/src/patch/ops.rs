@@ -811,7 +811,8 @@ mod tests {
     /// change the file: by the drive, by `..`, by a link. *packs* the folder of the mod first.
     fn reaches(which: Which, named: &[String], packs: bool) -> (String, Told) {
         use crate::disk::tests::packed;
-        let place = std::env::temp_dir().join(format!("anno_out_{which:?}_{packs}_{}", std::process::id()));
+        let place =
+            std::env::temp_dir().join(format!("anno_out_{which:?}_{packs}_{}", std::process::id()));
         _ = std::fs::remove_dir_all(&place);
         std::fs::create_dir_all(place.join("mod/a")).unwrap();
         std::fs::create_dir_all(place.join("private")).unwrap();
@@ -857,7 +858,10 @@ mod tests {
         ];
         // `../secret.xml` and `/secret.xml` from `a/` stay in the mod: nothing is there.
         let ways = crate::inside::tests::WAYS.iter().filter(|own| {
-            !matches!(**own, "../secret.xml" | "..\\secret.xml" | "a/../../secret.xml" | "/secret.xml")
+            !matches!(
+                **own,
+                "../secret.xml" | "..\\secret.xml" | "a/../../secret.xml" | "/secret.xml"
+            )
         });
         let ways: Vec<String> = ways.chain(&more).map(|own| (*own).into()).collect();
         for which in [Which::Anno1800, Which::Anno117] {

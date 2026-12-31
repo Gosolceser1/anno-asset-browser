@@ -1,5 +1,7 @@
 //! Several objects of one game side by side: the twin of app/scene_layout.py. It is the viewer's
 //! own, no game has it. Places are those of the picture, where x is mirrored in both games.
+use std::collections::BTreeSet;
+
 use crate::cfg::Place;
 use crate::helps::Added;
 use crate::json::Json;
@@ -27,6 +29,9 @@ pub struct Stand {
     pub z: f64,
     /// In degrees.
     pub turn: f64,
+    /// A building and its modules have the same number, the building first; 0: it belongs to none. The
+    /// stamps of Anno 1800 keep a farm so, too (`ComplexOwnerID`, 0 names none, `layouts.rs`).
+    pub farm: u32,
 }
 
 /// The lowest and highest x of what an object stands on.
@@ -46,6 +51,47 @@ pub fn extent(markers: &Markers, turn: f64) -> Extent {
     if high - low < 1.0 || !low.is_finite() { [-WIDTH / 2.0, WIDTH / 2.0] } else { [low, high] }
 }
 
+/// The objects that one moves: all but the modules, which go with their building.
+pub fn heads(all: &[Stand]) -> Vec<Stand> {
+    let mut known = BTreeSet::new();
+    all.iter().filter(|own| own.farm == 0 || known.insert(own.farm)).cloned().collect()
+}
+
+/// These *heads* with the modules that each had *before*: moved and turned with it, as if they were
+/// one piece. Those whose building is gone are gone, too.
+pub fn with_farms(heads: &[Stand], before: &[Stand]) -> Vec<Stand> {
+    let mut all = Vec::new();
+    // One of each farm, or its modules would come once for each of them.
+    for head in &self::heads(heads) {
+        all.push(head.clone());
+        if head.farm == 0 {
+            continue;
+        }
+        let mut its = before.iter().filter(|own| own.farm == head.farm);
+        let Some(old) = its.next() else { continue };
+        let by = head.turn - old.turn;
+        if head == old {
+            all.extend(its.cloned()); // not even the last digit changes
+            continue;
+        }
+        let round = |own: f64| (own * 1e6).round() / 1e6 + 0.0;
+        all.extend(its.map(|own| {
+            let [x, z] = turned([own.x - old.x, own.z - old.z], by);
+            let turn = (own.turn + by).rem_euclid(360.0);
+            Stand { x: round(head.x + x), z: round(head.z + z), turn, ..own.clone() }
+        }));
+    }
+    all
+}
+
+/// The extent of a building and of the modules after it, each with its own, from the building on.
+pub fn whole(all: &[(&Stand, Extent)]) -> Extent {
+    let first = all.first().map_or(0.0, |own| own.0.x);
+    let one = |own: &(&Stand, Extent)| own.1.map(|x| x + own.0.x - first);
+    let join = |one: Extent, other: Extent| [one[0].min(other[0]), one[1].max(other[1])];
+    all.iter().map(one).reduce(join).unwrap_or_default()
+}
+
 /// All in one row, in this order, each as it is turned, and the middle of the row in the middle.
 pub fn lined_up(all: &[Stand], extents: &[Extent]) -> Vec<Stand> {
     let wide: f64 = extents.iter().map(|own| own[1] - own[0]).sum();
@@ -58,12 +104,18 @@ pub fn lined_up(all: &[Stand], extents: &[Extent]) -> Vec<Stand> {
     all.iter().zip(extents).map(put).collect()
 }
 
-/// *all* and that object at the right of them; the first one stands in the middle.
-pub fn joined(all: &[Stand], extents: &[Extent], cfg: &str, own: Extent) -> Vec<Stand> {
-    let right = all.iter().zip(extents).map(|(own, extent)| own.x + extent[1]).reduce(f64::max);
+/// *all* and *its* at the right of them: one object, or a building with its modules, which get a
+/// number of their own. The first one stands in the middle. *extents*: those of the `heads` of all.
+pub fn joined(all: &[Stand], extents: &[Extent], its: &[Stand], own: Extent) -> Vec<Stand> {
+    let heads = heads(all);
+    let right = heads.iter().zip(extents).map(|(own, extent)| own.x + extent[1]).reduce(f64::max);
     let x = right.map_or(-(own[0] + own[1]) / 2.0, |right| right + GAP - own[0]);
-    let own = Stand { cfg: cfg.into(), x, ..Stand::default() };
-    all.iter().cloned().chain([own]).collect()
+    let from = its.first().map_or([0.0; 2], |own| [own.x, own.z]);
+    let last = all.iter().map(|own| own.farm).max().unwrap_or(0);
+    let farm = if its.len() > 1 { last + 1 } else { 0 };
+    let put =
+        |own: &Stand| Stand { x: own.x - from[0] + x, z: own.z - from[1], farm, ..own.clone() };
+    all.iter().cloned().chain(its.iter().map(put)).collect()
 }
 
 /// The turns in which the game lets that *piece* stand: quarters, and in Anno 117 also those between
@@ -103,7 +155,7 @@ impl Stand {
         let far = |turn: &f64| apart(self.turn, *turn);
         let near = TURNS.into_iter().min_by(|one, other| far(one).total_cmp(&far(other)));
         let turn = near.unwrap_or_default();
-        Self { cfg: self.cfg.clone(), x: stepped(self.x), z: stepped(self.z), turn }
+        Self { x: stepped(self.x), z: stepped(self.z), turn, ..self.clone() }
     }
 
     /// Its place on the map, where the tiles are: the picture is mirrored.
@@ -129,12 +181,12 @@ impl Stand {
         let Some([x, z]) = at.or_else(|| snaps(held)) else { return self.snapped() };
         // Without what a sine leaves behind: the same place is the same number each time.
         let round = |own: f64| (own * 1e6).round() / 1e6 + 0.0;
-        Self { cfg: self.cfg.clone(), x: round(off[0] - x), z: round(z - off[1]), turn }
+        Self { x: round(off[0] - x), z: round(z - off[1]), turn, ..self.clone() }
     }
 
-    /// Pulled so far in the picture.
-    pub fn moved(&self, [x, z]: [f64; 2]) -> Self {
-        Self { x: self.x + x, z: self.z + z, ..self.clone() }.snapped()
+    /// Pulled so far in the picture, and not on the tiles yet.
+    pub fn pulled(&self, [x, z]: [f64; 2]) -> Self {
+        Self { x: self.x + x, z: self.z + z, ..self.clone() }
     }
 
     /// Where that is in the game, which is mirrored in the picture.
@@ -195,8 +247,13 @@ impl Kept {
         let one = |own: &Stand| {
             let cfg = Json::from(own.cfg.as_str());
             let [x, z, turn] = [own.x, own.z, own.turn].map(|own| format!("{own:?}"));
+            let farm = if own.farm > 0 {
+                format!(",\n      \"farm\": {}", own.farm)
+            } else {
+                String::new()
+            };
             format!(
-                "    {{\n      \"cfg\": {cfg},\n      \"x\": {x},\n      \"z\": {z},\n      \"turn\": {turn}\n    }}"
+                "    {{\n      \"cfg\": {cfg},\n      \"x\": {x},\n      \"z\": {z},\n      \"turn\": {turn}{farm}\n    }}"
             )
         };
         let all: Vec<String> = self.stands.iter().map(one).collect();
@@ -233,7 +290,10 @@ impl Kept {
             let cfg = own.get("cfg")?.text()?.trim().to_lowercase();
             let number = |name: &str| own.get(name).and_then(Json::number).unwrap_or_default();
             let (x, z, turn) = (number("x"), number("z"), number("turn").rem_euclid(360.0));
-            (!cfg.is_empty()).then_some(Stand { cfg, x, z, turn })
+            let farm = number("farm");
+            let is_one = farm.fract() == 0.0 && (0.0..f64::from(u32::MAX)).contains(&farm);
+            let farm = if is_one { farm as u32 } else { 0 };
+            (!cfg.is_empty()).then_some(Stand { cfg, x, z, turn, farm })
         };
         let chain = root.get("chain").and_then(|own| {
             let building = own.get("building").and_then(Json::number);
@@ -277,14 +337,14 @@ mod tests {
     use crate::markers::BUILDS;
 
     fn stand(x: f64, z: f64, turn: f64) -> Stand {
-        Stand { cfg: "a.cfg".into(), x, z, turn }
+        Stand { cfg: "a.cfg".into(), x, z, turn, farm: 0 }
     }
 
     #[test]
     fn they_stand_beside_each_other() {
-        let one = joined(&[], &[], "a.cfg", [-2.0, 4.0]);
+        let one = joined(&[], &[], &[stand(0.0, 0.0, 0.0)], [-2.0, 4.0]);
         assert_eq!(one, [stand(-1.0, 0.0, 0.0)]);
-        let two = joined(&one, &[[-2.0, 4.0]], "a.cfg", [-3.0, 3.0]);
+        let two = joined(&one, &[[-2.0, 4.0]], &[stand(0.0, 0.0, 0.0)], [-3.0, 3.0]);
         assert_eq!(two[1].x, 8.0);
         let row = lined_up(&two, &[[-2.0, 4.0], [-3.0, 3.0]]);
         assert_eq!([row[0].x, row[1].x], [-5.0, 4.0]);
@@ -292,7 +352,7 @@ mod tests {
 
     #[test]
     fn a_pulled_one_goes_to_the_next_tile() {
-        assert_eq!(stand(0.0, 1.0, 300.0).moved([1.4, 1.5]), stand(1.0, 2.0, 270.0));
+        assert_eq!(stand(0.0, 1.0, 300.0).pulled([1.4, 1.5]).snapped(), stand(1.0, 2.0, 270.0));
         assert_eq!(stand(0.0, 0.0, 350.0).snapped().turn, 0.0);
     }
 
@@ -313,6 +373,36 @@ mod tests {
         let [low, high] = extent(&own, 90.0);
         assert!(low.abs() < 1e-9 && (high - 5.0).abs() < 1e-9);
         assert_eq!(extent(&Markers::default(), 0.0), [-4.0, 4.0]);
+    }
+
+    #[test]
+    fn a_farm_goes_as_one() {
+        let its = [stand(5.0, 1.0, 0.0), stand(8.0, 1.0, 90.0), stand(5.0, 6.5, 0.0)];
+        let house = stand(0.0, 0.0, 0.0);
+        let all = joined(std::slice::from_ref(&house), &[[-2.0, 2.0]], &its, [-1.0, 4.0]);
+        let all = joined(&all, &[[-2.0, 2.0], [-1.0, 4.0]], &its, [-1.0, 4.0]);
+        assert_eq!(all.iter().map(|own| own.farm).collect::<Vec<_>>(), [0, 1, 1, 1, 2, 2, 2]);
+        // Two metres beside the house, and the field three from its farm.
+        assert_eq!([all[1].x, all[2].x, all[3].z, all[4].x], [5.0, 8.0, 5.5, 12.0]);
+        let mut now = heads(&all);
+        assert_eq!(now.len(), 3);
+        assert_eq!(with_farms(&now, &all), all);
+        assert_eq!(with_farms(&all, &all), all);
+        (now[1].x, now[1].turn) = (105.0, 90.0);
+        let other = with_farms(&now, &all);
+        // Turned as the picture turns what one object has: `a_turned_place_is_the_same_...`.
+        let [x, z] = turned([3.0, 0.0], 90.0);
+        assert_eq!([other[2].x, other[2].z, other[2].turn], [105.0 + x.round(), z.round(), 180.0]);
+        assert_eq!((&other[0], &other[4..]), (&house, &all[4..]));
+        now.remove(1);
+        assert_eq!(with_farms(&now, &other).len(), 4);
+        assert_eq!(whole(&[(&all[1], [-1.0, 1.0]), (&all[2], [-2.0, 2.0])]), [-1.0, 5.0]);
+        // The file keeps it, and one without farms is as it was.
+        let text = kept("117", &all);
+        assert_eq!((read(&text).unwrap().1, text.matches("farm").count()), (all, 6));
+        let wrong = read(&text.replace("\"farm\": 1", "\"farm\": -1.5")).unwrap().1;
+        assert_eq!(wrong[1].farm, 0);
+        assert!(!kept("117", &[house]).contains("farm"));
     }
 
     #[test]

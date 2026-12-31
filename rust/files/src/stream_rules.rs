@@ -43,7 +43,10 @@ impl StreamRules {
 fn in_shader(text: &str) -> Option<[f64; 2]> {
     let own = words(text);
     let brightest = find(&own, "HIGHEST_INTENSITY_AT = #")?[0];
-    let bend = find(&own, "normalVS = normalize ( lerp ( float3 ( 0 , 0 , - 1 ) , positionOffsetVSNorm , # )")?[0];
+    let bend = find(
+        &own,
+        "normalVS = normalize ( lerp ( float3 ( 0 , 0 , - 1 ) , positionOffsetVSNorm , # )",
+    )?[0];
     Some([brightest, bend])
 }
 

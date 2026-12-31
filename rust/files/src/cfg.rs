@@ -108,7 +108,12 @@ impl Node {
         self.value(name).parse().ok()
     }
 
-    pub(crate) fn numbers<const N: usize>(&self, name: &str, axes: [char; N], without: [f64; N]) -> [f64; N] {
+    pub(crate) fn numbers<const N: usize>(
+        &self,
+        name: &str,
+        axes: [char; N],
+        without: [f64; N],
+    ) -> [f64; N] {
         std::array::from_fn(|axis| {
             self.number(&format!("{name}.{}", axes[axis])).unwrap_or(without[axis])
         })
@@ -161,7 +166,7 @@ impl Node {
     /// stands as in the lowest state that shows it.
     pub(crate) fn drawn_state(&self, raised: u32) -> u32 {
         let need = self.need();
-        if need == 0 || raised & need != 0 { raised } else { raised | need & need.wrapping_neg() }
+        if need == 0 || raised & need != 0 { raised } else { raised | need.isolate_lowest_one() }
     }
 
     /// Its steps that run while the bits *raised* are up.
@@ -175,7 +180,9 @@ impl Node {
 
     /// The bits that its steps of that *kind* put up in their `Flags`.
     pub(crate) fn flags(&self, kind: &str, raised: u32) -> u32 {
-        self.running(raised).filter(|step| step.is_type(kind)).fold(0, |all, step| all | step.bits("flags"))
+        self.running(raised)
+            .filter(|step| step.is_type(kind))
+            .fold(0, |all, step| all | step.bits("flags"))
     }
 
     /// The last step that sets it on the ground: where it stands before that step, and how high above the ground
@@ -370,17 +377,17 @@ pub fn rotated([x, y, z, w]: [f64; 4], v: [f64; 3]) -> [f64; 3] {
 pub fn resolved(from: &str, named: &str) -> String {
     let named = named.trim().replace('\\', "/").to_lowercase();
     let named = named.trim_start_matches('/');
-    let is_root = |part: &&str| matches!(*part, "data" | "shared");
+    let is_root = |part: &str| matches!(part, "data" | "shared");
     let parts: Vec<&str> = named.split('/').collect();
     let foreign = parts[0].ends_with(':') || parts[0] == "..";
     let root = if foreign {
-        parts.iter().take(parts.len() - 1).position(|part| is_root(&part))
+        parts.iter().take(parts.len() - 1).position(|part| is_root(part))
     } else {
         None
     };
     let inside = &parts[root.unwrap_or(0)..];
     let from = from.to_lowercase();
-    let mut found: Vec<&str> = if inside.len() > 1 && is_root(&&inside[0]) {
+    let mut found: Vec<&str> = if inside.len() > 1 && is_root(inside[0]) {
         Vec::new()
     } else {
         from.rsplit_once('/').map_or(Vec::new(), |(folder, _)| folder.split('/').collect())
@@ -410,7 +417,9 @@ mod tests {
     #[test]
     fn a_way_leads_to_what_is_found() {
         let text = Node::read("<A><B><C>1</C></B><D><E/><C>2</C></D></A><F/>");
-        let go = |name| text.way_to(name).map(|way| way.iter().fold(&text, |own, &at| &own.children[at]));
+        let go = |name| {
+            text.way_to(name).map(|way| way.iter().fold(&text, |own, &at| &own.children[at]))
+        };
         for name in ["a", "b", "c", "d", "e", "f"] {
             assert!(std::ptr::eq(go(name).unwrap(), text.find(name).unwrap()), "{name}");
         }

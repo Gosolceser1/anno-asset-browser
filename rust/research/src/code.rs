@@ -112,8 +112,8 @@ pub fn floats(exe: &Exe, low: u64, high: u64) -> Vec<Constant> {
         .filter(|&modrm| data[modrm] & 0xC7 == 0x05)
         .filter_map(|modrm| {
             let found = Instruction::before(data, modrm);
-            let name = Some(found.opcode)
-                .filter(|_| is_wide(&found) && found.first >= begin)
+            let name = (is_wide(&found) && found.first >= begin)
+                .then_some(found.opcode)
                 .and_then(float_name)?;
             let end = modrm + 5 + usize::from(found.opcode == 0xC2);
             let there = i32::from_le_bytes(number(data, modrm + 1)?);

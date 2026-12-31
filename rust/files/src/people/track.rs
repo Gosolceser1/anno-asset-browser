@@ -102,7 +102,12 @@ impl<'a> Track<'a> {
             compiler,
             places,
             constants,
-            registered: config.definitions.iter().flatten().flat_map(|own| barriers_of(own.as_ref())).collect(),
+            registered: config
+                .definitions
+                .iter()
+                .flatten()
+                .flat_map(|own| barriers_of(own.as_ref()))
+                .collect(),
             loops,
             problem: (!has_any).then_some("no loop for this state"),
             dummy: String::new(),
@@ -149,7 +154,9 @@ impl<'a> Track<'a> {
                     }
                 }
                 At::Between => {
-                    let Some(second) = self.own(1).filter(|_| !self.is_stuck) else { return self.stand() };
+                    let Some(second) = self.own(1).filter(|_| !self.is_stuck) else {
+                        return self.stand();
+                    };
                     let is_first = self.rounds.is_empty();
                     if second.resets || is_first && self.own(0).is_none() {
                         self.default_state(second);
@@ -182,7 +189,8 @@ impl<'a> Track<'a> {
                         if let Some(arrival) = self.next_barrier() {
                             return Stop::Arrived(arrival);
                         }
-                    } else if let At::Playing(played) = std::mem::replace(&mut self.at, At::Between) {
+                    } else if let At::Playing(played) = std::mem::replace(&mut self.at, At::Between)
+                    {
                         self.record(&played);
                     }
                 }
@@ -227,7 +235,8 @@ impl<'a> Track<'a> {
 
     /// Visibility, place, facing and sequence that a loop starts from.
     fn default_state(&mut self, own: &Loop) {
-        let is_seen = if own.fades { self.level > self.constants.fade_rate } else { own.is_visible };
+        let is_seen =
+            if own.fades { self.level > self.constants.fade_rate } else { own.is_visible };
         self.set_level(self.now, f64::from(u8::from(is_seen)));
         let dummy = self.places.start(own, self.index).unwrap_or_default();
         (self.compiler.position, self.compiler.yaw) = (dummy.position, dummy.yaw);
@@ -344,8 +353,13 @@ impl<'a> Track<'a> {
 
     /// No further pass: it stays, and its last sequence goes on.
     fn stand(&mut self) -> Stop {
-        self.motion.push((self.now, self.now, Piece::still(1, self.compiler.position, self.compiler.yaw)));
-        let sequence = self.clips.last().and_then(|clip| clip.sequence).filter(|&sequence| sequence > 0);
+        self.motion.push((
+            self.now,
+            self.now,
+            Piece::still(1, self.compiler.position, self.compiler.yaw),
+        ));
+        let sequence =
+            self.clips.last().and_then(|clip| clip.sequence).filter(|&sequence| sequence > 0);
         let ms = sequence.map_or(0, |sequence| self.compiler.player.sequence_ms(sequence));
         self.lead = self.now;
         self.length = self.now + if ms != 0 { ms } else { self.constants.milliseconds as i64 };
@@ -393,7 +407,10 @@ fn recorded(starts: &[(i64, i64)], local: i64) -> i64 {
 pub(super) fn stretch<T: PartialEq>(marks: &[(i64, T)]) -> Option<(i64, i64, bool)> {
     let after = |place: usize| &marks[place + 1..];
     let spans = marks.iter().enumerate().flat_map(|(place, (first, mark))| {
-        after(place).iter().filter(move |(_, other)| other == mark).map(move |(last, _)| (last - first, *first, *last))
+        after(place)
+            .iter()
+            .filter(move |(_, other)| other == mark)
+            .map(move |(last, _)| (last - first, *first, *last))
     });
     match spans.max() {
         Some((_, first, last)) => Some((first, last, false)),

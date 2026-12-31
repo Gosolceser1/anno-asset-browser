@@ -68,7 +68,11 @@ fn is_list(node: &Node) -> bool {
 pub(crate) fn merged(base: Option<&Node>, own: Option<&Node>) -> Option<Node> {
     let (Some(base), Some(own)) = (base, own) else { return own.or(base).cloned() };
     if own.children.is_empty() {
-        return Some(if own.text.is_empty() && !is_list(base) { base.clone() } else { own.clone() });
+        return Some(if own.text.is_empty() && !is_list(base) {
+            base.clone()
+        } else {
+            own.clone()
+        });
     }
     let mut found = Node { name: own.name.clone(), ..Node::default() };
     if is_list(own) {
@@ -78,7 +82,9 @@ pub(crate) fn merged(base: Option<&Node>, own: Option<&Node>) -> Option<Node> {
             let mut changes = item.clone();
             changes.text.clear();
             changes.children.retain(|one| one.name != "vectorelement");
-            let from = number.and_then(|number| base.children.iter().filter(|one| one.name == "item").nth(number));
+            let from = number.and_then(|number| {
+                base.children.iter().filter(|one| one.name == "item").nth(number)
+            });
             found.children.extend(merged(from, Some(&changes)));
         }
         return Some(found);
@@ -86,7 +92,9 @@ pub(crate) fn merged(base: Option<&Node>, own: Option<&Node>) -> Option<Node> {
     for one in &base.children {
         found.children.extend(merged(Some(one), own.child(&one.name)));
     }
-    found.children.extend(own.children.iter().filter(|one| base.child(&one.name).is_none()).cloned());
+    found
+        .children
+        .extend(own.children.iter().filter(|one| base.child(&one.name).is_none()).cloned());
     Some(found)
 }
 
@@ -125,7 +133,8 @@ impl Ships {
 
     /// Once all are there: what they inherit, and which are built on which hull.
     pub(crate) fn finish(&mut self, game: &Game) {
-        self.all = self.order.iter().map(|&guid| (guid, self.whole(guid, &mut Vec::new()))).collect();
+        self.all =
+            self.order.iter().map(|&guid| (guid, self.whole(guid, &mut Vec::new()))).collect();
         let files = |&guid: &i64| {
             let list = self.element(guid, &mut Vec::new());
             let item = |one: &Node| {
@@ -170,7 +179,12 @@ impl Ships {
                 ships.push(guid);
             }
         };
-        let ships = || self.order.iter().map(|guid| (*guid, &self.all[guid])).filter(|(_, ship)| ship.can_be_built());
+        let ships = || {
+            self.order
+                .iter()
+                .map(|guid| (*guid, &self.all[guid]))
+                .filter(|(_, ship)| ship.can_be_built())
+        };
         for (guid, ship) in ships() {
             ship.files.iter().for_each(|file| add(file, guid));
         }
@@ -197,17 +211,26 @@ impl Ships {
         let usual = &values.iter().find_map(|one| down(one, &path))?.text;
         let rule = |node: &Node| Rule {
             priority: node.value("placementpriority").parse().unwrap_or(0),
-            spread: Some(node.value("placementtype")).filter(|own| !own.is_empty()).unwrap_or(usual).to_string(),
+            spread: Some(node.value("placementtype"))
+                .filter(|own| !own.is_empty())
+                .unwrap_or(usual)
+                .to_string(),
         };
-        let mut found: HashMap<String, Rule> =
-            self.placement.as_ref()?.children.iter().map(|one| (one.name.clone(), rule(one))).collect();
+        let mut found: HashMap<String, Rule> = self
+            .placement
+            .as_ref()?
+            .children
+            .iter()
+            .map(|one| (one.name.clone(), rule(one)))
+            .collect();
         found.insert(String::new(), rule(&Node::default()));
         Some(found)
     }
 
     /// The hulls that several ships or skins are built on, by their names.
     pub fn shared(&self) -> Vec<&str> {
-        let mut all: Vec<&str> = self.hulls.iter().filter(|own| own.1.len() > 1).map(|own| own.0.as_str()).collect();
+        let mut all: Vec<&str> =
+            self.hulls.iter().filter(|own| own.1.len() > 1).map(|own| own.0.as_str()).collect();
         all.sort_unstable();
         all
     }
@@ -238,13 +261,17 @@ impl Ships {
     /// The pieces of the ship *guid*, or of the first one, on the hull *cfg*.
     pub(crate) fn assembled(&self, cfg: &str, guid: Option<i64>, game: &Game) -> Mounted {
         let among = self.of(cfg);
-        let mut build = Builder { ships: self, game, dummies: HashMap::new(), found: Mounted::default() };
+        let mut build =
+            Builder { ships: self, game, dummies: HashMap::new(), found: Mounted::default() };
         let asked = guid.filter(|guid| among.contains(guid));
         let Some(guid) = asked.or(among.first().copied()) else { return build.found };
-        let look = self.all[&guid].render.as_ref().and_then(|own| down(own, &["variations", "item"]));
+        let look =
+            self.all[&guid].render.as_ref().and_then(|own| down(own, &["variations", "item"]));
         match (self.owner(guid, among), look) {
             (Some(ship), Some(look)) => build.ship(cfg, ship, look),
-            (None, _) => build.found.notes.push("no ship of this hull has a ShipModuleOwner".into()),
+            (None, _) => {
+                build.found.notes.push("no ship of this hull has a ShipModuleOwner".into())
+            }
             (_, None) => build.found.notes.push("its ShipRenderConfiguration is empty".into()),
         }
         build.found
@@ -313,7 +340,8 @@ fn first_file(node: &Node) -> Option<String> {
 /// The file of *node*, or of its first overwrite that names one of *wanted*.
 fn chosen(node: Option<&Node>, overwrites: &str, name: &str, wanted: &[&str]) -> Option<String> {
     let node = node?;
-    let is_meant = |one: &&Node| words(one, name).iter().any(|word| wanted.contains(&word.as_str()));
+    let is_meant =
+        |one: &&Node| words(one, name).iter().any(|word| wanted.contains(&word.as_str()));
     let own = items(node, &[overwrites]).find(is_meant);
     first_file(own.unwrap_or(node))
 }
@@ -328,7 +356,10 @@ struct Builder<'a> {
 impl Builder<'_> {
     fn dummy(&mut self, cfg: &str, name: &str) -> Option<Place> {
         let game = self.game;
-        let own = self.dummies.entry(cfg.into()).or_insert_with(|| dummies(cfg, game).into_iter().collect());
+        let own = self
+            .dummies
+            .entry(cfg.into())
+            .or_insert_with(|| dummies(cfg, game).into_iter().collect());
         own.get(name).copied()
     }
 
@@ -347,9 +378,15 @@ impl Builder<'_> {
     fn ship(&mut self, cfg: &str, ship: &Ship, look: &Node) {
         let places = ship.places();
         let is_prebuilt = ship.owner.as_ref().is_some_and(|owner| is_on(owner, "prebuiltship"));
-        let modules: Vec<Module> = ship.owner.iter().flat_map(|owner| owner.child("shipmodulesconfig"))
-            .flat_map(|list| &list.children).map(|own| Module::of(own, is_prebuilt)).collect();
-        let takes: Vec<Vec<String>> = places.iter().map(|place| words(place, "supportsmoduleslots")).collect();
+        let modules: Vec<Module> = ship
+            .owner
+            .iter()
+            .flat_map(|owner| owner.child("shipmodulesconfig"))
+            .flat_map(|list| &list.children)
+            .map(|own| Module::of(own, is_prebuilt))
+            .collect();
+        let takes: Vec<Vec<String>> =
+            places.iter().map(|place| words(place, "supportsmoduleslots")).collect();
         let standing = match &self.ships.rules {
             Some(rules) => spread(&takes, &modules, rules, &mut self.found.notes),
             None => {
@@ -372,8 +409,10 @@ impl Builder<'_> {
                 self.note(format!("{label}: no file or no dummy"));
                 continue;
             };
-            let joint = Some(place.value("shipbonelink").to_string()).filter(|joint| !joint.is_empty());
-            let hull = Mount { cfg: cfg.into(), place: Place::default(), joint, label: String::new() };
+            let joint =
+                Some(place.value("shipbonelink").to_string()).filter(|joint| !joint.is_empty());
+            let hull =
+                Mount { cfg: cfg.into(), place: Place::default(), joint, label: String::new() };
             let hull = self.add(file, &hull, dummy, label);
             for module in on_it {
                 let own = down(look, &["moduleconfig", "modulesplacement", modules[module].kind]);
@@ -419,7 +458,12 @@ impl Builder<'_> {
                         self.note(format!("{label}: its models have no weight"));
                         continue;
                     };
-                    self.add(file.to_owned(), base, dummy, format!("{label}, its element on {name}"));
+                    self.add(
+                        file.to_owned(),
+                        base,
+                        dummy,
+                        format!("{label}, its element on {name}"),
+                    );
                 }
                 None if may_miss => {}
                 None => self.note(format!("{label}: no dummy {name}")),
@@ -466,12 +510,19 @@ fn spread(
         let (module, how) = (&modules[number], rule(number).spread.as_str());
         let is_free = |place: &usize| {
             takes[*place].iter().any(|kind| kind == module.kind)
-                && (how == EVERYWHERE || standing[*place].iter().all(|&other| rule(other).spread == EVERYWHERE))
+                && (how == EVERYWHERE
+                    || standing[*place].iter().all(|&other| rule(other).spread == EVERYWHERE))
         };
         let free: Vec<usize> = (0..takes.len()).filter(is_free).collect();
-        let mut chosen: Vec<usize> = module.places.iter().copied().filter(|place| free.contains(place)).collect();
+        let mut chosen: Vec<usize> =
+            module.places.iter().copied().filter(|place| free.contains(place)).collect();
         if module.count > free.len() {
-            notes.push(format!("{}: {} at first, places for {}", module.kind, module.count, free.len()));
+            notes.push(format!(
+                "{}: {} at first, places for {}",
+                module.kind,
+                module.count,
+                free.len()
+            ));
         } else if module.count > 0 {
             match how {
                 "FrontBackAlternating" => chosen.extend(front_and_back(&free, module.count)),
@@ -520,7 +571,8 @@ mod tests {
 
     #[test]
     fn a_ship_takes_from_its_base_what_it_does_not_say() {
-        let base = Node::read("<A><X>1</X><L><Item><P>1</P><Q>2</Q></Item><Item><P>3</P></Item></L></A>");
+        let base =
+            Node::read("<A><X>1</X><L><Item><P>1</P><Q>2</Q></Item><Item><P>3</P></Item></L></A>");
         let own = Node::read(
             "<A><Y>5</Y><L><Item><VectorElement><InheritedIndex>0</InheritedIndex></VectorElement><P>9</P></Item></L>
             </A>",
@@ -534,15 +586,20 @@ mod tests {
 
     #[test]
     fn a_ship_that_comes_ready_has_the_most_of_each_module() {
-        let each = "<MaximumModuleCount>3</MaximumModuleCount><DefaultModuleCount>1</DefaultModuleCount>";
-        let all = Node::read(&format!("<Archers>{each}</Archers><Cosmetic>{each}</Cosmetic><Ram></Ram>"));
-        let counts = |is_prebuilt| all.children.iter().map(|own| Module::of(own, is_prebuilt).count).collect::<Vec<_>>();
+        let each =
+            "<MaximumModuleCount>3</MaximumModuleCount><DefaultModuleCount>1</DefaultModuleCount>";
+        let all =
+            Node::read(&format!("<Archers>{each}</Archers><Cosmetic>{each}</Cosmetic><Ram></Ram>"));
+        let counts = |is_prebuilt| {
+            all.children.iter().map(|own| Module::of(own, is_prebuilt).count).collect::<Vec<_>>()
+        };
         assert_eq!((counts(true), counts(false)), (vec![3, 0, 0], vec![1, 1, 0]));
     }
 
     #[test]
     fn a_model_is_taken_by_its_weight() {
-        let models = [("a", 1.0), ("b", 2.0), ("c", 0.0), ("d", 1.0)].map(|own| (own.0.to_owned(), own.1));
+        let models =
+            [("a", 1.0), ("b", 2.0), ("c", 0.0), ("d", 1.0)].map(|own| (own.0.to_owned(), own.1));
         let taken = [0.0, 0.25, 0.26, 0.75, 0.76, 1.0].map(|roll| drawn(&models, roll).unwrap());
         assert_eq!(taken, ["a", "a", "b", "b", "d", "d"]);
         assert_eq!(drawn(&models[2..3], 0.5), None);

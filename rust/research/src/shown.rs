@@ -113,9 +113,10 @@ pub fn text(exe: &Exe, address: u64) -> Option<String> {
         let own: String = from[..size].iter().take(LONGEST).map(|&byte| char::from(byte)).collect();
         return Some(format!("\"{own}\""));
     }
-    let wide = from.chunks_exact(2).take_while(|two| plain(&two[0]) && two[1] == 0).count();
+    let wide =
+        from.as_chunks::<2>().0.iter().take_while(|two| plain(&two[0]) && two[1] == 0).count();
     (wide >= 4).then(|| {
-        let own = from.chunks_exact(2).take(wide.min(LONGEST));
+        let own = from.as_chunks::<2>().0.iter().take(wide.min(LONGEST));
         format!("\"{}\"", own.map(|two| char::from(two[0])).collect::<String>())
     })
 }

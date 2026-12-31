@@ -59,9 +59,10 @@ fn all(shelf: &Shelf, owners: &Owners, own: &Owner) -> Vec<String> {
         lines.push(format!("  {}:", many(limit)));
         for own in modules {
             lines.push(format!("    {}  (GUID {})", name(shelf, own), own.guid));
-            let of_folder = own.folder.iter().map(|folder| {
-                format!("      {} pieces in {folder}", own.files.len())
-            });
+            let of_folder = own
+                .folder
+                .iter()
+                .map(|folder| format!("      {} pieces in {folder}", own.files.len()));
             lines.extend(of_folder);
             if own.folder.is_none() {
                 lines.extend(own.files.iter().map(|own| format!("      {own}")));

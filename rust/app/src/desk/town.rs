@@ -585,7 +585,7 @@ impl Town {
         let turn = f64::from(self.turn as f32 * FRAC_PI_4).to_degrees().round();
         let [x, z] = place;
         self.all.push(Standing {
-            own: Stand { cfg, x: self.off[0] - x, z: z - self.off[1], turn },
+            own: Stand { cfg, x: self.off[0] - x, z: z - self.off[1], turn, farm: 0 },
             piece: Some(piece),
         });
         true
@@ -747,6 +747,10 @@ impl Town {
         if !self.puts(place) {
             return false;
         }
+        // It still belongs to its farm; one that is a copy belongs to none.
+        if let (Some(before), Some(own)) = (&self.moved, self.all.last_mut()) {
+            own.own.farm = before.farm;
+        }
         self.carried.puts(self.all.last().map(|own| own.own.clone()));
         if let Some(before) = self.moved.take() {
             // It takes the place in the list too: the first one gives the scene its region.
@@ -784,6 +788,11 @@ impl Town {
             return None;
         }
         let gone = self.all.remove(own).own;
+        // The modules of a building that goes are objects of their own from now on.
+        if gone.farm > 0 && self.all[..own].iter().all(|own| own.own.farm != gone.farm) {
+            let its = self.all.iter_mut().filter(|own| own.own.farm == gone.farm);
+            its.for_each(|own| own.own.farm = 0);
+        }
         self.carried.takes_back(&gone);
         self.fresh = None;
         self.changed();
@@ -848,7 +857,7 @@ impl Town {
         };
         let turn = f64::from(self.turn as f32 * FRAC_PI_4).to_degrees().round();
         let ([x, z], off) = (place, self.off);
-        Some((Stand { cfg, x: off[0] - x, z: z - off[1], turn }, may))
+        Some((Stand { cfg, x: off[0] - x, z: z - off[1], turn, farm: 0 }, may))
     }
 
     /// The grid of the game around what is in hand, when it has to be laid anew. *side*: which way

@@ -1,6 +1,6 @@
 //! Reading the game's files, called from Python through ctypes.
-pub mod animation;
 pub mod account_117;
+pub mod animation;
 pub mod archive;
 pub mod assets;
 pub mod atmosphere_117;
@@ -11,7 +11,10 @@ pub mod bc7;
 pub mod bend_rules;
 pub mod bloom_117;
 pub mod bloom_1800;
+pub mod bound_sun;
 pub mod build_grid;
+pub mod build_menu;
+pub mod burnt_1800;
 pub mod carts;
 pub mod casters;
 pub mod catalogue;
@@ -29,9 +32,6 @@ mod color_table_117;
 mod color_table_1800;
 pub mod contact_shadow_117;
 mod cores;
-pub mod bound_sun;
-pub mod build_menu;
-pub mod burnt_1800;
 pub mod cycles;
 pub mod daylight;
 pub mod daylight_117;
@@ -59,10 +59,11 @@ pub mod felling_1800;
 pub mod fewer_sizes_117;
 pub mod field_hands;
 pub mod field_looks;
-pub mod finished_sky_117;
 pub mod filedb;
-pub mod footprints;
+pub mod finished_sky_117;
+mod floors_1800;
 mod followed;
+pub mod footprints;
 pub mod frames;
 pub mod game;
 pub mod gate;
@@ -82,23 +83,23 @@ mod inherited;
 pub mod inside;
 pub mod inspect;
 pub mod interface_117;
-pub mod json;
 pub mod joined_1800;
+pub mod json;
 pub mod lamp_afar;
 pub mod lamp_light;
 pub mod lamp_light_117;
 pub mod lamp_light_1800;
 pub mod lamp_shadow_117;
+pub mod lamps;
 pub mod land;
 mod land_place;
 pub mod land_rules;
 pub mod language;
 pub mod language_117;
 pub mod language_1800;
-pub mod layouts;
-pub mod lamps;
 pub mod lava_117;
 pub mod layers;
+pub mod layouts;
 pub mod least_area_117;
 pub mod least_size;
 pub mod level_materials;
@@ -112,8 +113,8 @@ pub mod material;
 pub mod mesh_levels;
 pub mod mirror_rules;
 pub mod mixed_depth;
-pub mod model_number;
 pub mod mod_check;
+pub mod model_number;
 pub mod mods;
 pub mod mods_on;
 pub mod modules;
@@ -160,6 +161,7 @@ pub mod program;
 pub mod prop_colors;
 pub mod prop_distance_1800;
 pub mod quality;
+mod quay_1800;
 pub mod rdm;
 pub mod rdp;
 pub mod regions;
@@ -190,6 +192,7 @@ pub mod speeds;
 pub mod states_1800;
 pub mod stone_text;
 pub mod stream_rules;
+pub mod street_units;
 pub mod struck_117;
 pub mod style;
 mod style_kept;
@@ -197,8 +200,8 @@ pub mod style_looks;
 pub mod style_report;
 pub mod style_shape;
 mod style_work;
-pub mod surface;
 pub mod sun_flare_1800;
+pub mod surface;
 pub mod surface_rules;
 pub mod surface_shader;
 pub mod taa_117;
@@ -206,12 +209,9 @@ pub mod templates;
 pub mod tone;
 pub mod torn_cloth;
 pub mod trail_rules;
-pub mod turning;
 mod trailers;
-mod quay_1800;
 mod troops_117;
-mod floors_1800;
-pub mod street_units;
+pub mod turning;
 mod turrets_1800;
 pub mod unshipped;
 pub mod variants;
@@ -221,12 +221,12 @@ pub mod water;
 pub mod water_shader;
 pub mod way_times;
 pub mod which;
+pub mod whole_building;
+pub mod whole_chain;
 pub mod whole_object_117;
 pub mod whole_object_1800;
 pub mod wind;
 pub mod wind_pictures;
-pub mod whole_building;
-pub mod whole_chain;
 pub mod woodcutters;
 pub mod work_area;
 pub mod zeros;
@@ -264,10 +264,16 @@ pub unsafe extern "C" fn anno_files_assets(
     count: *mut usize,
 ) -> i32 {
     guarded(|| {
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let text = unsafe { read(text, text_length) }?;
+        // SAFETY: as above.
         let section = unsafe { read(section, section_length) }?;
+        // SAFETY: as above.
         let tags = unsafe { read(tags, tags_length) }?;
+        // SAFETY: as above.
         let found = unsafe { write(found, 1) }?;
+        // SAFETY: as above.
         let count = unsafe { write(count, 1) }?;
         let wanted = Wanted::new(section, tags)?;
         let entries = assets::entries(text, &wanted, Reading::of(reading)?)?.into_boxed_slice();
@@ -287,13 +293,19 @@ pub unsafe extern "C" fn anno_files_assets_free(found: *mut Entry, count: usize)
         if found.is_null() {
             return None;
         }
+        // SAFETY: a call of ours made it from a boxed slice of this length, and it is given back once.
         drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(found, count)) });
         Some(())
     })
 }
 
 /// The words of a text that Python joined by line breaks; None: not UTF-8.
+///
+/// # Safety
+/// *text* belongs to memory of that length, which stays as it is while the answer is used.
 unsafe fn lines<'a>(text: *const u8, length: usize) -> Option<Vec<&'a str>> {
+    // SAFETY: the caller lends this memory for the call and says its length;
+    // `read` and `write` refuse null, what is not aligned and what is too long.
     let text = std::str::from_utf8(unsafe { read(text, length) }?).ok()?;
     Some(if text.is_empty() { Vec::new() } else { text.split('\n').collect() })
 }
@@ -322,31 +334,49 @@ pub unsafe extern "C" fn anno_files_groups(
     keys_length: *mut usize,
 ) -> i32 {
     guarded(|| {
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let paths = unsafe { lines(paths, paths_length) }?;
         if paths.len() != count {
             return None;
         }
         let words = Words {
+            // SAFETY: the caller lends this memory for the call and says its length;
+            // `read` and `write` refuse null, what is not aligned and what is too long.
             folders: unsafe { lines(folders, folders_length) }?,
+            // SAFETY: as above.
             endings: unsafe { lines(endings, endings_length) }?,
+            // SAFETY: as above.
             kinds: unsafe { lines(kinds, kinds_length) }?,
         };
         let found = names::groups(&paths, &words)?;
         let joined = found.keys.join("\n");
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let keys_length = &mut unsafe { write(keys_length, 1) }?[0];
+        // SAFETY: as above.
         unsafe { write(keys, *keys_length) }?
             .get_mut(..joined.len())?
             .copy_from_slice(joined.as_bytes());
         *keys_length = joined.len();
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         unsafe { write(order, count) }?.copy_from_slice(&found.order);
+        // SAFETY: as above.
         unsafe { write(sizes, count) }?[..found.sizes.len()].copy_from_slice(&found.sizes);
+        // SAFETY: as above.
         unsafe { write(groups, 1) }?[0] = found.sizes.len();
         Some(())
     })
 }
 
 /// The pieces of a text that Python joined by zero characters; None: not UTF-8.
+///
+/// # Safety
+/// *text* belongs to memory of that length, which stays as it is while the answer is used.
 unsafe fn pieces<'a>(text: *const u8, length: usize) -> Option<Vec<&'a str>> {
+    // SAFETY: the caller lends this memory for the call and says its length;
+    // `read` and `write` refuse null, what is not aligned and what is too long.
     let text = std::str::from_utf8(unsafe { read(text, length) }?).ok()?;
     Some(if text.is_empty() { Vec::new() } else { text.split('\0').collect() })
 }
@@ -373,19 +403,31 @@ pub unsafe extern "C" fn anno_files_effects(
     length: *mut usize,
 ) -> i32 {
     guarded(|| {
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let files = unsafe { pieces(files, files_length) }?;
+        // SAFETY: as above.
         let includes = unsafe { pieces(includes, includes_length) }?;
+        // SAFETY: as above.
         let effects = unsafe { pieces(effects, effects_length) }?;
+        // SAFETY: as above.
         let grammar = unsafe { pieces(grammar, grammar_length) }?;
+        // SAFETY: as above.
         let found = unsafe { write(found, 1) }?;
+        // SAFETY: as above.
         let length = unsafe { write(length, 1) }?;
         let [material, category, define, types @ ..] = &grammar[..] else { return None };
         if files.len() % 2 != 0 || includes.len() % 3 != 0 {
             return None;
         }
         let sources = Sources {
-            files: files.chunks_exact(2).map(|one| (one[0], one[1])).collect(),
-            includes: includes.chunks_exact(3).map(|one| ((one[0], one[1]), one[2])).collect(),
+            files: files.as_chunks::<2>().0.iter().map(|one| (one[0], one[1])).collect(),
+            includes: includes
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|one| ((one[0], one[1]), one[2]))
+                .collect(),
         };
         let grammar = Grammar { material, category, define, types: types.to_vec() };
         let text = told(&effects::read(&effects, &sources, &grammar)?).into_boxed_str();
@@ -426,6 +468,7 @@ pub unsafe extern "C" fn anno_files_text_free(found: *mut u8, length: usize) -> 
         if found.is_null() {
             return None;
         }
+        // SAFETY: a call of ours made it from a boxed slice of this length, and it is given back once.
         drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(found, length)) });
         Some(())
     })
@@ -445,7 +488,10 @@ pub unsafe extern "C" fn anno_files_bc7(
     pixels_length: usize,
 ) -> i32 {
     guarded(|| {
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let blocks = unsafe { read(blocks, blocks_length) }?;
+        // SAFETY: as above.
         bc7::unpack(blocks, width, unsafe { write(pixels, pixels_length) }?)
     })
 }
@@ -466,8 +512,12 @@ pub unsafe extern "C" fn anno_files_png(
     length: *mut usize,
 ) -> i32 {
     guarded(|| {
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let pixels = unsafe { read(pixels, pixels_length) }?;
+        // SAFETY: as above.
         let found = unsafe { write(found, 1) }?;
+        // SAFETY: as above.
         let length = unsafe { write(length, 1) }?;
         let file = png::packed(pixels, width, channels)?.into_boxed_slice();
         length[0] = file.len();

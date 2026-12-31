@@ -74,7 +74,9 @@ impl Carried {
 
     /// It was taken away again before the picture had its model.
     pub fn takes_back(&mut self, gone: &Stand) {
-        self.downs.retain(|own| own != gone);
+        // Not by its farm: that goes with the building of the farm, also while this one waits.
+        let at = |own: &Stand| (own.x, own.z, own.turn);
+        self.downs.retain(|own| own.cfg != gone.cfg || at(own) != at(gone));
     }
 
     /// The file whose model has to come next: of the first one that was put down and waits for it,

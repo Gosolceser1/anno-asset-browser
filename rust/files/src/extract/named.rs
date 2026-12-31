@@ -92,7 +92,8 @@ impl Said {
 /// The same, read; nothing where one cannot be read. All cores work, and what is packed together is unpacked once.
 /// The objects reach nearly all of these files, so nobody has to know the objects before: it goes beside the catalogue.
 pub fn said(game: &Game) -> Said {
-    let files: Vec<String> = game.names().filter(|own| names_others(own)).map(str::to_owned).collect();
+    let files: Vec<String> =
+        game.names().filter(|own| names_others(own)).map(str::to_owned).collect();
     let web = Mutex::new(Web::default());
     let names = |file: &str, bytes: &[u8]| {
         // Not what a rock takes from its effect, which all rocks share.
