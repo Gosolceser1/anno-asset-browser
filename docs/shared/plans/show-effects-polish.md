@@ -1270,14 +1270,14 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
   `sets off = falls - waits - way / speed`, `arrives = falls - waits`, `leaves = falls`, all in ms.
 - **Who gathers (S28, 2026-12-30):** where a building cuts no tree he goes to it all the same, works there and goes home, and the tree stays (`woodcutters::Does::Gathers`): in Anno 1800
   by the switches `CutTree` 0 and `ShowCollectFeedback` 1 of the building, in Anno 117 by the events 39 on the way and 48 at the tree.
-- LEFT OUT in Anno 117: who taps resin (31752, 31761; events 184 and 183): `GlobalBalancing` gives these two events no sequence, so the game's files do not say what he plays.
+- LEFT OUT in Anno 117: who taps resin (31752, 31761; events 184 and 183): `GlobalBalancing` gives these two events no sequence, so the game's files do not say what he plays. **[Job 254, confirmed 2026-12-31 for the data fact; add: worker actor and timers ARE in the game (class 93866/93897, 6 unit cfgs, T=38,333 ms, 15,000 ms at tree, walk 184/work 183 default 1000 absent in cfgs); see `docs/shared/fixes/animation-and-feedback.md` Job 254.]**
 - **Switched on 2026-12-29** (`areas::opened`: the work area in the window, `--area`): 19 buildings of Anno 1800 and 9 of Anno 117 have people who go out
   (`files/src/woodcutters.rs`). `woodcutters::felled` takes from drawing's `Round`s which tree falls when; `woodcutters::of` makes the walk of each man;
   `Opening::goes` brings them into the picture of a single object, as `scene_with` does for a scene. Trees and people run by the same clock.
 - For a tree that is too young when a worker would arrive nobody is seen: Anno 1800 sends nobody there (0x140d61500).
 - Anno 117 counts a worker free as soon as the tree falls. With us he is seen going home first, and somebody else goes meanwhile.
 - **OURS:** they go straight, only round their own hut and through the trees; 0.3 s to appear and to be gone; they come out where the carts begin (`transporter_spawn` in the `.ifo`).
-- **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin.
+- **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin. **[Job 254, confirmed 2026-12-31 for viewer (`woodcutters.rs` L217 Err; app logs NOT DRAWN); game itself has the worker (actor spawn `0x143d419b0`, walk/waits/works by 0x143d4… timers); see Job 254.]**
 
 - **In a scene, too (S26, 2026-12-30):** in a production chain and in the build mode each hut has its trees and its people, with View > "Work area and
   trees" on, as a hut alone (`areas::in_scene`), on the
@@ -1311,7 +1311,7 @@ The numbers are read at run time by `files/src/hunters.rs`; the walks are made o
   from one sequence to the next, which the game adds to the shot.
 - **Anno 117** has no list of hunters.
 
-**What the games' files do not say** (each has a work area and nobody is seen): the resin tappers of Anno 117, 31752 and 31761; in Anno 1800 the buildings whose switches are both 0, and 100806, 100807, 24860,
+**What the games' files do not say** (each has a work area and nobody is seen): the resin tappers of Anno 117, 31752 and 31761; **[Job 254, WRONG, 2026-12-31: the game DOES send a visible worker for 31752/31761 (WoodcutterConfig→class 93866/93897→6 unit cfgs; queue scan creates INTERNAL_Woodcutter handler, actor spawn `0x143d419b0`, walks/waits/works by 0x143d4… timers); only a resolvable clip for events 184/183 is missing (default 1000 absent in all cfgs); see Job 254.]** in Anno 1800 the buildings whose switches are both 0, and 100806, 100807, 24860,
 2396 and 24657, for which the game names nobody. The tree planters 132933 and 133010 have no trees as long as no ground is chosen.
 
 ## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)
