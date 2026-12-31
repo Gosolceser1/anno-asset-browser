@@ -337,12 +337,11 @@ impl Building {
             line.end(Shape::Button, "Leave it", does(Act::Drops));
         }
         if let Some(own) = held.as_ref() {
-            if own.is_group && !own.is_moved {
-                line.end(Shape::Button, "Put them away", does(Act::Drops));
+            if !own.is_moved {
+                let text = if own.is_group { "Put them away" } else { "Put it away" };
+                line.end(Shape::Button, text, does(Act::Drops));
             }
-            if own.is_street {
-                line.end(Shape::Button, "Put it away", does(Act::Drops));
-            } else {
+            if !own.is_street {
                 line.end(Shape::Button, "Turn (R)", does(Act::Turns(1)));
             }
             if own.is_picked {
@@ -384,9 +383,9 @@ impl State {
         }
     }
 
-    /// Whether a building is in hand that still stands somewhere.
-    pub(super) fn is_moving(&self) -> bool {
-        self.building.held.borrow().as_ref().is_some_and(|own| own.is_moved)
+    /// Whether something is in the hand: Esc puts that away before it ends building.
+    pub(super) fn is_holding(&self) -> bool {
+        self.building.held.borrow().is_some()
     }
 
     fn takes_up(&self, stand: Stand, moves: bool) {

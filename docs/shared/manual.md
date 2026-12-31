@@ -188,7 +188,7 @@ together, `M` moves them, and a right-click on one of them takes them all away. 
 out; a move in Anno 1800 asks you to click again and then tears them down, as the game does, and in Anno 117 it waits for a place where all have room.
 Modules are built the same way: a field, a wing or an enclosure from the list goes to a building of its own that stands there, and belongs to it from
 then on. The frame is red while it lies too far away, does not touch, or the building has all that the game allows it.
-`Esc` or *Done* ends building. What you built is the scene: save it,
+`Esc` or *Put it away* empties your hand; `Esc` again, or *Done*, ends building. What you built is the scene: save it,
 arrange it, undo each step with `Ctrl+Z`. It is the building itself that
 hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is
 in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
@@ -370,7 +370,7 @@ tab once something was said.
 | `I` | Info about the object, or close it |
 | `Alt+←` `Alt+→` | Previous or next object |
 | `Ctrl+Z` | Undo the last change to a scene |
-| `R`, `V`, `Esc` | While you build: turn, next look, end (with `Shift`: the other way round) |
+| `R`, `V`, `Esc` | While you build: turn, next look (with `Shift`: the other way round), empty the hand and then end |
 
 `Tab` and `Shift+Tab` reach every control, the timeline too.
 

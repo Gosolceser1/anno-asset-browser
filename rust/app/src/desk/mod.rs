@@ -1281,7 +1281,7 @@ impl Desk {
             ESCAPE if state.now.get().is_exploded => {
                 let _ = state.tell.send(Told::Opens(Opens::Back));
             }
-            ESCAPE if !writes && field.is_none() && state.is_moving() => {
+            ESCAPE if !writes && field.is_none() && state.is_holding() => {
                 state.does(Does::Building(building::Act::Drops));
             }
             ESCAPE if !writes && field.is_none() && state.building.is_on() => {
@@ -1908,15 +1908,19 @@ impl State {
 
     /// Whether the switches "Fields and modules" and "Work area and trees" are of use for it.
     fn asks_farm(&self, own: &Object) {
-        let shelf = self.shelf_of(own.which).filter(|_| own.file.ends_with(".cfg"));
+        let is_scene = own.file == SCENE;
+        let is_asked = is_scene || own.file.ends_with(".cfg");
+        let shelf = self.shelf_of(own.which).filter(|_| is_asked);
         let known = match shelf.is_some() {
+            true if is_scene => (farms::Known::Nothing, farms::Ground::Asked),
             true => (farms::Known::Asked, farms::Ground::Asked),
             false => Default::default(),
         };
+        let stands = if is_scene { self.stands() } else { Vec::new() };
         self.farm.replace((own.file.clone(), known.0, known.1));
         if let Some(shelf) = shelf {
             // Its thread is there as long as this window.
-            let _ = self.asks_farm.send((shelf, own.file.clone()));
+            let _ = self.asks_farm.send((shelf, own.file.clone(), stands));
         }
     }
 
