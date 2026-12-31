@@ -163,12 +163,12 @@ impl Plot {
         };
     }
 
-    /// Take away what lies under the mouse; the building that this was.
-    pub fn takes(&mut self, with_shift: bool) -> Option<Stand> {
+    /// Take away what lies under the mouse; the buildings that this was.
+    pub fn takes(&mut self, with_shift: bool) -> Vec<Stand> {
         match self {
             Self::Modules(own) => {
                 own.takes();
-                None
+                Vec::new()
             }
             Self::Town(own) => own.takes(with_shift),
         }

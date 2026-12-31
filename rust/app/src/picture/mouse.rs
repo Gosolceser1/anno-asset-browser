@@ -117,8 +117,9 @@ impl Scene {
         let Some(plot) = &mut self.laying else { return false };
         if button == Button::Right {
             // It comes down in this scene; the next one is without it.
-            if let Some(gone) = plot.takes(GetAsyncKeyState(SHIFT) < 0) {
-                self.takes_away(&[gone]);
+            let gone = plot.takes(GetAsyncKeyState(SHIFT) < 0);
+            if !gone.is_empty() {
+                self.takes_away(&gone);
             }
         } else {
             plot.lays();

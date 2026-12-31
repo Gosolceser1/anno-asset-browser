@@ -183,6 +183,11 @@ away. What you build gives way under its own weight for a moment, raises dust an
 nearest free place beside it, as in the games. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
 `V` takes its next look where the game lets the player choose one. `C` over a building that stands there puts another one like it into your hand,
 turned the same way and with the same look; `M` moves that one: the next click puts it down, and right-click, `Esc` or *Leave it* leaves it where it was.
+Several at once: with nothing in your hand, `Shift`+drag pulls a frame over the ground. The buildings and streets in it are chosen; then `C` copies them
+together, `M` moves them, and a right-click on one of them takes them all away. `R` turns the whole group. Red ones have no room there: a copy leaves them
+out; a move in Anno 1800 asks you to click again and then tears them down, as the game does, and in Anno 117 it waits for a place where all have room.
+Modules are built the same way: a field, a wing or an enclosure from the list goes to a building of its own that stands there, and belongs to it from
+then on. The frame is red while it lies too far away, does not touch, or the building has all that the game allows it.
 `Esc` or *Done* ends building. What you built is the scene: save it,
 arrange it, undo each step with `Ctrl+Z`. It is the building itself that
 hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is

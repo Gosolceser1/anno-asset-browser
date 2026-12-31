@@ -22,6 +22,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use super::acts::Act;
+use super::field::Rect;
+use super::group;
 use super::plot::{ABOVE, LAID, MAY, MAY_NOT};
 use super::street_way::{Ground, Kind, Kinds, Tile, Way};
 use crate::ifo_lines::Colored;
@@ -231,6 +233,24 @@ impl Streets {
     /// Take the tile under the mouse away; whether one lay there.
     pub fn takes(&mut self, at: [f64; 2]) -> bool {
         self.all.remove(&at.map(|own| own.floor() as i32)).is_some()
+    }
+
+    /// What lies in that frame, tile by tile.
+    pub fn within(&self, frame: &Rect) -> Vec<(Tile, i64)> {
+        let is_in = |own: &Tile| group::is_in(frame, own.map(i64::from));
+        self.all.iter().filter(|own| is_in(own.0)).map(|(own, guid)| (*own, *guid)).collect()
+    }
+
+    /// Those tiles are free again.
+    pub fn leaves<'a>(&mut self, all: impl IntoIterator<Item = &'a Tile>) {
+        for own in all {
+            self.all.remove(own);
+        }
+    }
+
+    /// Copied or moved there; what lies there already stays.
+    pub fn puts(&mut self, tile: Tile, guid: i64) {
+        self.all.entry(tile).or_insert(guid);
     }
 
     /// What is told of the one in hand; "": nothing.
