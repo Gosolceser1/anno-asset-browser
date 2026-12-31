@@ -75,6 +75,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The Blender add-on's import no longer loses pictures of which only a smaller copy was made when Blender saves.
 
 ### Faster
+- Shaders are built once and kept in a store of the program's own: 2.5 to 3.6 s at the first opening after an install, 60 to 110 ms from the second start on.
+- The ground of a work area is kept between openings: the same building opens again in 1.2 to 1.4 s (1.5 to 2.3 before), an Anno 1800 farm in 0.5 to 0.7 s (2.7 to 3.5 before). It costs 0.3 to 0.4 GB of memory.
 - The first object after a start opens faster where the graphics driver keeps no shaders: the program keeps them itself (measured in Anno 117 with the driver's store empty: 17.6 s before, 7.4 to 9.6 s now; the second object is unchanged).
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
