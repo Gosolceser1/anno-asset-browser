@@ -959,11 +959,11 @@ its commit command `0x30432095:0x4BFD541` (sent at `0x143513c85`) -> `0x144159b3
   `r = h5 %u 100` (`0x142d3b370 B8 1F 85 EB 51; mul; shr edx,5; imul eax,edx,64h; sub`); plant iff
   `r < PlantPercent` unsigned (`0x142d3b381 45 3B C1; 0x142d3b384 jae skip`). `seed =
   i[q[q[0x14746ed10]-8 + 0x50] + 0x18]` read at `0x142d3b276..28a` (Tree Painter session seed, unknown name).
-- Then free check `0x142d3ab50(world, x, z, treeGUID, &ctx)` (`0x142d3b3a0 E8 AB F7 FF FF`) and if free and
+- Then free check `0x142d3ab50(world, x, z, treeGUID, &ctx)` (`0x142d3b3a0 E8 AB F7 FF FF`) **[WRONG, 2026-12-30 (Job 229B): 4th argument is u16 areaId, NOT treeGUID — handler `0x144159b30` reads payload `u16 FreeAreaType, u32 count, u16 areaId, i32 z0,x0,z1,x1` and `0x142d3ae80` passes that u16 areaId to `0x142d3ab50`; see Job 229.]** and if free and
   count `< cap` calls `0x142ccb050(rm, x, z, 2)` (`0x142d3b3b2 41 B9 02 00 00 00; 0x142d3b3c2 E8 89 FC F8
-  FF`). Same hash/ellipse in the preview `0x143513790` (hash `0x143513aeb`, commit bytes `0x143513c85`); the
+  FF`). Same hash/ellipse in the preview `0x143513790` (hash `0x143513aeb`, commit bytes `0x143513c85`) **[refined 2026-12-30 (Job 229B): `0x143513790` is the tool update used for both preview (`arg2=0`, from hover `0x1435131a0`) and commit (`arg2=1`, from event slot `0x1435135d0` at `0x143513664`); `0x143513e80` is the per-tile preview prop helper (cmd 0x53 flags 513); hash formula confirmed by bytes both places; see Job 229.]**; the
   painter stores `PlantPercent` into `painter+0x50` (`0x1435134e2..4e6`). *What it does:* places trees where
-  the player paints with the Tree Painter, using the region's plant percent. *Viewer:* only if the viewer
+  the player paints with the Tree Painter, using the region's plant percent. *Viewer:* only if the viewer **[Job 229B confirmed 2026-12-30: hash, command `0x30432095:0x4BFD541` sent `0x143513c85`, handler `0x144159b30`→`BuildTrees 0x142d3ae80`, seed read, `painter+0x50` store, 3 Tree assets 27743/27744/149799, Forest 80; see Job 229.]**
   draws/uses the Tree Painter; NOT used by the woodcutter work area. *Finds it again:* `41 69 D2 BF B0 00
   00`, `B8 1F 85 EB 51`, `41 83 F9 64`, `0x142d3ae80` start bytes `48 8B C4 48 89 58 10 44 89 40 18 48 89 48
   08 55`.
