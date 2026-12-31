@@ -81,6 +81,8 @@ pub struct Shown<'a> {
 /// # Safety
 /// All pointers are as long as they say and stay unchanged as long as the lists are used.
 pub unsafe fn shown<'a>(told: &Told) -> Option<Shown<'a>> {
+    // SAFETY: the caller promises that every list of *told* is as long as it says and stays
+    // unchanged as long as the slices ('a) are used.
     unsafe {
         Some(Shown {
             offsets: told.offsets.read()?,
@@ -113,6 +115,8 @@ pub unsafe fn textures<'a>(
     count: usize,
     length: usize,
 ) -> Option<Vec<&'a mut [f32]>> {
+    // SAFETY: the caller promises that *count* pointers stand at *stories*, that each of them has
+    // *length* floats, and that no two share memory, so no float is lent out twice.
     unsafe { read(stories, count) }?.iter().map(|&at| unsafe { write(at, length) }).collect()
 }
 

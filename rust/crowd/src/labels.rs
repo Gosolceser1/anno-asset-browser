@@ -345,6 +345,8 @@ impl Labels {
     /// # Safety
     /// All lists are as long as they say and stay unchanged during the call.
     pub unsafe fn take_items(&mut self, told: &ItemsTold) -> Option<()> {
+        // SAFETY: the caller of this function promises that the lists of *told* are as long as they
+        // say and stay unchanged during the call.
         let told = unsafe {
             Told {
                 items: told.items.read()?.to_vec(),
@@ -370,7 +372,11 @@ impl Labels {
     /// # Safety
     /// As for `take_items`.
     pub unsafe fn arrange(&mut self, told: &PictureTold) -> Option<Answer> {
+        // SAFETY: the caller of this function promises that the lists of *told* are as long as they
+        // say and stay unchanged during the call.
         let (offsets, goal) = unsafe { (told.offsets.read()?, told.goal.read()?) };
+        // SAFETY: the caller of this function promises that the lists of *told* are as long as they
+        // say and stay unchanged during the call.
         let given = unsafe { told.given.read()? };
         let (count, items) = (self.told.boxes.len(), &self.told.items);
         if offsets.len() != count || !given.is_empty() && given.len() != items.len() {

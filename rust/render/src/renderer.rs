@@ -1128,7 +1128,8 @@ impl Renderer {
     }
 
     /// `model` in two steps, for what comes while pictures are drawn: the driver begins its programs, and nothing
-    /// waits for them. Draw nothing with it before `ends`, and call that when `is_built`.
+    /// waits for them. Draw nothing with it before `ends`, and call that when `is_built`. Not where it pauses
+    /// (`crate::pause`) either: it has the new looks and still the old mesh there.
     pub fn begins(
         &mut self,
         corners: &Corners,
@@ -1145,6 +1146,7 @@ impl Renderer {
             self.bones.set(&self.gl, &[]);
         }
         self.alike = Alike::new(&materials, &blocks, corners);
+        crate::pause::gives();
         let copied = Rows::new(&mut blocks, corners.copies, &self.alike.looks);
         let corners = &Corners { copies: &copied.copies, ..*corners };
         let order = Gathered::new(&blocks, &materials, &self.alike, |_| false).all();
@@ -1155,7 +1157,9 @@ impl Renderer {
         let knows = self.knows_places || self.lamp_texts.is_some();
         self.reach = if knows { Reach::new(corners, &blocks, &simpler) } else { Reach::default() };
         let order = order.iter().map(|&at| &blocks[at]);
+        crate::pause::gives();
         self.mesh = Mesh::new(&self.gl, corners, order, &simpler);
+        crate::pause::gives();
         self.places = blocks.iter().map(|own| self.mesh.place(own)).collect();
         self.counts = blocks.iter().map(|own| own.corners.end - own.corners.start).collect();
         self.left_out.clear();

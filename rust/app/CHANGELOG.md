@@ -11,6 +11,10 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- With the work area on, Anno 1800's hunting cabins have game about them: a hunter comes out, looks for an animal, goes up to it, shoots, and carries it home.
+- Those who gather from trees that stay (the cherry and coconut planters of Anno 1800, the date palms of Anno 117) go out to them, and the trees are not cut.
+- View > Inspect > "Sharpness of its pictures" and "Brightness beside the game's" show on the building which of its pictures stand out: green like the game's, blue blurred or darker, orange sharper or brighter, grey not compared. The first time in a game this takes a minute or more.
+- A double click on a line of the messages opens the file that it names; in the report of "Compare its style with the game's" it opens the building in the colours that show what the line says.
 - View > Build on one ground: streets, rails, quays and canals are pulled tile by tile. Anno 1800: one bend, around buildings, way points with Shift, areas for quays. Anno 117: with right angles; walls and hedges too. Right-click takes back, Ctrl+Z undoes.
 - A click on a building there opens a card with its name.
 - "← Dependencies" leads from a picture back to the building's table.
@@ -32,6 +36,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Open in Blender" and the GLB export carry the numbers that say at each corner how wind and ground move it.
 
 ### Changed
+- Carts, field hands, tractors, woodcutters and hunters no longer turn on their heel at every corner: carts start slowly, brake before they stop and drive round the bend, each game by its own numbers.
+- In a production chain the carts share their ways, every tile a cart drives over is planned as street, and carts go round quays.
 - About 16 sounds of actions left the Sound menu; what no action plays yet stands under More > Inspect > "Sounds of what does not happen here".
 - The style report makes far fewer remarks on buildings that are the game's own: large surfaces are compared with large ones of the same kind of building, and scraps such as ropes no longer count like walls.
 - The ground of a region ends softer, and the grid's lines stop before it.
@@ -39,6 +45,12 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
 
 ### Fixed
+- In a production chain no building is drawn into the one beside it any more (counted over all chains: Anno 117 60 pairs before, Anno 1800 393; none now).
+- In a production chain of Anno 1800 the timber yards, hunters, charcoal kilns and tree planters each have their own free land (58 had too little, 24 shared tiles; none now).
+- The animals and people on the fields of a farm are no longer the same on every field moving in step.
+- Anno 1800: two carts that stood across each other's way could hold each other up for ever.
+- The railway in the chain of the oil could not be taken in hand.
+- While one builds, typing in the search no longer puts the first building found into the hand: a click or Enter takes it.
 - Ctrl+Z makes a changed chain a chain again, with its name and carts.
 - C, M and clicks take a building also by its roof.
 - A missing Blender file counts once.
@@ -60,6 +72,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- The streets of a chain are planned but not drawn yet, so carts still seem to drive over open ground. The feet of horses and people still slide a little. Nobody taps resin in Anno 117: the game's files do not say what such a worker plays.
+- With "Ground of its region" on, the ground is a hard grey rectangle in the two new inspect views.
 - Pulled streets show only as lines so far, a saved scene does not keep them, and there are no slanted streets, crossings with rails or prices yet. The building card's three numbers say "not counted yet".
 - The lava shows as short lumps that do not lie in the gully yet. A flat sheet stays on the ground after an Anno 1800 farm building has fallen. Small props swell while they burst (the shipped formula).
 - A building that is taken away: the motion is ours for now, not yet the games' own collapse; Anno 117 has no sound for it.

@@ -16,6 +16,7 @@ use anno_files::scene::Stand;
 use anno_files::whole_chain::{Chain, Chains, Stage};
 
 use crate::chain_carts::{self, Carts, Trip};
+use crate::chain_land::{self, Free, Land};
 use crate::chain_ways::{Streets, partners};
 use crate::fields::Farm;
 use crate::model::Model;
@@ -27,6 +28,8 @@ use crate::shelf::Shelf;
 const STREET: f64 = 1.0;
 /// Half of what an object takes that says no ground of its own.
 const HALF: f64 = 2.0;
+/// OURS, tiles: so far what is drawn may stand past the ground, over its half of a street.
+const OVER: f64 = STREET / 2.0;
 /// A share smaller than that is only rounding.
 const LITTLE: f64 = 1e-6;
 /// And so is that part of a tile.
@@ -62,7 +65,30 @@ impl Ground {
         (found != Self::NONE).then_some(found)
     }
 
-    /// That of all these together.
+    /// The box of its meshes as the .ifo says it, where the *stand* is.
+    fn drawn(markers: &Markers, stand: &Stand) -> Option<Self> {
+        let own = markers.boxes.iter().find(|own| own.kind == "MeshBoundingBox")?;
+        let sides = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
+        let corners = sides.map(|[x, z]: [f64; 2]| {
+            [own.place[0] + x * own.half[0], own.place[2] + z * own.half[2]]
+        });
+        let outlines = vec![(BUILDS, corners.to_vec())];
+        Self::of(&Markers { outlines, ..Markers::default() }, None, stand)
+    }
+
+    /// This ground, and as many whole tiles more as it takes to hold what is *drawn*: the quay and
+    /// the stilts of a building at the coast stand up to 5 tiles before its ground, in the sea. Half a
+    /// tile may be past it: that is over its half of the street.
+    fn holding(self, drawn: Option<Self>) -> Self {
+        let Some(drawn) = drawn else { return self };
+        let more = |past: f64| (past - OVER).ceil().max(0.0);
+        let wider = |own: [f64; 2], drawn: [f64; 2]| {
+            [own[0] - more(own[0] - drawn[0]), own[1] + more(drawn[1] - own[1])]
+        };
+        Self { x: wider(self.x, drawn.x), z: wider(self.z, drawn.z) }
+    }
+
+    /// That of all these together, with what is drawn past it.
     fn of_all(all: &[Stand], shelf: &Shelf) -> Self {
         let mut known = HashMap::new();
         all.iter().fold(Self::NONE, |found, own| {
@@ -72,6 +98,7 @@ impl Ground {
                 x: [own.x - HALF, own.x + HALF],
                 z: [own.z - HALF, own.z + HALF],
             });
+            let one = one.holding(Self::drawn(markers, own));
             found.with([one.x[0], one.z[0]]).with([one.x[1], one.z[1]])
         })
     }
@@ -100,31 +127,48 @@ struct Kind {
     ground: Ground,
     steps: usize,
     many: usize,
+    /// The land that each of them needs for itself, and how far from its middle nobody else stands.
+    land: Option<Land>,
+    kept: f64,
 }
 
 impl Kind {
+    /// Of one, with the land that is kept free around it.
+    fn taken(&self) -> Ground {
+        let Some(_) = self.land.filter(|_| self.kept > 0.0) else { return self.ground };
+        let Stand { x, z, .. } = self.one[0];
+        let own = self.ground.with([x - self.kept, z - self.kept]);
+        own.with([x + self.kept, z + self.kept])
+    }
+
     /// Of one, in whole tiles.
     fn tiles(&self) -> [f64; 2] {
-        self.ground.size().map(|own| (own - LITTLE_WAY).ceil())
+        self.taken().size().map(|own| (own - LITTLE_WAY).ceil())
+    }
+
+    /// From one to the next: a street between them, and no tile that both have as their land.
+    fn pitch(&self) -> [f64; 2] {
+        let apart = self.land.map_or(0.0, |own| 2.0 * own.reach);
+        self.tiles().map(|own| (own + STREET).max(apart))
     }
 
     fn columns(&self) -> usize {
-        columns(self.many, self.tiles().map(|own| own + STREET))
+        columns(self.many, self.pitch())
     }
 
     fn size(&self) -> [f64; 2] {
         let columns = self.columns();
-        let [wide, deep] = self.tiles();
-        let long = |one: f64, many: usize| (one + STREET) * many as f64 - STREET;
-        [long(wide, columns), long(deep, self.many.div_ceil(columns))]
+        let ([wide, deep], pitch) = (self.tiles(), self.pitch());
+        let long = |one: f64, pitch: f64, many: usize| pitch * (many - 1) as f64 + one;
+        [long(wide, pitch[0], columns), long(deep, pitch[1], self.many.div_ceil(columns))]
     }
 
     /// Those that stand from *x* and *z* on.
     fn put(&self, [x, z]: [f64; 2]) -> Vec<Vec<Stand>> {
-        let ([wide, deep], columns) = (self.tiles().map(|own| own + STREET), self.columns());
+        let ([wide, deep], columns, ground) = (self.pitch(), self.columns(), self.taken());
         let each = (0..self.many).map(|number| {
-            let left = x - self.ground.x[0] + wide * (number % columns) as f64;
-            let back = z - self.ground.z[0] + deep * (number / columns) as f64;
+            let left = x - ground.x[0] + wide * (number % columns) as f64;
+            let back = z - ground.z[0] + deep * (number / columns) as f64;
             let moved = |own: &Stand| Stand { x: own.x + left, z: own.z + back, ..own.clone() };
             self.one.iter().map(moved).collect()
         });
@@ -222,7 +266,8 @@ fn kinds(shelf: &Shelf, chain: &Chain) -> Result<(Vec<Kind>, Vec<String>), Strin
         said.push(format!("{} x {name} ({needed})", whole(*many)));
         said.extend(about.iter().map(|own| format!("  {name}: {own}")));
         let ground = Ground::of_all(&one, shelf);
-        found.push(Kind { stage, one, ground, steps: *steps, many: whole(*many) });
+        let land = Land::of(shelf, building.guid, look);
+        found.push(Kind { stage, one, ground, steps: *steps, many: whole(*many), land, kept: 0.0 });
     }
     Ok((found, said))
 }
@@ -243,13 +288,13 @@ fn gate(markers: &Markers, stand: &Stand) -> [f64; 2] {
 }
 
 /// Where the carts of a *chain* go whose *kinds* stand at these places: one for each maker, by
-/// turns to all that take its good. Second: which goods find no way.
+/// turns to all that take its good. Third: which goods find no way; last: the tiles of the streets.
 fn trips(
     shelf: &Shelf,
     chain: &Chain,
     kinds: &[Kind],
     places: &[Vec<Vec<Stand>>],
-) -> (Vec<Trip>, Vec<Stop>, Vec<String>) {
+) -> (Vec<Trip>, Vec<Stop>, Vec<String>, Vec<[f64; 2]>) {
     let all: Vec<&Stand> = places.iter().flatten().flatten().collect();
     let mut known = HashMap::new();
     for own in &all {
@@ -258,8 +303,19 @@ fn trips(
     }
     let ground =
         |own: &Stand| Ground::of(&known[own.cfg.as_str()], None, own).map(|own| [own.x, own.z]);
-    let grounds: Vec<[[f64; 2]; 2]> = all.iter().filter_map(|own| ground(own)).collect();
-    let streets = Streets::between(&grounds);
+    // Nobody drives through a quay either.
+    let held = |own: &Stand| {
+        let markers = &known[own.cfg.as_str()];
+        let held = Ground::of(markers, None, own)?.holding(Ground::drawn(markers, own));
+        Some([held.x, held.z])
+    };
+    let grounds: Vec<[[f64; 2]; 2]> = all.iter().filter_map(|own| held(own)).collect();
+    let mut streets = Streets::between(&grounds);
+    let lands = kinds.iter().zip(places).filter_map(|(own, all)| Some((own.land?.reach, all)));
+    let lands: Vec<(f64, [f64; 2])> = lands
+        .flat_map(|(reach, all)| all.iter().map(move |own| (reach, [own[0].x, own[0].z])))
+        .collect();
+    streets.spare(|at| lands.iter().any(|(reach, middle)| far(at, *middle) <= *reach));
     // At its own gate a cart is loaded: no other one is unloaded there.
     let hands_on =
         |own: &Kind| chain.stages.get(own.stage).is_some_and(|own| !own.hands.is_empty());
@@ -306,7 +362,66 @@ fn trips(
         let side = if own_gate(own)[1] < middle[1] { -1.0 } else { 1.0 };
         Stop { middle, size: (x[1] - x[0]).hypot(z[1] - z[0]), side }
     });
-    (found, stops.collect(), said)
+    (found, stops.collect(), said, streets.laid())
+}
+
+/// How it stands with the land of all *kinds* at these places, with the ways of the *trips*.
+fn free(shelf: &Shelf, kinds: &[Kind], places: &[Vec<Vec<Stand>>], trips: &[Trip]) -> Vec<Free> {
+    let Ok(areas) = shelf.areas() else { return Vec::new() };
+    let lands = kinds.iter().zip(places).filter_map(|(own, all)| Some((own.land?, all)));
+    let lands: Vec<_> = lands
+        .flat_map(|(land, all)| all.iter().map(move |own| (land, [own[0].x, own[0].z])))
+        .collect();
+    let all: Vec<&Stand> = places.iter().flatten().flatten().collect();
+    let ways: Vec<_> = trips.iter().flat_map(|own| own.ways.iter().cloned()).collect();
+    chain_land::counted(shelf, areas, &lands, &all, &ways)
+}
+
+/// All that `laid` finds.
+struct Laid {
+    places: Vec<Vec<Vec<Stand>>>,
+    trips: Vec<Trip>,
+    stops: Vec<Stop>,
+    lost: Vec<String>,
+    free: Vec<Free>,
+    /// The middles of the tiles that are street.
+    roads: Vec<[f64; 2]>,
+}
+
+/// Where all *kinds* stand: as near to each other as the land allows that some of them need for
+/// themselves. When even the whole circles do not do, that is what comes back.
+fn laid(shelf: &Shelf, chain: &Chain, kinds: &mut [Kind]) -> Laid {
+    let reach = kinds.iter().filter_map(|own| own.land).map(|own| own.reach).fold(0.0, f64::max);
+    let mut less = reach.floor();
+    loop {
+        // In whole tiles from its rim, so that all stay in the grid of the game.
+        for own in kinds.iter_mut() {
+            own.kept = own.land.map_or(0.0, |own| (own.reach - less).max(0.0));
+        }
+        let places = columns_of(kinds);
+        let (trips, stops, lost, roads) = trips(shelf, chain, kinds, &places);
+        let free = free(shelf, kinds, &places, &trips);
+        if less <= 0.0 || free.iter().all(Free::is_enough) {
+            return Laid { places, trips, stops, lost, free, roads };
+        }
+        less -= 1.0;
+    }
+}
+
+/// What is to be said of the land of a chain: for each kind the least that one of them has.
+fn told_of_land(shelf: &Shelf, free: &[Free]) -> Vec<String> {
+    let Ok(areas) = shelf.areas() else { return Vec::new() };
+    let mut kinds: Vec<usize> = free.iter().map(|own| own.area).collect();
+    kinds.dedup();
+    let least = |area: usize| {
+        let all = free.iter().filter(move |own| own.area == area);
+        let own = all.min_by(|a, b| a.share.total_cmp(&b.share))?;
+        let [share, needed] = [own.share, own.needed].map(|own| own * 100.0);
+        let name = &areas.all[area].name;
+        let ends = if own.is_enough() { "" } else { ": NOT ENOUGH" };
+        Some(format!("{name}: {share:.0} % of its land is free, {needed:.0} needed{ends}"))
+    };
+    kinds.into_iter().filter_map(least).collect()
 }
 
 /// A chain on the ground.
@@ -332,9 +447,9 @@ pub fn with_carts(
 ) -> Result<Whole, String> {
     let missing = || format!("NOT FOUND: a chain {guid} in the build menu");
     let chain = chains.whole_with(guid, added).ok_or_else(missing)?;
-    let (kinds, mut said) = kinds(shelf, &chain)?;
-    let places = columns_of(&kinds);
-    let (trips, stops, lost) = trips(shelf, &chain, &kinds, &places);
+    let (mut kinds, mut said) = kinds(shelf, &chain)?;
+    let Laid { places, trips, stops, lost, free, roads } = laid(shelf, &chain, &mut kinds);
+    said.extend(told_of_land(shelf, &free));
     let long = |own: &Vec<[f64; 2]>| own.windows(2).map(|own| far(own[0], own[1])).sum::<f64>();
     let most = trips.iter().flat_map(|own| &own.ways).map(long).fold(0.0, f64::max);
     // A chain that several regions have stands in the first of them.
@@ -342,6 +457,7 @@ pub fn with_carts(
     let Carts { goes, said: told, ride: tour } =
         chain_carts::of(&shelf.game, chains, region, &trips, &stops);
     said.push(format!("the longest way of a cart is {most:.0} tiles"));
+    said.push(format!("{} tiles of street, NOT DRAWN yet", roads.len()));
     said.extend(told.into_iter().chain(lost));
     let stands: Vec<Stand> = places.into_iter().flatten().flatten().collect();
     if stands.is_empty() {
@@ -367,11 +483,14 @@ mod tests {
     use super::*;
     use crate::chain_ways::driven;
 
+    /// Tiles: so far a wagon may be past the edge of the street where what pulls it turns. In 14
+    /// draws of all carts of Anno 117 it was 0.55 at the most.
+    const SWING: f64 = 0.6;
     const TILE: Ground = Ground { x: [-1.0, 3.0], z: [-2.0, 2.0] };
 
     fn kind(steps: usize, many: usize) -> Kind {
         let one = vec![Stand { cfg: format!("{steps}.cfg"), ..Stand::default() }];
-        Kind { stage: 0, one, ground: TILE, steps, many }
+        Kind { stage: 0, one, ground: TILE, steps, many, land: None, kept: 0.0 }
     }
 
     fn moved(own: &Ground, to: &Stand) -> Ground {
@@ -419,6 +538,14 @@ mod tests {
         let all: Vec<Ground> = found.iter().flatten().map(|own| moved(&TILE, &own[0])).collect();
         all_are_apart(&all, "made up");
         assert!(all.iter().all(|own| own.x[0].fract() == 0.0 && own.z[0].fract() == 0.0));
+    }
+
+    #[test]
+    fn a_quay_past_the_ground_is_held_in_whole_tiles() {
+        let drawn = Ground { x: [-1.4, 3.6], z: [-6.2, 2.0] };
+        let held = TILE.holding(Some(drawn));
+        assert_eq!(held, Ground { x: [-1.0, 4.0], z: [-6.0, 2.0] });
+        assert_eq!(TILE.holding(None), TILE);
     }
 
     #[test]
@@ -481,18 +608,46 @@ mod tests {
             let chains = Chains::read(&shelf.game).unwrap();
             let (mut ways, mut carts, mut gates) = (0, [0; 2], Vec::new());
             let (mut crowded, mut tours) = (0, Vec::new());
+            // Before and now: how many need land, have too little, share some, how many tiles, and
+            // the least part of what it needs that one has.
+            let mut short = Vec::new();
+            let (mut land, mut slowest) = ([(0, 0, 0, 0, f64::INFINITY); 2], 0.0_f64);
             let mut known: HashMap<String, Markers> = HashMap::new();
             let (mut sizes, mut told) = (Vec::new(), std::collections::BTreeSet::new());
+            let (mut road_tiles, mut steps_of_carts, mut beside) = (0, 0, Vec::new());
             for own in chains.all() {
                 let chain = chains.whole(own.guid).unwrap();
-                let (kinds, said) = kinds(&shelf, &chain).unwrap();
+                let (mut kinds, said) = kinds(&shelf, &chain).unwrap();
                 told.extend(
                     said.into_iter().filter(|own| own.contains("NOT") || own.contains(':')),
                 );
                 let drawn = |own: &&Stage| own.look.is_some_and(|own| shelf.game.has(own));
                 let stages = chain.stages.iter().chain(&chain.help).filter(drawn);
                 assert!(stages.map(|own| whole(own.many)).eq(kinds.iter().map(|own| own.many)));
-                let found = columns_of(&kinds);
+                // As it was before S35, only for the count: nobody knew of the land.
+                let lands: Vec<_> = kinds.iter_mut().map(|own| own.land.take()).collect();
+                let before = columns_of(&kinds);
+                let trips_before = trips(&shelf, &chain, &kinds, &before).0;
+                kinds.iter_mut().zip(lands).for_each(|(own, land)| own.land = land);
+                let was = free(&shelf, &kinds, &before, &trips_before);
+                let clock = std::time::Instant::now();
+                let Laid { places: found, trips, stops, lost, free: is, roads } =
+                    laid(&shelf, &chain, &mut kinds);
+                slowest = slowest.max(clock.elapsed().as_secs_f64());
+                for (own, all) in land.iter_mut().zip([&was, &is]) {
+                    own.0 += all.len();
+                    own.1 += all.iter().filter(|own| own.share < own.needed).count();
+                    own.2 += all.iter().filter(|own| own.shared > 0).count();
+                    own.3 += all.iter().map(|own| own.shared).sum::<usize>();
+                    own.4 = all.iter().map(|own| own.share / own.needed).fold(own.4, f64::min);
+                }
+                if !is.is_empty() {
+                    let kept = kinds.iter().map(|own| own.kept).fold(0.0, f64::max);
+                    println!("LAND {}: {:?}, kept {kept}", own.name, told_of_land(&shelf, &is));
+                }
+                if !is.iter().all(Free::is_enough) {
+                    short.push(own.name.clone());
+                }
                 let mut all = Vec::new();
                 for (kind, own) in kinds.iter().zip(&found) {
                     assert_eq!(own.len(), kind.many);
@@ -503,7 +658,6 @@ mod tests {
                     }));
                 }
                 all_are_apart(&all, &own.name);
-                let (trips, stops, lost) = trips(&shelf, &chain, &kinds, &found);
                 assert!(lost.is_empty(), "{}: {lost:?}", own.name);
                 ways += trips.iter().map(|own| own.ways.len()).sum::<usize>();
                 let region = chains.regions(own.guid).first().map_or("", |own| own.id.as_str());
@@ -522,6 +676,47 @@ mod tests {
                         });
                         let near = near.fold(f64::INFINITY, f64::min);
                         assert!(near < 0.05, "{}: {near} tiles from the cart", chain.own.name);
+                    }
+                }
+                // No step beside the street: only at a building it is on a tile of that one.
+                let past = |own: &Ground, at: [f64; 2]| {
+                    let past = |own: [f64; 2], at: f64| {
+                        (own[0].floor() - at).max(at - own[1].ceil()).max(0.0)
+                    };
+                    past(own.x, at[0]).hypot(past(own.z, at[1]))
+                };
+                let tile = |[x, z]: [f64; 2]| Ground { x: [x, x], z: [z, z] };
+                let on: Vec<Ground> =
+                    roads.iter().map(|own| tile(*own)).chain(all.iter().copied()).collect();
+                road_tiles += roads.len();
+                let sends = |own: &Trip| {
+                    chains.carts.of(own.maker, region, anno_files::carts::To::Consumer, false)
+                };
+                let files: Vec<&str> = trips
+                    .iter()
+                    .filter_map(sends)
+                    .flat_map(|own| own.looks.iter().map(|own| own.file.as_str()))
+                    .collect();
+                let is_cart = |own: &&(Actor, Place)| {
+                    own.0.cfg.as_ref().is_some_and(|own| files.contains(&own.as_str()))
+                };
+                // Who sends one and whose good finds a way: each of them drives.
+                let send = trips.iter().filter(|own| sends(own).is_some()).count();
+                let drive = sent.goes.iter().filter(is_cart).count();
+                assert_eq!(drive, send, "{}: {:?}", own.name, sent.said);
+                for (cart, _) in &sent.goes {
+                    let half_seconds = cart.timeline.length / 500;
+                    for part in 0..=half_seconds {
+                        let [x, _, z] = cart.timeline.place(part as f64 / 2.0).position;
+                        let far = on.iter().map(|own| past(own, [-x, z]));
+                        let far = far.fold(f64::INFINITY, f64::min);
+                        steps_of_carts += 1;
+                        if far > 0.0 {
+                            let cfg = cart.cfg.clone().unwrap_or_default();
+                            let drives = files.contains(&cfg.as_str());
+                            assert!(!drives, "{}: {cfg} at {x} {z}: {far}", own.name);
+                            beside.push((far, own.name.clone(), [-x, z]));
+                        }
                     }
                 }
                 for (cart, _) in &sent.goes {
@@ -551,7 +746,7 @@ mod tests {
                         let past = all.iter().map(past).fold(f64::INFINITY, f64::min);
                         gates.push((past, own.name.clone()));
                     }
-                    let lanes = driven(way);
+                    let lanes = driven(way, 0.25);
                     let street = |own: &[f64; 2]| !built.iter().any(|one| one.holds(*own));
                     let first = lanes.iter().position(street).unwrap();
                     let last = lanes.iter().rposition(street).unwrap();
@@ -573,6 +768,18 @@ mod tests {
                 let objects = found.iter().flatten().map(Vec::len).sum::<usize>();
                 sizes.push((objects, all.len(), ground.size(), own.guid, own.name.clone()));
             }
+            beside.sort_by(|one, other| other.0.total_cmp(&one.0));
+            println!(
+                "ROADS {:?}: {road_tiles} tiles; {} of {steps_of_carts} steps beside them {:.3?}",
+                shelf.game.which,
+                beside.len(),
+                &beside[..beside.len().min(12)]
+            );
+            // Only what a cart pulls swings out, where the animal turns on the spot.
+            assert!(beside.first().is_none_or(|own| own.0 < SWING), "{:?}", beside[0]);
+            println!("LAND {:?}: before {:?}, now {:?}", shelf.game.which, land[0], land[1]);
+            println!("LAND {:?}: at most {slowest:.3} s for a chain", shelf.game.which);
+            assert!(short.is_empty(), "too little land: {short:?}");
             tours.sort_by(|one: &(f64, f64, usize, usize), other| one.0.total_cmp(&other.0));
             let whole = tours.iter().filter(|own| own.2 == own.3).count();
             println!("TOURS {:?}: {}, {whole} of all steps", shelf.game.which, tours.len());
@@ -598,6 +805,77 @@ mod tests {
             }
             sizes.iter().rev().take(5).for_each(|own| println!("CHAINS largest {own:?}"));
             told.iter().for_each(|own| println!("TOLD {:?} {own}", shelf.game.which));
+        }
+    }
+
+    /// By the boxes of their meshes, all chains of both games. It says, too, whose ground is not
+    /// known and who asks for coast or water, which is not drawn (the user, 2026-12-30: not now).
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn no_building_is_drawn_in_another() {
+        use std::collections::BTreeMap;
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(Path::new(folder)).unwrap();
+            let which = shelf.game.which;
+            let chains = Chains::read(&shelf.game).unwrap();
+            let rules = anno_files::footprints::Rules::read(&shelf.game).unwrap();
+            let (mut lacks, mut past) = (BTreeMap::new(), BTreeMap::<String, usize>::new());
+            let (mut water, mut many, mut pairs) = (BTreeMap::<String, Vec<i64>>::new(), 0, 0);
+            for own in chains.all() {
+                let chain = chains.whole(own.guid).unwrap();
+                let (mut kinds, _) = kinds(&shelf, &chain).unwrap();
+                let laid = laid(&shelf, &chain, &mut kinds);
+                let mut boxes: Vec<(usize, Ground, String)> = Vec::new();
+                let stages: Vec<_> = chain.stages.iter().chain(&chain.help).collect();
+                let mut number = 0;
+                for (kind, places) in kinds.iter().zip(&laid.places) {
+                    let building = &stages[kind.stage].building;
+                    let grounds = rules.of(building.guid).map(|own| own.grounds.join(" or "));
+                    let grounds = grounds.unwrap_or_default();
+                    let named = format!("{} ({}): {grounds}", building.name, building.guid);
+                    if ["coast", "water", "beach", "river", "sea"]
+                        .iter()
+                        .any(|own| grounds.to_lowercase().contains(own))
+                    {
+                        water.entry(named).or_default().push(own.guid);
+                    }
+                    for place in places {
+                        number += 1;
+                        for stand in place {
+                            let markers = Markers::read(&stand.cfg, &shelf.game);
+                            many += 1;
+                            if Ground::of(&markers, Some(BUILDS), stand).is_none() {
+                                *lacks.entry(stand.cfg.clone()).or_insert(0) += 1;
+                            }
+                            boxes.extend(
+                                Ground::drawn(&markers, stand)
+                                    .map(|own| (number, own, stand.cfg.clone())),
+                            );
+                        }
+                    }
+                }
+                for (at, one) in boxes.iter().enumerate() {
+                    for other in &boxes[..at] {
+                        let in_x = one.1.x[1].min(other.1.x[1]) - one.1.x[0].max(other.1.x[0]);
+                        let in_z = one.1.z[1].min(other.1.z[1]) - one.1.z[0].max(other.1.z[0]);
+                        if one.0 != other.0 && in_x.min(in_z) > 0.05 {
+                            pairs += 1;
+                            let name = |own: &str| own.rsplit('/').next().unwrap().to_string();
+                            let mut two = [name(&one.2), name(&other.2)];
+                            two.sort();
+                            let deep = in_x.min(in_z);
+                            *past.entry(format!("{two:?} {deep:.1} deep")).or_default() += 1;
+                        }
+                    }
+                }
+            }
+            println!("GROUND {which:?}: {many} pieces; {} files without one", lacks.len());
+            lacks.iter().for_each(|own| println!("GROUND {which:?} none: {own:?}"));
+            println!("MESHES {which:?}: {pairs} pairs in each other, {} kinds", past.len());
+            past.iter().for_each(|own| println!("MESHES {which:?}: {own:?}"));
+            println!("SHORE {which:?}: {} buildings ask for it", water.len());
+            water.iter().for_each(|own| println!("SHORE {which:?}: {own:?}"));
+            assert_eq!(pairs, 0, "{which:?}");
         }
     }
 }

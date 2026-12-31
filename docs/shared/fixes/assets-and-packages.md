@@ -2371,6 +2371,23 @@ Date: 2026-12-30. Static only; installed `Anno1800.exe` (Steam) read with `anno_
 
 ## Job 243 — Anno 117: where a troop's banner and the chariot's wagon come from (subagent 243; merged 2026-12-31)
 
+
+**Read again by checks, 2026-12-31, in today's Anno117.exe and its shipped files:**
+- **confirmed 2026-12-31:** the leader. An element is the leader when its number is the one kept at +0x48 and the byte +0x49 is set
+  (`0x1437fecd0` to `0x1437feceb`); with `HasLeader` it takes the model `LeaderIndex` of the list instead of a drawn lot
+  (`0x1437fed32` to `0x1437fed44`). Shipped: `HasLeader 1` for 8 soldiers. In the viewer: which soldier of a troop is the officer.
+- **confirmed 2026-12-31:** the wagon's flag goes to +0x4c4, its file to +0x4f8, its stiffness to +0x4c8, the last only when both
+  models load (`0x1435975ff`, `0x14359761f`, `0x143597789`). `HasTrailer` stands once in the files, at 37502; the files
+  `chariot_front.ifo` and `chariot_rear.ifo` have the points `vehicle_back` and `trailer_front`; `chariot_rear.cfg` holds the crew and
+  `chariot_rear_linked.cfg` the wagon.
+- **confirmed 2026-12-31:** the formulas of `0x1404eb870`, at rest and following, as they stand below, with the numbers pi, 0.0872664601,
+  3.8397243, 0.17453292, 0.8 and 0.2. When the pull is under 0.000001 (`0x1404eba1f`) the trailer keeps its place and only its height
+  follows; the answer does not say that.
+- **INFERRED, stays so:** that the chariot's wagon hangs by this formula; the call for its two models (`0x1437f74e0`) leads to code that
+  is not read. At rest both points on each other is the natural reading and safe to build with that label.
+- Not read again: which element is number 0 and where it stands (Job 198), the readers of the tags, the banner's cfg, the places of
+  the two points.
+
 ## Short answer
 
 **(a) Banner and banner bearer.** No shipped Anno 117 tag names a separate "banner bearer" model or a formation place for a

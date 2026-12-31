@@ -219,8 +219,8 @@ fn site_of(plan: &Plan) -> &Site {
 }
 
 enum Plan {
-    Together(Together),
-    Apart(Apart),
+    Together(Box<Together>),
+    Apart(Box<Apart>),
 }
 
 /// What the film camera sees of the model: all that stands on its ground, or an *open* one as its
@@ -317,8 +317,14 @@ impl Show {
     ) -> Option<Self> {
         let model = pieces.model(toward);
         let mut plan = match Together::new(name, &model, manner) {
-            Some(own) => Plan::Together(own),
-            None => Plan::Apart(Apart::new(name, &model, manner, weapons, Some(&pieces.points))?),
+            Some(own) => Plan::Together(Box::new(own)),
+            None => Plan::Apart(Box::new(Apart::new(
+                name,
+                &model,
+                manner,
+                weapons,
+                Some(&pieces.points),
+            )?)),
         };
         let site = site_of(&plan);
         // Cloth comes down as it is: it has no stone inside.

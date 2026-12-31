@@ -5,6 +5,7 @@
 //! Ours alone: the building has worked for a while when it is opened, so that some trees are small already, and
 //! everything begins again after `LASTS`. All of its workers are at work, as with every tile free.
 use anno_files::felling_1800::Felling;
+use anno_files::woodcutters::Does;
 use anno_files::work_area::Works;
 
 use crate::dice::Dice;
@@ -19,8 +20,16 @@ struct Worker {
     goes_to: Option<usize>,
 }
 
-/// *tiles*: how many are for a tree. Each has one when it begins.
-pub fn of(tiles: usize, radius: f64, works: &Works, felling: Felling, dice: &Dice) -> Grove {
+/// *tiles*: how many are for a tree. Each has one when it begins. Who gathers takes as long as who
+/// fells (0x140d5fce3, 0x140d5ff90), and leaves the tree as it is.
+pub fn of(
+    tiles: usize,
+    radius: f64,
+    works: &Works,
+    felling: Felling,
+    does: Does,
+    dice: &Dice,
+) -> Grove {
     let chance =
         |low: f64, high: f64| low + (high - low) * f64::from(dice.roll()) / f64::from(u32::MAX);
     let size = || chance(felling.sizes[0], felling.sizes[1]);
@@ -50,6 +59,8 @@ pub fn of(tiles: usize, radius: f64, works: &Works, felling: Felling, dice: &Dic
         let is_young = stands[tile].grows.is_some_and(|[began, takes]| arrives < began + takes);
         let (fells, home) = if is_young {
             (None, arrives + half)
+        } else if does == Does::Gathers {
+            (Some(arrives + half), arrives + 2.0 * half + way)
         } else {
             let (cut, planted) = (arrives + half, arrives + 2.0 * half);
             let old = &mut stands[tile];
@@ -65,7 +76,7 @@ pub fn of(tiles: usize, radius: f64, works: &Works, felling: Felling, dice: &Dic
             };
             (Some(cut), planted + way)
         };
-        rounds.push(Round { worker, tile, leaves, arrives, fells, home });
+        rounds.push(Round { worker, tile, leaves, arrives, works: fells, home });
         let rest = chance(felling.rest, works.pause.max(felling.rest));
         workers[worker] = Worker { next: home + rest, goes_to: Some(tile) };
     }
@@ -86,12 +97,12 @@ mod tests {
         let game = Game::open(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
         let felling = Felling::read(&game).unwrap();
         let works = Works { growing: 480_000.0, pause: 10_000.0, workers: 3 };
-        let own = of(150, 9.0, &works, felling, &Dice::fixed("grove"));
+        let own = of(150, 9.0, &works, felling, Does::Fells, &Dice::fixed("grove"));
         println!("{}; {} lives", own.told(), own.lives.len());
         assert!(own.lives.iter().filter(|own| own.life.is_moving()).count() > 60);
         own.each_tile_has_one(150);
-        let round = own.rounds.iter().find(|own| own.fells.is_some_and(|own| own > 0.0)).unwrap();
-        let cut = round.fells.unwrap();
+        let round = own.rounds.iter().find(|own| own.works.is_some_and(|own| own > 0.0)).unwrap();
+        let cut = round.works.unwrap();
         let falls =
             |own: &&Stands| own.tile == round.tile && own.life.cut.is_some_and(|own| own.at == cut);
         let life = own.lives.iter().find(falls).unwrap().life;
@@ -100,6 +111,10 @@ mod tests {
         assert!((up(cut) - 1.0).abs() < 1e-9);
         assert!(up(cut + 700.0) < 0.95 && up(cut + 1500.0).abs() < 1e-6);
         assert_eq!(life.stands((cut + 5000.0) / 1000.0 + 0.001), GONE);
+        let own = of(150, 9.0, &works, felling, Does::Gathers, &Dice::fixed("grove"));
+        assert!(own.lives.len() == 150 && own.rounds.len() > 20);
+        assert!(own.rounds.iter().all(|own| own.works.is_some()));
+        let own = of(150, 9.0, &works, felling, Does::Fells, &Dice::fixed("grove"));
         assert!(own.on(round.tile, cut + 5000.0).unwrap().1 < 0.5);
         assert!(own.on(round.tile, cut + 400_000.0).unwrap().1 > 0.4);
     }

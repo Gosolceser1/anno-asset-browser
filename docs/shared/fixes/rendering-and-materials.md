@@ -1760,6 +1760,16 @@ return true
 
 ## Job 245 — cUpscaleMipBias (Anno 1800 writer; Anno 117 name, writer, formula) (subagent 245; merged 2026-12-31)
 
+
+**Read again by checks, 2026-12-31, in today's exes of both games:**
+- **confirmed 2026-12-31, Anno 1800:** the strength is 0.5, written once by the maker of the object (`0x141e8411f`); the bias is
+  `(1 − 2^(factor − 1)) · 0.5` (`0x141e683bc` to `0x141e683dc`) and the second number `1 / (log2(1 − bias) + 1)` (`0x141e683e4` to
+  `0x141e6843b`). In the viewer: textures would be drawn sharper with upscaling on; without upscaling both do nothing.
+- **confirmed 2026-12-31, Anno 117:** every branch of `0x142564f0c` to `0x1425651ae` as the answer has it, with the order of the
+  checks, the four kinds, the 0.00001 of kind 1 only, and the additions of 1 and 2. Off: bias 0 and 1.
+- **For our program:** it draws at full size, so both games' values are "off" and nothing is missing in the picture.
+- Not read again: that nobody else writes +0x328, the names of the four kinds, the shader files.
+
 Date: 2026-12-31. Time-box 15 min. Scratch only. All Anno 117 code read is below `0x1478ed000`; the one target above it is named as a call-site only and marked protected/UNKNOWN.
 
 ## Answer in short
@@ -1847,6 +1857,18 @@ Date: 2026-12-31. Time-box 15 min. Scratch only. All Anno 117 code read is below
 
 
 ## Job 246 — Anno 117: sky-cube slot 23 and the portrait-light spring 0x1423188f0 (subagent 246; merged 2026-12-31)
+
+
+**Read again by checks, 2026-12-31, in today's Anno117.exe and its shipped files:**
+- **(a) confirmed 2026-12-31:** the call through slot 23 at `0x1425f1a3e` goes to the cube kept at +0xa0 of the sky's manager
+  (`0x1425f1817`), after the faces and before `ConvolveSpecularCube` (`0x1425f1a62`). That it makes the smaller levels stays INFERRED.
+- **(b) confirmed 2026-12-31:** no stiffness, no damping, no time: a ray, `h = max(min(SpringMax, SpringOffset − hit), SpringMin)`
+  (`0x142318b08` to `0x142318b1b`), the place moved by −h along the ray's direction, and the turn
+  `phase − way / SpringOffset`, kept in 0 to 2 pi (`0x142318d2f` to `0x142318dae`).
+- **(b) UNKNOWN answered, 2026-12-31:** `portrait_light_unrest_scene.cfg`, lines 190 to 193, says `SpringEnabled 1`, `SpringMin 2.9`,
+  `SpringMax -2.9`, `SpringOffset 4.1`. The two limits are the wrong way round, and the greater one is applied last: **with any hit h is
+  always 2.9**, however far the ground is. In the viewer: the light of the portrait "unrest"; without ground under it nothing moves.
+- Not read again: which axes the ray and the turn use, whether a portrait has ground.
 
 Date: 2026-12-31. Scope: Anno 117 installed exe, plain code only (nothing at/above `0x1478ed000` read; protected bodies named, not read). No repo files changed. No viewer run.
 

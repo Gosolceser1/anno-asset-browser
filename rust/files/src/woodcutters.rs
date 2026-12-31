@@ -5,7 +5,9 @@
 //! The way through the assets, in both games: the region's `FeedbackDescription` lists the
 //! buildings (`WoodcutterConfig/WoodcutterBuildings`), each with a class
 //! (`WoodcutterFeedbackClass`); the class lists the units as for the carts (`carts`), and each unit
-//! has its .cfg.
+//! has its .cfg. Who gathers fruit from trees that stay is another class in Anno 1800
+//! (`FruitCollectorFeedbackClass`, 0x140c03780); in Anno 117 it is the same one (0x14372b8f0), which
+//! `CutTree` 0 makes gather.
 //!
 //! What one does in Anno 1800, read in its exe on 2026-12-29:
 //! - Nobody is sent to a tree that still grows when they would arrive (0x140d61500).
@@ -14,7 +16,8 @@
 //! - What they play is said by a kind (0x140d61484): 1 is for a tree that is cut (`CutTree` of the
 //!   asset, or a tree of another kind), 0 for a tile without a tree, 2 for a building that cuts
 //!   none but shows how it gathers. At the tree each kind has a place of its own in the table of
-//!   sequences (0x14f7bdc90); on the way 0 and 1 have the usual walk (0x14186d112).
+//!   sequences (0x14f7bdc90); on the way 0 and 1 have the usual walk (0x14186d112), 2 has the next
+//!   one (0x14186d3b0), in which the basket is seen.
 //! - They stop 0.15 of a tile before the tree and turn to it (0x141887461).
 //! - Their speed is that of the walk in their .cfg, times `UnitScaleFactor` (0x140c06510;
 //!   `street_units`): 0.3 tiles a second, by which the game reckons how long the way takes, too.
@@ -25,12 +28,14 @@
 //! - They go to the point itself that the tree has, not to one before it (0x143d408d2).
 //! - What they play are events: 24 on the way (0x143d40902, again 0x143d40544) and 49 at a tree
 //!   that is cut (0x143d40b70). Of the choices of an event each model takes one that its .cfg has,
-//!   else the default. Those who tap resin (kind 1: 184, 183) or gather where no tree is cut
-//!   (39, 48) are not read here: LEFT OUT, they fell nothing.
+//!   else the default. Where no tree is cut (`CutTree` 0) they are 39 and 48 (0x143d40907,
+//!   0x143d40b69). Read again 2026-12-30.
+//! - Who taps resin (`WoodworkerType` ResinWorker) has 184 and 183 (0x143d40b62). The game's data
+//!   name no sequence for these two, and no .cfg has their default: NOT DRAWN.
 use std::collections::HashMap;
 
 use crate::assets::{Reading, Wanted};
-use crate::carts::{Look, looks, regions, usual_weight};
+use crate::carts::{Look, looks, regions, usual_unit};
 use crate::facts::entry::Reader;
 use crate::game::{Game, Which};
 use crate::operands::{loads, written};
@@ -40,7 +45,11 @@ use crate::{assets, catalogue, opens_117, states_1800, street_units};
 const LIST: &str = "feedbacksessiondescription/woodcutterconfig/woodcutterbuildings";
 
 /// Takes the place of the walk, between the jumps of its neighbours.
-pub(crate) const WALKS: (u64, &str) = (0x1_4186_D10A, "8d47ffe9????????b8????????e9????????bf09000000");
+pub(crate) const WALKS: (u64, &str) =
+    (0x1_4186_D10A, "8d47ffe9????????b8????????e9????????bf09000000");
+/// The same of who gathers, between its neighbours.
+pub(crate) const WALKS_GATHERING: (u64, &str) =
+    (0x1_4186_D3A6, "b8????????e9????????b8????????e9????????b8????????e9????????bf05000000");
 /// Takes the place of what is played at the tree: for kind 2, 1 and 0.
 const FELLS: (u64, &str) = (
     0x1_4F7B_DCA6,
@@ -60,23 +69,54 @@ const FELLS_117: (u64, &str) =
 /// Adds to the time of the way how long they are there before the tree is cut.
 const WAITS_117: (u64, &str) = (0x1_43D4_0979, "488d81????????483bd07d??4881fa");
 
+/// What somebody plays: the numbers of the sequences on the way, and at a tree. Of several a model
+/// plays the first that it has.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Task {
+    pub walks: Vec<i64>,
+    pub works: Vec<i64>,
+}
+
+/// What they do at a tree: fell it, or gather what it has.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Does {
+    Fells,
+    Gathers,
+}
+
 /// How they move.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plays {
-    /// The numbers of the sequences: on the way, and at a tree that is cut. Of several a model
-    /// plays the first that it has.
-    pub walks: Vec<i64>,
-    pub fells: Vec<i64>,
+    pub fells: Task,
+    pub gathers: Task,
     /// So many thousandths of a second they are at the tree before it falls,
     pub waits: f64,
     /// and so far from it they stop, in tiles.
     pub stops: f64,
 }
 
+impl Plays {
+    pub fn of(&self, does: Does) -> &Task {
+        match does {
+            Does::Fells => &self.fells,
+            Does::Gathers => &self.gathers,
+        }
+    }
+}
+
+/// Who goes out from a building.
+#[derive(Debug, Default)]
+struct Who {
+    fells: Vec<Look>,
+    gathers: Vec<Look>,
+    /// Anno 117: they tap resin.
+    taps: bool,
+}
+
 /// Who goes out, by building.
 #[derive(Debug, Default)]
 pub struct Woodcutters {
-    looks: HashMap<i64, Vec<Look>>,
+    all: HashMap<i64, Who>,
     pub plays: Option<Plays>,
     /// How large the game draws them, against their models; None: NOT FOUND.
     pub size: Option<f64>,
@@ -94,35 +134,40 @@ fn plays(game: &Game, raw: &[u8]) -> Result<Plays, String> {
 fn plays_117(game: &Game, raw: &[u8]) -> Result<Plays, String> {
     let program = Program::open(&game.exe())?;
     let found = || {
-        let [walks] = written(&program, WALKS_117.0, WALKS_117.1, [1])?;
-        let [fells] = written(&program, FELLS_117.0, FELLS_117.1, [15])?;
+        let walks = written(&program, WALKS_117.0, WALKS_117.1, [1, 6])?;
+        let works = written(&program, FELLS_117.0, FELLS_117.1, [15, 8])?;
         let [waits] = written(&program, WAITS_117.0, WAITS_117.1, [3])?;
-        Some([walks, fells, waits].map(i32::from_le_bytes))
+        let ([a, b], [c, d]) = (walks, works);
+        Some(([a, b, c, d].map(i32::from_le_bytes), i32::from_le_bytes(waits)))
     };
-    let [walks, fells, waits] = found().ok_or("NOT FOUND: what a woodcutter plays")?;
+    let (events, waits) = found().ok_or("NOT FOUND: what a woodcutter plays")?;
     let properties = game.bytes(catalogue::sources(game.which).properties)?;
-    let events = [walks, fells].map(i64::from);
+    let events = events.map(i64::from);
     let shown = opens_117::shown(game, raw, &String::from_utf8_lossy(&properties), events)?;
-    let [walks, fells] = shown;
-    Ok(Plays { walks, fells, waits: f64::from(waits), stops: 0.0 })
+    let [walks, goes, fells, gathers] = shown;
+    let (fells, gathers) = (Task { walks, works: fells }, Task { walks: goes, works: gathers });
+    Ok(Plays { fells, gathers, waits: f64::from(waits), stops: 0.0 })
 }
 
 fn plays_1800(game: &Game, raw: &[u8]) -> Result<Plays, String> {
     let program = Program::open(&game.exe())?;
     let found = || {
         let [walks] = written(&program, WALKS.0, WALKS.1, [9])?;
-        let [fells] = written(&program, FELLS.0, FELLS.1, [38])?;
+        let [goes] = written(&program, WALKS_GATHERING.0, WALKS_GATHERING.1, [11])?;
+        let [gathers, fells] = written(&program, FELLS.0, FELLS.1, [15, 38])?;
         let [waits] = written(&program, WAITS.0, WAITS.1, [3])?;
         let [stops] = loads(&program, STOPS.0, STOPS.1, [12])?;
         Some((
-            [walks, fells].map(u32::from_le_bytes),
+            [walks, goes, fells, gathers].map(u32::from_le_bytes),
             f64::from(i32::from_le_bytes(waits)),
             stops.sqrt(),
         ))
     };
     let (places, waits, stops) = found().ok_or("NOT FOUND: what a woodcutter plays")?;
-    let [walks, fells] = states_1800::numbers(places, game, &catalogue::sequence_ids(raw))?;
-    Ok(Plays { walks: vec![walks], fells: vec![fells], waits, stops })
+    let found = states_1800::numbers(places, game, &catalogue::sequence_ids(raw))?;
+    let [walks, goes, fells, gathers] = found.map(|own| vec![own]);
+    let (fells, gathers) = (Task { walks, works: fells }, Task { walks: goes, works: gathers });
+    Ok(Plays { fells, gathers, waits, stops })
 }
 
 impl Woodcutters {
@@ -134,31 +179,45 @@ impl Woodcutters {
         let all = assets::entries(&raw, &wanted, Reading::Bytes);
         let all = all.ok_or_else(|| format!("{from}: not readable"))?;
         let reader = Reader::new(game, &raw, &all)?;
-        let usual = usual_weight(game);
-        let mut found: HashMap<i64, Vec<Look>> = HashMap::new();
+        let usual = usual_unit(game);
+        let mut found: HashMap<i64, Who> = HashMap::new();
+        let of = |class: Option<i64>| {
+            let class = class.filter(|own| *own != 0).and_then(|own| reader.entry(own));
+            class.map(|own| looks(&own, usual, &reader, game)).unwrap_or_default()
+        };
         for region in regions(&raw, &all, &reader) {
             let Some(described) = region.linked("region/feedbackdescription") else { continue };
             for own in described.items(LIST) {
                 let number = |name: &str| own.get(name)?.trim().parse::<i64>().ok();
-                let (Some(building), Some(class)) =
-                    (number("building"), number("woodcutterfeedbackclass"))
-                else {
-                    continue;
+                let Some(building) = number("building") else { continue };
+                let kind = own.get("woodworkertype").map_or("", String::as_str);
+                let gathers = match game.which {
+                    Which::Anno1800 => "fruitcollectorfeedbackclass",
+                    Which::Anno117 => "woodcutterfeedbackclass",
                 };
-                let Some(class) = reader.entry(class) else { continue };
                 // A building of several regions has those of the first.
-                found.entry(building).or_insert_with(|| looks(&class, usual, &reader, game));
+                found.entry(building).or_insert_with(|| Who {
+                    fells: of(number("woodcutterfeedbackclass")),
+                    gathers: of(number(gathers)),
+                    taps: kind.trim().eq_ignore_ascii_case("resinworker"),
+                });
             }
         }
         let (plays, size) = (plays(game, &raw), street_units::size(game.which, &raw));
         let small = size.is_none().then(|| "NOT FOUND: how large the game draws them".to_owned());
         let lost = plays.as_ref().err().cloned().into_iter().chain(small).collect();
-        Ok(Self { looks: found, plays: plays.ok(), size, lost })
+        Ok(Self { all: found, plays: plays.ok(), size, lost })
     }
 
-    /// Who goes out from that *building*; empty: nobody.
-    pub fn of(&self, building: i64) -> &[Look] {
-        self.looks.get(&building).map_or(&[], Vec::as_slice)
+    /// Who goes out from that *building* for it; empty: nobody. Err: somebody whom the game's data do
+    /// not show.
+    pub fn of(&self, building: i64, does: Does) -> Result<&[Look], String> {
+        let Some(own) = self.all.get(&building) else { return Ok(&[]) };
+        match does {
+            _ if own.taps => Err("who taps resin: the game names nothing that they play".into()),
+            Does::Fells => Ok(&own.fells),
+            Does::Gathers => Ok(&own.gathers),
+        }
     }
 }
 
@@ -175,33 +234,49 @@ mod tests {
             let game = Game::open(folder.as_ref()).unwrap();
             let own = Woodcutters::read(&game).unwrap();
             println!("CUTS {:?} {:?} {:?} {:?}", game.which, own.plays, own.size, own.lost);
-            let mut all: Vec<_> = own.looks.iter().collect();
+            let mut all: Vec<_> = own.all.iter().collect();
             all.sort_by_key(|own| own.0);
-            for (building, looks) in &all {
-                println!("  {building}: {looks:?}");
-                assert!(!looks.is_empty());
+            for (building, who) in &all {
+                println!("  {building}: {who:?}");
+                assert!(!who.fells.is_empty());
             }
+            let gather = all.iter().filter(|own| !own.1.gathers.is_empty()).count();
+            let taps = all.iter().filter(|own| own.1.taps).count();
             let hut = if game.which == Which::Anno1800 { 1010266 } else { 2878 };
-            assert!(!own.of(hut).is_empty() && own.of(1).is_empty());
+            assert!(!own.of(hut, Does::Fells).unwrap().is_empty());
+            assert_eq!(own.of(1, Does::Fells), Ok(&[][..]));
             let plays = own.plays.as_ref().unwrap();
             if game.which == Which::Anno1800 {
-                assert_eq!((&plays.walks[..], &plays.fells[..]), (&[2000][..], &[3000][..]));
+                let is = |walks, works| Task { walks: vec![walks], works: vec![works] };
+                assert_eq!((&plays.fells, &plays.gathers), (&is(2000, 3000), &is(2001, 3002)));
+                // Four tree planters and the palm oil of South America, counted in assets.xml.
+                assert_eq!((gather, taps), (5, 0));
                 assert!(plays.waits == 5000.0 && (plays.stops - 0.15).abs() < 1e-6);
             } else {
                 assert!((plays.waits, plays.stops) == (15000.0, 0.0));
-                assert!(plays.walks.contains(&100_694_785) && plays.fells.contains(&251_735_041));
+                let has = |own: &Task, walks, works| {
+                    own.walks.contains(&walks) && own.works.contains(&works)
+                };
+                assert!(has(&plays.fells, 100_694_785, 251_735_041));
+                assert!(has(&plays.gathers, 100_694_785, 251_690_497));
+                assert_eq!((gather, taps), (9, 2));
             }
-            for look in all.iter().flat_map(|own| own.1) {
+            let tasks = all.iter().flat_map(|own| {
+                let fells = own.1.fells.iter().map(|own| (own, &plays.fells));
+                fells.chain(own.1.gathers.iter().map(|own| (own, &plays.gathers)))
+            });
+            for (look, task) in tasks {
                 let text = game.bytes(&game.loaded_cfg(&look.file)).unwrap();
                 let has = Sequences::read(&Node::read(&String::from_utf8_lossy(&text))).all;
                 let which = |wanted: &[i64]| {
                     let found = wanted.iter().filter(|id| has.iter().any(|own| own.id == **id));
                     found.copied().collect::<Vec<_>>()
                 };
-                let (walks, fells) = (which(&plays.walks), which(&plays.fells));
+                let (walks, works) = (which(&task.walks), which(&task.works));
+                assert!(!walks.is_empty() && !works.is_empty(), "{}", look.file);
                 let speed = has.iter().find(|own| Some(&own.id) == walks.first());
                 let speed = speed.map(|own| own.speed);
-                println!("  {}: walks {walks:?} at {speed:?}, fells {fells:?}", look.file);
+                println!("  {}: walks {walks:?} at {speed:?}, works {works:?}", look.file);
             }
         }
     }

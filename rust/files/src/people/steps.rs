@@ -1,8 +1,8 @@
 //! The way of something that a caller sends along: it stands, goes to a point, stands again, and
 //! begins anew. Ours, for the shows: where the carts of a game go, and when, the caller says.
 //!
-//! It faces where it goes and turns at once at a corner, as those with the primitive movement do
-//! (`movement`).
+//! `Step::Goes` faces where it goes and turns at once at a corner; `unit_ways` makes of it the way
+//! that the games go (`Step::Moves`).
 use super::Actor;
 use super::movement::{Piece, heading};
 use super::timeline::{Clip, SECOND, Timeline};
@@ -20,6 +20,11 @@ pub enum Step {
         speed: f64,
         sequence: Option<i64>,
     },
+    /// A piece of a way that is planned, from where the one before it ended.
+    Moves {
+        piece: Piece,
+        sequence: Option<i64>,
+    },
 }
 
 impl Timeline {
@@ -29,7 +34,21 @@ impl Timeline {
         let (mut at, mut yaw, mut ms) = (start, yaw, 0);
         let (mut motion, mut clips) = (Vec::new(), Vec::<Clip>::new());
         for step in steps {
+            let mut plays = |ms: i64, sequence| {
+                if clips.last().is_none_or(|own: &Clip| own.sequence != sequence) {
+                    clips.push(Clip { at: ms, sequence, since: ms });
+                }
+            };
             let (to, seconds, sequence) = match *step {
+                Step::Moves { piece, sequence } => {
+                    if piece.ms > 0 {
+                        motion.push((ms, ms, piece));
+                        plays(ms, sequence);
+                        ms += piece.ms;
+                    }
+                    (at, yaw) = (piece.end, piece.end_yaw());
+                    continue;
+                }
                 Step::Stands { seconds, sequence } => (at, seconds, sequence),
                 Step::Goes { to, speed, sequence } => {
                     let way = (0..3).map(|axis| (to[axis] - at[axis]).powi(2)).sum::<f64>().sqrt();
@@ -46,9 +65,7 @@ impl Timeline {
             }
             let takes = takes as i64;
             motion.push((ms, ms, Piece { end: to, ..Piece::still(takes, at, yaw) }));
-            if clips.last().is_none_or(|own| own.sequence != sequence) {
-                clips.push(Clip { at: ms, sequence, since: ms });
-            }
+            plays(ms, sequence);
             (at, ms) = (to, ms + takes);
         }
         let (opacity, scales) = (vec![(0, 1.0)], vec![(0, 1.0)]);

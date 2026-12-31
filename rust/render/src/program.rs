@@ -164,8 +164,10 @@ impl Begun {
         counted(0, self.by, || self.waits(gl))
     }
 
+    /// It pauses (`crate::pause`) also when it is built: what draws a picture must never be asked to stop here.
     fn waits(self, gl: &Gl) -> Result<Program, String> {
         let id = self.id;
+        crate::pause::gives();
         crate::pause::until(|| self.is_built(gl));
         let of = |own| {
             // SAFETY: as below, about a shader.

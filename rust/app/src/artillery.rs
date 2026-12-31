@@ -226,10 +226,10 @@ pub fn middle(places: &[Way]) -> Option<Way> {
 
 /// The places *before* of the triangles that are not there any more *after*.
 pub fn vanishes(before: &[Way], after: &[Way]) -> Vec<Way> {
-    let side = |own: &[Way]| {
+    let side = |own: &[Way; 3]| {
         (0..3).map(|at| length(minus(own[at], own[(at + 1) % 3]))).fold(0.0, f64::max)
     };
-    let both = before.chunks_exact(3).zip(after.chunks_exact(3));
+    let both = before.as_chunks().0.iter().zip(after.as_chunks().0);
     both.filter(|(here, there)| side(here) > 1e-6 && side(there) < 1e-6)
         .flat_map(|(here, _)| here.iter().copied())
         .collect()

@@ -50,10 +50,10 @@ impl Origins {
     pub fn of(model: &Model, split: &Split, clicked: Option<&Mark>) -> Self {
         let mut found = vec![Vec::new(); split.boxes.len() + split.things.len()];
         let mut adds = |number: usize, placement: u32| {
-            if let (Some(own), Some(placed)) = (found.get_mut(number), model.placed(placement)) {
-                if !own.contains(placed) {
-                    own.push(placed.clone());
-                }
+            if let (Some(own), Some(placed)) = (found.get_mut(number), model.placed(placement))
+                && !own.contains(placed)
+            {
+                own.push(placed.clone());
             }
         };
         for spot in &split.spots {
@@ -90,9 +90,9 @@ impl Origins {
             Some(own) => mark.from.contains(own),
             None => mark.from.is_empty(),
         };
-        let whole = [0..model.first_like.len() as u32 / 3];
+        let whole = std::iter::once(0..model.first_like.len() as u32 / 3);
         let runs: Vec<_> = if model.runs.is_empty() {
-            whole.into_iter().filter(|_| mark.from.is_empty()).collect()
+            whole.filter(|_| mark.from.is_empty()).collect()
         } else {
             let own = model.runs.iter().filter(|own| is_from(own.placement));
             own.map(|own| own.triangles.clone()).collect()

@@ -166,7 +166,7 @@ impl OwnBits {
             return;
         }
         let (picture, there) = self.picture();
-        rubble.pictures.insert(NAME.into(), picture);
+        rubble.pictures.insert(NAME.into(), std::sync::Arc::new(picture));
         let first = rubble.looks.len();
         for &(_, color) in &self.looks {
             rubble.looks.push(Material {
