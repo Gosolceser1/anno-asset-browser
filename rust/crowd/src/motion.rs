@@ -353,6 +353,8 @@ impl Motion {
     /// # Safety
     /// All lists are as long as they say and stay unchanged during the call.
     pub unsafe fn take_plan(&mut self, told: &PlanTold) -> Option<()> {
+        // SAFETY: the caller of this function promises that the lists of *told* are as long as they
+        // say and stay unchanged during the call; the plan keeps copies.
         let plan = unsafe {
             Plan {
                 apart: told.apart.read()?.to_vec(),
@@ -386,26 +388,39 @@ impl Motion {
         let count = self.count;
         let turns = |own: &List<Turned>| {
             let mut found = vec![None; count];
+            // SAFETY: a list of *told*: the caller promises that it is as long as it says and
+            // unchanged during the call.
             for own in unsafe { own.read() }? {
                 *found.get_mut(own.number as usize)? = Some(own.turn);
             }
             Some(found)
         };
+        // SAFETY: a list of *told*: the caller promises that it is as long as it says and unchanged
+        // during the call.
         let ways = |own: &List<Way>| spread(unsafe { own.read() }?, count);
         let pieces_of = |own: &List<Way>| {
+            // SAFETY: a list of *told*: the caller promises that it is as long as it says and
+            // unchanged during the call.
             let own = unsafe { own.read() }?;
             own.iter().all(|one| (one.number as usize) < self.pieces).then(|| own.to_vec())
         };
         let all = |own: &List<Point>| {
+            // SAFETY: a list of *told*: the caller promises that it is as long as it says and
+            // unchanged during the call.
             unsafe { own.read() }.filter(|own| own.len() == self.pieces).map(|own| own.to_vec())
         };
         let shares = |own: &List<f64>| {
+            // SAFETY: a list of *told*: the caller promises that it is as long as it says and
+            // unchanged during the call.
             unsafe { own.read() }.filter(|own| own.len() == self.pieces).map(|own| own.to_vec())
         };
+        // SAFETY: a list of *told*, as the caller promises: as long as it says; it is copied.
         let (lifts, pushes) = unsafe { (told.lifts.read()?, told.pushes.read()?) };
         let lift_numbers =
+            // SAFETY: a list of *told*, as the caller promises: as long as it says; it is copied.
             shared_out(unsafe { told.lift_numbers.read() }?, lifts.iter().map(|own| own.count))?;
         let push_numbers =
+            // SAFETY: a list of *told*, as the caller promises: as long as it says; it is copied.
             shared_out(unsafe { told.push_numbers.read() }?, pushes.iter().map(|own| own.count))?;
         if push_numbers.iter().flatten().any(|&number| number as usize >= count) {
             return None;
@@ -415,6 +430,7 @@ impl Motion {
             count,
             plan: Plan::default(),
             clock: told.clock,
+            // SAFETY: a list of *told*, as the caller promises: as long as it says; it is copied.
             rise: unsafe { told.rise.read() }?.first().copied(),
             offsets: all(&told.offsets)?,
             faded: shares(&told.faded)?,
@@ -422,6 +438,7 @@ impl Motion {
             turns: turns(&told.turns)?,
             arranged: Vec::new(),
             came_off: Vec::new(),
+            // SAFETY: a list of *told*, as the caller promises: as long as it says; it is copied.
             rooted: unsafe { told.rooted.read() }?.to_vec(),
             rooted_things: ways(&told.rooted_things)?,
             left: all(&told.left)?,
@@ -455,11 +472,14 @@ impl Motion {
                 })
                 .collect(),
             levels: pieces_of(&told.levels)?,
+            // SAFETY: a list of *told*, as the caller promises: as long as it says; it is copied.
             hidden: unsafe { told.hidden.read() }?.to_vec(),
             gone: vec![0.0; count],
             flying: None,
             alone: pieces_of(&told.alone)?,
+            // SAFETY: a list of *told*, as the caller promises: as long as it says; it is copied.
             off: unsafe { told.off.read() }?.to_vec(),
+            // SAFETY: a list of *told*, as the caller promises: as long as it says; it is copied.
             front_things: unsafe { told.front_things.read() }?.to_vec(),
             part_alone: told.part_alone != 0,
             thing_alone: told.thing_alone != 0,
@@ -490,6 +510,7 @@ impl Motion {
     /// # Safety
     /// As for `take_plan`.
     pub unsafe fn take_crew(&mut self, told: &CrewTold) -> Option<()> {
+        // SAFETY: it asks for what this function asks of its own caller.
         unsafe { self.flying.as_mut()?.take_crew(told, self.count, self.clock.flown) }
     }
 
@@ -498,6 +519,7 @@ impl Motion {
     /// # Safety
     /// As for `take_plan`.
     pub unsafe fn take_breaks(&mut self, told: &BreaksTold) -> Option<()> {
+        // SAFETY: it asks for what this function asks of its own caller.
         unsafe { self.flying.as_mut()?.take_breaks(told) }
     }
 

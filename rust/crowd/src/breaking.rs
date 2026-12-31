@@ -71,8 +71,10 @@ impl ApartTold {
     }
 
     /// # Safety
-    /// The lists are as long as they say.
+    /// The lists are as long as they say and stay unchanged during the call.
     unsafe fn read(&self, pieces: &[Piece]) -> Option<Apart> {
+        // SAFETY: the caller promises that both lists are as long as they say and unchanged during
+        // the call; what is kept is copied.
         let (numbers, mut poses) = unsafe { (self.numbers.read()?, self.poses.read()?) };
         let mut found = Apart::default();
         for &number in numbers {
@@ -176,9 +178,13 @@ fn turn_of(pose: &Pose) -> [f64; 4] {
 
 impl Broken<BreakCalls> {
     /// # Safety
-    /// The lists are as long as they say.
+    /// The lists are as long as they say and stay unchanged during the call.
     pub unsafe fn new(told: &Told, count: usize) -> Option<Self> {
+        // SAFETY: the caller of this function promises that the lists of *told* are as long as they
+        // say and stay unchanged during the call; `Broken` keeps copies.
         let (pieces, homes) = unsafe { (told.pieces.read()?, told.homes.read()?) };
+        // SAFETY: as above; the numbers in it are checked below before anything is looked up by
+        // them.
         let riders = unsafe { told.riders.read() }?;
         let known = |number: u32| pieces.iter().find(|own| own.number == number);
         let many: usize = pieces.iter().map(|own| own.count as usize).sum();
@@ -191,6 +197,7 @@ impl Broken<BreakCalls> {
                     && known(own.piece)
                         .is_some_and(|piece| own.chunk == NOWHERE || own.chunk < piece.count)
             });
+        // SAFETY: as above: that promise is for the lists within these two as well.
         let (now, lay) = unsafe { (told.now.read(pieces)?, told.lay.read(pieces)?) };
         fits.then(|| Broken {
             calls: told.calls,

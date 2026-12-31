@@ -79,17 +79,23 @@ pub struct ShowCalls {
 // as long as they are used; every list is as long as is said.
 impl Show for ShowCalls {
     fn shown(&self, seconds: f64, found: &mut [Row]) -> Option<()> {
+        // SAFETY: `show` belongs to these calls and lives as long as they are used (above); the
+        // call writes at most `found.len()` rows into *found*.
         done(unsafe { (self.shown)(self.show, seconds, found.as_mut_ptr(), found.len()) })
     }
 
     fn pushes(&self, seconds: f64, feet: &[Point], found: &mut [Row]) -> Option<()> {
         let many = feet.len().min(found.len());
+        // SAFETY: `show` belongs to these calls and lives as long as they are used (above); it
+        // reads and writes *many* values, and both lists have at least so many.
         done(unsafe { (self.pushes)(self.show, seconds, feet.as_ptr(), many, found.as_mut_ptr()) })
     }
 
     fn blows(&self, seconds: f64, places: &[[f64; 2]], found: &mut [[f64; 2]]) -> Option<f64> {
         let (many, mut runs) = (places.len().min(found.len()), 0.0);
         let (from, to) = (places.as_ptr(), found.as_mut_ptr());
+        // SAFETY: `show` belongs to these calls and lives as long as they are used (above); both
+        // lists have at least *many* values, and `runs` is one number of its own.
         done(unsafe { (self.blows)(self.show, seconds, from, many, to, &raw mut runs) })?;
         Some(runs)
     }
@@ -97,6 +103,8 @@ impl Show for ShowCalls {
     fn moment(&self, seconds: f64, pieces: &[u32], homes: &mut [f64]) -> Option<(f64, f64)> {
         let (many, mut found) = (pieces.len().min(homes.len()), [0.0; 2]);
         let (from, to) = (pieces.as_ptr(), homes.as_mut_ptr());
+        // SAFETY: `show` belongs to these calls and lives as long as they are used (above); both
+        // lists have at least *many* values, and `found` has room for the two numbers it writes.
         done(unsafe { (self.moment)(self.show, seconds, from, many, to, &raw mut found) })?;
         Some((found[0], found[1]))
     }
@@ -130,6 +138,8 @@ impl Breaks for BreakCalls {
             return Some(());
         }
         let (from, to) = (rows.as_ptr(), found.as_mut_ptr());
+        // SAFETY: `shards` belongs to these calls and lives as long as they are used (above); each
+        // list is handed over with its own length.
         done(unsafe { (self.chunks)(self.shards, now, from, rows.len(), to, found.len()) })
     }
 
@@ -147,6 +157,8 @@ impl Breaks for BreakCalls {
     ) -> Option<()> {
         let many = homes.len().min(found.len());
         let (from, to) = (homes.as_ptr(), found.as_mut_ptr());
+        // SAFETY: the film has `floats` numbers for `bodies` bodies, as who made these calls
+        // promised; both lists have at least *many* values, and `leaves` lives through the call.
         done(unsafe {
             (self.filmed)(self.film, self.floats, self.bodies, first, from, many, now, leaves, to)
         })
