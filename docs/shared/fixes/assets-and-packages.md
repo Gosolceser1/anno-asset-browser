@@ -1801,7 +1801,7 @@ Every mod of the table was opened by itself without a window (`--check`):
 | Natura Animalia | with a picture | the peacock |
 | celtic-lumberjack-trees | with a picture | the first of its 60 trees |
 | Community_Patch (Anno 1800) | with a picture | a house with its clay pits |
-| latium-rain | refused, with the reason | nothing: it only changes settings, and the bar says so |
+| latium-rain | nothing to look at | it only changes settings; what is said names the entries that it changes (`modded::settings`) |
 
 All twelve were opened again on 2026-12-31 with the rule for what opens first. NOT checked: the window itself was not opened.
 
@@ -1818,9 +1818,13 @@ All twelve were opened again on 2026-12-31 with the rule for what opens first. N
 - Checked: each such building alone and two at one radius from each other; Anno 1800's 27 buildings counted a second time by the formula, no
   difference; 16 of them make less beside another (lumberjack 94.2 %). None of the 19 of Anno 117 does at that distance: they need 45 to 180 tiles and
   have more left. NOT here: water, rock, the edge of the island, items.
-- **`scene::torn_down`** gives the order in which a farm goes: its modules as the farm lists them, then the building; a module goes alone. *In the game*
+- **[WRONG, 2026-12-31; `scene::torn_down` is taken out again, see the next point]** **`scene::torn_down`** gives the order in which a farm goes: its modules as the farm lists them, then the building; a module goes alone. *In the game*
   the function that destroys an object calls itself for each module first when bit 15 of its flags is set, as the tool for tearing down does: Anno 1800
   0x140c16b80 (`shr eax,0Fh; test al,1`, flags from 0x14027ef60) and Anno 117 0x143382190 (`bt edx,0Fh`), both confirmed 2026-12-31.
+- **What becomes of the modules when a farm is torn down is UNKNOWN in both games** (found by `window`, read again on 2026-12-31). The function that destroys an object does walk through
+  the modules when bit 15 (0x8000) of its flags is set, but the calls of the tools do not set it: Anno 1800 0x14027ef72 hands over 0x37FF0 or 0x37FD0, the group move 0x140b4806a 0x37FF0; Anno 117 0x142fe0525
+  0x37FB0 or 0x37F90. It is set only at 0x1408eeb99 of Anno 1800 (0x3FFF0) and 0x142ce0182 of Anno 117 (0x3FFB0); who calls those was not read. Whether something else takes the modules once their owner is gone was not read
+  either. In our build mode the modules stay.
 
 #### Whole buildings of two mods were missing: which fields of a material Anno 117 takes (2026-12-30)
 

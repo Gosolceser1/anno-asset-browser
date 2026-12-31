@@ -56,10 +56,9 @@ pub fn laid(game: &Path, name: String) -> Result<String, String> {
         let (with, called) = match is_mod.then(|| opens(game, file)).flatten() {
             Some(own) => (file.to_path_buf(), own),
             None => mods::opened(file).map_err(|why| {
-                let only = "it only changes settings of the game: nothing of it can be seen";
                 let brings = is_mod.then(|| mods::read(&[file.into()]).ok()).flatten();
                 let has = brings.iter().flatten().any(|own| !own.changes.is_empty());
-                if has { format!("{}: {only}", file.display()) } else { why }
+                if has { only_settings(game, file) } else { why }
             })?,
         };
         wanted.push(with);
@@ -71,6 +70,33 @@ pub fn laid(game: &Path, name: String) -> Result<String, String> {
         mods::wants(game, wanted);
     }
     Ok(called)
+}
+
+/// How many entries are named in one line.
+const NAMED: usize = 4;
+
+/// What is said of the mod in the folder or .zip *with*, over the *game*, that has nothing to look at: what it changes.
+fn only_settings(game: &Path, with: &Path) -> String {
+    let game = Game::open_with(game, &[with.to_path_buf()]);
+    let all = game.ok().and_then(|own| touched::touched(&own).ok()).unwrap_or_default();
+    settings(&all)
+}
+
+/// The entries that a mod changes which has nothing to look at, in one line for the bar.
+pub fn settings(all: &[Touched]) -> String {
+    let name = |own: &Touched| match own.name.is_empty() {
+        true => own.guid.to_string(),
+        false => own.name.clone(),
+    };
+    let mut names: Vec<_> = all.iter().take(NAMED).map(name).collect();
+    if all.len() > NAMED {
+        names.push(format!("{} more", all.len() - NAMED));
+    }
+    let nothing = "this mod works in the game, but it has nothing to look at here";
+    match names.is_empty() {
+        true => format!("{nothing}: it only changes settings"),
+        false => format!("{nothing}: it changes settings of {}", names.join(", ")),
+    }
 }
 
 /// `1 mod`, `2 mods`.
@@ -349,6 +375,22 @@ pub fn lines(game: &Game) -> Result<Vec<String>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mod_of_settings_says_what_it_changes() {
+        let one = |guid: i64| Touched {
+            guid,
+            is_new: false,
+            name: if guid == 2 { String::new() } else { format!("Region {guid}") },
+            template: String::new(),
+            files: vec![],
+            whose: String::new(),
+        };
+        let all: Vec<_> = (1..=6).map(one).collect();
+        assert!(settings(&all).ends_with("of Region 1, 2, Region 3, Region 4, 2 more"));
+        assert!(settings(&all[..1]).ends_with("it changes settings of Region 1"));
+        assert!(settings(&[]).ends_with("it only changes settings"));
+    }
 
     #[test]
     fn a_mod_opens_as_the_object_that_it_is_about() {
