@@ -315,6 +315,28 @@ impl State {
         self.outside.borrow().as_ref().is_some_and(|own| Some(own.which) == which)
     }
 
+    /// What the program itself wishes to see, for a while.
+    fn wishes_for(&self, own: Sees) {
+        let mut now = self.now.get();
+        now.wishes.take(own);
+        self.now.set(now);
+        let _ = self.tell.send(Told::Sees(own));
+    }
+
+    /// *file* is opened: the work area that was switched on for the trees of a mod goes, and what
+    /// the user had chosen before comes back.
+    pub(super) fn ends_area(&self, file: &str) {
+        let is_other = |own: &mut (String, [bool; 2])| own.0 != file.to_lowercase();
+        let Some((_, [modules, laid])) = self.area_for.borrow_mut().take_if(is_other) else {
+            return;
+        };
+        self.wishes_for(match (modules, laid) {
+            (true, _) => Sees::Modules(true),
+            (_, true) => Sees::Laid(true),
+            _ => Sees::Area(false),
+        });
+    }
+
     /// The game was read with it: open what was chosen.
     pub(super) fn opens_outside(&self, shelf: &Arc<Shelf>) {
         let which = shelf.which();
@@ -335,10 +357,13 @@ impl State {
         let asks = opens.is_none() || many == 0;
         if let Some(file) = &opens {
             if has_area {
-                let mut now = self.now.get();
-                now.wishes.take(Sees::Area(true));
-                self.now.set(now);
-                let _ = self.tell.send(Told::Sees(Sees::Area(true)));
+                self.ends_area(file); // that of a mod before
+                let own = self.now.get().wishes;
+                if !own.area {
+                    let was = [own.modules, own.laid];
+                    self.area_for.replace(Some((file.to_lowercase(), was)));
+                }
+                self.wishes_for(Sees::Area(true));
             }
             self.page.set(Page::Assets);
             self.puts(file, false);

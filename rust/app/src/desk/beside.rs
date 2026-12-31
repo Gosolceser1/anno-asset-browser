@@ -7,6 +7,7 @@ use anno_files::neighbours::Near;
 use anno_files::scene::{self, Extent, Stand};
 
 use super::scenes::GUESSED;
+use super::streets::Laid;
 use super::{News, State, Told, is, journal};
 use crate::chain_scene::Whole;
 use crate::shelf::Shelf;
@@ -84,7 +85,12 @@ impl State {
                 journal::tells(&format!("{BESIDE}: {why}"));
             }
             let name = format!("{} {BESIDE}", own.lead.name);
-            reporter.tell(News::ChainStands((number, shelf, name, found)));
+            reporter.tell(News::ChainStands((
+                number,
+                shelf,
+                name,
+                found.map(|own| (own, Laid::new())),
+            )));
         });
     }
 

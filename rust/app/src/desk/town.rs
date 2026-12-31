@@ -94,6 +94,8 @@ pub enum Order {
         stand: Stand,
         moves: bool,
     },
+    /// The picture has the pieces of these streets now.
+    Drawn(Laid),
     /// That street goes into the hand (`streets`).
     Street(Hold),
     /// The one that is moved stays where it was; a street is put away.
@@ -389,6 +391,10 @@ impl Town {
                 self.is_dropped = false;
                 self.streets.holds(Some(own));
                 self.goes_with_street();
+            }
+            Order::Drawn(own) => {
+                self.streets.are_drawn(&own, self.off);
+                self.is_grid_new = true;
             }
             Order::Drops => self.gives_up(),
             Order::Turns(by) => {

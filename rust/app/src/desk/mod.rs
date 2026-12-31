@@ -446,6 +446,8 @@ struct Wanted {
     starts: Option<i64>,
     /// The objects of a scene, whose file is SCENE.
     stands: Vec<Stand>,
+    /// The streets between them.
+    streets: streets::Laid,
     /// What drives between them, if they are a chain.
     carts: Option<Arc<scenes::Carts>>,
     /// Something came to that scene.
@@ -537,6 +539,9 @@ struct State {
     style: RefCell<Arc<Mutex<String>>>,
     /// The picture that is seen was opened from that list.
     from_table: RefCell<Option<(What, Chosen)>>,
+    /// The file for which the program itself switched the work area on, and whether the fields or
+    /// the user's own layout were seen before.
+    area_for: RefCell<Option<(String, [bool; 2])>>,
     /// What the object plays first that is opened now.
     starts: Cell<Option<i64>>,
     /// The object that the animation on show belongs to, and its sequence.
@@ -742,7 +747,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             is_same &= next.picks.is_some(); // not when one between them is left out
             own = next;
         }
-        let Wanted { shelf, file, picks, before, starts, stands, carts, is_wider, with } = own;
+        let Wanted { shelf, file, picks, before, starts, stands, streets, carts, is_wider, with } = own;
         let picks = picks.unwrap_or_else(|| {
             let before = before.unwrap_or_default();
             Picks { sequence: starts.or(before.sequence), ..before }
@@ -754,7 +759,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
         let read = match file == SCENE {
             true => {
                 let goes = carts.as_ref().map_or(&[][..], |own| &own.goes);
-                shelf.scene_with(&stands, goes, Picks { area: with == farms::With::Area, ..picks }).map(|mut model| {
+                shelf.scene_on(&stands, &streets, goes, Picks { area: with == farms::With::Area, ..picks }).map(|mut model| {
                     model.tour = carts.as_ref().and_then(|own| own.tour.clone());
                     model
                 })
@@ -767,6 +772,10 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             let plays = (model.plays.clone(), model.has_motion());
             // When nobody listens any more the program is about to end.
             let _ = tell.send(Told::Shows(Box::new(model)));
+            if file == SCENE {
+                let drawn = in_hand::Plots::Town(town::Order::Drawn(streets));
+                let _ = tell.send(Told::Plots(drawn));
+            }
             plays
         });
         reporter.tell(News::Shown(file, Box::new(read)));
@@ -914,6 +923,7 @@ impl Desk {
             has_text: Cell::new(None),
             outside: RefCell::default(),
             from_table: RefCell::default(),
+            area_for: RefCell::default(),
             starts: Cell::default(),
             clip_on: RefCell::default(),
             owner: RefCell::default(),
@@ -3004,6 +3014,7 @@ impl State {
             let place = inner(self.places.get().list, 1);
             self.list.sees_chosen(&place, self.letters.borrow().line);
         }
+        self.ends_area(&file);
         let which = shelf.which();
         if lead.section == leads::OTHERS {
             lead.name = leads::called(&shelf, &file);
@@ -3067,6 +3078,7 @@ impl State {
             before,
             starts: self.starts.take(),
             stands: Vec::new(),
+            streets: streets::Laid::new(),
             carts: None,
             is_wider: false,
             with: farms::With::of(&self.now.get().wishes),
@@ -3524,6 +3536,7 @@ impl State {
             let (file, picks) = (own.file, Some(picks));
             let stands = self.plays.borrow().stands.to_vec();
             let carts = self.scenes.carts().filter(|_| file == SCENE);
+            let streets = if file == SCENE { self.laid() } else { streets::Laid::new() };
             let _ = self.wants.send(Wanted {
                 shelf,
                 file,
@@ -3531,6 +3544,7 @@ impl State {
                 before: None,
                 starts: None,
                 stands,
+                streets,
                 carts,
                 is_wider,
                 with: farms::With::of(&self.now.get().wishes),
@@ -4393,7 +4407,10 @@ impl State {
                         self.keeps(LAND, if own { "on" } else { "off" });
                         self.reads_as(self.plays.borrow().picks, true);
                     }
-                    Sees::Modules(_) | Sees::Area(_) | Sees::Laid(_) => self.stands_anew(),
+                    Sees::Modules(_) | Sees::Area(_) | Sees::Laid(_) => {
+                        self.area_for.take(); // the user's own choice stays
+                        self.stands_anew();
+                    }
                     Sees::Judges(_) => self.judges(),
                     Sees::Surprise(own) => self.keeps(SURPRISE, if own { "on" } else { "off" }),
                     _ => {}
