@@ -1,6 +1,6 @@
 //! Questions in the look of the program (app/ask.py). The buttons say what they do.
 use std::cell::Cell;
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 
 use super::look::{Font, Letters, Theme};
 use super::part::{Brush, Kind, Part, Side, holds};
@@ -47,12 +47,12 @@ impl Question<'_> {
     }
 
     fn wait(&self) -> Option<usize> {
-        let mut message: Message = unsafe { std::mem::zeroed() };
-        let redraw = || unsafe { InvalidateRect(self.window, null(), 0) };
+        let mut message = Message::NONE;
+        let redraw = || draws_anew(self.window, None, false);
         loop {
-            if unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } <= 0 {
+            if GetMessageW(&mut message, null_mut(), 0, 0) <= 0 {
                 // The program ends: its own loop has to hear of it.
-                unsafe { PostQuitMessage(0) };
+                PostQuitMessage(0);
                 return None;
             }
             let long = message.long;
@@ -63,7 +63,7 @@ impl Question<'_> {
                 (KEY_DOWN, ENTER | SPACE) => return Some(self.at.get()),
                 (KEY_DOWN, TAB | LEFT | RIGHT) => {
                     let many = self.buttons.len();
-                    let is_shifted = unsafe { GetKeyState(SHIFT) } < 0;
+                    let is_shifted = GetKeyState(SHIFT) < 0;
                     let is_back = message.word == LEFT || message.word == TAB && is_shifted;
                     let by = if is_back { many - 1 } else { 1 };
                     self.at.set((self.at.get() + by) % many);
@@ -83,6 +83,7 @@ impl Question<'_> {
                 // The window behind waits for the answer.
                 (KEY_DOWN | SYSTEM_KEY_DOWN | LEFT_DOWN | RIGHT_DOWN | LEFT_UP | RIGHT_UP, _) => {}
                 (DOUBLE_CLICK | WHEEL, _) => {}
+                // SAFETY: GetMessageW has filled in the message, and it goes on as it came.
                 _ => unsafe {
                     TranslateMessage(&message);
                     DispatchMessageW(&message);
@@ -92,9 +93,13 @@ impl Question<'_> {
     }
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `Question` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
+    // SAFETY: `ask` keeps the question in a box, gives its address and takes it back before it
+    // goes. What this does not answer goes on to Windows as it came.
     unsafe {
-        let own = (GetWindowLongPtrW(window, USER_DATA) as *const Question).as_ref();
+        let own = state_of::<Question>(window);
         match (kind, own) {
             (PAINT, Some(own)) => paints(window, |device, whole| own.draw(device, whole)),
             (PAINT_BACKGROUND, _) => return 1,
@@ -170,8 +175,8 @@ pub fn ask(
         left = place.right + 6;
     }
     let (across, high) = (room + 2 * AROUND, top + letters.high + AROUND);
-    let (class, none) = (popup::class("AnnoAsk", answers), null_mut());
-    unsafe {
+    let class = popup::class("AnnoAsk", answers);
+    {
         let (mut inside, mut at) = (Rect::default(), Point::default());
         GetClientRect(owner, &mut inside);
         ClientToScreen(owner, &mut at);
@@ -180,35 +185,19 @@ pub fn ask(
         let free = popup::free_at(x, y);
         let x = x.min(free.right - across).max(free.left);
         let y = y.min(free.bottom - high).max(free.top);
-        let (class, module) = (class.as_ptr(), GetModuleHandleW(null()));
         let style = 0x8000_0000; // WS_POPUP
-        own.window = CreateWindowExW(
-            0x80,
-            class,
-            null(),
-            style,
-            x,
-            y,
-            across,
-            high,
-            owner,
-            none,
-            module,
-            none,
-        );
+        own.window = makes_window(&class, "", [0x80, style], [x, y, across, high], owner);
         if own.window.is_null() {
             return None;
         }
-        SetWindowLongPtrW(own.window, USER_DATA, (&raw const *own).cast::<Question>() as isize);
+        keeps_state(own.window, &raw const *own);
         ShowWindow(own.window, 5); // SW_SHOW
         SetFocus(own.window);
     }
     let found = own.wait();
-    unsafe {
-        SetWindowLongPtrW(own.window, USER_DATA, 0);
-        DestroyWindow(own.window);
-        SetFocus(owner);
-    }
+    forgets_state(own.window);
+    DestroyWindow(own.window);
+    SetFocus(owner);
     found
 }
 

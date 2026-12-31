@@ -57,7 +57,8 @@ fn fits(own: &[[u8; 4]], [wide, high]: [usize; 2], to: [usize; 2]) -> Option<Vec
 /// Keep this picture, its lowest row first, in the file *to*; an older one goes.
 pub fn keep(own: &[[u8; 4]], size: [usize; 2], to: &Path) -> Option<()> {
     let small = fits(own, size, SIZE)?;
-    let upright: Vec<u8> = small.chunks_exact(SIZE[0]).rev().flatten().flatten().copied().collect();
+    let rows = small.as_chunks::<{ SIZE[0] }>().0;
+    let upright: Vec<u8> = rows.iter().rev().flatten().flatten().copied().collect();
     let folder = to.parent()?;
     fs::create_dir_all(folder).ok()?;
     // Whole or not at all, also when the program ends right now.

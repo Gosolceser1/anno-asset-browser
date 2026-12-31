@@ -4,7 +4,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
-use std::ptr::null;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 
@@ -55,6 +54,10 @@ pub enum What {
     },
     /// What a scene that was saved in Blender changed.
     Changes,
+    /// What the game's buildings of its region share.
+    Kit,
+    /// The game's buildings that use this file.
+    Users,
 }
 
 impl What {
@@ -63,12 +66,24 @@ impl What {
             Self::Source => "Source XML",
             Self::Needs { .. } => "Dependencies",
             Self::Changes => "Changes",
+            Self::Kit => "The game's kit",
+            Self::Users => "Used by",
+        }
+    }
+
+    /// The last column of its table (`used::LAST`); None: it is a text.
+    fn column(self) -> Option<usize> {
+        match self {
+            Self::Needs { .. } => Some(0),
+            Self::Kit => Some(1),
+            Self::Users => Some(2),
+            Self::Source | Self::Changes => None,
         }
     }
 }
 
-/// The game, the file, and what of it.
-pub type Asked = (Arc<Shelf>, String, What);
+/// The game, the file, what of it, and the region that it is shown in.
+pub type Asked = (Arc<Shelf>, String, What, Option<String>);
 
 pub struct Read {
     text: String,
@@ -219,18 +234,68 @@ fn needs(shelf: &Shelf, root: &str, deep: bool) -> Read {
     let lost = missing.into_iter().map(|(named, target)| File {
         path: if target == UNREADABLE { named } else { target },
         size: None,
-        archive: String::new(),
+        last: String::new(),
     });
     let there = found.into_keys().map(|path| File {
         size: Some(size_of(&path)),
-        archive: game.archive_of(&path).unwrap_or_default().to_string(),
+        last: game.archive_of(&path).unwrap_or_default().to_string(),
         path,
     });
     let files = used::groups(lost.chain(there).collect());
     Read { spans: colored::needs(&text), text, about, files }
 }
 
-/// Reads what is asked for until the window is gone; only the last one counts.
+/// "41 buildings"
+fn buildings(many: usize) -> String {
+    format!("{} building{}", thousands(many), if many == 1 { "" } else { "s" })
+}
+
+/// What the game's buildings of that *region* are made of, the most used first: what a building of a
+/// mod can be made of to belong there.
+fn kit(shelf: &Shelf, region: Option<&str>) -> Result<Read, String> {
+    let region = region.ok_or("the region of this object is not known")?;
+    let files: Vec<File> = shelf
+        .kit()?
+        .of(region)
+        .into_iter()
+        .map(|own| File {
+            size: Some(shelf.game.size(&own.file).unwrap_or(0)),
+            last: buildings(own.buildings),
+            path: own.file,
+        })
+        .collect();
+    if files.is_empty() {
+        return Err(format!("no two buildings of the region {region} share a file"));
+    }
+    let head = format!("What the game's buildings of the region {region} share:");
+    let files = used::in_order(files);
+    let mut lines = vec![head];
+    for own in &files {
+        lines.extend([String::new(), format!("{} ({}):", own.title, thousands(own.files.len()))]);
+        lines.extend(own.files.iter().map(|own| format!("{:>14}  {}", own.last, own.path)));
+    }
+    let about = format!("Region: {region}");
+    Ok(Read { text: lines.join("\n"), spans: Vec::new(), about, files })
+}
+
+fn users(shelf: &Shelf, file: &str) -> Result<Read, String> {
+    let all = shelf.kit()?.users(file);
+    if all.is_empty() {
+        let text = "No building of the game uses this file.".into();
+        let about = String::new();
+        return Ok(Read { text, spans: Vec::new(), about, files: Vec::new() });
+    }
+    let mut lines = vec![format!("{file} is used by {}:", buildings(all.len())), String::new()];
+    lines.extend(all.iter().map(|(name, cfg)| format!("{name}: {cfg}")));
+    let files = all.iter().map(|(name, cfg)| File {
+        path: (*cfg).into(),
+        size: Some(shelf.game.size(cfg).unwrap_or(0)),
+        last: (*name).into(),
+    });
+    let files = used::together("Buildings of the game", files.collect());
+    Ok(Read { text: lines.join("\n"), spans: Vec::new(), about: String::new(), files })
+}
+
 fn changes(shelf: &Shelf, file: &str) -> Result<Read, String> {
     let text = project::compared(shelf, file)?.join("\n");
     let about = "Changes to the original".into();
@@ -240,14 +305,17 @@ fn changes(shelf: &Shelf, file: &str) -> Result<Read, String> {
 /// How the text begins that stands for a file that was not read.
 const UNREAD: &str = "This file cannot be read";
 
+/// Reads what is asked for until the window is gone; only the last one counts.
 pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
     while let Ok(first) = asked.recv() {
-        let (shelf, file, what) = asked.try_iter().last().unwrap_or(first);
+        let (shelf, file, what, region) = asked.try_iter().last().unwrap_or(first);
         // One file that breaks its reader must not end the thread: no text would come after it.
         let read = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match what {
             What::Source => source(&shelf.game, &file),
             What::Needs { deep } => Ok(needs(&shelf, &file, deep)),
             What::Changes => changes(&shelf, &file),
+            What::Kit => kit(&shelf, region.as_deref()),
+            What::Users => users(&shelf, &file),
         }));
         let broke = |_| Err("the app met something in it that it did not expect".to_string());
         let read = read.unwrap_or_else(broke).unwrap_or_else(|why| Read {
@@ -389,20 +457,26 @@ impl Texts {
     }
 
     /// Ask for that text, unless it is there.
-    pub fn follows(&self, shelf: Arc<Shelf>, file: &str, what: What, asks: &Sender<Asked>) {
+    pub fn follows(
+        &self,
+        shelf: Arc<Shelf>,
+        file: &str,
+        (what, region): (What, Option<String>),
+        asks: &Sender<Asked>,
+    ) {
         let own = Some((file.to_owned(), what));
         if *self.of.borrow() != own {
             self.of.replace(own);
             self.shown.take();
             self.found.take();
             self.link.take();
-            let _ = asks.send((shelf, file.into(), what)); // its thread lives as long as this
+            let _ = asks.send((shelf, file.into(), what, region)); // its thread lives as long as this
         }
     }
 
     pub fn hears(&self, file: String, what: What, mut own: Read, look: (&Theme, &Letters)) {
         if *self.of.borrow() == Some((file, what)) {
-            self.table.takes(std::mem::take(&mut own.files));
+            self.table.takes(std::mem::take(&mut own.files), what.column().unwrap_or(0));
             self.shown.replace(Some(Shown::new(own)));
             self.paints(look);
         }
@@ -418,7 +492,7 @@ impl Texts {
 
     /// The table is seen, not a text.
     pub fn is_table(&self) -> bool {
-        let is_list = matches!(*self.of.borrow(), Some((_, What::Needs { .. })));
+        let is_list = self.of.borrow().as_ref().is_some_and(|own| own.1.column().is_some());
         // Why it was not read is a text: an empty table would say "Nothing found".
         let is_unread =
             self.shown.borrow().as_ref().is_some_and(|own| own.text.starts_with(UNREAD));
@@ -435,7 +509,7 @@ impl Texts {
 
     /// So wide are the numbers of the lines.
     pub fn numbers(&self, letters: &Letters) -> i32 {
-        if matches!(*self.of.borrow(), Some((_, What::Needs { .. }))) {
+        if self.of.borrow().as_ref().is_some_and(|own| own.1.column().is_some()) {
             return 0;
         }
         let many = self.shown.borrow().as_ref().map_or(1, |own| own.lines.len());
@@ -454,6 +528,16 @@ impl Texts {
             format!("{} line{}", thousands(many), if many == 1 { "" } else { "s" })
         };
         if own.about.is_empty() { lines } else { format!("{}   |   {lines}", own.about) }
+    }
+
+    /// What stands beside the search of the table: of a kit also whose it is.
+    pub fn summary(&self) -> String {
+        let is_kit = matches!(*self.of.borrow(), Some((_, What::Kit)));
+        let shown = self.shown.borrow();
+        match shown.as_ref().filter(|_| is_kit) {
+            Some(own) => format!("{} · {}", own.about, self.table.summary()),
+            None => self.table.summary(),
+        }
     }
 
     /// The numbers of the lines that are seen, left of the text in *place*.
@@ -576,9 +660,7 @@ impl Texts {
     /// Draw the numbers of the lines again.
     pub fn redraws(&self, owner: Pointer, place: Rect, letters: &Letters) {
         let beside = Rect { left: place.left - self.numbers(letters), right: place.left, ..place };
-        unsafe {
-            InvalidateRect(owner, if beside.left < beside.right { &beside } else { null() }, 0)
-        };
+        draws_anew(owner, (beside.left < beside.right).then_some(&beside), false);
     }
 }
 

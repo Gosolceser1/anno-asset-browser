@@ -195,7 +195,7 @@ fn attached_to(entry: &Node) -> String {
 /// How it writes its x, y and z.
 fn place_of(entry: &Node) -> Option<[&str; 3]> {
     let need = entry.need();
-    let raised = need & need.wrapping_neg();
+    let raised = need.isolate_lowest_one();
     let steps = entry.child("transformer").map(|own| {
         let is_step = |own: &&Node| {
             let conditions = own.bits("conditions");

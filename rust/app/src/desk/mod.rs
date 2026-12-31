@@ -35,6 +35,7 @@ mod health;
 mod hint;
 mod icons;
 mod images;
+pub mod in_hand;
 mod inventory;
 mod job;
 pub mod leads;
@@ -60,8 +61,6 @@ mod pictures;
 pub(crate) mod piece;
 mod placed;
 pub mod plot;
-pub mod in_hand;
-mod town;
 mod popup;
 mod projects;
 mod readable;
@@ -81,6 +80,7 @@ mod tagged;
 mod texts;
 mod title;
 mod toured;
+mod town;
 mod trail;
 pub(crate) mod tree;
 mod used;
@@ -96,8 +96,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Instant;
 
@@ -267,7 +268,7 @@ const F12: usize = 0x7B;
 /// Whether that key, with Shift or without, types that *sign* on the keyboard in use: on a German
 /// one "?" is Shift and ß and "/" is Shift and 7, not the key beside the right Shift.
 fn types(sign: u8, key: usize, with_shift: bool) -> bool {
-    let typed = unsafe { VkKeyScanW(u16::from(sign)) };
+    let typed = VkKeyScanW(u16::from(sign));
     let (needs, shifts) = ((typed & 0xFF) as usize, typed >> 8);
     typed != -1 && key == needs && shifts & 6 == 0 && with_shift == (shifts & 1 == 1)
 }
@@ -295,6 +296,9 @@ const LOOKS: [(&str, Option<Look>); 5] = [
     ("clear", Some(Look::Clear)),
 ];
 const PLOT: &str = "building plot";
+const LAND: &str = "ground of its region";
+/// "Ground of its region", for the thread that reads the models: whoever asks for one need not say it.
+static HAS_LAND: AtomicBool = AtomicBool::new(true);
 const SURPRISE: &str = "show at opening";
 const NOT_ZOOMED: &str = "smaller window";
 const PLACE: &str = "window";
@@ -316,7 +320,7 @@ enum News {
     /// What is done of the object that is read, and how far along that is, 0 to 1.
     Step(String, f64),
     /// That file is in the picture now, and whether something of it moves; or why it is not.
-    Shown(String, Result<(Plays, bool), String>),
+    Shown(String, Box<Result<(Plays, bool), String>>),
     /// What the game says of that file.
     Facts(String, Box<about::Told>),
     /// Whether the game ships it with its fields and modules.
@@ -365,7 +369,7 @@ impl Reporter {
     fn tell(&self, news: News) {
         // Without a desk there is nobody to hear it.
         if self.news.send(news).is_ok() {
-            unsafe { PostMessageW(self.desk as Pointer, NEWS, 0, 0) };
+            posts(self.desk as Pointer, NEWS, 0, 0);
         }
     }
 
@@ -701,9 +705,7 @@ fn has_model(file: &str) -> bool {
 
 /// What the user wrote in that field.
 fn text_of(field: Pointer) -> String {
-    let mut text = [0_u16; 256];
-    let long = unsafe { GetWindowTextW(field, text.as_mut_ptr(), 256) };
-    String::from_utf16_lossy(&text[..long.max(0) as usize]).trim().into()
+    String::from_utf16_lossy(&letters_in(field)).trim().into()
 }
 
 pub(crate) fn is(which: Which) -> &'static str {
@@ -728,6 +730,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             let before = before.unwrap_or_default();
             Picks { sequence: starts.or(before.sequence), ..before }
         });
+        let picks = Picks { on_ground: HAS_LAND.load(Relaxed), ..picks };
         turn += 1;
         let says = reporter.clone();
         steps::begins(turn, Box::new(move |own, share| says.tell(News::Step(own, share))));
@@ -749,12 +752,14 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             let _ = tell.send(Told::Shows(Box::new(model)));
             plays
         });
-        reporter.tell(News::Shown(file, read));
+        reporter.tell(News::Shown(file, Box::new(read)));
     }
 }
 
 fn open_window() -> Result<Pointer, String> {
-    let (name, title) = (wide("AnnoAssetBrowser"), wide(WINDOW_TITLE));
+    let name = wide("AnnoAssetBrowser");
+    // SAFETY: null is this program itself. The name ends with a 0 and lives through the call, which
+    // copies the class; `answers` is there as long as the program.
     unsafe {
         SetProcessDpiAwarenessContext(ALL_SCALES);
         let module = GetModuleHandleW(null());
@@ -777,11 +782,9 @@ fn open_window() -> Result<Pointer, String> {
         }
         let scaled = |pixels: i32| pixels * GetDpiForSystem() as i32 / USUAL_DPI;
         let (across, down) = (scaled(WIDE), scaled(HIGH));
-        let (at, none) = (ANYWHERE, null_mut());
-        let (name, title) = (name.as_ptr(), title.as_ptr());
-        let window = CreateWindowExW(
-            0, name, title, OVERLAPPED, at, at, across, down, none, none, module, none,
-        );
+        let at = ANYWHERE;
+        let window =
+            makes_window(&name, WINDOW_TITLE, [0, OVERLAPPED], [at, at, across, down], null_mut());
         if window.is_null() { Err(failed("the window")) } else { Ok(window) }
     }
 }
@@ -820,7 +823,9 @@ impl Desk {
         // A test looks at the object itself, unless its settings say otherwise.
         let is_test = std::env::args().any(|own| own == "--test" || own == "--tour");
         let surprises = kept.get(SURPRISE).map_or(!is_test, |own| own == "on");
-        let choices = [Sees::Plot(is_marked), Sees::Surprise(surprises)];
+        let has_land = kept.get(LAND) != Some("off");
+        HAS_LAND.store(has_land, Relaxed);
+        let choices = [Sees::Plot(is_marked), Sees::Land(has_land), Sees::Surprise(surprises)];
         for own in look.map(|own| Sees::Grid(own.1)).into_iter().chain(choices) {
             wishes.take(own);
             let _ = tell.send(Told::Sees(own));
@@ -856,7 +861,7 @@ impl Desk {
             has_style: false,
             wishes,
         };
-        let dpi = unsafe { GetDpiForWindow(window) } as i32;
+        let dpi = GetDpiForWindow(window) as i32;
         let state = Box::new(State {
             window: Cell::new(window),
             tell,
@@ -989,7 +994,7 @@ impl Desk {
         state.pointed.make(window)?;
         state.texts.make(window)?;
         state.paint_frame();
-        unsafe { SetWindowLongPtrW(window, USER_DATA, &raw const *state as isize) };
+        keeps_state(window, &raw const *state);
         Ok(Self { window, state })
     }
 
@@ -1008,7 +1013,7 @@ impl Desk {
             return false;
         }
         // A report has its own window; its keys are not for the picture.
-        let root = unsafe { GetAncestor(message.window, 2) }; // GA_ROOT
+        let root = GetAncestor(message.window, 2); // GA_ROOT
         if state.keys_of_graphics(root, message.word) {
             return true;
         }
@@ -1022,12 +1027,12 @@ impl Desk {
             return state.shortcuts.takes(message.word);
         }
         if root != self.window {
-            let held = [SHIFT, CONTROL].map(|own| unsafe { GetKeyState(own) } < 0);
+            let held = [SHIFT, CONTROL].map(|own| GetKeyState(own) < 0);
             if paper::takes(root, message.word, held) {
                 return true;
             }
             if message.word == ESCAPE {
-                unsafe { PostMessageW(root, CLOSE, 0, 0) };
+                posts(root, CLOSE, 0, 0);
             }
             return false;
         }
@@ -1035,7 +1040,7 @@ impl Desk {
         if state.hides_hint() && message.word == ESCAPE {
             return true;
         }
-        let is_held = |key: i32| unsafe { GetKeyState(key) } < 0;
+        let is_held = |key: i32| GetKeyState(key) < 0;
         let (key, writes) = (message.word, message.window == state.search.get());
         let field = state.fields.get().iter().position(|&own| own == message.window);
         let entry = state.entries.of(message.window);
@@ -1108,7 +1113,7 @@ impl Desk {
         if is_free && key == TAB && message.window != state.texts.window() {
             state.ring.goes_on(&state.parts.borrow(), is_held(SHIFT));
             state.hinted.set(state.ring.part(&state.parts.borrow()));
-            unsafe { SetTimer(self.window, HINT, hint::RESTS_MS, null()) };
+            rings(self.window, HINT, hint::RESTS_MS);
             state.redraw();
             return true;
         }
@@ -1146,7 +1151,7 @@ impl Desk {
             }
             if entry == Field::InText && key == ESCAPE {
                 state.entries.set(entry, "");
-                unsafe { SetFocus(state.texts.window()) };
+                SetFocus(state.texts.window());
                 return true;
             }
             return finds; // the others belong to the text
@@ -1199,14 +1204,14 @@ impl Desk {
                 state.does(Does::Image(own));
             }
             ESCAPE if writes && text_of(state.search.get()).is_empty() => {
-                unsafe { SetFocus(self.window) };
+                SetFocus(self.window);
                 state.does(Does::List);
             }
             ESCAPE if writes => state.does(Does::ClearSearch),
             // The first answer, and one can go on writing.
             ENTER if writes => state.opens_first(),
             DOWN if writes => {
-                unsafe { SetFocus(self.window) };
+                SetFocus(self.window);
                 state.moves(DOWN);
             }
             _ if writes => return false,
@@ -1226,7 +1231,7 @@ impl Desk {
             }
             ESCAPE if field.is_some() => {
                 state.show_filters();
-                unsafe { SetFocus(self.window) };
+                SetFocus(self.window);
             }
             _ if field.is_some() => return false,
             _ if types(b'?', key, is_held(SHIFT)) => state.does(Does::Keys),
@@ -1314,14 +1319,14 @@ impl Desk {
         state.opens_any();
         placed::puts(self.window, state.kept.borrow().get(PLACE).unwrap_or_default());
         let is_smaller = state.kept.borrow().get(NOT_ZOOMED) == Some("on");
-        unsafe { ShowWindow(self.window, if is_smaller { SHOWN } else { MAXIMIZED }) };
+        ShowWindow(self.window, if is_smaller { SHOWN } else { MAXIMIZED });
         state.begins_tour();
     }
 }
 
 impl Drop for Desk {
     fn drop(&mut self) {
-        unsafe { SetWindowLongPtrW(self.window, USER_DATA, 0) };
+        forgets_state(self.window);
     }
 }
 
@@ -1422,7 +1427,7 @@ impl State {
     }
 
     fn redraw(&self) {
-        unsafe { InvalidateRect(self.window.get(), null(), 0) };
+        draws_anew(self.window.get(), None, false);
     }
 
     fn say(&self, what: String) {
@@ -1431,12 +1436,10 @@ impl State {
         }
         let what = status::sentence(&status::plain(&what));
         let window = self.window.get();
-        unsafe {
-            if what.is_empty() || status::lasts(&what) {
-                KillTimer(window, SAYS);
-            } else {
-                SetTimer(window, SAYS, status::SHOWN_MS, null());
-            }
+        if what.is_empty() || status::lasts(&what) {
+            KillTimer(window, SAYS);
+        } else {
+            rings(window, SAYS, status::SHOWN_MS);
         }
         *self.says.borrow_mut() = what;
         self.lay_out();
@@ -1468,11 +1471,11 @@ impl State {
 
     /// A field to write in.
     fn make_field(&self) -> Result<Pointer, String> {
-        let (class, none) = (wide("EDIT"), null_mut());
-        let own = unsafe {
-            let (module, window) = (GetModuleHandleW(null()), self.window.get());
-            let (class, style) = (class.as_ptr(), CHILD | EDIT);
-            CreateWindowExW(0, class, null(), style, 0, 0, 0, 0, window, none, module, none)
+        let class = wide("EDIT");
+        let own = {
+            let window = self.window.get();
+            let style = CHILD | EDIT;
+            makes_window(&class, "", [0, style], [0, 0, 0, 0], window)
         };
         if own.is_null() { Err(failed("a field to write in")) } else { Ok(own) }
     }
@@ -1482,8 +1485,7 @@ impl State {
         self.search.set(own);
         self.fields.set([self.make_field()?, self.make_field()?, self.make_field()?]);
         self.show_filters();
-        let hint = wide("Search name or GUID");
-        unsafe { SendMessageW(own, SET_HINT, 1, hint.as_ptr() as isize) };
+        hints(own, "Search name or GUID");
         self.letter_search();
         Ok(())
     }
@@ -1497,7 +1499,7 @@ impl State {
     /// What is in force stands in the fields.
     fn show_filters(&self) {
         for (number, own) in self.fields.get().into_iter().enumerate() {
-            unsafe { SetWindowTextW(own, wide(&self.filters.shown(number)).as_ptr()) };
+            labels(own, &self.filters.shown(number));
         }
     }
 
@@ -1526,7 +1528,7 @@ impl State {
     fn letter_search(&self) {
         let font = self.letters.borrow().font(Font::Usual) as usize;
         for own in self.writing() {
-            unsafe { SendMessageW(own, SET_FONT, font, 1) };
+            gives_font(own, font as Pointer);
         }
         self.entries.letter(&self.letters.borrow());
     }
@@ -1535,14 +1537,14 @@ impl State {
     fn paint_frame(&self) {
         let theme = self.theme();
         let is_dark = i32::from(theme.name != "light");
-        unsafe {
-            DwmSetWindowAttribute(self.window.get(), DARK_TITLE, (&raw const is_dark).cast(), 4);
+        {
+            sets_frame(self.window.get(), DARK_TITLE, is_dark);
             let before = self.field.replace(CreateSolidBrush(theme.field));
             if !before.is_null() {
                 DeleteObject(before);
             }
             for own in self.writing() {
-                InvalidateRect(own, null(), 1);
+                draws_anew(own, None, true);
             }
         }
         self.entries.paint(theme);
@@ -1551,7 +1553,7 @@ impl State {
 
     /// The letters as large as the screen and the user want them.
     fn scale(&self) {
-        let dpi = unsafe { GetDpiForWindow(self.window.get()) } as i32;
+        let dpi = GetDpiForWindow(self.window.get()) as i32;
         let own = Letters::new(dpi, self.now.get().is_larger);
         let before = self.letters.replace(own);
         self.letter_search(); // before the font goes that it had
@@ -1565,7 +1567,7 @@ impl State {
 
     fn inside(&self) -> Rect {
         let mut inside = Rect::default();
-        unsafe { GetClientRect(self.window.get(), &mut inside) };
+        GetClientRect(self.window.get(), &mut inside);
         inside
     }
 
@@ -1575,6 +1577,7 @@ impl State {
             self.listen.closes(); // something else is there now
         }
         self.sounds.hides(self.sees_images());
+        crate::window::EMPTY.store(self.theme().back, Relaxed);
         let inside = self.inside();
         let (mut parts, mut places) = (Vec::new(), Places::default());
         let (mut entries, mut bar) = (Vec::new(), 0);
@@ -1585,7 +1588,7 @@ impl State {
             entries = self.lay_parts(&mut parts, &mut places, inside);
         }
         let has_object = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
-        let shows = |own: Pointer, place: Rect| unsafe {
+        let shows = |own: Pointer, place: Rect| {
             let is_seen = place.right > place.left && place.bottom > place.top;
             if is_seen {
                 let (wide, high) = (place.right - place.left, place.bottom - place.top);
@@ -1620,12 +1623,10 @@ impl State {
     /// What the mouse rests on while the window is laid anew.
     fn part_under_mouse(&self) -> Option<usize> {
         let (window, mut at) = (self.window.get(), Point::default());
-        unsafe {
-            if GetCursorPos(&mut at) == 0 || WindowFromPoint(at) != window {
-                return None; // another window is above it
-            }
-            ScreenToClient(window, &mut at);
+        if GetCursorPos(&mut at) == 0 || WindowFromPoint(at) != window {
+            return None; // another window is above it
         }
+        ScreenToClient(window, &mut at);
         self.part_at(at.x, at.y)
     }
 
@@ -1644,9 +1645,9 @@ impl State {
         if self.uncovered.replace(bar) != bar {
             let region = match bar {
                 0 => null_mut(), // all of it is seen
-                _ => unsafe { CreateRectRgn(0, 0, inside.right, inside.bottom - bar) },
+                _ => CreateRectRgn(0, 0, inside.right, inside.bottom - bar),
             };
-            unsafe { SetWindowRgn(self.picture.get(), region, 1) };
+            SetWindowRgn(self.picture.get(), region, 1);
         }
     }
 
@@ -1733,7 +1734,8 @@ impl State {
     ) -> Vec<(Field, Rect)> {
         let (letters, theme) = (&*self.letters.borrow(), self.theme());
         if let Some(shelf) = self.shelf_of(own.which) {
-            self.texts.follows(shelf, &own.file, what, &self.asks_texts);
+            let region = self.plays.borrow().region.clone();
+            self.texts.follows(shelf, &own.file, (what, region), &self.asks_texts);
         }
         let Rect { left, right, .. } = free;
         parts.push(Part::new(free, Kind::Fill(theme.field), "", None));
@@ -1742,6 +1744,8 @@ impl State {
                 What::Source => "Loading the file…",
                 What::Needs { .. } => "Collecting the files it needs…",
                 What::Changes => "Comparing it with the original…",
+                What::Kit => "Reading what the buildings of the game are made of…",
+                What::Users => "Looking for the buildings that use it…",
             };
             let kind = Kind::Label(Font::Bold, theme.text, Side::Middle);
             parts.push(Part::new(free, kind, words, None));
@@ -1766,7 +1770,7 @@ impl State {
             parts.push(Part::new(report, Kind::Button, "Full report", does));
             let place = Rect { left: field.right + 12, right: report.left - 8, ..report };
             let kind = Kind::Label(Font::Usual, theme.soft, Side::Left);
-            parts.push(Part::new(place, kind, self.texts.table.summary(), None));
+            parts.push(Part::new(place, kind, self.texts.summary(), None));
             places.table = Rect { bottom: above, ..free };
             return vec![(Field::InText, field)];
         }
@@ -1817,7 +1821,7 @@ impl State {
     fn keys_of_search(&self, key: usize) -> bool {
         match key {
             ENTER | DOWN => {
-                unsafe { SetFocus(self.window.get()) };
+                SetFocus(self.window.get());
                 self.texts.table.enters(&self.places.get().table, &self.letters.borrow());
                 self.redraw();
             }
@@ -1838,25 +1842,20 @@ impl State {
                 let Some(shelf) = which.and_then(|own| self.shelf_of(own)) else { return false };
                 let is_link = self.texts.nears(x, y, &shelf.game);
                 if is_link {
-                    unsafe { SetCursor(LoadCursorW(null_mut(), HAND)) };
+                    SetCursor(LoadCursorW(null_mut(), HAND));
                 }
                 return is_link;
             }
             LEFT_DOWN => self.texts.presses(x, y),
             // It must have done all it does itself before its text goes.
-            LEFT_UP if self.texts.releases(x, y).is_some() => unsafe {
-                PostMessageW(self.window.get(), LINK, 0, 0);
-            },
-            RIGHT_UP => unsafe {
+            LEFT_UP if self.texts.releases(x, y).is_some() => {
+                posts(self.window.get(), LINK, 0, 0);
+            }
+            RIGHT_UP => {
                 let mut at = Point { x, y };
                 ClientToScreen(self.texts.window(), &mut at);
-                PostMessageW(
-                    self.window.get(),
-                    LINK,
-                    1,
-                    at.x as u16 as isize | (at.y as isize) << 16,
-                );
-            },
+                posts(self.window.get(), LINK, 1, at.x as u16 as isize | (at.y as isize) << 16);
+            }
             _ => {}
         }
         false
@@ -1972,7 +1971,7 @@ impl State {
         });
         let (name, others) = known.flatten().unwrap_or_default();
         let (theme, now) = (self.theme(), self.now.get());
-        let dpi = unsafe { GetDpiForWindow(self.window.get()) } as i32;
+        let dpi = GetDpiForWindow(self.window.get()) as i32;
         let told = naming::Told {
             file: own.file.clone(),
             name,
@@ -2069,6 +2068,11 @@ impl State {
             let hint = match self.has_text.get() {
                 Some(What::Source) => "The object's .cfg file as the game reads it",
                 Some(What::Changes) => "What was changed in Blender",
+                Some(What::Kit) if self.texts.is_table() => {
+                    "What the game's buildings of this region share, the most used first · \
+                     Double-click a file to see it"
+                }
+                Some(What::Users) if self.texts.is_table() => "Double-click a building to open it",
                 Some(_) if self.texts.is_table() => "Double-click a file to see it",
                 Some(_) => "Every file this object needs, and the archive it comes from",
                 None if picture.is_some() => "",
@@ -2116,7 +2120,7 @@ impl State {
                 self.part_or_owner(own).filter(|_| self.has_text.get().is_none())
             };
             let (at, seen) = ((wide, top), (in_3d, still));
-            top = bars::object(parts, look, at, name, is_open, only, text, seen, of);
+            top = bars::object(parts, look, at, name, (is_open, only), (text, seen), of);
             let saves = parts.iter_mut().rev();
             let saves = saves.filter(|own| own.does == Some(Does::Extract(Act::Object)));
             for own in saves.take(1) {
@@ -2894,10 +2898,8 @@ impl State {
         self.is_listed.set(true);
         self.reads_menu(); // the search opens what stands in it first
         self.lay_out();
-        unsafe {
-            SetFocus(self.search.get());
-            SendMessageW(self.search.get(), 0xB1, 0, -1); // EM_SETSEL: all of it
-        }
+        SetFocus(self.search.get());
+        marks_letters(self.search.get(), 0, -1);
     }
 
     /// The object as it stands now, for its tile on the start page.
@@ -2968,7 +2970,7 @@ impl State {
             lead = Lead { name, icon, guid, ..leads::of(&shelf, &file) };
         }
         self.trails.borrow_mut().opens(which, &file);
-        unsafe { SetTimer(self.window.get(), VISITED, trail::COUNTS_AFTER_MS, null()) };
+        rings(self.window.get(), VISITED, trail::COUNTS_AFTER_MS);
         // The title, the menus and Extract are about it too.
         let is_no_model = |file: &str, why: &str| {
             let (lead, file, why) = (lead.clone(), file.to_owned(), why.to_owned());
@@ -3079,6 +3081,7 @@ impl State {
                     }
                 }
                 News::Shown(file, read) => {
+                    let read = *read;
                     self.step.take();
                     let mut has_lost = false;
                     let read = read.map(|(mut plays, moves)| {
@@ -3093,7 +3096,7 @@ impl State {
                             crate::speed::counts_anew();
                             self.entries.set(Field::Parts, "");
                             let window = self.window.get();
-                            unsafe { SetTimer(window, LOOKED, LOOKED_AFTER_MS, null()) };
+                            rings(window, LOOKED, LOOKED_AFTER_MS);
                             // Another object begins whole, as in the picture.
                             self.sliced.take();
                             let mut now = self.now.get();
@@ -3233,7 +3236,7 @@ impl State {
         self.lay_out();
         if let Some([x, y]) = asks {
             let mut at = Point { x, y };
-            unsafe { ClientToScreen(self.picture.get(), &mut at) };
+            ClientToScreen(self.picture.get(), &mut at);
             let under = Under { x: at.x, y: at.y, above: at.y, least: 0 };
             self.asks_at(&menus::part(&picked, self.now.get().has_parts), under);
         }
@@ -3371,7 +3374,7 @@ impl State {
                 _ => false,
             };
             if is_other {
-                unsafe { InvalidateRect(self.window.get(), &place, 0) };
+                draws_anew(self.window.get(), Some(&place), false);
             }
         }
     }
@@ -3379,7 +3382,7 @@ impl State {
     /// The line of a sound file as it is now.
     fn shows_heard(&self) {
         if !self.listen.goes_on() {
-            unsafe { KillTimer(self.window.get(), LISTEN) };
+            KillTimer(self.window.get(), LISTEN);
             return self.lay_out(); // its button is another one
         }
         let (share, text) = self.listen.stands();
@@ -3389,7 +3392,7 @@ impl State {
                 Some(Does::HeardTime) => part.text.clone_from(&text),
                 _ => continue,
             }
-            unsafe { InvalidateRect(self.window.get(), &part.place, 0) };
+            draws_anew(self.window.get(), Some(&part.place), false);
         }
     }
 
@@ -3521,12 +3524,10 @@ impl State {
                 self.now.set(now);
                 let has_time = self.plays.borrow().loops.is_some();
                 let window = self.window.get();
-                unsafe {
-                    if has_time {
-                        SetTimer(window, TIME, TIME_MS, null());
-                    } else {
-                        KillTimer(window, TIME);
-                    }
+                if has_time {
+                    rings(window, TIME, TIME_MS);
+                } else {
+                    KillTimer(window, TIME);
                 }
                 journal::notes(&format!("{} is shown", own.file));
                 self.rides_round();
@@ -3698,7 +3699,7 @@ impl State {
         self.filters.lets_in(file);
         self.show_filters();
         let name = file.rsplit('/').next().unwrap_or(file);
-        unsafe { SetWindowTextW(self.search.get(), wide(name).as_ptr()) };
+        labels(self.search.get(), name);
         self.lists();
         let stands = || {
             let place = inner(self.places.get().list, 1);
@@ -3753,7 +3754,7 @@ impl State {
         let mut at = Point { x: part.place.left, y: part.place.bottom };
         let least = if part.kind == Kind::Choice { part.place.right - part.place.left } else { 0 };
         let window = self.window.get();
-        unsafe { ClientToScreen(window, &mut at) };
+        ClientToScreen(window, &mut at);
         let above = at.y - (part.place.bottom - part.place.top);
         self.asks_at(lines, Under { x: at.x, y: at.y, above, least });
     }
@@ -3767,22 +3768,24 @@ impl State {
         long: isize,
         (keep, fields): (&RefCell<Option<Letters>>, &[Pointer]),
     ) {
-        let dpi = unsafe { GetDpiForWindow(window) } as i32;
+        let dpi = GetDpiForWindow(window) as i32;
         let own = Letters::new(dpi, self.now.get().is_larger);
         let font = own.font(Font::Usual) as usize;
         let before = keep.replace(Some(own));
         for &field in fields {
-            unsafe { SendMessageW(field, SET_FONT, font, 1) };
+            gives_font(field, font as Pointer);
         }
         drop(before); // not before its font is out of use
+        // SAFETY: *long* is what a SCALE_CHANGED that is still being answered brought, the address
+        // of a RECT, or 0.
         if let Some(&Rect { left, top, .. }) = unsafe { (long as *const Rect).as_ref() } {
             let how = NO_ACTIVATE_NO_ORDER | 1; // SWP_NOSIZE
-            unsafe { SetWindowPos(window, null_mut(), left, top, 0, 0, how) };
+            SetWindowPos(window, null_mut(), left, top, 0, 0, how);
         }
     }
 
     fn own_letters(&self) -> Letters {
-        let dpi = unsafe { GetDpiForWindow(self.window.get()) } as i32;
+        let dpi = GetDpiForWindow(self.window.get()) as i32;
         Letters::new(dpi, self.now.get().is_larger)
     }
 
@@ -3866,9 +3869,9 @@ impl State {
             }
             Does::List => self.looks_for(),
             Does::ClearSearch => {
-                unsafe { SetWindowTextW(self.search.get(), wide("").as_ptr()) };
+                labels(self.search.get(), "");
                 self.lists();
-                unsafe { SetFocus(self.search.get()) };
+                SetFocus(self.search.get());
             }
             Does::Find => self.finds(),
             Does::Kinds => {
@@ -4310,7 +4313,7 @@ impl State {
             Does::Sees(Sees::Runs(false))
                 if let Some(time) = clock::time(self.game_shown(), &now.wishes) =>
             {
-                return self.does(Does::Sees(Sees::Game(time)));
+                self.does(Does::Sees(Sees::Game(time)));
             }
             Does::Sees(own) => {
                 if own == Sees::Runs(true) {
@@ -4326,6 +4329,11 @@ impl State {
                         name.into_iter().for_each(|own| self.keeps(GRID, own.0));
                     }
                     Sees::Plot(own) => self.keeps(PLOT, if own { "on" } else { "off" }),
+                    Sees::Land(own) => {
+                        HAS_LAND.store(own, Relaxed);
+                        self.keeps(LAND, if own { "on" } else { "off" });
+                        self.reads_as(self.plays.borrow().picks, true);
+                    }
                     Sees::Modules(_) | Sees::Area(_) | Sees::Laid(_) => self.stands_anew(),
                     Sees::Surprise(own) => self.keeps(SURPRISE, if own { "on" } else { "off" }),
                     _ => {}
@@ -4414,7 +4422,7 @@ impl State {
             Does::Once(own) => self.sounds.once(own),
             Does::Listen => {
                 self.listen.turns();
-                unsafe { SetTimer(self.window.get(), LISTEN, TIME_MS, null()) };
+                rings(self.window.get(), LISTEN, TIME_MS);
                 self.lay_out();
             }
             Does::Heard | Does::HeardTime => {}
@@ -4439,13 +4447,13 @@ impl State {
                 self.keeps(LARGER, if now.is_larger { "on" } else { "off" });
                 self.scale();
             }
-            Does::ResetWindow => unsafe {
+            Does::ResetWindow => {
                 ShowWindow(self.window.get(), 9); // SW_RESTORE
                 let scaled = |own: i32| own * GetDpiForWindow(self.window.get()) as i32 / USUAL_DPI;
                 let (across, down) = (scaled(WIDE), scaled(HIGH));
                 SetWindowPos(self.window.get(), null_mut(), 40, 40, across, down, 0x4);
                 placed::puts(self.window.get(), ""); // in the middle, and no larger than the screen
-            },
+            }
             Does::Keys => self.shows_shortcuts(),
             Does::About => self.tells(
                 TITLE,
@@ -4518,16 +4526,13 @@ impl State {
         let (style, place) = if let Some(before) = self.before.take() {
             before
         } else {
-            let (mut place, mut info) = (Rect::default(), Monitor::default());
-            info.size = size_of::<Monitor>() as u32;
-            unsafe {
-                GetWindowRect(window, &mut place);
-                self.before.set(Some((GetWindowLongPtrW(window, STYLE), place)));
-                GetMonitorInfoW(MonitorFromWindow(window, 2), &mut info); // the nearest one
-            }
-            (POPUP as isize, info.whole)
+            let mut place = Rect::default();
+            GetWindowRect(window, &mut place);
+            self.before.set(Some((GetWindowLongPtrW(window, STYLE), place)));
+            (POPUP as isize, screen_of(window).whole)
         };
         let Rect { left, top, right, bottom } = place;
+        // SAFETY: GWL_STYLE is a number, not the address of what answers.
         unsafe {
             SetWindowLongPtrW(window, STYLE, style);
             let (across, down) = (right - left, bottom - top);
@@ -4535,7 +4540,7 @@ impl State {
             let is_full = self.before.get().is_some();
             self.bar_rests.turns(is_full);
             if is_full {
-                SetTimer(window, REST, rests::CHECK_MS, null());
+                rings(window, REST, rests::CHECK_MS);
             } else {
                 KillTimer(window, REST);
             }
@@ -4571,7 +4576,7 @@ impl State {
     /// A key for the list; whether it was one.
     fn moves(&self, key: usize) -> bool {
         let by = [(0x26, -1), (0x28, 1)].into_iter().find(|own| own.0 == key); // up, down
-        if let Some((_, by)) = by.filter(|_| unsafe { GetKeyState(SHIFT) } < 0) {
+        if let Some((_, by)) = by.filter(|_| GetKeyState(SHIFT) < 0) {
             let (list, line) = (self.places.get().list, self.letters.borrow().line);
             if list.right > list.left && self.list.extends(by, &inner(list, 1), line) {
                 self.lay_out();
@@ -4600,12 +4605,10 @@ impl State {
         self.note.says(what);
         self.lay_notes();
         let window = self.window.get();
-        unsafe {
-            if what.is_empty() {
-                KillTimer(window, NOTE);
-            } else {
-                SetTimer(window, NOTE, NOTE_MS, null());
-            }
+        if what.is_empty() {
+            KillTimer(window, NOTE);
+        } else {
+            rings(window, NOTE, NOTE_MS);
         }
     }
 
@@ -4876,12 +4879,12 @@ impl State {
                 .get()
                 .is_some_and(|own| own.elapsed().as_millis() < hint::NEXT_WITHIN_MS);
             let wait = if is_next { 1 } else { hint::RESTS_MS };
-            unsafe { SetTimer(window, HINT, wait, null()) };
+            rings(window, HINT, wait);
             self.redraw();
         }
         let size = size_of::<Track>() as u32;
         let mut track = Track { size, flags: 2, window, time: 0 }; // TME_LEAVE
-        unsafe { TrackMouseEvent(&mut track) };
+        TrackMouseEvent(&mut track);
     }
 
     /// The mouse is over that window inside this one.
@@ -4889,7 +4892,7 @@ impl State {
         if self.near_field.replace(window) != window {
             self.hides_hint();
             if !self.hint_of_field().is_empty() {
-                unsafe { SetTimer(self.window.get(), HINT, hint::RESTS_MS, null()) };
+                rings(self.window.get(), HINT, hint::RESTS_MS);
             }
         }
     }
@@ -4907,7 +4910,7 @@ impl State {
 
     /// Whether one was there.
     fn hides_hint(&self) -> bool {
-        unsafe { KillTimer(self.window.get(), HINT) };
+        KillTimer(self.window.get(), HINT);
         let was_there = self.hint.take().is_some();
         if was_there {
             self.hint_gone.set(Some(Instant::now()));
@@ -4932,10 +4935,8 @@ impl State {
     fn place_of(&self, own: Pointer) -> Rect {
         let mut place = Rect::default();
         let mut corner = Point { x: 0, y: 0 };
-        unsafe {
-            GetWindowRect(own, &mut place);
-            ClientToScreen(self.window.get(), &mut corner);
-        }
+        GetWindowRect(own, &mut place);
+        ClientToScreen(self.window.get(), &mut corner);
         Rect {
             left: place.left - corner.x,
             top: place.top - corner.y,
@@ -4947,7 +4948,7 @@ impl State {
     /// The mouse has rested on a part.
     fn shows_hint(&self) {
         let window = self.window.get();
-        unsafe { KillTimer(window, HINT) };
+        KillTimer(window, HINT);
         let part = self.hinted.get().and_then(|own| self.parts.borrow().get(own).cloned());
         let (place, text) = match (part, self.near_field.get()) {
             (Some(Part { place, hint: Some(own), .. }), _) => (place, own.to_string()),
@@ -5025,10 +5026,10 @@ impl State {
         self.hides_hint();
         self.pressed.take(); // one that was let go in another window
         self.is_walking.set(false);
-        unsafe { SetFocus(self.window.get()) };
+        SetFocus(self.window.get());
         let (places, line) = (self.places.get(), self.letters.borrow().line);
         if holds(&places.list, x, y) {
-            let is_held = |key: i32| unsafe { GetKeyState(key) } < 0;
+            let is_held = |key: i32| GetKeyState(key) < 0;
             let place = inner(places.list, 1);
             if !is_twice && (is_held(SHIFT) || is_held(CONTROL)) {
                 let left = self.list.adds(y, &place, line, is_held(SHIFT));
@@ -5051,10 +5052,8 @@ impl State {
                 return self.lay_out();
             }
             self.pulls_list.set(true);
-            unsafe {
-                SetCapture(self.window.get());
-                SetTimer(self.window.get(), PULLS, PULLS_MS, null());
-            }
+            SetCapture(self.window.get());
+            rings(self.window.get(), PULLS, PULLS_MS);
             if self.is_on_show(chosen.as_ref()) {
                 return self.lay_out(); // it would only be read again
             }
@@ -5069,7 +5068,7 @@ impl State {
                 self.list.scroll(if y < thumb.top { -by } else { by }, &place, line);
             } else {
                 self.held.set(Some(y - thumb.top));
-                unsafe { SetCapture(self.window.get()) };
+                SetCapture(self.window.get());
             }
             return self.redraw();
         }
@@ -5077,14 +5076,14 @@ impl State {
         self.tree.has_keys.set(holds(&places.tree, x, y));
         self.texts.table.has_keys.set(false);
         if holds(&places.table, x, y) {
-            let is_held = |key: i32| unsafe { GetKeyState(key) } < 0;
+            let is_held = |key: i32| GetKeyState(key) < 0;
             let held = [is_held(SHIFT), is_held(CONTROL)];
             let file = {
                 let letters = self.letters.borrow();
                 self.texts.table.presses((x, y), &places.table, &letters, is_twice, held)
             };
             if self.texts.table.is_held() {
-                unsafe { SetCapture(self.window.get()) };
+                SetCapture(self.window.get());
             }
             return self.opens_used(file);
         }
@@ -5096,7 +5095,7 @@ impl State {
                 return self.lay_out();
             }
             own.takes(x, y);
-            unsafe { SetCapture(self.window.get()) };
+            SetCapture(self.window.get());
             return;
         }
         let part = self.part_at(x, y);
@@ -5111,7 +5110,7 @@ impl State {
             does
         {
             self.slides.set(Some((own, own == Does::Goto && !self.rests.get())));
-            unsafe { SetCapture(self.window.get()) };
+            SetCapture(self.window.get());
             return self.slides_to(own, x);
         }
         match does {
@@ -5154,19 +5153,17 @@ impl State {
 
     fn releases(&self, x: i32, y: i32) {
         if self.pulls_list.take() {
-            unsafe {
-                KillTimer(self.window.get(), PULLS);
-                ReleaseCapture();
-            }
+            KillTimer(self.window.get(), PULLS);
+            ReleaseCapture();
         }
         let is_let_go = self.images.zoom().is_let_go() || self.texts.table.is_let_go();
         if self.held.take().is_some() || is_let_go {
-            unsafe { ReleaseCapture() };
+            ReleaseCapture();
             return self.redraw();
         }
         if let Some((_, goes_on)) = self.slides.take() {
             self.points(-1, -1);
-            unsafe { ReleaseCapture() };
+            ReleaseCapture();
             if goes_on {
                 self.does(Does::Play);
             }
@@ -5192,7 +5189,7 @@ impl State {
         };
         let line = self.letters.borrow().line;
         let mut at = Point { x, y };
-        unsafe { ClientToScreen(self.window.get(), &mut at) };
+        ClientToScreen(self.window.get(), &mut at);
         let under = Under { x: at.x, y: at.y, above: at.y, least: 0 };
         // A click on one of several leaves them chosen, on a title too (`_show_list_menu`).
         if let Some(icon) = icon {
@@ -5233,8 +5230,8 @@ impl State {
             return;
         }
         // Closed from the taskbar while it is put away it tells nothing about its size.
-        if self.before.get().is_none() && unsafe { IsIconic(self.window.get()) } == 0 {
-            let is_zoomed = unsafe { IsZoomed(self.window.get()) } != 0;
+        if self.before.get().is_none() && IsIconic(self.window.get()) == 0 {
+            let is_zoomed = IsZoomed(self.window.get()) != 0;
             self.keeps(NOT_ZOOMED, if is_zoomed { "off" } else { "on" });
             if !is_zoomed {
                 self.keeps(PLACE, &placed::written(self.window.get()));
@@ -5257,9 +5254,13 @@ fn elided(text: &str) -> String {
     format!("{}…{}", start.trim_end(), end.trim_start())
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `State` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let state = unsafe { GetWindowLongPtrW(window, USER_DATA) } as *const State;
-    let Some(state) = (unsafe { state.as_ref() }) else {
+    // SAFETY: `Desk` has the state in a box, and the address is taken back before that goes; it is
+    // changed through its own cells only. What Windows sent goes back to it as it came.
+    let Some(state) = (unsafe { state_of::<State>(window) }) else {
+        // SAFETY: the message goes on to Windows as it came.
         return unsafe { DefWindowProcW(window, kind, word, long) };
     };
     let (x, y) = (i32::from(long as u16 as i16), i32::from((long >> 16) as u16 as i16));
@@ -5271,15 +5272,15 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         LIMITS => {
             // Of the five points of MINMAXINFO the fourth: no smaller, or the bars do not fit.
             // They grow with the letters of the screen.
-            let dpi = unsafe { GetDpiForWindow(window) } as i32;
-            let mut info = Monitor { size: size_of::<Monitor>() as u32, ..Monitor::default() };
-            unsafe { GetMonitorInfoW(MonitorFromWindow(window, 2), &mut info) }; // the nearest one
-            let least = bars::least_size(&info.free, dpi);
+            let dpi = GetDpiForWindow(window) as i32;
+            let least = bars::least_size(&screen_of(window).free, dpi);
+            // SAFETY: with LIMITS Windows gives the address of a MINMAXINFO, five points, to be
+            // written.
             unsafe { (long as *mut [i32; 2]).add(3).write_unaligned(least) };
         }
         COMMAND if word >> 16 & 0xFFFF == TEXT_CHANGED && long as Pointer == state.search.get() => {
             state.lists();
-            unsafe { SetTimer(window, SETTLED, SETTLES_AFTER_MS, null()) };
+            rings(window, SETTLED, SETTLES_AFTER_MS);
         }
         COMMAND
             if word >> 16 & 0xFFFF == TEXT_CHANGED
@@ -5305,7 +5306,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             if word >> 16 & 0xFFFF == TEXT_CHANGED
                 && state.page.get() == Page::Extract
                 && state.more_options.get()
-                && unsafe { GetFocus() } == long as Pointer =>
+                && GetFocus() == long as Pointer =>
         {
             state.lay_out();
         }
@@ -5315,8 +5316,8 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             state.texts.redraws(window, state.places.get().text, &letters);
         }
         NOTIFY => {
-            let own = unsafe { (long as *const rich::Told).read_unaligned() };
-            if own.window == state.texts.window() && own.code == rich::MOUSE {
+            // SAFETY: it is a NOTIFY, and what it brought lives until it is answered.
+            if let Some(own) = unsafe { rich::told(long, state.texts.window()) } {
                 return isize::from(state.hears_text(own));
             }
         }
@@ -5349,12 +5350,10 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         MOUSE_MOVE => state.nears(x, y),
         SET_CURSOR if word as Pointer == window && long & 0xFFFF == 1 => {
             let mut at = Point::default();
-            unsafe {
-                GetCursorPos(&mut at);
-                ScreenToClient(window, &mut at);
-            }
+            GetCursorPos(&mut at);
+            ScreenToClient(window, &mut at);
             let own = state.pointer_at(at.x, at.y).unwrap_or(ARROW);
-            unsafe { SetCursor(LoadCursorW(null_mut(), own)) };
+            SetCursor(LoadCursorW(null_mut(), own));
             return 1;
         }
         // The mouse went onto the hint: that stays, with what it is about (app/tooltip.py).
@@ -5382,7 +5381,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             let line = state.letters.borrow().line;
             let is_across = word & 4 != 0; // with Shift
             let (places, mut at) = (state.places.get(), Point { x, y });
-            unsafe { ScreenToClient(window, &mut at) };
+            ScreenToClient(window, &mut at);
             if let page @ (Page::Tools | Page::Extract) = state.page.get() {
                 let own = if page == Page::Tools { &state.tools_down } else { &state.extract_down };
                 own.set((own.get() - notches as i32 * line).max(0));
@@ -5423,16 +5422,15 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         ACTIVATE if word != 0 => {
             state.jobs.taskbar.is_seen(window);
+            // SAFETY: the message goes on to Windows as it came.
             return unsafe { DefWindowProcW(window, kind, word, long) };
         }
         TIMER if word == HINT => state.shows_hint(),
         TIMER if word == PULLS => {
             let (list, line) = (state.places.get().list, state.letters.borrow().line);
             let mut at = Point::default();
-            unsafe {
-                GetCursorPos(&mut at);
-                ScreenToClient(window, &mut at);
-            }
+            GetCursorPos(&mut at);
+            ScreenToClient(window, &mut at);
             if !(list.top..list.bottom).contains(&at.y)
                 && state.list.drags(at.y, &inner(list, 1), line)
             {
@@ -5446,18 +5444,18 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         TIMER if word == WAITS => state.watches_job(),
         TIMER if word == toured::TOUR => state.tours(),
         TIMER if word == VISITED => {
-            unsafe { KillTimer(window, VISITED) };
+            KillTimer(window, VISITED);
             state.trails.borrow_mut().counts();
         }
         TIMER if word == plot::PAUSE => state.pauses_plot(true),
         TIMER if word == building::PAUSE => state.pauses_building(false),
         TIMER if word == LOOKED => {
-            unsafe { KillTimer(window, LOOKED) };
+            KillTimer(window, LOOKED);
             state.keeps_view();
             state.remembers();
         }
         TIMER if word == SETTLED => {
-            unsafe { KillTimer(window, SETTLED) };
+            KillTimer(window, SETTLED);
             state.opens_first();
         }
         TIMER if word == REST => {
@@ -5482,21 +5480,23 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         NEWS => state.hears(),
         FULL_SCREEN => state.fills_screen(),
         CLOSE => state.closes(),
-        EDIT_COLORS | FIELD_COLORS => unsafe {
+        EDIT_COLORS | FIELD_COLORS => {
             SetTextColor(word as Pointer, state.theme().text);
             SetBkColor(word as Pointer, state.theme().field);
             return state.field.get() as isize;
-        },
+        }
         SCALE_CHANGED => {
             if let Some(&Rect { left, top, right, bottom }) =
+                // SAFETY: SCALE_CHANGED brings the address of a RECT that lives until it is answered.
                 unsafe { (long as *const Rect).as_ref() }
             {
                 let (across, down) = (right - left, bottom - top);
                 let how = NO_ACTIVATE_NO_ORDER;
-                unsafe { SetWindowPos(window, null_mut(), left, top, across, down, how) };
+                SetWindowPos(window, null_mut(), left, top, across, down, how);
             }
             state.scale();
         }
+        // SAFETY: the message goes on to Windows as it came.
         _ => return unsafe { DefWindowProcW(window, kind, word, long) },
     }
     0

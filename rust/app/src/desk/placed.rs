@@ -38,16 +38,15 @@ fn fitted(text: &str, free: Rect) -> Option<[i32; 4]> {
 /// Of the window as it is now; it must not fill the screen.
 pub fn written(window: Pointer) -> String {
     let mut own = Rect::default();
-    unsafe { GetWindowRect(window, &mut own) };
+    GetWindowRect(window, &mut own);
     let Rect { left, top, right, bottom } = own;
     format!("{}x{}+{left}+{top}", right - left, bottom - top)
 }
 
 /// Where it stood the last time; *text* "" is a new window: in the middle of the main screen.
 pub fn puts(window: Pointer, text: &str) {
-    let mut free = Rect::default();
-    unsafe {
-        SystemParametersInfoW(0x30, 0, (&raw mut free).cast(), 0); // SPI_GETWORKAREA
+    let free = free_place();
+    {
         let mut own = Rect::default();
         GetWindowRect(window, &mut own);
         let room = [free.right - free.left, free.bottom - free.top];

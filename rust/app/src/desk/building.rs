@@ -27,7 +27,7 @@ use crate::Told;
 use crate::journal;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
-use crate::system::{KillTimer, Rect, SetTimer};
+use crate::system::{KillTimer, Rect, rings};
 use crate::wishes::Sees;
 
 pub const PAUSE: usize = 94; // the timer
@@ -124,7 +124,8 @@ impl Book {
         if !is_of {
             // A file that no building names as its look: it stands there by itself.
             let piece = self.piece(shelf, 0, &own.file);
-            let piece = piece.ok_or("its file names no ground; Add to scene takes it")?;
+            let piece =
+                piece.ok_or("its file names no ground, as with streets; Add to scene takes it")?;
             let thing = Thing {
                 guid: 0,
                 name: own.lead.name.clone(),
@@ -192,7 +193,7 @@ impl Book {
             (own, piece)
         };
         let all = all.into_iter().map(piece).collect();
-        Town::new(shelf.which(), (self.placement.clone(), self.starts), all)
+        Town::new(shelf.which(), (self.placement, self.starts), all)
     }
 }
 
@@ -348,6 +349,11 @@ impl State {
             return false;
         }
         if self.stands().is_empty() {
+        if is_on && own.file.ends_with(".prp") {
+            // To open it alone would take what was built out of the view.
+            self.say(format!("{}: trees cannot be planted by hand here yet", own.lead.name));
+            return true;
+        }
             self.first_building(own.file.clone());
         }
         let Some(shelf) = self.shelf() else { return false };
@@ -493,13 +499,13 @@ impl State {
         // The scene with a row comes when the row is laid: it is set down in the one before.
         if !own.is_pulled && *its.stands.borrow() != own.stands {
             its.stands.replace(own.stands);
-            unsafe { SetTimer(self.window.get(), PAUSE, PAUSE_MS, std::ptr::null()) };
+            rings(self.window.get(), PAUSE, PAUSE_MS);
         }
         self.lay_out();
     }
 
     /// Read the model of that file for the mouse; until it is there the frame shows where it goes.
-    fn reads_hand(&self, cfg: String) {
+    pub(super) fn reads_hand(&self, cfg: String) {
         let Some(shelf) = self.shelf() else { return };
         let reads = self.building.reads.clone();
         fn known(own: &Mutex<Vec<String>>) -> std::sync::MutexGuard<'_, Vec<String>> {
@@ -530,7 +536,7 @@ impl State {
     /// The clicks paused, or it ends: the scene is made anew with what was built.
     pub(super) fn pauses_building(&self, is_over: bool) {
         // Not zero: that timer ran.
-        if unsafe { KillTimer(self.window.get(), PAUSE) } == 0 {
+        if KillTimer(self.window.get(), PAUSE) == 0 {
             return;
         }
         let all = self.building.stands.borrow().clone();
@@ -657,9 +663,10 @@ mod tests {
                 assert!(free.is_some());
                 let two = town.news().unwrap().stands;
                 assert_eq!(two.len(), 2);
-                assert!(town.sets_down().is_empty(), "nothing in the picture yet");
+                assert!(town.carried.sets_down().is_empty(), "nothing in the picture yet");
                 town.sees(true);
-                town.sets_down();
+                town.carried.brings(&two[1].cfg);
+                assert_eq!(town.carried.sets_down(), two[1..]);
                 assert_eq!([two[1].x.rem_euclid(0.5), two[1].z.rem_euclid(0.5)], [0.0; 2]);
                 assert!(!town.lays(), "twice at one place");
                 // It went beside the first one: not all of it is where the mouse was.
@@ -692,10 +699,11 @@ mod tests {
                     assert!(turned || each.iter().all(is_same), "{each:?}");
                     town.goes(Some([60.4, 60.3]));
                     assert_eq!(town.news().unwrap().stands.len(), 2);
-                    assert!(town.sets_down().is_empty(), "still pulled");
+                    assert!(town.carried.sets_down().is_empty(), "still pulled");
                     town.lays_on(false);
                     let said = town.news().unwrap();
-                    assert!(!said.is_pulled && town.sets_down() == said.stands[1..]);
+                    town.carried.brings(&said.stands[1].cfg);
+                    assert!(!said.is_pulled && town.carried.sets_down() == said.stands[1..]);
                     town.goes(Some([60.3, 60.3]));
                     town.takes();
                     assert_eq!(town.news().unwrap().stands.len(), 1);

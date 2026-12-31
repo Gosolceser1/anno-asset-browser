@@ -28,7 +28,9 @@ fn named([major, minor, build]: [u32; 3]) -> String {
 
 /// "Windows 11 (10.0.26300)"
 pub fn version() -> String {
+    // SAFETY: it is made of numbers only, and 0 is one of each.
     let mut own = Info { size: size_of::<Info>() as u32, ..unsafe { zeroed() } };
+    // SAFETY: the call writes one OSVERSIONINFOW, whose size stands in it.
     match unsafe { RtlGetVersion(&mut own) } {
         0 => named([own.major, own.minor, own.build]),
         code => format!("Windows does not tell its version ({code:#x})"),

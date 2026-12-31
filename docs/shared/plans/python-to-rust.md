@@ -111,10 +111,9 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
 
 - What needs a Blender that runs: Still picture and "Check the object in Blender" (both seen in the first look, 2026-12-26), Open in
   Blender, the add-on being added ("Blender").
-- A tour cannot show: what Ctrl+K lists, the wheel with Shift, the text on the card of a piece, how a hint looks, a real mouse that drags
+- A tour cannot show: what Ctrl+K lists, the wheel with Shift, how a hint looks, a real mouse that drags
   files ("Assets page (part 1)", "Info and the small windows (part 5)").
-- Mended with a test and never looked at in the window: "near the limit" in the status line of a scene, "Package build status" in the Full
-  report ("The two reports line by line"), the text below Profile in a low window ("Extract page, control by control", 2). And whether Blender really comes to the front.
+- Whether Blender really comes to the front.
 
 ## What a user would notice, the largest first
 
@@ -489,8 +488,7 @@ step that did not work was the tour's own: "Undo" stands in the menu of a row as
 | A click in the exploded view (`c1_card`, 49 steps, 0 wrong; a saved picture was looked at) | the piece has a blue outline, a frame and its name; "Shift+drag pushes a piece aside · Esc puts this one back"; a double click opens it alone | SAME |
 | Arrange scene, a change (`c1_card`) | x of the second object to 40, "Line up" puts both side by side again; the line at the bottom follows | SAME |
 | Arrange scene, a number with a comma | Python keeps the number before; Rust takes the comma as a point, as Light settings do in both | BETTER IN RUST, 2026-12-28 |
-
-NOT SEEN: what the card of a piece says (it is in no saved picture, and no tour tells it).
+| The card of a piece in the exploded view (`w9_left18`, `w9_left117`, 40 steps each, 0 wrong, 2026-12-30; the pictures were looked at) | its name, "part of" the object, its textures with their names, Texture, Size, Triangles, "Copy this material for a CFG", Model, Material, Placement; a texture that is not shipped says "not in the game's files" | seen in Rust; not held against Python's card line by line |
 
 ### Bars, menus, keys, scenes, export, shows (parts 4, 6 to 12)
 
@@ -578,7 +576,7 @@ of the 208. Python: `format_report` in `package_debug.py`; the numbers behind a 
 | – | Cannot be read (20) | never filled | ONLY IN RUST, not seen |
 | – | Taken in place of a file that is not shipped | never filled | ONLY IN RUST, not seen; a unit test has it |
 | – | Clips that do not fit | filled in 12 of the 208 reports; none of the six of the tour | ONLY IN RUST; its words come from the same report, not read in the window |
-| – | Pictures that are almost black | never filled | ONLY IN RUST, not seen |
+| – | Pictures that are almost black | filled on 2026-12-30 (`v2_moves18b`: 2 pictures) | ONLY IN RUST, seen |
 | – | Very small pictures; In the colour of the owner | trireme 2 and 11, gunboat 5 | ONLY IN RUST |
 | PRP materials with raw fields (8) | – | in the panel of a part: Details > More | another place |
 | Materials preserving C4b (8) | – | – | MISSING IN RUST, as before: it only says what the GLB keeps |
@@ -852,7 +850,7 @@ Read side by side, nothing clicked; the texts were also compared by a script. "S
 | Undo (50 steps), Save, Load, Clear and their messages | there | the same words | SAME |
 | Save proposes a name | no | "scene" in the usual folder | ONLY IN RUST |
 | a loaded scene of which nothing is in this game | opens an empty scene | "The scene has no object of ..." | DIFFERS: Rust is better |
-| status line of a scene | objects, triangles, and "near the limit" from 80 % of the parts or joints on | only the hint "Shift+drag an asset to move it" | **MISSING IN RUST**; the two limits are those of the Python viewer Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), not looked at in the window yet (`scene_told` in desk/mod.rs). |
+| status line of a scene | objects, triangles, and "near the limit" from 80 % of the parts or joints on | only the hint "Shift+drag an asset to move it" | **MISSING IN RUST**; the two limits are those of the Python viewer Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), not looked at in the window yet (`scene_told` in desk/mod.rs). **2026-12-30: no longer so. Rust has no limit of parts or joints that a scene could come near to, so the words were taken out again (`scene_told` in desk/mod.rs).** |
 
 **Dependencies** (`used_files.py`; `desk/used.rs`, `texts.rs`, `inventory.rs`)
 
@@ -867,7 +865,7 @@ Read side by side, nothing clicked; the texts were also compared by a script. "S
 | Full report: summary, files, missing ones (40) | there | the same, and how many more | SAME |
 | Full report: assets with their GUID | there | "Assets of the game that show these .cfg files" | SAME in content |
 | Full report: placed parts | requested and found path, owner, GUID, position, rotation, scale, which of them the file says itself, place in the world, settings of the .prp | file, archive, owner and entry, position, rotation, scale | DIFFERS: less in Rust Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), not looked at in the window yet (desk/inventory.rs). |
-| Full report: "Package build status", "Package reference outcomes" | there | not there | **MISSING IN RUST** Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), not looked at in the window yet (desk/inventory.rs; Python's numbers of its GLB conversion have nothing to count in Rust). |
+| Full report: "Package build status", "Package reference outcomes" | there | not there | **MISSING IN RUST** Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), looked at in the window on 2026-12-30 (`w9_left18`, `w9_left117`: "complete" for heavy_06 and pasture_wool; an object with something missing was not looked at) (desk/inventory.rs; Python's numbers of its GLB conversion have nothing to count in Rust). |
 | Full report: fallbacks that were not verified, or not used | there | not there: Rust takes no file by its name only | not needed |
 
 **Source XML and other texts** (`text_page.py`, `text_find.py`, `text_preview.py`; `desk/texts.rs`, `script.rs`, `colored.rs`)
@@ -1061,7 +1059,7 @@ beside "My own selection".
 **What differs and is not on purpose**
 
 1. A line that is too long for the card: Python breaks it, Rust cuts it off (`letters.cut` in `extract`). **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): the line is broken into as many lines as it needs (`desk/extract_page.rs`). Seen in a tour of the Extract page.**
-2. When the window is low, Rust leaves the text below Profile out (`says.clear()` in `selection`); Python always shows it. **Written 2026-12-27 by the window chat (its hand-in one, 392 tests): `says.clear()` is gone, the text is always there. Not seen in a low window: the tour's `size` did not make the hidden window lower..**
+2. When the window is low, Rust leaves the text below Profile out (`says.clear()` in `selection`); Python always shows it. **Written 2026-12-27 by the window chat (its hand-in one, 392 tests): `says.clear()` is gone, the text is always there. Seen on 2026-12-30 in the lowest window there is, 1598 x 964 inside (`w9_left18`): the text is there and all controls fit.**
 3. Without a game Python shows no "Add"; Rust shows the word alone, without buttons.
 4. A long line in the two boxes: Python keeps it on one line, Rust breaks it (`fields.rs`, LINES without ES_AUTOHSCROLL). What is extracted is
    the same.
@@ -1185,12 +1183,12 @@ of dashes and columns. Both show 20 files of a kind (Find: 30). Python says "mis
 | Report | The same lines | Other words or numbers | Missing in Rust | Only in Rust |
 |---|---|---|---|---|
 | Load order | name of the game, install, table #, archive, size, blocks, entries, deleted, the sum | the sum begins with the entries and ends with the size; behind the name of the game no short name; blocks with marks | the line "order" with the place of the index file; the columns "listed" and "ver" | the bytes that belong to nothing |
-| The game's own files | table archive, blocks, entries, deleted, sample, result; "all archives read cleanly and every sampled member matched"; "N archive(s) need attention"; the sum | "N anomalies" is "N bytes belong to nothing" | "checking N archive(s) for …"; column "ver" | which sample was wrong, by its name **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): the first line "checking N archive(s) for <game>" (`desk/asked.rs`) and "N blocks" in the sum (`totals` in `desk/report.rs`). The column "ver" is left out on purpose: Rust reads one version of the archives only. Not looked at in the window.** |
+| The game's own files | table archive, blocks, entries, deleted, sample, result; "all archives read cleanly and every sampled member matched"; "N archive(s) need attention"; the sum | "N anomalies" is "N bytes belong to nothing" | "checking N archive(s) for …"; column "ver" | which sample was wrong, by its name **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): the first line "checking N archive(s) for <game>" (`desk/asked.rs`) and "N blocks" in the sum (`totals` in `desk/report.rs`). The column "ver" is left out on purpose: Rust reads one version of the archives only. Seen in the window, 2026-12-28 (`t2_reports`: 38 archives of Anno 1800; `t3_tools117`: 44 of Anno 117).** |
 | Audit descriptor chains | table archive, blocks, entries, data, dirs, delta, result; "N/N descriptor chains close (…)" | a wrong one is "FAIL" (P "delta"); delta without marks; with a fault still "36/38 descriptor chains close" (P "2 archive(s) failed the chain audit") | column "ver"; "N blocks, N entries" | – |
 | Compare with index | every line | – | – | – |
 | Profiles | title, table name, files, size, what | – | "use --profile blender for the add-on; …" (words for a terminal) | – |
 | Folder sizes | every line | "(--top 0 for all)" behind "more folders" is gone | – | – |
-| Find | "N match(es) for '…'", "showing the first 30", each file with "final" and its archives, "deleted", "tombstone" | nothing found: "a shorter part or a pattern" (P "a shorter substring or a glob") | "[everything]" behind the title | – **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): "[everything]" stands behind the title (`desk/report.rs`). Not looked at in the window.** |
+| Find | "N match(es) for '…'", "showing the first 30", each file with "final" and its archives, "deleted", "tombstone" | nothing found: "a shorter part or a pattern" (P "a shorter substring or a glob") | "[everything]" behind the title | – **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): "[everything]" stands behind the title (`desk/report.rs`). Seen in the window, 2026-12-28 (`t2_reports`, `t3_tools117`, `t5_find`; also with nothing found).** |
 | Show (layers) | the name, #, archive, state, offset, stored, size, date; "final: … from …", "final: deleted by …" | last column "made (UTC)", P "mtime"; the name as the archive writes it, P as it was typed; not there: "is not in any of the archives" (P with their number) | – | the rule of dashes |
 | An extracted folder | – | all, see 3 | – (mended, 3 and 4) | files with the same size and other contents |
 | Two extracted folders | "compare …", "     vs …" | "new 1   gone 2   changed 3   the same 4" (P "only here 1   only there 2   differing 3") | – (mended, 3 and 4) | how many are the same; other contents at the same size |
@@ -1220,7 +1218,7 @@ latter on purpose (`motions.rs`, first lines). Triangles and people are counted 
 5. Verify checksums: how many files the list names is not told.
    Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: it is told.
 6. Load order: where the order comes from is not told, nor which archive the index does not name ("listed"). With the second bundle of the
-   Optimizations chat the order is that of the index file, then the line is worth having. **Window chat, 2026-12-27: in the code (joined v0.0.13, read again): `desk/report.rs` `order` writes the line "order" with the place of the index file and the column "listed". Not looked at in the window.**
+   Optimizations chat the order is that of the index file, then the line is worth having. **Window chat, 2026-12-27: in the code (joined v0.0.13, read again): `desk/report.rs` `order` writes the line "order" with the place of the index file and the column "listed". Seen in the window, 2026-12-28 (`t1_tools`, `t3_tools117`: file.db and file_h.db).**
 7. Report for a bug: the version of Windows and the folder of the output are missing. Mended 2026-12-27, in the main chat's build (359 tests of the window passed), not looked at in the window yet; also the version of the program and every material.
 8. Numbers without marks: "delta" of the descriptor chains, "Triangles" of the Debug report.
 
@@ -1642,7 +1640,7 @@ tried from a terminal with the painter of 1800, once as it opens and once with s
 | Problem: a clip is not in the archives | only the clip that plays | every clip of every model, also in the other .cfg files | MORE IN RUST |
 | Problem: "has N animation(s) but sequence N plays none of them (stands still)" | each .cfg in it, only models that are drawn | each .cfg in it, only models that are drawn | MENDED |
 | Problem: a .cfg cannot be read | "CFG unreadable" | the object itself: the report ends with why; another one: "it cannot be read" | SAME in sense |
-| Cloths | number of each .cfg | one number for the whole object | DIFFERS **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): "Cloths in the wind: N in this .cfg, M in all". Not looked at in the window.** |
+| Cloths | number of each .cfg | one number for the whole object | DIFFERS **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): "Cloths in the wind: N in this .cfg, M in all". Seen in the window (`r13_reports`, `o3_farm18`, `o3_farm117`).** |
 
 ### The two reports line by line: `package_debug.py`, `anim_debug.py`, `debug_tools.py` beside `desk/missing.rs`, `census.rs`, `health.rs`
 
@@ -1668,7 +1666,7 @@ The largest difference first. "Debug report" is about one object, "Report for a 
 | Debug report: shaders without a name | the numbers | the same | SAME |
 | Debug report: textures that are not shipped | only normal, metal, rough, height; 8 of them | every kind of picture; 20 | MORE IN RUST |
 | Debug report: what is missing | kind, name, how often, status | name, how often; also what only another sequence misses | MORE IN RUST, without kind and status |
-| Debug report: hidden by the sequence, skipped on purpose | up to 12 names each | how many wait for a state, how many effects are off | DIFFERS: no names **Window chat, 2026-12-27: written at 17:56 (hand-in two; 403 tests of the app pass, one of them new): a part "Hidden while this plays, by name" with each entry once, its .cfg, its number and the reason, and a part "Effects that are off, by name"; at most 12 of each, as Python (`named` in `desk/missing.rs`, from `Parts.left_out` of the archives chat). Not looked at in the window yet.** |
+| Debug report: hidden by the sequence, skipped on purpose | up to 12 names each | how many wait for a state, how many effects are off | DIFFERS: no names **Window chat, 2026-12-27: written at 17:56 (hand-in two; 403 tests of the app pass, one of them new): a part "Hidden while this plays, by name" with each entry once, its .cfg, its number and the reason, and a part "Effects that are off, by name"; at most 12 of each, as Python (`named` in `desk/missing.rs`, from `Parts.left_out` of the archives chat). Seen in the window, both games (`w10_hidden`, `v2_moves117b`).** |
 | Debug report: raw fields of a .prp, materials with C4b | 8 each | – | MISSING; the fields stand at the material, "Details > More" |
 | Debug report: files taken in place of others | – | "Taken in place of a file that is not shipped" | MORE IN RUST |
 | Debug report: Trace, Generated, collected in, Sources, the .json | yes | – | LEFT OUT: they are about Python's own steps |
@@ -1864,7 +1862,7 @@ By reading, and by a script that looked for each text of a Python tooltip in `ru
 2. **The notes of the details bar.** Python takes lines that begin with "note:", "visual caveat:", "material caveat:" or "visual warning:" out of the
    line, shows "ⓘ 2 notes" at its right and all of them under the mouse (`_format_preview_info_bar` 3580). Rust has no such label. Which notes
    an object has in Python and Rust does not tell anywhere was not followed.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: "ⓘ 2 notes", all of them under the mouse. It counts what
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window (`b1_bars`: "ⓘ 1 note", the note itself as its hint): "ⓘ 2 notes", all of them under the mouse. It counts what
    Rust itself says went wrong, not Python's four kinds of lines.
 3. **The hint of a filter that is on** lacks its value: Python "{the whole folder or archive}" and below it "Click to show everything again.", Rust only the
    second line. The button itself shows only the last folders in both.
@@ -1897,7 +1895,7 @@ FileDBReader as needed for a preview, which Rust does itself). The other seven:
 Put together while the program runs, and the same: the name of the object (its file), Extract ("… in" and the folder), the buttons of the page Tools
 ("{name}: {button} (F7)"), the state of the four programs (its place or "Not found"), a short name in the start page and in "Arrange scene", "Remove … (Ctrl+Z
 brings it back)", goods and textures of the card. The time of a clip: "Frame n of m" is the same; its second line has the name of the sequence and the number
-of tracks in Rust, in Python also the seconds, the speed, the scale and "looped" or "once". **Window chat, 2026-12-27: written (hand-in two; with a test): the hint ends with " · sequence 3000 at 1.50x · scale 2.00 · looped" as Python's `_animation_label` (`bars::timed`, from `Plays.timing` of the people chat). Not seen in a window yet.**
+of tracks in Rust, in Python also the seconds, the speed, the scale and "looped" or "once". **Window chat, 2026-12-27: written (hand-in two; with a test): the hint ends with " · sequence 3000 at 1.50x · scale 2.00 · looped" as Python's `_animation_label` (`bars::timed`, from `Plays.timing` of the people chat). Seen in the window, 2026-12-30, both games (`first_plain18`, `first_plain117`: "sequence 251691777 at 0.30x · scale 0.25 · looped").**
 
 Grey words in empty fields: all seven are the same (Search name or GUID; dds,cfg,rdm; zz_patchfiles*; Search parts; Search: a key or what it does; Find in this
 text (Ctrl+F); Find a file (Ctrl+F)). When: both after 0.5 s of rest, the next one at once within 0.6 s, with Tab too, away with Esc.

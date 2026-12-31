@@ -98,10 +98,10 @@ fn western(own: u8) -> char {
 
 /// It is XML in which no tag stands in from the edge.
 fn needs_indent(text: &str) -> bool {
-    let mut lines = text.char_indices().take_while(|own| own.0 < LOOKED_AT);
+    let lines = text.char_indices().take_while(|own| own.0 < LOOKED_AT);
     let mut stands_in = false;
     let mut is_after_line = None; // whether only spaces came after a new line, and some
-    while let Some((_, own)) = lines.next() {
+    for (_, own) in lines {
         is_after_line = match (own, is_after_line) {
             ('\n', _) => Some(false),
             (' ' | '\t', Some(_)) => Some(true),
@@ -119,8 +119,8 @@ fn needs_indent(text: &str) -> bool {
 fn pieces(text: &str) -> Vec<&str> {
     let (mut found, mut left) = (Vec::new(), text);
     while !left.is_empty() {
-        let long = if left.starts_with("<!--") {
-            left.find("-->").map(|own| own + 3)
+        let long = if let Some(inside) = left.strip_prefix("<!--") {
+            inside.find("-->").map(|own| own + 7) // behind the "<!--", or `<!-->` ends itself
         } else if left.starts_with("<![CDATA[") {
             left.find("]]>").map(|own| own + 3)
         } else {
@@ -230,6 +230,15 @@ mod tests {
             decoded(b"\x93caf\xE9\x94 \x96 5\x80"),
             "\u{201C}caf\u{E9}\u{201D} \u{2013} 5\u{20AC}"
         );
+    }
+
+    #[test]
+    fn a_remark_does_not_end_in_its_own_beginning() {
+        assert_eq!(
+            pieces("<a><!--> b <c> --><d/></a>"),
+            ["<a>", "<!--> b <c> -->", "<d/>", "</a>"]
+        );
+        assert_eq!(pieces("<!-- a --><b/>"), ["<!-- a -->", "<b/>"]);
     }
 
     #[test]

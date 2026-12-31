@@ -1,13 +1,13 @@
 //! The panel "Arrange scene": where each object of the scene stands and how it is turned
 //! (app/scene_panel.py). The picture follows when the changes pause.
 use std::cell::{Cell, RefCell};
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 
 use anno_files::plot::Piece;
 use anno_files::scene::{self, SNAP, Stand, TURNS};
 
 use super::does::Does;
-use super::fields::SetWindowTheme;
+use super::fields::themes;
 use super::hint::Resting;
 use super::leads;
 use super::look::{Font, Letters};
@@ -129,7 +129,7 @@ impl Arrange {
     }
 
     fn redraws(&self) {
-        unsafe { InvalidateRect(self.window.get(), null(), 0) };
+        draws_anew(self.window.get(), None, false);
     }
 
     /// Which of the rows, and whether x or z, that window is the field of.
@@ -152,7 +152,7 @@ impl State {
         let own = &self.arrange;
         if own.is_open() {
             self.arranges_anew();
-            unsafe { SetFocus(own.window.get()) };
+            SetFocus(own.window.get());
             return;
         }
         // Beside the window, so that it is there at the first change.
@@ -173,49 +173,32 @@ impl State {
         let mut at = Point { x: picture.left + 12, y: picture.top + 12 };
         let class = class("AnnoArrange", answers);
         let owner = self.window.get();
-        unsafe {
+        {
             ClientToScreen(owner, &mut at);
-            let (none, module) = (null_mut(), GetModuleHandleW(null()));
-            let title = wide("Arrange scene");
-            let (class, title) = (class.as_ptr(), title.as_ptr());
-            let window = CreateWindowExW(
-                0, class, title, PANEL, at.x, at.y, 10, 10, owner, none, module, none,
-            );
+            let place = [at.x, at.y, 10, 10];
+            let window = makes_window(&class, "Arrange scene", [0, PANEL], place, owner);
             if window.is_null() {
                 return self.say(crate::window::failed("the panel of the scene"));
             }
             own.window.set(window);
             let is_dark = i32::from(self.theme().name != "light");
-            DwmSetWindowAttribute(window, DARK_TITLE, (&raw const is_dark).cast(), 4);
-            let look = wide(if is_dark == 1 { "DarkMode_Explorer" } else { "Explorer" });
+            sets_frame(window, DARK_TITLE, is_dark);
+            let look = if is_dark == 1 { "DarkMode_Explorer" } else { "Explorer" };
             let kind = wide("EDIT");
             let letters = own.letters.borrow();
             let font = letters.as_ref().map_or(null_mut(), |own| own.font(Font::Usual));
             own.fields.set(std::array::from_fn(|_| {
                 std::array::from_fn(|_| {
-                    let field = CreateWindowExW(
-                        0,
-                        kind.as_ptr(),
-                        null(),
-                        CHILD | EDIT,
-                        0,
-                        0,
-                        0,
-                        0,
-                        window,
-                        none,
-                        module,
-                        none,
-                    );
-                    SetWindowTheme(field, look.as_ptr(), null());
-                    SendMessageW(field, SET_FONT, font as usize, 1);
+                    let field = makes_window(&kind, "", [0, CHILD | EDIT], [0; 4], window);
+                    themes(field, look);
+                    gives_font(field, font);
                     field
                 })
             }));
-            SetWindowLongPtrW(window, USER_DATA, (&raw const *self) as isize);
+            keeps_state(window, &raw const *self);
         }
         self.lays_arrange();
-        unsafe { ShowWindow(own.window.get(), SHOWN) };
+        ShowWindow(own.window.get(), SHOWN);
     }
 
     /// It has another scale now; *long*: where Windows wants it, or 0.
@@ -293,10 +276,8 @@ impl State {
         let window = self.arrange.window.replace(null_mut());
         self.arrange.waits.set(false);
         self.arrange.parts.take();
-        unsafe {
-            SetWindowLongPtrW(window, USER_DATA, 0);
-            DestroyWindow(window);
-        }
+        forgets_state(window);
+        DestroyWindow(window);
     }
 
     /// A change still waiting is shown, not lost.
@@ -313,7 +294,7 @@ impl State {
     fn changes_arrange(&self) {
         self.arrange.waits.set(true);
         self.arrange.says.set(RESTING);
-        unsafe { SetTimer(self.arrange.window.get(), PAUSE, PAUSE_MS, null()) };
+        rings(self.arrange.window.get(), PAUSE, PAUSE_MS);
         self.arrange.redraws();
     }
 
@@ -321,13 +302,13 @@ impl State {
     fn applies_arrange(&self) {
         let own = &self.arrange;
         own.waits.set(false);
-        unsafe { KillTimer(own.window.get(), PAUSE) };
+        KillTimer(own.window.get(), PAUSE);
         let stands = self.arranged_stands();
         if stands == *own.applied.borrow() {
             return;
         }
         // Snapped numbers in the fields, but not where the user is writing.
-        let writes = own.field(unsafe { GetFocus() });
+        let writes = own.field(GetFocus());
         for (row, stand) in own.rows.borrow_mut().iter_mut().enumerate() {
             let new = Row::new(stand_of(&stands, row, &stand.stand));
             for axis in 0..2 {
@@ -368,7 +349,7 @@ impl State {
             let row = row.parse::<usize>().ok()?.checked_sub(1)?;
             let axis = ["x", "z"].iter().position(|own| *own == axis)?;
             let field = own.fields.get().get(row)?[axis];
-            unsafe { SetWindowTextW(field, wide(text).as_ptr()) };
+            labels(field, text);
             self.applies_arrange();
         }
         let line = |own: &Stand| format!("x {}, z {}, turn {}", own.x, own.z, own.turn);
@@ -399,7 +380,7 @@ impl State {
                 let turns = self.piece_of(&stand).map_or(TURNS.to_vec(), |own| scene::turns(&own));
                 let lines: Vec<Line> = turns.into_iter().map(line).collect();
                 let mut at = Point { x: place.left, y: place.bottom };
-                unsafe { ClientToScreen(own.window.get(), &mut at) };
+                ClientToScreen(own.window.get(), &mut at);
                 let above = at.y - (place.bottom - place.top);
                 let least = place.right - place.left;
                 self.asks_at(&lines, Under { x: at.x, y: at.y, above, least });
@@ -565,7 +546,7 @@ impl State {
         own.rests.moves(own.window.get(), None);
         self.fills_arrange(&rows, &places, letters);
         let window = own.window.get();
-        unsafe {
+        {
             let (mut whole, mut inside) = (Rect::default(), Rect::default());
             GetWindowRect(window, &mut whole);
             GetClientRect(window, &mut inside);
@@ -585,17 +566,17 @@ impl State {
             let row = rows.get(own.first.get() + at);
             for (axis, field) in fields.into_iter().enumerate() {
                 let Some(row) = row else {
-                    unsafe { ShowWindow(field, 0) };
+                    ShowWindow(field, 0);
                     continue;
                 };
                 let place = places[at][axis];
                 let top = (place.top + place.bottom - letters.line) / 2;
                 let (left, wide_) = (place.left + 5, place.right - place.left - 6);
-                unsafe {
+                {
                     let how = NO_ACTIVATE_NO_ORDER;
                     SetWindowPos(field, null_mut(), left, top, wide_, letters.line, how);
                     if text_of(field) != row.texts[axis] {
-                        SetWindowTextW(field, wide(&row.texts[axis]).as_ptr());
+                        labels(field, &row.texts[axis]);
                     }
                     ShowWindow(field, 8); // SW_SHOWNA
                 }
@@ -614,13 +595,11 @@ impl State {
             TAB => {
                 let many = 2 * own.rows.borrow().len().min(LISTED);
                 let at = field.map_or(0, |(row, axis)| 2 * (row - own.first.get()) + axis);
-                let is_back = unsafe { GetKeyState(SHIFT) } < 0;
+                let is_back = GetKeyState(SHIFT) < 0;
                 let to = (at + if is_back { many - 1 } else { 1 }) % many;
                 let to = own.fields.get()[to / 2][to % 2];
-                unsafe {
-                    SetFocus(to);
-                    SendMessageW(to, 0xB1, 0, -1); // EM_SETSEL: all of it
-                }
+                SetFocus(to);
+                marks_letters(to, 0, -1);
             }
             key if KEYS.contains(&key) => {
                 let Some((row, axis)) = field else { return false };
@@ -673,9 +652,13 @@ fn short(name: &str) -> String {
     format!("{}…", own.trim_end())
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `State` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let state = unsafe { GetWindowLongPtrW(window, USER_DATA) } as *const State;
-    let Some(state) = (unsafe { state.as_ref() }) else {
+    // SAFETY: `Desk` has the state in a box, and the address is taken back before that goes; it is
+    // changed through its own cells only. What Windows sent goes back to it as it came.
+    let Some(state) = (unsafe { state_of::<State>(window) }) else {
+        // SAFETY: the message goes on to Windows as it came.
         return unsafe { DefWindowProcW(window, kind, word, long) };
     };
     let own = &state.arrange;
@@ -683,12 +666,12 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
     match kind {
         PAINT => paints(window, |device, inside| state.draws_arrange(device, inside)),
         PAINT_BACKGROUND => return 1,
-        EDIT_COLORS => unsafe {
+        EDIT_COLORS => {
             let theme = state.theme();
             SetTextColor(word as Pointer, theme.text);
             SetBkColor(word as Pointer, theme.field);
             return state.field.get() as isize;
-        },
+        }
         COMMAND if word >> 16 & 0xFFFF == TEXT_CHANGED && !own.is_filling.get() => {
             if let Some((row, axis)) = own.field(long as Pointer) {
                 if let Some(row) = own.rows.borrow_mut().get_mut(row) {
@@ -706,7 +689,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             own.rests.moves(window, over);
             let size = size_of::<Track>() as u32;
             let mut track = Track { size, flags: 2, window, time: 0 }; // TME_LEAVE
-            unsafe { TrackMouseEvent(&mut track) };
+            TrackMouseEvent(&mut track);
             let near = state.arrange_part(x, y);
             if own.near.replace(near) != near {
                 own.redraws();
@@ -714,7 +697,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         LEFT_DOWN | DOUBLE_CLICK => {
             own.rests.ends(window);
-            unsafe { SetFocus(window) };
+            SetFocus(window);
             let part = state.arrange_part(x, y);
             let does = part.and_then(|part| own.parts.borrow()[part].does);
             if let Some(does @ Does::Arrange(Act::Turns(_) | Act::Step(..))) = does {
@@ -737,6 +720,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         SCALE_CHANGED => state.scales_arrange(long),
         CLOSE => state.closes_arrange(),
+        // SAFETY: the message goes on to Windows as it came.
         _ => return unsafe { DefWindowProcW(window, kind, word, long) },
     }
     0

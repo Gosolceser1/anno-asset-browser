@@ -36,9 +36,8 @@ fn time_left(seconds: u64) -> String {
 pub fn progress(name: &str, (own, what): (Progress, &str), since: Duration) -> String {
     let mut parts = vec![name.into()];
     parts.push(format!("{} of {} {what}", thousands(own.done), thousands(own.all)));
-    if own.all > 0 {
-        parts.push(format!("{} %", (100 * own.done / own.all).min(100)));
-    }
+    let share = (100 * own.done).checked_div(own.all); // None: of nothing
+    parts.extend(share.map(|own| format!("{} %", own.min(100))));
     let left = since.as_secs_f64() * (own.all - own.done.min(own.all)) as f64;
     if own.done > 0 && left > 0.0 {
         parts.push(time_left((left / own.done as f64).ceil() as u64));

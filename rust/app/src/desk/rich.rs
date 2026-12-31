@@ -1,9 +1,9 @@
 //! The text field of Windows with colours in it (Msftedit.dll): what the text page shows its text
 //! in. It wraps, scrolls, marks and copies by itself; only to read.
 use std::fmt::Write;
-use std::ptr::{null, null_mut};
 
 use super::colored::{PAINTS, Span};
+use super::fields::themes;
 use super::look::{Font, Letters, Theme};
 use crate::system::*;
 
@@ -30,13 +30,9 @@ unsafe extern "system" {
     fn LoadLibraryW(name: *const u16) -> Pointer;
 }
 
-#[link(name = "uxtheme")]
-unsafe extern "system" {
-    fn SetWindowTheme(window: Pointer, name: *const u16, of: *const u16) -> i32;
-}
-
 /// CHARFORMAT2W.
 #[repr(C)]
+#[derive(Default)]
 struct Format {
     size: u32,
     mask: u32,
@@ -46,7 +42,7 @@ struct Format {
     color: u32,
     set: u8,
     pitch: u8,
-    face: [u16; 32],
+    face: [[u16; 16]; 2],
     weight: u16,
     space: i16,
     back: u32,
@@ -70,7 +66,24 @@ pub struct Told {
     pub long: isize,
 }
 
-pub struct Rich(pub Pointer);
+/// The address that NOTIFY brings, as what a text field tells of the mouse; None: it is of another
+/// window, or says something else.
+///
+/// # Safety
+/// *long* is what Windows gave with a NOTIFY that is still being answered.
+pub unsafe fn told(long: isize, from: Pointer) -> Option<Told> {
+    let own = long as *const Told;
+    // SAFETY: every NOTIFY has an NMHDR in front: the window, its number and the code. More than
+    // that is only there, and only read, when the text field *from* tells of the mouse.
+    unsafe {
+        let (window, code) = ((&raw const (*own).window), (&raw const (*own).code));
+        let is_it = window.read_unaligned() == from && code.read_unaligned() == MOUSE;
+        is_it.then(|| own.read_unaligned())
+    }
+}
+
+/// The handle of a text field (RICHEDIT50W) that `with` made.
+pub struct Rich(pub(super) Pointer);
 
 /// Letters in the language of that field.
 fn adds(own: &mut String, text: &str) {
@@ -126,17 +139,18 @@ impl Rich {
     /// One that is hidden, with that *style*.
     pub fn with(owner: Pointer, style: u32) -> Result<Self, String> {
         let (library, class) = (wide("Msftedit.dll"), wide("RICHEDIT50W"));
+        // SAFETY: the name ends with a 0 and lives through the call.
         let own = unsafe {
             if LoadLibraryW(library.as_ptr()).is_null() {
                 return Err(crate::window::failed("the text field"));
             }
-            let (style, class) = (CHILD & !0x1000_0000 | style, class.as_ptr());
-            let (module, none) = (GetModuleHandleW(null()), null_mut());
-            CreateWindowExW(0, class, null(), style, 0, 0, 0, 0, owner, none, module, none)
+            let style = CHILD & !0x1000_0000 | style;
+            makes_window(&class, "", [0, style], [0, 0, 0, 0], owner)
         };
         if own.is_null() {
             return Err(crate::window::failed("the text field"));
         }
+        // SAFETY: these messages carry numbers, no address.
         unsafe {
             SendMessageW(own, LONGEST, 0, i32::MAX as isize);
             SendMessageW(own, UNDO, 0, 0);
@@ -153,9 +167,10 @@ impl Rich {
         let mut own = written(text, spans, (theme, letters.points_of(Font::Fixed)));
         own.push(0);
         let how = [0_u32; 2]; // ST_DEFAULT, CP_ACP
-        let name = wide(if theme.name == "light" { "Explorer" } else { "DarkMode_Explorer" });
+        themes(self.0, if theme.name == "light" { "Explorer" } else { "DarkMode_Explorer" });
+        // SAFETY: the text ends with a 0, and the SETTEXTEX and the text live through the calls;
+        // the other messages carry numbers.
         unsafe {
-            SetWindowTheme(self.0, name.as_ptr(), null());
             SendMessageW(self.0, BACK, 0, theme.field as isize);
             SendMessageW(self.0, SET_TEXT, how.as_ptr() as usize, own.as_ptr() as isize);
             // The settings of a new text are those of the field again.
@@ -167,11 +182,14 @@ impl Rich {
     /// The first and the last letter that are marked, counted as Windows counts them.
     pub fn selected(&self) -> [i32; 2] {
         let mut own = [0; 2];
+        // SAFETY: the field writes a CHARRANGE, which is these two numbers.
         unsafe { SendMessageW(self.0, SELECTED, 0, own.as_mut_ptr() as isize) };
         own
     }
 
     pub fn selects(&self, own: [i32; 2]) {
+        // SAFETY: the field reads a CHARRANGE, which is these two numbers, and it lives through the
+        // call.
         unsafe {
             SendMessageW(self.0, SELECT, 0, own.as_ptr() as isize);
             SendMessageW(self.0, SHOW_CARET, 0, 0);
@@ -180,23 +198,26 @@ impl Rich {
 
     pub fn letter_at(&self, x: i32, y: i32) -> i32 {
         let at = Point { x, y };
+        // SAFETY: the field reads a POINTL, which `Point` is, and it lives through the call.
         unsafe { SendMessageW(self.0, LETTER_AT, 0, &raw const at as isize) as i32 }
     }
 
     /// Where that letter is.
     pub fn place_of(&self, letter: i32) -> Point {
         let mut at = Point::default();
+        // SAFETY: the field writes a POINTL, which `Point` is, and there is one.
         unsafe { SendMessageW(self.0, PLACE_OF, &raw mut at as usize, letter as isize) };
         at
     }
 
     /// Format letters without moving what is marked or seen.
     fn formats(&self, all: &[[i32; 2]], (mask, effects): (u32, u32), color: u32) {
-        let mut own: Format = unsafe { std::mem::zeroed() };
-        own.size = size_of::<Format>() as u32;
+        let mut own = Format { size: size_of::<Format>() as u32, ..Format::default() };
         (own.mask, own.effects, own.back, own.color) = (mask, effects, color, color);
         let before = self.selected();
         let mut seen = Point::default();
+        // SAFETY: the field writes one POINT, reads CHARRANGEs, which are two numbers each, and a
+        // CHARFORMAT2W that says its own size; all of them live through the calls.
         unsafe {
             SendMessageW(self.0, REDRAWS, 0, 0);
             SendMessageW(self.0, USER + 221, 0, &raw mut seen as isize); // EM_GETSCROLLPOS
@@ -207,7 +228,7 @@ impl Rich {
             SendMessageW(self.0, SELECT, 0, before.as_ptr() as isize);
             SendMessageW(self.0, USER + 222, 0, &raw const seen as isize); // EM_SETSCROLLPOS
             SendMessageW(self.0, REDRAWS, 1, 0);
-            InvalidateRect(self.0, null(), 1);
+            draws_anew(self.0, None, true);
         }
     }
 
@@ -229,6 +250,7 @@ impl Rich {
 
     /// The colour behind all of it.
     pub fn back(&self, color: u32) {
+        // SAFETY: the message carries a colour, no address.
         unsafe { SendMessageW(self.0, BACK, 0, color as isize) };
     }
 

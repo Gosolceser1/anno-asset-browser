@@ -45,14 +45,14 @@ impl Rests {
     /// Look at the mouse; whether the bar came or went. One on the bar or in a menu keeps it.
     pub fn looks(&self, picture: Pointer) -> bool {
         let mut at = Point::default();
-        let is_over = unsafe { GetCursorPos(&mut at) != 0 && WindowFromPoint(at) == picture };
+        let is_over = GetCursorPos(&mut at) != 0 && WindowFromPoint(at) == picture;
         let is_other = self.goes_on([at.x, at.y], is_over);
         if is_other {
             let is_away = !self.sees_bar.get();
             RESTS.store(is_away, Ordering::Relaxed);
             if is_over {
                 let cursor = if is_away { null_mut() } else { arrow() };
-                unsafe { SetCursor(cursor) };
+                SetCursor(cursor);
             }
         }
         is_other
@@ -74,7 +74,7 @@ impl Rests {
 }
 
 fn arrow() -> Pointer {
-    unsafe { LoadCursorW(null_mut(), ARROW) }
+    LoadCursorW(null_mut(), ARROW)
 }
 
 #[cfg(test)]

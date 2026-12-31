@@ -34,6 +34,7 @@ impl Taskbar {
         let begins = || {
             let begun = Begun::new();
             let own = made(&BAR, &LIST)?;
+            // SAFETY: ITaskbarList3 has this function (HrInit), without words.
             (unsafe { call!(own, BEGIN,) } >= 0).then_some((own, begun))
         };
         self.list.get_or_init(begins).as_ref().map(|own| &own.0)
@@ -42,6 +43,7 @@ impl Taskbar {
     fn shows(&self, window: Pointer, what: Shows) {
         self.has_failed.set(what == Shows::Failed);
         if let Some(own) = self.list() {
+            // SAFETY: ITaskbarList3 has this function, with a window and a number.
             unsafe { call!(own, SET_STATE, window => Pointer, what as i32 => i32) };
         }
     }
@@ -54,6 +56,7 @@ impl Taskbar {
     pub fn goes(&self, window: Pointer, share: f32) {
         if let Some(own) = self.list() {
             let done = (share.clamp(0.0, 1.0) * WHOLE as f32) as u64;
+            // SAFETY: ITaskbarList3 has this function, with a window and two numbers.
             unsafe { call!(own, SET_VALUE, window => Pointer, done => u64, WHOLE => u64) };
         }
     }
