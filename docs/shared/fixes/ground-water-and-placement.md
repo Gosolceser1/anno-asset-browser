@@ -64,6 +64,8 @@ Inside a section, entries are in the order they were written; a later one can co
   area, round a single building and between the buildings of a scene. Both games strew them by their own prop_sets.xml, prop_generate.fx and exe; each was read again
   for itself on 2026-12-31. The formulas are written out at the head of `small_plants.rs`; the addresses, what stands there and the bytes that find it again are its two tables `OF_1800`
   and `OF_117`.
+  - WRONG WAY, taken out 2026-12-31: how many metres a picture of the cones covers was read at 0x14a9bb15b of Anno 117, found by a search for its bytes and by reading
+    that function, above 0x1478ed000 where nobody reads. Now NOT FOUND: the cones of Anno 117 are not blurred, and that is told. Anno 1800 has its own number.
   - Which set: `VegetationPropSetName` of the island that the ground was cut from (gamedata.data, GameSessionManager > SessionSettings). Which GroundType: that of the material that
     covers most of the place, seen from above.
   - COUNTED: 200 by 200 metres of each set of both games for the GroundTypes Grass, Bushes and Soil against the number by hand (one point for each 2 r by sqrt(3) * 0.75 r, times the

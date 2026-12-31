@@ -808,6 +808,9 @@ fn plants(
     let land = Result::as_ref(land)?;
     let name = land.plants.as_ref().ok_or("the set of small plants of the island")?;
     let own = SmallPlants::read(game, name)?;
+    if let Some(why) = own.lacks() {
+        crate::journal::tells(&format!("NOT FOUND: {why}"));
+    }
     let here = |at: [f64; 2]| [at[0] - middle[0], at[1] - middle[1]];
     let halves = RefCell::new(HashMap::new());
     let half = |file: &str| {
