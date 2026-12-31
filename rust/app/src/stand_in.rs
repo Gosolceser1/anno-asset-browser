@@ -86,6 +86,7 @@ pub fn model() -> Model {
         area: Default::default(),
         reach: None,
         is_on_ground: false,
+        streets: Vec::new(),
         cover: Default::default(),
         marks: None,
         grid: None,
