@@ -191,8 +191,9 @@ pub trait Coming: Send + Sync {
 
     /// The second at which the first of it is to be seen, and that at which one notices it: a part
     /// of its height is over the ground; of what falls both are when it comes into the picture.
-    /// *reach*: how low and how high it reaches there.
-    fn comes_out(&self, [low, high]: [f64; 2], from_below: bool) -> [f64; 2] {
+    /// *reach*: how low and how high it reaches there. *bulk*: only a few tips of it are higher than
+    /// that; None: not known, then a part of its height is guessed.
+    fn comes_out(&self, [low, high]: [f64; 2], from_below: bool, bulk: Option<f64>) -> [f64; 2] {
         let core = self.core();
         let scene = &core.site.scene;
         let at = |look: usize| core.starts + core.lasts * look as f64 / LOOKS as f64;
@@ -209,7 +210,8 @@ pub trait Coming: Send + Sync {
         let high_up = high - scene.ground;
         let [least, most] = NOTICED_FLAT;
         let more = (NOTICED * high_up).max((least * scene.size).min(most * high_up));
-        [0.0, more].map(|more| first(&|up| high + up - more > scene.ground))
+        let bulk = bulk.unwrap_or(high - more);
+        [high, bulk].map(|high| first(&|up| high + up > scene.ground))
     }
 
     /// The Pose at that *share* of the highest hop.

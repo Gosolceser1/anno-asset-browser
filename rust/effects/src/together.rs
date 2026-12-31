@@ -16,7 +16,7 @@ use crate::manner::Manner;
 use crate::pace::{self, Own};
 use crate::rise::Rise;
 use crate::scene::smooth;
-use crate::shape::{HOME, Pose};
+use crate::shape::{HOME, Pose, Way};
 use crate::twister;
 use crate::weights::{self, Key};
 
@@ -25,6 +25,7 @@ const APART: f64 = 0.13; // seconds between two hits, where all take less than t
 const SPREAD: f64 = 6.0; // first piece's start to the last one's hit, at most
 const WIND: [f64; 2] = [0.5, 0.9]; // seconds in which a whirlwind comes and goes
 const ENOUGH: f64 = 0.05; // of all that comes: one notices when so much of it is to be seen,
+const TIPS: f64 = 0.1; // of the points of a piece: what is higher than these is only a few tips
 const WAITS_FOR: f64 = 0.35; // and for so many seconds one does not wait for that
 const LEAVES: f64 = 0.35; // seconds in which the building leaves its place, before all else
 const GROUND: f64 = 0.8; // seconds in which the ground comes up, when there is nothing else
@@ -148,6 +149,7 @@ fn comes(
     beat: Beat,
     (site, scene): (&Site, &Arc<coming::Site>),
     found: Vec<Group>,
+    points: &[Vec<Way>],
 ) -> Option<Arrival> {
     let blocks: Vec<_> = found.iter().map(|own| own.block).collect();
     let held = weights::carriers(&blocks);
@@ -178,7 +180,7 @@ fn comes(
             .zip(&found)
             .map(|(way, own)| {
                 let reach = [own.reach.low[1], own.reach.high[1]];
-                (way.comes_out(reach, below), own.block.diagonal().powi(2))
+                (way.comes_out(reach, below, bulk(own, points)), own.block.diagonal().powi(2))
             })
             .collect();
         out.sort_by(|one, other| one.0[1].total_cmp(&other.0[1]));
@@ -213,6 +215,14 @@ fn comes(
         held: order.iter().map(placed).collect(),
         own,
     })
+}
+
+/// How high all of the *group* is but for a few tips, by the *points* of its pieces. None: it has none.
+fn bulk(group: &Group, points: &[Vec<Way>]) -> Option<f64> {
+    let own = group.pieces.iter().filter_map(|own| points.get(*own)).flatten();
+    let mut heights: Vec<f64> = own.map(|own| own[1]).collect();
+    heights.sort_by(|one, other| other.total_cmp(one));
+    heights.get((TIPS * heights.len() as f64) as usize).copied()
 }
 
 fn comer(group: &Group, storey: usize, lifts: f64) -> Comer {
@@ -255,7 +265,7 @@ impl Together {
             model.together.iter().filter(|own| own.iter().all(|a| site.uncut.contains(a)));
         let grounds = site.group(model, grounds.flatten().copied().collect());
         let Arrival { mut groups, mut ways, held, own } =
-            comes(&style, beat, (&site, &scene), found)?;
+            comes(&style, beat, (&site, &scene), found, model.points)?;
         let hits = strikes(&ways);
         let (grounded, mut rises) = (grounds.is_some(), 0.0);
         if let Some(group) = grounds {
@@ -409,6 +419,7 @@ mod tests {
             people: &people,
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         });
     }
 
@@ -480,6 +491,7 @@ mod tests {
             people: &BTreeSet::new(),
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         };
         for style in STYLES.iter().filter(|own| own.kind.from_above()) {
             let show = Together::new(style.name, &model, &PLAIN).unwrap();
@@ -503,6 +515,26 @@ mod tests {
             show.at(LEAVES + WAITS_FOR + 0.1, &mut poses);
             assert!([1, 3].iter().any(|own| poses[*own].faded < 0.5), "{}", style.name);
         }
+    }
+
+    /// Stalks of a field are high in one place only: what one notices is the rest.
+    #[test]
+    fn a_few_tips_are_not_the_bulk() {
+        let piece =
+            |high: f64| (0..20).map(move |own| [0.0, if own == 0 { high } else { 0.2 }, 0.0]);
+        let points = [Vec::new(), piece(2.0).collect(), piece(0.2).collect()];
+        let block = Block { low: [0.0; 3], high: [1.0, 2.0, 1.0] };
+        let group = |pieces: &[usize]| Group {
+            pieces: pieces.to_vec(),
+            number: pieces[0],
+            weight: 1.0,
+            block,
+            reach: block,
+        };
+        assert_eq!(bulk(&group(&[1]), &points), Some(0.2));
+        assert_eq!(bulk(&group(&[1, 2]), &points), Some(0.2));
+        assert_eq!(bulk(&group(&[0]), &points), None);
+        assert_eq!(bulk(&group(&[1]), &[]), None);
     }
 
     #[test]

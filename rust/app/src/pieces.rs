@@ -407,6 +407,7 @@ impl Pieces {
             people: &self.people,
             size: None,
             toward,
+            points: &self.points,
         }
     }
 

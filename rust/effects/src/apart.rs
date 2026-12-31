@@ -681,6 +681,7 @@ mod tests {
             people: &people,
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         });
     }
 
@@ -749,6 +750,7 @@ mod tests {
             people: &BTreeSet::new(),
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         };
         let all = [
             "Carried off by a whirlwind",
@@ -799,6 +801,7 @@ mod tests {
                 people: &people,
                 size: None,
                 toward: [0.0, 1.0],
+                points: &[],
             };
             let show =
                 Apart::new("Collapsing into a heap", &model, &PLAIN, Weapons::default(), None)
@@ -846,6 +849,7 @@ mod tests {
             people: &BTreeSet::new(),
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         };
         let show =
             Apart::new("Shaken down by an earthquake", &model, &PLAIN, Weapons::default(), None)
@@ -872,6 +876,7 @@ mod tests {
             people: &BTreeSet::new(),
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         };
         let of = |name| Apart::new(name, &model, &PLAIN, Weapons::default(), None).unwrap();
         let show = of("Into a black hole");
