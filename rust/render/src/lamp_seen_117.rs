@@ -15,7 +15,8 @@ pub fn planes(into: &Matrix) -> [Plane; 6] {
     std::array::from_fn(|at| {
         let (own, last, sign) = (row(at / 2), row(3), if at % 2 == 0 { 1.0 } else { -1.0 });
         let plane: Plane = std::array::from_fn(|axis| last[axis] + sign * own[axis]);
-        let long = (0..3).map(|axis| plane[axis].powi(2)).sum::<f64>().sqrt().max(f64::MIN_POSITIVE);
+        let long =
+            (0..3).map(|axis| plane[axis].powi(2)).sum::<f64>().sqrt().max(f64::MIN_POSITIVE);
         plane.map(|own| own / long)
     })
 }

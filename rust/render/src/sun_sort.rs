@@ -70,7 +70,16 @@ impl SunSort {
         let mut made = [0; 3];
         unsafe { (gl.glGenBuffers)(3, made.as_mut_ptr()) };
         let [things, given, counts] = made;
-        Ok(Self { program, things, given, counts, last: Vec::new(), cells: None, costs: Costs::All, spare: Default::default() })
+        Ok(Self {
+            program,
+            things,
+            given,
+            counts,
+            last: Vec::new(),
+            cells: None,
+            costs: Costs::All,
+            spare: Default::default(),
+        })
     }
 
     /// Of the *commands*, one for each of the *things*, put what each part needs into *draws*, which has room for all of
@@ -87,14 +96,17 @@ impl SunSort {
             return;
         }
         if own.seen.is_some() && self.cells.is_none() {
-            self.cells = Cells::new(gl).inspect_err(|why| eprintln!("NOT FOUND shadow cells: {why}")).ok();
+            self.cells =
+                Cells::new(gl).inspect_err(|why| eprintln!("NOT FOUND shadow cells: {why}")).ok();
         }
         let seen = own.seen.as_ref().filter(|_| self.cells.is_some());
         if let Some((cells, seen)) = self.cells.as_mut().zip(seen) {
             cells.mark(gl, more, seen);
         }
         let pieces = seen.map_or(vec![0.0; 4], |own| own.pieces.concat());
-        let floats = |many: u8, own: &[f64]| Value::Floats(many as _, own.iter().map(|&own| own as f32).collect());
+        let floats = |many: u8, own: &[f64]| {
+            Value::Floats(many as _, own.iter().map(|&own| own as f32).collect())
+        };
         let whole = |own: usize| Value::Ints(1, vec![own as i32]);
         let settings: Settings = [
             ("u_has_cells", whole(usize::from(seen.is_some()))),
@@ -105,7 +117,10 @@ impl SunSort {
             ("u_runs", whole(begins.len())),
             ("u_ahead", floats(4, &own.ahead)),
             ("u_lowest", floats(1, &[own.way[1].abs().max(f64::from(f32::MIN_POSITIVE))])),
-            ("u_most", Value::Ints(1, vec![if self.costs == Costs::Orders { 3 } else { i32::MAX }])),
+            (
+                "u_most",
+                Value::Ints(1, vec![if self.costs == Costs::Orders { 3 } else { i32::MAX }]),
+            ),
             ("u_overlap", floats(1, &[own.overlap])),
             ("u_rise", floats(2, &own.rise)),
             ("u_last_holds_all", whole(usize::from(own.last_holds_all))),

@@ -40,12 +40,12 @@ use anno_files::unshipped;
 use anno_files::water::Waters;
 use anno_files::water_shader::WaterShader;
 use anno_render::ground::{self, Outline};
+use anno_render::looks;
 use anno_render::matrix::{back, cross, dot, moved, times};
 use anno_render::over_time;
 use anno_render::scene::Block;
 use anno_render::unpacked::Pixels;
 use anno_render::wind_text::WindText;
-use anno_render::looks;
 
 use crate::burns::{Burning, Burns};
 use crate::cast::Opening;
@@ -997,8 +997,9 @@ impl Model {
         let mut loom = Loom::new(game, &found, &mut |name| making.mesh(name).ok());
         opening_times::took("cloth");
         self.add_lava(opening, making.game);
-        let mut figure =
-            reads.as_mut().map(|reads| moving(name, &found, reads, making, loom.as_ref(), &opening.lives));
+        let mut figure = reads
+            .as_mut()
+            .map(|reads| moving(name, &found, reads, making, loom.as_ref(), &opening.lives));
         if let Some(figure) = &mut figure {
             burns_what_moves(figure, &found, making);
             self.puts_on_ground(figure, &found, making);
@@ -1496,7 +1497,12 @@ impl Model {
         }
         let side = if is_mirrored(making.game.which) { -1.0 } else { 1.0 };
         let all = blocks.start..self.blocks.len();
-        stills.add(all, blocks.len(), (game, part, side), Waits { read, worn, stands: making.stands });
+        stills.add(
+            all,
+            blocks.len(),
+            (game, part, side),
+            Waits { read, worn, stands: making.stands },
+        );
         self.stills = Some(stills);
     }
 
@@ -1560,7 +1566,8 @@ impl Model {
     /// The ground that it stands on, but where something cuts a hole. How far the model reaches stays what it was.
     fn lays(&mut self, land: Laid, making: &mut Making) {
         self.is_on_ground = true;
-        self.cover = if is_mirrored(making.game.which) { land.cover.mirrored() } else { land.cover };
+        self.cover =
+            if is_mirrored(making.game.which) { land.cover.mirrored() } else { land.cover };
         let (matrix, mut square) = (land.place.matrix(), flat_square());
         let side = if is_mirrored(making.game.which) { -1.0 } else { 1.0 };
         if let Some(left) = holes::left_of(&matrix, side, &self.holes) {
@@ -1599,7 +1606,6 @@ impl Model {
             }
         }
     }
-
 }
 
 /// How the space of its own, in which the cloth of a *part* that stands still is stepped, comes into the view.

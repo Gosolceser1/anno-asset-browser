@@ -35,7 +35,12 @@ pub(super) const PASSES: [Pass; 5] = [
     // 2: the edges, and the greatest depth around each pixel.
     Pass {
         own: &["DilationTriplet", "DilateFetch", "DilateStore", "csSMAAEdges"],
-        common: &["FromRec709ToRec2020", "NormalizeRec2020", "ApplyST2048PQToNormalizedRec2020", "LinearToHDR10"],
+        common: &[
+            "FromRec709ToRec2020",
+            "NormalizeRec2020",
+            "ApplyST2048PQToNormalizedRec2020",
+            "LinearToHDR10",
+        ],
         writes: &[("cEdgeTextureRW", "rgba8"), ("cDilatedMaxDepthRW", "r16f")],
         reads: &["cColorBufferRO", "cDepthBuffer"],
         shared: &["groupshared uint3 g_DilateTripletLocMinMax"],
@@ -161,8 +166,13 @@ impl Pass {
 }
 
 /// The first one, which is not the game's: its pictures.
-pub(super) const GATHERED: [(&str, &str); 5] =
-    [("o_color", LIGHT), ("o_depth", "r32f"), ("o_moved", "rg16f"), ("o_stencil", "r8"), ("o_cover", "r8")];
+pub(super) const GATHERED: [(&str, &str); 5] = [
+    ("o_color", LIGHT),
+    ("o_depth", "r32f"),
+    ("o_moved", "rg16f"),
+    ("o_stencil", "r8"),
+    ("o_cover", "r8"),
+];
 
 /// Pictures with fewer than four numbers that are read without saying so.
 const FETCHES: [(&str, &str); 14] = [
@@ -222,10 +232,18 @@ const FIXES: [(&str, &str, &str); 54] = [
     ),
     ("csSMAACalcWeights", "int numEdgeSamples = cEdgeSampleCounter.Load(0);", ""),
     ("csSMAACalcWeights", "int sampleIndex = dtID.x + dtID.y * 8u;", ""),
-    ("csSMAACalcWeights", "if (sampleIndex < numEdgeSamples)", "if (fetched(cEdgeTextureRO, dtID.xy).xy != vec2(0.0))"),
+    (
+        "csSMAACalcWeights",
+        "if (sampleIndex < numEdgeSamples)",
+        "if (fetched(cEdgeTextureRO, dtID.xy).xy != vec2(0.0))",
+    ),
     ("csSMAACalcWeights", "UnpackSampleLocation(cEdgeSampleList[sampleIndex])", "dtID.xy"),
     ("csSMAACalcWeights", "vec4 weights = 0.0f;", "vec4 weights = vec4(0.0f);"),
-    ("csSMAACalcWeights", "texelID += distances - ivec2(1, 1);", "texelID += ivec2(distances) - ivec2(1, 1);"),
+    (
+        "csSMAACalcWeights",
+        "texelID += distances - ivec2(1, 1);",
+        "texelID += ivec2(distances) - ivec2(1, 1);",
+    ),
     ("csSMAACalcWeights", "cFrameCounter % cNumSubsamples", "cFrameCounter % NUM_BAKEDSUBSAMPLES"),
     ("csSMAABlend", "uniform bool", "bool"),
     ("csSMAABlend", "all(dtID.xy < viewportSize)", "all(lessThan(dtID.xy, viewportSize))"),
@@ -235,7 +253,11 @@ const FIXES: [(&str, &str, &str); 54] = [
     ("csSMAAResolve", "all(dtID.xy < ivec2(texSize))", "all(lessThan(dtID.xy, ivec2(texSize)))"),
     ("csSMAAResolve", "cCameraBuffer[cameraID].ProjDesc", "camera_ProjDesc"),
     ("csSMAAResolve", "cCameraBuffer[CAMERA_MAIN].MtxDepthProjection", "camera_MtxDepthProjection"),
-    ("csSMAAResolve", "= ivec2(prevPositionTS * texSize);", "= max(ivec2(prevPositionTS * texSize), ivec2(0));"),
+    (
+        "csSMAAResolve",
+        "= ivec2(prevPositionTS * texSize);",
+        "= max(ivec2(prevPositionTS * texSize), ivec2(0));",
+    ),
     (
         "csSMAAResolve",
         "((stencil.Union & overlayBitmask) == overlayBitmask)",
@@ -269,7 +291,11 @@ const FIXES: [(&str, &str, &str); 54] = [
     ("csSMAAFilter", "uniform int", "int"),
     ("csSMAAFilter", "cCameraBuffer[cameraID].ProjDesc", "camera_ProjDesc"),
     ("csSMAAFilter", "cCameraBuffer[CAMERA_JITTERED].MtxJitterInv", "camera_MtxJitterInv"),
-    ("csSMAAFilter", "= ivec2(prevPositionTS * texSize);", "= max(ivec2(prevPositionTS * texSize), ivec2(0));"),
+    (
+        "csSMAAFilter",
+        "= ivec2(prevPositionTS * texSize);",
+        "= max(ivec2(prevPositionTS * texSize), ivec2(0));",
+    ),
     (
         "csSMAAFilter",
         "cCurrVSDepthRW[ivec2(threadUV * texSize)]",
@@ -297,7 +323,8 @@ pub fn sources(game: &Game, rules: &TimeRules) -> Result<Vec<String>, String> {
         [EFFECT, FUNCTIONS, REPROJECTION, DEFINES].map(|own| ShaderText::read(game, own));
     let texts = (effect?, functions?, reprojection?, defines?);
     let seen = texts.3.define(SEEN_THROUGH)?;
-    let gather = format!("{OWN}{seen}#define SEEN_THROUGH {SEEN_THROUGH}\n{}{GATHER}", pictures(&GATHERED));
+    let gather =
+        format!("{OWN}{seen}#define SEEN_THROUGH {SEEN_THROUGH}\n{}{GATHER}", pictures(&GATHERED));
     let all = PASSES.iter().map(|own| source(&texts, rules, own));
     std::iter::once(Ok(gather)).chain(all).collect()
 }
@@ -313,7 +340,10 @@ fn source(
     for (name, own) in &rules.numbers {
         found.push_str(&format!("#define {name} {own}\n"));
     }
-    found.push_str(&format!("#define DEFAULT_HDR_WHITEPOINT {:?}\n#define NAN_CHECK\n", rules.white_point));
+    found.push_str(&format!(
+        "#define DEFAULT_HDR_WHITEPOINT {:?}\n#define NAN_CHECK\n",
+        rules.white_point
+    ));
     if effect.code().contains("#define COLOURCLIP_VARIANCE_BASED") {
         found.push_str("#define COLOURCLIP_VARIANCE_BASED\n");
     }
@@ -322,10 +352,17 @@ fn source(
     }
     found.push_str(&reprojection.define("MAX_REPROJECTION_DISTANCE")?);
     let kinds = ["HORIZONTAL", "VERTICAL", "DIAGONAL"];
-    let ends =
-        [["NONE", "UP", "DOWN", "BOTH"], ["NONE", "LEFT", "RIGHT", "BOTH"], ["NONE", "VERTICAL", "HORIZONTAL", "BOTH"]];
-    let patterns = kinds.iter().zip(ends).flat_map(|(kind, ends)| ends.map(|end| format!("{kind}PATTERN_{end}")));
-    let types = ["HORIZONTAL", "VERTICAL", "DIAGRISE", "DIAGFALL"].map(|own| format!("EDGETYPE_{own}"));
+    let ends = [
+        ["NONE", "UP", "DOWN", "BOTH"],
+        ["NONE", "LEFT", "RIGHT", "BOTH"],
+        ["NONE", "VERTICAL", "HORIZONTAL", "BOTH"],
+    ];
+    let patterns = kinds
+        .iter()
+        .zip(ends)
+        .flat_map(|(kind, ends)| ends.map(|end| format!("{kind}PATTERN_{end}")));
+    let types =
+        ["HORIZONTAL", "VERTICAL", "DIAGRISE", "DIAGFALL"].map(|own| format!("EDGETYPE_{own}"));
     let own = ["PARAM_THRESHOLD", "PARAM_ROUNDING"].map(String::from);
     for name in patterns.chain(types).chain(own) {
         found.push_str(&effect.define(&name)?);
@@ -400,7 +437,8 @@ fn spelled(name: &str, text: &str, file: &str) -> Result<String, String> {
 fn stored(text: &str) -> String {
     let (mut found, mut left) = (String::with_capacity(text.len()), text);
     while let Some(at) = left.find("RW[") {
-        let begins = left[..at].rfind(|own: char| !own.is_ascii_alphanumeric()).map_or(0, |own| own + 1);
+        let begins =
+            left[..at].rfind(|own: char| !own.is_ascii_alphanumeric()).map_or(0, |own| own + 1);
         let (name, rest) = (&left[begins..at + 2], &left[at + 3..]);
         let parts = rest.split_once(']').and_then(|(place, rest)| {
             let (own, rest) = rest.trim_start().strip_prefix('=')?.split_once(';')?;

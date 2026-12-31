@@ -894,8 +894,11 @@ impl DepthPass<'_> {
                 let mut own = Given { commands: Vec::new(), rounds: Vec::new() };
                 for round in rounds::all(rounds) {
                     shows(round, &mut shown);
-                    let runs =
-                        || shown.chunk_by(|&a, &b| hides(a) == hides(b) && gone(a) == gone(b) && ripples(a) == ripples(b));
+                    let runs = || {
+                        shown.chunk_by(|&a, &b| {
+                            hides(a) == hides(b) && gone(a) == gone(b) && ripples(a) == ripples(b)
+                        })
+                    };
                     let (commands, ends) = things.commands(runs(), light.is_some());
                     let mut begins = own.commands.len();
                     let ends = ends.iter().map(|end| own.commands.len() + end);
@@ -1146,8 +1149,7 @@ impl Renderer {
             simpler = Simpler::default();
         }
         let knows = self.knows_places || self.lamp_texts.is_some();
-        self.reach =
-            if knows { Reach::new(corners, &blocks, &simpler) } else { Reach::default() };
+        self.reach = if knows { Reach::new(corners, &blocks, &simpler) } else { Reach::default() };
         let order = order.iter().map(|&at| &blocks[at]);
         self.mesh = Mesh::new(&self.gl, corners, order, &simpler);
         self.places = blocks.iter().map(|own| self.mesh.place(own)).collect();
@@ -1341,9 +1343,8 @@ impl Renderer {
     pub fn hide(&mut self, hidden: impl Fn(usize) -> bool) {
         self.hidden = (0..self.materials.len()).map(&hidden).collect();
         self.gathered = Gathered::new(&self.blocks, &self.materials, &self.alike, &hidden);
-        [self.casters, self.lamp_casters] = [false, true].map(|is_lamp| {
-            casters(&self.blocks, &self.materials, &self.alike, is_lamp, &hidden)
-        });
+        [self.casters, self.lamp_casters] = [false, true]
+            .map(|is_lamp| casters(&self.blocks, &self.materials, &self.alike, is_lamp, &hidden));
         self.seen = [false, true].map(|through| {
             joined(&self.blocks, &self.materials, &self.alike, |at| {
                 !hidden(at) && self.materials[at].blends() == through
@@ -1420,8 +1421,11 @@ impl Renderer {
             }
             // An object with a single joint or somebody at it is drawn whole by the shaders with joints: nearly all are.
             let rare = [Version::Water, Version::Ground].into_iter().filter(|_| skinned);
-            for own in [Version::Surface].into_iter().chain(burnt.map(|_| Version::Burnt)).chain(rare) {
-                self.all_writes(Writes::Light).for_each(|writes| begins(own, skinned, writes, None));
+            for own in
+                [Version::Surface].into_iter().chain(burnt.map(|_| Version::Burnt)).chain(rare)
+            {
+                self.all_writes(Writes::Light)
+                    .for_each(|writes| begins(own, skinned, writes, None));
             }
             if lamps.is_some() {
                 begins(Version::Surface, skinned, Writes::Light, lamps);
@@ -1430,7 +1434,8 @@ impl Renderer {
                 begins(Version::Falls, skinned, Writes::Light, None);
             }
             if let Some(own) = collapse.filter(|own| own.casts()) {
-                let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), None, Some(own));
+                let [vertex, fragment] =
+                    depth_texts(skinned, self.wind_text.as_ref(), None, Some(own));
                 self.early.later(texts(Some(table), [&vertex, &fragment], Use::Depth));
             }
         }
@@ -1442,7 +1447,12 @@ impl Renderer {
     }
 
     /// Damage burns holes into those *parts* (`Material::burnt` is their number), before `model`. Whether there are any.
-    pub fn has_burnt(&mut self, text: String, own: &burnt::Pictures, parts: &[burnt::Part]) -> bool {
+    pub fn has_burnt(
+        &mut self,
+        text: String,
+        own: &burnt::Pictures,
+        parts: &[burnt::Part],
+    ) -> bool {
         self.burnt = Burnt::new(&self.gl, text, own, parts);
         self.burnt.is_some()
     }
@@ -1578,16 +1588,15 @@ impl Renderer {
                 ways.into_iter().flat_map(|own| [(own, None), (own, self.table.as_ref())])
             {
                 let [vertex, fragment] = scene_texts(table, own, skinned, writes, self.own());
-                let what = format!(
-                    "{own:?}, bones {skinned}, {writes:?}, table {}",
-                    table.is_some()
-                );
+                let what =
+                    format!("{own:?}, bones {skinned}, {writes:?}, table {}", table.is_some());
                 begun.push((what, Begun::new(&self.gl, &vertex, &fragment)));
             }
         }
         for (own, skinned) in falls.into_iter().flat_map(|own| [(own, false), (own, true)]) {
             for table in [None, self.table.as_ref()] {
-                let [vertex, fragment] = scene_texts(table, own, skinned, Writes::Light, self.own());
+                let [vertex, fragment] =
+                    scene_texts(table, own, skinned, Writes::Light, self.own());
                 let what = format!("{own:?}, bones {skinned}, table {}", table.is_some());
                 begun.push((what, Begun::new(&self.gl, &vertex, &fragment)));
             }
@@ -1599,7 +1608,8 @@ impl Renderer {
         for skinned in [false, true] {
             let burnt = self.burnt.as_ref().map(Burnt::text);
             let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), burnt, None);
-            let lamps = self.lamp_texts.as_ref().map(|own| ("the lamps' maps", own.caster(&vertex)));
+            let lamps =
+                self.lamp_texts.as_ref().map(|own| ("the lamps' maps", own.caster(&vertex)));
             for (what, vertex) in std::iter::once(("the sun's map", vertex)).chain(lamps) {
                 let own = texts(self.table.as_ref(), [&vertex, &fragment], Use::Depth);
                 let what = format!("{what}, bones {skinned}");
@@ -1627,11 +1637,13 @@ impl Renderer {
         self.no_sun();
         let gl = &self.gl;
         let (things, bones, rounds) = (things!(self), &self.bones, &self.rounds);
-        let depth = if things.collapse.is_some() { &mut self.falling_depth } else { &mut self.depth };
+        let depth =
+            if things.collapse.is_some() { &mut self.falling_depth } else { &mut self.depth };
         let mut pass = depth_pass(gl, depth, things, bones, rounds, frame, None)?;
         let slope = own.rules.slope_power;
         self.sun.update(&self.gl, own, self.changes, |into, way| {
-            let light = Light { part: None, way, slope, flat: false, front_only: false, is_lamp: false };
+            let light =
+                Light { part: None, way, slope, flat: false, front_only: false, is_lamp: false };
             pass.draw(&self.casters, into, Some(light));
         })
     }
@@ -1671,11 +1683,11 @@ impl Renderer {
             self.settled += u64::from(self.reach.stand(bones.matrices()));
         }
         // What is cut or taken apart shows the inside of its walls, so there these cast a shadow too.
-        let casts_backs =
-            self.casts_backs || !knows(things, rounds, frame) || cut.rise.is_none();
+        let casts_backs = self.casts_backs || !knows(things, rounds, frame) || cut.rise.is_none();
         let (reach, sorter) = (is_known.then_some(&self.reach), &mut self.sun_sort);
         let mut sorted: Option<Sorted> = None;
-        let depth = if things.collapse.is_some() { &mut self.falling_depth } else { &mut self.depth };
+        let depth =
+            if things.collapse.is_some() { &mut self.falling_depth } else { &mut self.depth };
         let mut pass = depth_pass(gl, depth, things, bones, rounds, frame, None)?;
         let slope = own.rules.slope_power;
         let mut wrong = Ok(());
@@ -1735,7 +1747,8 @@ impl Renderer {
         let gl = &self.gl;
         let frame = Frame { settings: &Settings::new(), scrolled: 0.0 };
         let things = things!(self);
-        let depth = if things.collapse.is_some() { &mut self.falling_depth } else { &mut self.depth };
+        let depth =
+            if things.collapse.is_some() { &mut self.falling_depth } else { &mut self.depth };
         let mut pass = depth_pass(gl, depth, things, &self.bones, &self.rounds, &frame, None)?;
         pass.draw(&self.casters, &[0.0; 16], Some(light));
         Ok(())
@@ -1760,8 +1773,7 @@ impl Renderer {
             return Ok(());
         }
         let mut pass = depth_pass(gl, depth, things, bones, rounds, frame, texts)?;
-        let is_known =
-            knows(things, rounds, frame) && !self.reaches_all && self.poses.is_none();
+        let is_known = knows(things, rounds, frame) && !self.reaches_all && self.poses.is_none();
         let reach = &mut self.reach;
         if is_known && self.stood != Some(self.changes) {
             self.stood = Some(self.changes);
@@ -1773,7 +1785,14 @@ impl Renderer {
             // The shipped bias takes the place of the sun's.
             // Lamps can stand inside of a building: Anno 117 draws both sides for them (model_footer.fxh:465).
             let way = [0.0; 3];
-            let light = Light { part: None, way, slope: 1.0, flat: false, front_only: false, is_lamp: true };
+            let light = Light {
+                part: None,
+                way,
+                slope: 1.0,
+                flat: false,
+                front_only: false,
+                is_lamp: true,
+            };
             pass.draw_each(&self.lamp_casters, light, faces, reach);
         })
     }
@@ -2886,7 +2905,8 @@ impl Renderer {
         program.set_one(gl, "u_nearer", &Value::Floats(3, nearer.to_vec()));
         let decal = decal && nearer[0] == 0.0 && !set.earth;
         // The walls with rooms behind them are seen from outside alone, what flies off them from both sides.
-        let hides = set.falls.map_or(material.hides_back_faces && !self.shows_inside, |own| own < 0.0);
+        let hides =
+            set.falls.map_or(material.hides_back_faces && !self.shows_inside, |own| own < 0.0);
         unsafe {
             if hides {
                 (gl.glEnable)(CULL_FACE);
@@ -3065,8 +3085,7 @@ mod tests {
         for version in [Surface, Ground, Water, Stone, Film, Planet, Burnt, Falls] {
             for writes in [Light, Normals, Depth, Movement, NormalsMoving, Faces] {
                 for skinned in [false, true] {
-                    let own =
-                        Own::default();
+                    let own = Own::default();
                     for text in scene_texts(None, version, skinned, writes, own) {
                         let left = text.lines().find(|own| own.trim_start().starts_with('@'));
                         assert_eq!(left, None, "{writes:?} {skinned}");

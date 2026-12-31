@@ -79,7 +79,10 @@ impl Room {
             let own = row(axis);
             own[0].abs() * half[0] + own[1].abs() * half[1] + own[2].abs() * half[2]
         };
-        Self([std::array::from_fn(|axis| at(axis) - wide(axis)), std::array::from_fn(|axis| at(axis) + wide(axis))])
+        Self([
+            std::array::from_fn(|axis| at(axis) - wide(axis)),
+            std::array::from_fn(|axis| at(axis) + wide(axis)),
+        ])
     }
 }
 
@@ -93,7 +96,8 @@ struct Hung {
 
 impl Hung {
     fn of(&(bone, room): &(usize, Room)) -> Self {
-        let [middle, half] = room.middle_and_half().map(|own| [own[0] as f32, own[1] as f32, own[2] as f32, 0.0]);
+        let [middle, half] =
+            room.middle_and_half().map(|own| [own[0] as f32, own[1] as f32, own[2] as f32, 0.0]);
         Self { bone, middle, half }
     }
 }
@@ -108,7 +112,10 @@ fn around(hung: &[Hung], bones: &[[f32; 16]], shift: usize) -> Room {
             None => (*middle, *half),
             Some(own) => {
                 let at: [f32; 4] = std::array::from_fn(|k| {
-                    own[k] * middle[0] + own[4 + k] * middle[1] + own[8 + k] * middle[2] + own[12 + k]
+                    own[k] * middle[0]
+                        + own[4 + k] * middle[1]
+                        + own[8 + k] * middle[2]
+                        + own[12 + k]
                 });
                 let wide: [f32; 4] = std::array::from_fn(|k| {
                     own[k].abs() * half[0] + own[4 + k].abs() * half[1] + own[8 + k].abs() * half[2]
@@ -167,7 +174,9 @@ impl Sees {
         };
         let mixed = |side: Point, by: f64| std::array::from_fn(|axis| away[axis] + by * side[axis]);
         some(away.map(|own| -own), -self.reach)
-            && [(x, 1.0), (x, -1.0), (y, 1.0), (y, -1.0)].iter().all(|&(side, by)| some(mixed(side, by), 0.0))
+            && [(x, 1.0), (x, -1.0), (y, 1.0), (y, -1.0)]
+                .iter()
+                .all(|&(side, by)| some(mixed(side, by), 0.0))
     }
 }
 
@@ -258,23 +267,32 @@ impl Reach {
     /// *corners*: with the copies that the *blocks* name.
     pub fn new(corners: &Corners, blocks: &[Block], simpler: &Simpler) -> Self {
         let mut own = Self::default();
-        let levels: BTreeMap<usize, &[Range<u32>; 4]> = simpler.levels.iter().map(|own| (own.0, &own.1)).collect();
+        let levels: BTreeMap<usize, &[Range<u32>; 4]> =
+            simpler.levels.iter().map(|own| (own.0, &own.1)).collect();
         let streams = Streams::new(corners, simpler);
-        let found = each_of(blocks.len(), corners.first_like.len() + simpler.first_like.len(), || {
-            let mut seen = vec![0; streams.count + streams.simpler]; // the last block, from 1 on, that had the corner
-            let (streams, levels) = (&streams, &levels);
-            move |at| {
-                let block = &blocks[at];
-                let list = &corners.first_like[block.corners.start as usize..block.corners.end as usize];
-                let span = list.iter().fold(u32::MAX..0, |span, &own| span.start.min(own)..span.end.max(own + 1));
-                let behind = levels.get(&at).into_iter().flat_map(|own| own.iter());
-                let behind = behind.flat_map(|own| &simpler.first_like[own.start as usize..own.end as usize]);
-                let used = list.iter().map(|&own| own as usize);
-                let used = used.chain(behind.map(|&own| own as usize + streams.count));
-                let first = |own: &usize| seen.get_mut(*own).is_none_or(|own| std::mem::replace(own, at + 1) != at + 1);
-                (rests(streams, used.filter(first)), span)
-            }
-        });
+        let found =
+            each_of(blocks.len(), corners.first_like.len() + simpler.first_like.len(), || {
+                let mut seen = vec![0; streams.count + streams.simpler]; // the last block, from 1 on, that had the corner
+                let (streams, levels) = (&streams, &levels);
+                move |at| {
+                    let block = &blocks[at];
+                    let list = &corners.first_like
+                        [block.corners.start as usize..block.corners.end as usize];
+                    let span = list
+                        .iter()
+                        .fold(u32::MAX..0, |span, &own| span.start.min(own)..span.end.max(own + 1));
+                    let behind = levels.get(&at).into_iter().flat_map(|own| own.iter());
+                    let behind = behind
+                        .flat_map(|own| &simpler.first_like[own.start as usize..own.end as usize]);
+                    let used = list.iter().map(|&own| own as usize);
+                    let used = used.chain(behind.map(|&own| own as usize + streams.count));
+                    let first = |own: &usize| {
+                        seen.get_mut(*own)
+                            .is_none_or(|own| std::mem::replace(own, at + 1) != at + 1)
+                    };
+                    (rests(streams, used.filter(first)), span)
+                }
+            });
         for (block, ((rests, sways), span)) in blocks.iter().zip(found) {
             own.sways.push(sways);
             own.hung.push(rests.iter().flatten().map(Hung::of).collect());
@@ -360,7 +378,8 @@ impl Reach {
             // All copies of a figure with places of their own move as it does.
             let mut figure: Option<Option<Room>> = None;
             let own = hung.iter().map(|own| own.bone).filter(|&own| own != NO_BONE);
-            let own = own.fold(usize::MAX..0, |own, bone| own.start.min(bone)..own.end.max(bone + 1));
+            let own =
+                own.fold(usize::MAX..0, |own, bone| own.start.min(bone)..own.end.max(bone + 1));
             for thing in self.first[at]..self.first[at + 1] {
                 let stands = &self.stands[thing];
                 // What hangs on bones that lie as they did is where it was.
@@ -370,10 +389,14 @@ impl Reach {
                         continue;
                     }
                 }
-                let mut shared = || *figure.get_or_insert_with(|| rests.as_ref().map(|_| around(hung, bones, 0)));
+                let mut shared = || {
+                    *figure.get_or_insert_with(|| rests.as_ref().map(|_| around(hung, bones, 0)))
+                };
                 let now = match stands {
                     Stands::On(shift) => rests.as_ref().map(|_| around(hung, bones, *shift)),
-                    Stands::At(home) => self.homes.get(*home).and_then(|home| Some(shared()?.put(home))),
+                    Stands::At(home) => {
+                        self.homes.get(*home).and_then(|home| Some(shared()?.put(home)))
+                    }
                     Stands::Unknown => None,
                 };
                 if !self.moves[thing] {
@@ -405,7 +428,9 @@ impl Reach {
 
     /// Whether something that moves is where the lamp there may shine: the boxes of both meet (0x14247dc60).
     pub fn is_touched(&self, place: Point, reach: f64) -> bool {
-        let near = |own: &Room| (0..3).all(|k| own.0[0][k] <= place[k] + reach && own.0[1][k] >= place[k] - reach);
+        let near = |own: &Room| {
+            (0..3).all(|k| own.0[0][k] <= place[k] + reach && own.0[1][k] >= place[k] - reach)
+        };
         self.now.iter().zip(&self.moves).any(|(now, &moves)| moves && now.as_ref().is_none_or(near))
     }
 
@@ -416,7 +441,9 @@ impl Reach {
         if matches!((face.what, moves), (What::Still, true) | (What::Moving, false)) {
             return false;
         }
-        at.and_then(|at| self.now.get(at)).and_then(Option::as_ref).is_none_or(|own| face.meets(own))
+        at.and_then(|at| self.now.get(at))
+            .and_then(Option::as_ref)
+            .is_none_or(|own| face.meets(own))
     }
 
     /// Whether the *picture* may show something of the *block*: also when nobody knows where it is.
@@ -425,7 +452,9 @@ impl Reach {
             return true;
         }
         let own = self.now.get(self.first[block]..self.first[block + 1]);
-        own.is_none_or(|own| own.iter().any(|own| own.as_ref().is_none_or(|own| picture.holds(own))))
+        own.is_none_or(|own| {
+            own.iter().any(|own| own.as_ref().is_none_or(|own| picture.holds(own)))
+        })
     }
 
     /// Whether the *picture* shows the whole object, as far as anybody knows without looking for each thing anew.
@@ -542,8 +571,9 @@ fn rests(streams: &Streams, used: impl Iterator<Item = usize>) -> (Rests, bool) 
         if skinned {
             let shift = of(&streams.shifts, 0).unwrap_or(0.0);
             let more = streams.more.iter();
-            let more =
-                more.filter_map(|[joints, weights]| streams.at(joints, corner).zip(streams.at(weights, corner)));
+            let more = more.filter_map(|[joints, weights]| {
+                streams.at(joints, corner).zip(streams.at(weights, corner))
+            });
             for (joints, weights) in std::iter::once((&own[8..12], &own[12..16])).chain(more) {
                 for (&joint, _) in joints.iter().zip(weights).filter(|own| *own.1 > 0.0) {
                     if joint + shift < 0.0 {
@@ -584,7 +614,8 @@ mod tests {
     #[test]
     fn a_picture_shows_what_is_before_the_camera_and_not_beside_it() {
         // The camera stands at 0 and looks along -z; the picture is as wide as it is far away, to each side.
-        let into = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, -0.2, 0.0];
+        let into =
+            [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, -0.2, 0.0];
         let own = InPicture::of(&into);
         for (at, half, seen) in [
             ([0.0, 0.0, -9.0], 0.5, true),
@@ -640,7 +671,8 @@ mod tests {
         for _ in 0..20_000 {
             let (at, half) = ([some(), some(), some()], some().abs() * 0.3);
             let point: Point = at.map(|own| own + some() / 8.0 * half);
-            let is_shown = point[0] <= 5.0 && point[1].abs() <= point[0] && point[2].abs() <= point[0];
+            let is_shown =
+                point[0] <= 5.0 && point[1].abs() <= point[0] && point[2].abs() <= point[0];
             shown += u32::from(is_shown);
             assert!(!is_shown || FACE.meets(&room(at, half)), "{point:?} in {at:?} {half}");
         }
@@ -659,8 +691,13 @@ mod tests {
         let sways = |kind: f32| [[0.0, kind, 1.0, 0.0]; 3].concat();
         let make = |sway: &[f32]| {
             let more = [Stream { numbers: sway, attributes: &[(SWAYS, 4)] }];
-            let corners =
-                Corners { skinned: true, numbers: &numbers, first_like: &[0, 1, 2], more: &more, copies: &copies };
+            let corners = Corners {
+                skinned: true,
+                numbers: &numbers,
+                first_like: &[0, 1, 2],
+                more: &more,
+                copies: &copies,
+            };
             let block = Block { corners: 0..3, copies: Some(0..3), ..Block::default() };
             Reach::new(&corners, &[block], &Simpler::default())
         };

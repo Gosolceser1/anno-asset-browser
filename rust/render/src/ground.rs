@@ -141,7 +141,9 @@ impl Cover {
         let size = room.map(|own| (own / step).ceil() as usize + 1);
         let place = |at: usize| [at % size[0], at / size[0]];
         let one = |at: usize| of([0, 1].map(|axis| low[axis] + place(at)[axis] as f64 * step));
-        let shares = (0..size[0] * size[1]).map(|at| (one(at).clamp(0.0, 1.0) * 15.0).round() as u8).collect();
+        let shares = (0..size[0] * size[1])
+            .map(|at| (one(at).clamp(0.0, 1.0) * 15.0).round() as u8)
+            .collect();
         Self { low, step, size, shares }
     }
 
@@ -163,7 +165,11 @@ impl Cover {
         let ([x, z], [right, up]) = (own.map(f64::floor), own.map(|own| own - own.floor()));
         let of = |x: f64, z: f64| {
             let is_in = x >= 0.0 && z >= 0.0 && x < self.size[0] as f64 && z < self.size[1] as f64;
-            if is_in { f64::from(self.shares[z as usize * self.size[0] + x as usize]) / 15.0 } else { 0.0 }
+            if is_in {
+                f64::from(self.shares[z as usize * self.size[0] + x as usize]) / 15.0
+            } else {
+                0.0
+            }
         };
         let along = |z: f64| of(x, z) * (1.0 - right) + of(x + 1.0, z) * right;
         along(z) * (1.0 - up) + along(z + 1.0) * up
@@ -171,7 +177,9 @@ impl Cover {
 
     /// Four bits each, eight in a number.
     fn packed(&self) -> Vec<i32> {
-        let pack = |own: &[u8]| own.iter().enumerate().fold(0_u32, |all, (at, one)| all | u32::from(*one) << (4 * at));
+        let pack = |own: &[u8]| {
+            own.iter().enumerate().fold(0_u32, |all, (at, one)| all | u32::from(*one) << (4 * at))
+        };
         self.shares.chunks(8).map(|own| pack(own) as i32).collect()
     }
 }
@@ -363,7 +371,10 @@ impl Ground {
         Some(Floor {
             from_pixel,
             middle,
-            reach: corners().map(away).chain(area).fold(LEAST_REACH.max(REACH * self.radius), f64::max),
+            reach: corners()
+                .map(away)
+                .chain(area)
+                .fold(LEAST_REACH.max(REACH * self.radius), f64::max),
             width: self.width,
             color,
             tile: mixed(steps.tile) * lines,
@@ -384,7 +395,16 @@ impl Floor {
     /// Without a grid: only where the ground of a region lies.
     pub fn bare(self) -> Self {
         let none = 0.0;
-        Self { tile: none, fifth: none, plot: none, shade: none, marks_area: none, outlines: Vec::new(), axes: false, ..self }
+        Self {
+            tile: none,
+            fifth: none,
+            plot: none,
+            shade: none,
+            marks_area: none,
+            outlines: Vec::new(),
+            axes: false,
+            ..self
+        }
     }
 }
 
@@ -416,7 +436,8 @@ pub fn settings(floor: Option<&Floor>) -> Settings {
         tell("area_tiles", Value::Ints(1, own.cover.packed()));
         tell("cover_size", Value::Ints(2, own.cover.size.map(|own| own as i32).to_vec()));
     }
-    let area = if own.marks_area > 0.0 && !covered { own.area.size.map(|own| own as i32) } else { [0; 2] };
+    let area =
+        if own.marks_area > 0.0 && !covered { own.area.size.map(|own| own as i32) } else { [0; 2] };
     tell("area_size", Value::Ints(2, area.to_vec()));
     if area[0] > 0 {
         tell("area", floats(3, &[own.area.low[0], own.area.low[1], own.marks_area]));
@@ -457,9 +478,16 @@ mod tests {
 
     #[test]
     fn a_cover_is_told_in_between_and_mirrored() {
-        let own = Cover::of([-3.0, 1.0], [4.0, 2.0], |[x, z]| if x == -2.0 && z == 2.0 { 1.0 } else { 0.0 });
+        let own = Cover::of(
+            [-3.0, 1.0],
+            [4.0, 2.0],
+            |[x, z]| if x == -2.0 && z == 2.0 { 1.0 } else { 0.0 },
+        );
         assert_eq!((own.size, own.step), ([5, 3], 1.0));
-        assert_eq!([own.at([-2.0, 2.0]), own.at([-2.5, 2.0]), own.at([-1.0, 2.0]), own.at([9.0, 2.0])], [1.0, 0.5, 0.0, 0.0]);
+        assert_eq!(
+            [own.at([-2.0, 2.0]), own.at([-2.5, 2.0]), own.at([-1.0, 2.0]), own.at([9.0, 2.0])],
+            [1.0, 0.5, 0.0, 0.0]
+        );
         assert_eq!(own.packed(), [15 << 24, 0]);
         let other = own.mirrored();
         assert_eq!([other.at([2.0, 2.0]), other.at([-2.0, 2.0])], [1.0, 0.0]);

@@ -397,7 +397,8 @@ mod tests {
 
     #[test]
     fn lists_and_yes_or_no() {
-        let own = "CONST_ARRAY_BEGIN(kernel, int2, 2)\n uint2(0, 0),\n uint2(1, 0),\n CONST_ARRAY_END;";
+        let own =
+            "CONST_ARRAY_BEGIN(kernel, int2, 2)\n uint2(0, 0),\n uint2(1, 0),\n CONST_ARRAY_END;";
         let as_glsl = "int2 kernel[2] = int2[2](int2(uint2(0, 0)), int2(uint2(1, 0)));";
         assert_eq!(told(Which::Anno117, own), as_glsl);
         let own = "const bool isLow = ((uint(c) ^ p.x) & 1);";

@@ -242,7 +242,9 @@ fn stays(particles: &[Particle], ticks: &[Tick]) -> bool {
     let goes = |own: &&Particle| {
         let all = ticks.get(own.first_tick..own.first_tick + own.span.max(1)).unwrap_or_default();
         let Some(from) = all.first() else { return true };
-        let far = |own: &Tick| (0..3).map(|at| (own.place[at] - from.place[at]).powi(2)).sum::<f64>().sqrt();
+        let far = |own: &Tick| {
+            (0..3).map(|at| (own.place[at] - from.place[at]).powi(2)).sum::<f64>().sqrt()
+        };
         let far = all.iter().map(far).fold(0.0, f64::max);
         far > all.iter().map(|own| own.scale[0].abs().max(own.scale[1].abs())).fold(0.0, f64::max)
     };
@@ -1138,9 +1140,14 @@ mod tests {
 
     #[test]
     fn a_torch_stays_and_what_rises_goes() {
-        let particle = Particle { starts: 0, life: 3, span: 3, first_tick: 0, late: 0.0, material: 0 };
+        let particle =
+            Particle { starts: 0, life: 3, span: 3, first_tick: 0, late: 0.0, material: 0 };
         let of = |far: f64| {
-            [0.0, 0.5, 1.0].map(|at| Tick { place: [0.0, at * far, 0.0], scale: [2.0; 3], ..Tick::default() })
+            [0.0, 0.5, 1.0].map(|at| Tick {
+                place: [0.0, at * far, 0.0],
+                scale: [2.0; 3],
+                ..Tick::default()
+            })
         };
         let ticks = [of(0.1), of(5.0)].concat();
         let risen = Particle { first_tick: 3, ..particle };

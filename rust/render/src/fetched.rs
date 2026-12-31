@@ -39,7 +39,11 @@ impl Rounds {
 }
 
 /// Put *file* where the card fetches it by itself, while *does* runs; that gets how to name a part of it.
-pub fn fetched<T>(gl: &Gl, file: &[u8], does: impl FnOnce(&dyn Fn(&[u8]) -> *const c_void) -> T) -> T {
+pub fn fetched<T>(
+    gl: &Gl,
+    file: &[u8],
+    does: impl FnOnce(&dyn Fn(&[u8]) -> *const c_void) -> T,
+) -> T {
     let mut buffer = 0;
     unsafe {
         (gl.glGenBuffers)(1, &mut buffer);

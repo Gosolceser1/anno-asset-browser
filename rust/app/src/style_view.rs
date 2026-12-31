@@ -18,7 +18,8 @@ use crate::wishes::Sees;
 /// Of the *objects* that are shown. It takes seconds, and minutes where the game was not measured before: not for the
 /// window's own thread. Then what went wrong with the file of what was measured.
 pub fn marks(shelf: &Shelf, objects: &[String]) -> Result<(Arc<Marks>, Option<String>), String> {
-    let unpack = |file: &[u8]| Pixels::read(file, style_looks::SIDE).map(|own| (own.across, own.own));
+    let unpack =
+        |file: &[u8]| Pixels::read(file, style_looks::SIDE).map(|own| (own.across, own.own));
     let own = if shelf.game.which == Which::Anno117 { "style-117.list" } else { "style-1800.list" };
     let kept = caches::folder().map(|folder| folder.join(own));
     let with = With { unpack: &unpack, kept: kept.as_deref() };
@@ -30,9 +31,11 @@ pub fn marks(shelf: &Shelf, objects: &[String]) -> Result<(Arc<Marks>, Option<St
 
 /// `--check` with `--sees sharpness` or `brightness`: judged before the first picture, and told how much was found.
 pub fn told(shelf: Option<&Shelf>, model: &mut Model) -> Result<(), String> {
-    let by = crate::told("--sees").take_while(|own| !own.starts_with("--")).find_map(|own| match Sees::named(&own) {
-        Some(Sees::Judges(own)) => own,
-        _ => None,
+    let by = crate::told("--sees").take_while(|own| !own.starts_with("--")).find_map(|own| {
+        match Sees::named(&own) {
+            Some(Sees::Judges(own)) => own,
+            _ => None,
+        }
     });
     let (Some(shelf), Some(by)) = (shelf, by) else { return Ok(()) };
     let (own, unkept) = marks(shelf, std::slice::from_ref(&model.path))?;

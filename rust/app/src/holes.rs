@@ -77,7 +77,12 @@ pub fn left_of(matrix: &[f64; 16], side: f64, holes: &[Cutout]) -> Option<Vec<[P
 
 /// The triangles of the same square that belong into the *holes*: `left_of` has taken them out. What lies in *others* too
 /// is left to those.
-pub fn inside(matrix: &[f64; 16], side: f64, holes: &[Cutout], others: &[Cutout]) -> Vec<[Point; 3]> {
+pub fn inside(
+    matrix: &[f64; 16],
+    side: f64,
+    holes: &[Cutout],
+    others: &[Cutout],
+) -> Vec<[Point; 3]> {
     let Some(own) = Seat::of(matrix, side) else { return Vec::new() };
     let mut found = Vec::new();
     for hole in holes {

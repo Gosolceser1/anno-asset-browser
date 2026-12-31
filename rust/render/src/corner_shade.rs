@@ -550,7 +550,9 @@ mod tests {
         }
         assert_eq!(faces_source().matches("void main()").count(), 1);
         let first = first_faces_source();
-        assert!(first.contains(&format!("{FACES_END}}}\n")) && !first.contains("linear_lit, alpha"));
+        assert!(
+            first.contains(&format!("{FACES_END}}}\n")) && !first.contains("linear_lit, alpha")
+        );
         assert_eq!(first_sample(true).matches("sampler2DMS").count(), 2);
         assert_eq!(first_sample(false).matches("sampler2D ").count(), 2);
         // Both write the third picture, or the card would leave anything in it.

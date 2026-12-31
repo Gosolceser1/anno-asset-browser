@@ -76,7 +76,8 @@ impl Orders {
             object: own.object + objects,
             ..own
         }));
-        let curves = others.curves.into_iter().map(|own| Curve { result: own.result + curves, ..own });
+        let curves =
+            others.curves.into_iter().map(|own| Curve { result: own.result + curves, ..own });
         self.curves.extend(curves);
         self.worlds.extend(others.worlds);
     }
@@ -102,10 +103,16 @@ impl Compute {
         unsafe {
             Some(Self {
                 dispatch: std::mem::transmute::<
-                    *const c_void, unsafe extern "system" fn(u32, u32, u32)>(dispatch),
-                barrier: std::mem::transmute::<*const c_void, unsafe extern "system" fn(u32)>(barrier),
+                    *const c_void,
+                    unsafe extern "system" fn(u32, u32, u32),
+                >(dispatch),
+                barrier: std::mem::transmute::<*const c_void, unsafe extern "system" fn(u32)>(
+                    barrier,
+                ),
                 image: std::mem::transmute::<
-                    *const c_void, unsafe extern "system" fn(u32, u32, i32, u8, i32, u32, u32)>(image),
+                    *const c_void,
+                    unsafe extern "system" fn(u32, u32, i32, u8, i32, u32, u32),
+                >(image),
             })
         }
     }
@@ -134,7 +141,12 @@ impl Poses {
     ///
     /// # Safety
     /// As for `Gl::load`.
-    pub unsafe fn new(gl: &Gl, find: Loader, keys: &[[u32; 4]], joints: &[[u32; 4]]) -> Result<Self, String> {
+    pub unsafe fn new(
+        gl: &Gl,
+        find: Loader,
+        keys: &[[u32; 4]],
+        joints: &[[u32; 4]],
+    ) -> Result<Self, String> {
         let compute = unsafe { Compute::load(find) }.ok_or("OpenGL has no compute shaders")?;
         let made = |text: &str| {
             let text = text.replace("//@ unpacked", UNPACKED);

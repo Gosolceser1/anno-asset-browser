@@ -71,7 +71,10 @@ pub fn begins(shelf: &Arc<Shelf>, folder: Option<PathBuf>, opened: u32) {
     let works = move || {
         // Held until the end: one game after the other.
         let mut done = DONE.lock().unwrap_or_else(PoisonError::into_inner);
-        if done.contains(&shelf.which()) || !is_chosen(shelf.which()) || opening_times::many() != opened {
+        if done.contains(&shelf.which())
+            || !is_chosen(shelf.which())
+            || opening_times::many() != opened
+        {
             return;
         }
         let file = folder.map(|own| own.join(format!("shaders-{:?}.list", shelf.which())));

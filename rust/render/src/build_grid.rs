@@ -61,14 +61,21 @@ const EDGE: f32 = 2.0;
 
 /// Two triangles along a line: to its right, seen from above in the picture, and for the edge of the grid to its left too.
 /// *bare*: how much of a line is there, at a place.
-fn line(found: &mut Vec<f32>, kind: f32, [from, to]: [[f64; 2]; 2], bare: impl Fn([f64; 2]) -> f32) {
+fn line(
+    found: &mut Vec<f32>,
+    kind: f32,
+    [from, to]: [[f64; 2]; 2],
+    bare: impl Fn([f64; 2]) -> f32,
+) {
     let left = if kind == EDGE { -1.0 } else { 0.0 };
     let corner = |is_end: bool, side: f32| {
         let (own, other) = if is_end { (to, from) } else { (from, to) };
         let [x, z, far_x, far_z] = [own[0], own[1], other[0], other[1]].map(|own| own as f32);
         [x, z, far_x, far_z, kind, side, f32::from(u8::from(is_end)), bare(own)]
     };
-    for (is_end, side) in [(false, 1.0), (false, left), (true, 1.0), (true, 1.0), (false, left), (true, left)] {
+    for (is_end, side) in
+        [(false, 1.0), (false, left), (true, 1.0), (true, 1.0), (false, left), (true, left)]
+    {
         found.extend(corner(is_end, side));
     }
 }
@@ -76,15 +83,19 @@ fn line(found: &mut Vec<f32>, kind: f32, [from, to]: [[f64; 2]; 2], bare: impl F
 impl Laid {
     /// TestTile: whether the tile that begins at *x*, *z* tiles from the start belongs to it.
     fn has(&self, [x, z]: [i32; 2]) -> bool {
-        let away = |axis: usize, own: i32| self.start[axis] + f64::from(own) + 0.5 - self.middle[axis];
+        let away =
+            |axis: usize, own: i32| self.start[axis] + f64::from(own) + 0.5 - self.middle[axis];
         away(0, x).hypot(away(1, z)) <= self.grid.radius
     }
 
     fn corners(&self) -> Vec<f32> {
-        let first = [0, 1].map(|axis| (self.middle[axis] - self.start[axis] - self.grid.radius).floor() as i32 - 1);
+        let first = [0, 1].map(|axis| {
+            (self.middle[axis] - self.start[axis] - self.grid.radius).floor() as i32 - 1
+        });
         let count = (2.0 * self.grid.radius).ceil() as i32 + 3;
         let mut found = Vec::new();
-        for (x, z) in (0..count * count).map(|own| (first[0] + own % count, first[1] + own / count)) {
+        for (x, z) in (0..count * count).map(|own| (first[0] + own % count, first[1] + own / count))
+        {
             if self.has([x, z]) {
                 self.tile([x, z], &mut found);
             }
@@ -93,7 +104,9 @@ impl Laid {
     }
 
     fn tile(&self, [x, z]: [i32; 2], found: &mut Vec<f32>) {
-        let at = |[dx, dz]: [f64; 2]| [self.start[0] + f64::from(x) + dx, self.start[1] + f64::from(z) + dz];
+        let at = |[dx, dz]: [f64; 2]| {
+            [self.start[0] + f64::from(x) + dx, self.start[1] + f64::from(z) + dz]
+        };
         let bare = |own: [f64; 2]| 1.0 - self.cover.at(own) as f32;
         let is_taken = |own: [i32; 2]| self.taken.contains(&own);
         let empty = is_taken([x, z]);
@@ -197,7 +210,14 @@ impl BuildGrid {
                     (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
                     for (at, parts, from) in [(0, 4, 0_usize), (1, 4, 16)] {
                         (gl.glEnableVertexAttribArray)(at);
-                        (gl.glVertexAttribPointer)(at, parts, FLOAT, 0, 4 * NUMBERS as i32, from as *const _);
+                        (gl.glVertexAttribPointer)(
+                            at,
+                            parts,
+                            FLOAT,
+                            0,
+                            4 * NUMBERS as i32,
+                            from as *const _,
+                        );
                     }
                 }
                 none.insert((program, array, buffer))
@@ -210,11 +230,15 @@ impl BuildGrid {
         if self.laid.as_ref() != Some(laid) {
             let own = laid.corners();
             let from: *const c_void = own.as_ptr().cast();
-            unsafe { (gl.glBufferData)(ARRAY_BUFFER, size_of_val(&*own) as isize, from, STATIC_DRAW) };
+            unsafe {
+                (gl.glBufferData)(ARRAY_BUFFER, size_of_val(&*own) as isize, from, STATIC_DRAW)
+            };
             self.count = (own.len() / NUMBERS) as i32;
             self.laid = Some(laid.clone());
         }
-        let floats = |parts: u8, own: &[f64]| Value::Floats(parts, own.iter().map(|&own| own as f32).collect());
+        let floats = |parts: u8, own: &[f64]| {
+            Value::Floats(parts, own.iter().map(|&own| own as f32).collect())
+        };
         let matrix = |own: &Matrix| Value::Matrices4(own.iter().map(|&own| own as f32).collect());
         let own = &laid.grid;
         let bright = |[red, green, blue, covers]: [f32; 4]| {
@@ -271,7 +295,14 @@ mod tests {
     fn laid(tiles: Tiles, radius: f64, covers: [f32; 3]) -> Laid {
         let [fill, line, border] = covers.map(|own| [1.0, 1.0, 1.0, own]);
         let grid = Grid { fill, line, border, thick: 0.1, thin: 0.1, radius, fade: [0.0; 2] };
-        Laid { grid, tiles, start: [0.0; 2], middle: [0.5; 2], taken: BTreeSet::new(), cover: Cover::default() }
+        Laid {
+            grid,
+            tiles,
+            start: [0.0; 2],
+            middle: [0.5; 2],
+            taken: BTreeSet::new(),
+            cover: Cover::default(),
+        }
     }
 
     fn kinds(own: &Laid) -> [usize; 3] {

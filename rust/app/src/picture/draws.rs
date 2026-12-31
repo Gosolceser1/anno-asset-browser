@@ -68,10 +68,7 @@ impl Scene {
     }
 
     /// Begin what other objects of this game need of the card, or end one of it; false: none is left (`ahead`).
-    pub fn builds_ahead(
-        &self,
-        begins: Option<Ahead>,
-    ) -> bool {
+    pub fn builds_ahead(&self, begins: Option<Ahead>) -> bool {
         if let Some((which, lamps, burnt, collapse)) = begins {
             self.model.prepares(which, lamps, burnt, collapse);
         }
@@ -84,7 +81,9 @@ impl Scene {
         let texts = collapse::Texts::read(game)?;
         let is_shadowed = texts.casts();
         self.model.has_collapse(texts, &GhostNoise::read(game)?)?;
-        let own = |piece: &usize| !self.pieces.split.ground[*piece] && !self.pieces.bodies.contains(piece);
+        let own = |piece: &usize| {
+            !self.pieces.split.ground[*piece] && !self.pieces.bodies.contains(piece)
+        };
         let all: Vec<usize> = (0..self.pieces.blocks.len()).filter(own).collect();
         // Anno 117 draws the building besides, and it fades meanwhile: here evenly.
         let faded = if is_shadowed { 1.0 } else { (time / 1.5).clamp(0.0, 1.0) };

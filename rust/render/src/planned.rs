@@ -143,7 +143,11 @@ impl PlanLines {
             (gl.glGetIntegerv)(VIEWPORT, spot.as_mut_ptr());
             (gl.glUseProgram)(program.id);
             program.set(gl, settings);
-            program.set_one(gl, "u_tall", &Value::Floats(1, vec![tall.map_or(spot[3] as f32, |own| own as f32)]));
+            program.set_one(
+                gl,
+                "u_tall",
+                &Value::Floats(1, vec![tall.map_or(spot[3] as f32, |own| own as f32)]),
+            );
             let thick = thick.map(|own| own as f32).to_vec();
             program.set_one(gl, "u_thick", &Value::Floats(4, thick));
             let is_held = look == Look::Held;

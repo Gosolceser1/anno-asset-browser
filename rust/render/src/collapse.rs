@@ -175,7 +175,8 @@ vec3 fall_colors(vec4 diffuse, vec2 uv, vec3 to_eye, inout vec3 normal) {
     return own;
 }
 ";
-const NO_ROOMS: &str = "vec3 fall_rooms(FallSeen in_, vec4 diffuse, inout vec3 way) { return vec3(0.0); }\n";
+const NO_ROOMS: &str =
+    "vec3 fall_rooms(FallSeen in_, vec4 diffuse, inout vec3 way) { return vec3(0.0); }\n";
 
 /// The head and the end of the depth shader: what falls has its own holes, and asks for nothing else (`psCollapseShadow`).
 const CASTS: &str = "void main() {
@@ -253,7 +254,8 @@ fn passes(effect: &ShaderText) -> Option<Vec<f32>> {
 
 /// What gives back `Albedo`, and the two numbers of its surface.
 fn surface(body: &Body, of: &str) -> Result<(String, String), String> {
-    let (gloss, metallic) = (body.set(&format!("{of}.Gloss"))?, body.set(&format!("{of}.Metallic"))?);
+    let (gloss, metallic) =
+        (body.set(&format!("{of}.Gloss"))?, body.set(&format!("{of}.Metallic"))?);
     let color = tidy(&body.set("brdfInput.Albedo")?);
     Ok((color, format!("const vec2 FALL_SURFACE = vec2({gloss}, {metallic});\n")))
 }
@@ -266,7 +268,8 @@ impl Texts {
     }
 
     fn of(which: Which, effect: &ShaderText, basics: &ShaderText) -> Result<Self, String> {
-        let passes = passes(effect).ok_or_else(|| format!("the draws of GhostCollapse in {GHOST}"))?;
+        let passes =
+            passes(effect).ok_or_else(|| format!("the draws of GhostCollapse in {GHOST}"))?;
         let own = |name: &str| effect.function(name);
         let mut shared = ASKS.to_owned();
         let names: &[&str] = match which {
@@ -331,7 +334,8 @@ impl Texts {
         let seen = format!("{shared}{SEES}{CUTS}{dissolves}{sees}{COLORS}");
         let casts = casts.map(|own| {
             // The text of what burns has a `g_hole` of its own in that shader.
-            let cuts = format!("bool g_hole = false;\n{shared}{CUTS}{dissolves}").replace("g_hole", "fall_hole");
+            let cuts = format!("bool g_hole = false;\n{shared}{CUTS}{dissolves}")
+                .replace("g_hole", "fall_hole");
             [moving(&own), cuts]
         });
         Ok(Self { seen: [moving(&moves), seen], casts, passes })
@@ -344,7 +348,10 @@ impl Texts {
         let inside = own(
             "CollapseInteriorMapping",
             &[
-                ("any(fract(posScaled) > recWallSize)", "float(any(greaterThan(fract(posScaled), recWallSize)))"),
+                (
+                    "any(fract(posScaled) > recWallSize)",
+                    "float(any(greaterThan(fract(posScaled), recWallSize)))",
+                ),
                 ("(viewDirOS > 0)", "vec3(greaterThan(viewDirOS, vec3(0.0)))"),
                 ("if (!isWall)", "if (isWall == 0.0)"),
             ],
@@ -392,7 +399,10 @@ impl Texts {
     pub fn casting(&self, [vertex, fragment]: [&str; 2]) -> [String; 2] {
         let Some([moves, cuts]) = &self.casts else { return [vertex.into(), fragment.into()] };
         let fragment = fragment.replace("\r\n", "\n");
-        [moved(vertex, moves, ""), fragment.replacen("void main() {\n", &format!("{cuts}{CASTS}"), 1)]
+        [
+            moved(vertex, moves, ""),
+            fragment.replacen("void main() {\n", &format!("{cuts}{CASTS}"), 1),
+        ]
     }
 }
 
@@ -408,8 +418,14 @@ fn moved(vertex: &str, text: &str, or: &str) -> String {
     let line = "vec3 position = on_ground(";
     let at = vertex.find(line).map(|own| own + vertex[own..].find('\n').map_or(0, |end| end + 1));
     let (before, behind) = vertex.split_at(at.unwrap_or(0));
-    let calls = format!("    if (!falls(position, turned_apart({normal}), position - v_apart)) {{ {or} }}\n");
-    format!("{before}{calls}{behind}").replacen("void main() {\n", &format!("{text}void main() {{\n"), 1)
+    let calls = format!(
+        "    if (!falls(position, turned_apart({normal}), position - v_apart)) {{ {or} }}\n"
+    );
+    format!("{before}{calls}{behind}").replacen(
+        "void main() {\n",
+        &format!("{text}void main() {{\n"),
+        1,
+    )
 }
 
 /// What falls now, on the card.
@@ -438,7 +454,8 @@ fn rows(all: &[Collapse]) -> Vec<[f32; 4]> {
 
 /// For each piece, from 1, which of *all* it falls with, from 1; whole rows.
 fn pieces(all: &[Collapse]) -> Vec<f32> {
-    let most = all.iter().filter_map(|own| own.pieces.last()).max().map_or(0, |own| *own as usize + 2);
+    let most =
+        all.iter().filter_map(|own| own.pieces.last()).max().map_or(0, |own| *own as usize + 2);
     let mut found = vec![0.0; most.div_ceil(IN_ROW).max(1) * IN_ROW];
     for (number, own) in all.iter().enumerate() {
         own.pieces.iter().for_each(|&piece| found[piece as usize + 1] = (number + 1) as f32);
@@ -536,19 +553,33 @@ impl Falls {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::versions::{DEPTH_FRAGMENT, DEPTH_VERTEX, SKINNED_DEPTH_VERTEX, SKINNED_VERTEX, VERTEX};
+    use crate::versions::{
+        DEPTH_FRAGMENT, DEPTH_VERTEX, SKINNED_DEPTH_VERTEX, SKINNED_VERTEX, VERTEX,
+    };
 
     fn one(pieces: &[u32], time: f64) -> Collapse {
         let pieces = pieces.iter().copied().collect();
-        Collapse { pieces, time, stands: [1.0, 2.0, 3.0, 0.0], extents: [4.0, 5.0, 6.0], ground: 0.5 }
+        Collapse {
+            pieces,
+            time,
+            stands: [1.0, 2.0, 3.0, 0.0],
+            extents: [4.0, 5.0, 6.0],
+            ground: 0.5,
+        }
     }
 
     #[test]
     fn each_piece_knows_with_what_it_falls() {
         let all = [one(&[0, 511], 0.25), one(&[3], 1.5)];
         let found = pieces(&all);
-        assert_eq!((found.len(), found[1], found[4], found[512], found[2]), (1024, 1.0, 2.0, 1.0, 0.0));
-        assert_eq!(rows(&all)[..3], [[1.0, 2.0, 3.0, 0.25], [4.0, 5.0, 6.0, 0.5], [0.0, 1.0, 0.0, 0.0]]);
+        assert_eq!(
+            (found.len(), found[1], found[4], found[512], found[2]),
+            (1024, 1.0, 2.0, 1.0, 0.0)
+        );
+        assert_eq!(
+            rows(&all)[..3],
+            [[1.0, 2.0, 3.0, 0.25], [4.0, 5.0, 6.0, 0.5], [0.0, 1.0, 0.0, 0.0]]
+        );
         assert_eq!(pieces(&[]).len(), IN_ROW);
     }
 
@@ -558,7 +589,9 @@ mod tests {
             let own = moved(vertex, "TEXT\n", "nothing();");
             let place = |what: &str| own.find(what).unwrap_or_else(|| panic!("{what}"));
             assert!(place("TEXT\nvoid main() {") < place("vec3 position = on_ground("));
-            assert!(place("vec3 position = on_ground(") < place("if (!falls(position, turned_apart("));
+            assert!(
+                place("vec3 position = on_ground(") < place("if (!falls(position, turned_apart(")
+            );
             assert_eq!(own.matches("if (!falls(").count(), 1);
         }
         assert_eq!(DEPTH_FRAGMENT.replace("\r\n", "\n").matches("void main() {\n").count(), 1);
@@ -582,7 +615,8 @@ mod tests {
             let own = Texts::read(&game).unwrap();
             assert_eq!((own.passes.len(), own.casts()), (many, casts), "{name}");
             if let Some(folder) = std::env::var_os("ANNO_INTO") {
-                let into = |what: &str| std::path::Path::new(&folder).join(format!("{name}.{what}"));
+                let into =
+                    |what: &str| std::path::Path::new(&folder).join(format!("{name}.{what}"));
                 std::fs::write(into("vert"), &own.seen[0]).unwrap();
                 std::fs::write(into("frag"), &own.seen[1]).unwrap();
             }

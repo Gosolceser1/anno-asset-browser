@@ -444,7 +444,8 @@ fn what_leaving_out_saves() {
     let card = Card::new(window.place()).unwrap();
     let mut scene = picture::Scene::new(&card, model, None).unwrap();
     let asked = std::env::var("ANNO_PICTURE").ok();
-    let asked = asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
+    let asked =
+        asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
     let size = asked.map_or([SIZE; 2], |own| own.try_into().unwrap());
     let _place = Place::sized(&card.gl, size);
     scene.camera.takes(Event::Size { wide: size[0], high: size[1] });
@@ -515,7 +516,8 @@ fn what_the_suns_map_costs() {
     let card = Card::new(window.place()).unwrap();
     let mut scene = picture::Scene::new(&card, model, None).unwrap();
     let asked = std::env::var("ANNO_PICTURE").ok();
-    let asked = asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
+    let asked =
+        asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
     let size = asked.map_or([SIZE; 2], |own| own.try_into().unwrap());
     let _place = Place::sized(&card.gl, size);
     scene.camera.takes(Event::Size { wide: size[0], high: size[1] });
