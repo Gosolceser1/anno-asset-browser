@@ -93,7 +93,7 @@ impl Rules {
             |at: u64, own: &[u8]| Some((at + 7).wrapping_add_signed(number(own, 3)? as i32 as i64));
         let table = |at: u64| {
             let own = exe.read(at, ROWS * ROW).filter(|own| own.len() == ROWS * ROW)?;
-            let row = |(at, own): (usize, &[u8])| {
+            let row = |(at, own): (usize, &[u8; ROW])| {
                 let name = u64::from_le_bytes(own[8..16].try_into().ok()?);
                 // The name says which parts are there, so an exe with another table is noticed.
                 let name = exe.text(name)?;
@@ -105,7 +105,7 @@ impl Rules {
                 let turn = number(own, 24)? as i32;
                 fits.then_some(Row { list: number(own, 0)? as usize, turn })
             };
-            own.chunks_exact(ROW).enumerate().map(row).collect::<Option<Vec<_>>>()
+            own.as_chunks::<ROW>().0.iter().enumerate().map(row).collect::<Option<Vec<_>>>()
         };
         let tables = [table(leads(first, &code)?)?, table(leads(second, &other)?)?];
         let (_, own) = exe.located(MIXES.0, MIXES.1)?;
@@ -362,8 +362,9 @@ struct Field {
 impl Field {
     fn new(covers: &[bool], wide: usize) -> Self {
         let wide = wide / PARTS;
-        let bits = |own: &[bool]| own.iter().rev().fold(0, |sum, own| 2 * sum + usize::from(*own));
-        let tiles: Vec<usize> = covers.chunks_exact(PARTS).map(bits).collect();
+        let bits =
+            |own: &[bool; PARTS]| own.iter().rev().fold(0, |sum, own| 2 * sum + usize::from(*own));
+        let tiles: Vec<usize> = covers.as_chunks().0.iter().map(bits).collect();
         Self { wide, rows: tiles.len().checked_div(wide).unwrap_or(0), tiles }
     }
 

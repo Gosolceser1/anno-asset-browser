@@ -121,13 +121,14 @@ impl Living {
     /// The corners of a *model* that had none when `join` came get the layout that it wants.
     pub fn widens(model: &mut Model) {
         let numbers = std::mem::take(&mut model.numbers);
-        for own in numbers.chunks_exact(ON_BONES) {
+        for own in numbers.as_chunks::<ON_BONES>().0 {
             let from = model.numbers.len();
             model.numbers.extend_from_slice(own);
             model.numbers.resize(from + EACH, 0.0);
             model.numbers[from + ON_BONES + 4] = 1.0; // all on the first bone
         }
-        model.rest = numbers.chunks_exact(ON_BONES).flat_map(|own| own[..3].to_vec()).collect();
+        model.rest =
+            numbers.as_chunks::<ON_BONES>().0.iter().flat_map(|own| own[..3].to_vec()).collect();
         if !model.more.is_empty() {
             model.more.resize(model.numbers.len() / EACH * MORE, 0.0);
         }
@@ -144,15 +145,15 @@ impl Living {
         let still = numbers.len() / ON_BONES * EACH;
         model.numbers = Vec::with_capacity(still + figure.numbers.len());
         model.numbers.resize(still, 0.0);
-        let into = model.numbers.chunks_exact_mut(EACH);
-        for (corner, own) in into.zip(numbers.chunks_exact(ON_BONES)) {
+        let into = model.numbers.as_chunks_mut::<EACH>().0;
+        for (corner, own) in into.iter_mut().zip(numbers.as_chunks::<ON_BONES>().0) {
             corner[..ON_BONES].copy_from_slice(own);
             corner[ON_BONES + 4] = 1.0; // all on the first bone
         }
         drop(numbers);
         model.each = EACH;
         let (corners, begins) = ((model.numbers.len() / EACH) as u32, model.first_like.len());
-        for own in std::mem::take(&mut figure.numbers).chunks_exact(EACH) {
+        for own in std::mem::take(&mut figure.numbers).as_chunks::<EACH>().0 {
             model.numbers.extend_from_slice(own);
             let joints = model.numbers.len() - EACH + ON_BONES;
             model.numbers[joints..][..4].iter_mut().for_each(|own| *own += STILL as f32);
@@ -160,7 +161,7 @@ impl Living {
         if !figure.more.is_empty() {
             let mut more = std::mem::take(&mut figure.more);
             more.resize(model.numbers.len() / EACH * MORE - corners as usize * MORE, 0.0);
-            for own in more.chunks_exact_mut(8) {
+            for own in more.as_chunks_mut::<8>().0 {
                 own[..4].iter_mut().for_each(|own| *own += STILL as f32);
             }
             model.more = vec![0.0; corners as usize * MORE];
@@ -286,7 +287,8 @@ impl Living {
             own.bone += STILL;
             own.more = more.iter().map(|own| row(own, corner)).collect();
             // Somebody in several pieces, or with more bones than four, keeps the finest mesh.
-            let is_one = |&at: &u32| more.iter().zip(&own.more).all(|(of, own)| row(of, at) == *own);
+            let is_one =
+                |&at: &u32| more.iter().zip(&own.more).all(|(of, own)| row(of, at) == *own);
             own.more.iter().all(|own| !own.is_empty()) && corners.all(is_one)
         });
         let found = crowd.takes(all, &more.iter().map(Stream::each).collect::<Vec<_>>());
@@ -386,7 +388,7 @@ impl Living {
             for (part, into) in found.chunks_mut(each * 3).enumerate() {
                 let bones = &bones;
                 all.spawn(move || {
-                    for (at, into) in into.chunks_exact_mut(3).enumerate() {
+                    for (at, into) in into.as_chunks_mut::<3>().0.iter_mut().enumerate() {
                         let corner = part * each + at;
                         let own = &numbers[corner * EACH..][..EACH];
                         let place = [0, 1, 2].map(|axis| f64::from(own[axis]));
@@ -702,7 +704,7 @@ impl Living {
         if moved.is_empty() {
             return bones;
         }
-        for (triangle, &number) in model.first_like.chunks_exact(3).zip(numbers) {
+        for (triangle, &number) in model.first_like.as_chunks::<3>().0.iter().zip(numbers) {
             let corner = triangle[0] as usize;
             let own = &model.numbers[corner * EACH..][ON_BONES..EACH];
             for (joint, _) in held(own, &model.more, corner).filter(|own| own.1 > MOST) {

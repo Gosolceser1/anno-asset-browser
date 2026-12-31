@@ -65,13 +65,13 @@ impl Walls {
         for &piece in &pieces.split.piece_of {
             many[piece as usize] += 1;
         }
-        let mut seen = vec![0; pieces.blocks.len()];
+        let mut seen = vec![0_usize; pieces.blocks.len()];
         for block in &model.blocks {
             for triangle in block.corners.start as usize / 3..block.corners.end as usize / 3 {
                 let piece = pieces.split.piece_of[triangle] as usize;
                 *own.counts[piece].entry(block.material).or_default() += 1;
                 seen[piece] += 1;
-                if seen[piece] % (many[piece] / LOOKS).max(1) != 0 {
+                if !seen[piece].is_multiple_of((many[piece] / LOOKS).max(1)) {
                     continue;
                 }
                 let wall = [0, 1, 2].map(|corner| {

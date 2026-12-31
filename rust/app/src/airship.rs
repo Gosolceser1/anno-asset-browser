@@ -11,7 +11,7 @@ use anno_render::scene::Settings;
 use anno_render::sun_shadow::SunShadow;
 
 use crate::artillery::{Assets, around, missing, placed};
-use crate::explosions::Kind;
+use crate::explosions::{Blows, Kind};
 use crate::figure::{Figure, GONE, Reads};
 use crate::guns::{posed, renderer_of};
 use crate::named;
@@ -158,12 +158,7 @@ impl Airship {
     }
 
     /// What is seen of the bombs that have hit; *wet*: water.
-    pub fn bursts(
-        &mut self,
-        hour: &Hour,
-        wind: Option<([f64; 2], f64, f64)>,
-        wet: bool,
-    ) -> Vec<Stands> {
+    pub fn bursts(&mut self, hour: &Hour, wind: Blows, wet: bool) -> Vec<Stands> {
         let (hit, played) = &self.hit;
         let Some(kind) = self.files.bursts.get_mut(usize::from(wet)) else { return Vec::new() };
         let all = hit.iter().flat_map(|(place, larger, at)| {

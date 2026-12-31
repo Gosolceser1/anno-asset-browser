@@ -357,7 +357,6 @@ pub fn from_there(stand: &Stand, middle: &Stand) -> Stand {
         x: -(x * cos + z * sin),
         z: z * cos - x * sin,
         turn: stand.turn - middle.turn,
-        ..Stand::default()
     }
 }
 
@@ -665,12 +664,12 @@ mod tests {
         let mean = ways.iter().sum::<f64>() / 4000.0;
         assert!((mean - 1.75 * 2.0 / 3.0).abs() < 0.04, "{mean}");
     }
-    /// Every farm that the games ship with fields, over two minutes: who is where, by the rule.
+
     /// Where a *stand* that is seen from *middle* is in the scene.
     fn put(stand: &Stand, middle: &Stand) -> Stand {
         let [x, z] = there(middle, [-stand.x, stand.z]);
         let turn = stand.turn + middle.turn;
-        Stand { cfg: stand.cfg.clone(), x: -x, z, turn, ..Stand::default() }
+        Stand { cfg: stand.cfg.clone(), x: -x, z, turn }
     }
 
     #[test]
@@ -705,6 +704,7 @@ mod tests {
     }
 
     /// All farms that the games ship an arrangement of, two of each beside each other and turned.
+    /// Every farm that the games ship with fields, over two minutes: who is where, by the rule.
     #[test]
     #[ignore = "needs the installed games: ANNO_GAMES"]
     fn the_farms_of_the_games_are_worked_on() {

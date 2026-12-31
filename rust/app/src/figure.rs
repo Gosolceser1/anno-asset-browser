@@ -210,7 +210,8 @@ pub fn held<'a>(
     corner: usize,
 ) -> impl Iterator<Item = (usize, f64)> + 'a {
     let more = more.get(corner * MORE..(corner + 1) * MORE).unwrap_or_default();
-    let sets = std::iter::once(four).chain(more.chunks_exact(8));
+    let sets =
+        std::iter::once(four).chain(more.as_chunks::<8>().0.iter().map(|own| own.as_slice()));
     let pairs = sets.flat_map(|own| own[..4].iter().zip(&own[4..8]));
     pairs.filter(|own| *own.1 > 0.0).map(|own| (*own.0 as usize, f64::from(*own.1)))
 }
@@ -729,7 +730,11 @@ fn joint_of(mesh: &rdm::Model, joint: &Joint) -> Option<usize> {
 /// by the height of its object (model_common.fxh:141 to 148, model_base.fxh:485): on flat ground all of it by the same.
 /// No such mesh of the game has a material that follows in another way.
 fn sinks(part: &Part, mesh: &rdm::Model, which: Which) -> f64 {
-    if which != Which::Anno1800 || part.kind != Kind::Model || !mesh.is_skinned || !part.hung.is_empty() {
+    if which != Which::Anno1800
+        || part.kind != Kind::Model
+        || !mesh.is_skinned
+        || !part.hung.is_empty()
+    {
         return 0.0;
     }
     let mut groups = mesh.meshes.iter().flat_map(|own| &own.groups);
@@ -962,12 +967,18 @@ impl Figure {
     }
 
     /// Which of the *parts* are trees that fall and grow.
-    pub fn live(&mut self, parts: &[Part], reads: &mut Reads, life: impl Fn(&Part) -> Option<Life>) {
+    pub fn live(
+        &mut self,
+        parts: &[Part],
+        reads: &mut Reads,
+        life: impl Fn(&Part) -> Option<Life>,
+    ) {
         for (member, part) in self.among.iter().zip(parts) {
             let Some(life) = life(part) else { continue };
             let Some(member) = member.filter(|own| self.members[*own].bones == 1) else { continue };
             self.members[member].life = Some(life);
-            self.members[member].fades |= fading::can(&part.materials, reads.game, &mut reads.fades);
+            self.members[member].fades |=
+                fading::can(&part.materials, reads.game, &mut reads.fades);
         }
     }
 
@@ -1395,7 +1406,9 @@ impl Figure {
         self.add_corners(part, mesh, skeleton.is_some(), turned != self.mirrored);
         if let Some(flight) = &flight {
             let bones = flight.corners.iter().flatten();
-            for (corner, bone) in self.numbers[numbers..].chunks_exact_mut(EACH).zip(bones) {
+            for (corner, bone) in
+                self.numbers[numbers..].as_chunks_mut::<EACH>().0.iter_mut().zip(bones)
+            {
                 corner[ON_BONES] = (self.bones + bone) as f32;
             }
         }
@@ -1545,7 +1558,11 @@ impl Figure {
                 let own = mesh.indices.iter().skip(group.first as usize);
                 self.first_like.extend(own.take(group.count as usize).map(|own| before + own));
                 if turns {
-                    self.first_like[begins..].chunks_exact_mut(3).for_each(|own| own.swap(1, 2));
+                    self.first_like[begins..]
+                        .as_chunks_mut::<3>()
+                        .0
+                        .iter_mut()
+                        .for_each(|own| own.swap(1, 2));
                 }
                 self.blocks.push(Block {
                     material: first + slot,
@@ -1733,7 +1750,7 @@ impl Figure {
     /// that hang on each other are in one.
     fn shares(&self) -> Vec<Range<usize>> {
         let helpers = std::thread::available_parallelism().map_or(1, |own| own.get() / 2);
-        let many = (self.bones / WORTH).min(helpers).min(HELPERS).max(1);
+        let many = (self.bones / WORTH).clamp(1, helpers.clamp(1, HELPERS));
         // Up to where something hangs together with what is before it.
         let mut upto = vec![0; self.members.len()];
         for (number, own) in self.members.iter().enumerate() {

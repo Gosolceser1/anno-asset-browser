@@ -159,6 +159,12 @@ pub fn first_look(block: &Block, yaw: f64) -> Camera {
     camera
 }
 
+/// What the card was told about last: what was open, clicked and chosen then, how often the names had
+/// changed, and which model.
+type About = ((Option<(Key, Click)>, Option<Alone>), Option<Alone>, u32, usize);
+/// The same for the parts tree: the model, the changes of the names, the rows, and what stood there.
+type TreeOf = (usize, u32, [Option<Alone>; 2], u32, usize);
+
 /// All that is in the picture.
 pub struct Scene {
     pub camera: Camera,
@@ -344,10 +350,10 @@ pub struct Scene {
     row: Option<Alone>,
     /// What the line goes around in the open model: the pieces and small things, and materials.
     ringed: (Vec<usize>, Vec<usize>),
-    about: Option<((Option<(Key, Click)>, Option<Alone>), Option<Alone>, u32, usize)>,
+    about: Option<About>,
     /// The rows of the parts tree, what they were told of, and what the window does not know yet.
     rows: Option<Arc<Vec<Row>>>,
-    tree_of: Option<(usize, u32, [Option<Alone>; 2], u32, usize)>,
+    tree_of: Option<TreeOf>,
     tree: Option<Option<Box<Listed>>>,
     /// For the window; None in it: the whole object.
     pub piece: Option<Option<Box<Piece>>>,

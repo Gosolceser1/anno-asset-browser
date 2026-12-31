@@ -311,7 +311,7 @@ mod tests {
                     coarse.push((level, pieces, begun.elapsed().as_secs_f64(), file));
                 }
             }
-            coarse.sort_by(|a, b| a.0.cmp(&b.0));
+            coarse.sort_by_key(|own| own.0);
             println!(
                 "COARSER {:?}: {} of {all}; edges, longest s, most corners {sums:.2?}",
                 game.which,
