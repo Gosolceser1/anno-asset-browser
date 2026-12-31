@@ -6308,3 +6308,7 @@ in it and two workers walk between them and the building (events `FreeAreaWalkTo
 CollectableWork`, datasets Ids 203 to 207, point 5 above). Our program: `rust/files/src/work_area.rs` and View > "Work area and
 trees" set nothing for them yet (job S37). UNKNOWN until job 235: where the things are set (what "deterministic positions" means),
 how many of the maximum, when a worker goes, how long each step lasts. Finds it again: the tag `FreeAreaConfig` in `assets.xml`.
+
+**Anno 1800: NOT PRESENT (main, 2026-12-30).** `anno_research 1800 about FreeAreaConfig` and `about MaxAmountCollectables`: in no
+settings file, in no text file, and no such word in `Anno1800.exe`. Anno 1800 sets nothing of this kind into a work area by this
+way; what its free-area buildings show (trees, animals of a pasture) comes by other ways ("Job 179", ANNO1800-FEEDBACK-MAP.md).
