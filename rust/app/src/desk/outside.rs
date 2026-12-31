@@ -9,11 +9,14 @@ use std::thread;
 use anno_files::disk;
 use anno_files::game::{Game, Which};
 use anno_files::mods::{self, Reached};
+use anno_files::touched::{self, Touched};
 
 use super::job::End;
-use super::{News, Page, State, is};
+use super::{News, Page, State, is, status};
 use crate::dialog;
 use crate::shelf::Shelf;
+use crate::wishes::Sees;
+use crate::{Told, modded};
 
 const FILE: &str = "Open a file from outside the game";
 const FOLDER: &str = "Open a folder from outside the game";
@@ -50,6 +53,8 @@ pub struct Outside {
     from: PathBuf,
     /// What opens when the game is read, by its name in the game. None: the first of the folder.
     opens: Option<String>,
+    /// That one is seen with its work area: all that the mod changes are the trees in it.
+    has_area: bool,
     /// It is a .cfg that belongs to no mod.
     is_alone: bool,
     /// The game with it was read: a failure from now on is not its own.
@@ -72,6 +77,10 @@ fn line(brings: usize, named: &Reached) -> String {
 /// The files that are nowhere, by name. *said*: `told`, which the line at the bottom shows only for
 /// a few seconds.
 fn nowhere(brings: usize, own: &Reached, said: &[String]) -> Vec<String> {
+    // A mod that only changes settings has no files and names none.
+    if brings == 0 && own.own + own.games + own.nowhere.len() == 0 {
+        return said.to_vec();
+    }
     let mut lines = vec![line(brings, own)];
     lines.extend(said.iter().cloned());
     lines.push(String::new());
@@ -108,6 +117,33 @@ fn told(game: &Game) -> Vec<String> {
     said
 }
 
+/// What the bar says when it is known which entries the mods change. *opens*: something of them does.
+fn summed(said: &str, changed: &[Touched], opens: bool, many: usize) -> String {
+    if !opens {
+        return format!("{said} · {}", modded::settings(changed));
+    }
+    let mut said = said.to_owned();
+    match changed.len() {
+        0 => {}
+        1 => said += " · it changes 1 entry of the game",
+        many => said += &format!(" · it changes {many} entries of the game"),
+    }
+    if many > 1 {
+        said += &format!(" · {many} objects in it");
+    }
+    said
+}
+
+/// Which entries of the game the mods change, once they are read.
+pub struct Changes {
+    /// What the bar says of the mods.
+    said: String,
+    opens: bool,
+    /// How many whole objects they bring.
+    many: usize,
+    found: Result<Vec<Touched>, String>,
+}
+
 /// What is laid over which game, and what opens then.
 pub struct Chosen {
     which: Which,
@@ -136,6 +172,16 @@ fn belongs(counts: &[[usize; 2]]) -> usize {
     best
 }
 
+/// How much of *with* speaks for that game: the files that it names, and the lists of the game that
+/// it changes, which have other names in each game. A mod that only changes settings names no file.
+fn speaks(game: &Game, with: &PathBuf) -> Result<[usize; 2], String> {
+    let [named, has] = mods::fits(game, with)?;
+    let mods = mods::read(std::slice::from_ref(with))?;
+    let lists: Vec<_> = mods.iter().flat_map(|own| &own.changes).collect();
+    let there = lists.iter().filter(|own| game.has(&own.name)).count();
+    Ok([named + lists.len(), has + there])
+}
+
 /// *games*: that which is chosen first.
 fn chosen(
     games: &[(Which, PathBuf, Option<Arc<Shelf>>)],
@@ -151,19 +197,23 @@ fn chosen(
     let mut counts = Vec::new();
     for (_, folder, shelf) in games {
         counts.push(match shelf {
-            Some(own) => mods::fits(&own.game, &with)?,
+            Some(own) => speaks(&own.game, &with)?,
             // A game that cannot be read says nothing of it.
-            None => Game::open(folder).map_or(Ok([0, 0]), |own| mods::fits(&own, &with))?,
+            None => Game::open(folder).map_or(Ok([0, 0]), |own| speaks(&own, &with))?,
         });
     }
     let (which, folder, _) = games.get(belongs(&counts)).ok_or("no game was found on this PC")?;
     let (which, folder) = (*which, folder.clone());
-    let opens = opens.or_else(|| crate::modded::opens(&folder, &with));
+    let (opens, has_area) = match opens {
+        Some(own) => (Some(own), false),
+        None => modded::opens_how(&folder, &with).map_or((None, false), |own| (Some(own.0), own.1)),
+    };
     let own = Outside {
         which,
         is_alone: is_file && with == from,
         from,
         opens,
+        has_area,
         is_read: false,
         said: Vec::new(),
         brings: 0,
@@ -266,9 +316,9 @@ impl State {
     }
 
     /// The game was read with it: open what was chosen.
-    pub(super) fn opens_outside(&self, shelf: &Shelf) {
+    pub(super) fn opens_outside(&self, shelf: &Arc<Shelf>) {
         let which = shelf.which();
-        let (opens, said) = {
+        let (opens, has_area, said) = {
             let mut outside = self.outside.borrow_mut();
             let Some(own) = outside.as_mut().filter(|own| own.which == which && !own.is_read)
             else {
@@ -277,37 +327,55 @@ impl State {
             own.is_read = true;
             own.said = told(&shelf.game);
             own.brings = shelf.game.mods().iter().map(|own| own.files.len()).sum();
-            (own.opens.take(), own.said.join(" · "))
+            (own.opens.take(), own.has_area, own.said.join(" · "))
         };
         crate::journal::tells(&format!("{FROM}: {said}"));
-        let all = mods::wholes(shelf.game.mods());
+        let many = mods::wholes(shelf.game.mods()).len();
         // Many mods bring no object and only change those of the game.
-        let changed = if all.is_empty() {
-            anno_files::touched::touched(&shelf.game).unwrap_or_else(|why| {
-                self.tells("What it changes cannot be told", &why);
-                Vec::new()
-            })
-        } else {
+        let asks = opens.is_none() || many == 0;
+        if let Some(file) = &opens {
+            if has_area {
+                let mut now = self.now.get();
+                now.wishes.take(Sees::Area(true));
+                self.now.set(now);
+                let _ = self.tell.send(Told::Sees(Sees::Area(true)));
+            }
+            self.page.set(Page::Assets);
+            self.puts(file, false);
+        }
+        if !asks {
+            return self.say(summed(&said, &[], true, many));
+        }
+        self.say(format!("{said} · looking at what it changes …"));
+        // All entries of the game are read for it: seconds, in which the window goes on.
+        let (shelf, reporter, opens) = (shelf.clone(), self.reporter.clone(), opens.is_some());
+        thread::spawn(move || {
+            let found = touched::touched(&shelf.game);
+            reporter.tell(News::Touched(shelf, Changes { said, opens, many, found }));
+        });
+    }
+
+    pub(super) fn hears_touched(&self, shelf: &Arc<Shelf>, own: Changes) {
+        // Another mod, or none, was laid over the game meanwhile.
+        if !self.shelf_of(shelf.which()).is_some_and(|own| Arc::ptr_eq(&own, shelf)) {
+            return;
+        }
+        let Changes { said, opens, many, found } = own;
+        let changed = found.unwrap_or_else(|why| {
+            self.tells("What it changes cannot be told", &why);
             Vec::new()
-        };
-        let said = match changed.len() {
-            0 => said,
-            1 => format!("{said} · it changes 1 entry of the game"),
-            many => format!("{said} · it changes {many} entries of the game"),
-        };
-        let Some(file) = opens else {
-            self.lists_nowhere();
-            return self.say(format!("{said} · nothing in it can be seen: only settings"));
-        };
-        self.page.set(Page::Assets);
-        self.puts(&file, false);
-        if !changed.is_empty() {
+        });
+        if !opens && let Some(own) = self.outside.borrow_mut().as_mut() {
+            // The messages have a bar of their own, so that it stands in them, too.
+            own.said.insert(0, status::sentence(&modded::settings(&changed)));
+        }
+        if !opens || !changed.is_empty() {
             self.lists_nowhere();
         }
-        self.say(match all.len() {
-            0 | 1 => said,
-            many => format!("{said} · {many} objects in it"),
-        });
+        if opens {
+            self.page.set(Page::Assets); // what one wants to see is the object
+        }
+        self.say(summed(&said, &changed, opens, many));
     }
 
     /// The game could not be read with it; whether that was the reason. Then it goes.
@@ -414,6 +482,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_mod_of_settings_says_what_it_changes() {
+        let one = |name: &str| Touched {
+            guid: 7,
+            name: name.into(),
+            template: String::new(),
+            is_new: false,
+            files: Vec::new(),
+            whose: String::new(),
+        };
+        let said = summed("Rain: 0 files", &[one("Phase 0")], false, 0);
+        assert!(said.starts_with("Rain: 0 files · ") && said.contains("Phase 0"), "{said}");
+        assert!(!said.contains("it changes 1 entry"), "{said}");
+        let trees = [one("Birch"), one("Oak")];
+        assert_eq!(summed("Trees", &trees, true, 0), "Trees · it changes 2 entries of the game");
+        assert_eq!(summed("Pack", &[], true, 3), "Pack · 3 objects in it");
+    }
+
+    /// ANNO_MODS: mods of Anno 117 that only change settings, with a `;` between them.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES, and ANNO_MODS"]
+    fn a_mod_of_settings_finds_its_game() {
+        let folders = std::env::var("ANNO_GAMES").unwrap();
+        let games: Vec<_> =
+            folders.split(';').map(|own| Game::open(own.as_ref()).unwrap()).collect();
+        for own in std::env::var("ANNO_MODS").unwrap().split(';') {
+            let counts: Vec<_> =
+                games.iter().map(|game| speaks(game, &own.into()).unwrap()).collect();
+            assert_eq!(games[belongs(&counts)].which, Which::Anno117, "{own}: {counts:?}");
+            println!("SPEAKS {own}: {counts:?}");
+        }
+    }
+
+    #[test]
     fn it_belongs_where_more_of_it_is() {
         // Nothing speaks for one, or as much for both: the one that is chosen.
         assert_eq!([belongs(&[[0, 0], [0, 0]]), belongs(&[[9, 5], [9, 5]])], [0, 0]);
@@ -444,5 +545,6 @@ mod tests {
         own.nowhere.clear();
         assert_eq!(line(171, &own), format!("{told}0 found nowhere"));
         assert!(nowhere(171, &own, &said).last().unwrap().starts_with("Every file"));
+        assert_eq!(nowhere(0, &Reached::default(), &said), said);
     }
 }

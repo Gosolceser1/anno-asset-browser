@@ -323,6 +323,8 @@ enum News {
     Reached(Which, mods::Reached),
     /// What the user chose from outside, and where it belongs.
     Outside(Which, Result<outside::Chosen, String>),
+    /// What the mods change that lie over that game.
+    Touched(Arc<Shelf>, outside::Changes),
     /// The list without a search is there.
     Listed(Which),
     /// So many of the archives of that game are read, of so many.
@@ -3230,6 +3232,7 @@ impl State {
                 News::Reads(..) => {}
                 News::Reached(which, own) => self.hears_reached(which, own),
                 News::Outside(before, own) => self.hears_chosen(before, own),
+                News::Touched(shelf, own) => self.hears_touched(&shelf, own),
                 News::Shelf(which, read) => {
                     if self.far.get().is_some_and(|own| own.0 == which) {
                         self.far.take();

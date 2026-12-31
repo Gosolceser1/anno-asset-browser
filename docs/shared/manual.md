@@ -253,9 +253,13 @@ A model that you or another modder made opens with the game's own files behind i
   *Back to the game as it is* or until you close it.
 - The card (exploded view) says *From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere*.
   Click the line for the names of the 7: those are the files that you forgot to pack, or whose path is written wrong.
-- The program finds out itself for which game the model was made, by the files that it names, and changes to that game.
+- The program finds out itself for which game the model was made, by the files that it names and the lists of the game that it
+  changes, and changes to that game.
 - A mod's lists of changes (`<ModOps>`) count, so its buildings stand in the list and in the build menu with their names
   and prices. The list behind the card's line says what was changed, and what could not be.
+- A mod that only changes settings has nothing to look at: the messages say which entries of the game it changes. One that only
+  changes the trees of a region opens on the building that plants them, with its work area. What a mod changes stands in
+  *☰* → *Logs* → *Extractions and checks*.
 - *The game's kit of its region* (*Object* → *Inspect*) lists what the game's buildings of that region share, the most used first: models,
   textures, effects and props that a building of yours can use to belong there. Under a file, *Buildings that use this file* names
   the game's buildings that have it.
