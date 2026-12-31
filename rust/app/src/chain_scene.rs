@@ -28,6 +28,8 @@ use crate::shelf::Shelf;
 const STREET: f64 = 1.0;
 /// Half of what an object takes that says no ground of its own.
 const HALF: f64 = 2.0;
+/// OURS, tiles: so far what is drawn may stand past the ground, over its half of a street.
+const OVER: f64 = STREET / 2.0;
 /// A share smaller than that is only rounding.
 const LITTLE: f64 = 1e-6;
 /// And so is that part of a tile.
@@ -63,7 +65,30 @@ impl Ground {
         (found != Self::NONE).then_some(found)
     }
 
-    /// That of all these together.
+    /// The box of its meshes as the .ifo says it, where the *stand* is.
+    fn drawn(markers: &Markers, stand: &Stand) -> Option<Self> {
+        let own = markers.boxes.iter().find(|own| own.kind == "MeshBoundingBox")?;
+        let sides = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
+        let corners = sides.map(|[x, z]: [f64; 2]| {
+            [own.place[0] + x * own.half[0], own.place[2] + z * own.half[2]]
+        });
+        let outlines = vec![(BUILDS, corners.to_vec())];
+        Self::of(&Markers { outlines, ..Markers::default() }, None, stand)
+    }
+
+    /// This ground, and as many whole tiles more as it takes to hold what is *drawn*: the quay and
+    /// the stilts of a building at the coast stand up to 5 tiles before its ground, in the sea. Half a
+    /// tile may be past it: that is over its half of the street.
+    fn holding(self, drawn: Option<Self>) -> Self {
+        let Some(drawn) = drawn else { return self };
+        let more = |past: f64| (past - OVER).ceil().max(0.0);
+        let wider = |own: [f64; 2], drawn: [f64; 2]| {
+            [own[0] - more(own[0] - drawn[0]), own[1] + more(drawn[1] - own[1])]
+        };
+        Self { x: wider(self.x, drawn.x), z: wider(self.z, drawn.z) }
+    }
+
+    /// That of all these together, with what is drawn past it.
     fn of_all(all: &[Stand], shelf: &Shelf) -> Self {
         let mut known = HashMap::new();
         all.iter().fold(Self::NONE, |found, own| {
@@ -73,6 +98,7 @@ impl Ground {
                 x: [own.x - HALF, own.x + HALF],
                 z: [own.z - HALF, own.z + HALF],
             });
+            let one = one.holding(Self::drawn(markers, own));
             found.with([one.x[0], one.z[0]]).with([one.x[1], one.z[1]])
         })
     }
@@ -276,7 +302,13 @@ fn trips(
     }
     let ground =
         |own: &Stand| Ground::of(&known[own.cfg.as_str()], None, own).map(|own| [own.x, own.z]);
-    let grounds: Vec<[[f64; 2]; 2]> = all.iter().filter_map(|own| ground(own)).collect();
+    // Nobody drives through a quay either.
+    let held = |own: &Stand| {
+        let markers = &known[own.cfg.as_str()];
+        let held = Ground::of(markers, None, own)?.holding(Ground::drawn(markers, own));
+        Some([held.x, held.z])
+    };
+    let grounds: Vec<[[f64; 2]; 2]> = all.iter().filter_map(|own| held(own)).collect();
     let mut streets = Streets::between(&grounds);
     let lands = kinds.iter().zip(places).filter_map(|(own, all)| Some((own.land?.reach, all)));
     let lands: Vec<(f64, [f64; 2])> = lands
@@ -502,6 +534,14 @@ mod tests {
     }
 
     #[test]
+    fn a_quay_past_the_ground_is_held_in_whole_tiles() {
+        let drawn = Ground { x: [-1.4, 3.6], z: [-6.2, 2.0] };
+        let held = TILE.holding(Some(drawn));
+        assert_eq!(held, Ground { x: [-1.0, 4.0], z: [-6.0, 2.0] });
+        assert_eq!(TILE.holding(None), TILE);
+    }
+
+    #[test]
     fn fields_lie_beside_their_farm() {
         let module = Ground { x: [-0.5, 0.5], z: [-1.0, 1.0] };
         let mut ground = TILE;
@@ -707,6 +747,77 @@ mod tests {
             }
             sizes.iter().rev().take(5).for_each(|own| println!("CHAINS largest {own:?}"));
             told.iter().for_each(|own| println!("TOLD {:?} {own}", shelf.game.which));
+        }
+    }
+
+    /// By the boxes of their meshes, all chains of both games. It says, too, whose ground is not
+    /// known and who asks for coast or water, which is not drawn (the user, 2026-12-30: not now).
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn no_building_is_drawn_in_another() {
+        use std::collections::BTreeMap;
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(Path::new(folder)).unwrap();
+            let which = shelf.game.which;
+            let chains = Chains::read(&shelf.game).unwrap();
+            let rules = anno_files::footprints::Rules::read(&shelf.game).unwrap();
+            let (mut lacks, mut past) = (BTreeMap::new(), BTreeMap::<String, usize>::new());
+            let (mut water, mut many, mut pairs) = (BTreeMap::<String, Vec<i64>>::new(), 0, 0);
+            for own in chains.all() {
+                let chain = chains.whole(own.guid).unwrap();
+                let (mut kinds, _) = kinds(&shelf, &chain).unwrap();
+                let laid = laid(&shelf, &chain, &mut kinds);
+                let mut boxes: Vec<(usize, Ground, String)> = Vec::new();
+                let stages: Vec<_> = chain.stages.iter().chain(&chain.help).collect();
+                let mut number = 0;
+                for (kind, places) in kinds.iter().zip(&laid.places) {
+                    let building = &stages[kind.stage].building;
+                    let grounds = rules.of(building.guid).map(|own| own.grounds.join(" or "));
+                    let grounds = grounds.unwrap_or_default();
+                    let named = format!("{} ({}): {grounds}", building.name, building.guid);
+                    if ["coast", "water", "beach", "river", "sea"]
+                        .iter()
+                        .any(|own| grounds.to_lowercase().contains(own))
+                    {
+                        water.entry(named).or_default().push(own.guid);
+                    }
+                    for place in places {
+                        number += 1;
+                        for stand in place {
+                            let markers = Markers::read(&stand.cfg, &shelf.game);
+                            many += 1;
+                            if Ground::of(&markers, Some(BUILDS), stand).is_none() {
+                                *lacks.entry(stand.cfg.clone()).or_insert(0) += 1;
+                            }
+                            boxes.extend(
+                                Ground::drawn(&markers, stand)
+                                    .map(|own| (number, own, stand.cfg.clone())),
+                            );
+                        }
+                    }
+                }
+                for (at, one) in boxes.iter().enumerate() {
+                    for other in &boxes[..at] {
+                        let in_x = one.1.x[1].min(other.1.x[1]) - one.1.x[0].max(other.1.x[0]);
+                        let in_z = one.1.z[1].min(other.1.z[1]) - one.1.z[0].max(other.1.z[0]);
+                        if one.0 != other.0 && in_x.min(in_z) > 0.05 {
+                            pairs += 1;
+                            let name = |own: &str| own.rsplit('/').next().unwrap().to_string();
+                            let mut two = [name(&one.2), name(&other.2)];
+                            two.sort();
+                            let deep = in_x.min(in_z);
+                            *past.entry(format!("{two:?} {deep:.1} deep")).or_default() += 1;
+                        }
+                    }
+                }
+            }
+            println!("GROUND {which:?}: {many} pieces; {} files without one", lacks.len());
+            lacks.iter().for_each(|own| println!("GROUND {which:?} none: {own:?}"));
+            println!("MESHES {which:?}: {pairs} pairs in each other, {} kinds", past.len());
+            past.iter().for_each(|own| println!("MESHES {which:?}: {own:?}"));
+            println!("SHORE {which:?}: {} buildings ask for it", water.len());
+            water.iter().for_each(|own| println!("SHORE {which:?}: {own:?}"));
+            assert_eq!(pairs, 0, "{which:?}");
         }
     }
 }

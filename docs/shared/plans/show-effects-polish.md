@@ -1360,6 +1360,13 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    taken: the game asks the kind of ground painted on the tile (`0x140d5d31a`, a byte for each tile, 64 bytes for each kind, bit 2 of +0x34); which street has that bit is NOT read.
    Measured over all 115 chains, 70 buildings with such land: before, 58 had less than they need (the worst 22 % of it), 24 had tiles in common with another one (2,832, each counted for both);
    now none and none. All 108 rides go through all steps as before. The card and the log say the share. Anno 117: NOT COUNTED, how it counts what stands beside each other is job 230 (d).
+   **No building stands in its neighbour (S35, second part, 2026-12-30; the user's picture of the oyster chain of Anno 117).** The build grounds (`BuildBlocker` of the .ifo) never overlapped, but the
+   models reach past them: by the box of the meshes in the same .ifo (`MeshBoundingBox`) 60 pairs of Anno 117 stood in each other (up to 4.5 tiles: quays and stilts of coast buildings) and 393 of
+   Anno 1800 (fields by 0.1 to 0.8, a few buildings by 1.6). OURS: `chain_scene.rs` `Ground::holding` keeps as many whole tiles more free as that box needs, half a tile may stand over the street, and
+   carts go round it too. Now 0 and 0 pairs over all chains (`no_building_is_drawn_in_another`). Fields of one farm still stand edge to edge: they count as one.
+   Who asks for coast or water (`TerrainType`, `TerrainType2`), 15 in Anno 1800: Calamari Fishery 7919, Fish Oil Factory 101262, Lobster Fishery 118729, Oil Store 100784, 101330 and 119034, Pearl Farm
+   1010339, Salt Works 114440, Saltpetre Works 1010310, Sand Mine 1010560, Seal Hunting Docks 112674, Small Oil Harbour 100783, 101329 and 119031, Whaling Station 112666; 9 in Anno 117: Gold Washer
+   152204, Oyster Bed 8586, Salt Ponds 2957, Saltwort Picker 2796, Sand Refinery 2958 and 10929, Scomber's Shack 2956, Shell Gatherer 8431, Snailery 8580. No shore and no sea is drawn (user: not now).
 2. **It is alive.** (Done with it: workers walk and smoke rises; looked at in one chain of Anno 1800, in Anno 117 only counted that the picture changes within a second.) All work, as each already does in its own model.
 3. **The good goes.** (Done, 2026-12-29: `chain_carts.rs`, `chain_ways.rs`.) One cart for each hand-over: loaded where it is made, along the road, unloaded, back empty. Its file, load and speed by the way in the table.
    What it stands on (jobs 126 to 133, read again in both exes by `checks`, 226df01, 2026-12-29; the addresses are there):
