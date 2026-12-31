@@ -137,6 +137,36 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## files
 
+- [ ] **F60 Everything of an object in Blender (user, 2026-12-30, with "Greco gateway": "does blender supports all of it, if does make it fully ported ... plan it").**
+  Goal: "Open in Blender" brings what the viewer shows: the line "Not in the file" gets shorter with every step until only what Blender
+  cannot hold is left, each such thing named with its reason. Today's gateway (Anno 117): 41 of 41 parts, 36 materials, 32 pictures;
+  NOT in the file: 25 effects of particles, 6 meshes with what the corners say of wind and ground, 1 material that wind moves.
+  Files (all yours): `rust/export`, `rust/app/src/blender*.rs`, `rust/app/src/blender_sets_up.py`, `tools/blender-addons/`; the add-on
+  stays Python (AGENTS.md section 1). NOT part of it: sending changed objects back into a game; a renderer that equals the game's (it
+  stays CLOSE, and says so). Known, as leads: what is left out is counted in `rust/export/src/lib.rs` (lines 180, 313) and `unsaid.rs`
+  (11 kinds); glTF has no word for most of it, so the data rides in the file's extras and as named vertex attributes and the add-on
+  builds it in Blender. Formulas come from each game's shipped shader source, per game, never from the other one.
+  Steps, each its own commit, in this order (the first decides the rest):
+  0. **What the installed Blender can do, tried and not guessed:** one script run without a window in the installed Blender (5.3):
+     named mesh attributes read by Geometry Nodes; a simulation zone that emits, moves and ends points; instances that face the
+     camera with a picture cut into frames; a value driven by the frame number in a shader and in Geometry Nodes; displacement in the
+     renderer of the viewport; speakers. A table in `docs/shared/fixes/blender-and-export.md`: works / works with a limit / does not.
+  1. **The corners' data** (the 6 meshes): what each game's vertices say of wind and ground goes into the GLB as named attributes
+     (not as colours that Blender would paint), and the add-on keeps them.
+  2. **Wind** (plants, cloth, flags, the 1 material): a node group per game after that game's shader (`cloth.fx`, the plants' sway),
+     fed by the attributes of step 1 and one wind direction and strength for the scene; the cloth of the gateway moves on Play.
+  3. **Materials that move or change** (`unsaid.rs`): a picture that slides, a picture that changes, a second picture over the first,
+     a second map of shade, light that glows at night (one switch "night" for the scene), water, rooms behind windows, depth by a
+     map of heights, pieces that fly: each as a node group, or named as what Blender cannot show.
+  4. **Particles** (the 25): our reader of the games' particle files gives emitters (where, how many, how long, speed, size, colour
+     over life, the picture and its frames); the add-on builds each as a node system that plays on the timeline. First the gateway's
+     fires and smoke, then every kind the games ship, counted: N of M kinds built, the others named.
+  5. **All sequences and what comes and goes:** every clip as an action of its own, not only the first; what is there only at night
+     or only in a state, in collections one can switch.
+  6. **Sounds** as speakers where the object has them, if step 0 says they work.
+  Check: for each step the gateway and two objects of Anno 1800 (one with cloth, one with smoke) opened in Blender without a window,
+  one picture rendered at the viewer's camera and compared with the viewer's `--check` picture of the same moment in numbers
+  (the share of pixels that differ, and where); the count in "Not in the file" before and after. Result to `main` and `checks`.
 - [>] 2026-12-30, 17:30: a farm goes into a scene with its modules (window's yes is given); the count beside each finding of the style report; job 222 when checks has read it; R1 (files has most of the layout and Clippy findings, and the test in `island_xml.rs:346` that checks nothing).
 - [>] 2026-12-30: F51 to F54 merged (b1db1c2, 74fdc1b: a mod never reads outside its folder or the game's files; `.lnk` of Anno 1800 NOT followed until the user says yes). F55 the style report on the games' own buildings (still about one remark for every two; name the measures), F56 its speed (24 s, then 8.5 s), F59 a real mod of Anno 1800: handed in, 631394c BACK for the stamp of the kept measurements. Then: neighbours of a mod's building (Vintner first), window's kit, F57 save and load of what is built, F58 a building of Anno 117 turned by 45 degrees.
 
