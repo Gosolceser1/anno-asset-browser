@@ -11,6 +11,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- The ground of a work area has the game's grass, bushes and flowers, in both games, as thick as the game's files say. They stay put in the shows.
 - Build mode: while a street is pulled, the line at the bottom says its length and its price in the game, for example "9 new tiles · 23 Coins" (Anno 1800) or "11.0 tiles long · about 55 Denarii" (Anno 117). Only what is new is counted.
 - Anno 117: around a building with a free work area stand the things that the game puts there (hives, ponies, cockles, hippos ...), and its workers walk from one to the next, work there and go home. The apiary has 8 hives and 2 beekeepers.
 - Build mode: Shift+drag with an empty hand frames buildings and streets; C copies them, M moves them, R turns the whole group.
@@ -96,6 +97,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The Blender add-on's import no longer loses pictures of which only a smaller copy was made when Blender saves.
 
 ### Faster
+- The first object after the start opens about a second sooner, because its ground is made behind the start page (Anno 1800 2.9 to 1.9 s, Anno 117 2.8 to 1.45 s). It costs about 200 MB of memory at its most.
 - The window goes on while the program reads what a mod changes.
 - Shaders are built once and kept in a store of the program's own: 2.5 to 3.6 s at the first opening after an install, 60 to 110 ms from the second start on.
 - The ground of a work area is kept between openings: the same building opens again in 1.2 to 1.4 s (1.5 to 2.3 before), an Anno 1800 farm in 0.5 to 0.7 s (2.7 to 3.5 before). It costs 0.3 to 0.4 GB of memory.
@@ -103,6 +105,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- The small plants cost 2 to 3.6 ms a picture at 4K in a work area. Anno 117: the grass round trees has a sharp edge (the number that softens it is NOT FOUND); its loose blades are missing, and so is the grass that Anno 1800 stores in its map files.
 - Anno 117: the price of a pulled street says "about": the code that rounds it cannot be read. What a replaced street gives back is not counted in both games.
 - "Clockwork" and "Growing" on fields and other flat things still show only a few tips for the first 1 to 2 seconds. In Anno 117's work areas one building names a unit where a class belongs, so nobody goes there, and one has no workers.
 - The walls at the edge of a laid quay are not there. A lumberjack shows a tree mod's forest only with "work area" chosen. A missing mod is not opened by itself: open both. Anno 117's looping sounds that begin anywhere are not played yet (332, named by the program).

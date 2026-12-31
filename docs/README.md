@@ -164,7 +164,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | File | Title | Lines |
 |---|---|---|
 | [`ANNO117-06-ATMOSPHERE.md`](anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md) | Anno 117 — physical atmosphere, sky and aerial perspective | 687 |
-| [`ANNO117-06-SHADERS.md`](anno117/engine/rendering/ANNO117-06-SHADERS.md) | Anno 117 — shaders: what ships, how it is stored, what is recoverable | 2,521 |
+| [`ANNO117-06-SHADERS.md`](anno117/engine/rendering/ANNO117-06-SHADERS.md) | Anno 117 — shaders: what ships, how it is stored, what is recoverable | 2,524 |
 | [`ANNO117-22-SPLAT-ORDER.md`](anno117/engine/rendering/ANNO117-22-SPLAT-ORDER.md) | Anno 117 exe — splat order, material-set default, header gate | 108 |
 | [`ANNO117-ANIMATION-MAP.md`](anno117/engine/rendering/ANNO117-ANIMATION-MAP.md) | ENGINE-117-ANIMATION-MAP — Anno 117 animation config, transforms and clocks | 146 |
 | [`ANNO117-CLOTH.md`](anno117/engine/rendering/ANNO117-CLOTH.md) | ANNO 117 — cloth (Anno117.exe + the 117 archive) | 321 |
@@ -330,7 +330,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`engine-readers.md`](shared/engine/engine-readers.md) | Engine readers (Anno 1800 + Anno 117) | 79 |
 | [`feedback-actors-timing.md`](shared/engine/feedback-actors-timing.md) | Feedback actors: timing, movement and placement (Anno 1800 + Anno 117) | 2,091 |
 | [`game-data-scan.md`](shared/engine/game-data-scan.md) | Whole-game data scan (2026-12-09) | 589 |
-| [`hand-written-values.md`](shared/engine/hand-written-values.md) | Hand-written values still in the code (AGENT_PRINCIPLES 2.6 list) | 1,083 |
+| [`hand-written-values.md`](shared/engine/hand-written-values.md) | Hand-written values still in the code (AGENT_PRINCIPLES 2.6 list) | 1,086 |
 | [`light-colorgraph-defaults.md`](shared/engine/light-colorgraph-defaults.md) | LIGHT ColorGraph key defaults — Anno 1800 and Anno 117 | 42 |
 | [`shaders-117-1800.md`](shared/engine/shaders-117-1800.md) | Anno engine shaders — Anno 117 and Anno 1800 | 287 |
 | [`wiki-leads.md`](shared/engine/wiki-leads.md) | Leads from the community wikis (Anno 1800 and Anno 117): not proven, words and formulas to look for in the exes | 164 |
@@ -339,28 +339,28 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`animation-and-feedback.md`](shared/fixes/animation-and-feedback.md) | Animation and feedback actors (Anno 1800 + Anno 117) | 7,114 |
+| [`animation-and-feedback.md`](shared/fixes/animation-and-feedback.md) | Animation and feedback actors (Anno 1800 + Anno 117) | 7,117 |
 | [`app-and-tools.md`](shared/fixes/app-and-tools.md) | App, UI and tools (Anno 1800 + Anno 117) | 1,738 |
 | [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 2,648 |
 | [`blender-and-export.md`](shared/fixes/blender-and-export.md) | Blender and export (Anno 1800 + Anno 117) | 511 |
 | [`cloth-and-plants.md`](shared/fixes/cloth-and-plants.md) | Cloth, wind and plants (Anno 1800 + Anno 117) | 1,689 |
-| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 2,754 |
+| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 2,790 |
 | [`particles-and-effects.md`](shared/fixes/particles-and-effects.md) | Particles and effects (Anno 1800 + Anno 117) | 4,690 |
-| [`performance.md`](shared/fixes/performance.md) | Performance (Anno 1800 + Anno 117) | 1,672 |
-| [`rendering-and-materials.md`](shared/fixes/rendering-and-materials.md) | Rendering and materials (Anno 1800 + Anno 117) | 2,230 |
-| [`sound.md`](shared/fixes/sound.md) | Sound (Anno 1800 + Anno 117) | 4,801 |
+| [`performance.md`](shared/fixes/performance.md) | Performance (Anno 1800 + Anno 117) | 1,710 |
+| [`rendering-and-materials.md`](shared/fixes/rendering-and-materials.md) | Rendering and materials (Anno 1800 + Anno 117) | 2,299 |
+| [`sound.md`](shared/fixes/sound.md) | Sound (Anno 1800 + Anno 117) | 4,803 |
 
 ### `shared/plans/`
 
 | File | Title | Lines |
 |---|---|---|
 | [`cut-of-picture.md`](shared/plans/cut-of-picture.md) | S6: the cut of `picture.rs` (3,017 lines, read whole on 2026-12-27, commit 68c746e) | 60 |
-| [`engine-work-plan.md`](shared/plans/engine-work-plan.md) | Engine work plan (Anno 1800 + Anno 117) | 1,663 |
-| [`mail.md`](shared/plans/mail.md) | Mail between the chats (both games) | 636 |
+| [`engine-work-plan.md`](shared/plans/engine-work-plan.md) | Engine work plan (Anno 1800 + Anno 117) | 1,669 |
+| [`mail.md`](shared/plans/mail.md) | Mail between the chats (both games) | 641 |
 | [`python-to-rust.md`](shared/plans/python-to-rust.md) | What the Rust program still lacks: every Python file, one by one | 2,820 |
 | [`show-effects-polish.md`](shared/plans/show-effects-polish.md) | Polishing the Show menu of the exploded view (Anno 117 and Anno 1800) | 1,694 |
 | [`showcase-video.md`](shared/plans/showcase-video.md) | Showcase video of the exploded view (Anno 117 and Anno 1800) | 174 |
-| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 827 |
+| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 855 |
 
 ### `shared/rules/`
 
