@@ -52,15 +52,15 @@ impl Plain {
             gl.glUseProgram(program.id);
             program.set(gl, &ground::settings(Some(floor)));
             program.set_one(gl, "u_background", &Value::Floats(3, background.to_vec()));
-            unsafe {
-                gl.glDisable(DEPTH_TEST);
-                gl.glDisable(BLEND);
-                gl.glDisable(CULL_FACE);
-                gl.glBindVertexArray(self.array);
-                (gl.glDrawArrays)(TRIANGLES, 0, 3);
-                gl.glBindVertexArray(0);
-                gl.glEnable(DEPTH_TEST);
-            }
+            gl.glDisable(DEPTH_TEST);
+            gl.glDisable(BLEND);
+            gl.glDisable(CULL_FACE);
+            gl.glBindVertexArray(self.array);
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is
+            // bound has no streams, the shader makes the corners from their numbers.
+            unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+            gl.glBindVertexArray(0);
+            gl.glEnable(DEPTH_TEST);
         }
         Ok(())
     }

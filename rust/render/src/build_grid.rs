@@ -202,22 +202,12 @@ impl BuildGrid {
             Some(own) => own,
             none => {
                 let (program, mut array, mut buffer) = (Program::new(gl, VERTEX, FRAGMENT)?, 0, 0);
-                unsafe {
-                    gl.makes_array(&mut array);
-                    gl.makes_buffer(&mut buffer);
-                    gl.glBindVertexArray(array);
-                    gl.glBindBuffer(ARRAY_BUFFER, buffer);
-                    for (at, parts, from) in [(0, 4, 0_usize), (1, 4, 16)] {
-                        gl.glEnableVertexAttribArray(at);
-                        (gl.glVertexAttribPointer)(
-                            at,
-                            parts,
-                            FLOAT,
-                            0,
-                            4 * NUMBERS as i32,
-                            from as *const _,
-                        );
-                    }
+                gl.makes_array(&mut array);
+                gl.makes_buffer(&mut buffer);
+                gl.glBindVertexArray(array);
+                gl.glBindBuffer(ARRAY_BUFFER, buffer);
+                for (at, parts, from) in [(0, 4, 0_usize), (1, 4, 16)] {
+                    gl.reads_floats(buffer, at, parts, 4 * NUMBERS, from);
                 }
                 none.insert((program, array, buffer))
             }
@@ -240,33 +230,33 @@ impl BuildGrid {
             [red, green, blue, f64::from(covers)]
         };
         let colors = [own.fill, own.line, own.border].map(bright);
-        unsafe {
-            gl.glUseProgram(program.id);
-            program.set_one(gl, "u_proj", &matrix(seen.projection));
-            program.set_one(gl, "u_view", &matrix(seen.view));
-            program.set_one(gl, "u_level", &floats(1, &[seen.level]));
-            program.set_one(gl, "u_middle", &floats(2, &laid.middle));
-            program.set_one(gl, "u_thick", &floats(2, &[own.thin, own.thick]));
-            program.set_one(gl, "u_colors", &floats(4, colors.as_flattened()));
-            program.set_one(gl, "u_fade", &floats(2, &own.fade));
-            program.set_one(gl, "u_there", &floats(1, &[seen.there]));
-            if seen.over && laid.tiles != Tiles::Squares {
-                gl.glEnable(DEPTH_TEST);
-                gl.glDepthFunc(LEQUAL as u32);
-            } else {
-                gl.glDisable(DEPTH_TEST);
-            }
-            gl.glDepthMask(0);
-            gl.glDisable(CULL_FACE);
-            gl.glEnable(BLEND);
-            // STANDARD_ALPHA_BLEND_STATES; the fourth number stays how much is covered.
-            gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-            (gl.glDrawArrays)(TRIANGLES, 0, self.count);
-            gl.glDisable(BLEND);
-            gl.glDepthMask(1);
+        gl.glUseProgram(program.id);
+        program.set_one(gl, "u_proj", &matrix(seen.projection));
+        program.set_one(gl, "u_view", &matrix(seen.view));
+        program.set_one(gl, "u_level", &floats(1, &[seen.level]));
+        program.set_one(gl, "u_middle", &floats(2, &laid.middle));
+        program.set_one(gl, "u_thick", &floats(2, &[own.thin, own.thick]));
+        program.set_one(gl, "u_colors", &floats(4, colors.as_flattened()));
+        program.set_one(gl, "u_fade", &floats(2, &own.fade));
+        program.set_one(gl, "u_there", &floats(1, &[seen.there]));
+        if seen.over && laid.tiles != Tiles::Squares {
             gl.glEnable(DEPTH_TEST);
-            gl.glBindVertexArray(0);
+            gl.glDepthFunc(LEQUAL as u32);
+        } else {
+            gl.glDisable(DEPTH_TEST);
         }
+        gl.glDepthMask(0);
+        gl.glDisable(CULL_FACE);
+        gl.glEnable(BLEND);
+        // STANDARD_ALPHA_BLEND_STATES; the fourth number stays how much is covered.
+        gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+        // SAFETY: the context is current on this thread (`Gl::load`); the buffer has *count*
+        // corners, as many as were laid.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, self.count) };
+        gl.glDisable(BLEND);
+        gl.glDepthMask(1);
+        gl.glEnable(DEPTH_TEST);
+        gl.glBindVertexArray(0);
         Ok(())
     }
 

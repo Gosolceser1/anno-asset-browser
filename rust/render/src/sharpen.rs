@@ -75,6 +75,8 @@ impl Sharpening {
             program.set_one(gl, name, &Value::Floats(1, vec![own as f32]));
         }
         program.set_one(gl, "u_size", &Value::Ints(2, size.to_vec()));
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound has
+        // no streams, the shader makes the corners from their numbers.
         unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         Ok(())
     }

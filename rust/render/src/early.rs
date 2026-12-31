@@ -23,8 +23,9 @@ pub unsafe fn allow_threads(find: Loader) -> bool {
     type Allows = unsafe extern "system" fn(u32);
     static TOLD: Once = Once::new();
     let Some(there) = threads(find) else { return false };
-    // The driver's function has this shape: glext.h.
+    // SAFETY: the driver's function has this shape: glext.h.
     let allows = unsafe { std::mem::transmute::<*const c_void, Allows>(there) };
+    // SAFETY: the caller holds what `Gl::load` asks for; a number only.
     TOLD.call_once(|| unsafe { allows(AS_MANY_AS_IT_LIKES) });
     true
 }

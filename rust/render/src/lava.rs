@@ -523,36 +523,38 @@ impl Rivers {
         let mut strip = program(vertex, fragment)?;
         let expand = program(WHOLE, &texts.between[0])?;
         let dilate = program(WHOLE, &texts.between[1])?;
-        unsafe {
-            gl.glDisable(DEPTH_TEST);
-            gl.glDisable(CULL_FACE);
-            gl.glDisable(BLEND);
-            gl.glBindVertexArray(self.array);
-            gl.glBindFramebuffer(FRAMEBUFFER, self.flow[0].buffer);
-            gl.glViewport(0, 0, size[0], size[1]);
-            gl.glUseProgram(still.id);
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            gl.glUseProgram(strip.id);
-            strip.set(gl, &self.cluster);
-            bind(gl, GROUND_UNIT, self.heights);
-            gl.glEnable(BLEND);
-            let left = ONE_MINUS_SRC1_ALPHA;
-            gl.glBlendFuncSeparate(SRC1_ALPHA, left, SRC1_ALPHA, left);
-            for &(first, count) in strips {
-                (gl.glDrawArrays)(TRIANGLE_STRIP, first, count);
-            }
-            gl.glDisable(BLEND);
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(CULL_FACE);
+        gl.glDisable(BLEND);
+        gl.glBindVertexArray(self.array);
+        gl.glBindFramebuffer(FRAMEBUFFER, self.flow[0].buffer);
+        gl.glViewport(0, 0, size[0], size[1]);
+        gl.glUseProgram(still.id);
+        // SAFETY: the context is current on this thread (`Gl::load`); the programs of this step
+        // read no stream, and the array has at least the corners of a strip.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glUseProgram(strip.id);
+        strip.set(gl, &self.cluster);
+        bind(gl, GROUND_UNIT, self.heights);
+        gl.glEnable(BLEND);
+        let left = ONE_MINUS_SRC1_ALPHA;
+        gl.glBlendFuncSeparate(SRC1_ALPHA, left, SRC1_ALPHA, left);
+        for &(first, count) in strips {
+            // SAFETY: the context is current on this thread (`Gl::load`); the parts of `Lava`
+            // lie in the corners that `upload` has filled.
+            unsafe { (gl.glDrawArrays)(TRIANGLE_STRIP, first, count) };
         }
+        gl.glDisable(BLEND);
         for mut own in [expand, dilate] {
-            unsafe {
-                gl.glBindFramebuffer(FRAMEBUFFER, self.flow[1].buffer);
-                gl.glUseProgram(own.id);
-                own.set(gl, &self.cluster);
-                bind(gl, FLOW_UNIT, self.flow[0].colors[0]);
-                (gl.glDrawArrays)(TRIANGLES, 0, 3);
-                gl.glUseProgram(0);
-                gl.glDeleteProgram(own.id);
-            }
+            gl.glBindFramebuffer(FRAMEBUFFER, self.flow[1].buffer);
+            gl.glUseProgram(own.id);
+            own.set(gl, &self.cluster);
+            bind(gl, FLOW_UNIT, self.flow[0].colors[0]);
+            // SAFETY: the context is current on this thread (`Gl::load`); the programs of this
+            // step read no stream, and the array has at least the corners of a strip.
+            unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+            gl.glUseProgram(0);
+            gl.glDeleteProgram(own.id);
             self.flow.swap(0, 1);
         }
         gl.glDeleteProgram(still.id);
@@ -610,6 +612,8 @@ impl Rivers {
         for &(flags, offset, first, count) in &self.draws {
             own.set_one(gl, "cIWFlags", &Value::Ints(1, vec![flags as i32]));
             own.set_one(gl, "cIWLavaFlowOffset", &number(offset));
+            // SAFETY: the context is current on this thread (`Gl::load`); the parts of `Lava` lie
+            // in the corners that `upload` has filled.
             unsafe { (gl.glDrawArrays)(PATCHES, first, count) };
         }
         gl.glColorMaski(1, 1, 1, 1, 1);
@@ -640,41 +644,37 @@ fn bind(gl: &Gl, unit: i32, texture: u32) {
 fn upload(gl: &Gl, corners: &[f32]) -> (u32, u32) {
     let (mut array, mut buffer) = (0, 0);
     let step = size_of::<f32>() * CORNER_FLOATS;
-    unsafe {
-        gl.makes_array(&mut array);
-        gl.makes_buffer(&mut buffer);
-        gl.glBindVertexArray(array);
-        gl.glBindBuffer(ARRAY_BUFFER, buffer);
-        gl.fills_buffer(ARRAY_BUFFER, corners, STATIC_DRAW);
-        let mut at = 0;
-        for (place, count) in (0..).zip(PARTS) {
-            gl.glEnableVertexAttribArray(place);
-            let from = std::ptr::without_provenance(at);
-            (gl.glVertexAttribPointer)(place, count, FLOAT, 0, step as i32, from);
-            at += size_of::<f32>() * count as usize;
-        }
-        gl.glBindVertexArray(0);
+    // Without a river there is one triangle of nothing: what draws three corners reads three.
+    let nothing = [0.0; 3 * CORNER_FLOATS];
+    let corners = if corners.is_empty() { &nothing } else { corners };
+    gl.makes_array(&mut array);
+    gl.makes_buffer(&mut buffer);
+    gl.glBindVertexArray(array);
+    gl.glBindBuffer(ARRAY_BUFFER, buffer);
+    gl.fills_buffer(ARRAY_BUFFER, corners, STATIC_DRAW);
+    let mut at = 0;
+    for (place, count) in (0..).zip(PARTS) {
+        gl.reads_floats(buffer, place, count, step, at);
+        at += size_of::<f32>() * count as usize;
     }
+    gl.glBindVertexArray(0);
     (array, buffer)
 }
 
 fn heights(gl: &Gl, lava: &Lava) -> u32 {
     let (own, mut texture) = (&lava.terrain, 0);
     let size = own.texels as i32;
-    unsafe {
-        gl.makes_texture(&mut texture);
-        gl.glActiveTexture(TEXTURE0);
-        gl.glBindTexture(TEXTURE_2D, texture);
-        let data = own.heights.as_ptr().cast();
-        (gl.glTexImage2D)(TEXTURE_2D, 0, R16_SNORM, size, size, 0, RED, SHORT, data);
-        for (what, how) in [
-            (TEXTURE_MIN_FILTER, LINEAR),
-            (TEXTURE_MAG_FILTER, LINEAR),
-            (WRAP_S, CLAMP_TO_EDGE),
-            (WRAP_T, CLAMP_TO_EDGE),
-        ] {
-            gl.glTexParameteri(TEXTURE_2D, what, how);
-        }
+    gl.makes_texture(&mut texture);
+    gl.glActiveTexture(TEXTURE0);
+    gl.glBindTexture(TEXTURE_2D, texture);
+    gl.takes_flat(TEXTURE_2D, 0, R16_SNORM, [size; 2], (RED, SHORT), &own.heights);
+    for (what, how) in [
+        (TEXTURE_MIN_FILTER, LINEAR),
+        (TEXTURE_MAG_FILTER, LINEAR),
+        (WRAP_S, CLAMP_TO_EDGE),
+        (WRAP_T, CLAMP_TO_EDGE),
+    ] {
+        gl.glTexParameteri(TEXTURE_2D, what, how);
     }
     texture
 }

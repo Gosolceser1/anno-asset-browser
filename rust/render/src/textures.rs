@@ -17,6 +17,7 @@ pub struct Textures {
 /// The game's *limit*, or that of the card.
 pub(crate) fn sharpest(gl: &Gl, limit: Option<f32>) -> f32 {
     let mut most = 0.0;
+    // SAFETY: the context is current on this thread (`Gl::load`); the driver writes one number.
     unsafe { (gl.glGetFloatv)(MAX_ANISOTROPY, &mut most) };
     limit.map_or(0.0, |limit| limit.min(most))
 }
@@ -51,6 +52,8 @@ impl Textures {
             for (level, &(across, down, blocks)) in dds.levels.iter().enumerate() {
                 let (level, across, down) = (level as i32, across as i32, down as i32);
                 let (bytes, blocks) = (blocks.len() as i32, at(blocks));
+                // SAFETY: the context is current on this thread (`Gl::load`); *blocks* is a list of so many
+                // bytes, or their place in the buffer that `fetched` has bound.
                 unsafe {
                     (gl.glCompressedTexImage2D)(
                         TEXTURE_2D, level, dds.format, across, down, 0, bytes, blocks,
@@ -117,19 +120,8 @@ impl Textures {
         numbers: u32,
         texels: &[u8],
     ) {
-        unsafe {
-            (gl.glTexImage2D)(
-                TEXTURE_2D,
-                level as i32,
-                inside,
-                size.0 as i32,
-                size.1 as i32,
-                0,
-                RGBA,
-                numbers,
-                texels.as_ptr().cast(),
-            );
-        }
+        let size = [size.0 as i32, size.1 as i32];
+        gl.takes_flat(TEXTURE_2D, level as i32, inside, size, (RGBA, numbers), texels);
         crate::pause::gives();
     }
 

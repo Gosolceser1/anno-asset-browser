@@ -473,7 +473,7 @@ impl Falls {
         // SAFETY: `gl` holds the functions of the context that is current on this thread; `own` has
         // room for the three names; `cube` has checked that each level has side * side * side bytes,
         // which the driver copies before the call ends.
-        unsafe {
+        {
             gl.makes_textures(&mut own);
             gl.glActiveTexture(TEXTURE0);
             for table in &own[..2] {
@@ -482,14 +482,11 @@ impl Falls {
                 gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
             }
             gl.glBindTexture(TEXTURE_3D, own[2]);
-            gl.glPixelStorei(UNPACK_ALIGNMENT, 1);
             for (level, texels) in noise.cube.levels.iter().enumerate() {
                 let side = (noise.cube.side >> level).max(1) as i32;
-                let (level, data) = (level as i32, texels.as_ptr().cast());
-                #[rustfmt::skip]
-                (gl.glTexImage3D)(TEXTURE_3D, level, R8, side, side, side, 0, RED, UNSIGNED_BYTE, data);
+                let form = (RED, UNSIGNED_BYTE);
+                gl.takes_deep(TEXTURE_3D, level as i32, R8, [side; 3], form, texels);
             }
-            gl.glPixelStorei(UNPACK_ALIGNMENT, 4);
             // cLinearWrapSampler
             let ends = [WRAP_S, WRAP_T, WRAP_R].map(|own| (own, REPEAT));
             let ways = [(TEXTURE_MIN_FILTER, LINEAR_MIPMAP_LINEAR), (TEXTURE_MAG_FILTER, LINEAR)];

@@ -519,24 +519,10 @@ impl Shadows {
     fn ready(&mut self, gl: &Gl) -> Result<(), String> {
         let size = [self.rules.numbers.atlas; 2];
         self.atlas.ready(gl, size, true)?;
-        unsafe {
-            gl.glBindTexture(TEXTURE_2D, self.atlas.texture);
-            let nothing = std::ptr::null();
-            let [across, down] = size;
-            (gl.glTexImage2D)(
-                TEXTURE_2D,
-                0,
-                DEPTH32F,
-                across,
-                down,
-                0,
-                DEPTH_COMPONENT,
-                FLOAT,
-                nothing,
-            );
-            // cLinearClampCmpSampler; lit where the point is no farther than the map.
-            gl.glTexParameteri(TEXTURE_2D, COMPARE_FUNC, GEQUAL);
-        }
+        gl.glBindTexture(TEXTURE_2D, self.atlas.texture);
+        gl.has_flat(TEXTURE_2D, 0, DEPTH32F, size, DEPTH_COMPONENT);
+        // cLinearClampCmpSampler; lit where the point is no farther than the map.
+        gl.glTexParameteri(TEXTURE_2D, COMPARE_FUNC, GEQUAL);
         Ok(())
     }
 

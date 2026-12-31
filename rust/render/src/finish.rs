@@ -143,6 +143,7 @@ pub struct Finish {
 /// The samples of a pixel that the card can do, the most first.
 pub fn samples(gl: &Gl) -> impl Iterator<Item = i32> {
     let mut most = 0;
+    // SAFETY: the context is current on this thread (`Gl::load`); the driver writes one number.
     unsafe { (gl.glGetIntegerv)(MAX_SAMPLES, &mut most) };
     SMOOTH.into_iter().filter(move |&own| own <= most)
 }
@@ -173,20 +174,15 @@ impl Finish {
 
     /// Use the *noise* of the game *model* from now on, so much of it.
     pub fn take_noise(&mut self, gl: &Gl, noise: &Noise, strength: f32, model: Model) {
-        let [across, down] = noise.size;
         let mut texture = self.noise.map_or(0, |own| own.0);
-        unsafe {
-            if texture == 0 {
-                gl.makes_texture(&mut texture);
-            }
-            gl.glActiveTexture(TEXTURE0);
-            gl.glBindTexture(TEXTURE_2D, texture);
-            let texels = noise.texels.as_ptr().cast();
-            let kind = TEXTURE_2D;
-            (gl.glTexImage2D)(kind, 0, R8, across, down, 0, RED, UNSIGNED_BYTE, texels);
-            for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                gl.glTexParameteri(TEXTURE_2D, what, NEAREST);
-            }
+        if texture == 0 {
+            gl.makes_texture(&mut texture);
+        }
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, texture);
+        gl.takes_flat(TEXTURE_2D, 0, R8, noise.size, (RED, UNSIGNED_BYTE), &noise.texels);
+        for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
+            gl.glTexParameteri(TEXTURE_2D, what, NEAREST);
         }
         self.noise = Some((texture, strength, model));
     }
@@ -532,23 +528,23 @@ impl Finish {
         let samples = if many_colors { frame.samples } else { 1 };
         let noise = noise.map_or(0.0, |own| own.1);
         program.set(gl, &settings(light, background, samples, frame.size[1], noise, bright));
-        unsafe {
-            gl.glDisable(BLEND);
-            gl.glDisable(CULL_FACE);
-            gl.glDisable(POLYGON_OFFSET_FILL);
-            if averages {
-                gl.glDisable(DEPTH_TEST)
-            } else {
-                gl.glEnable(DEPTH_TEST)
-            }
-            gl.glDepthFunc(ALWAYS);
-            gl.glDepthMask(1);
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            gl.glBindVertexArray(0);
-            gl.glDepthFunc(LESS);
-            gl.glEnable(DEPTH_TEST);
-            gl.glActiveTexture(TEXTURE0);
+        gl.glDisable(BLEND);
+        gl.glDisable(CULL_FACE);
+        gl.glDisable(POLYGON_OFFSET_FILL);
+        if averages {
+            gl.glDisable(DEPTH_TEST)
+        } else {
+            gl.glEnable(DEPTH_TEST)
         }
+        gl.glDepthFunc(ALWAYS);
+        gl.glDepthMask(1);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindVertexArray(0);
+        gl.glDepthFunc(LESS);
+        gl.glEnable(DEPTH_TEST);
+        gl.glActiveTexture(TEXTURE0);
         Ok(())
     }
 

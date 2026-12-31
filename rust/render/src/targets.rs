@@ -1,5 +1,4 @@
 //! Pictures that are drawn into instead of the window.
-use std::ptr::null;
 
 use crate::gl::*;
 
@@ -20,22 +19,11 @@ impl DepthTarget {
         }
         self.forget(gl);
         let smooth = if compares { LINEAR } else { NEAREST };
-        let good = unsafe {
+        let good = {
             gl.makes_texture(&mut self.texture);
             gl.glActiveTexture(TEXTURE0);
             gl.glBindTexture(TEXTURE_2D, self.texture);
-            let [across, down] = size;
-            (gl.glTexImage2D)(
-                TEXTURE_2D,
-                0,
-                DEPTH24,
-                across,
-                down,
-                0,
-                DEPTH_COMPONENT,
-                FLOAT,
-                null(),
-            );
+            gl.has_flat(TEXTURE_2D, 0, DEPTH24, size, DEPTH_COMPONENT);
             for (what, value) in [
                 (TEXTURE_MIN_FILTER, smooth),
                 (TEXTURE_MAG_FILTER, smooth),
@@ -124,7 +112,7 @@ impl Target {
         self.forget(gl);
         (self.size, self.samples) = (size, samples);
         let kind = self.kind();
-        let good = unsafe {
+        let good = {
             gl.makes_frame(&mut self.buffer);
             gl.glBindFramebuffer(FRAMEBUFFER, self.buffer);
             gl.glActiveTexture(TEXTURE0);
@@ -157,24 +145,22 @@ impl Target {
         if self.samples > 0 { TEXTURE_2D_SAMPLES } else { TEXTURE_2D }
     }
 
-    unsafe fn shape(&self, gl: &Gl, texture: u32, format: i32, given: u32) {
+    fn shape(&self, gl: &Gl, texture: u32, format: i32, given: u32) {
         let ([across, down], samples) = (self.size, self.samples);
-        unsafe {
-            gl.glBindTexture(self.kind(), texture);
-            if samples > 0 {
-                let kind = TEXTURE_2D_SAMPLES;
-                gl.glTexImage2DMultisample(kind, samples, format as u32, across, down, 1);
-                return;
-            }
-            (gl.glTexImage2D)(TEXTURE_2D, 0, format, across, down, 0, given, FLOAT, null());
-            for (what, value) in [
-                (TEXTURE_MIN_FILTER, NEAREST),
-                (TEXTURE_MAG_FILTER, NEAREST),
-                (WRAP_S, CLAMP_TO_EDGE),
-                (WRAP_T, CLAMP_TO_EDGE),
-            ] {
-                gl.glTexParameteri(TEXTURE_2D, what, value);
-            }
+        gl.glBindTexture(self.kind(), texture);
+        if samples > 0 {
+            let kind = TEXTURE_2D_SAMPLES;
+            gl.glTexImage2DMultisample(kind, samples, format as u32, across, down, 1);
+            return;
+        }
+        gl.has_flat(TEXTURE_2D, 0, format, self.size, given);
+        for (what, value) in [
+            (TEXTURE_MIN_FILTER, NEAREST),
+            (TEXTURE_MAG_FILTER, NEAREST),
+            (WRAP_S, CLAMP_TO_EDGE),
+            (WRAP_T, CLAMP_TO_EDGE),
+        ] {
+            gl.glTexParameteri(TEXTURE_2D, what, value);
         }
     }
 
@@ -245,23 +231,18 @@ pub fn beside<T>(gl: &Gl, draw: impl FnOnce() -> T) -> T {
 
 /// The framebuffer that is bound, and its viewport.
 pub struct Bound {
-    buffer: i32,
+    buffer: u32,
     pub place: [i32; 4],
 }
 
 impl Bound {
     pub fn now(gl: &Gl) -> Self {
-        let mut own = Self { buffer: 0, place: [0; 4] };
-        unsafe {
-            (gl.glGetIntegerv)(FRAMEBUFFER_BINDING, &mut own.buffer);
-            (gl.glGetIntegerv)(VIEWPORT, own.place.as_mut_ptr());
-        }
-        own
+        Self { buffer: gl.bound_frame(), place: gl.bound_place() }
     }
 
     pub fn again(&self, gl: &Gl) {
         let [x, y, across, down] = self.place;
-        gl.glBindFramebuffer(FRAMEBUFFER, self.buffer as u32);
+        gl.glBindFramebuffer(FRAMEBUFFER, self.buffer);
         gl.glViewport(x, y, across, down);
     }
 }

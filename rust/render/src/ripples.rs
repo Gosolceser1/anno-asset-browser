@@ -7,7 +7,6 @@
 //! picture is NOT FOUND.
 use std::f64::consts::{PI, TAU};
 use std::fmt::Write;
-use std::ptr::null;
 
 use anno_files::ripples_117::Ripples as Rules;
 
@@ -117,12 +116,12 @@ impl Ripples {
                 ("u_water_caustic_curve".into(), floats(&rules.caustic_curve())),
             ],
         };
-        let good = unsafe {
+        let good = {
             gl.makes_array(&mut own.array);
             gl.glActiveTexture(TEXTURE0);
             gl.makes_texture(&mut own.slopes);
             gl.glBindTexture(LAYERS, own.slopes);
-            (gl.glTexImage3D)(LAYERS, 0, RG16F, size, size, 1, 0, RGBA, FLOAT, null());
+            gl.has_deep(LAYERS, 0, RG16F, [size, size, 1], RGBA);
             for (what, value) in [
                 (MAX_LEVEL, rules.sizes as i32 - 1),
                 (TEXTURE_MIN_FILTER, LINEAR_MIPMAP_LINEAR),
@@ -181,6 +180,8 @@ impl Ripples {
             gl.glActiveTexture(TEXTURE0);
             gl.glBindTexture(TEXTURE_2D, from);
             program.set(gl, &own);
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+            // has no streams, the shader makes the corners from their numbers.
             unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         };
         if self.made_for != Some(self.wind) {

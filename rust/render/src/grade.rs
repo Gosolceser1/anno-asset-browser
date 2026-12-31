@@ -45,22 +45,19 @@ fn fill(gl: &Gl, texture: u32, table: &ColorTable) {
         Texels::HalfFloats(own) => (RGB16F, HALF_FLOAT, own),
         Texels::Floats(own) => (RGB32F, FLOAT, own),
     };
-    unsafe {
-        gl.glActiveTexture(TEXTURE0);
-        gl.glBindTexture(TEXTURE_3D, texture);
-        let data = texels.as_ptr().cast();
-        (gl.glTexImage3D)(TEXTURE_3D, 0, kept, size, size, size, 0, RGB, given, data);
-        for (what, value) in [
-            (TEXTURE_MIN_FILTER, LINEAR),
-            (TEXTURE_MAG_FILTER, LINEAR),
-            (WRAP_S, CLAMP_TO_EDGE),
-            (WRAP_T, CLAMP_TO_EDGE),
-            (WRAP_R, CLAMP_TO_EDGE),
-        ] {
-            gl.glTexParameteri(TEXTURE_3D, what, value);
-        }
-        gl.glBindTexture(TEXTURE_3D, 0);
+    gl.glActiveTexture(TEXTURE0);
+    gl.glBindTexture(TEXTURE_3D, texture);
+    gl.takes_deep(TEXTURE_3D, 0, kept, [size; 3], (RGB, given), texels);
+    for (what, value) in [
+        (TEXTURE_MIN_FILTER, LINEAR),
+        (TEXTURE_MAG_FILTER, LINEAR),
+        (WRAP_S, CLAMP_TO_EDGE),
+        (WRAP_T, CLAMP_TO_EDGE),
+        (WRAP_R, CLAMP_TO_EDGE),
+    ] {
+        gl.glTexParameteri(TEXTURE_3D, what, value);
     }
+    gl.glBindTexture(TEXTURE_3D, 0);
 }
 
 /// Bind the table *own* and give the settings for it, also for none: the shaders have a unit of its

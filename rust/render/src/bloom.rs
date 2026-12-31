@@ -169,6 +169,8 @@ impl Steps {
             program.set_one(gl, place, value);
         }
         program.set(gl, more);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound has
+        // no streams, the shader makes the corners from their numbers.
         unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         Ok(())
     }

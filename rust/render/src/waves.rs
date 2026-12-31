@@ -1,7 +1,6 @@
 //! The small waves of Anno 1800: the slopes of a sea whose heights are shipped for each moment.
 //! The engine works them out anew for every picture (0x141d157b0); the twin of
 //! app/water_gradients_1800.py.
-use std::ptr::null;
 
 use anno_files::water::WaveClock;
 
@@ -65,26 +64,30 @@ impl Waves {
         let program = Program::new(gl, SCREEN, SLOPES)?;
         let [across, down] = own.size;
         let (mut textures, mut buffer, mut array) = ([0; 2], 0, 0);
-        let good = unsafe {
+        let good = {
             gl.makes_array(&mut array);
             gl.glActiveTexture(TEXTURE0);
             gl.makes_textures(&mut textures);
             gl.glBindTexture(LAYERS, textures[0]);
-            (gl.glCompressedTexImage3D)(
-                LAYERS,
-                0,
-                own.format,
-                across,
-                down,
-                own.slices,
-                0,
-                own.blocks.len() as i32,
-                own.blocks.as_ptr().cast(),
-            );
+            // SAFETY: the context is current on this thread (`Gl::load`); the driver reads as many
+            // bytes as the list is told to have.
+            unsafe {
+                (gl.glCompressedTexImage3D)(
+                    LAYERS,
+                    0,
+                    own.format,
+                    across,
+                    down,
+                    own.slices,
+                    0,
+                    own.blocks.len() as i32,
+                    own.blocks.as_ptr().cast(),
+                );
+            }
             gl.glTexParameteri(LAYERS, TEXTURE_MIN_FILTER, NEAREST);
             gl.glTexParameteri(LAYERS, TEXTURE_MAG_FILTER, NEAREST);
             gl.glBindTexture(LAYERS, textures[1]);
-            (gl.glTexImage3D)(LAYERS, 0, RG16F, across, down, 1, 0, RGBA, FLOAT, null());
+            gl.has_deep(LAYERS, 0, RG16F, [across, down, 1], RGBA);
             for (what, value) in [
                 (MAX_LEVEL, clock.sizes as i32 - 1),
                 (TEXTURE_MIN_FILTER, LINEAR_MIPMAP_LINEAR),
@@ -136,13 +139,13 @@ impl Waves {
         gl.glBindTexture(LAYERS, self.heights);
         self.program.set_one(gl, "u_heights", &Value::Ints(1, vec![0]));
         self.program.set_one(gl, "u_wave_time", &Value::Floats(1, vec![time]));
-        unsafe {
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            gl.glBindTexture(LAYERS, self.slopes);
-            gl.glGenerateMipmap(LAYERS);
-            gl.glBindTexture(LAYERS, 0);
-            gl.glBindVertexArray(0);
-        }
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindTexture(LAYERS, self.slopes);
+        gl.glGenerateMipmap(LAYERS);
+        gl.glBindTexture(LAYERS, 0);
+        gl.glBindVertexArray(0);
     }
 
     pub fn forget(&mut self, gl: &Gl) {

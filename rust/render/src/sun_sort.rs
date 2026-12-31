@@ -135,17 +135,23 @@ impl SunSort {
             self.last.extend_from_slice(commands);
             fill(gl, self.given, commands);
         }
-        unsafe {
-            (more.glBindBufferBase)(STORAGE_BUFFER, THINGS, self.things);
-            (more.glBindBufferBase)(STORAGE_BUFFER, GIVEN, self.given);
-            (more.glBindBufferBase)(STORAGE_BUFFER, COUNTS, self.counts);
-            (more.glBindBufferBase)(STORAGE_BUFFER, DRAWS, draws);
-            gl.glUseProgram(self.program.id);
-            self.program.set(gl, &settings);
-            (more.glDispatchCompute)((things.len() as u32).div_ceil(GROUP), 1, 1);
-            (more.glMemoryBarrier)(COMMAND_BARRIER);
-            (more.glBindBufferBase)(STORAGE_BUFFER, DRAWS, 0);
-        }
+        // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+        unsafe { (more.glBindBufferBase)(STORAGE_BUFFER, THINGS, self.things) };
+        // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+        unsafe { (more.glBindBufferBase)(STORAGE_BUFFER, GIVEN, self.given) };
+        // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+        unsafe { (more.glBindBufferBase)(STORAGE_BUFFER, COUNTS, self.counts) };
+        // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+        unsafe { (more.glBindBufferBase)(STORAGE_BUFFER, DRAWS, draws) };
+        gl.glUseProgram(self.program.id);
+        self.program.set(gl, &settings);
+        // SAFETY: the context is current on this thread (`Gl::load`); the buffers were filled
+        // above, and the shader is told how many there are.
+        unsafe { (more.glDispatchCompute)((things.len() as u32).div_ceil(GROUP), 1, 1) };
+        // SAFETY: the context is current on this thread (`Gl::load`).
+        unsafe { (more.glMemoryBarrier)(COMMAND_BARRIER) };
+        // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+        unsafe { (more.glBindBufferBase)(STORAGE_BUFFER, DRAWS, 0) };
     }
 
     pub fn forget(&mut self, gl: &Gl) {

@@ -29,38 +29,35 @@ impl Lines {
             Some(own) => own,
             none => {
                 let (program, mut array, mut buffer) = (Program::new(gl, VERTEX, FRAGMENT)?, 0, 0);
-                unsafe {
-                    gl.makes_array(&mut array);
-                    gl.makes_buffer(&mut buffer);
-                    gl.glBindVertexArray(array);
-                    gl.glBindBuffer(ARRAY_BUFFER, buffer);
-                    gl.glEnableVertexAttribArray(0);
-                    (gl.glVertexAttribPointer)(0, 3, FLOAT, 0, 12, std::ptr::null());
-                }
+                gl.makes_array(&mut array);
+                gl.makes_buffer(&mut buffer);
+                gl.glBindVertexArray(array);
+                gl.glBindBuffer(ARRAY_BUFFER, buffer);
+                gl.reads_floats(buffer, 0, 3, 12, 0);
                 none.insert((program, array, buffer))
             }
         };
         let floats = |own: &Matrix| Value::Matrices4(own.iter().map(|&at| at as f32).collect());
-        unsafe {
-            gl.glUseProgram(program.id);
-            program.set_one(gl, "u_proj", &floats(projection));
-            program.set_one(gl, "u_view", &floats(view));
-            program.set_one(gl, "u_color", &Value::Floats(3, color.to_vec()));
-            program.set_one(gl, "u_hides", &Value::Ints(1, vec![depth.is_some().into()]));
-            if let Some(depth) = depth {
-                program.set_one(gl, "u_depth", &Value::Ints(1, vec![0]));
-                gl.glActiveTexture(TEXTURE0);
-                gl.glBindTexture(TEXTURE_2D, depth);
-            }
-            gl.glDisable(DEPTH_TEST);
-            gl.glDisable(BLEND);
-            gl.glBindVertexArray(*array);
-            gl.glBindBuffer(ARRAY_BUFFER, *buffer);
-            gl.fills_buffer(ARRAY_BUFFER, ends, STREAM_DRAW);
-            (gl.glDrawArrays)(LINES, 0, ends.len() as i32);
-            gl.glBindVertexArray(0);
-            gl.glEnable(DEPTH_TEST);
+        gl.glUseProgram(program.id);
+        program.set_one(gl, "u_proj", &floats(projection));
+        program.set_one(gl, "u_view", &floats(view));
+        program.set_one(gl, "u_color", &Value::Floats(3, color.to_vec()));
+        program.set_one(gl, "u_hides", &Value::Ints(1, vec![depth.is_some().into()]));
+        if let Some(depth) = depth {
+            program.set_one(gl, "u_depth", &Value::Ints(1, vec![0]));
+            gl.glActiveTexture(TEXTURE0);
+            gl.glBindTexture(TEXTURE_2D, depth);
         }
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(BLEND);
+        gl.glBindVertexArray(*array);
+        gl.glBindBuffer(ARRAY_BUFFER, *buffer);
+        gl.fills_buffer(ARRAY_BUFFER, ends, STREAM_DRAW);
+        // SAFETY: the context is current on this thread (`Gl::load`); the buffer has just got
+        // so many ends.
+        unsafe { (gl.glDrawArrays)(LINES, 0, ends.len() as i32) };
+        gl.glBindVertexArray(0);
+        gl.glEnable(DEPTH_TEST);
         Ok(())
     }
 

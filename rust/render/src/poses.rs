@@ -99,7 +99,7 @@ impl Compute {
         if [dispatch, barrier, image].iter().any(|own| own.is_null()) {
             return None;
         }
-        // The driver's functions have these shapes: glcorearb.h.
+        // SAFETY: the driver's functions have these shapes: glcorearb.h.
         unsafe {
             Some(Self {
                 dispatch: std::mem::transmute::<
@@ -148,6 +148,7 @@ impl Poses {
         keys: &[[u32; 4]],
         joints: &[[u32; 4]],
     ) -> Result<Self, String> {
+        // SAFETY: the caller holds what `Gl::load` asks for.
         let compute = unsafe { Compute::load(find) }.ok_or("OpenGL has no compute shaders")?;
         let made = |text: &str| {
             let text = text.replace("//@ unpacked", UNPACKED);
@@ -192,25 +193,28 @@ impl Poses {
         self.room(gl, Buffer::Samples, orders.curves.len() * SAMPLE);
         let texture = bones.room(gl, count);
         let counts = [orders.curves.len(), orders.blends.len()];
-        unsafe {
-            for (at, &own) in self.buffers.iter().enumerate() {
-                gl.glBindBufferBase(STORAGE_BUFFER, at as u32, own);
-            }
-            (self.compute.image)(0, texture, 0, 0, 0, READ_WRITE, RGBA32F as u32);
-            for ((program, count), barrier) in
-                self.programs.iter_mut().zip(counts).zip([STORAGE_BARRIER, FETCH_BARRIER])
-            {
-                if count == 0 {
-                    continue;
-                }
-                gl.glUseProgram(program.id);
-                program.set_one(gl, "u_commands", &Value::Ints(1, vec![count as i32]));
-                (self.compute.dispatch)(count.div_ceil(GROUP) as u32, 1, 1);
-                (self.compute.barrier)(barrier);
-            }
-            (self.compute.image)(0, 0, 0, 0, 0, READ_WRITE, RGBA32F as u32);
-            gl.glBindBuffer(STORAGE_BUFFER, 0);
+        for (at, &own) in self.buffers.iter().enumerate() {
+            gl.glBindBufferBase(STORAGE_BUFFER, at as u32, own);
         }
+        // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+        unsafe { (self.compute.image)(0, texture, 0, 0, 0, READ_WRITE, RGBA32F as u32) };
+        for ((program, count), barrier) in
+            self.programs.iter_mut().zip(counts).zip([STORAGE_BARRIER, FETCH_BARRIER])
+        {
+            if count == 0 {
+                continue;
+            }
+            gl.glUseProgram(program.id);
+            program.set_one(gl, "u_commands", &Value::Ints(1, vec![count as i32]));
+            // SAFETY: the context is current on this thread (`Gl::load`); the six buffers have
+            // room for all commands (`fill`, `room`).
+            unsafe { (self.compute.dispatch)(count.div_ceil(GROUP) as u32, 1, 1) };
+            // SAFETY: the context is current on this thread (`Gl::load`).
+            unsafe { (self.compute.barrier)(barrier) };
+        }
+        // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+        unsafe { (self.compute.image)(0, 0, 0, 0, 0, READ_WRITE, RGBA32F as u32) };
+        gl.glBindBuffer(STORAGE_BUFFER, 0);
     }
 
     pub fn forget(&mut self, gl: &Gl) {

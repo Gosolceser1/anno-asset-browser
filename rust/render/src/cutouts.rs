@@ -33,10 +33,7 @@ impl Openings {
     /// Of the hole with that *number* so much is open now, 0 to 1.
     pub fn opens(&mut self, gl: &Gl, texture: u32, number: u8, share: f32) {
         self.pixels[4 * usize::from(number)] = (share.clamp(0.0, 1.0) * 255.0).round() as u8;
-        let row = self.pixels.as_ptr().cast();
-        unsafe {
-            gl.glBindTexture(TEXTURE_2D, texture);
-            (gl.glTexSubImage2D)(TEXTURE_2D, 0, 0, 0, NUMBERS as i32, 1, RGBA, UNSIGNED_BYTE, row);
-        }
+        gl.glBindTexture(TEXTURE_2D, texture);
+        gl.takes_again(TEXTURE_2D, [NUMBERS as i32, 1], (RGBA, UNSIGNED_BYTE), &self.pixels);
     }
 }

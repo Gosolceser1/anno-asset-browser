@@ -225,10 +225,10 @@ impl Shimmering {
                 "u_into",
                 &Value::Floats(2, into.size.map(|own| own as f32).to_vec()),
             );
-            unsafe {
-                (gl.glDrawArrays)(TRIANGLES, 0, 3);
-                (0..2).for_each(|unit| gl.glBindSampler(unit, 0));
-            }
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is
+            // bound has no streams, the shader makes the corners from their numbers.
+            unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+            (0..2).for_each(|unit| gl.glBindSampler(unit, 0));
             before = into.colors[0];
         }
         Ok(before)
@@ -267,31 +267,15 @@ fn with_depth(gl: &Gl, own: &Volume) -> u32 {
         (TEXTURE_MAG_FILTER, LINEAR),
         (MAX_LEVEL, last),
     ];
-    unsafe {
-        gl.makes_texture(&mut texture);
-        gl.glActiveTexture(TEXTURE0 + 3);
-        gl.glBindTexture(TEXTURE_3D, texture);
-        gl.glPixelStorei(UNPACK_ALIGNMENT, 1); // the small ones have rows of one and two bytes
-        for (level, dots) in (0..).zip(&own.levels) {
-            let [across, down, deep] = own.size.map(|one| (one >> level).max(1) as i32);
-            let data = dots.as_ptr().cast();
-            (gl.glTexImage3D)(
-                TEXTURE_3D,
-                level,
-                R8,
-                across,
-                down,
-                deep,
-                0,
-                RED,
-                UNSIGNED_BYTE,
-                data,
-            );
-        }
-        gl.glPixelStorei(UNPACK_ALIGNMENT, 4);
-        for (what, value) in around.into_iter().chain(between) {
-            gl.glTexParameteri(TEXTURE_3D, what, value);
-        }
+    gl.makes_texture(&mut texture);
+    gl.glActiveTexture(TEXTURE0 + 3);
+    gl.glBindTexture(TEXTURE_3D, texture);
+    for (level, dots) in (0..).zip(&own.levels) {
+        let size = own.size.map(|one| (one >> level).max(1) as i32);
+        gl.takes_deep(TEXTURE_3D, level, R8, size, (RED, UNSIGNED_BYTE), dots);
+    }
+    for (what, value) in around.into_iter().chain(between) {
+        gl.glTexParameteri(TEXTURE_3D, what, value);
     }
     texture
 }

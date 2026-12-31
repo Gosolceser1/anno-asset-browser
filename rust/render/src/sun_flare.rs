@@ -193,6 +193,8 @@ impl Flares {
         let sun = light.game.as_ref().map_or([0.0; 3], |own| own.uncapped_sun.map(f64::from));
         program.set(gl, &asks(&self.own.rules, stands, projection, sun, seconds));
         let many = self.own.rules.pieces.len() as i32;
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound has
+        // no streams, the shader makes the corners from their numbers.
         unsafe { (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, many) };
         end(gl);
         Ok(())

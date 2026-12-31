@@ -62,6 +62,8 @@ impl Eye {
                 self.forget_question(gl);
                 self.shrink(gl, scene)?;
                 let mut found = vec![0.0; NUMBERS];
+                // SAFETY: the context is current on this thread (`Gl::load`); the list has room for
+                // all NUMBERS.
                 unsafe { self.read(gl, found.as_mut_ptr().cast()) };
                 let direct = self.rules.direct(covered(&found));
                 State { seconds, bright: self.rules.capped(direct), direct, looked: seconds }
@@ -109,44 +111,51 @@ impl Eye {
     }
 
     /// Read what `shrink` made into *into*, a place in the memory or in the buffer that is bound.
+    /// # Safety
+    /// *into* has room for NUMBERS floats, or it is null and a buffer with that room is bound.
     unsafe fn read(&self, gl: &Gl, into: *mut c_void) {
+        // SAFETY: the caller holds what `read` asks for.
         unsafe { (gl.glReadPixels)(0, 0, ACROSS as i32, DOWN as i32, RGBA, FLOAT, into) };
     }
 
     fn ask(&mut self, gl: &Gl) {
-        unsafe {
-            if self.buffer == 0 {
-                gl.makes_buffer(&mut self.buffer);
-                gl.glBindBuffer(PIXEL_PACK_BUFFER, self.buffer);
-                gl.makes_room(PIXEL_PACK_BUFFER, NUMBERS * 4, STREAM_READ);
-            }
+        if self.buffer == 0 {
+            gl.makes_buffer(&mut self.buffer);
             gl.glBindBuffer(PIXEL_PACK_BUFFER, self.buffer);
-            self.read(gl, null_mut());
-            gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
-            let fence = (gl.glFenceSync)(COMMANDS_COMPLETE, 0);
-            self.fence = (!fence.is_null()).then_some(fence);
+            gl.makes_room(PIXEL_PACK_BUFFER, NUMBERS * 4, STREAM_READ);
         }
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, self.buffer);
+        // SAFETY: the context is current on this thread (`Gl::load`); a buffer with room for all NUMBERS is bound.
+        unsafe { self.read(gl, null_mut()) };
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
+        // SAFETY: the context is current on this thread (`Gl::load`).
+        let fence = unsafe { (gl.glFenceSync)(COMMANDS_COMPLETE, 0) };
+        self.fence = (!fence.is_null()).then_some(fence);
     }
 
     /// What was asked for, once; None as long as the card is not there.
     fn answer(&mut self, gl: &Gl) -> Option<Vec<f32>> {
+        // SAFETY: the context is current on this thread (`Gl::load`); the driver gave this fence,
+        // and it is deleted only once, when it is taken out.
         let state = unsafe { (gl.glClientWaitSync)(self.fence?, 0, 0) };
         if ![ALREADY_SIGNALED, CONDITION_SATISFIED].contains(&state) {
             return None;
         }
         self.forget_question(gl);
         let mut found = vec![0.0_f32; NUMBERS];
-        unsafe {
-            gl.glBindBuffer(PIXEL_PACK_BUFFER, self.buffer);
-            let bytes = NUMBERS as isize * 4;
-            (gl.glGetBufferSubData)(PIXEL_PACK_BUFFER, 0, bytes, found.as_mut_ptr().cast());
-            gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
-        }
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, self.buffer);
+        let bytes = NUMBERS as isize * 4;
+        // SAFETY: the context is current on this thread (`Gl::load`); the list has room for all
+        // NUMBERS.
+        unsafe { (gl.glGetBufferSubData)(PIXEL_PACK_BUFFER, 0, bytes, found.as_mut_ptr().cast()) };
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
         Some(found)
     }
 
     fn forget_question(&mut self, gl: &Gl) {
         if let Some(fence) = self.fence.take() {
+            // SAFETY: the context is current on this thread (`Gl::load`); the driver gave this
+            // fence, and it is deleted only once, when it is taken out.
             unsafe { (gl.glDeleteSync)(fence) };
         }
     }

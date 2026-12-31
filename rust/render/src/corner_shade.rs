@@ -268,12 +268,12 @@ impl CornerShade {
         gl.glDepthFunc(ALWAYS);
         program.set_one(gl, "u_faces", &Value::Ints(1, vec![0]));
         program.set_one(gl, "u_depth", &Value::Ints(1, vec![1]));
-        unsafe {
-            gl.glBindVertexArray(self.array);
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            gl.glBindVertexArray(0);
-            gl.glDepthFunc(LESS);
-        }
+        gl.glBindVertexArray(self.array);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindVertexArray(0);
+        gl.glDepthFunc(LESS);
         Ok(())
     }
 
@@ -368,6 +368,8 @@ impl CornerShade {
                 gl.glBindTexture(TEXTURE_2D, texture);
                 program.set_one(gl, name, &Value::Ints(1, vec![unit as i32]));
             }
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+            // has no streams, the shader makes the corners from their numbers.
             unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         }
         gl.glBindVertexArray(0);

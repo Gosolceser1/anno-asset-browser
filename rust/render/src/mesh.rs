@@ -52,32 +52,30 @@ impl Mesh {
             places,
             skinned: corners.skinned,
         };
-        unsafe {
-            gl.makes_arrays(&mut own.arrays);
-            gl.makes_buffers(&mut own.buffers);
-            let [main, list, copies, more @ ..] = own.buffers.as_slice() else { return own };
-            gl.glBindVertexArray(own.arrays[0]);
-            fill_both(gl, ARRAY_BUFFER, *main, corners.numbers, &simpler.numbers);
-            fill(gl, ARRAY_BUFFER, *copies, corners.copies);
-            fill_both(gl, ELEMENT_BUFFER, *list, &first_like, &behind);
-            for (at, (buffer, stream)) in more.iter().zip(corners.more).enumerate() {
-                let behind = simpler.more.get(at).map_or(&[][..], Vec::as_slice);
-                fill_both(gl, ARRAY_BUFFER, *buffer, stream.numbers, behind);
-            }
-            for (array, copied) in own.arrays.into_iter().zip([false, true]) {
-                gl.glBindVertexArray(array);
-                gl.glBindBuffer(ELEMENT_BUFFER, *list);
-                reads(gl, *main, if corners.skinned { &SKINNED } else { &PLAIN });
-                for (buffer, stream) in more.iter().zip(corners.more) {
-                    reads(gl, *buffer, stream.attributes);
-                }
-                if copied {
-                    reads(gl, *copies, &[(COPY, 4)]); // in the place of a stream with them
-                    gl.glVertexAttribDivisor(COPY, 1);
-                }
-            }
-            gl.glBindVertexArray(0);
+        gl.makes_arrays(&mut own.arrays);
+        gl.makes_buffers(&mut own.buffers);
+        let [main, list, copies, more @ ..] = own.buffers.as_slice() else { return own };
+        gl.glBindVertexArray(own.arrays[0]);
+        fill_both(gl, ARRAY_BUFFER, *main, corners.numbers, &simpler.numbers);
+        fill(gl, ARRAY_BUFFER, *copies, corners.copies);
+        fill_both(gl, ELEMENT_BUFFER, *list, &first_like, &behind);
+        for (at, (buffer, stream)) in more.iter().zip(corners.more).enumerate() {
+            let behind = simpler.more.get(at).map_or(&[][..], Vec::as_slice);
+            fill_both(gl, ARRAY_BUFFER, *buffer, stream.numbers, behind);
         }
+        for (array, copied) in own.arrays.into_iter().zip([false, true]) {
+            gl.glBindVertexArray(array);
+            gl.glBindBuffer(ELEMENT_BUFFER, *list);
+            reads(gl, *main, if corners.skinned { &SKINNED } else { &PLAIN });
+            for (buffer, stream) in more.iter().zip(corners.more) {
+                reads(gl, *buffer, stream.attributes);
+            }
+            if copied {
+                reads(gl, *copies, &[(COPY, 4)]); // in the place of a stream with them
+                gl.glVertexAttribDivisor(COPY, 1);
+            }
+        }
+        gl.glBindVertexArray(0);
         own
     }
 
@@ -111,6 +109,9 @@ impl Mesh {
             };
             self.draw_once(gl, &mut counts, &mut firsts, bound); // those before it come first
             self.bind(gl, true, bound);
+            // SAFETY: the context is current on this thread (`Gl::load`); `fits` has checked
+            // that neither the block, its corners nor its copies lie past the end of the
+            // buffers.
             unsafe {
                 (gl.glDrawElementsInstancedBaseInstance)(
                     TRIANGLES,
@@ -137,10 +138,11 @@ impl Mesh {
         }
         self.bind(gl, false, bound);
         let many = counts.len() as i32;
-        unsafe {
-            let (counts, firsts) = (counts.as_ptr(), firsts.as_ptr());
-            (gl.glMultiDrawElements)(TRIANGLES, counts, UNSIGNED_INT, firsts, many);
-        }
+        let (all, places) = (counts.as_ptr(), firsts.as_ptr());
+        // SAFETY: the context is current on this thread (`Gl::load`); both lists have *many*
+        // numbers, and `fits` has checked that no block and no corner lies past the end of the
+        // buffers.
+        unsafe { (gl.glMultiDrawElements)(TRIANGLES, all, UNSIGNED_INT, places, many) };
         counts.clear();
         firsts.clear();
     }
@@ -154,12 +156,10 @@ impl Mesh {
         let [first, second, _, others @ ..] = self.buffers.as_slice() else {
             return Default::default();
         };
-        unsafe {
-            gl.glBindVertexArray(0);
-            read_back(gl, *first, &mut numbers);
-            read_back(gl, *second, &mut list);
-            others.first().into_iter().for_each(|own| read_back(gl, *own, &mut more));
-        }
+        gl.glBindVertexArray(0);
+        read_back(gl, *first, &mut numbers);
+        read_back(gl, *second, &mut list);
+        others.first().into_iter().for_each(|own| read_back(gl, *own, &mut more));
         (numbers, list, more)
     }
 
@@ -202,13 +202,18 @@ impl Mesh {
     }
 }
 
-unsafe fn read_back<T>(gl: &Gl, buffer: u32, to: &mut [T]) {
+/// What the buffers of a mesh hold.
+trait Number {}
+impl Number for f32 {}
+impl Number for u32 {}
+
+fn read_back<T: Number>(gl: &Gl, buffer: u32, to: &mut [T]) {
     if !to.is_empty() {
         let bytes = size_of_val(to) as isize;
-        unsafe {
-            gl.glBindBuffer(ARRAY_BUFFER, buffer);
-            (gl.glGetBufferSubData)(ARRAY_BUFFER, 0, bytes, to.as_mut_ptr().cast());
-        }
+        gl.glBindBuffer(ARRAY_BUFFER, buffer);
+        // SAFETY: the context is current on this thread (`Gl::load`); the driver writes at most as many
+        // bytes as the list has, and every bit pattern is a `Number`.
+        unsafe { (gl.glGetBufferSubData)(ARRAY_BUFFER, 0, bytes, to.as_mut_ptr().cast()) };
     }
 }
 
@@ -230,22 +235,12 @@ fn arranged<'a>(
 }
 
 /// Let the bound vertex array read *attributes* one after the other from *buffer*.
-unsafe fn reads(gl: &Gl, buffer: u32, attributes: &[(u32, u8)]) {
+fn reads(gl: &Gl, buffer: u32, attributes: &[(u32, u8)]) {
     let each: usize = attributes.iter().map(|&(_number, parts)| usize::from(parts)).sum();
     let mut before = 0;
-    gl.glBindBuffer(ARRAY_BUFFER, buffer);
     for &(number, parts) in attributes {
-        unsafe {
-            gl.glEnableVertexAttribArray(number);
-            (gl.glVertexAttribPointer)(
-                number,
-                i32::from(parts),
-                FLOAT,
-                0,
-                (each * FLOAT_BYTES) as i32,
-                offset(before * FLOAT_BYTES),
-            );
-        }
+        let (step, from) = (each * FLOAT_BYTES, before * FLOAT_BYTES);
+        gl.reads_floats(buffer, number, i32::from(parts), step, from);
         before += usize::from(parts);
     }
 }

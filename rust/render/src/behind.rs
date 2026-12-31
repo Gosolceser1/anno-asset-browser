@@ -7,7 +7,6 @@
 //! directions. It has to follow the strength: EEVEE takes the sun out of the picture and clamps
 //! what is left after the strength is applied.
 use std::f64::consts::TAU;
-use std::ptr::null;
 
 use anno_files::png_read;
 
@@ -93,14 +92,14 @@ impl Behind {
     }
 
     fn fill(&self, gl: &Gl) {
-        unsafe {
-            for what in [DEPTH_TEST, BLEND, CULL_FACE] {
-                gl.glDisable(what);
-            }
-            gl.glBindVertexArray(self.array);
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            gl.glBindVertexArray(0);
+        for what in [DEPTH_TEST, BLEND, CULL_FACE] {
+            gl.glDisable(what);
         }
+        gl.glBindVertexArray(self.array);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindVertexArray(0);
     }
 
     /// The picture of the world and its blurred sizes.
@@ -182,23 +181,19 @@ impl Picture {
     fn new(gl: &Gl, world: &World) -> Result<Self, String> {
         let (size, texels) = texels(world.picture).ok_or("a studio picture is damaged")?;
         let mut own = [0; 2];
-        unsafe {
-            gl.makes_textures(&mut own);
-            gl.glActiveTexture(TEXTURE0);
-            let [across, down] = size;
-            gl.glBindTexture(TEXTURE_2D, own[0]);
-            let (kind, data) = (UNSIGNED_INT_5_9_9_9, texels.as_ptr().cast());
-            (gl.glTexImage2D)(TEXTURE_2D, 0, RGB9_E5, across, down, 0, RGB, kind, data);
-            gl.glTexParameteri(TEXTURE_2D, MAX_LEVEL, 0);
-            read_with(gl, LINEAR);
-            gl.glBindTexture(TEXTURE_2D, own[1]);
-            for level in 0..LEVELS {
-                let (across, down) = (across >> level, down >> level);
-                let kind = HALF_FLOAT;
-                (gl.glTexImage2D)(TEXTURE_2D, level, RGBA16F, across, down, 0, RGBA, kind, null());
-            }
-            read_with(gl, LINEAR_MIPMAP_LINEAR);
+        gl.makes_textures(&mut own);
+        gl.glActiveTexture(TEXTURE0);
+        let [across, down] = size;
+        gl.glBindTexture(TEXTURE_2D, own[0]);
+        let form = (RGB, UNSIGNED_INT_5_9_9_9);
+        gl.takes_flat(TEXTURE_2D, 0, RGB9_E5, size, form, &texels);
+        gl.glTexParameteri(TEXTURE_2D, MAX_LEVEL, 0);
+        read_with(gl, LINEAR);
+        gl.glBindTexture(TEXTURE_2D, own[1]);
+        for level in 0..LEVELS {
+            gl.has_flat(TEXTURE_2D, level, RGBA16F, [across >> level, down >> level], RGBA);
         }
+        read_with(gl, LINEAR_MIPMAP_LINEAR);
         Ok(Self { world: world.name, size, texture: own[0], blurred: own[1], strength: None })
     }
 }

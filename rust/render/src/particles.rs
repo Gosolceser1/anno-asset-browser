@@ -5,7 +5,6 @@
 //!
 //! OPEN: the waves of the air.
 use std::collections::HashMap;
-use std::ffi::c_void;
 
 use anno_files::bend_rules::BendRules;
 use anno_files::effect_pictures::{Pictures, play_lit_sheets};
@@ -660,17 +659,14 @@ impl Particles {
             }
             left.changes = own.changes;
             let (texels, wide) = (own.texels(), own.places.len() as i32);
-            unsafe {
-                if left.texture == 0 {
-                    gl.makes_texture(&mut left.texture);
-                }
-                bind(gl, PLACES, left.texture);
-                gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
-                gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
-                let from = texels.as_ptr().cast();
-                (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA32F, wide, 2, 0, RGBA, FLOAT, from);
-                gl.glActiveTexture(TEXTURE0);
+            if left.texture == 0 {
+                gl.makes_texture(&mut left.texture);
             }
+            bind(gl, PLACES, left.texture);
+            gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
+            gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+            gl.takes_flat(TEXTURE_2D, 0, RGBA32F, [wide, 2], (RGBA, FLOAT), &texels);
+            gl.glActiveTexture(TEXTURE0);
         }
     }
 
@@ -812,6 +808,9 @@ impl Particles {
                 bind(gl, PLACES, left.texture);
             }
             let (corners, many, first) = (part.corners, part.many, first.unwrap_or(0));
+            // SAFETY: the context is current on this thread (`Gl::load`); the corners come from
+            // their numbers in the shader, and the buffer has the records of *many* particles from
+            // *first* on.
             unsafe { (gl.glDrawArraysInstancedBaseInstance)(TRIANGLES, 0, corners, many, first) };
         }
         into.takes(gl, false);
@@ -851,6 +850,7 @@ impl Into {
     fn now(gl: &Gl) -> Self {
         const SECOND: u32 = 0x8826; // GL_DRAW_BUFFER1
         let mut second = 0;
+        // SAFETY: the context is current on this thread (`Gl::load`); the driver writes one number.
         unsafe { (gl.glGetIntegerv)(SECOND, &mut second) };
         Self { second: second as u32, is_alone: false }
     }
@@ -1082,15 +1082,13 @@ fn ticks(gl: &Gl, rdp: &Rdp) -> Result<u32, String> {
     }
     texels.resize(rows * each, [0.0; 16]);
     let mut texture = 0;
-    unsafe {
-        gl.makes_texture(&mut texture);
-        bind(gl, TICKS, texture);
-        gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
-        gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
-        let (wide, from) = (TICK_ROW as i32, texels.as_ptr().cast());
-        (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA32F, wide, rows as i32, 0, RGBA, FLOAT, from);
-        gl.glActiveTexture(TEXTURE0);
-    }
+    gl.makes_texture(&mut texture);
+    bind(gl, TICKS, texture);
+    gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
+    gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+    let size = [TICK_ROW as i32, rows as i32];
+    gl.takes_flat(TEXTURE_2D, 0, RGBA32F, size, (RGBA, FLOAT), &texels);
+    gl.glActiveTexture(TEXTURE0);
     Ok(texture)
 }
 
@@ -1098,21 +1096,16 @@ fn ticks(gl: &Gl, rdp: &Rdp) -> Result<u32, String> {
 fn records(gl: &Gl, own: &[f32]) -> (u32, u32) {
     let (mut array, mut buffer) = (0, 0);
     let step = size_of::<f32>();
-    unsafe {
-        gl.makes_array(&mut array);
-        gl.makes_buffer(&mut buffer);
-        gl.glBindVertexArray(array);
-        gl.glBindBuffer(ARRAY_BUFFER, buffer);
-        gl.fills_buffer(ARRAY_BUFFER, own, STATIC_DRAW);
-        for (number, parts, first) in [(0, 4, 0), (1, 2, 4)] {
-            let from = (first * step) as *const c_void;
-            let each = (NUMBERS * step) as i32;
-            gl.glEnableVertexAttribArray(number);
-            (gl.glVertexAttribPointer)(number, parts, FLOAT, 0, each, from);
-            gl.glVertexAttribDivisor(number, 1); // one for each particle
-        }
-        gl.glBindVertexArray(0);
+    gl.makes_array(&mut array);
+    gl.makes_buffer(&mut buffer);
+    gl.glBindVertexArray(array);
+    gl.glBindBuffer(ARRAY_BUFFER, buffer);
+    gl.fills_buffer(ARRAY_BUFFER, own, STATIC_DRAW);
+    for (number, parts, first) in [(0, 4, 0), (1, 2, 4)] {
+        gl.reads_floats(buffer, number, parts, NUMBERS * step, first * step);
+        gl.glVertexAttribDivisor(number, 1); // one for each particle
     }
+    gl.glBindVertexArray(0);
     (array, buffer)
 }
 

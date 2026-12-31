@@ -1002,7 +1002,9 @@ impl Renderer {
     /// # Safety
     /// As for `Gl::load`, as long as the renderer is used.
     pub unsafe fn new(find: Loader) -> Result<Self, String> {
+        // SAFETY: the caller holds what `Gl::load` asks for.
         let builds_beside = unsafe { early::allow_threads(find) };
+        // SAFETY: the caller holds what `Gl::load` asks for.
         unsafe { Self::made(find, builds_beside) }
     }
 
@@ -1011,13 +1013,18 @@ impl Renderer {
     /// # Safety
     /// As for `new`.
     pub unsafe fn beside(find: Loader) -> Result<Self, String> {
+        // SAFETY: the caller holds what `Gl::load` asks for.
         unsafe { Self::made(find, early::has_threads(find)) }
     }
 
+    /// # Safety
+    /// As for `Gl::load`.
     unsafe fn made(find: Loader, builds_beside: bool) -> Result<Self, String> {
         Ok(Self {
             builds_beside,
+            // SAFETY: the caller holds what it asks for.
             gl: unsafe { Gl::load(find)? },
+            // SAFETY: as above.
             more: unsafe { More::load(find) },
             table: None,
             programs: HashMap::new(),
@@ -1280,6 +1287,7 @@ impl Renderer {
         keys: &[[u32; 4]],
         joints: &[[u32; 4]],
     ) -> Result<(), String> {
+        // SAFETY: the caller holds what `Gl::load` asks for.
         self.poses = Some(unsafe { Poses::new(&self.gl, find, keys, joints)? });
         Ok(())
     }
@@ -2473,11 +2481,7 @@ impl Renderer {
         own: Reflects,
     ) -> Result<Settings, String> {
         let Some([scene, depth]) = own.copied.get() else { return Ok(Settings::new()) };
-        let (mut into, mut spot) = (0, [0; 4]);
-        unsafe {
-            (self.gl.glGetIntegerv)(FRAMEBUFFER_BINDING, &mut into);
-            (self.gl.glGetIntegerv)(VIEWPORT, spot.as_mut_ptr());
-        }
+        let (into, spot) = (self.gl.bound_frame(), self.gl.bound_place());
         let size = [spot[2], spot[3]];
         let mut settings = settings.clone();
         settings.extend(own.mirror.begin(&self.gl, size)?);
@@ -2488,7 +2492,7 @@ impl Renderer {
         let seen = Seen { projection, straight, view, size, scene, depth, way: None, went: 0 };
         let unit = usual::unit("u_water_mirror").unwrap_or_default();
         let told = own.mirror.trace(&self.gl, &seen, unit);
-        self.gl.glBindFramebuffer(FRAMEBUFFER, into as u32);
+        self.gl.glBindFramebuffer(FRAMEBUFFER, into);
         self.gl.glViewport(spot[0], spot[1], spot[2], spot[3]);
         told
     }
@@ -2912,21 +2916,18 @@ impl Renderer {
         const SOME: [&str; 5] =
             ["u_alpha_fade", "u_height_fade", "u_cutout_mask", "u_window_wall", "u_window_mask"];
         let gl = &self.gl;
-        unsafe {
-            for unit in SOME.into_iter().filter_map(usual::unit) {
-                gl.glActiveTexture(TEXTURE0 + unit);
-                if self.empty == 0 {
-                    gl.makes_texture(&mut self.empty);
-                    gl.glBindTexture(TEXTURE_2D, self.empty);
-                    let dot = [0u8; 4];
-                    let dot = dot.as_ptr().cast();
-                    (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA8, 1, 1, 0, RGBA, UNSIGNED_BYTE, dot);
-                    for way in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                        gl.glTexParameteri(TEXTURE_2D, way, NEAREST);
-                    }
-                }
+        for unit in SOME.into_iter().filter_map(usual::unit) {
+            gl.glActiveTexture(TEXTURE0 + unit);
+            if self.empty == 0 {
+                gl.makes_texture(&mut self.empty);
                 gl.glBindTexture(TEXTURE_2D, self.empty);
+                let form = (RGBA, UNSIGNED_BYTE);
+                gl.takes_flat(TEXTURE_2D, 0, RGBA8, [1; 2], form, &[0_u8; 4]);
+                for way in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
+                    gl.glTexParameteri(TEXTURE_2D, way, NEAREST);
+                }
             }
+            gl.glBindTexture(TEXTURE_2D, self.empty);
         }
     }
 

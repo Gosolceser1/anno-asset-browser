@@ -39,10 +39,7 @@ impl SkyCubes {
             let texture = begin(gl, CUBE);
             for (level, &side) in (0..).zip(levels) {
                 for face in FIRST_SIDE..FIRST_SIDE + 6 {
-                    let none = std::ptr::null();
-                    unsafe {
-                        (gl.glTexImage2D)(face, level, RGBA16F, side, side, 0, RGBA, FLOAT, none)
-                    };
+                    gl.has_flat(face, level, RGBA16F, [side; 2], RGBA);
                 }
             }
             gl.glTexParameteri(CUBE, MAX_LEVEL, levels.len() as i32 - 1);
@@ -102,7 +99,7 @@ impl SkyCubes {
 
     pub fn forget(&mut self, gl: &Gl) {
         let own = self.textures.len() - usize::from(self.borrows);
-        unsafe { (gl.glDeleteTextures)(own as i32, self.textures.as_ptr()) };
+        gl.deletes_textures(&self.textures[..own]);
         *self = Self::default();
     }
 }
@@ -137,10 +134,7 @@ fn fill(gl: &Gl, own: &Cube) {
     for (level, (side, faces)) in (0..).zip(&own.levels) {
         let side = *side as i32;
         for (face, own) in (FIRST_SIDE..).zip(faces) {
-            let texels = own.as_ptr().cast();
-            unsafe {
-                (gl.glTexImage2D)(face, level, RGBA16F, side, side, 0, RGBA, HALF_FLOAT, texels)
-            };
+            gl.takes_flat(face, level, RGBA16F, [side; 2], (RGBA, HALF_FLOAT), own);
             crate::pause::gives();
         }
     }
@@ -149,10 +143,8 @@ fn fill(gl: &Gl, own: &Cube) {
 fn table(gl: &Gl, own: &Environment) -> u32 {
     let texture = begin(gl, TEXTURE_2D);
     for (level, (across, down, texels)) in (0..).zip(&own.returned) {
-        let (across, down, texels) = (*across as i32, *down as i32, texels.as_ptr().cast());
-        unsafe {
-            (gl.glTexImage2D)(TEXTURE_2D, level, RG16F, across, down, 0, RG, HALF_FLOAT, texels)
-        };
+        let size = [*across as i32, *down as i32];
+        gl.takes_flat(TEXTURE_2D, level, RG16F, size, (RG, HALF_FLOAT), texels);
     }
     gl.glTexParameteri(TEXTURE_2D, MAX_LEVEL, own.returned.len() as i32 - 1);
     gl.glBindTexture(TEXTURE_2D, 0);

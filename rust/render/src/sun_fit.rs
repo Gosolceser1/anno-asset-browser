@@ -118,6 +118,8 @@ impl Fit {
         ] {
             self.ends.set_one(gl, name, &value);
         }
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound has
+        // no streams, the shader makes the corners from their numbers.
         unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         now.colors[0]
     }
@@ -154,20 +156,24 @@ impl Fit {
         ] {
             self.fit.set_one(gl, name, &value);
         }
-        unsafe {
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            gl.glReadBuffer(COLOR_PLACE);
-            gl.glBindBuffer(PIXEL_PACK_BUFFER, buffer);
-            (gl.glReadPixels)(0, 0, TEXELS, 1, RGBA, FLOAT, std::ptr::null_mut());
-            gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
-            gl.glActiveTexture(TEXTURE0);
-            gl.glBindVertexArray(0);
-        }
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glReadBuffer(COLOR_PLACE);
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, buffer);
+        // SAFETY: the context is current on this thread (`Gl::load`); a buffer is bound for it,
+        // so null is its beginning.
+        unsafe { (gl.glReadPixels)(0, 0, TEXELS, 1, RGBA, FLOAT, std::ptr::null_mut()) };
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindVertexArray(0);
     }
 
     /// The view is another one.
     pub fn moved(&mut self, gl: &Gl) {
         if let Asked::Waits(fence) = std::mem::replace(&mut self.asked, Asked::Nothing) {
+            // SAFETY: the context is current on this thread (`Gl::load`); the driver gave this
+            // fence, and it is deleted only once, when it is taken out.
             unsafe { (gl.glDeleteSync)(fence) };
         }
     }
@@ -175,17 +181,19 @@ impl Fit {
     /// The same view again: whether its ends have arrived, as far as the card has said so.
     pub fn arrived(&mut self, gl: &Gl) -> bool {
         let Asked::Waits(fence) = self.asked else { return self.has_arrived() };
+        // SAFETY: the context is current on this thread (`Gl::load`); the driver gave this fence,
+        // and it is deleted only once, when it is taken out.
         let state = unsafe { (gl.glClientWaitSync)(fence, 0, 0) };
         if ![ALREADY_SIGNALED, CONDITION_SATISFIED].contains(&state) {
             return false;
         }
         self.moved(gl);
         let mut moving = [1.0_f32; 4];
-        unsafe {
-            gl.glBindBuffer(PIXEL_PACK_BUFFER, self.answer);
-            (gl.glGetBufferSubData)(PIXEL_PACK_BUFFER, 0, 16, moving.as_mut_ptr().cast());
-            gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
-        }
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, self.answer);
+        // SAFETY: the context is current on this thread (`Gl::load`); the list has four floats,
+        // 16 bytes.
+        unsafe { (gl.glGetBufferSubData)(PIXEL_PACK_BUFFER, 0, 16, moving.as_mut_ptr().cast()) };
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
         if moving[0] == 0.0 {
             self.asked = Asked::Arrived;
         }
@@ -201,21 +209,22 @@ impl Fit {
         if !matches!(self.asked, Asked::Nothing) {
             return;
         }
-        unsafe {
-            if self.answer == 0 {
-                gl.makes_buffer(&mut self.answer);
-                gl.glBindBuffer(PIXEL_PACK_BUFFER, self.answer);
-                gl.makes_room(PIXEL_PACK_BUFFER, 16, STREAM_READ);
-            }
-            gl.glBindFramebuffer(READ_FRAMEBUFFER, self.both[0].buffer);
-            gl.glReadBuffer(COLOR_PLACE);
+        if self.answer == 0 {
+            gl.makes_buffer(&mut self.answer);
             gl.glBindBuffer(PIXEL_PACK_BUFFER, self.answer);
-            (gl.glReadPixels)(1, 0, 1, 1, RGBA, FLOAT, std::ptr::null_mut());
-            gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
-            let fence = (gl.glFenceSync)(COMMANDS_COMPLETE, 0);
-            if !fence.is_null() {
-                self.asked = Asked::Waits(fence);
-            }
+            gl.makes_room(PIXEL_PACK_BUFFER, 16, STREAM_READ);
+        }
+        gl.glBindFramebuffer(READ_FRAMEBUFFER, self.both[0].buffer);
+        gl.glReadBuffer(COLOR_PLACE);
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, self.answer);
+        // SAFETY: the context is current on this thread (`Gl::load`); a buffer is bound for it,
+        // so null is its beginning.
+        unsafe { (gl.glReadPixels)(1, 0, 1, 1, RGBA, FLOAT, std::ptr::null_mut()) };
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
+        // SAFETY: the context is current on this thread (`Gl::load`).
+        let fence = unsafe { (gl.glFenceSync)(COMMANDS_COMPLETE, 0) };
+        if !fence.is_null() {
+            self.asked = Asked::Waits(fence);
         }
     }
 

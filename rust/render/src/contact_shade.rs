@@ -123,21 +123,21 @@ impl ContactShade {
             ("cDistanceFadeOutEndWS", one(own.fade[1])),
             ("cMaxDistanceFadeOutFactor", one(own.fade_left)),
         ];
-        unsafe {
-            gl.glDisable(DEPTH_TEST);
-            gl.glDisable(BLEND);
-            gl.glDisable(CULL_FACE);
-            gl.glBindVertexArray(self.array);
-            gl.glUseProgram(program.id);
-            gl.glActiveTexture(TEXTURE0);
-            gl.glBindTexture(TEXTURE_2D, depth);
-            for (name, value) in &settings {
-                program.set_one(gl, name, value);
-            }
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            gl.glBindVertexArray(0);
-            gl.glEnable(DEPTH_TEST);
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(BLEND);
+        gl.glDisable(CULL_FACE);
+        gl.glBindVertexArray(self.array);
+        gl.glUseProgram(program.id);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, depth);
+        for (name, value) in &settings {
+            program.set_one(gl, name, value);
         }
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindVertexArray(0);
+        gl.glEnable(DEPTH_TEST);
         Ok(self.target.colors[0])
     }
 

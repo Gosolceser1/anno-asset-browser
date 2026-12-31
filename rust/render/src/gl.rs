@@ -123,7 +123,7 @@ macro_rules! functions {
                     if there.is_null() {
                         return Err(format!("OpenGL has no {}", stringify!($name)));
                     }
-                    // The driver's function has this shape: glcorearb.h.
+                    // SAFETY: the driver's function has this shape: glcorearb.h.
                     unsafe { std::mem::transmute::<
                         *const c_void, unsafe extern "system" fn($($kind),*) $(-> $gives)?>(there) }
                 },)* })
@@ -373,10 +373,159 @@ impl Gl {
         unsafe { (self.glBufferSubData)(kind, from as isize, bytes, own.as_ptr().cast()) }
     }
 
+    /// The attribute with that *number* of the vertex array that is bound: so many *parts*, each a float, from the
+    /// *buffer*. A corner has *step* bytes there, and this begins *from* bytes after its first.
+    pub fn reads_floats(&self, buffer: u32, number: u32, parts: i32, step: usize, from: usize) {
+        if buffer == 0 {
+            return;
+        }
+        self.glBindBuffer(ARRAY_BUFFER, buffer);
+        self.glEnableVertexAttribArray(number);
+        let from = std::ptr::without_provenance(from);
+        // SAFETY: the context is current on this thread (`load`); with a buffer bound the pointer is a
+        // place in that buffer, and nothing is read before something is drawn.
+        unsafe { (self.glVertexAttribPointer)(number, parts, FLOAT, 0, step as i32, from) }
+    }
+
     /// Draw into these pictures of the framebuffer that is bound.
     pub fn draws_into(&self, places: &[u32]) {
         // SAFETY: the context is current on this thread (`load`); the driver reads as many places as the
         // list has.
         unsafe { (self.glDrawBuffers)(places.len() as i32, places.as_ptr()) }
+    }
+}
+
+/// Bytes of a texel that is handed over in that form.
+fn bytes(given: u32, each: u32) -> usize {
+    let parts = match given {
+        RED | DEPTH_COMPONENT => 1,
+        RG => 2,
+        RGB => 3,
+        _ => 4,
+    };
+    const BYTE: u32 = 0x1400;
+    const SHORT: u32 = 0x1402;
+    match each {
+        BYTE | UNSIGNED_BYTE => parts,
+        SHORT | HALF_FLOAT => 2 * parts,
+        UNSIGNED_INT_5_9_9_9 => 4, // all parts together
+        _ => 4 * parts,
+    }
+}
+
+/// Whether a list of so many bytes *there* has all texels of a picture of that *size*; it tells when not.
+fn is_whole(size: &[i32], given: u32, each: u32, there: usize) -> bool {
+    let texels = size.iter().try_fold(1_usize, |all, &own| all.checked_mul(own.try_into().ok()?));
+    let asked = texels.and_then(|own| own.checked_mul(bytes(given, each)));
+    let whole = asked.is_some_and(|own| own <= there);
+    if !whole {
+        eprintln!("NOT DRAWN: a picture of {size:?} texels has only {there} bytes");
+    }
+    whole
+}
+
+/// Pictures for the texture that is bound as that *kind*. *form*: which colours are handed over, and
+/// as what numbers. The rows follow each other without a gap. A list that is too short is not taken.
+impl Gl {
+    pub fn takes_flat<T: Copy>(
+        &self,
+        kind: u32,
+        level: i32,
+        kept: i32,
+        [across, down]: [i32; 2],
+        (given, each): (u32, u32),
+        own: &[T],
+    ) {
+        if is_whole(&[across, down], given, each, size_of_val(own)) {
+            let from = own.as_ptr().cast();
+            self.glPixelStorei(UNPACK_ALIGNMENT, 1);
+            // SAFETY: the context is current on this thread (`load`); `is_whole` has counted that the list
+            // has all bytes that the driver reads, and the rows have no gap.
+            unsafe { (self.glTexImage2D)(kind, level, kept, across, down, 0, given, each, from) }
+            self.glPixelStorei(UNPACK_ALIGNMENT, 4);
+        }
+    }
+
+    /// The same in place of what the picture had: from its corner on, its first size.
+    pub fn takes_again<T: Copy>(
+        &self,
+        kind: u32,
+        [across, down]: [i32; 2],
+        (given, each): (u32, u32),
+        own: &[T],
+    ) {
+        if is_whole(&[across, down], given, each, size_of_val(own)) {
+            let from = own.as_ptr().cast();
+            self.glPixelStorei(UNPACK_ALIGNMENT, 1);
+            // SAFETY: as in `takes_flat`; what has no room in the texture the driver refuses.
+            unsafe { (self.glTexSubImage2D)(kind, 0, 0, 0, across, down, given, each, from) }
+            self.glPixelStorei(UNPACK_ALIGNMENT, 4);
+        }
+    }
+
+    pub fn takes_deep<T: Copy>(
+        &self,
+        kind: u32,
+        level: i32,
+        kept: i32,
+        [across, down, deep]: [i32; 3],
+        (given, each): (u32, u32),
+        own: &[T],
+    ) {
+        if is_whole(&[across, down, deep], given, each, size_of_val(own)) {
+            let from = own.as_ptr().cast();
+            self.glPixelStorei(UNPACK_ALIGNMENT, 1);
+            // SAFETY: as in `takes_flat`, with the layers one behind the other.
+            unsafe {
+                (self.glTexImage3D)(kind, level, kept, across, down, deep, 0, given, each, from);
+            }
+            self.glPixelStorei(UNPACK_ALIGNMENT, 4);
+        }
+    }
+
+    /// Room for a picture; nobody knows what is in it. *given*: which colours it has.
+    pub fn has_flat(&self, kind: u32, level: i32, kept: i32, [across, down]: [i32; 2], given: u32) {
+        let none = std::ptr::null();
+        // SAFETY: the context is current on this thread (`load`); null says that nothing is copied.
+        unsafe { (self.glTexImage2D)(kind, level, kept, across, down, 0, given, FLOAT, none) }
+    }
+
+    pub fn has_deep(&self, kind: u32, level: i32, kept: i32, size: [i32; 3], given: u32) {
+        let ([across, down, deep], none) = (size, std::ptr::null());
+        // SAFETY: the context is current on this thread (`load`); null says that nothing is copied.
+        unsafe { (self.glTexImage3D)(kind, level, kept, across, down, deep, 0, given, FLOAT, none) }
+    }
+
+    /// The framebuffer that is drawn into now.
+    pub fn bound_frame(&self) -> u32 {
+        let mut own = 0;
+        // SAFETY: the context is current on this thread (`load`); the driver writes one number here.
+        unsafe { (self.glGetIntegerv)(FRAMEBUFFER_BINDING, &mut own) };
+        own as u32
+    }
+
+    /// The part of it that is drawn into: its corner, its width and its height.
+    pub fn bound_place(&self) -> [i32; 4] {
+        let mut own = [0; 4];
+        // SAFETY: the context is current on this thread (`load`); a viewport is four numbers.
+        unsafe { (self.glGetIntegerv)(VIEWPORT, own.as_mut_ptr()) };
+        own
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_with_too_few_bytes_is_not_taken() {
+        assert!(is_whole(&[3, 2], RGBA, UNSIGNED_BYTE, 24));
+        assert!(!is_whole(&[3, 2], RGBA, UNSIGNED_BYTE, 23));
+        assert!(is_whole(&[5, 3], RED, UNSIGNED_BYTE, 15), "the rows have no gap");
+        assert!(is_whole(&[2, 2, 2], RG, HALF_FLOAT, 32));
+        assert!(is_whole(&[4, 1], RGB, UNSIGNED_INT_5_9_9_9, 16));
+        assert!(!is_whole(&[2, 2], RGBA, FLOAT, 63));
+        assert!(!is_whole(&[-1, 2], RGBA, FLOAT, 64));
+        assert!(!is_whole(&[i32::MAX; 3], RGBA, FLOAT, 64));
     }
 }

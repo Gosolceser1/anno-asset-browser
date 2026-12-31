@@ -6,7 +6,6 @@
 //! far away in the mean and how deep. From these the card knows how much of the sun is left at any
 //! place in the dust, on the walls and on the ground. The viewer's own way (moment shadow
 //! mapping), not the games'.
-use std::ffi::c_void;
 
 use crate::gl::*;
 use crate::matrix::{Matrix, Point, cross, dot, unit};
@@ -104,20 +103,16 @@ impl DustShade {
             include_str!("../shaders/dust_falls.frag"),
         )?;
         let (mut array, mut buffer, mut empty) = (0, 0, 0);
-        unsafe {
-            gl.makes_array(&mut empty);
-            gl.makes_array(&mut array);
-            gl.makes_buffer(&mut buffer);
-            gl.glBindVertexArray(array);
-            gl.glBindBuffer(ARRAY_BUFFER, buffer);
-            for number in [0, 1] {
-                let from = (number as usize * 16) as *const c_void;
-                gl.glEnableVertexAttribArray(number);
-                (gl.glVertexAttribPointer)(number, 4, FLOAT, 0, size_of::<Numbers>() as i32, from);
-                gl.glVertexAttribDivisor(number, 1);
-            }
-            gl.glBindVertexArray(0);
+        gl.makes_array(&mut empty);
+        gl.makes_array(&mut array);
+        gl.makes_buffer(&mut buffer);
+        gl.glBindVertexArray(array);
+        gl.glBindBuffer(ARRAY_BUFFER, buffer);
+        for number in [0, 1] {
+            gl.reads_floats(buffer, number, 4, size_of::<Numbers>(), number as usize * 16);
+            gl.glVertexAttribDivisor(number, 1);
         }
+        gl.glBindVertexArray(0);
         let map = Target::new(RGBA16F, 1, false);
         let mut own = Self { map, program, falls, empty, array, buffer };
         // The driver finishes a program when it first draws: here, not when the first dust rises.
@@ -143,32 +138,32 @@ impl DustShade {
         let some = |own: &[f64]| Value::Floats(own.len() as u8, floats(own));
         let id = self.falls.id;
         let mut set = |name: &str, own: Value| self.falls.set_one(gl, name, &own);
-        unsafe {
-            gl.glDisable(DEPTH_TEST);
-            gl.glDisable(CULL_FACE);
-            gl.glEnable(BLEND);
-            gl.glBlendFuncSeparate(ZERO, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-            gl.glUseProgram(id);
-            let own = [("u_behind", seen.behind), ("u_dust_map", seen.dust.0)];
-            for ((name, texture), unit) in own.into_iter().zip(UNITS) {
-                gl.glActiveTexture(TEXTURE0 + unit);
-                gl.glBindTexture(TEXTURE_2D, texture);
-                set(name, Value::Ints(1, vec![unit as i32]));
-            }
-            set("u_from_depth", some(&depth));
-            set("u_lens", some(&lens));
-            set("u_dust_from_world", Value::Matrices4(floats(&seen.dust.1)));
-            set("u_turn", Value::Matrices3(floats(&turn)));
-            set("u_eye", some(&eye));
-            set("u_ground", some(&ground));
-            set("u_darkest", some(&[darkest]));
-            gl.glBindVertexArray(self.empty);
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            gl.glBindVertexArray(0);
-            gl.glActiveTexture(TEXTURE0);
-            gl.glDisable(BLEND);
-            gl.glEnable(DEPTH_TEST);
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(CULL_FACE);
+        gl.glEnable(BLEND);
+        gl.glBlendFuncSeparate(ZERO, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+        gl.glUseProgram(id);
+        let own = [("u_behind", seen.behind), ("u_dust_map", seen.dust.0)];
+        for ((name, texture), unit) in own.into_iter().zip(UNITS) {
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(TEXTURE_2D, texture);
+            set(name, Value::Ints(1, vec![unit as i32]));
         }
+        set("u_from_depth", some(&depth));
+        set("u_lens", some(&lens));
+        set("u_dust_from_world", Value::Matrices4(floats(&seen.dust.1)));
+        set("u_turn", Value::Matrices3(floats(&turn)));
+        set("u_eye", some(&eye));
+        set("u_ground", some(&ground));
+        set("u_darkest", some(&[darkest]));
+        gl.glBindVertexArray(self.empty);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindVertexArray(0);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glDisable(BLEND);
+        gl.glEnable(DEPTH_TEST);
     }
 
     /// Draw the *clouds* as the *sun* sees them; what `particles::Seen::dust` wants. The target
@@ -183,22 +178,22 @@ impl DustShade {
         beside(gl, || {
             self.map.ready(gl, [SIDE; 2], 0)?;
             self.map.begin(gl, 1);
-            unsafe {
-                gl.glClearColor(0.0, 0.0, 0.0, 0.0);
-                gl.glClear(COLOR_BUFFER_BIT);
-                gl.glDisable(DEPTH_TEST);
-                gl.glDisable(CULL_FACE);
-                gl.glEnable(BLEND);
-                gl.glBlendFuncSeparate(ONE, ONE, ONE, ONE);
-                gl.glUseProgram(self.program.id);
-                gl.glBindVertexArray(self.array);
-                gl.glBindBuffer(ARRAY_BUFFER, self.buffer);
-                gl.fills_buffer(ARRAY_BUFFER, &numbers, STREAM_DRAW);
-                (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, numbers.len() as i32);
-                gl.glBindVertexArray(0);
-                gl.glDisable(BLEND);
-                gl.glEnable(DEPTH_TEST);
-            }
+            gl.glClearColor(0.0, 0.0, 0.0, 0.0);
+            gl.glClear(COLOR_BUFFER_BIT);
+            gl.glDisable(DEPTH_TEST);
+            gl.glDisable(CULL_FACE);
+            gl.glEnable(BLEND);
+            gl.glBlendFuncSeparate(ONE, ONE, ONE, ONE);
+            gl.glUseProgram(self.program.id);
+            gl.glBindVertexArray(self.array);
+            gl.glBindBuffer(ARRAY_BUFFER, self.buffer);
+            gl.fills_buffer(ARRAY_BUFFER, &numbers, STREAM_DRAW);
+            // SAFETY: the context is current on this thread (`Gl::load`); the buffer has just
+            // got the numbers of so many copies.
+            unsafe { (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, numbers.len() as i32) };
+            gl.glBindVertexArray(0);
+            gl.glDisable(BLEND);
+            gl.glEnable(DEPTH_TEST);
             Ok(Some((self.map.colors[0], matrix)))
         })
     }

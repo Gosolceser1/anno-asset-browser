@@ -96,17 +96,13 @@ fn blend(
     share: f64,
     into: &SkyCubes,
 ) {
-    let (mut before, mut window) = (0, [0; 4]);
-    unsafe {
-        (gl.glGetIntegerv)(FRAMEBUFFER_BINDING, &mut before);
-        (gl.glGetIntegerv)(VIEWPORT, window.as_mut_ptr());
-        for what in [BLEND, DEPTH_TEST, CULL_FACE] {
-            gl.glDisable(what);
-        }
-        gl.glBindFramebuffer(FRAMEBUFFER, buffer);
-        gl.glBindVertexArray(array);
-        gl.glUseProgram(program.id);
+    let (before, window) = (gl.bound_frame(), gl.bound_place());
+    for what in [BLEND, DEPTH_TEST, CULL_FACE] {
+        gl.glDisable(what);
     }
+    gl.glBindFramebuffer(FRAMEBUFFER, buffer);
+    gl.glBindVertexArray(array);
+    gl.glUseProgram(program.id);
     program.set_one(gl, "u_first", &Value::Ints(1, vec![0]));
     program.set_one(gl, "u_second", &Value::Ints(1, vec![1]));
     program.set_one(gl, "u_share", &Value::Floats(1, vec![share as f32]));
@@ -124,11 +120,11 @@ fn blend(
             for face in 0..SIDES {
                 program.set_one(gl, "u_side", &Value::Ints(1, vec![face as i32]));
                 let (place, kind) = (COLOR_PLACE, FIRST_SIDE + face);
-                unsafe {
-                    gl.glFramebufferTexture2D(FRAMEBUFFER, place, kind, into.0, level);
-                    gl.glViewport(0, 0, *side, *side);
-                    (gl.glDrawArrays)(TRIANGLES, 0, 3);
-                }
+                gl.glFramebufferTexture2D(FRAMEBUFFER, place, kind, into.0, level);
+                gl.glViewport(0, 0, *side, *side);
+                // SAFETY: the context is current on this thread (`Gl::load`); the array that is
+                // bound has no streams, the shader makes the corners from their numbers.
+                unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
             }
         }
     }
@@ -138,6 +134,6 @@ fn blend(
     gl.glActiveTexture(TEXTURE0);
     gl.glBindTexture(CUBE, 0);
     gl.glBindVertexArray(0);
-    gl.glBindFramebuffer(FRAMEBUFFER, before as u32);
+    gl.glBindFramebuffer(FRAMEBUFFER, before);
     gl.glViewport(window[0], window[1], window[2], window[3]);
 }

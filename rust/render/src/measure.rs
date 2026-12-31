@@ -202,6 +202,8 @@ impl Measure {
                 program.set_one(gl, "u_from", &Value::Ints(1, units));
             }
             step.begin(gl, count);
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+            // has no streams, the shader makes the corners from their numbers.
             unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         }
         gl.glActiveTexture(TEXTURE0);

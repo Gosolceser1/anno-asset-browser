@@ -63,22 +63,24 @@ impl Cells {
         ]
         .map(|(name, value)| (name.to_owned(), value))
         .into();
-        unsafe {
-            gl.glBindBuffer(STORAGE_BUFFER, self.buffer);
-            gl.fills_buffer(STORAGE_BUFFER, &nothing, STREAM);
-            gl.glBindBuffer(STORAGE_BUFFER, 0);
-            (more.glBindBufferBase)(STORAGE_BUFFER, CELLS, self.buffer);
-            for (unit, texture) in (0..).zip(seen.depths) {
-                gl.glActiveTexture(TEXTURE0 + unit);
-                gl.glBindTexture(TEXTURE_2D, texture);
-            }
-            gl.glActiveTexture(TEXTURE0);
-            gl.glUseProgram(self.program.id);
-            self.program.set(gl, &settings);
-            let [across, down] = seen.size.map(|own| ((own + GROUP - 1) / GROUP) as u32);
-            (more.glDispatchCompute)(across, down, 1);
-            (more.glMemoryBarrier)(STORAGE_BARRIER);
+        gl.glBindBuffer(STORAGE_BUFFER, self.buffer);
+        gl.fills_buffer(STORAGE_BUFFER, &nothing, STREAM);
+        gl.glBindBuffer(STORAGE_BUFFER, 0);
+        // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+        unsafe { (more.glBindBufferBase)(STORAGE_BUFFER, CELLS, self.buffer) };
+        for (unit, texture) in (0..).zip(seen.depths) {
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(TEXTURE_2D, texture);
         }
+        gl.glActiveTexture(TEXTURE0);
+        gl.glUseProgram(self.program.id);
+        self.program.set(gl, &settings);
+        let [across, down] = seen.size.map(|own| ((own + GROUP - 1) / GROUP) as u32);
+        // SAFETY: the context is current on this thread (`Gl::load`); the buffer has cells *
+        // cells numbers, and the shader is told *cells*.
+        unsafe { (more.glDispatchCompute)(across, down, 1) };
+        // SAFETY: the context is current on this thread (`Gl::load`).
+        unsafe { (more.glMemoryBarrier)(STORAGE_BARRIER) };
     }
 
     pub fn forget(&mut self, gl: &Gl) {

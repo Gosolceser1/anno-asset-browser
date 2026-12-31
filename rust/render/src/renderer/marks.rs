@@ -96,10 +96,12 @@ impl Marks {
         self.numbers(own, frame, size, &all)?;
         let mut pixel = [0_u8; 4];
         let (gl, buffer) = (&own.gl, self.mask.buffer);
-        beside(gl, || unsafe {
+        beside(gl, || {
             gl.glBindFramebuffer(FRAMEBUFFER, buffer);
             let into = pixel.as_mut_ptr().cast();
-            (gl.glReadPixels)(across, down, 1, 1, RGBA, UNSIGNED_BYTE, into);
+            // SAFETY: the context is current on this thread (`Gl::load`); the driver writes one
+            // pixel, four bytes.
+            unsafe { (gl.glReadPixels)(across, down, 1, 1, RGBA, UNSIGNED_BYTE, into) };
         });
         let [low, high, piece, more] = pixel.map(usize::from);
         self.piece = piece | more << 8;
@@ -121,10 +123,12 @@ impl Marks {
         let mut depth = 0.0_f32;
         let ([across, down], (gl, buffer)) =
             (spot.counted_from_below(), (&own.gl, self.mask.buffer));
-        beside(gl, || unsafe {
+        beside(gl, || {
             gl.glBindFramebuffer(FRAMEBUFFER, buffer);
             let into = (&raw mut depth).cast();
-            (gl.glReadPixels)(across, down, 1, 1, DEPTH_COMPONENT, FLOAT, into);
+            // SAFETY: the context is current on this thread (`Gl::load`); the driver writes one
+            // pixel, a float.
+            unsafe { (gl.glReadPixels)(across, down, 1, 1, DEPTH_COMPONENT, FLOAT, into) };
         });
         Ok(spot.in_world(depth.into(), &times(projection, view)))
     }
@@ -160,20 +164,20 @@ impl Marks {
             line.set_one(gl, "u_pieces", &Value::Uints4(bits(pieces)));
         }
         line.set_one(gl, "u_width", &Value::Ints(1, vec![width as i32]));
-        unsafe {
-            gl.glViewport(0, 0, size[0], size[1]);
-            gl.glBindVertexArray(self.array);
-            gl.glDisable(DEPTH_TEST);
-            gl.glDisable(CULL_FACE);
-            gl.glEnable(BLEND);
-            gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-            gl.glActiveTexture(TEXTURE0);
-            gl.glBindTexture(TEXTURE_2D, self.mask.colors[0]);
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            gl.glDisable(BLEND);
-            gl.glEnable(DEPTH_TEST);
-            gl.glBindVertexArray(0);
-        }
+        gl.glViewport(0, 0, size[0], size[1]);
+        gl.glBindVertexArray(self.array);
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(CULL_FACE);
+        gl.glEnable(BLEND);
+        gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, self.mask.colors[0]);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glDisable(BLEND);
+        gl.glEnable(DEPTH_TEST);
+        gl.glBindVertexArray(0);
         Ok(())
     }
 
@@ -187,12 +191,7 @@ impl Marks {
     ) -> Result<(), String> {
         let mut settings = frame.settings.clone();
         settings.push((PICKS.into(), Value::Ints(1, vec![1])));
-        let mut before = 0;
-        let mut place = [0; 4];
-        unsafe {
-            (own.gl.glGetIntegerv)(FRAMEBUFFER_BINDING, &mut before);
-            (own.gl.glGetIntegerv)(VIEWPORT, place.as_mut_ptr());
-        }
+        let (before, place) = (own.gl.bound_frame(), own.gl.bound_place());
         let ready = self.mask.ready(&own.gl, size, 0);
         let drawn = ready.and_then(|()| {
             self.mask.begin(&own.gl, 1);
@@ -209,7 +208,7 @@ impl Marks {
             own.gl.glUseProgram(program.id);
             program.set_one(&own.gl, PICKS, &Value::Ints(1, vec![0]));
         }
-        own.gl.glBindFramebuffer(FRAMEBUFFER, before as u32);
+        own.gl.glBindFramebuffer(FRAMEBUFFER, before);
         own.gl.glViewport(place[0], place[1], place[2], place[3]);
         drawn.map(|_| ())
     }

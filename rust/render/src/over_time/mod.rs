@@ -357,17 +357,19 @@ impl OverTime {
         let formats = std::iter::once(&GATHERED[..]).chain(PASSES.iter().map(|own| own.writes));
         let groups = frame.size.map(|own| (own as u32).div_ceil(GROUP));
         for ((program, (into, from)), formats) in self.programs.iter_mut().zip(&work).zip(formats) {
-            unsafe {
-                gl.glUseProgram(program.id);
-                program.set(gl, &settings);
-                read(gl, program, from);
-                for ((unit, texture), (_, name)) in (0..).zip(into).zip(formats) {
-                    let own = format(name) as u32;
-                    (more.glBindImageTexture)(unit, *texture, 0, 0, 0, WRITES, own);
-                }
-                (more.glDispatchCompute)(groups[0], groups[1], 1);
-                (more.glMemoryBarrier)(BARRIER);
+            gl.glUseProgram(program.id);
+            program.set(gl, &settings);
+            read(gl, program, from);
+            for ((unit, texture), (_, name)) in (0..).zip(into).zip(formats) {
+                let own = format(name) as u32;
+                // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+                unsafe { (more.glBindImageTexture)(unit, *texture, 0, 0, 0, WRITES, own) };
             }
+            // SAFETY: the context is current on this thread (`Gl::load`); the shader reads and
+            // writes pictures only.
+            unsafe { (more.glDispatchCompute)(groups[0], groups[1], 1) };
+            // SAFETY: the context is current on this thread (`Gl::load`).
+            unsafe { (more.glMemoryBarrier)(BARRIER) };
         }
         let program = match &mut self.turns_back {
             Some(own) => own,
@@ -382,11 +384,11 @@ impl OverTime {
         let from =
             [("u_light", results[0]), ("u_cover", result_covers[0]), ("u_glow", frame.colors[1])];
         read(gl, program, &from);
-        unsafe {
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            gl.glEnable(DEPTH_TEST);
-            gl.glActiveTexture(TEXTURE0);
-        }
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glEnable(DEPTH_TEST);
+        gl.glActiveTexture(TEXTURE0);
         self.cameras = Some([*camera, self.cameras.map_or(*camera, |own| own[0])]);
         self.count += 1;
         Ok(true)
@@ -417,20 +419,17 @@ impl OverTime {
 /// Those pixels on the card, smooth between them and never repeated (cLinearClampSampler).
 fn table(gl: &Gl, (across, down, pixels): &(u32, u32, Vec<u8>)) -> u32 {
     let (mut texture, size) = (0, [*across as i32, *down as i32]);
-    unsafe {
-        gl.makes_texture(&mut texture);
-        gl.glActiveTexture(TEXTURE0);
-        gl.glBindTexture(TEXTURE_2D, texture);
-        let from = pixels.as_ptr().cast();
-        (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA8, size[0], size[1], 0, RGBA, UNSIGNED_BYTE, from);
-        for (what, value) in [
-            (TEXTURE_MIN_FILTER, LINEAR),
-            (TEXTURE_MAG_FILTER, LINEAR),
-            (WRAP_S, CLAMP_TO_EDGE),
-            (WRAP_T, CLAMP_TO_EDGE),
-        ] {
-            gl.glTexParameteri(TEXTURE_2D, what, value);
-        }
+    gl.makes_texture(&mut texture);
+    gl.glActiveTexture(TEXTURE0);
+    gl.glBindTexture(TEXTURE_2D, texture);
+    gl.takes_flat(TEXTURE_2D, 0, RGBA8, size, (RGBA, UNSIGNED_BYTE), pixels);
+    for (what, value) in [
+        (TEXTURE_MIN_FILTER, LINEAR),
+        (TEXTURE_MAG_FILTER, LINEAR),
+        (WRAP_S, CLAMP_TO_EDGE),
+        (WRAP_T, CLAMP_TO_EDGE),
+    ] {
+        gl.glTexParameteri(TEXTURE_2D, what, value);
     }
     texture
 }

@@ -292,11 +292,11 @@ fn send<T: Copy>(gl: &Gl, buffer: u32, own: &[T]) {
 /// Tell a *program* where its blocks are, if it has them.
 pub(crate) fn attach(gl: &Gl, program: u32) {
     for (at, name) in (0..).zip(BLOCKS).chain([crate::sun_fit::BLOCK]) {
-        unsafe {
-            let block = (gl.glGetUniformBlockIndex)(program, name.as_ptr());
-            if block != MISSING {
-                gl.glUniformBlockBinding(program, block, at);
-            }
+        // SAFETY: the context is current on this thread (`Gl::load`); the name is a text of C
+        // that ends with 0.
+        let block = unsafe { (gl.glGetUniformBlockIndex)(program, name.as_ptr()) };
+        if block != MISSING {
+            gl.glUniformBlockBinding(program, block, at);
         }
     }
 }

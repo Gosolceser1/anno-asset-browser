@@ -358,12 +358,14 @@ impl Volumes {
         for some in list.chunks(INSTANCES * each) {
             let many = (some.len() / each) as i32;
             program.set_one(gl, "cLightConstants", &Value::Floats(4, some.to_vec()));
-            unsafe {
-                if kind == LENS {
-                    (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, many);
-                } else {
-                    (gl.glDrawArraysInstanced)(TRIANGLES, 0, own.corners, many);
-                }
+            if kind == LENS {
+                // SAFETY: the context is current on this thread (`Gl::load`); a shape has
+                // *corners* corners in its buffer, a lens none.
+                unsafe { (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, many) };
+            } else {
+                // SAFETY: the context is current on this thread (`Gl::load`); a shape has
+                // *corners* corners in its buffer, a lens none.
+                unsafe { (gl.glDrawArraysInstanced)(TRIANGLES, 0, own.corners, many) };
             }
         }
     }
@@ -421,16 +423,13 @@ pub(crate) fn end(gl: &Gl) {
 
 fn shape(gl: &Gl, corners: &[[f32; 3]]) -> Shape {
     let mut own = Shape { corners: corners.len() as i32, ..Shape::default() };
-    unsafe {
-        gl.makes_array(&mut own.array);
-        gl.makes_buffer(&mut own.buffer);
-        gl.glBindVertexArray(own.array);
-        gl.glBindBuffer(ARRAY_BUFFER, own.buffer);
-        gl.fills_buffer(ARRAY_BUFFER, corners, STATIC_DRAW);
-        gl.glEnableVertexAttribArray(0);
-        (gl.glVertexAttribPointer)(0, 3, FLOAT, 0, size_of::<[f32; 3]>() as i32, std::ptr::null());
-        gl.glBindVertexArray(0);
-    }
+    gl.makes_array(&mut own.array);
+    gl.makes_buffer(&mut own.buffer);
+    gl.glBindVertexArray(own.array);
+    gl.glBindBuffer(ARRAY_BUFFER, own.buffer);
+    gl.fills_buffer(ARRAY_BUFFER, corners, STATIC_DRAW);
+    gl.reads_floats(own.buffer, 0, 3, size_of::<[f32; 3]>(), 0);
+    gl.glBindVertexArray(0);
     own
 }
 

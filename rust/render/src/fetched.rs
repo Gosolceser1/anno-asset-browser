@@ -15,6 +15,7 @@ impl Rounds {
     /// All that was asked of the card so far is one round.
     pub fn begins(&mut self, gl: &Gl) {
         self.forget(gl);
+        // SAFETY: the context is current on this thread (`Gl::load`).
         let fence = unsafe { (gl.glFenceSync)(COMMANDS_COMPLETE, 0) };
         self.fence = (!fence.is_null()).then_some(fence);
         gl.glFlush(); // or the card may never hear of it
@@ -23,6 +24,8 @@ impl Rounds {
     /// Whether the card has ended the last round; it does not wait for it.
     pub fn is_over(&mut self, gl: &Gl) -> bool {
         let Some(fence) = self.fence else { return true };
+        // SAFETY: the context is current on this thread (`Gl::load`); the driver gave this fence,
+        // and it is deleted only once, when it is taken out.
         let state = unsafe { (gl.glClientWaitSync)(fence, 0, 0) };
         let is_over = [ALREADY_SIGNALED, CONDITION_SATISFIED].contains(&state);
         if is_over {
@@ -33,6 +36,8 @@ impl Rounds {
 
     pub fn forget(&mut self, gl: &Gl) {
         if let Some(fence) = self.fence.take() {
+            // SAFETY: the context is current on this thread (`Gl::load`); the driver gave this
+            // fence, and it is deleted only once, when it is taken out.
             unsafe { (gl.glDeleteSync)(fence) };
         }
     }

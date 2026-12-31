@@ -10,7 +10,6 @@
 //! beyond that and we do not: a ray that finds nothing goes on over the heights of the island
 //! (RaymarchTerrain), which nothing here has; polished walls mirror in the same
 //! pass there, here in one of their own (`walls`).
-use std::ptr::null;
 
 use anno_files::mirror_rules::{MirrorRules, Size};
 
@@ -401,10 +400,10 @@ fn fill(gl: &Gl, program: &mut Program, read: &[(&str, u32)], settings: &Setting
         program.set_one(gl, name, &Value::Ints(1, vec![unit as i32]));
     }
     program.set(gl, settings);
-    unsafe {
-        gl.glActiveTexture(TEXTURE0);
-        (gl.glDrawArrays)(TRIANGLES, 0, 3);
-    }
+    gl.glActiveTexture(TEXTURE0);
+    // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound has
+    // no streams, the shader makes the corners from their numbers.
+    unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
 }
 
 fn whether(own: bool) -> Value {
@@ -443,18 +442,15 @@ impl Pyramid {
         }
         self.forget(gl);
         (self.of, self.sizes) = (size, halves(size));
-        unsafe {
-            gl.makes_frame(&mut self.buffer);
-            gl.makes_texture(&mut self.texture);
-            gl.glActiveTexture(TEXTURE0);
-            gl.glBindTexture(TEXTURE_2D, self.texture);
-            for (level, &[across, down]) in (0..).zip(&self.sizes) {
-                let kind = TEXTURE_2D;
-                (gl.glTexImage2D)(kind, level, R32F, across, down, 0, RED, FLOAT, null());
-            }
-            gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST_LEVEL);
-            gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+        gl.makes_frame(&mut self.buffer);
+        gl.makes_texture(&mut self.texture);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, self.texture);
+        for (level, &size) in (0..).zip(&self.sizes) {
+            gl.has_flat(TEXTURE_2D, level, R32F, size, RED);
         }
+        gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST_LEVEL);
+        gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
     }
 
     /// Draw into the *level*; only the one before it stays readable.

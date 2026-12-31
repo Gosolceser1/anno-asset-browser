@@ -75,10 +75,10 @@ impl SkinBlur {
         for (step, way) in self.steps.iter().zip([[1, 0], [0, 1]]) {
             step.begin(gl, 1);
             program.set_one(gl, "u_way", &Value::Ints(2, way.to_vec()));
-            unsafe {
-                gl.glBindTexture(TEXTURE_2D, from);
-                (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            }
+            gl.glBindTexture(TEXTURE_2D, from);
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is
+            // bound has no streams, the shader makes the corners from their numbers.
+            unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
             from = step.colors[0];
         }
         gl.glBindVertexArray(0);
