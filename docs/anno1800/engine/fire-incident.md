@@ -461,7 +461,7 @@ kind, participant)` to run the per-kind session timers (map `+0xd8`); a triggere
     stage*48 + 0xd4] * 0x140ac2b20`; clamp [0,100] (`0x140abf6e8..7cc`; asset 2002450 lookup at
     `0x140abf6a8`).
   - random `r12 = 0x141fa9690(rng,0,100)` at `0x140abf73b`: if `grow > roll` action `3` (grow);
-    else if `sum+bonus > roll` action `1` (heal); else action `2` (none; increments `comp+0x1dc`). **[Job 251, WRONG 2026-12-31: labels swapped — action 1 raises intensity `max(min(f[cfg+0x30], intensity + f[comp+0x1d4]),0)`, action 3 sets self-heal block timer `f[comp+0x1d8]=f[cfg+0x38]` and flag bit 2 (`|=2`, not 1); see particles-and-effects.md Job 251]**
+    else if `sum+bonus > roll` action `1` (heal); else action `2` (none; increments `comp+0x1dc`). **[Job 251, WRONG 2026-12-31: labels swapped — action 1 raises intensity `max(min(f[cfg+0x30], intensity + f[comp+0x1d4]),0)`, action 3 sets self-heal block timer `f[comp+0x1d8]=f[cfg+0x38]` and flag bit 2 (`|=2`, not 1); see particles-and-effects.md Job 251]** **[**[`checks`, 2026-12-31, read in the exe: action 3 begins the healing, action 1 is the growth; `cfg+0x4c` is IntensitySelfHealBaseChance, `+0x50` IntensityIncreaseBaseChance, `+0x38` IntensitySelfHealRate. Whole: particles-and-effects.md, Job 251]**]**
   - stores `comp+0x214 = action`, `+0x218 = roll`, `+0x21c = chance`, `+0x220 = bonus` if active;
     calls `0x140ac2a50(incident, comp)` to schedule next tick: `next = sessionClock +
     int(float(q[r1+0x28]-q[r1+0x20]) * rng01 + q[r1+0x20])` where `r1=0x140ac1bc0(kind)` (interval min/max
