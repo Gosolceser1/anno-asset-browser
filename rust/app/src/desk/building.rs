@@ -651,6 +651,7 @@ impl State {
 mod tests {
     use super::super::list::Chosen;
     use super::*;
+    use crate::desk::acts::Act;
 
     /// Each building of the build menu's list in turn: it goes into the hand beside itself.
     #[test]
@@ -666,6 +667,9 @@ mod tests {
     fn copies_and_moves(book: &Book, shelf: &Shelf, town: &mut Town) {
         town.does(Order::Turns(2));
         town.news();
+        let heard =
+            |town: &mut Town| -> Vec<Act> { town.heard().into_iter().map(|own| own.act).collect() };
+        heard(town);
         let picks = |town: &mut Town, at, moves| {
             town.goes(Some(at));
             town.does(Order::Picks { moves });
@@ -693,6 +697,7 @@ mod tests {
         town.does(Order::Drops);
         let own = town.news().unwrap();
         assert!(own.is_dropped && own.held.is_none() && own.stands == said.stands);
+        assert_eq!(heard(town), [Act::Copied, Act::MoveBegun, Act::GivenBack, Act::Left]);
         picks(town, [0.1, 0.1], true);
         town.goes(Some([0.1, 60.1]));
         assert!(town.lays());
@@ -763,6 +768,7 @@ mod tests {
                 assert_eq!(town.carried.sets_down(), two[1..]);
                 assert_eq!([two[1].x.rem_euclid(0.5), two[1].z.rem_euclid(0.5)], [0.0; 2]);
                 assert!(!town.lays(), "twice at one place");
+                assert_eq!(town.heard().last().map(|own| own.act), Some(Act::Refused));
                 // It went beside the first one: not all of it is where the mouse was.
                 town.goes(Some([0.1 - two[1].x, 0.1 + two[1].z]));
                 town.takes();

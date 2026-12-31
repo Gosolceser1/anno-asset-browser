@@ -2,6 +2,7 @@
 //! building for the ground of the scene (`town`). The picture asks both the same.
 use anno_files::scene::Stand;
 
+use super::acts::Cue;
 use super::{plot, town};
 use crate::ifo_lines::Colored;
 use crate::laid_grid;
@@ -242,6 +243,14 @@ impl Plot {
                 own.carried.sees(is_there);
             }
             Self::Town(own) => own.sees(is_there),
+        }
+    }
+
+    /// What was done with it since the last call and is to be heard.
+    pub fn heard(&mut self) -> Vec<Cue> {
+        match self {
+            Self::Modules(_) => Vec::new(),
+            Self::Town(own) => own.heard(),
         }
     }
 

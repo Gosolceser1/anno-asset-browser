@@ -48,7 +48,9 @@ use anno_files::placement::Placement;
 use anno_files::plot::{Piece, Quarter, Why, eighths};
 use anno_files::program::Program;
 use anno_files::scene::{self, Stand};
+use anno_sound::happens::Whose;
 
+use super::acts::{Act, Cue};
 use super::in_hand::Carried;
 use super::plot::{ABOVE, HOUSE, LAID, MAY, MAY_NOT, outline, raised, text};
 use super::street_way::Tile;
@@ -231,6 +233,8 @@ pub struct Town {
     all: Vec<Standing>,
     /// Those that lie there, and the one in hand; then no building is.
     streets: Streets,
+    /// What was done and is to be heard.
+    cues: Vec<Cue>,
     /// The building in hand, and those that the game goes on to after its last look.
     things: Vec<Arc<Thing>>,
     held: usize,
@@ -292,6 +296,7 @@ impl Town {
             off,
             all,
             streets: Streets::new(laid, off),
+            cues: Vec::new(),
             things: Vec::new(),
             held: 0,
             look: 0,
@@ -343,9 +348,10 @@ impl Town {
                 self.streets.holds(Some(own));
                 self.goes_with_street();
             }
-            Order::Drops => self.drops(),
+            Order::Drops => self.gives_up(),
             Order::Turns(by) => {
                 self.turns(by);
+                self.cues(Act::Turned);
                 // Anno 1800 keeps it at each turn (0x14f4e822a).
                 if let Some(guid) = self.thing().map(|own| own.guid).filter(|_| self.is_1800()) {
                     self.turned.insert(guid, (self.turn, Instant::now()));
@@ -404,7 +410,7 @@ impl Town {
 
     fn picks(&mut self, moves: bool) {
         if self.moved.is_some() {
-            return self.drops();
+            return self.gives_up();
         }
         self.picks = self.under().map(|own| (self.all[own].own.clone(), moves));
         self.note = self.picks.is_none().then_some(NONE_THERE);
@@ -426,6 +432,30 @@ impl Town {
         self.moved = moves.then_some(stand);
         self.fresh = None;
         self.changed();
+        self.cues(if moves { Act::MoveBegun } else { Act::Copied });
+    }
+
+    /// What is in the hand is heard doing that, where the mouse is.
+    fn cues(&mut self, act: Act) {
+        let street = self.streets.hand.as_ref().map(|own| Whose::Asset(own.kind.guid));
+        let house = self.piece().map(|own| Whose::File(own.0.replace('\\', "/")));
+        let Some((whose, over)) = street.or(house).zip(self.over) else { return };
+        let place = [self.off[0] - over[0], over[1] - self.off[1]];
+        self.cues.push(Cue { act, whose, place });
+    }
+
+    /// What was done since the last call.
+    pub fn heard(&mut self) -> Vec<Cue> {
+        std::mem::take(&mut self.cues)
+    }
+
+    /// The user puts away what is in the hand.
+    fn gives_up(&mut self) {
+        if self.moved.is_some() {
+            self.cues(Act::GivenBack);
+        }
+        self.cues(Act::Left);
+        self.drops();
     }
 
     /// The hand is empty.
@@ -542,7 +572,10 @@ impl Town {
         self.is_laying = is_on;
         if self.streets.hand.is_some() {
             let taken = self.taken();
-            self.is_new |= !is_on && self.streets.lets_go(&taken);
+            if !is_on && self.streets.lets_go(&taken) {
+                self.is_new = true;
+                self.cues(Act::Laid);
+            }
             return;
         }
         let was = self.row.take().filter(|own| self.all.len() > own.before);
@@ -792,12 +825,21 @@ impl Town {
     pub fn lays(&mut self) -> bool {
         if self.streets.hand.is_some() {
             let taken = self.taken();
+            let is_refused = self.streets.is_refused();
             let is_laid = self.streets.clicks(&taken);
             self.is_new |= is_laid;
+            if is_laid || is_refused {
+                self.cues(if is_laid { Act::Laid } else { Act::Refused });
+            }
             return is_laid;
         }
         if self.thing().is_none() {
-            self.asks = Some(self.under().map(|own| self.all[own].own.clone()));
+            let own = self.under().map(|own| self.all[own].own.clone());
+            if let Some(own) = &own {
+                let whose = Whose::File(own.cfg.replace('\\', "/"));
+                self.cues.push(Cue { act: Act::Selected, whose, place: [own.x, own.z] });
+            }
+            self.asks = Some(own);
             self.is_new = true;
             return false;
         }
@@ -810,6 +852,7 @@ impl Town {
             return self.pulls();
         }
         if !self.puts(place) {
+            self.cues(Act::Refused);
             return false;
         }
         // It still belongs to its farm; one that is a copy belongs to none.
@@ -844,7 +887,7 @@ impl Town {
     /// Take away what stands under the mouse; what that was.
     pub fn takes(&mut self) -> Option<Stand> {
         if self.moved.is_some() {
-            self.drops();
+            self.gives_up();
             return None;
         }
         if self.streets.is_pulled() {

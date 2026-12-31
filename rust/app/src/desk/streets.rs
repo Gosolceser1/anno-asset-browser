@@ -81,6 +81,11 @@ impl Streets {
         self.from.is_some()
     }
 
+    /// Whether nothing of it can lie there.
+    pub fn is_refused(&self) -> bool {
+        self.waits.is_empty() && !self.refused.is_empty()
+    }
+
     pub fn holds(&mut self, own: Option<Hold>) {
         self.hand = own;
         self.ends();
@@ -186,9 +191,9 @@ impl Streets {
     /// What is told of the one in hand; "": nothing.
     pub fn says(&self) -> &'static str {
         let Some(hold) = &self.hand else { return "" };
-        match (self.refused.is_empty(), self.waits.is_empty()) {
-            (false, true) => NO_TILE,
-            (false, false) => LEFT_OUT,
+        match self.refused.is_empty() {
+            _ if self.is_refused() => NO_TILE,
+            false => LEFT_OUT,
             _ if hold.kinds.smart.is_none() => FOLLOWS,
             _ => "",
         }

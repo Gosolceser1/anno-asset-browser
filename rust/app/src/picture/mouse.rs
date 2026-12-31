@@ -135,6 +135,8 @@ impl Scene {
     pub(super) fn lays_tiles(&mut self) {
         if let Some(plot) = &mut self.laying {
             plot.sees(self.held.is_some());
+            let cues = plot.heard();
+            cues.into_iter().for_each(|own| own.sounds(self.ground));
             // Before `holds_building`: Anno 117 takes another look into the hand after each.
             for own in plot.sets_down() {
                 self.sets_down(&own);

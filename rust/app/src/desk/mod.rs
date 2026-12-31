@@ -2,6 +2,7 @@
 //! bar of the object, the list at the left, the picture (window.rs) and the bar under it. Reading
 //! goes on in other threads, so that it always answers.
 mod about;
+mod acts;
 mod arrange;
 mod ask;
 mod asked;
@@ -4016,7 +4017,8 @@ impl State {
                 }
             }
             Does::More => {
-                let lines = menus::more(now, self.picture_lines(), self.model_lines());
+                let (saves, rare) = (self.picture_lines(), self.sounds.rare());
+                let lines = menus::more(now, saves, self.model_lines(), rare);
                 self.asks(does, &lines);
             }
             Does::Neighbour(is_next) => {
@@ -4999,7 +5001,8 @@ impl State {
             all.push(("Light", menus::light(now, self.plays.borrow().at_night)));
             let (levels, has_lines) = (self.level_lines(), self.has_lines());
             all.push(("View", menus::view(now, levels, &self.picked.borrow(), has_lines)));
-            let more = menus::more(now, self.picture_lines(), self.model_lines());
+            let (saves, rare) = (self.picture_lines(), self.sounds.rare());
+            let more = menus::more(now, saves, self.model_lines(), rare);
             all.push(("This object", more));
         }
         all
