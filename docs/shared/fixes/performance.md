@@ -1603,6 +1603,25 @@ MEASURED 2026-12-31, tours without a window, before and after by turns, ms for t
 The later objects of the same run are as fast as before (within what differs from run to run). Memory at its most: 2.36 to 2.43 GB before, 2.58 to 2.60 GB after.
 NOT helped: an object that is opened while its ground is still being made, a region beyond the first two (its island is chosen, its piece is not painted), a ground wider than 20 metres.
 
+### What the grass and small plants cost (D26, 2026-12-31, by `drawing`)
+
+MEASURED in 4K without a window (`--check --times`), the same program with and without them, two rounds; ms a picture in the middle, second round:
+
+| object | plants | without | with |
+|---|---|---|---|
+| `meadow_beehives` with its area (Anno 117) | 195 | 6.59 | 8.20 |
+| `pasture_wool` (Anno 117) | 40 | 9.86 | 12.19 |
+| `agriculture_05` with its area (Anno 1800) | 138 | 3.33 | 3.86 |
+
+It is the card: for `pasture_wool` 1.3 ms more in the pass of the normals and 0.85 ms in that of the models, for leaves that cover much of the picture; the program takes 0.1 to 0.2 ms more.
+The meshes are the game's own, with their simpler ones. No mend. NOT measured: a large scene.
+
+### The stop in "shade in corners" when an object is there: no mend (2026-12-31, by `drawing`)
+
+MEASURED with clocks in the steps (`pasture_wool`, `theatre_01`, `heavy_06`, two runs each, 4K): 5 to 14 ms in that step, of them 1.6 to 2.9 ms to make its pictures, 2 to 10 ms for the
+first draw with one or two shaders (1.6 to 7 ms each), and under 0.5 ms for all else. The later steps of the same picture have such first draws too. The step only is the first to draw
+the object. INFERRED: the driver finishes a shader for its state at the first draw with it. It comes once for an object that brings a new shader.
+
 ### Scenes: "corners and shaders onto the card" of 1.0 to 1.1 s (D24, 2026-12-31, by `drawing`): no mend found
 
 In the user's journal two scenes (22:24 and 22:25, 3.1 million triangles) had that step at 1,001 and 1,083 ms. Reproduced alone, the olive farm with its fields (Anno 117, `--fields`): 251 ms, of which 173 are `Mesh::new`, the plain copy of the corners to the
