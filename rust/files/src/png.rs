@@ -111,7 +111,8 @@ impl Part {
             let mut chosen = 0;
             for filter in 0..FILTERS {
                 filtered(filter, own, above, channels, &mut tried);
-                let cost = tried.iter().map(|&byte| u64::from(byte.cast_signed().unsigned_abs())).sum();
+                let cost =
+                    tried.iter().map(|&byte| u64::from(byte.cast_signed().unsigned_abs())).sum();
                 if cost < least {
                     (least, chosen) = (cost, filter);
                     std::mem::swap(&mut tried, &mut best);
@@ -120,7 +121,11 @@ impl Part {
             bytes.push(chosen);
             bytes.extend(&best);
         }
-        Part { sum: Sum::of(&bytes), length: bytes.len(), chunk: chunk(*b"IDAT", &deflated(&bytes)) }
+        Part {
+            sum: Sum::of(&bytes),
+            length: bytes.len(),
+            chunk: chunk(*b"IDAT", &deflated(&bytes)),
+        }
     }
 }
 
@@ -180,7 +185,10 @@ fn checksum(bytes: &[u8]) -> u32 {
     let (eights, rest) = bytes.as_chunks::<8>();
     for eight in eights {
         let mixed = u64::from_le_bytes(*eight) ^ u64::from(sum);
-        sum = mixed.to_le_bytes().iter().zip(TABLES.iter().rev())
+        sum = mixed
+            .to_le_bytes()
+            .iter()
+            .zip(TABLES.iter().rev())
             .fold(0, |sum, (&byte, table)| sum ^ table[usize::from(byte)]);
     }
     for &byte in rest {
@@ -397,9 +405,12 @@ fn pieces(bytes: &[u8]) -> Vec<Piece> {
             continue;
         }
         let most = LONGEST.min(bytes.len() - at);
-        let length = SHORTEST + bytes[at + SHORTEST..at + most].iter()
-            .zip(&bytes[before + SHORTEST..])
-            .take_while(|(now, then)| now == then).count();
+        let length = SHORTEST
+            + bytes[at + SHORTEST..at + most]
+                .iter()
+                .zip(&bytes[before + SHORTEST..])
+                .take_while(|(now, then)| now == then)
+                .count();
         pieces.extend(bytes[written..at].iter().map(|&byte| Piece::Byte(byte)));
         pieces.push(Piece::Again { length: length as u16, distance: (at - before) as u16 });
         at += length;
@@ -431,7 +442,9 @@ fn code_lengths<const N: usize>(counts: &[u32; N], longest: usize) -> [u8; N] {
             let mut sum = 0;
             for _ in 0..2 {
                 match leaves.peek() {
-                    Some(&(count, letter)) if knots.get(taken).is_none_or(|&knot| count <= knot) => {
+                    Some(&(count, letter))
+                        if knots.get(taken).is_none_or(|&knot| count <= knot) =>
+                    {
                         above[letter] = knots.len();
                         sum += count;
                         leaves.next();
@@ -498,7 +511,11 @@ fn tell_codes(bits: &mut Bits, letters: &[u8; 286], distances: &[u8; 30]) {
         if run[0] == 0 {
             while left >= 3 {
                 let some = left.min(138);
-                told.push(if some < 11 { (17, some as u32 - 3, 3) } else { (18, some as u32 - 11, 7) });
+                told.push(if some < 11 {
+                    (17, some as u32 - 3, 3)
+                } else {
+                    (18, some as u32 - 11, 7)
+                });
                 left -= some;
             }
         } else {
@@ -518,7 +535,8 @@ fn tell_codes(bits: &mut Bits, letters: &[u8; 286], distances: &[u8; 30]) {
     }
     let lengths = code_lengths(&counts, LONGEST_TOLD);
     let codes = codes(&lengths);
-    let count = TOLD.iter().rposition(|&letter| lengths[letter] > 0).map_or(4, |last| 4.max(last + 1));
+    let count =
+        TOLD.iter().rposition(|&letter| lengths[letter] > 0).map_or(4, |last| 4.max(last + 1));
     bits.put(letter_count as u32 - 257, 5);
     bits.put(distance_count as u32 - 1, 5);
     bits.put(count as u32 - 4, 4);
@@ -533,7 +551,7 @@ fn tell_codes(bits: &mut Bits, letters: &[u8; 286], distances: &[u8; 30]) {
 
 #[cfg(test)]
 mod tests {
-    use super::{checksum, code_lengths, codes, distance_code, length_code, packed, Sum};
+    use super::{Sum, checksum, code_lengths, codes, distance_code, length_code, packed};
 
     #[test]
     fn known_sums() {

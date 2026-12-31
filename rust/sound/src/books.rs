@@ -59,7 +59,8 @@ impl Book {
                 }
             }
         }
-        let vectors = if from.is_set()? { vectors(&mut from, entries, dimensions)? } else { vec![] };
+        let vectors =
+            if from.is_set()? { vectors(&mut from, entries, dimensions)? } else { vec![] };
         // The table sizes each as its bits / 8 + 1 bytes.
         let size = from.place() / 8 + 1;
         Ok((Self::of(dimensions, &lengths, vectors)?, size))
@@ -84,7 +85,11 @@ impl Book {
             longest,
         };
         let Some(codes) = codes(lengths) else {
-            return if single.is_some() { Ok(own) } else { broken("a codebook with too many codes") };
+            return if single.is_some() {
+                Ok(own)
+            } else {
+                broken("a codebook with too many codes")
+            };
         };
         for (entry, code, length) in codes {
             let code = code.reverse_bits() >> (32 - length);

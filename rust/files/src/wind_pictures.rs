@@ -26,7 +26,8 @@ impl WindPictures {
     pub fn read(game: &Game) -> Result<Self, String> {
         let program = Program::open(&game.exe())?;
         let picture = |(address, code, end): Taken| {
-            let (at, code) = program.located(address, code).ok_or("the path of a wind picture in the exe")?;
+            let (at, code) =
+                program.located(address, code).ok_or("the path of a wind picture in the exe")?;
             let path = place(at, &code, end, end).and_then(|own| program.wide_text(own));
             let path = path.ok_or("the path of a wind picture")?;
             game.bytes(&game.pick(&path).ok_or_else(|| path.clone())?)
@@ -34,7 +35,8 @@ impl WindPictures {
         Ok(match game.which {
             Which::Anno1800 => Self { noise: picture(NOISE_1800)?, gust: None },
             Which::Anno117 => {
-                let gust = bytes_of(&picture(GUST_117)?).ok_or("the form of the picture of gusts")?;
+                let gust =
+                    bytes_of(&picture(GUST_117)?).ok_or("the form of the picture of gusts")?;
                 Self { noise: picture(NOISE_117)?, gust: Some(gust) }
             }
         })
@@ -46,7 +48,8 @@ const WIND_117: &str = "data/shaders/include/functions_wind.fxh";
 /// From that distance on the plants of Anno 117 have no wind, and up to that all of it (GetWindDistanceFactor).
 pub fn fades_between(game: &Game) -> Result<[f64; 2], String> {
     let text = game.bytes(WIND_117)?;
-    between(&String::from_utf8_lossy(&text)).ok_or_else(|| format!("the wind by distance in {WIND_117}"))
+    between(&String::from_utf8_lossy(&text))
+        .ok_or_else(|| format!("the wind by distance in {WIND_117}"))
 }
 
 fn between(text: &str) -> Option<[f64; 2]> {
@@ -59,7 +62,8 @@ mod tests {
 
     #[test]
     fn the_distances_come_from_the_line_that_counts() {
-        let text = "const float easeEndDistance = 120;\n\treturn LinearStep(100, 30, distanceToCam);";
+        let text =
+            "const float easeEndDistance = 120;\n\treturn LinearStep(100, 30, distanceToCam);";
         assert_eq!(between(text), Some([100.0, 30.0]));
         assert_eq!(between("return 1;"), None);
     }

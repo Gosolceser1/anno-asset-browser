@@ -281,7 +281,7 @@ mod tests {
 
     #[test]
     fn a_building_is_known_by_its_file_and_its_place() {
-        let of = |cfg: &str, x, turn| Stand { cfg: cfg.into(), x, z: 1.0, turn };
+        let of = |cfg: &str, x, turn| Stand { cfg: cfg.into(), x, z: 1.0, turn, farm: 0 };
         let own = of("data/A.cfg", 2.0, 0.0);
         assert!(is_same(&own, &of("data\\a.cfg", 2.0, 360.0)));
         assert!(is_same(&own, &of("data/a.cfg", 2.0, -0.0001)));

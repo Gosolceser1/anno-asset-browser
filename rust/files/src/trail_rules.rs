@@ -55,8 +55,12 @@ impl Turn {
 impl TrailRules {
     pub fn read(game: &Game) -> Option<Self> {
         let (effect, functions) = match game.which {
-            Which::Anno1800 => ("data/shaders/fx/particle.fx", "data/shaders/include/functions_particle.fxh"),
-            Which::Anno117 => ("data/shaders/fx/particle_bindless.fx", "data/shaders/fx/particle_bindless.fx"),
+            Which::Anno1800 => {
+                ("data/shaders/fx/particle.fx", "data/shaders/include/functions_particle.fxh")
+            }
+            Which::Anno117 => {
+                ("data/shaders/fx/particle_bindless.fx", "data/shaders/fx/particle_bindless.fx")
+            }
         };
         let text = |path: &str| Some(String::from_utf8_lossy(&game.bytes(path).ok()?).into_owned());
         in_shaders(&text(effect)?, &text(functions)?)
@@ -87,7 +91,13 @@ mod tests {
         let functions = "lightingAtFront = saturate(mad(lightingAtFront, 2.4, -0.7));\n\
                          float contrastyAge = saturate(mad(age, 2.0, -0.5));\n\
                          occlusion *= SELF_OCCLUSION_INFLUENCE * 0.8;";
-        let wanted = TrailRules { late: 0.0001, tail: [3.5, 4.0], contrast: [2.4, 0.7], along: [2.0, 0.5], dark: 0.8 };
+        let wanted = TrailRules {
+            late: 0.0001,
+            tail: [3.5, 4.0],
+            contrast: [2.4, 0.7],
+            along: [2.0, 0.5],
+            dark: 0.8,
+        };
         assert_eq!(in_shaders(effect, functions), Some(wanted));
         assert_eq!(in_shaders(effect, ""), None);
     }

@@ -274,9 +274,16 @@ mod tests {
                 continue;
             }
             let named = own.skins.values().flatten().filter(|own| **own == RESIDENCE).count();
-            let ruled = own.skins.values().filter(|all| all.iter().any(|one| own.of(*one).is_some())).count();
+            let ruled = own
+                .skins
+                .values()
+                .filter(|all| all.iter().any(|one| own.of(*one).is_some()))
+                .count();
             let several = own.skins.values().filter(|own| own.len() > 1).count();
-            println!("{} skins, {ruled} with a rule, {several} of several buildings; {named} of one", own.skins.len());
+            println!(
+                "{} skins, {ruled} with a rule, {several} of several buildings; {named} of one",
+                own.skins.len()
+            );
             assert!(named > 1 && ruled == own.skins.len());
             assert!([694, 702, 716].iter().all(|skin| own.skins[skin].contains(&RESIDENCE)));
         }

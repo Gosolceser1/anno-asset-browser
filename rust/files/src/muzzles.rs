@@ -12,7 +12,8 @@ use crate::operands::place;
 use crate::program::Program;
 
 /// `lea rcx, [??]`, `jmp`, `lea rcx, [??]` of the group before it.
-const MUZZLE: (u64, &str) = (0x1_40CA_B4FB, "488d0d????????eb19488d0d????????eb10488d0d????????eb07488d0d????????");
+const MUZZLE: (u64, &str) =
+    (0x1_40CA_B4FB, "488d0d????????eb19488d0d????????eb10488d0d????????eb07488d0d????????");
 /// `mov [rbp-80h], sil`, `lea rax, [??]`, `mov [rsp+40h], rax`, `mov [rsp+48h], 6`.
 const TURRET: (u64, &str) = (0x1_418E_6A3A, "40887580488d05????????488944244048c744244806000000");
 /// `mov [rsp+20h], 0Bh`, `lea r9, [??]`, `mov rdx, rbx`.
@@ -38,11 +39,12 @@ impl Leaves {
             let (start, own) = program.located(RANGED.0, RANGED.1)?;
             Some((program.text(place(start, &own, 7, 7)?)?, i64::from(*own.last()?)))
         };
-        let (name, number) =
-            found().ok_or("NOT FOUND: what the game calls the place where a shot leaves, in the exe")?;
+        let (name, number) = found()
+            .ok_or("NOT FOUND: what the game calls the place where a shot leaves, in the exe")?;
         let at = dummies(cfg, game).into_iter().find(|own| own.0 == name);
         let when = marks(cfg, game).into_iter().find(|own| (own.0, own.1) == (id, number));
-        let (at, when) = at.zip(when).ok_or_else(|| format!("NOT FOUND: {name} or its mark, of {cfg}"))?;
+        let (at, when) =
+            at.zip(when).ok_or_else(|| format!("NOT FOUND: {name} or its mark, of {cfg}"))?;
         Ok(Self { place: at.1.position, seconds: when.2 })
     }
 }
@@ -65,9 +67,15 @@ impl Muzzles {
             let (start, own) = program.located(address, code)?;
             program.text(place(start, &own, end, end)?)
         };
-        let found =
-            || Some(Self { muzzle: text(MUZZLE, 7)?, turret: text(TURRET, 11)?, ends: text(ENDS, 16)? });
-        found().ok_or_else(|| "NOT FOUND: what the game calls the places of a gun, in the exe".into())
+        let found = || {
+            Some(Self {
+                muzzle: text(MUZZLE, 7)?,
+                turret: text(TURRET, 11)?,
+                ends: text(ENDS, 16)?,
+            })
+        };
+        found()
+            .ok_or_else(|| "NOT FOUND: what the game calls the places of a gun, in the exe".into())
     }
 
     /// The group of a dummy with that *name*.

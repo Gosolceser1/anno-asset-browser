@@ -88,7 +88,8 @@ impl<'a> Memory<'a> {
         }
         let [first, last, index] = [0, 8, 16].map(|at| self.number(base + directory + at, 8));
         let [own, places, thread] = [(); 3].map(|()| self.block());
-        let size = last.checked_sub(first).filter(|&own| own <= BLOCK).ok_or("thread data of no size")?;
+        let size =
+            last.checked_sub(first).filter(|&own| own <= BLOCK).ok_or("thread data of no size")?;
         let data = self.bytes(first, size as usize);
         self.write(own, &data);
         let number = self.number(index, 4);

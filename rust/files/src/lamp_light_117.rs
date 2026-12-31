@@ -21,8 +21,10 @@ const POWER: (u64, &str) = (0x1_4232_FD41, "c5fa103d????????c5fa114358c5e2598db0
 const UPLOAD: (u64, &str) = (0x1_4258_510E, "c5fa1005????????c52259c0c5aa59f8c5b259f0");
 const LEAST: (u64, &str) = (0x1_4233_03B3, "c5f92f05????????7622");
 // Each a `vaddss` in front of a sine: 0x1423307a0 moves a lamp along the axes of the world.
-const AHEAD: (u64, &str) =
-    (0x1_4233_08A3, "c5c25805????????c5fa1117e8????????c5c8c6ce55c5fa59c1c5fa584f04c5c25805????????c5fa114f04");
+const AHEAD: (u64, &str) = (
+    0x1_4233_08A3,
+    "c5c25805????????c5fa1117e8????????c5c8c6ce55c5fa59c1c5fa584f04c5c25805????????c5fa114f04",
+);
 const DARKEST: (u64, &str) = (0x1_4258_50EF, "c5fa100d????????c5f82fca0f87");
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -69,7 +71,9 @@ pub fn read(game: &Game) -> Result<Rules, String> {
 impl Rules {
     /// How far a lamp is from its place, along the axes of the world.
     pub fn swayed(&self, lamp: &Lamp, seconds: f64) -> [f64; 3] {
-        let Some(more) = lamp.more.filter(|own| own.sway.iter().any(|&far| far != 0.0)) else { return [0.0; 3] };
+        let Some(more) = lamp.more.filter(|own| own.sway.iter().any(|&far| far != 0.0)) else {
+            return [0.0; 3];
+        };
         let phase = seconds * more.sway_speed;
         let [y, z] = self.ahead.map(|own| phase + own);
         [more.sway[0] * phase.sin(), more.sway[1] * y.sin(), more.sway[2] * z.sin()]
@@ -83,7 +87,8 @@ impl Rules {
     /// mixed later (0x14232fd33): one that is dark for a moment keeps its map.
     pub fn casts(&self, lamp: &Lamp, tint: [f64; 4], scale: f64) -> bool {
         let [r, g, b, strength] = lamp.color;
-        let own = if lamp.graph.is_empty() { [r, g, b].map(|own| own * strength) } else { [1.0; 3] };
+        let own =
+            if lamp.graph.is_empty() { [r, g, b].map(|own| own * strength) } else { [1.0; 3] };
         let has_light = tint[3] > 0.0 && (0..3).any(|at| own[at] * tint[at] > 0.0);
         has_light && lamp.casts_shadows && self.reach(lamp, scale) > self.least
     }
@@ -91,8 +96,8 @@ impl Rules {
     /// What the surfaces get.
     pub fn color(&self, lamp: &Lamp, tint: [f64; 4], seconds: f64) -> [f64; 3] {
         let [r, g, b, strength] = lamp.color;
-        let base =
-            graph(lamp, seconds).unwrap_or_else(|| std::array::from_fn(|at| [r, g, b][at] * strength * tint[at]));
+        let base = graph(lamp, seconds)
+            .unwrap_or_else(|| std::array::from_fn(|at| [r, g, b][at] * strength * tint[at]));
         let own = base.map(|own| own.max(0.0).powf(self.power) * strength * self.factor * tint[3]);
         if own.iter().sum::<f64>() <= self.darkest {
             return [0.0; 3];
@@ -108,15 +113,24 @@ mod tests {
 
     #[test]
     fn the_strength_counts_before_and_after_the_power() {
-        let rules =
-            Rules { power: 2.0, upload: 3.0, darkest: 1e-4, factor: 0.5, weakest: 0.25, least: 0.3, ahead: [0.0; 2] };
+        let rules = Rules {
+            power: 2.0,
+            upload: 3.0,
+            darkest: 1e-4,
+            factor: 0.5,
+            weakest: 0.25,
+            least: 0.3,
+            ahead: [0.0; 2],
+        };
         let own = Lamp { casts_shadows: true, ..lamp() };
         assert_eq!(rules.color(&own, [1.0, 1.0, 0.5, 1.0], 0.0), [3.0, 0.75, 3.0]);
         assert_eq!(rules.color(&own, [1.0, 1.0, 1.0, 0.0], 0.0), [0.0; 3]);
         assert_eq!(rules.reach(&own, 2.0), 4.0);
         // However dim, but not without light; the reach is 2 at the scale of 1.
         let casts = |own: &Lamp, tint: [f64; 4], scale: f64| rules.casts(own, tint, scale);
-        assert!(casts(&own, [0.0, 0.01, 0.0, 0.01], 1.0) && !casts(&own, [1.0, 1.0, 1.0, 0.0], 1.0));
+        assert!(
+            casts(&own, [0.0, 0.01, 0.0, 0.01], 1.0) && !casts(&own, [1.0, 1.0, 1.0, 0.0], 1.0)
+        );
         assert!(!casts(&own, [0.0, 0.0, 0.0, 1.0], 1.0) && !casts(&own, [1.0; 4], 0.15));
         assert!(!casts(&lamp(), [1.0; 4], 1.0)); // its entry does not say so
         let black = vec![(0.0, [0.0; 4]), (1.0, [0.0; 4])];
@@ -128,6 +142,9 @@ mod tests {
         let folder = "C:/Program Files (x86)/Steam/steamapps/common/Anno 117 - Pax Romana";
         let rules = read(&Game::open(folder.as_ref()).unwrap()).unwrap();
         // As the eye read them in the exe: a quarter turn and half a one, as single floats.
-        assert_eq!(rules.ahead.map(|own| own as f32), [std::f32::consts::FRAC_PI_2, std::f32::consts::PI]);
+        assert_eq!(
+            rules.ahead.map(|own| own as f32),
+            [std::f32::consts::FRAC_PI_2, std::f32::consts::PI]
+        );
     }
 }

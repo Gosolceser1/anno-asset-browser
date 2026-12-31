@@ -73,7 +73,9 @@ impl PlantShadows {
             return None;
         }
         let own = Program::open(&game.exe());
-        Some(own.and_then(|own| Self::of(&own).ok_or("NOT FOUND, the shadows of plants of Anno 117".into())))
+        Some(own.and_then(|own| {
+            Self::of(&own).ok_or("NOT FOUND, the shadows of plants of Anno 117".into())
+        }))
     }
 
     fn of(program: &Program) -> Option<Self> {
@@ -85,7 +87,8 @@ impl PlantShadows {
         let [step] = written(program, at, code, [1])?;
 
         // cmp ecx, 1; lea eax, [rcx-2]; cmp eax, 3; cmp ecx, 8
-        let (_, kinds) = program.located(0x1_4262_8F62, "83f9??74??8d41??83f8??76??83f9??74??488b05")?;
+        let (_, kinds) =
+            program.located(0x1_4262_8F62, "83f9??74??8d41??83f8??76??83f9??74??488b05")?;
         let [one, from, more, last] = [2, 7, 10, 15].map(|at| kinds[at]);
         let from = from.wrapping_neg();
         let is_plant = |own: usize| {
@@ -99,7 +102,8 @@ impl PlantShadows {
         let skipped = usize::from(code[20]);
         let count = usize::from(byte(0x1_4ABB_0C1A, "ffc383fb??72??eb??895f38", 4)?);
         let texts = |code: &[u8], at: usize, count: usize, skipped: usize| -> Option<Vec<String>> {
-            let table = base + u64::from(u32::from_le_bytes(code.get(at..at + 4)?.try_into().ok()?));
+            let table =
+                base + u64::from(u32::from_le_bytes(code.get(at..at + 4)?.try_into().ok()?));
             let one = |at: usize| {
                 if at == skipped {
                     return Some(String::new()); // looked for by nobody
@@ -109,13 +113,20 @@ impl PlantShadows {
             };
             (0..count).map(one).collect()
         };
-        let words: Vec<(String, bool)> =
-            texts(&code, 29, count, skipped)?.into_iter().enumerate().map(|(at, own)| (own, is_plant(at))).collect();
+        let words: Vec<(String, bool)> = texts(&code, 29, count, skipped)?
+            .into_iter()
+            .enumerate()
+            .map(|(at, own)| (own, is_plant(at)))
+            .collect();
 
         let (_, code) = program.located(0x1_4ABB_0C26, "837f38??75??4889eb4a8b8c33????????")?;
         let bytes = byte(0x1_4ABB_0C64, "4883c3084883fb??72??eb??c74738", 7)?;
         let special = byte(0x1_4ABB_0C70, "c74738????0000488d05", 3)?;
-        let trees = (usize::from(code[3]), texts(&code, 13, usize::from(bytes) / 8, usize::MAX)?, is_plant(special.into()));
+        let trees = (
+            usize::from(code[3]),
+            texts(&code, 13, usize::from(bytes) / 8, usize::MAX)?,
+            is_plant(special.into()),
+        );
         Some(Self { words, trees, step: u32::from_le_bytes(step) as usize })
     }
 
@@ -145,7 +156,10 @@ mod tests {
             assert_eq!(own.is_some(), game.which == Which::Anno117);
             let Some(own) = own.map(Result::unwrap) else { continue };
             let words: Vec<_> = own.words.iter().map(|own| (&own.0[..], own.1)).collect();
-            assert_eq!(words[..4], [("default", false), ("marshveg", true), ("grass", true), ("bushes", true)]);
+            assert_eq!(
+                words[..4],
+                [("default", false), ("marshveg", true), ("grass", true), ("bushes", true)]
+            );
             assert_eq!((words[4], words[8], words.len()), (("trees", true), ("plants", true), 15));
             assert_eq!((own.trees.0, own.trees.1.len(), own.trees.2), (4, 8, true));
             let steps = [0, 1, 2, 3, 4].map(|level| {

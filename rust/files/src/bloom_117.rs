@@ -64,7 +64,8 @@ fn engine(program: &Program) -> Option<Bloom> {
     let set = |field: &str| format!("c783{field}0000????????");
     let halves = "8b05????????35????????898358060000b8????????2b05????????89835c060000";
     let first = ["4806", "4c06", "5006", "5406"].map(set).concat();
-    let last = ["6006", "6406", "6806", "6c06", "7006", "7406", "7806", "7c06", "8006", "8406", "8806"];
+    let last =
+        ["6006", "6406", "6806", "6c06", "7006", "7406", "7806", "7c06", "8006", "8406", "8806"];
     let code = [&first, halves, &last.map(set).concat()].concat();
     let (start, bytes) = program.located(0x1_4AE3_BB29, &code)?;
     let at = |place: usize| bytes.get(place..place + 4)?.try_into().ok();
@@ -76,7 +77,8 @@ fn engine(program: &Program) -> Option<Bloom> {
         return None;
     }
     let own = |field: usize| 74 + 10 * field + 6; // behind the halves
-    let [exponent] = loads(program, 0x1_4258_0EDD, "c5fa103d????????6666660f1f8400000000008bc3c5f857", [8])?;
+    let [exponent] =
+        loads(program, 0x1_4258_0EDD, "c5fa103d????????6666660f1f8400000000008bc3c5f857", [8])?;
     Some(Bloom {
         threshold: 0.0,
         strength: number(16)?,
@@ -112,7 +114,8 @@ fn format(program: &Program) -> Option<String> {
 
 /// 0x14257fd40: a bell curve of *count* samples on each side, two neighbours joined to one between them.
 fn curve(count: usize, width: f64, exponent: f64) -> Vec<[f64; 2]> {
-    let curve: Vec<f64> = (0..=count).map(|at| (exponent * (at as f64 / width).powi(2)).exp()).collect();
+    let curve: Vec<f64> =
+        (0..=count).map(|at| (exponent * (at as f64 / width).powi(2)).exp()).collect();
     let total = curve[0] + 2.0 * curve[1..].iter().sum::<f64>();
     let pairs = (1..count).step_by(2).map(|at| {
         let [near, far] = [curve[at] / total, curve[at + 1] / total];
@@ -136,12 +139,14 @@ fn samples(text: &str) -> Option<Vec<[f64; 3]>> {
         at if at < own[2] => own[3],
         _ => own[4],
     };
-    let starts = table.windows(2).enumerate().filter(|(_, two)| two[0] == "float2" && two[1] == "(");
+    let starts =
+        table.windows(2).enumerate().filter(|(_, two)| two[0] == "float2" && two[1] == "(");
     let found: Option<Vec<[f64; 3]>> = starts
         .enumerate()
         .map(|(number, (at, _))| {
             let end = table[at..].iter().position(|word| word == ")")? + at;
-            let (across, down) = table[at + 2..end].concat().split_once(',').map(|(x, y)| (x.parse(), y.parse()))?;
+            let (across, down) =
+                table[at + 2..end].concat().split_once(',').map(|(x, y)| (x.parse(), y.parse()))?;
             Some([across.ok()?, down.ok()?, weight(number)])
         })
         .collect();
@@ -163,7 +168,9 @@ pub fn read(game: &Game, name: &str) -> Result<Bloom, Vec<String>> {
     let samples = game.bytes(EFFECT).ok().and_then(|text| samples(&String::from_utf8_lossy(&text)));
     let engine = engine(&program);
     match (threshold, samples, engine) {
-        (Some(threshold), Some(samples), Some(engine)) => Ok(Bloom { threshold, samples, ..engine }),
+        (Some(threshold), Some(samples), Some(engine)) => {
+            Ok(Bloom { threshold, samples, ..engine })
+        }
         (threshold, samples, engine) => Err([
             (threshold.is_none(), "the usual threshold of the bloom in the exe"),
             (samples.is_none(), EFFECT),
@@ -202,7 +209,10 @@ mod tests {
         let text = "CONST_ARRAY_BEGIN(bloomOffsets, float2, 3)\n// weight: 1\nfloat2(-2, 0.5),
             float2(2,  -2), float2(0, 0),
             CONST_ARRAY_END; void csBloomDownscale() { w = (i < 1) ? 0.5 : (i < 2) ? 0.25 : 0.125; }";
-        assert_eq!(samples(text), Some(vec![[-2.0, 0.5, 0.5], [2.0, -2.0, 0.25], [0.0, 0.0, 0.125]]));
+        assert_eq!(
+            samples(text),
+            Some(vec![[-2.0, 0.5, 0.5], [2.0, -2.0, 0.25], [0.0, 0.0, 0.125]])
+        );
         assert_eq!(samples(&text.replace(", 3)", ", 4)")), None);
     }
 }

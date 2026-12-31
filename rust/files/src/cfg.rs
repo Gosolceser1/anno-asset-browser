@@ -108,7 +108,12 @@ impl Node {
         self.value(name).parse().ok()
     }
 
-    pub(crate) fn numbers<const N: usize>(&self, name: &str, axes: [char; N], without: [f64; N]) -> [f64; N] {
+    pub(crate) fn numbers<const N: usize>(
+        &self,
+        name: &str,
+        axes: [char; N],
+        without: [f64; N],
+    ) -> [f64; N] {
         std::array::from_fn(|axis| {
             self.number(&format!("{name}.{}", axes[axis])).unwrap_or(without[axis])
         })
@@ -175,7 +180,9 @@ impl Node {
 
     /// The bits that its steps of that *kind* put up in their `Flags`.
     pub(crate) fn flags(&self, kind: &str, raised: u32) -> u32 {
-        self.running(raised).filter(|step| step.is_type(kind)).fold(0, |all, step| all | step.bits("flags"))
+        self.running(raised)
+            .filter(|step| step.is_type(kind))
+            .fold(0, |all, step| all | step.bits("flags"))
     }
 
     /// The last step that sets it on the ground: where it stands before that step, and how high above the ground
@@ -410,7 +417,9 @@ mod tests {
     #[test]
     fn a_way_leads_to_what_is_found() {
         let text = Node::read("<A><B><C>1</C></B><D><E/><C>2</C></D></A><F/>");
-        let go = |name| text.way_to(name).map(|way| way.iter().fold(&text, |own, &at| &own.children[at]));
+        let go = |name| {
+            text.way_to(name).map(|way| way.iter().fold(&text, |own, &at| &own.children[at]))
+        };
         for name in ["a", "b", "c", "d", "e", "f"] {
             assert!(std::ptr::eq(go(name).unwrap(), text.find(name).unwrap()), "{name}");
         }

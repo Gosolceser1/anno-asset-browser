@@ -44,15 +44,19 @@ fn size(text: &str) -> Option<usize> {
 
 /// The half floats of the table at *path*.
 fn table(game: &Game, path: &str, size: usize) -> Result<Vec<u8>, String> {
-    let strip = exr::top_left(&game.bytes(path)?, [size * size, size]).map_err(|error| format!("{path}: {error}"))?;
+    let strip = exr::top_left(&game.bytes(path)?, [size * size, size])
+        .map_err(|error| format!("{path}: {error}"))?;
     let tile = size * HALF_FLOATS;
-    let lines = |blue: usize| strip.chunks_exact(size * tile).map(move |line| &line[blue * tile..][..tile]);
+    let lines =
+        |blue: usize| strip.chunks_exact(size * tile).map(move |line| &line[blue * tile..][..tile]);
     Ok((0..size).flat_map(lines).flatten().copied().collect())
 }
 
 /// The sum of the tables, each with its share.
 fn mixed(all: &[(Vec<u8>, f64)]) -> Vec<f32> {
-    let values = |own: &[u8]| own.as_chunks().0.iter().map(|&raw| half(u16::from_le_bytes(raw))).collect::<Vec<_>>();
+    let values = |own: &[u8]| {
+        own.as_chunks().0.iter().map(|&raw| half(u16::from_le_bytes(raw))).collect::<Vec<_>>()
+    };
     let mut sum = vec![0.0; all.first().map_or(0, |own| own.0.len() / 2)];
     for (table, share) in all {
         sum.iter_mut().zip(values(table)).for_each(|(sum, own)| *sum += f64::from(own) * share);
@@ -69,7 +73,8 @@ pub struct Tables {
 
 impl Tables {
     pub fn read(game: &Game, paths: [&str; 2]) -> Result<Self, String> {
-        let size = size(&String::from_utf8_lossy(&game.bytes(EFFECT)?)).ok_or("the size of the colour table")?;
+        let size = size(&String::from_utf8_lossy(&game.bytes(EFFECT)?))
+            .ok_or("the size of the colour table")?;
         let white_point = white_point(game).ok_or("the white point in the shaders")?;
         let one = |path: &str| Ok::<_, String>(mixed(&[(table(game, path, size)?, 1.0)]));
         Ok(Self { size, white_point, own: [one(paths[0])?, one(paths[1])?] })
@@ -78,7 +83,8 @@ impl Tables {
     /// Both together, as `read` has them. *share*: of the first.
     pub fn mixed(&self, share: f64) -> ColorTable {
         let (share, [first, second]) = (share as f32, &self.own);
-        let sums = first.iter().zip(second).map(|(first, second)| first * share + second * (1.0 - share));
+        let sums =
+            first.iter().zip(second).map(|(first, second)| first * share + second * (1.0 - share));
         let texels = Texels::Floats(sums.flat_map(f32::to_le_bytes).collect());
         ColorTable { size: self.size, texels, white_point: self.white_point, weight: 0.0 }
     }
@@ -87,7 +93,8 @@ impl Tables {
 /// *all*: the tables, each with its share, one together. The shader looks each of them up and adds what they give with
 /// these shares (posteffect_colorgrade.fx); as all have the same places, that is the table of their sums.
 pub(crate) fn read(game: &Game, all: &[(&str, f64)]) -> Result<ColorTable, String> {
-    let size = size(&String::from_utf8_lossy(&game.bytes(EFFECT)?)).ok_or("the size of the colour table")?;
+    let size = size(&String::from_utf8_lossy(&game.bytes(EFFECT)?))
+        .ok_or("the size of the colour table")?;
     let white_point = white_point(game).ok_or("the white point in the shaders")?;
     let tables = all.iter().map(|&(path, share)| Ok((table(game, path, size)?, share)));
     let mut tables = tables.collect::<Result<Vec<_>, String>>()?;
@@ -104,8 +111,10 @@ mod tests {
 
     #[test]
     fn two_tables_go_over_into_each_other() {
-        let own = Tables { size: 1, white_point: 200.0, own: [vec![1.0, 2.0, 4.0], vec![3.0, 2.0, 0.0]] };
-        let floats = |all: [f32; 3]| Texels::Floats(all.into_iter().flat_map(f32::to_le_bytes).collect());
+        let own =
+            Tables { size: 1, white_point: 200.0, own: [vec![1.0, 2.0, 4.0], vec![3.0, 2.0, 0.0]] };
+        let floats =
+            |all: [f32; 3]| Texels::Floats(all.into_iter().flat_map(f32::to_le_bytes).collect());
         assert_eq!(own.mixed(1.0).texels, floats([1.0, 2.0, 4.0]));
         assert_eq!(own.mixed(0.25).texels, floats([2.5, 2.0, 1.0]));
         assert_eq!(own.mixed(0.0).texels, floats([3.0, 2.0, 0.0]));

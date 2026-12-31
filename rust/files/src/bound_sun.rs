@@ -23,7 +23,9 @@ fn is_there(program: &Program, which: Which) -> bool {
         // test byte [rcx+30h],2; je; addss xmm9,[rsi+750h]
         Which::Anno1800 => program.located(0x141E44785, "f64130020f84????????f3440f588e50070000"),
         // test byte [rbx+28h],2; je; vsubss xmm0,xmm8,xmm0; vaddss xmm6,xmm0,[rdi+1F0h]
-        Which::Anno117 => program.located(0x14247525E, "f64328020f84????????c5ba5cc0c5fa58b7f0010000"),
+        Which::Anno117 => {
+            program.located(0x14247525E, "f64328020f84????????c5ba5cc0c5fa58b7f0010000")
+        }
     }
     .is_some()
 }
@@ -60,8 +62,7 @@ mod tests {
 
     #[test]
     fn the_water_takes_the_light_from_the_right() {
-        let own =
-            "float3 dirVS = normalize(float3(1, 0, 1.8)); // from\ndirWS = normalize(dirWS.xyz + float3(0, 1.4, 0));";
+        let own = "float3 dirVS = normalize(float3(1, 0, 1.8)); // from\ndirWS = normalize(dirWS.xyz + float3(0, 1.4, 0));";
         assert_eq!(of_water(&words(own)), Some([1.0, 0.0, 1.8, 1.4]));
         assert_eq!(of_water(&words("float3 dirVS = normalize(float3(1, 0, 1.8));")), None);
     }
@@ -74,19 +75,25 @@ mod tests {
         let bytes = |path: &str| game.bytes(path).unwrap_or_else(|_| panic!("{path}"));
         let water = bytes("data/shaders/include/functions_water.fxh");
         let own = Document::read(&game, document).expect("the light document");
-        Bound::read(&program, which, &own, &words(&String::from_utf8_lossy(&water)), None).expect("all of it")
+        Bound::read(&program, which, &own, &words(&String::from_utf8_lossy(&water)), None)
+            .expect("all of it")
     }
 
     #[test]
     #[ignore = "needs the installed games"]
     fn the_games_say_where_the_bound_sun_stands() {
-        let folder = |variable: &str| std::env::var(variable).unwrap_or_else(|_| panic!("{variable}"));
+        let folder =
+            |variable: &str| std::env::var(variable).unwrap_or_else(|_| panic!("{variable}"));
         let old = told(
             &folder("ANNO_1800"),
             Which::Anno1800,
             "data/config/engine/ambientsettings/local/moderate_01_day_night.xml",
         );
-        let new = told(&folder("ANNO_117"), Which::Anno117, "data/base/config/engine/ambientsettings/amb_roman_01.xml");
+        let new = told(
+            &folder("ANNO_117"),
+            Which::Anno117,
+            "data/base/config/engine/ambientsettings/amb_roman_01.xml",
+        );
         // 65 degrees: from behind the viewer; -140: towards them.
         assert!((old.beside.to_degrees() - 65.0).abs() < 0.1, "{old:?}");
         assert!((new.beside.to_degrees() + 140.0).abs() < 0.1, "{new:?}");

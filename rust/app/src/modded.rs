@@ -6,8 +6,8 @@ use anno_files::game::{Game, Which};
 use anno_files::mod_check::{self, Checked};
 use anno_files::mods;
 use anno_files::mods_on::{self, Installed};
-use anno_files::style_report::{self, With};
 use anno_files::style_looks;
+use anno_files::style_report::{self, With};
 use anno_render::unpacked::Pixels;
 
 use crate::window::say;

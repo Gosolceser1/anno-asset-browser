@@ -63,7 +63,8 @@ impl Thick {
         let power = power.trim_end().trim_end_matches(')').rsplit(',').next().unwrap_or_default();
         let (near, power) = (number(near, DISTANCE)?, number(power, DISTANCE)?);
         // What is called before it in the same pass.
-        let before = effect.code().split_once(CALLS_LINES).and_then(|own| own.0.rsplit_once(CALLS_CORNERS));
+        let before =
+            effect.code().split_once(CALLS_LINES).and_then(|own| own.0.rsplit_once(CALLS_CORNERS));
         let pull = before.and_then(|own| own.1.split(',').next()).unwrap_or_default();
         let pull = number(pull, CALLS_CORNERS)?;
         let tall = match game.which {
@@ -177,7 +178,8 @@ impl Said {
             });
             found.extend(own.iter().flat_map(|own| colors(own)));
         }
-        let usual = LASTS.map(|tag| Some(inside(properties, tag)?.trim().parse::<f64>().ok()? / 1000.0));
+        let usual =
+            LASTS.map(|tag| Some(inside(properties, tag)?.trim().parse::<f64>().ok()? / 1000.0));
         let refused = if which == Which::Anno117 { refused(assets) } else { HashMap::new() };
         Self { colors: found, refused, usual }
     }
@@ -239,13 +241,16 @@ fn edges(program: &Program, which: Which) -> Result<Edges, String> {
     };
     let told = |own: Taken, what: &str| number(own).ok_or(format!("{what} in the exe"));
     let (address, code) = own.without;
-    let (_, code) = program.located(address, code).ok_or("the materials without lines in the exe")?;
+    let (_, code) =
+        program.located(address, code).ok_or("the materials without lines in the exe")?;
     // lea eax,[rcx-first]; cmp eax,more; jbe; cmp ecx,last
     let one = |at: usize| u32::from(code[at]);
     let from = |at: usize| u32::from(code[at].wrapping_neg());
     let mut without = match which {
         Which::Anno1800 => (from(2)..=from(2) + one(5)).chain([one(14)]).collect::<Vec<_>>(),
-        Which::Anno117 => [one(2)].into_iter().chain(from(11)..=from(11) + one(14)).chain([one(23)]).collect(),
+        Which::Anno117 => {
+            [one(2)].into_iter().chain(from(11)..=from(11) + one(14)).chain([one(23)]).collect()
+        }
     };
     without.sort_unstable();
     Ok(Edges {
@@ -265,22 +270,42 @@ impl Rules {
             Which::Anno1800 => None,
             Which::Anno117 => {
                 let (address, code, at) = COLOR_117;
-                let found = program.located(address, code).ok_or("the colour of a plan in the exe")?;
-                found.1.get(at..at + 4).and_then(|own| Some(u32::from_le_bytes(own.try_into().ok()?)))
+                let found =
+                    program.located(address, code).ok_or("the colour of a plan in the exe")?;
+                found
+                    .1
+                    .get(at..at + 4)
+                    .and_then(|own| Some(u32::from_le_bytes(own.try_into().ok()?)))
             }
         };
         let held = match game.which {
-            Which::Anno1800 => Some(InHand::read(&program).ok_or("the colours of what one holds in the exe")?),
-            Which::Anno117 => Some(InHand::read_117(&program).ok_or("the colours of what one holds in the exe")?),
+            Which::Anno1800 => {
+                Some(InHand::read(&program).ok_or("the colours of what one holds in the exe")?)
+            }
+            Which::Anno117 => {
+                Some(InHand::read_117(&program).ok_or("the colours of what one holds in the exe")?)
+            }
         };
-        Ok(Self { edges, thick: Thick::read(game)?, noise: WindPictures::read(game)?.noise, color, held })
+        Ok(Self {
+            edges,
+            thick: Thick::read(game)?,
+            noise: WindPictures::read(game)?.noise,
+            color,
+            held,
+        })
     }
 
     /// The building in that *region*; *own*: what its asset says of `LASTS`, in seconds.
-    pub fn plan(&self, said: &Said, region: Option<&str>, own: [Option<f64>; 2]) -> Result<Plan, String> {
+    pub fn plan(
+        &self,
+        said: &Said,
+        region: Option<&str>,
+        own: [Option<f64>; 2],
+    ) -> Result<Plan, String> {
         let of_region = || said.colors.get(region?).copied();
         let color = self.color.or_else(of_region);
-        let color = color.ok_or_else(|| format!("the colour of a plan in the region {region:?}"))?;
+        let color =
+            color.ok_or_else(|| format!("the colour of a plan in the region {region:?}"))?;
         let lasts = [0, 1].map(|at| own[at].or(said.usual[at]));
         let [Some(built), Some(upgraded)] = lasts else {
             return Err("how long the effects of a building last".into());
@@ -342,7 +367,9 @@ mod tests {
             };
             assert_eq!(own.edges.without, without);
             let near = (own.edges.near - 4e-6).abs() < 1e-9;
-            assert!(near && own.edges.alike == 0.95 && (own.edges.angle - 1.047_197_6).abs() < 1e-6);
+            assert!(
+                near && own.edges.alike == 0.95 && (own.edges.angle - 1.047_197_6).abs() < 1e-6
+            );
             assert_eq!(own.color, (game.which == Which::Anno117).then_some(u32::MAX));
             let tall = (game.which == Which::Anno117).then_some(1080.0);
             assert_eq!(own.thick, Thick { wide: 3.5, near: 6.0, power: 0.7, pull: 0.0004, tall });

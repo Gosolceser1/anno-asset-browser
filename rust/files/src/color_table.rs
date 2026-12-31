@@ -26,7 +26,8 @@ pub struct ColorTable {
 
 /// The table out of *all* (`Daylight::color_tables`); without a path there is none. Err: what was not found.
 pub fn read(game: &Game, all: &[(String, f64)]) -> Result<Option<ColorTable>, String> {
-    let all: Vec<(&str, f64)> = all.iter().filter(|own| !own.0.is_empty()).map(|own| (&*own.0, own.1)).collect();
+    let all: Vec<(&str, f64)> =
+        all.iter().filter(|own| !own.0.is_empty()).map(|own| (&*own.0, own.1)).collect();
     match (&all[..], game.which) {
         ([], _) => Ok(None),
         (all, Which::Anno117) => color_table_117::read(game, all).map(Some),

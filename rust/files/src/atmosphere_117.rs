@@ -51,20 +51,30 @@ pub struct Rules {
 
 impl Rules {
     fn tables(program: &Program) -> Option<[[usize; 2]; 2]> {
-        let first = written(program, 0x142475EAC, "c7442450????????41bd01000000c744245401000100", [4])?;
-        let second = written(program, 0x142476051, "c7442430????????c744243401000100c7442438ffff0200", [4])?;
-        let sizes = [first[0], second[0]]
-            .map(|own| [[own[0], own[1]], [own[2], own[3]]].map(|own| usize::from(u16::from_le_bytes(own))));
+        let first =
+            written(program, 0x142475EAC, "c7442450????????41bd01000000c744245401000100", [4])?;
+        let second =
+            written(program, 0x142476051, "c7442430????????c744243401000100c7442438ffff0200", [4])?;
+        let sizes = [first[0], second[0]].map(|own| {
+            [[own[0], own[1]], [own[2], own[3]]].map(|own| usize::from(u16::from_le_bytes(own)))
+        });
         sizes.iter().flatten().all(|own| (1..=4096).contains(own)).then_some(sizes)
     }
 
     /// From the texts of functions_atmosphere.fxh, functions_volumetric.fxh, sky.fx and functions.fxh. Err: the
     /// pattern that is not there.
-    pub fn read(program: &Program, air: &str, volume: &str, sky: &str, common: &str) -> Result<Self, String> {
+    pub fn read(
+        program: &Program,
+        air: &str,
+        volume: &str,
+        sky: &str,
+        common: &str,
+    ) -> Result<Self, String> {
         let tables = Self::tables(program).ok_or("the tables of the sky in the exe")?;
         let [air, volume, sky, common] = [air, volume, sky, common].map(plain_words);
-        let one =
-            |from: &[String], pattern: &str| find(from, pattern).map(|own| own[0]).ok_or_else(|| pattern.to_owned());
+        let one = |from: &[String], pattern: &str| {
+            find(from, pattern).map(|own| own[0]).ok_or_else(|| pattern.to_owned())
+        };
         let two = |from: &[String], pattern: &str| {
             find(from, pattern).map(|own| [own[0], own[1]]).ok_or_else(|| pattern.to_owned())
         };
@@ -176,8 +186,8 @@ pub struct Air {
 pub fn defaults(program: &Program) -> Option<[f64; 25]> {
     // mov dword [rcx + place], number
     const PLACES: [u8; 24] = [
-        0x04, 0x08, 0x0C, 0x10, 0x14, 0x18, 0x1C, 0x20, 0x28, 0x24, 0x2C, 0x30, 0x34, 0x38, 0x3C, 0x40, 0x44, 0x48,
-        0x4C, 0x50, 0x54, 0x58, 0x5C, 0x60,
+        0x04, 0x08, 0x0C, 0x10, 0x14, 0x18, 0x1C, 0x20, 0x28, 0x24, 0x2C, 0x30, 0x34, 0x38, 0x3C,
+        0x40, 0x44, 0x48, 0x4C, 0x50, 0x54, 0x58, 0x5C, 0x60,
     ];
     let code: String = PLACES.iter().map(|place| format!("c741{place:02x}????????")).collect();
     let (_, code) = program.located(0x14A3BBD9E, &format!("c701????????{code}"))?;
@@ -196,9 +206,12 @@ impl Air {
         let block = document.find("physicalatmosphere");
         let scale = block?.number("scale").filter(|own| *own > 0.0)?;
         let known = |place: usize| defaults[place / 4];
-        let one = |tag: &str, without: f64| block.and_then(|own| own.number(tag)).unwrap_or(without);
+        let one =
+            |tag: &str, without: f64| block.and_then(|own| own.number(tag)).unwrap_or(without);
         let three = |tag: &str, without: Rgb| {
-            let found = block.and_then(|own| own.child(tag)).map(|own| ["x", "y", "z"].map(|axis| own.number(axis)));
+            let found = block
+                .and_then(|own| own.child(tag))
+                .map(|own| ["x", "y", "z"].map(|axis| own.number(axis)));
             found.and_then(|own| Some([own[0]?, own[1]?, own[2]?])).unwrap_or(without)
         };
         let row = |place: usize| each(|k| known(place + 4 * k));
@@ -320,7 +333,9 @@ impl Table {
     /// Every texel by its places; the cores share the rows.
     fn new([across, down]: [usize; 2], texel: impl Fn(f64, f64) -> Rgb + Sync) -> Self {
         let place = |at: usize, count: usize| at as f64 / (count - 1) as f64;
-        let row = |y: usize| (0..across).map(|x| texel(place(x, across), place(y, down))).collect::<Vec<_>>();
+        let row = |y: usize| {
+            (0..across).map(|x| texel(place(x, across), place(y, down))).collect::<Vec<_>>()
+        };
         Self { across, down, texels: shared(down, row).concat() }
     }
 
@@ -364,7 +379,11 @@ impl Tables {
             let r = (rho * rho + air.bottom * air.bottom).sqrt();
             let nearest = air.top - r;
             let way = nearest + x * (rho + whole - nearest);
-            let up = if way == 0.0 { 1.0 } else { (whole * whole - rho * rho - way * way) / (2.0 * r * way) };
+            let up = if way == 0.0 {
+                1.0
+            } else {
+                (whole * whole - rho * rho - way * way) / (2.0 * r * way)
+            };
             weakened(air, rules, r, up.clamp(-1.0, 1.0))
         });
         let mut own = Self { through, repeated: None };
@@ -402,7 +421,15 @@ impl<'a> Sky<'a> {
         ground: Rgb,
         least: f64,
     ) -> Self {
-        Self { air, rules, tables, sun: Lamp { towards: sun, strength: air.sun }, moon, ground, least }
+        Self {
+            air,
+            rules,
+            tables,
+            sun: Lamp { towards: sun, strength: air.sun },
+            moon,
+            ground,
+            least,
+        }
     }
 
     /// LookupTransmittanceToSun: what is left of the light of a lamp whose cosine to the zenith is *up*.
@@ -411,7 +438,10 @@ impl<'a> Sky<'a> {
         let whole = (top * top - bottom * bottom).sqrt();
         let rho = (r * r - bottom * bottom).max(0.0).sqrt();
         let nearest = top - r;
-        let found = self.tables.through.at((self.air.to_top(r, up) - nearest) / (rho + whole - nearest), rho / whole);
+        let found = self
+            .tables
+            .through
+            .at((self.air.to_top(r, up) - nearest) / (rho + whole - nearest), rho / whole);
         let sine = bottom / r;
         let horizon = -(1.0 - sine * sine).max(0.0).sqrt();
         let edge = sine * self.rules.sun_radius;
@@ -427,10 +457,13 @@ impl<'a> Sky<'a> {
         let (mut light, mut again) = ([0.0; 3], [0.0; 3]);
         for at in 0..count {
             let up = -1.0 + 2.0 * f64::from(at.reverse_bits()) / 2f64.powi(32);
-            let side = (1.0 - up * up).max(0.0).sqrt() * (f64::from(at) / f64::from(count) * TAU).cos();
+            let side =
+                (1.0 - up * up).max(0.0).sqrt() * (f64::from(at) / f64::from(count) * TAU).cos();
             let along = up * sun + side * (1.0 - sun * sun).max(0.0).sqrt();
             let (way, is_ground) = air.way(r, up);
-            let steps = (rules.fewest + (rules.most - rules.fewest) * (rules.per_length * way).clamp(0.0, 1.0)).floor();
+            let steps = (rules.fewest
+                + (rules.most - rules.fewest) * (rules.per_length * way).clamp(0.0, 1.0))
+            .floor();
             let length = way / steps;
             let (mut lit, mut full) = (Way::NEW, Way::NEW);
             for at in 0..steps as u32 {
@@ -440,9 +473,13 @@ impl<'a> Sky<'a> {
                 let [rayleigh, mie, ozone, custom] = air.density(here - air.bottom);
                 // As shipped: without what the custom layer scatters.
                 let others = air.weakens([rayleigh, mie, ozone, 0.0]);
-                let weakens = each(|k| others[k] + (air.custom_absorbs[k] + air.mie_absorbs_plain) * custom);
-                let scatters =
-                    each(|k| air.mie_scatters * mie + air.rayleigh[k] * rayleigh + air.custom_scatters[k] * custom);
+                let weakens =
+                    each(|k| others[k] + (air.custom_absorbs[k] + air.mie_absorbs_plain) * custom);
+                let scatters = each(|k| {
+                    air.mie_scatters * mie
+                        + air.rayleigh[k] * rayleigh
+                        + air.custom_scatters[k] * custom
+                });
                 let sun = self.to_lamp(here, above);
                 full.go(rules.clear, scatters, weakens, length);
                 lit.go(rules.clear, each(|k| scatters[k] * even * sun[k]), weakens, length);
@@ -482,7 +519,8 @@ impl<'a> Sky<'a> {
         while gone < way {
             let here = Air::after(r, up, gone).clamp(air.bottom, air.top);
             let density = air.density(here - air.bottom);
-            let (rayleigh, mie) = (air.rayleigh.map(|own| own * density[0]), air.mie_scatters * density[1]);
+            let (rayleigh, mie) =
+                (air.rayleigh.map(|own| own * density[0]), air.mie_scatters * density[1]);
             let mut light = [0.0; 3];
             for (at, &(lamp, lowest, along, by_rayleigh, by_mie)) in lamps.iter().enumerate() {
                 let above = ((r * lamp.towards[1] + gone * along) / here).clamp(-1.0, 1.0);
@@ -503,10 +541,13 @@ impl<'a> Sky<'a> {
             length *= rules.growth;
         }
         if is_ground {
-            let above = ((r * self.sun.towards[1] + way * lamps[0].2) / air.bottom).clamp(-1.0, 1.0);
+            let above =
+                ((r * self.sun.towards[1] + way * lamps[0].2) / air.bottom).clamp(-1.0, 1.0);
             let lit = self.to_lamp(air.bottom, above);
             let share = above.max(0.0) / PI;
-            return each(|k| found.light[k] + found.through[k] * self.ground[k] * lit[k] * air.sun[k] * share);
+            return each(|k| {
+                found.light[k] + found.through[k] * self.ground[k] * lit[k] * air.sun[k] * share
+            });
         }
         self.at_least(up, found.light)
     }
@@ -534,7 +575,8 @@ impl<'a> Sky<'a> {
         let [rayleigh, mie, _, custom] = air.density(here - air.bottom);
         let (g, even) = (air.mie_g, 3.0 * (1.0 + along * along) / (16.0 * PI));
         let by_mie = (1.0 - g * g) / (4.0 * PI * (1.0 + g * g - 2.0 * g * along).powf(1.5));
-        let (lit, again, dust) = (self.to_lamp(here, above), self.again(here, above), air.mie_scatters * mie);
+        let (lit, again, dust) =
+            (self.to_lamp(here, above), self.again(here, above), air.mie_scatters * mie);
         let scatters = each(|k| {
             let gas = air.rayleigh[k] * rayleigh;
             let once = dust * by_mie + gas * even + air.custom_scatters[k] * custom;
@@ -546,7 +588,10 @@ impl<'a> Sky<'a> {
     fn again(&self, r: f64, up: f64) -> Rgb {
         let lowest = self.rules.lowest_repeated;
         let height = step([self.air.bottom, self.air.top], r);
-        self.tables.repeated.as_ref().map_or([0.0; 3], |own| own.at(step([lowest, 1.0], up), height))
+        self.tables
+            .repeated
+            .as_ref()
+            .map_or([0.0; 3], |own| own.at(step([lowest, 1.0], up), height))
     }
 
     /// csComputeAtmosphericLight: the light on the ground, by the shares of the sun and of *moon*.
@@ -558,7 +603,10 @@ impl<'a> Sky<'a> {
             left = left.map(|one| one * self.rules.faintest_sun / own);
         }
         let by_moon = self.to_lamp(r, moon.towards[1]);
-        each(|k| (left[k] * self.air.sun[k] * sun_share + moon.strength[k] * by_moon[k] * moon_share) / PI)
+        each(|k| {
+            (left[k] * self.air.sun[k] * sun_share + moon.strength[k] * by_moon[k] * moon_share)
+                / PI
+        })
     }
 }
 
@@ -612,13 +660,16 @@ mod tests {
 
     #[test]
     fn the_terms_of_the_game_are_those_of_the_scene() {
-        let own: [Rgb; 9] = std::array::from_fn(|at| [at as f64 + 1.0, 0.5 - at as f64, 0.25 * at as f64]);
+        let own: [Rgb; 9] =
+            std::array::from_fn(|at| [at as f64 + 1.0, 0.5 - at as f64, 0.25 * at as f64]);
         let turned = for_scene(own);
         for towards in [[0.6, 0.0, 0.8], [0.48, 0.6, 0.64], [-0.8, 0.6, 0.0], [0.0, -1.0, 0.0]] {
             let [x, y, z] = towards;
             let scene = [1.0, y, z, x, x * z, y * z, 3.0 * y * y - 1.0, x * y, x * x - z * z];
             for k in 0..3 {
-                let sum = |own: [Rgb; 9], by: [f64; 9]| own.iter().zip(by).map(|(a, b)| a[k] * b).sum::<f64>();
+                let sum = |own: [Rgb; 9], by: [f64; 9]| {
+                    own.iter().zip(by).map(|(a, b)| a[k] * b).sum::<f64>()
+                };
                 assert!((sum(own, terms(towards)) - sum(turned, scene)).abs() < 1e-12);
             }
         }

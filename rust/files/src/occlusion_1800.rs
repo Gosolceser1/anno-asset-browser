@@ -13,8 +13,14 @@ const SETTINGS: &str = "data/config/engine/enginesettings/default.xml";
 /// Pieces of the code that are there once; what the instructions near them hold is left open.
 const PLACES: [(u64, &str); 8] = [
     (0x1_40A6_F0A8, "?? c7 87 e0 00 00 00 04 00 00 00 48 83 c4 20 5f"),
-    (0x1_41DC_3DC9, "8b e9 0f 29 78 d8 b9 ?? ?? ?? ?? 44 0f 29 40 c8 44 0f 29 48 b8 44 0f 29 50 a8 e8"),
-    (0x1_443F_7AAC, "48 83 ec 28 e8 ?? ?? ?? ?? 69 48 28 ?? ?? ?? ?? 81 c1 ?? ?? ?? ?? 89 48 28 c1 e9 ?? 81 e1"),
+    (
+        0x1_41DC_3DC9,
+        "8b e9 0f 29 78 d8 b9 ?? ?? ?? ?? 44 0f 29 40 c8 44 0f 29 48 b8 44 0f 29 50 a8 e8",
+    ),
+    (
+        0x1_443F_7AAC,
+        "48 83 ec 28 e8 ?? ?? ?? ?? 69 48 28 ?? ?? ?? ?? 81 c1 ?? ?? ?? ?? 89 48 28 c1 e9 ?? 81 e1",
+    ),
     (
         0x1_41C3_4E8D,
         "c7 87 28 01 00 00 ?? ?? ?? ?? c7 87 2c 01 00 00 ?? ?? ?? ?? c7 87 30 01 00 00 ?? ?? ?? ?? c7 87 34",
@@ -24,7 +30,10 @@ const PLACES: [(u64, &str); 8] = [
         0x1_41DC_4253,
         "f3 0f 10 2d ?? ?? ?? ?? 0f 57 c0 f3 0f 10 25 ?? ?? ?? ?? 0f 28 ce f3 44 0f 10 0d ?? ?? ?? ?? 45 0f 57 d2",
     ),
-    (0x1_4F8D_B96C, "66 c7 87 e8 00 00 00 ?? ?? c7 87 54 01 00 00 ?? ?? ?? ?? c7 87 58 01 00 00 ?? ?? ?? ?? c7 87 5c"),
+    (
+        0x1_4F8D_B96C,
+        "66 c7 87 e8 00 00 00 ?? ?? c7 87 54 01 00 00 ?? ?? ?? ?? c7 87 58 01 00 00 ?? ?? ?? ?? c7 87 5c",
+    ),
     (0x1_41CA_B920, "0f ba e2 ?? 72 11 83 f9 ?? 74 08 83 c1 ?? 83 f9 ?? 77 04 0f ba e8 08 c3"),
 ];
 const MORE_PLACES: [(u64, &str); 2] = [
@@ -57,7 +66,8 @@ impl<'a> Code<'a> {
         let missing = || format!("the shade in corners: the instruction at {address:#x}");
         let now = self.now(address).ok_or_else(missing)?;
         let code = self.program.read(now, form.len() + N).unwrap_or_default();
-        let own = code.strip_prefix(form).and_then(|own| own.try_into().ok()).ok_or_else(missing)?;
+        let own =
+            code.strip_prefix(form).and_then(|own| own.try_into().ok()).ok_or_else(missing)?;
         Ok((now + (form.len() + N) as u64, own))
     }
 
@@ -93,7 +103,8 @@ pub(crate) fn read(game: &Game) -> Result<Occlusion, String> {
     let setting = |address, field: u8| code.number(address, &[0xC7, 0x87, field, 1, 0, 0]);
     let count = |address, field: u8| code.whole(address, &[0xC7, 0x87, field, 1, 0, 0]);
     let load = |address, register: u8| code.loaded(address, &[0xF3, 0x0F, 0x10, register]);
-    let high_load = |address, register: u8| code.loaded(address, &[0xF3, 0x44, 0x0F, 0x10, register]);
+    let high_load =
+        |address, register: u8| code.loaded(address, &[0xF3, 0x44, 0x0F, 0x10, register]);
     let times = |address, register: u8| code.loaded(address, &[0xF3, 0x0F, 0x59, register]);
     let level = code.byte(0x1_40A6_F0A5, &[0xC6, 0x40, 0x0B])?; // that of the preset "ultra high", 0x140a6ee10
     let mut own = Counts {
@@ -188,10 +199,13 @@ const PROP_NORMALS: &str = "data/shaders/fx/prop_simple_pbr.fx";
 pub(crate) fn rule(game: &Game) -> Result<Rule, String> {
     let program = &Program::open(&game.exe())?;
     let code = Code::new(program);
-    let least = |address, form: &[u8]| code.byte(address, form).map(|own| u32::from((own as i8).unsigned_abs()));
+    let least = |address, form: &[u8]| {
+        code.byte(address, form).map(|own| u32::from((own as i8).unsigned_abs()))
+    };
     let byte = |address, form: &[u8]| code.byte(address, form).map(u32::from);
     let first = least(0x1_41CA_B92B, &[0x83, 0xC1])?; // add ecx, -18
-    let mut models: std::collections::BTreeSet<u32> = (first..=first + byte(0x1_41CA_B92E, &[0x83, 0xF9])?).collect();
+    let mut models: std::collections::BTreeSet<u32> =
+        (first..=first + byte(0x1_41CA_B92E, &[0x83, 0xF9])?).collect();
     models.insert(byte(0x1_41CA_B926, &[0x83, 0xF9])?);
     let mut types = Vec::new();
     for (start, count) in [(0x1_41D8_2C1B, 0x1_41D8_2C1E), (0x1_41D8_2C23, 0x1_41D8_2C26)] {
@@ -200,8 +214,12 @@ pub(crate) fn rule(game: &Game) -> Result<Rule, String> {
     }
     types.push(byte(0x1_41D8_2C2E, &[0x83, 0xF9])?);
     let names = prop_types(program).ok_or("the names of the types of props")?;
-    let name =
-        |own: u32| names.get(own as usize).map(|own| own.to_lowercase()).ok_or_else(|| format!("prop type {own}"));
+    let name = |own: u32| {
+        names
+            .get(own as usize)
+            .map(|own| own.to_lowercase())
+            .ok_or_else(|| format!("prop type {own}"))
+    };
     let bit = byte(0x1_41CA_B920, &[0x0F, 0xBA, 0xE2])?;
     let kept = code.whole(0x1_41CC_5E80, &[0x81, 0x63, 0x38])?;
     Ok(Rule::Anno1800 {

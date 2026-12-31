@@ -17,7 +17,15 @@ pub enum Size {
     /// thick everything counts, in metres (cSSRDepthThicknessScale).
     /// So many rays for four texels (cSSRSamplesPerQuad); *varies*: one more for a texel that changes much
     /// (cSSRTemporalVarianceEnabled). `nearest`: of the game's camera.
-    Anno117 { halved: u32, rough_limit: f64, thickness: f64, rays: u32, varies: bool, nearest: f64, walls: bool },
+    Anno117 {
+        halved: u32,
+        rough_limit: f64,
+        thickness: f64,
+        rays: u32,
+        varies: bool,
+        nearest: f64,
+        walls: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -46,7 +54,8 @@ const SHADERS_1800: [&str; 4] = [
     "data/shaders/include/functions_pbr_lighting.fxh",
 ];
 const CALL: &str = "blurIntensity , viewAngleFac , # , # , # , # , #";
-const ANGLE: &str = "viewAngleFac = AbsPow ( 1.0 - min ( # , abs ( dot ( pixelToCamWS . xyz , normalWS ) ) ) , # )";
+const ANGLE: &str =
+    "viewAngleFac = AbsPow ( 1.0 - min ( # , abs ( dot ( pixelToCamWS . xyz , normalWS ) ) ) , # )";
 #[rustfmt::skip]
 const NUMBERS_1800: [Wanted; 28] = [
     ("STEPS", 0, CALL, 0),
@@ -153,7 +162,8 @@ const HIGHEST_117: (u64, &str) = (
 );
 
 /// The level below it, and +0x1fc of the two lowest: whether there is a mirror at all.
-const LOWER_117: (u64, &str) = (0x1_4A1E_7CE0, "c78140010000????????c781d4010000????????c78100020000????????eb");
+const LOWER_117: (u64, &str) =
+    (0x1_4A1E_7CE0, "c78140010000????????c781d4010000????????c78100020000????????eb");
 const OFF_117: (u64, &str) = (0x1_4A1E_7D5A, "c681fc010000??66c78140010000");
 
 /// Which level of Water has the mirror in Anno 1800: `cmp dword ptr [rax+4Ch], number; jl` before the pass is made.
@@ -214,14 +224,18 @@ impl MirrorRules {
             Some(own) => shader.replace("@REUSED@", &own.reused),
             None => shader.to_owned(),
         };
-        own.fold(text, |text, (name, number)| text.replace(&format!("@{name}@"), &format!("{number:?}")))
+        own.fold(text, |text, (name, number)| {
+            text.replace(&format!("@{name}@"), &format!("{number:?}"))
+        })
     }
 }
 
 fn size_1800(program: &Program, game: &Game) -> Result<Size, String> {
-    let [factor] = written(program, FACTOR_1800.0, FACTOR_1800.1, [3]).ok_or("cScreenReflectResFactor")?.map(float);
-    let [rounding] =
-        loads(program, ROUNDING_1800.0, ROUNDING_1800.1, [8]).ok_or("what rounds the reflection's size")?;
+    let [factor] = written(program, FACTOR_1800.0, FACTOR_1800.1, [3])
+        .ok_or("cScreenReflectResFactor")?
+        .map(float);
+    let [rounding] = loads(program, ROUNDING_1800.0, ROUNDING_1800.1, [8])
+        .ok_or("what rounds the reflection's size")?;
     let camera = occlusion::read(game)?;
     Ok(Size::Anno1800 { factor, rounding, range: [camera.nearest, camera.farthest] })
 }
@@ -235,20 +249,33 @@ fn chance(program: &Program, game: &Game) -> Result<Chance, String> {
     let path = path.ok_or("the path of the chances in the exe")?;
     let noise = game.bytes(&game.pick(&path).ok_or(path)?)?;
     let text = ShaderText::read(game, PLACE_117)?.passage("reuse_offsets[] = {", "}")?;
-    let reused = text.split_once('{').and_then(|own| own.1.split_once('}')).map(|own| own.0.trim().to_owned());
+    let reused = text
+        .split_once('{')
+        .and_then(|own| own.1.split_once('}'))
+        .map(|own| own.0.trim().to_owned());
     let reused = reused.ok_or("the neighbours that help in resolve_spatial.fxh")?;
     Ok(Chance { noise, reused })
 }
 
 fn size_117(program: &Program, nearest: f64) -> Option<Size> {
-    let [rough_limit, rays, thickness, varies] = written(program, MADE_117.0, MADE_117.1, [29, 39, 49, 59])?;
+    let [rough_limit, rays, thickness, varies] =
+        written(program, MADE_117.0, MADE_117.1, [29, 39, 49, 59])?;
     let [rough_limit, thickness] = [rough_limit, thickness].map(float);
     // Four switches in a row: the last one is cSSREnableOnGBuffer (0x14252596c).
     let (rays, walls) = (u32::from_le_bytes(rays), varies[3] != 0);
     let varies = varies[0] != 0 && varies[1] == 0;
-    let (place, at) = if occlusion::lighting(Which::Anno117) > 2 { (HIGHEST_117, 71) } else { (LOWER_117, 26) };
+    let (place, at) =
+        if occlusion::lighting(Which::Anno117) > 2 { (HIGHEST_117, 71) } else { (LOWER_117, 26) };
     let [halved] = written(program, place.0, place.1, [at])?.map(u32::from_le_bytes);
-    (halved < 8).then_some(Size::Anno117 { halved, rough_limit, thickness, rays, varies, nearest, walls })
+    (halved < 8).then_some(Size::Anno117 {
+        halved,
+        rough_limit,
+        thickness,
+        rays,
+        varies,
+        nearest,
+        walls,
+    })
 }
 
 #[cfg(test)]

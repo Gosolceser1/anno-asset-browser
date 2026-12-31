@@ -65,7 +65,9 @@ impl Around {
         let [down, across] = [number(file, 12)? as usize, number(file, 16)? as usize];
         let size = across.checked_mul(down)?.checked_mul(TEXEL).filter(|&own| is_it && own > 0)?;
         let raw = file.get(HEADER..HEADER.checked_add(size)?)?;
-        let one = |own: &[u8]| std::array::from_fn(|k| half(u16::from_le_bytes([own[2 * k], own[2 * k + 1]])).into());
+        let one = |own: &[u8]| {
+            std::array::from_fn(|k| half(u16::from_le_bytes([own[2 * k], own[2 * k + 1]])).into())
+        };
         Some(Self { across, down, texels: raw.chunks_exact(TEXEL).map(one).collect() })
     }
 
@@ -73,7 +75,8 @@ impl Around {
     fn at(&self, [u, v]: [f64; 2]) -> Rgb {
         let [x, y] = [u * self.across as f64 - 0.5, v * self.down as f64 - 0.5];
         let texel = |x: f64, y: f64| {
-            let [x, y] = [(x, self.across), (y, self.down)].map(|(at, many)| at.clamp(0.0, (many - 1) as f64) as usize);
+            let [x, y] = [(x, self.across), (y, self.down)]
+                .map(|(at, many)| at.clamp(0.0, (many - 1) as f64) as usize);
             self.texels[y * self.across + x]
         };
         let (left, top) = (x.floor(), y.floor());
@@ -95,7 +98,13 @@ pub struct Finished {
 
 impl Finished {
     /// The picture *path* of a document, turned by *turn*. *sky*: the text of sky.fx. Err: what is not there.
-    pub fn read(game: &Game, program: &Program, sky: &str, path: &str, turn: f64) -> Result<Self, String> {
+    pub fn read(
+        game: &Game,
+        program: &Program,
+        sky: &str,
+        path: &str,
+        turn: f64,
+    ) -> Result<Self, String> {
         let rules = Rules::finished(program).ok_or("the size of the finished sky in the exe")?;
         let words = Words::read(sky)?;
         let file = crate::clouds_117::shipped(path);
@@ -142,8 +151,9 @@ mod tests {
 
     #[test]
     fn the_top_of_the_picture_is_the_sky() {
-        let near =
-            |[a, b]: [f64; 2], [x, y]: [f64; 2]| assert!((a - x).abs() < 1e-9 && (b - y).abs() < 1e-9, "{a} {b}");
+        let near = |[a, b]: [f64; 2], [x, y]: [f64; 2]| {
+            assert!((a - x).abs() < 1e-9 && (b - y).abs() < 1e-9, "{a} {b}")
+        };
         near(WORDS.place([0.0, 1.0, 0.0], 0.0), [0.5, 0.0]);
         near(WORDS.place([0.0, -1.0, 0.0], 0.0), [0.5, 1.0]);
         near(WORDS.place([1.0, 0.0, 0.0], 0.0), [0.5, 0.5]);
@@ -155,7 +165,9 @@ mod tests {
     fn the_sides_are_seen_as_the_picture_has_them() {
         // Red to the right, green downwards.
         let (across, down) = (64, 32);
-        let texels = (0..across * down).map(|at| [(at % across) as f64, (at / across) as f64, 1.0]).collect();
+        let texels = (0..across * down)
+            .map(|at| [(at % across) as f64, (at / across) as f64, 1.0])
+            .collect();
         let around = Around { across, down, texels };
         let rules = Rules { side: 16, levels: 4, rays: [16.0, 64.0] };
         let own = Finished::of(rules, &WORDS, &around, 0.0);
@@ -191,7 +203,8 @@ mod tests {
     fn the_finished_skies_of_all_documents_are_read() {
         use crate::daylight::Document;
         let game = Game::open(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
-        let names = game.names().filter(|own| own.contains("/ambientsettings/") && own.ends_with(".xml"));
+        let names =
+            game.names().filter(|own| own.contains("/ambientsettings/") && own.ends_with(".xml"));
         let names: Vec<String> = names.map(str::to_owned).collect();
         let (mut many, mut empty) = (0, 0);
         for name in names {
@@ -206,8 +219,16 @@ mod tests {
             }
             let begun = std::time::Instant::now();
             let read = crate::daylight_117::read(&game, &short, None).unwrap();
-            println!("{short}: {:.0} ms, sky {:?}", begun.elapsed().as_secs_f64() * 1e3, read.sky[0]);
-            assert!(!read.without.iter().any(|own| own.contains("finished")), "{short}: {:?}", read.without);
+            println!(
+                "{short}: {:.0} ms, sky {:?}",
+                begun.elapsed().as_secs_f64() * 1e3,
+                read.sky[0]
+            );
+            assert!(
+                !read.without.iter().any(|own| own.contains("finished")),
+                "{short}: {:?}",
+                read.without
+            );
             many += 1;
         }
         println!("{many} documents, {empty} without a picture");

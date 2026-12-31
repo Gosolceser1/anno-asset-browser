@@ -29,9 +29,11 @@ impl Tone {
             Kind::Model if part.shade.is_some() => {
                 Self { color: shade(color), share: share(alpha), casts }
             }
-            Kind::Prop if part.shade.is_some() && game.which == Which::Anno1800 => {
-                Self { color: game.shaders().linear(of_prop(color)), share: alpha.clamp(0.0, 1.0), casts }
-            }
+            Kind::Prop if part.shade.is_some() && game.which == Which::Anno1800 => Self {
+                color: game.shaders().linear(of_prop(color)),
+                share: alpha.clamp(0.0, 1.0),
+                casts,
+            },
             Kind::Decal => {
                 let stored = game.mark_colors()?.stored(color);
                 Self { color: game.shaders().linear(stored), share: alpha, casts }

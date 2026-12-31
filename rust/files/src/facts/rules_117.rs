@@ -14,7 +14,8 @@ pub(super) fn lines(entry: &Entry) -> Vec<Line> {
     if effects.is_empty() {
         effects = entry.name_of(&entry.value("publicservice/publicserviceeffect"));
     }
-    let (around, along) = (entry.number("effectsource/radiusdistance"), entry.number("effectsource/streetdistance"));
+    let (around, along) =
+        (entry.number("effectsource/radiusdistance"), entry.number("effectsource/streetdistance"));
     let reach = if effects.is_empty() || around == 0.0 || along == 0.0 {
         String::new()
     } else {

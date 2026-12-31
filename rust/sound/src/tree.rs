@@ -15,8 +15,8 @@ use std::sync::Arc;
 
 use crate::around::Situation;
 use crate::bank::{
-    Added, Bank, By, Change, Cone, Object, Placing, Prop, Reach, Source, Steps, Turns, Unsaid, What,
-    object,
+    Added, Bank, By, Change, Cone, Object, Placing, Prop, Reach, Source, Steps, Turns, Unsaid,
+    What, object,
 };
 use crate::curves::{Curve, Drives, Filter, Values, sum};
 use crate::filter::{PASSES, Take, Takes, joined};
@@ -158,7 +158,9 @@ impl Item {
             Self::Row(row) => {
                 let mut row = (**row).clone();
                 // The others go whole: what cannot be played would be drawn all the same, and then all is silent.
-                let has = |(weight, own): (i64, Option<Self>)| Some((weight, Some(own?.only(recording)?)));
+                let has = |(weight, own): (i64, Option<Self>)| {
+                    Some((weight, Some(own?.only(recording)?)))
+                };
                 row.choices = row.choices.into_iter().filter_map(has).collect();
                 (!row.choices.is_empty()).then(|| Self::Row(row.into()))
             }
@@ -253,7 +255,10 @@ pub fn playback(banks: &[&Bank], id: u32, told: &Situation, rule: Rule) -> Playb
     let is_highest = settings().any(|own| own.is_highest);
     let mut tree = Tree { banks, told, follows, quietest, is_highest, rule, notes: Vec::new() };
     let Some(What::Event(actions)) = object(banks, id).map(|own| &own.what) else {
-        return Playback { items: vec![], notes: vec![format!("event {id} not in the loaded banks")] };
+        return Playback {
+            items: vec![],
+            notes: vec![format!("event {id} not in the loaded banks")],
+        };
     };
     let items = actions.iter().filter_map(|&action| tree.action(action)).collect();
     Playback { items, notes: tree.notes }
@@ -273,7 +278,9 @@ impl<'a> Tree<'a> {
             By::State(group) => {
                 let own = self.told.states.get(&group).copied();
                 if own.is_none() {
-                    self.notes(format!("the state of {group} is not told here: the usual one plays"));
+                    self.notes(format!(
+                        "the state of {group} is not told here: the usual one plays"
+                    ));
                 }
                 own
             }
@@ -416,18 +423,23 @@ impl<'a> Tree<'a> {
     fn voice(&mut self, own: &'a Object, source: Source) -> Voice {
         let above = self.above(own);
         let added = |props: &[Prop]| -> f64 {
-            let of = |own: &&Object| props.iter().filter_map(|&prop| own.props.get(prop)).sum::<f64>();
+            let of =
+                |own: &&Object| props.iter().filter_map(|&prop| own.props.get(prop)).sum::<f64>();
             above.iter().map(of).sum()
         };
         let ranges = |props: &[Prop]| {
-            let of = |own: &&'a Object| props.iter().filter_map(|&prop| own.props.range(prop)).collect::<Vec<_>>();
+            let of = |own: &&'a Object| {
+                props.iter().filter_map(|&prop| own.props.range(prop)).collect::<Vec<_>>()
+            };
             above.iter().flat_map(of).collect()
         };
         // The nearest that has a bus of its own; what those above it say of their way to theirs does not count
         // (Anno1800.exe 0x144a140a9 to 0x144a140d2 and 0x144a1412f, Anno117.exe 0x14507b1cd and 0x14507b31c).
         let nearest = above.iter().position(|own| own.bus != 0);
         let buses = nearest.map_or(vec![], |own| self.buses(above[own].bus));
-        let of_bus = |own: &&Object| VOLUMES_OF_BUS.iter().filter_map(|&prop| own.props.get(prop)).sum::<f64>();
+        let of_bus = |own: &&Object| {
+            VOLUMES_OF_BUS.iter().filter_map(|&prop| own.props.get(prop)).sum::<f64>()
+        };
         let nodes = [&above[..], &buses].concat();
         let stated = self.stated(&nodes);
         let stated = |of| -> f64 {
@@ -530,7 +542,10 @@ impl<'a> Tree<'a> {
             return;
         }
         let above = self.above(own);
-        let names = above.iter().map(|own| own.parameters()).fold(Vec::new(), |all, own| [all, own].concat());
+        let names = above
+            .iter()
+            .map(|own| own.parameters())
+            .fold(Vec::new(), |all, own| [all, own].concat());
         for name in names {
             let value = self.told.values.get(&name).copied();
             let is_to_blame = |value: f64| {
@@ -555,7 +570,9 @@ impl<'a> Tree<'a> {
     /// What a distance does to it: the nearest node that has a place of its own says so.
     fn by_distance(&mut self, above: &[&'a Object]) -> (Vec<Curve>, Option<Cone>) {
         let node = above.iter().find(|own| own.reach != Reach::Inherited);
-        let Some((node, Reach::By(id))) = node.map(|own| (own, own.reach)) else { return Default::default() };
+        let Some((node, Reach::By(id))) = node.map(|own| (own, own.reach)) else {
+            return Default::default();
+        };
         if let Some(What::Attenuation(own, cone)) = object(self.banks, id).map(|own| &own.what) {
             // Of the same node (Anno117.exe 0x14503633b), and only with such curves (0x144fd6b15, 0x144fd6b27).
             let stretch = node.props.get(Prop::Stretch).or(self.rule.unsaid.stretch);
@@ -591,7 +608,8 @@ mod tests {
     use crate::curves::{Pass, Usual};
 
     const EVENT: u32 = 1;
-    const UNSAID: Unsaid = Unsaid { chance: 100.0, loops: 1, silent: -99.0, share: None, stretch: None };
+    const UNSAID: Unsaid =
+        Unsaid { chance: 100.0, loops: 1, silent: -99.0, share: None, stretch: None };
     const SWITCH: u32 = 3;
     const GROUP: u32 = 50;
 
@@ -640,8 +658,14 @@ mod tests {
     /// In a layer, in a row within it, and later: the other recordings go, and a row keeps no empty choice.
     #[test]
     fn one_recording_of_many() {
-        let bank = Bank::made(event(100).into_iter().chain([sound(100)]).collect(), Settings::default());
-        let own = playback(&[&bank], EVENT, &told(None, None), Rule { live: &[], falls_back: false, unsaid: UNSAID });
+        let bank =
+            Bank::made(event(100).into_iter().chain([sound(100)]).collect(), Settings::default());
+        let own = playback(
+            &[&bank],
+            EVENT,
+            &told(None, None),
+            Rule { live: &[], falls_back: false, unsaid: UNSAID },
+        );
         let voice = |media| {
             let own = own.voices()[0].clone();
             Item::Voice(Arc::new(Voice { source: Source { media, ..own.source.clone() }, ..own }))
@@ -659,7 +683,13 @@ mod tests {
             playlist: vec![],
         };
         let row = |choices| {
-            Item::Row(Arc::new(Row { id: 9, wait: Wait::default(), turns: turns.clone(), live: vec![], choices }))
+            Item::Row(Arc::new(Row {
+                id: 9,
+                wait: Wait::default(),
+                turns: turns.clone(),
+                live: vec![],
+                choices,
+            }))
         };
         let both = row(vec![(1, Some(voice(100))), (2, Some(voice(200))), (3, None)]);
         let late = Item::Late([5, 6], Box::new(voice(300)));
@@ -706,7 +736,14 @@ mod tests {
         let more = made(5, What::State(vec![(Drives::Volume, 3.0), (Drives::Pitch, 100.0)]));
         let all = event(100).into_iter().chain([own, more]).collect();
         let bank = Bank::made(all, Settings { quietest: Some(-50.0), ..Settings::default() });
-        let of = |state| playback(&[&bank], EVENT, &told(state, None), Rule { live: &[], falls_back: false, unsaid: UNSAID });
+        let of = |state| {
+            playback(
+                &[&bank],
+                EVENT,
+                &told(state, None),
+                Rule { live: &[], falls_back: false, unsaid: UNSAID },
+            )
+        };
         let loud = |state| of(state).voices().first().map(|own| (own.volume, own.pitch));
         assert_eq!(loud(None), Some((0.0, 0.0)));
         assert_eq!(loud(Some(10)), Some((-6.0, 0.0)));
@@ -724,8 +761,12 @@ mod tests {
         const WAY: Prop = Prop::Filter(Filter::Bus(Pass::Low));
         const AWAY: u32 = 0;
         const VALUE: u32 = 7;
-        let curve = |parameter, drives, own| {
-            Curve { parameter, drives, scaling: 0, silent: -99.0, points: vec![(0.0, 0.0, 4), (100.0, own, 4)] }
+        let curve = |parameter, drives, own| Curve {
+            parameter,
+            drives,
+            scaling: 0,
+            silent: -99.0,
+            points: vec![(0.0, 0.0, 4), (100.0, own, 4)],
         };
         let node = |id, parent, bus, props: &[(Prop, f64)], what| {
             let props = Props::made(props, &[(HIGH, [0.0, 4.0])]);
@@ -784,15 +825,34 @@ mod tests {
         const AWAY: u32 = 0;
         let ends = |own: &[(Prop, f64)], stretch| {
             let points = vec![(0.0, 0.0, 4), (100.0, -40.0, 4)];
-            let far = Curve { parameter: AWAY, drives: Drives::Volume, scaling: 0, points, silent: -99.0 };
+            let far = Curve {
+                parameter: AWAY,
+                drives: Drives::Volume,
+                scaling: 0,
+                points,
+                silent: -99.0,
+            };
             let props = Props::made(own, &[]);
             let near = Object { parent: 7, ..sound(100) };
-            let above = Object { id: 7, ..Node { props, reach: Reach::By(12), ..Node::default() }.with(What::Mixer) };
-            let all = event(100).into_iter().chain([near, above, made(12, What::Attenuation(vec![far], None))]);
+            let above = Object {
+                id: 7,
+                ..Node { props, reach: Reach::By(12), ..Node::default() }.with(What::Mixer)
+            };
+            let all = event(100).into_iter().chain([
+                near,
+                above,
+                made(12, What::Attenuation(vec![far], None)),
+            ]);
             let bank = Bank::made(all.collect(), Settings::default());
-            let rule = Rule { live: &[AWAY], falls_back: false, unsaid: Unsaid { stretch, ..UNSAID } };
+            let rule =
+                Rule { live: &[AWAY], falls_back: false, unsaid: Unsaid { stretch, ..UNSAID } };
             let own = playback(&[&bank], EVENT, &told(None, None), rule);
-            own.voices()[0].live.iter().flat_map(|own| &own.points).map(|own| own.0).fold(0.0, f64::max)
+            own.voices()[0]
+                .live
+                .iter()
+                .flat_map(|own| &own.points)
+                .map(|own| own.0)
+                .fold(0.0, f64::max)
         };
         assert_eq!(ends(&[], Some(1.0)), 100.0);
         assert_eq!(ends(&[(Prop::Stretch, 2.5)], Some(1.0)), 250.0);

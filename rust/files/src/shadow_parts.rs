@@ -252,7 +252,9 @@ pub fn read(game: &Game) -> Result<(PartRules, GlideRules), Vec<String>> {
         empty_depth,
         plane_limit,
         margin,
-        cells: (game.which == Which::Anno117).then(|| cells(&own.analysis, &text(CULLING))).flatten(),
+        cells: (game.which == Which::Anno117)
+            .then(|| cells(&own.analysis, &text(CULLING)))
+            .flatten(),
         own: only,
         ..exe
     };
@@ -261,7 +263,9 @@ pub fn read(game: &Game) -> Result<(PartRules, GlideRules), Vec<String>> {
 
 /// How csMarkShadowRegions numbers the cells, which IsInShadowPartition has to ask in the same way.
 fn cells(marks: &[String], asks: &[String]) -> Option<u32> {
-    let one = |text, line| find(text, line).filter(|own| own.iter().all(|cell| *cell == own[0])).map(|own| own[0]);
+    let one = |text, line| {
+        find(text, line).filter(|own| own.iter().all(|cell| *cell == own[0])).map(|own| own[0])
+    };
     let own = one(marks, "texelID = posLS . xy * float2 ( # , # )")?;
     let same = [
         one(marks, "( texelID . x + texelID . y * # )"),
@@ -269,7 +273,8 @@ fn cells(marks: &[String], asks: &[String]) -> Option<u32> {
         one(asks, "texelMax = # * min"),
         one(asks, "Load ( ( i + j * # )"),
     ];
-    (own >= 1.0 && own.fract() == 0.0 && same.iter().all(|other| *other == Some(own))).then_some(own as u32)
+    (own >= 1.0 && own.fract() == 0.0 && same.iter().all(|other| *other == Some(own)))
+        .then_some(own as u32)
 }
 
 /// Rules with nothing in them, for what the exe says to go into.
@@ -333,8 +338,7 @@ fn exe_1800(own: &mut Reader) -> (PartRules, GlideRules) {
     };
     let step = float(after("Step", 0x14F8DCD49, "c7811c010000"));
     // The mode is stored scrambled: mov r8d, [rip+d]; xor r8d, key. In this one the shaders fit the parts.
-    let mode =
-        own.code("Mode", MODE_1800[usize::from(level > 2)], "448b05????????4181f0????????");
+    let mode = own.code("Mode", MODE_1800[usize::from(level > 2)], "448b05????????4181f0????????");
     let mode = mode.and_then(|(at, code)| {
         let place = (at + 7).checked_add_signed(distance(&code, 7)?)?;
         let kept = u32::from_le_bytes(own.program?.exactly(place)?);
@@ -369,16 +373,27 @@ fn exe_1800(own: &mut Reader) -> (PartRules, GlideRules) {
 /// What 0x14a1ebad0 writes for a level of Shadow: the most parts, the edge of the map, the reach and `Last`.
 fn level_117(own: &mut Reader) -> (u32, u32, f64, Last) {
     let level = shadow_level(Which::Anno117);
-    let mut code = |name: &str, address: u64, form: &str| own.code(name, address, form).unwrap_or_default().1;
+    let mut code =
+        |name: &str, address: u64, form: &str| own.code(name, address, form).unwrap_or_default().1;
     // The most parts and the bytes of `Last`, with their places.
     let (parts, [most, last]) = match level {
-        0 | 1 => (code("Parts", 0x14A1EBC0C, "ba????????c78188010000????????89917c010000"), [1, 11]),
+        0 | 1 => {
+            (code("Parts", 0x14A1EBC0C, "ba????????c78188010000????????89917c010000"), [1, 11])
+        }
         2 => (
-            code("Parts", 0x14A1EBB93, "c7817c010000????????440fb6cac78180010000????????440fb6d2c78188010000????????"),
+            code(
+                "Parts",
+                0x14A1EBB93,
+                "c7817c010000????????440fb6cac78180010000????????440fb6d2c78188010000????????",
+            ),
             [6, 34],
         ),
         _ => (
-            code("Parts", 0x14A1EBB3B, "c7817c010000????????ba????????c78188010000????????899164010000440fb6ca440fb6d27415"),
+            code(
+                "Parts",
+                0x14A1EBB3B,
+                "c7817c010000????????ba????????c78188010000????????899164010000440fb6ca440fb6d27415",
+            ),
             [6, 21],
         ),
     };
@@ -389,7 +404,10 @@ fn level_117(own: &mut Reader) -> (u32, u32, f64, Last) {
             map.extend(code("Reach", 0x14A1EBC02, "c78180010000????????ba"));
             (map, [2, 21])
         }
-        1 => (code("Map", 0x14A1EBBC1, "41b8????????66c781680100000100c78180010000????????"), [2, 21]),
+        1 => (
+            code("Map", 0x14A1EBBC1, "41b8????????66c781680100000100c78180010000????????"),
+            [2, 21],
+        ),
         2 => {
             let mut map = code("Map", 0x14A1EBBB9, "41b8????????eb");
             map.extend(code("Reach", 0x14A1EBBA1, "c78180010000????????440fb6d2"));
@@ -399,7 +417,12 @@ fn level_117(own: &mut Reader) -> (u32, u32, f64, Last) {
         _ => (code("Map", 0x14A1EBB64, "41b8????????c78180010000????????e9"), [2, 12]),
     };
     let [is_whole, _, takes_all, _] = four(&parts, last).unwrap_or_default().map(|own| own != 0);
-    (whole(four(&parts, most)), whole(four(&map, edge)), float(four(&map, reach)), Last { is_whole, takes_all })
+    (
+        whole(four(&parts, most)),
+        whole(four(&map, edge)),
+        float(four(&map, reach)),
+        Last { is_whole, takes_all },
+    )
 }
 
 /// The level of Shadow, the numbers of the parts and the manager's update (installed build of 2026-12).
@@ -483,7 +506,8 @@ mod tests {
                 println!("{:?} {level}: {own:?}", game.which);
                 assert_eq!(own.map_size, edge);
                 assert_eq!(own.cells, (game.which == Which::Anno117).then_some(32));
-                let most = if game.which == Which::Anno1800 { [2, 2, 3, 3, 4] } else { [2, 2, 3, 4, 4] };
+                let most =
+                    if game.which == Which::Anno1800 { [2, 2, 3, 3, 4] } else { [2, 2, 3, 4, 4] };
                 assert_eq!(own.most, most[level]);
                 if let Own::Anno117 { last, .. } = own.own {
                     assert_eq!(own.farthest, [200.0, 250.0, 300.0, 400.0, 500.0][level]);
@@ -498,7 +522,9 @@ mod tests {
     fn who_marks_and_who_asks_have_the_same_cells() {
         let marks = "uint2 texelID = posLS.xy * float2(8.0f, 8.0); uint index = (texelID.x + texelID.y * 8) * 4;";
         let asks = |last: &str| {
-            format!("texelMin = 8.0 * max(a, b); texelMax = 8.0 * min(c, d); x = Map.Load((i + j * {last}) * 4);")
+            format!(
+                "texelMin = 8.0 * max(a, b); texelMax = 8.0 * min(c, d); x = Map.Load((i + j * {last}) * 4);"
+            )
         };
         assert_eq!(cells(&words(marks), &words(&asks("8"))), Some(8));
         assert_eq!(cells(&words(marks), &words(&asks("9"))), None);

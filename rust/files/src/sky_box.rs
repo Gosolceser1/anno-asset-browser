@@ -15,7 +15,9 @@ use crate::templates::Fields;
 pub(crate) fn above(code: &str) -> Option<f64> {
     let words = words(code);
     find(&words, "reflectWS = IntersectCubeMap ( reflectWS , aabbMin , aabbMax , aabbCenter )")?;
-    find(&words, "defined ( USE_LOCAL_ENVIRONMENT_BOX ) & & ( SHADER_QUALITY > # )")?.first().copied()
+    find(&words, "defined ( USE_LOCAL_ENVIRONMENT_BOX ) & & ( SHADER_QUALITY > # )")?
+        .first()
+        .copied()
 }
 
 /// The box of a material: its middle beside the place of the model, and half a side.
@@ -62,7 +64,8 @@ mod tests {
         for effect in ["decal_pbr", "model_glass", "model_water"] {
             assert_eq!(of_effect(&game, effect, ""), Some(usual), "{effect}");
         }
-        for effect in ["model_decal", "model_icon", "model_vertex_anim", "cloth", "prop_simple_pbr"] {
+        for effect in ["model_decal", "model_icon", "model_vertex_anim", "cloth", "prop_simple_pbr"]
+        {
             assert_eq!(of_effect(&game, effect, ""), None, "{effect}");
         }
         let own = "<cEnvironmentBoundingBox.y>1.5</cEnvironmentBoundingBox.y><cEnvironmentBoundingBox.w>9</cEnvironmentBoundingBox.w>";

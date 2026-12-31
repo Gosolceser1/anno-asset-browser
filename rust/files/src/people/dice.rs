@@ -32,7 +32,8 @@ impl Twister {
     pub fn next(&mut self) -> u32 {
         if self.at == SIZE {
             for index in 0..SIZE {
-                let joined = self.words[index] & 0x8000_0000 | self.words[(index + 1) % SIZE] & 0x7fff_ffff;
+                let joined =
+                    self.words[index] & 0x8000_0000 | self.words[(index + 1) % SIZE] & 0x7fff_ffff;
                 let twist = if joined & 1 == 1 { 0x9908_b0df } else { 0 };
                 self.words[index] = self.words[(index + MIDDLE) % SIZE] ^ joined >> 1 ^ twist;
             }
@@ -120,7 +121,8 @@ impl<'a> Dice<'a> {
         if total <= 0.0 {
             return None;
         }
-        let share = (u64::from(chooser.next()) * events.weight_steps >> 32) as f64 / events.weight_top;
+        let share =
+            (u64::from(chooser.next()) * events.weight_steps >> 32) as f64 / events.weight_top;
         let (mut reached, wanted) = (0.0, single(share * total));
         weights.iter().position(|weight| {
             reached += weight;
@@ -144,7 +146,8 @@ struct Chooser<'a> {
 
 impl<'a> Chooser<'a> {
     fn new(seed: u32, events: &'a Events) -> Self {
-        let step = |seed: &u32| Some(events.ring_add.wrapping_sub(seed.wrapping_mul(events.ring_factor)));
+        let step =
+            |seed: &u32| Some(events.ring_add.wrapping_sub(seed.wrapping_mul(events.ring_factor)));
         let ring = std::iter::successors(step(&seed), step).take(events.ring_last + 1).collect();
         let mut own = Self { ring, at: events.ring_at, other: events.ring_other, events };
         for _ in 0..events.ring_warmup {

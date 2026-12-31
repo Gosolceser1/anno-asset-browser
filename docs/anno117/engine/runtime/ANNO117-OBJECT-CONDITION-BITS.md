@@ -3819,6 +3819,10 @@ Checks: `H=7.2 -> 1,0,1`; `12 -> 1,0.3809524,1`; `18 -> 1,0.8571429,1`; `19.8 ->
 
 > **Checks, 2026-12-30** in today's `Anno117.exe`: the first four entries of the table read again (`0x14337c220`: ID, Variation, MicroVariation, SkinGuid):
 > confirmed.
+>
+> **`files`, 2026-12-30**, read again in today's `Anno117.exe`, confirmed: in `0x14337c220` also ObjectFolderID (default 1, `0x14337c42c`), Position (`0x14337c773`), Direction (default 0,
+> `0x14337c7bd`), OwnerProfile (default 41, `0x14337ca50`) and StateBits (default 71, `0x14337cb7a`); in `0x143601720` the list of modules (`ModuleOwner`/`BinArray`): (n + 1) * 8 bytes, each of the
+> n steps is the module's number less (the one before + 1), the first less 0 (`0x143601b97`), and the last 8 bytes are two numbers of 4 bytes. `layouts.rs` reads that list.
 
 ### Short answer
 A placed building in an Anno 117 save is one tag in the `objects` chunk written by **`0x1433b1c80`** (called by `0x1430bf890` at `0x1430bf8f2`; the next caller `0x14e445620` is **protected >= `0x1478ed000`**, not read — see UNKNOWN). On save (`doc+0x40==0`) `0x1433b1c80` opens `"objects"` via `0x140427d80` (`0x1433b1dc6`), then for each object opens a child tag (`0x1433b1e71`), writes **`guid`** (4-byte int32 via `0x1403f7790` with key `"guid"` @`0x14544dc24`, default 0 omitted if 0; value record `+8`) at `0x1433b1ef9`, calls record **`vt3`** = **`0x14337c220`** (`FF 50 18` at `0x1433b1f1e`; record vtable base `0x1457254e0`, slot 3 at `0x1457254f8`), and closes tags. `0x14337c220` writes the record tags in order (each omitted when equal to its default); then component nodes follow in component-vector order.

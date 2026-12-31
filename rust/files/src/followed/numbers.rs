@@ -111,7 +111,8 @@ impl Flags {
         if kind < 4 {
             // The carry is one more bit of the last two.
             let wide = bits + u32::from(kind > 1);
-            let whole = u128::from(value) | if kind > 1 { u128::from(self.has(CF)) << bits } else { 0 };
+            let whole =
+                u128::from(value) | if kind > 1 { u128::from(self.has(CF)) << bits } else { 0 };
             let left = if kind & 1 == 0 { count % wide } else { (wide - count % wide) % wide };
             let turned = (whole << left | whole >> (wide - left)) & ((1 << wide) - 1);
             let value = turned as u64 & mask;
@@ -149,7 +150,13 @@ impl Flags {
     }
 
     /// SHLD and SHRD of *a*, with the bits of *b* behind it. None: nothing moves.
-    pub(super) fn double(&mut self, is_left: bool, [a, b]: [u64; 2], count: u32, size: usize) -> Done<Option<u64>> {
+    pub(super) fn double(
+        &mut self,
+        is_left: bool,
+        [a, b]: [u64; 2],
+        count: u32,
+        size: usize,
+    ) -> Done<Option<u64>> {
         let bits = 8 * size as u32;
         let count = count & if size == 8 { 63 } else { 31 };
         if count == 0 {
@@ -187,7 +194,10 @@ mod tests {
     #[test]
     fn numbers_leave_the_flags_of_the_processor() {
         let mut own = Flags(0);
-        assert_eq!((own.sum(0, 0xff, 1, 1), own.has(CF), own.has(ZF), own.has(OF)), (0, true, true, false));
+        assert_eq!(
+            (own.sum(0, 0xff, 1, 1), own.has(CF), own.has(ZF), own.has(OF)),
+            (0, true, true, false)
+        );
         assert_eq!((own.sum(5, 0, 1, 8), own.has(CF), own.has(SF)), (u64::MAX, true, true));
         assert!(own.meets(0xc) && !own.meets(0xd));
         assert_eq!((own.shift(0, 0x81, 1, 1), own.has(CF)), (3, true));

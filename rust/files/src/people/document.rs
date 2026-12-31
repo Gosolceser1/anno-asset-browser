@@ -106,8 +106,11 @@ fn text(raw: &[u8]) -> Option<String> {
         let (before, list) = rest.split_at(at + LIST.len());
         found.extend_from_slice(before);
         let size = u32::from_le_bytes(list.get(..4)?.try_into().ok()?) as usize;
-        let (numbers, behind) = list[4..].split_at_checked(size).filter(|_| size.is_multiple_of(4))?;
-        let numbers = numbers.chunks_exact(4).map(|four| i32::from_le_bytes([four[0], four[1], four[2], four[3]]));
+        let (numbers, behind) =
+            list[4..].split_at_checked(size).filter(|_| size.is_multiple_of(4))?;
+        let numbers = numbers
+            .chunks_exact(4)
+            .map(|four| i32::from_le_bytes([four[0], four[1], four[2], four[3]]));
         let words: Vec<String> = numbers.map(|number| number.to_string()).collect();
         found.extend_from_slice(words.join(" ").as_bytes());
         rest = Some(behind).filter(|behind| behind.first() == Some(&b']'))?;
@@ -119,7 +122,10 @@ fn text(raw: &[u8]) -> Option<String> {
 /// The numbers of a list, or the one that stands there alone.
 fn numbers(text: &str) -> Vec<i64> {
     let list = text.split_once("CDATA[").and_then(|(_, list)| list.split_once(']'));
-    list.map_or(text, |(list, _)| list).split_whitespace().filter_map(|word| word.parse().ok()).collect()
+    list.map_or(text, |(list, _)| list)
+        .split_whitespace()
+        .filter_map(|word| word.parse().ok())
+        .collect()
 }
 
 fn list(node: &Node, name: &str) -> Vec<i64> {
@@ -132,7 +138,9 @@ fn down<'a>(node: &'a Node, path: &[&str]) -> Option<&'a Node> {
 
 /// The entries of a list that are really there.
 fn items<'a>(node: Option<&'a Node>) -> impl Iterator<Item = &'a Node> {
-    node.into_iter().flat_map(|list| &list.children).filter(|one| one.name == "i" && one.value("hasvalue") != "0")
+    node.into_iter()
+        .flat_map(|list| &list.children)
+        .filter(|one| one.name == "i" && one.value("hasvalue") != "0")
 }
 
 fn whole(node: &Node, name: &str) -> Option<i64> {
@@ -151,13 +159,15 @@ fn point(node: &Node) -> [f64; 3] {
 /// Pairs of a key and what it leads to.
 fn pairs(node: Option<&Node>) -> impl Iterator<Item = (&str, &Node)> {
     let mut key = None;
-    node.into_iter().flat_map(|node| &node.children).filter_map(move |one| match one.name.as_str() {
-        "k" => {
-            key = Some(one.text.as_str());
-            None
+    node.into_iter().flat_map(|node| &node.children).filter_map(move |one| {
+        match one.name.as_str() {
+            "k" => {
+                key = Some(one.text.as_str());
+                None
+            }
+            "v" => key.take().map(|key| (key, one)),
+            _ => None,
         }
-        "v" => key.take().map(|key| (key, one)),
-        _ => None,
     })
 }
 
@@ -168,8 +178,11 @@ impl Element {
 
     fn of(item: &Node) -> Self {
         let lists = item.children.iter().filter(|one| one.name == "branchlist");
-        let branch = |one: &Node| (whole(one, "pair1").unwrap_or(0), Self::all(down(one, &["pair2", "elements"])));
-        let leaves = item.children.iter().filter(|one| one.children.is_empty() && one.name != "hasvalue");
+        let branch = |one: &Node| {
+            (whole(one, "pair1").unwrap_or(0), Self::all(down(one, &["pair2", "elements"])))
+        };
+        let leaves =
+            item.children.iter().filter(|one| one.children.is_empty() && one.name != "hasvalue");
         Self {
             kind: whole(item, "elementtype").unwrap_or(-1),
             fields: leaves.map(|one| (one.name.clone(), one.text.clone())).collect(),
@@ -192,7 +205,8 @@ impl Element {
 
     pub fn whole(&self, name: &str, without: i64) -> i64 {
         let text = self.text(name);
-        let own = text.parse().ok().or_else(|| text.parse::<f64>().ok().map(|number| number as i64));
+        let own =
+            text.parse().ok().or_else(|| text.parse::<f64>().ok().map(|number| number as i64));
         own.unwrap_or(without)
     }
 
@@ -220,9 +234,8 @@ pub(super) fn loops(root: &Node, places: &Places) -> Vec<Loop> {
     };
     let all = configs.filter(is_there).flat_map(|one| items(one.child("sequencedefinitions")));
     let of = |one: &Node| {
-        let own = ["loop0", "loop1", "loop2"].map(|name| {
-            one.child(name).filter(|own| own.value("hasvalue") != "0").map(Loop::of)
-        });
+        let own = ["loop0", "loop1", "loop2"]
+            .map(|name| one.child(name).filter(|own| own.value("hasvalue") != "0").map(Loop::of));
         own.into_iter().flatten().collect::<Vec<_>>()
     };
     all.flat_map(of).collect()
@@ -260,7 +273,8 @@ impl Config {
     fn of(item: &Node, which: Which, usual: &Usual) -> Self {
         let variations = item.child("assetvariationlist");
         let listed = variations.map_or(Vec::new(), |one| list(one, "guidvariationlist"));
-        let mut actors: Vec<(i64, i64)> = listed.chunks_exact(2).map(|two| (two[0], two[1])).collect();
+        let mut actors: Vec<(i64, i64)> =
+            listed.chunks_exact(2).map(|two| (two[0], two[1])).collect();
         if which == Which::Anno117 {
             // Its reader (0x14456edb0) knows a second form.
             let pairs = items(variations.and_then(|one| one.child("assetvariations")))
@@ -273,8 +287,9 @@ impl Config {
             loops.entry(key.parse().unwrap_or(0)).or_insert(value.text.parse().unwrap_or(0));
         }
         let definition = |one: &Node| {
-            ["loop0", "loop1", "loop2"]
-                .map(|name| one.child(name).filter(|own| own.value("hasvalue") != "0").map(Loop::of))
+            ["loop0", "loop1", "loop2"].map(|name| {
+                one.child(name).filter(|own| own.value("hasvalue") != "0").map(Loop::of)
+            })
         };
         let actor_count = whole(item, "actorcount").unwrap_or(usual.actor_count);
         Self {
@@ -360,7 +375,11 @@ impl Places {
     /// The same with every dummy where *change* puts it.
     pub fn changed(&self, change: impl Fn(&Dummy) -> Dummy) -> Self {
         Self {
-            dummies: self.dummies.iter().map(|(name, dummy)| (name.clone(), change(dummy))).collect(),
+            dummies: self
+                .dummies
+                .iter()
+                .map(|(name, dummy)| (name.clone(), change(dummy)))
+                .collect(),
             groups: self.groups.iter().map(|group| group.changed(&change)).collect(),
             ..self.clone()
         }
@@ -437,7 +456,10 @@ mod tests {
         raw.extend([8, 0, 0, 0, 0x5d, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]);
         raw.extend(b"]</A>");
         assert_eq!(text(&raw).as_deref(), Some("<A>CDATA[93 -1]</A>"));
-        assert_eq!((numbers("CDATA[93 -1]"), numbers("7"), numbers("")), (vec![93, -1], vec![7], vec![]));
+        assert_eq!(
+            (numbers("CDATA[93 -1]"), numbers("7"), numbers("")),
+            (vec![93, -1], vec![7], vec![])
+        );
         assert_eq!(text(&raw[..14]), None);
     }
 

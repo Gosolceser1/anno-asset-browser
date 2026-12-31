@@ -28,15 +28,24 @@ impl Night {
 impl Assets {
     /// None: somebody with the asset *unit* is always out. *owner*: the asset of the building, if one names it. *lot*:
     /// any number, which stands for the address that the games take.
-    pub fn night(&self, owner: Option<i64>, unit: i64, lot: u32, numbers: &NightNumbers) -> Option<Night> {
+    pub fn night(
+        &self,
+        owner: Option<i64>,
+        unit: i64,
+        lot: u32,
+        numbers: &NightNumbers,
+    ) -> Option<Night> {
         let least = self.least_at_night?;
         let share = f64::from(lot % numbers.parts) / f64::from(numbers.parts);
-        let night = |above, is_inverted| Some(Night { above, is_inverted, seconds: numbers.seconds });
+        let night =
+            |above, is_inverted| Some(Night { above, is_inverted, seconds: numbers.seconds });
         // The exes test the numbers of these names, in the order of their tables: 0x1452d1df8 of Anno 1800,
         // 0x1456530f0 of Anno 117.
         match self.own_night(unit) {
             "" | "Default" => {}
-            own @ ("OnlyShowAtNight" | "OnlyShowAtDay") => return night(share / 2.0, own == "OnlyShowAtNight"),
+            own @ ("OnlyShowAtNight" | "OnlyShowAtDay") => {
+                return night(share / 2.0, own == "OnlyShowAtNight");
+            }
             _ => return None,
         }
         match self.building_night(owner) {

@@ -3,7 +3,8 @@ use super::ProbeRules;
 use super::sum::byte;
 use crate::filedb::{Entry, Held, bytes, child, read};
 
-pub(super) const PARTS: [&str; 4] = ["Occlusion", "IrradianceRed", "IrradianceGreen", "IrradianceBlue"];
+pub(super) const PARTS: [&str; 4] =
+    ["Occlusion", "IrradianceRed", "IrradianceGreen", "IrradianceBlue"];
 /// Numbers of one cell.
 pub(super) const CELL: usize = 4 * PARTS.len();
 
@@ -28,11 +29,17 @@ impl Grid {
     /// None: there is none, or an empty one.
     pub fn read(data: &[u8]) -> Result<Option<Self>, String> {
         let nodes = read(data).ok_or("no FileDB")?;
-        let Some(own) = child(&nodes, "Config").and_then(|own| child(own, "ProbeGrid")) else { return Ok(None) };
+        let Some(own) = child(&nodes, "Config").and_then(|own| child(own, "ProbeGrid")) else {
+            return Ok(None);
+        };
         let size = numbers::<3>(bytes(own, "Dimensions")).map(|own| own.map(i32::from_le_bytes));
-        let origin = numbers::<3>(bytes(own, "GridOriginRS")).map(|own| own.map(|own| f32::from_le_bytes(own).into()));
-        let cell = numbers::<1>(bytes(own, "VoxelSizeRS")).map(|own| f32::from_le_bytes(own[0]).into());
-        let (Some(size), Some(origin), Some(cell), Some(cells)) = (size, origin, cell, child(own, "Data")) else {
+        let origin = numbers::<3>(bytes(own, "GridOriginRS"))
+            .map(|own| own.map(|own| f32::from_le_bytes(own).into()));
+        let cell =
+            numbers::<1>(bytes(own, "VoxelSizeRS")).map(|own| f32::from_le_bytes(own[0]).into());
+        let (Some(size), Some(origin), Some(cell), Some(cells)) =
+            (size, origin, cell, child(own, "Data"))
+        else {
             return Ok(None);
         };
         if size.iter().any(|&own| own <= 0) {

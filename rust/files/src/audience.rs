@@ -40,7 +40,9 @@ pub fn read(data: &[u8]) -> Option<Audience> {
             Held::Nodes(nodes) => filedb::bytes(nodes, name).unwrap_or_default(),
             Held::Bytes(_) => &[],
         };
-        let rows = Some(own("EntityTransforms")).filter(|raw| raw.len() % PLACE_BYTES == 0).unwrap_or_default();
+        let rows = Some(own("EntityTransforms"))
+            .filter(|raw| raw.len() % PLACE_BYTES == 0)
+            .unwrap_or_default();
         found.places.push(Rc::new(rows.chunks_exact(PLACE_BYTES).map(row).collect()));
         let shows = |four: &&[u8]| four[..3].iter().any(|&one| one < NEUTRAL) || four[3] < u8::MAX;
         found.tinted += own("EntityColors").chunks_exact(4).filter(shows).count();

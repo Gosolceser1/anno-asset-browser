@@ -88,7 +88,11 @@ impl<'m, 'a> Processor<'m, 'a> {
             let own = self.fetch(1) as usize;
             let (index, base) = ((own >> 3 & 7) | x, own & 7);
             let far = if index == 4 { 0 } else { self.registers[index] << (own >> 6) };
-            let from = if base == 5 && kind == 0 { self.fetch_signed(4) } else { self.registers[base | b] };
+            let from = if base == 5 && kind == 0 {
+                self.fetch_signed(4)
+            } else {
+                self.registers[base | b]
+            };
             far.wrapping_add(from)
         } else if low == 5 && kind == 0 {
             let far = self.fetch_signed(4);
@@ -169,7 +173,8 @@ impl<'m, 'a> Processor<'m, 'a> {
         let start = self.address;
         self.steps += 1;
         self.instruction().map_err(|why| {
-            let code: String = self.memory.bytes(start, 12).iter().map(|own| format!("{own:02x}")).collect();
+            let code: String =
+                self.memory.bytes(start, 12).iter().map(|own| format!("{own:02x}")).collect();
             format!("{start:#x}: {code} ({why})")
         })
     }
@@ -276,7 +281,9 @@ impl<'m, 'a> Processor<'m, 'a> {
             0x8d => {
                 self.segment = 0; // an address and no look at it
                 self.operands(0);
-                let Place::Memory(at) = self.place else { return Err("the address of a register".into()) };
+                let Place::Memory(at) = self.place else {
+                    return Err("the address of a register".into());
+                };
                 self.put_register(self.reg, at, wide);
             }
             0x8f => {

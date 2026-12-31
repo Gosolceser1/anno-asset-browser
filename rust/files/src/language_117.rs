@@ -18,12 +18,14 @@ use crate::plans::memmem;
 use crate::program::Program;
 
 /// `if id > last: no name`; `rax = id`; `lea rdx, [table]`; `mov rdx, [rdx+rax*8]`
-const TABLE: (u64, &str) = (0x1_427B_DAB3, "66 83 fa ?? 77 46 48 0f bf c2 48 8d 15 ?? ?? ?? ?? 48 8b 14 c2");
+const TABLE: (u64, &str) =
+    (0x1_427B_DAB3, "66 83 fa ?? 77 46 48 0f bf c2 48 8d 15 ?? ?? ?? ?? 48 8b 14 c2");
 /// `lea rax, [table]`; `mov r8, [rax+r8*8]`; `lea rdx, [data/base/config/gui/texts_%hs.xml]`; `lea rcx, [rbp-19h]`
 const FORM: (u64, &str) =
     (0x1_4FD0_832C, "48 8d 05 ?? ?? ?? ?? 4e 8b 04 c0 48 8d 15 ?? ?? ?? ?? 48 8d 4d e7");
 /// `mov edx, the asset of the languages`; `mov rax, [rcx]`; `vzeroupper`; `call [rax+18h]`; in what picks the speech
-const ASSET: (u64, &str) = (0x1_42DE_CABD, "ba ?? ?? ?? ?? 48 8b 01 c5 f8 77 ff 50 18 48 85 c0 74 0d 48 8b c8 e8");
+const ASSET: (u64, &str) =
+    (0x1_42DE_CABD, "ba ?? ?? ?? ?? 48 8b 01 c5 f8 77 ff 50 18 48 85 c0 74 0d 48 8b c8 e8");
 /// Where the languages are in the values of that asset, and in those of its template and the usual ones.
 const LANGUAGES: [&str; 2] = ["languageconfig", "languages"];
 /// Whose speech one has.
@@ -86,7 +88,8 @@ pub fn speech(
     let names = Languages::read(game)?.names;
     let from = sources(game.which);
     let text = |name| Ok::<_, String>(Node::read(&String::from_utf8_lossy(&game.bytes(name)?)));
-    let found = spoken(&own, &text(from.templates)?, &text(from.properties)?, &names, picked, is_there);
+    let found =
+        spoken(&own, &text(from.templates)?, &text(from.properties)?, &names, picked, is_there);
     found.ok_or_else(|| lost("a language with a speech of its own"))
 }
 
@@ -101,7 +104,8 @@ fn spoken(
     let said = own.child("values").and_then(|own| down(own, &LANGUAGES))?;
     let template = own.child("template").map(|own| own.text.as_str()).unwrap_or_default();
     let is_it = |own: &Node| own.name == "template" && own.value("name") == template;
-    let template = first(templates, &|own| down(own.child("properties").filter(|_| is_it(own))?, &LANGUAGES));
+    let template =
+        first(templates, &|own| down(own.child("properties").filter(|_| is_it(own))?, &LANGUAGES));
     // What counts for each of a list is with the usual values of its box.
     let usual = first(usual, &|own| {
         let own = Some(own).filter(|own| own.name == "defaultcontainervalues")?;
@@ -131,7 +135,9 @@ mod tests {
 
     #[test]
     fn who_nothing_picked_hears_the_first_language_that_has_its_own_speech() {
-        let list = |inside: &str| format!("<LanguageConfig><Languages>{inside}</Languages></LanguageConfig>");
+        let list = |inside: &str| {
+            format!("<LanguageConfig><Languages>{inside}</Languages></LanguageConfig>")
+        };
         let own = list(
             "<One><AudioLanguage>b</AudioLanguage></One>\
              <Two><AudioLanguage>a</AudioLanguage><AudioLanguageType>Two</AudioLanguageType></Two>\
@@ -148,9 +154,12 @@ mod tests {
             "<Templates><Group><Template><Name>L</Name><Properties>{three}</Properties></Template></Group></Templates>"
         ));
         let usual = list("<AudioLanguageType>One</AudioLanguageType>");
-        let usual = Node::read(&format!("<P><DefaultContainerValues>{usual}</DefaultContainerValues></P>"));
+        let usual =
+            Node::read(&format!("<P><DefaultContainerValues>{usual}</DefaultContainerValues></P>"));
         let names = ["One", "Two", "Three", "Four"].map(String::from);
-        let hears = |there: &[&str]| spoken(&own, &templates, &usual, &names, None, |own| there.contains(&own));
+        let hears = |there: &[&str]| {
+            spoken(&own, &templates, &usual, &names, None, |own| there.contains(&own))
+        };
         assert_eq!(hears(&["a", "b", "c"]).as_deref(), Some("b"));
         assert_eq!(hears(&["a", "c"]).as_deref(), Some("a"));
         assert_eq!(hears(&["c"]).as_deref(), Some("c"));

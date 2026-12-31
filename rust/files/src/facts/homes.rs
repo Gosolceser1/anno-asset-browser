@@ -42,7 +42,8 @@ pub(super) fn of(entry: &Entry, text: &[u8]) -> Vec<Home> {
 /// Every .cfg between two tags.
 fn files(text: &str) -> Vec<String> {
     let texts = text.split('>').skip(1).filter_map(|own| own.split_once('<'));
-    let files = texts.map(|own| own.0.trim()).filter(|own| own.to_ascii_lowercase().ends_with(".cfg"));
+    let files =
+        texts.map(|own| own.0.trim()).filter(|own| own.to_ascii_lowercase().ends_with(".cfg"));
     files.map(|own| resolved("", own)).collect()
 }
 
@@ -61,8 +62,10 @@ mod tests {
     #[ignore]
     fn of_the_games() {
         for name in ["Anno 1800", "Anno 117 - Pax Romana"] {
-            let folder = std::path::Path::new("C:/Program Files (x86)/Steam/steamapps/common").join(name);
-            let book = crate::facts::Book::read(&crate::game::Game::open(&folder).unwrap()).unwrap();
+            let folder =
+                std::path::Path::new("C:/Program Files (x86)/Steam/steamapps/common").join(name);
+            let book =
+                crate::facts::Book::read(&crate::game::Game::open(&folder).unwrap()).unwrap();
             let all = book.homes();
             let lives: std::collections::BTreeSet<_> = all.iter().map(|own| &own.lives).collect();
             println!("{name}: {} rows, {lives:?}, first {:?}", all.len(), all.first());

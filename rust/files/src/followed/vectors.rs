@@ -44,10 +44,21 @@ impl Processor<'_, '_> {
 
     /// Write the first *size* bytes of register *number*; the rest up to 16 is that of *rest*. SSE leaves the upper
     /// half alone, AVX clears it.
-    fn keep(&mut self, number: usize, data: &[u8; 32], size: usize, rest: Option<[u8; 32]>, is_avx: bool) {
+    fn keep(
+        &mut self,
+        number: usize,
+        data: &[u8; 32],
+        size: usize,
+        rest: Option<[u8; 32]>,
+        is_avx: bool,
+    ) {
         let old = self.vectors[number];
         let mut own = rest.unwrap_or(old);
-        own[16..].copy_from_slice(&if is_avx { [0; 16] } else { old[16..].try_into().expect("16 bytes") });
+        own[16..].copy_from_slice(&if is_avx {
+            [0; 16]
+        } else {
+            old[16..].try_into().expect("16 bytes")
+        });
         own[..size].copy_from_slice(&data[..size]);
         self.vectors[number] = own;
     }
@@ -68,7 +79,9 @@ impl Processor<'_, '_> {
         let whole = if is_wide { 8 } else { 4 };
         match (code, self.place) {
             (0x11, Place::Memory(at)) if single > 0 => self.memory.write(at, &own[..single]),
-            (0x11, Place::Register(into)) if single > 0 => self.keep(into, &own, single, rest, is_avx),
+            (0x11, Place::Register(into)) if single > 0 => {
+                self.keep(into, &own, single, rest, is_avx)
+            }
             (0x10, Place::Memory(_)) if single > 0 => {
                 let data = self.source(single);
                 self.keep(reg, &data, 16, None, is_avx);
@@ -81,8 +94,12 @@ impl Processor<'_, '_> {
                 let data = self.source(length);
                 self.keep(reg, &data, length, None, is_avx);
             }
-            (0x11 | 0x29 | 0x7f | 0xe7 | 0x2b, Place::Memory(at)) => self.memory.write(at, &own[..length]),
-            (0x11 | 0x29 | 0x7f, Place::Register(into)) => self.keep(into, &own, length, None, is_avx),
+            (0x11 | 0x29 | 0x7f | 0xe7 | 0x2b, Place::Memory(at)) => {
+                self.memory.write(at, &own[..length])
+            }
+            (0x11 | 0x29 | 0x7f, Place::Register(into)) => {
+                self.keep(into, &own, length, None, is_avx)
+            }
             (0x13, Place::Memory(at)) => self.memory.write(at, &own[..8]),
             (0x17, Place::Memory(at)) => self.memory.write(at, &own[8..16]),
             (0x12 | 0x16, Place::Memory(_)) => {
@@ -95,7 +112,9 @@ impl Processor<'_, '_> {
             (0x14, _) if !self.is_short && length == 16 => {
                 let second = self.source(16);
                 let mut data = [0; 32];
-                for (at, own) in [&other[..4], &second[..4], &other[4..8], &second[4..8]].into_iter().enumerate() {
+                for (at, own) in
+                    [&other[..4], &second[..4], &other[4..8], &second[4..8]].into_iter().enumerate()
+                {
                     data[4 * at..4 * at + 4].copy_from_slice(own);
                 }
                 self.keep(reg, &data, 16, None, is_avx);
@@ -161,7 +180,8 @@ impl Processor<'_, '_> {
             }
             (0x58 | 0x59 | 0x5c | 0x5e, _) if single == 4 => {
                 let second = self.source(4);
-                let [a, b] = [&other, &second].map(|own| f32::from_le_bytes([own[0], own[1], own[2], own[3]]));
+                let [a, b] = [&other, &second]
+                    .map(|own| f32::from_le_bytes([own[0], own[1], own[2], own[3]]));
                 let value = match code {
                     0x58 => a + b,
                     0x59 => a * b,

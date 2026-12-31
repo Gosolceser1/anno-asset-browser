@@ -12,6 +12,7 @@ use std::sync::{Mutex, PoisonError};
 
 use anno_files::cfg::Node;
 
+use crate::bank::Around;
 use crate::clip::RATE;
 use crate::code::Code;
 use crate::cone;
@@ -20,7 +21,6 @@ use crate::filter;
 use crate::index::gather;
 use crate::side::{self, AHEAD, AS_IT_IS, From, Heard, Sides};
 use crate::timeline::Placed;
-use crate::bank::Around;
 
 /// The number in the curves of `bank::What::Attenuation`, which name none: how far the object is.
 const FAR: u32 = 0;
@@ -224,8 +224,7 @@ impl Hearing {
     /// *usual*: the values of the game that its banks name. *quietest*: in decibels.
     pub fn new(rule: Rule, usual: HashMap<u32, Usual>, quietest: Option<f64>) -> Self {
         let of = |kind: u8| usual.iter().find(|own| own.1.built_in == kind).map(|own| *own.0);
-        let built =
-            Built { distance: of(built_in::DISTANCE), azimuth: of(built_in::AZIMUTH) };
+        let built = Built { distance: of(built_in::DISTANCE), azimuth: of(built_in::AZIMUTH) };
         let quietest = quietest.map_or(0.0, |own| 10_f64.powf(own / 20.0));
         Self { rule, usual, built, quietest, view: Mutex::default() }
     }
@@ -337,10 +336,7 @@ pub struct Ears {
 
 impl Ears {
     /// *hearing*: None where the rule was not found, and every sound is as loud as near by.
-    pub fn new(
-        hearing: Option<std::sync::Arc<Hearing>>,
-        filters: Option<filter::Numbers>,
-    ) -> Self {
+    pub fn new(hearing: Option<std::sync::Arc<Hearing>>, filters: Option<filter::Numbers>) -> Self {
         Self { hearing, filters, sides: None, cones: None, places: Vec::new() }
     }
 
@@ -591,8 +587,13 @@ pub(crate) mod tests {
         // At 50 decibels below full it is no longer played.
         assert_eq!(loud_at(&mut ears, 0.3, &[by(3)], place), 0.0);
         // This one goes 80 in a second: 4 of the 20 metres.
-        assert!((loud_at(&mut ears, 1.0, &[by(1)], place) - 10_f64.powf(-24.0 / 20.0)).abs() < 1e-9);
-        assert_eq!((loud_at(&mut ears, 0.5, &[], place), loud_at(&mut ears, 0.001, &[], place)), (0.5, 0.0));
+        assert!(
+            (loud_at(&mut ears, 1.0, &[by(1)], place) - 10_f64.powf(-24.0 / 20.0)).abs() < 1e-9
+        );
+        assert_eq!(
+            (loud_at(&mut ears, 0.5, &[], place), loud_at(&mut ears, 0.001, &[], place)),
+            (0.5, 0.0)
+        );
         assert_eq!(loud_at(&mut Ears::default(), 0.001, &[by(3)], place), 0.001);
     }
 }

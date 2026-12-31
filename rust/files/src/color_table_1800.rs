@@ -26,7 +26,8 @@ impl Rules {
             [[flat[0], flat[1]], [flat[2], flat[3]], [deep[0], deep[1]]].map(u16::from_le_bytes);
         let step = "8bc3c1e0??8945c88d141b8995a8000000"; // shl eax, from tile to tile
         let [shift] = written(program, 0x141E_E4C49, step, [4])?;
-        let [start] = written(program, 0x141D_BB0DB, "c786284d0000????????c7862c4d0000????????", [6])?;
+        let [start] =
+            written(program, 0x141D_BB0DB, "c786284d0000????????c7862c4d0000????????", [6])?;
         let share = "f30f5e05????????4533c9458bc1418d7101f30f101d????????0f28d3f30f5d";
         let [full, largest] = loads(program, 0x141E_95C35, share, [8, 26])?;
         (width > 0 && width == height && height == depth && full != 0.0).then_some(())?;
@@ -42,7 +43,9 @@ fn strip(picture: &Picture, size: usize, tile: usize) -> Option<Vec<u8>> {
     }
     let mut found = Vec::with_capacity(size.pow(3) * 3);
     for at in (0..size * size).map(|at| (at % size) * across + at / size * tile) {
-        for pixel in picture.pixels[at * picture.channels..].chunks_exact(picture.channels).take(size) {
+        for pixel in
+            picture.pixels[at * picture.channels..].chunks_exact(picture.channels).take(size)
+        {
             found.extend_from_slice(&pixel[..3]);
         }
     }
@@ -50,10 +53,18 @@ fn strip(picture: &Picture, size: usize, tile: usize) -> Option<Vec<u8>> {
 }
 
 pub(crate) fn read(game: &Game, path: &str) -> Result<ColorTable, String> {
-    let rules = Rules::read(&Program::open(&game.exe())?).ok_or("the size or share of the colour table in the exe")?;
-    let picture = png_read::read(&game.bytes(path)?).ok_or(format!("{path}: no PNG picture of eight bits"))?;
-    let texels = strip(&picture, rules.size, rules.tile).ok_or(format!("{path}: smaller than the table"))?;
-    Ok(ColorTable { size: rules.size, texels: Texels::Bytes(texels), white_point: 0.0, weight: rules.weight })
+    let rules = Rules::read(&Program::open(&game.exe())?)
+        .ok_or("the size or share of the colour table in the exe")?;
+    let picture = png_read::read(&game.bytes(path)?)
+        .ok_or(format!("{path}: no PNG picture of eight bits"))?;
+    let texels =
+        strip(&picture, rules.size, rules.tile).ok_or(format!("{path}: smaller than the table"))?;
+    Ok(ColorTable {
+        size: rules.size,
+        texels: Texels::Bytes(texels),
+        white_point: 0.0,
+        weight: rules.weight,
+    })
 }
 
 #[cfg(test)]
@@ -62,7 +73,8 @@ mod tests {
 
     #[test]
     fn the_strip_goes_by_red_then_green_then_blue() {
-        let pixels = (0..2).flat_map(|down| (0..6).flat_map(move |across| [across, down, 9, 255])).collect();
+        let pixels =
+            (0..2).flat_map(|down| (0..6).flat_map(move |across| [across, down, 9, 255])).collect();
         let own = Picture { size: [6, 2], channels: 4, pixels };
         let found = strip(&own, 2, 3).unwrap();
         assert_eq!(found, [0, 0, 9, 1, 0, 9, 0, 1, 9, 1, 1, 9, 3, 0, 9, 4, 0, 9, 3, 1, 9, 4, 1, 9]);

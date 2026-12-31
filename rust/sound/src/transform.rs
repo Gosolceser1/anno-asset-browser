@@ -112,9 +112,7 @@ mod tests {
         let own: Vec<f64> = (0..SIZE / 2).map(|own| ((own * 7 + 3) % 11) as f64 - 5.0).collect();
         for (at, found) in Transform::new(SIZE).samples(&own).into_iter().enumerate() {
             let angle = |k: usize| {
-                2.0 * PI / SIZE as f64
-                    * (at as f64 + 0.5 + SIZE as f64 / 4.0)
-                    * (k as f64 + 0.5)
+                2.0 * PI / SIZE as f64 * (at as f64 + 0.5 + SIZE as f64 / 4.0) * (k as f64 + 0.5)
             };
             let sum: f64 = own.iter().enumerate().map(|(k, value)| value * angle(k).cos()).sum();
             assert!((sum - found).abs() < 1e-9, "{at}: {sum} {found}");
