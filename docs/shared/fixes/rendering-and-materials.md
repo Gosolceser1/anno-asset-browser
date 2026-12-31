@@ -2181,6 +2181,7 @@ Inputs: `Radius` (layer, float), `ThresholdMin/Max` (layer, 0..255 scale), optio
 ### F2. CPU ground-cover placement — `0x141f02fa0`
 Record cap `N = min(count, 383)`.
 - **Refute fix:** Hash `H = TeaRand4(int(z), int(x))` (first mix arg int(z), second addend int(x); 4 mixing rounds, constants `0x5cbece94/0x37fec15c/0x61c88647/0x526f8883/0x7e95761e`; output 32-bit unsigned).
+  confirmed 2026-12-31 (drawing): the code mixes z first, and that is the same calculation as the shader's `TeaRand(v0 = x, v1 = z)` done four times, giving back v1. Used by `rust/files/src/small_plants.rs`.
 - Material: from `Material` slot → ground-type index `G` (vector per material set by `0x141eff7d0`); skip record if `G == 1` (None) (this skip is in `0x141f02fa0` at `0x141f0334b`; `0x141eff7d0` does not skip index 1; refute fix).
 - Prop choice: walk the layer's `<Prop>` array in order; an entry qualifies if `(entry.GroundTypeIndex == 0 || == G)` and `entry.Vegetate == (Type != 0)` and `Probability != 0`; accept the first entry where `H % 100 < cumulativeProbability` (sum of qualifying entries' Probability so far). `Probability` unit: percent, 0..100 (`H%100` uniform 0..99).
 - Scale: `t = (H % 65535)/65535` ∈ [0,1); `scale = (1, (1-t)·MinScaleFactor + t·MaxScaleFactor, 1)`; coverage/size factor as in record.
