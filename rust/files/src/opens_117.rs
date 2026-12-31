@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use crate::cfg::Node;
 use crate::game::Game;
 use crate::parts::gather;
-use crate::people::{Event, SequenceNames, events, events_called, idle_event};
+use crate::people::{Event, SequenceNames, events, events_by_name, events_called, idle_event};
 
 /// The parts of a sequence as the settings name them.
 const PARTS: [&str; 3] = ["sequenceaction", "sequenceinfo", "sequencevariant"];
@@ -29,6 +29,9 @@ pub struct Own {
     is_object: bool,
     /// Whether it has a FeedbackController.
     is_fed: bool,
+    /// The event that it plays once somebody looks from so near as it says
+    /// (`ResidentCamInteraction/AppearSequence`; without a `Radius` over 0 it does not, 0x143c90a19).
+    appears: Option<String>,
 }
 
 impl Own {
@@ -38,7 +41,13 @@ impl Own {
         let part = |name| node.map(|own| own.value(name)).filter(|own| !own.is_empty());
         let is_fed = values.is_some_and(|own| own.child("feedbackcontroller").is_some());
         let parts = PARTS.map(|name| part(name).map(str::to_owned));
-        Self { parts, is_object: mesh.is_some(), is_fed }
+        let near = values.and_then(|own| own.child("residentcaminteraction"));
+        let near = near.and_then(|own| own.child("appearsequence"));
+        let is_near =
+            |own: &&Node| own.value("radius").trim().parse().is_ok_and(|own: f64| own > 0.0);
+        let appears = near.filter(is_near).map(|own| own.value("sequence").trim().to_owned());
+        let appears = appears.filter(|own| !own.is_empty());
+        Self { parts, is_object: mesh.is_some(), is_fed, appears }
     }
 
     /// It with what only *above* says.
@@ -47,6 +56,9 @@ impl Own {
             if own.is_none() {
                 own.clone_from(above);
             }
+        }
+        if self.appears.is_none() {
+            self.appears.clone_from(&above.appears);
         }
         self.is_object |= above.is_object;
         self.is_fed |= above.is_fed;
@@ -131,6 +143,8 @@ pub struct Opens {
     /// Mesh/DefaultSequence of properties.xml.
     usual: [Option<String>; 3],
     names: SequenceNames,
+    /// All events by their names.
+    called: HashMap<String, Event>,
 }
 
 impl Opens {
@@ -153,7 +167,8 @@ impl Opens {
                 usual.fill(&Own::of(Some(one)));
             }
         }
-        Ok(Self { work, idle, usual: usual.parts, names: SequenceNames::read(game)? })
+        let called = events_by_name(game, config, &properties)?;
+        Ok(Self { work, idle, usual: usual.parts, names: SequenceNames::read(game)?, called })
     }
 
     /// Mesh/DefaultSequence of an object of which its asset says *own*.
@@ -172,6 +187,12 @@ impl Opens {
     /// That every building is shown at work is the viewer's choice: it has no workers to count.
     pub fn of(&self, own: &Own) -> Vec<i64> {
         let start = self.start(own);
+        // What one sees only from near is hidden in its other sequence: the giant dromedary of
+        // Egypt. Here it is always looked at from near (Job 193, 0x143c91e40).
+        if let Some(event) = own.appears.as_ref().and_then(|own| self.called.get(own)) {
+            let choices = event.choices.iter().map(|own| own.0);
+            return choices.chain(event.usual).chain(start).collect();
+        }
         if !own.is_fed {
             // One without that sequence, as the volcano, is shown at work too: the viewer's choice.
             return start.into_iter().chain(self.work.choices.iter().map(|own| own.0)).collect();
@@ -200,11 +221,11 @@ mod tests {
         let mut found = Own::of(Node::read(text).find("values"));
         assert_eq!(
             found,
-            Own { parts: [Some("Work".into()), None, None], is_object: true, is_fed: false }
+            Own { parts: [Some("Work".into()), None, None], is_object: true, ..Own::default() }
         );
         assert_eq!(found.weight(), Some(false));
         let all = |own: [&str; 3]| own.map(|own| Some(own.into()));
-        found.fill(&Own { parts: all(["A", "B", "1"]), is_object: false, is_fed: true });
+        found.fill(&Own { parts: all(["A", "B", "1"]), is_fed: true, ..Own::default() });
         assert_eq!((&found.parts, found.weight()), (&all(["Work", "B", "1"]), Some(true)));
         assert_eq!((Own::of(None), Own::default().weight()), (Own::default(), None));
     }
@@ -219,5 +240,16 @@ mod tests {
             Opens { work: event(&[9], Some(3)), idle: event(&[5, 9], None), ..Opens::default() };
         assert_eq!(opens.of(&Own { is_fed: true, ..Own::default() }), [9, 3, 5]);
         assert_eq!((opens.of(&Own::default()), opens.of_part()), (vec![9], vec![9]));
+    }
+
+    /// Its own sequence hides the animal: one saw an empty place.
+    #[test]
+    #[ignore = "needs the installed Anno 117: ANNO_117"]
+    fn the_giant_dromedary_is_there_when_one_looks() {
+        let game = Game::open(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
+        let all = crate::catalogue::Catalogue::read(&game).unwrap();
+        let cfg = "data/dlc03/graphics/library/wildlife/dromedary/giant_dromedary_01.cfg";
+        println!("DROMEDARY {:?}", all.opens(cfg));
+        assert_eq!(all.opens(cfg).first(), Some(&100_691_457));
     }
 }

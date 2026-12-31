@@ -26,7 +26,7 @@ use std::collections::HashMap;
 
 use assets::Assets;
 pub use assets::{Event, SequenceNames, events};
-pub(crate) use assets::{events_called, sequence_117};
+pub(crate) use assets::{events_by_name, events_called, sequence_117};
 use cast::{Cast, Table};
 use dice::{Dice, Twister};
 use document::{Config, Document, Dummy, Places};
