@@ -50,6 +50,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
 
 ### Fixed
+- "Shelled from far away" on something very small (a person, a newspaper) no longer whirls the camera around.
+- "Floor by floor", "Raining down", "Clockwork" and "Growing" on flat things (fields, plants) begin when there is something to see; after "Lifted off" and "Swallowed" a flat thing comes back from inside the picture.
 - Mods: a mod that only changes the game's settings opens on what it changes (Natura Animalia opens on its peacock) and says how many entries it changes; a mod with many files opens on its building, not on a railing; a great building opens finished, not on its building site.
 - Blender: lamps were 683 times too weak; furnaces, street lamps and braziers light what is around them now. No grey balls on people.
 - In a production chain no building is drawn into the one beside it any more (counted over all chains: Anno 117 60 pairs before, Anno 1800 393; none now).
