@@ -158,6 +158,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   Check: both zips opened without a window (`--check`), one picture each looked at; the count of ModOps applied / not understood;
   the game's own objects unchanged without a mod (anno_research `apart` before and after). Result to `main` and `checks`.
   Order: after the farm with its modules and F60 step 0.
+  **Widened by the user the same evening ("we have so many mods and everyone folows mod loader rules and game rules ... our viver
+  needs to support all. possible?"):** the reader of step 2 is built for the mod loader's whole rule set, not for these two mods:
+  every ModOp type, `Include`, `Condition`, `modinfo.json` (dependencies, load order, options at their defaults), several mods at
+  once in their order. Measured, not claimed: a table "mod, ModOps, applied, not understood, files it brings, opened / failed" over
+  a set of mods the user has downloaded himself (ask main for the folder; we download none), in `docs/shared/fixes/`. What a mod
+  changes that the viewer has no picture for (prices, needs, texts of quests) is listed as "changes rules, nothing to see".
 - [ ] **F60 Everything of an object in Blender (user, 2026-12-30, with "Greco gateway": "does blender supports all of it, if does make it fully ported ... plan it").**
   Goal: "Open in Blender" brings what the viewer shows: the line "Not in the file" gets shorter with every step until only what Blender
   cannot hold is left, each such thing named with its reason. Today's gateway (Anno 117): 41 of 41 parts, 36 materials, 32 pictures;
