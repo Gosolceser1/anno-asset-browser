@@ -220,7 +220,9 @@ impl Tree {
             let rest = &text[at..];
             let ends = |mark: &[u8]| find(&text, at, mark).map(|own| own + mark.len());
             if rest.starts_with(b"<!--") {
-                at = ends(b"-->").ok_or("a remark without an end")?;
+                // Behind its four letters: `<!--> words -->` is one remark (a mod has it so).
+                let end = find(&text, at + 4, b"-->").ok_or("a remark without an end")?;
+                at = end + 3;
             } else if rest.starts_with(b"<![CDATA[") {
                 let end = ends(b"]]>").ok_or("a CDATA without an end")?;
                 if let Some(&above) = open.last() {
@@ -741,6 +743,14 @@ mod tests {
         let whole = "<A>\n<E>\n<F>2</F>\n</E>\n<B/>\n<C>3 &lt; 4\n<D>1</D>\n</C>\n</A>\n";
         assert_eq!(body, whole);
         assert!(Tree::read(text.into_bytes()).is_ok());
+    }
+
+    #[test]
+    fn a_remark_does_not_end_within_its_beginning() {
+        let tree = Tree::read(b"<A><!--> <B> --><C/></A>".to_vec()).unwrap();
+        let names: Vec<&[u8]> = tree.below(root(&tree)).map(|own| tree.name(own)).collect();
+        assert_eq!(names, [&b"C"[..]]);
+        assert!(Tree::read(b"<A><!--></A>".to_vec()).is_err());
     }
 
     #[test]

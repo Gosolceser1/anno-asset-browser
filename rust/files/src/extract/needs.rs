@@ -269,4 +269,40 @@ mod tests {
             assert!(bad.is_empty() && names > 0);
         }
     }
+
+    /// ANNO_MODS as in `patch::changed`: what the .cfg files of each mod name that neither it nor the game has.
+    #[test]
+    #[ignore = "needs the games, and mods in ANNO_MODS"]
+    fn what_a_mod_names_is_there() {
+        for own in std::env::var("ANNO_MODS").unwrap().split(';').map(std::path::PathBuf::from) {
+            for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+                let Ok(game) = Game::open_with(folder.as_ref(), std::slice::from_ref(&own)) else {
+                    continue;
+                };
+                let is_own = |name: &&str| ending(name) == "cfg" && game.is_modded(name);
+                let cfgs: Vec<String> = game.names().filter(is_own).map(String::from).collect();
+                if cfgs.is_empty() {
+                    continue;
+                }
+                let (mut all, mut lost) = (HashSet::new(), HashMap::<String, usize>::new());
+                for cfg in &cfgs {
+                    let text = game.bytes(cfg).unwrap();
+                    let text = String::from_utf8_lossy(&text);
+                    for one in named(&text).into_iter().map(|own| resolved(cfg, own)) {
+                        if game.pick(&one).is_none() {
+                            *lost.entry(one.clone()).or_default() += 1;
+                        }
+                        all.insert(one);
+                    }
+                }
+                let file = own.file_name().unwrap_or_default().display();
+                let which = game.which;
+                println!("{file} over {which:?}: {} .cfg name {} files", cfgs.len(), all.len());
+                let mut lost: Vec<_> = lost.into_iter().collect();
+                lost.sort_unstable();
+                println!("  {} of them are not there", lost.len());
+                lost.iter().for_each(|(name, many)| println!("  - {name} ({many}x)"));
+            }
+        }
+    }
 }
