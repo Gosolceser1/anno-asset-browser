@@ -1331,7 +1331,7 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    - Consumers get goods before the warehouse (Anno 1800; in Anno 117 answered so, not read again).
    - Not read again: the 14 cart files of Anno 117, the carts of the colonies, the electric ones.
    What is built, all chains of both games run by the tests: every delivery finds a way that crosses nothing built (538 in Anno 1800, 400 in Anno 117). 505 of 517 makers of Anno 1800 send a cart; the other 12 send none in the game either. Anno 117: all 384 (which of the two carts comes is thrown anew in each run, as their weights say; the ox cart pulls a wagon). 22 and 11 stops have no room and lie within 2 tiles of another.
-   - Ours: the way along the streets (the shortest with few corners, on the right-hand lane, 0.35 of a tile from the middle, so that two that meet pass each other), one cart for each maker, that no two begin at the same moment, and that a cart of Anno 117 stands 4 s to
+   - Ours: the way along the streets (the shortest with few corners, on the right-hand lane; since S32 as far from the middle as the game drives, 0.25 of a tile, read from its exe), one cart for each maker, that no two begin at the same moment, and that a cart of Anno 117 stands 4 s to
      be loaded and 4 s to be unloaded (its files have no such time). Where it is unloaded is ours too, until jobs 144 and 145 are answered: beside the building that takes the good, at the side of the
      street, as near to its gate as there is room; each cart has a place of its own there, as at first two stood in one another at the biscuit factory.
    - Time on the way, as in the games: `seconds = (whole((C + 2) / TransporterSpeed * 1000) + 1000) / 1000`; `C` = tiles of road / the factor of that road; the way back takes as long. Read again on
@@ -1369,6 +1369,27 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
 4. Where a cart starts and stops at a building. *Seen:* it comes to the gate and not to the wall. (Answered, jobs 144 and 145: on the tile beside the wall that costs least to reach. Ours stand on such a tile, each on its own.)
 
 **Order:** step 1 needs only `Farm`'s list and can begin at once, without waiting for DeepSeek; 2 comes with it; 3 waits for `files`; 4 for 3.
+
+### How the carts keep apart on their streets (S32, 2026-12-30)
+
+`files/src/cart_traffic.rs` reads every number at run time from the exe of the game (the instruction bytes stand beside each); `app/src/chain_traffic.rs`
+lets all carts of a chain drive together by it. Job 219 with the marks of `checks`, each place read again the same day.
+
+- **Beside the middle, both games:** a quarter of the grid's step to the right of the way driven, 0.25 tiles on a street (Anno 1800 `0x141beadd6`,
+  Anno 117 `0x1404d750b`). Before, 0.35 were ours. Two that meet are half a tile apart.
+- **Behind one another, Anno 1800** (`0x140c081a0`, ten times a second for each cart; `P` a place, `F` the way it looks, `R0 = 0.2`, `R1 = 0.45` tiles,
+  `0x140ee1959`; `0x140c08c00`): nothing from `2 R1` on, and nothing of one that comes straight towards it (more than 0.985 ahead and turned by more than 0.8 of a
+  half circle). One is ahead when `|Q - (P + R0 F)| < R1`, it lies before `P` and less than `R0` beside its line: share `u = max(0, (|Q - (P + R0 F)| - R0) / (R1 - R0))`.
+  One that comes from behind, by the same rule seen from it: share `1.5 (1 - u) + u`. Ahead goes before behind; where both hold it counts only if
+  `F.z d.x - F.x d.z > 0`, `d` the way to the other. Of several the one farthest from 1. Two nearer than 0.001 (squared: `0x140c08fc1`) say nothing. The cart's own share goes there by 0.1 a step, by 0.2 towards 0 and 1.5.
+- **One step of 100 ms** (`0x14188e9a0`), counted in ms of its own way: `t = left + 100`, `need = rest / t`, `s = max(1 - clamp(t / 5000), clamp(2 (gone / whole - 0.5)))`. With
+  `t < 5000`, `need > 1.8` or `need < 0.6`: `p = max(q, s)`, `q = clamp((need - 1.8) / 0.2)` for `need > 1`, else `1 - clamp((need - 0.5) / 0.1)`. Else `p = 0` when the share
+  is more than 0.3 away from 1, else `p = 0.5` and the share is taken `1.2 (1 - s) + s` times. `step = min(trunc(100 ((1 - p) share + p need)), rest)`.
+  So a cart that waited hurries and comes in time: our rounds and the film camera's way keep their length.
+- **Anno 117:** no cart knows of another in the code that can be read (below `0x1478ed000`); nothing slows down there. That was not searched again.
+- **OURS:** the carts drive together for 30 minutes and to the end of a round, then each begins again; one that is loaded or unloaded is in nobody's way; one that has to
+  wait plays what it plays standing; no crossing is kept free (the games have no such rule in what was read).
+- **NOT there, by name:** that some streets are faster (our streets are of one kind); people and trains among the carts; that the wheels of a cart turn slower with it.
 
 ## The building in hand of the build mode (S20, 2026-12-29)
 
@@ -1504,6 +1525,8 @@ its mesh, and its first drawings each in a picture of their own (`debris.rs`). I
   was thrown out (hundreds of ms in all pictures, also before the rubble began).
 - **One work at a time:** when a building is taken in the hand while the rubble still comes, the rubble gives back what it has and begins
   again afterwards (`steps_aside`).
+  Measured alone, two runs each, with a building coming to the hand at the same time: the longest picture of the rubble 40.6 and 44.5 ms before,
+  15.3 and 14.8 after (Anno 1800), 54.0 and 51.9 before, 18.2 and 17.7 after (Anno 117). The pace in the middle is the same (5.0 and 9.0 ms).
 
 ## Who works on the fields of a farm (S21, 2026-12-29)
 

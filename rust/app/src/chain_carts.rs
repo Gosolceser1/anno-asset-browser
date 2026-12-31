@@ -3,11 +3,13 @@
 //!
 //! What they are, how often each look comes, how fast they go, how long they are loaded and what
 //! they play standing and going, with a load and without one, is that of the game
-//! (`anno_files::carts`). OURS: the way (`chain_ways`), that one cart serves one maker, that no two
+//! (`anno_files::carts`), and so is how far beside the middle of a street they drive and how they
+//! keep behind one another (`chain_traffic`). OURS: the way (`chain_ways`), that one cart serves one maker, that no two
 //! begin at the same moment, and how long a cart of Anno 117 stands, whose files say no such time.
 use std::collections::HashMap;
 
 use anno_effects::chain_ride::{Ride, Stop};
+use anno_files::cart_traffic::{self, Paces};
 use anno_files::carts::{Cart, Look, To};
 use anno_files::cfg::{Node, Place};
 use anno_files::game::Game;
@@ -17,7 +19,8 @@ use anno_files::way_times::WayTimes;
 use anno_files::whole_chain::Chains;
 
 use crate::cast;
-use crate::chain_tour::{self, Run};
+use crate::chain_tour::{Run, Tour};
+use crate::chain_traffic::{self, Whole};
 use crate::chain_ways::driven;
 use crate::dice::Dice;
 
@@ -45,7 +48,7 @@ pub struct Carts {
 }
 
 /// What a cart plays: standing empty, going empty, standing with a load, going with one.
-type Plays = [Option<i64>; 4];
+pub type Plays = [Option<i64>; 4];
 
 /// The sequences of the model *cfg* for those *numbers*: a model without those of a load plays the
 /// ones without it, as in the game. None: it has none of them, and stays as it is.
@@ -78,23 +81,24 @@ fn in_game([x, z]: [f64; 2]) -> [f64; 3] {
     [-x, 0.0, z]
 }
 
-fn far(one: [f64; 2], other: [f64; 2]) -> f64 {
+pub fn far(one: [f64; 2], other: [f64; 2]) -> f64 {
     (one[0] - other[0]).hypot(one[1] - other[1])
 }
 
 /// What the cart does from the first loading to the next one, and where each step begins. *seconds*:
-/// how long it takes for so many tiles.
+/// how long it takes for so many tiles. *aside*: how far beside the middle of the street it drives.
 fn round(
     ways: &[Vec<[f64; 2]>],
+    aside: f64,
     seconds: impl Fn(f64) -> f64,
     [loads, unloads]: [f64; 2],
     [stands, goes, stands_full, goes_full]: Plays,
 ) -> Round {
     let mut found = Vec::new();
     for way in ways {
-        let (there, mut back) = (driven(way), way.clone());
+        let (there, mut back) = (driven(way, aside), way.clone());
         back.reverse();
-        let back = driven(&back);
+        let back = driven(&back, aside);
         // The game counts the tiles of the road from the first one to the last.
         let steps = way[1..]
             .windows(2)
@@ -116,10 +120,10 @@ fn round(
     found
 }
 
-type Round = Vec<([f64; 3], Step)>;
+pub type Round = Vec<([f64; 3], Step)>;
 
 /// The seconds that a step takes.
-fn long(own: &([f64; 3], Step)) -> f64 {
+pub fn long(own: &([f64; 3], Step)) -> f64 {
     match own.1 {
         Step::Stands { seconds, .. } => seconds,
         Step::Goes { to, speed, .. } => (to[0] - own.0[0]).hypot(to[2] - own.0[2]) / speed,
@@ -127,12 +131,12 @@ fn long(own: &([f64; 3], Step)) -> f64 {
 }
 
 /// The ways of that *cart* with its load, by the seconds since its *round* begins.
-fn runs(cart: usize, trip: &Trip, round: &Round) -> Vec<Run> {
+fn runs(cart: usize, trip: &Trip, aside: f64, round: &Round) -> Vec<Run> {
     let (mut found, mut now, mut at) = (Vec::new(), 0.0, 0);
     for (way, to) in trip.ways.iter().zip(&trip.to) {
         let mut marks = Vec::new();
         // It stands, goes there, stands and goes back: `round`.
-        let there = driven(way);
+        let there = driven(way, aside);
         for own in &round[at..at + 2 * there.len()] {
             if marks.len() < there.len() && matches!(own.1, Step::Goes { .. }) {
                 if marks.is_empty() {
@@ -193,9 +197,38 @@ struct Sent<'a> {
 }
 
 impl Sent<'_> {
-    fn round(&self, times: &WayTimes, plays: Plays) -> Round {
-        round(&self.trip.ways, |own| times.seconds(own, self.speed), self.stands, plays)
+    fn round(&self, times: &WayTimes, aside: f64) -> Round {
+        round(&self.trip.ways, aside, |own| times.seconds(own, self.speed), self.stands, PLACES)
     }
+}
+
+/// The places in `Plays`, in place of the sequences of a model.
+const PLACES: Plays = [Some(0), Some(1), Some(2), Some(3)];
+
+/// The *round* with `PLACES` as a model with these *plays* shows it.
+fn shown(round: &Round, plays: Plays) -> Round {
+    let of = |own: Option<i64>| own.and_then(|own| plays.get(own as usize).copied().flatten());
+    let step = |own: &([f64; 3], Step)| match own.1 {
+        Step::Stands { seconds, sequence } => {
+            (own.0, Step::Stands { seconds, sequence: of(sequence) })
+        }
+        Step::Goes { to, speed, sequence } => {
+            (own.0, Step::Goes { to, speed, sequence: of(sequence) })
+        }
+    };
+    round.iter().map(step).collect()
+}
+
+/// Puts in place of each of the *rounds* what is left of it when all drive together.
+fn keep_apart(paces: &Paces, rounds: &mut [Round], froms: &[f64]) -> Vec<Whole> {
+    let cart = |(round, from): (&mut Round, &f64)| chain_traffic::Cart {
+        round: std::mem::take(round),
+        from: *from,
+    };
+    let carts: Vec<chain_traffic::Cart> = rounds.iter_mut().zip(froms).map(cart).collect();
+    let mut all = chain_traffic::together(paces, &carts);
+    rounds.iter_mut().zip(&mut all).for_each(|(own, all)| *own = std::mem::take(&mut all.round));
+    all
 }
 
 /// The carts of all these *trips* of the *chains* in the region with that `RegionID`. *stops*: all
@@ -212,6 +245,11 @@ pub fn of(game: &Game, chains: &Chains, region: &str, trips: &[Trip], stops: &[S
             found.said.push(format!("NOT DRAWN: carts: {why}"));
             return found;
         }
+    };
+    let Some(aside) = cart_traffic::aside(game) else {
+        let why = "how far beside the middle of a street the game drives";
+        found.said.push(format!("NOT DRAWN: carts: NOT FOUND: {why}"));
+        return found;
     };
     let mut dice: HashMap<i64, Dice> = HashMap::new();
     let (mut ours, mut sent) = (false, Vec::new());
@@ -235,24 +273,47 @@ pub fn of(game: &Game, chains: &Chains, region: &str, trips: &[Trip], stops: &[S
         ours |= waits.is_none();
         sent.push(Sent { trip, look, speed, stands: waits.unwrap_or(STANDS) });
     }
-    let rounds: Vec<Round> = sent.iter().map(|own| own.round(&times, [None; 4])).collect();
-    let runs: Vec<Run> = sent
+    let mut rounds: Vec<Round> = sent.iter().map(|own| own.round(&times, aside)).collect();
+    let mut runs: Vec<Run> = sent
         .iter()
         .zip(&rounds)
         .enumerate()
-        .flat_map(|(at, own)| runs(at, own.0.trip, own.1))
+        .flat_map(|(at, own)| runs(at, own.0.trip, aside, own.1))
         .collect();
-    let (ride, begins) = chain_tour::of(stops, &runs).unzip();
-    let begins = begins.unwrap_or_default();
-    let mounts = cast::mounts(game);
-    for (number, own) in sent.iter().enumerate() {
-        let all: f64 = rounds[number].iter().map(long).sum();
+    let tour = Tour::of(stops.len(), &runs);
+    let begins: HashMap<usize, f64> =
+        tour.0.iter().map(|(number, since)| (runs[*number].cart, *since)).collect();
+    let from = |(number, round): (usize, &Round)| {
+        let all: f64 = round.iter().map(long).sum();
         // No two begin alike, but those with which the camera goes wait for each other.
         let spread = all * number as f64 / sent.len() as f64;
-        let from = begins.get(&number).map_or(spread, |own| (-own).rem_euclid(all));
+        begins.get(&number).map_or(spread, |own| (-own).rem_euclid(all))
+    };
+    let froms: Vec<f64> = rounds.iter().enumerate().map(from).collect();
+    match Paces::read(game) {
+        Ok(None) => (), // no cart of this game knows of another
+        Err(why) => found.said.push(why),
+        Ok(Some(paces)) => {
+            let all = keep_apart(&paces, &mut rounds, &froms);
+            for (number, since) in &tour.0 {
+                let cart = runs[*number].cart;
+                // A cart's ways are there and back by turns, and its runs those with a load.
+                let before = runs[..*number].iter().filter(|own| own.cart == cart).count();
+                let (own, from) = (&all[cart], froms[cart]);
+                let round = ((since + from) / own.takes).round() as usize;
+                let at = (round * own.of_each + 2 * before) % own.ways.len().max(1);
+                if let Some(way) = own.ways.get(at) {
+                    let picture = way.iter().map(|(now, [x, z])| (*now, [-x, *z]));
+                    runs[*number].marks = picture.collect();
+                }
+            }
+        }
+    }
+    let mounts = cast::mounts(game);
+    for (number, own) in sent.iter().enumerate() {
         let goes = |cfg: &str| {
-            let round = own.round(&times, plays(cfg, numbers, game));
-            begun(round, from).map(|own| own.sized(size))
+            let round = shown(&rounds[number], plays(cfg, numbers, game));
+            begun(round, froms[number]).map(|own| own.sized(size))
         };
         let file = &own.look.file;
         let Some(timeline) = goes(file) else {
@@ -271,7 +332,7 @@ pub fn of(game: &Game, chains: &Chains, region: &str, trips: &[Trip], stops: &[S
         }
         found.goes.push((Actor::going(file.clone(), timeline), Place::default()));
     }
-    found.ride = ride;
+    found.ride = tour.ride(stops, &runs);
     let many = trips.len();
     let how = "as long on their way as the game says for its first road";
     found.said.insert(0, format!("{many} makers send a cart, {how}"));
@@ -313,7 +374,7 @@ mod tests {
     #[test]
     fn a_cart_brings_the_good_and_comes_back_empty() {
         let way = vec![[0.0, 0.0], [0.0, 1.5], [6.0, 1.5], [6.0, 0.0]];
-        let round = round(&[way], |own| own / 2.0, [20.0, 10.0], fitting(NUMBERS, &NUMBERS));
+        let round = round(&[way], 0.25, |own| own / 2.0, [20.0, 10.0], fitting(NUMBERS, &NUMBERS));
         let (mut stands, mut last) = (Vec::new(), None);
         for (from, step) in &round {
             assert!(last.is_none_or(|own| own == *from), "it goes on where it was");
@@ -336,7 +397,7 @@ mod tests {
     #[test]
     fn a_round_can_begin_at_any_moment() {
         let way = vec![[0.0, 0.0], [0.0, 1.5], [6.0, 1.5], [6.0, 0.0]];
-        let round = round(&[way], |own| own / 2.0, [1.0, 1.0], fitting(NUMBERS, &NUMBERS));
+        let round = round(&[way], 0.25, |own| own / 2.0, [1.0, 1.0], fitting(NUMBERS, &NUMBERS));
         let all: f64 = round.iter().map(long).sum();
         let whole = begun(round.clone(), 0.0).unwrap();
         for from in [0.0, 0.4, 1.0, 2.7, 4.1, all - 0.01] {

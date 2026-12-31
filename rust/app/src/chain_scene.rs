@@ -550,7 +550,7 @@ mod tests {
                         let past = all.iter().map(past).fold(f64::INFINITY, f64::min);
                         gates.push((past, own.name.clone()));
                     }
-                    let lanes = driven(way);
+                    let lanes = driven(way, 0.25);
                     let street = |own: &[f64; 2]| !built.iter().any(|one| one.holds(*own));
                     let first = lanes.iter().position(street).unwrap();
                     let last = lanes.iter().rposition(street).unwrap();

@@ -6,8 +6,6 @@ use std::collections::BinaryHeap;
 
 /// OURS: a corner is as bad as so many more tiles.
 const CORNER: usize = 2;
-/// OURS: so far to the right of the middle of the street a cart keeps, so that two pass each other.
-const ASIDE: f64 = 0.35;
 /// OURS: how far before a corner it begins to turn, and in how many steps it is round.
 const BEND: f64 = 0.3;
 const STEPS: usize = 6;
@@ -174,14 +172,15 @@ fn towards(from: [f64; 2], to: [f64; 2]) -> ([f64; 2], f64) {
 }
 
 /// The *way* as a cart drives it: at the right side of the street, seen from above with x to the
-/// right and z to the viewer, and round at the corners. Both ends stay where they are.
-pub fn driven(way: &[[f64; 2]]) -> Vec<[f64; 2]> {
+/// right and z to the viewer, and round at the corners. Both ends stay where they are. *aside*: how
+/// far beside the middle, by the game (`anno_files::cart_traffic`).
+pub fn driven(way: &[[f64; 2]], aside: f64) -> Vec<[f64; 2]> {
     let last = way.len().saturating_sub(1);
     // The parts from a gate to the street are no street: they go straight to its lane.
     let right = |at: usize| match at {
         0 => None,
         _ if at + 1 >= last => None,
-        _ => Some(towards(way[at], way[at + 1]).0).map(|[x, z]| [-z * ASIDE, x * ASIDE]),
+        _ => Some(towards(way[at], way[at + 1]).0).map(|[x, z]| [-z * aside, x * aside]),
     };
     let lane: Vec<[f64; 2]> = way
         .iter()
@@ -249,6 +248,8 @@ mod tests {
         town.iter().any(|own| is_in(own[0], point[0]) && is_in(own[1], point[1]))
     }
 
+    const ASIDE: f64 = 0.25;
+
     #[test]
     fn a_cart_goes_by_the_streets_with_few_corners() {
         let streets = Streets::between(&TOWN);
@@ -273,7 +274,7 @@ mod tests {
     fn a_cart_keeps_to_the_right_and_goes_round_corners() {
         // Along x, then along z: the right side is where z is larger, then where x is smaller.
         let way = [[0.5, 0.0], [0.5, 1.5], [5.5, 1.5], [5.5, 6.5], [6.0, 6.5]];
-        let found = driven(&way);
+        let found = driven(&way, ASIDE);
         assert_eq!((found[0], *found.last().unwrap()), (way[0], way[4]));
         let is_there = |own: [f64; 2]| {
             found.windows(2).any(|two| {
@@ -290,13 +291,13 @@ mod tests {
         // The way back is the other lane, and nobody turns by more than a step of a bend.
         let mut back = way;
         back.reverse();
-        let back = driven(&back);
+        let back = driven(&back, ASIDE);
         assert!(back.iter().any(|own| (own[1] - (1.5 - ASIDE)).abs() < 1e-6));
         let sides: Vec<[f64; 2]> = found.windows(2).map(|two| towards(two[0], two[1]).0).collect();
         for two in sides.windows(2) {
             assert!(two[0][0] * two[1][0] + two[0][1] * two[1][1] > 0.85, "{two:?}");
         }
-        assert_eq!(driven(&[[0.0; 2], [1.0, 0.0]]), [[0.0; 2], [1.0, 0.0]]);
+        assert_eq!(driven(&[[0.0; 2], [1.0, 0.0]], ASIDE), [[0.0; 2], [1.0, 0.0]]);
     }
 
     #[test]
@@ -309,7 +310,7 @@ mod tests {
             assert!(!is_built(stop, &TOWN), "{stop:?}");
             let way = streets.way_to_stop([1.0, 0.1], stop).unwrap();
             assert_eq!(way.last(), Some(&stop));
-            let lane = driven(&way);
+            let lane = driven(&way, ASIDE);
             assert!(lane[1..].iter().all(|own| !is_built(*own, &TOWN)), "{lane:?}");
             taken.push(stop);
         }
