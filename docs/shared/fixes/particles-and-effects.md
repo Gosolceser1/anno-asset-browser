@@ -784,7 +784,7 @@ box).
 
 ### Anno 1800
 
-- **Trigger:** `CPropertyAttackable::DeactivateToRuinState` (`0x140cf0090`) calls `0x140cf4440(property, 1)` at
+- **Trigger:** `CPropertyAttackable::DeactivateToRuinState` (`0x140cf0090`) calls `0x140cf4440(property, 1)` at **[Job 239 confirmed 2026-12-30: smoke/explosion/sequence fields + 25-try terrain rule, sequence seqId `i[settings+0xea0]`, same formulas; see Job 239]**
   `0x140cf07e7` (`B2 01` `mov dl,1`; call `0x140cf07ec`). This is reached when hitpoints reach the ruin/death branch
   from `SetHitpoints` (`0x140cf2d00` -> `0x140cf0090` at `0x140cf302d`) and from `CIncidentManager::ExecuteIncidentExplosion`
   (`0x14089d980` -> `0x140cf0090` at `0x14089e0c8`). The other two callers of `0x140cf4440` (`0x140ce8fc0` at
