@@ -9,8 +9,11 @@ use std::collections::HashMap;
 
 use anno_effects::chain_ride::{Ride, Stop};
 use anno_files::cfg::Place;
+use anno_files::game::Game;
 use anno_files::helps::Added;
+use anno_files::layouts::{Layout, Layouts};
 use anno_files::markers::{BUILDS, Markers};
+use anno_files::modules::Owners;
 use anno_files::people::Actor;
 use anno_files::scene::Stand;
 use anno_files::whole_chain::{Chain, Chains, Stage};
@@ -91,10 +94,10 @@ impl Ground {
     }
 
     /// That of all these together, with what is drawn past it.
-    fn of_all(all: &[Stand], shelf: &Shelf) -> Self {
+    fn of_all(all: &[Stand], game: &Game) -> Self {
         let mut known = HashMap::new();
         all.iter().fold(Self::NONE, |found, own| {
-            let read = || Markers::read(&own.cfg, &shelf.game);
+            let read = || Markers::read(&own.cfg, game);
             let markers: &Markers = known.entry(&own.cfg).or_insert_with(read);
             let one = Self::of(markers, None, own).unwrap_or(Self {
                 x: [own.x - HALF, own.x + HALF],
@@ -223,13 +226,28 @@ fn block(ground: &mut Ground, module: &Ground, files: &[String], many: usize) ->
     (0..many).map(one).collect()
 }
 
+/// Of the arrangements that the *game* ships for the building with the file *cfg* the one that is
+/// taken, in a chain and alone (`arranged`). None: it ships none.
+pub fn arrangement<'a>(
+    game: &Game,
+    owners: &Owners,
+    layouts: &'a Layouts,
+    cfg: &str,
+) -> Option<&'a Layout> {
+    let shipped = layouts.of(game, owners, cfg);
+    if shipped.is_empty() {
+        return None;
+    }
+    let ground = Ground::of_all(&[Stand { cfg: cfg.into(), ..Stand::default() }], game);
+    arranged::chosen(&shipped, owners, [ground.x, ground.z])
+}
+
 /// One building with what is built for it, and what is to be said of that.
 fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<String>), String> {
     let owners = shelf.modules()?;
     let farm = Stand { cfg: look.into(), ..Stand::default() };
-    let ground = Ground::of_all(std::slice::from_ref(&farm), shelf);
-    let shipped = shelf.layouts.of(&shelf.game, owners, look);
-    if let Some(own) = arranged::chosen(&shipped, owners, [ground.x, ground.z]) {
+    let ground = Ground::of_all(std::slice::from_ref(&farm), &shelf.game);
+    if let Some(own) = arrangement(&shelf.game, owners, &shelf.layouts, look) {
         let own = Farm::of_drawn(&shelf.game, owners, own, look);
         let lacks = own.lacks.iter().map(|own| format!("NOT DRAWN: {own}"));
         let from = format!("{} modules, arranged as in {}", own.stands.len() - 1, own.from);
@@ -269,7 +287,7 @@ fn kinds(shelf: &Shelf, chain: &Chain) -> Result<(Vec<Kind>, Vec<String>), Strin
         let needed = many.map_or("how many is not known".into(), |own| format!("{own:.2} needed"));
         said.push(format!("{} x {name} ({needed})", whole(*many)));
         said.extend(about.iter().map(|own| format!("  {name}: {own}")));
-        let ground = Ground::of_all(&one, shelf);
+        let ground = Ground::of_all(&one, &shelf.game);
         let land = Land::of(shelf, building.guid, look);
         found.push(Kind { stage, one, ground, steps: *steps, many: whole(*many), land, kept: 0.0 });
     }
@@ -660,7 +678,7 @@ mod tests {
                         .map(|own| own.by_limit().iter().map(|own| own.0).collect::<Vec<_>>());
                     let all = shelf.layouts.of(&shelf.game, owners, look);
                     let farm = Stand { cfg: look.into(), ..Stand::default() };
-                    let ground = Ground::of_all(&[farm], &shelf);
+                    let ground = Ground::of_all(&[farm], &shelf.game);
                     let chosen = arranged::chosen(&all, owners, [ground.x, ground.z]);
                     let mut rows = Vec::new();
                     for own in &all {
