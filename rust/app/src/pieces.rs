@@ -200,7 +200,11 @@ impl Pieces {
         let bodies = model.living.as_ref().map(|own| own.parts(model)).unwrap_or_default();
         let wholes = [bodies, of_cloth(model)].concat();
         let runs = if model.runs.is_empty() { &all[..] } else { &model.runs };
-        let (runs, laid) = on_quay(runs, |run| is_mounted_prop(model, run) && lies(heights(run)));
+        let (runs, laid) = on_quay(runs, |run| {
+            // The plants of the ground stay with it.
+            model.grown.contains(&run.placement)
+                || is_mounted_prop(model, run) && lies(heights(run))
+        });
         let cut = split::Model {
             numbers: rest,
             each,

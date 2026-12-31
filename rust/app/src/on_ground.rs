@@ -3,6 +3,7 @@
 //! itself: `land`. It lies under the plots of what may stand on plain land, by the rules of each game
 //! (`footprints::Rule::grounds`); quays, coast, beach, water, marsh and embankments get none, and what has no plot
 //! (`BuildBlocker` of its .ifo) gets none either.
+use std::collections::HashSet;
 use std::sync::mpsc::Sender;
 
 use anno_files::cfg::Place;
@@ -13,6 +14,7 @@ use anno_files::work_area::Tile;
 use crate::journal::tells;
 use crate::land::{Laid, OF_PLOT, Whose};
 use crate::shelf::Shelf;
+use crate::streets::Tiles;
 
 /// The tiles of the plots of *all*, in the space of the game. The number of each is that of its building.
 fn plots(shelf: &Shelf, all: &[(&str, Place)]) -> Vec<(usize, Tile)> {
@@ -71,8 +73,18 @@ fn with_all_between(tiles: &[Tile]) -> Vec<Tile> {
 
 /// Paint the ground under *all*, where each stands, and send it; for a thread of its own, as the first time in a region
 /// takes a second or two. The region is that of the first.
-pub fn paints(shelf: &Shelf, all: &[(&str, Place)], whose: Whose, gives: Sender<Laid>) {
+/// On what is left free grow the small plants of the region, not where a plot or a street is, whose tiles have their
+/// middle at *streets*.
+pub fn paints(
+    shelf: &Shelf,
+    (all, streets): (&[(&str, Place)], &[[f64; 2]]),
+    whose: Whose,
+    gives: Sender<Laid>,
+) {
     let mut tiles = plots(shelf, all);
+    let corner = |[x, z]: [f64; 2]| [x.floor() as i64, z.floor() as i64];
+    let built: HashSet<_> =
+        tiles.iter().map(|own| own.1.middle).chain(streets.iter().copied()).map(corner).collect();
     let any = !tiles.is_empty();
     tiles.retain(|own| shelf.is_for_land(all[own.0].0));
     let mut tiles: Vec<Tile> = tiles.into_iter().map(|own| own.1).collect();
@@ -84,15 +96,22 @@ pub fn paints(shelf: &Shelf, all: &[(&str, Place)], whose: Whose, gives: Sender<
         return tells(&format!("no ground is laid: {why}"));
     };
     match shelf.land(cfg, (&tiles, OF_PLOT), whose) {
-        Ok(own) => drop(gives.send(own)),
+        Ok(mut own) => {
+            let is_built = |at: [f64; 2]| built.contains(&corner(at));
+            own.grows(&shelf.game, (&tiles, OF_PLOT), &[], &is_built);
+            drop(gives.send(own));
+        }
         Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
     }
 }
 
 /// The same for a scene.
-pub fn paints_scene(shelf: &Shelf, stands: &[Stand], gives: Sender<Laid>) {
+pub fn paints_scene(shelf: &Shelf, stands: &[Stand], streets: &Tiles, gives: Sender<Laid>) {
     let all: Vec<_> = stands.iter().map(|own| (own.cfg.as_str(), own.place())).collect();
-    paints(shelf, &all, Whose::Scene, gives);
+    // The picture has x the other way round.
+    let streets: Vec<_> =
+        streets.keys().map(|[x, z]| [-*x as f64 / 4.0, *z as f64 / 4.0]).collect();
+    paints(shelf, (&all, &streets), Whose::Scene, gives);
 }
 
 #[cfg(test)]

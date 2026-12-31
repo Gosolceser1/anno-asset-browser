@@ -60,6 +60,23 @@ Inside a section, entries are in the order they were written; a later one can co
   - OPEN, Anno 117: in a bend the slanted pieces leave a notch on the outside, and a street two tiles wide has bare corners. The game gives each piece a
     bend factor (`0x1423d2110`, into the 40-byte record at node + 0x60) that is not followed into the picture; the fan of kind 9 is in protected code.
   - NOT there: the wedge at a building's door (117), HidePropsAfterBuilding (1800), the light over a street being built.
+- ADDED 2026-12-31, grass and small plants on the ground of a region (`rust/files/src/small_plants.rs` holds the rules, `rust/app/src/land.rs` `plants` uses them): under a work
+  area, round a single building and between the buildings of a scene. Both games strew them by their own prop_sets.xml, prop_generate.fx and exe; each was read again
+  for itself on 2026-12-31. The formulas are written out at the head of `small_plants.rs`; the addresses, what stands there and the bytes that find it again are its two tables `OF_1800`
+  and `OF_117`.
+  - Which set: `VegetationPropSetName` of the island that the ground was cut from (gamedata.data, GameSessionManager > SessionSettings). Which GroundType: that of the material that
+    covers most of the place, seen from above.
+  - COUNTED: 200 by 200 metres of each set of both games for the GroundTypes Grass, Bushes and Soil against the number by hand (one point for each 2 r by sqrt(3) * 0.75 r, times the
+    sum of Probability): largest difference 1 %, for example Moderate on Grass 24000 against 24056, ls_heartlands_01 on Bushes 25278 against 25249.
+  - OURS: the island is taken to begin at 0 of the map, for the pattern goes by places on the map; no plants stand under plots and streets. In a scene the trees that stand there do not
+    count for "near a tree".
+  - INFERRED: how far a plant reaches is taken from the box its .cfg states or, of a .prp, from the corners of its mesh.
+  - OURS: in a show the plants are ground: they stay where they grow, are not counted as parts of the object and do not change how far it reaches (`Model::grown`). Looked at in
+    Raining down, Lifted off, Whirlwind, Swallowed by the ground and Blown up.
+  - Nothing grows round the plantation `agriculture_colony01_06` of the New World, and the files say so: 254 of its 256 tiles lie on materials of south_america_01.xml without a
+    GroundType, for example d_grass_07.xml with the number 29.
+  - NOT there: the blades of grass that Anno 117 makes on the graphics card (Job 205, A); the grass that an island of Anno 1800 brings in its .tmc files (Job 248, path S); entries
+    with Vegetate; the butterflies over Flowers (Anno 117); the colour row H & 15 of a plant (Anno 1800).
 - FIXED 2026-12-31, a wrong picture on something now and then (`rust/app/src/model.rs`): the looks of a model were kept by the address of its list of materials. A list
   that was made for one mesh and dropped again gave its address to the next, which then wore the first one's look (a stone street wore the ground's grass). The list is now kept
   as long as its look. Test `each_short_lived_material_has_a_look_of_its_own`; three runs of one scene gave the same picture to the byte.

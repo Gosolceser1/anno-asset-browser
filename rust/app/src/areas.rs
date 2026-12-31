@@ -368,9 +368,14 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
         goes
     };
     let (gives, land) = std::sync::mpsc::channel();
-    let under = &tiles;
+    let (under, trees, builds) = (&tiles, wood.mounts.clone(), markers.clone());
     let paints = move || match shelf.land(cfg, (under, land::OF_AREA), land::Whose::Own) {
-        Ok(own) => drop(gives.send(own)),
+        Ok(mut own) => {
+            let outlines: Vec<_> = builds.of_kind(BUILDS).collect();
+            let is_built = |at: [f64; 2]| is_built(&outlines, at);
+            own.grows(game, (under, land::OF_AREA), &trees, &is_built);
+            drop(gives.send(own));
+        }
         Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
     };
     let beside = Beside { mounts: wood.mounts, lives: wood.lives, goes, land: Some(land) };

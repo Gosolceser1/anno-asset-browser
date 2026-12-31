@@ -146,6 +146,8 @@ pub struct Model {
     pub reach: Option<f64>,
     /// It stands on the ground of its region, which shows how far its area goes.
     pub is_on_ground: bool,
+    /// The placements of the grass and small plants on it: no show moves them, they stay as the ground does.
+    pub grown: Range<u32>,
     /// The pictures of the streets of a scene, until they are laid.
     pub streets: Vec<streets::Flat>,
     /// Where that lies on the grid.
@@ -395,6 +397,8 @@ fn moves(found: &Parts, number: usize, making: &mut Making) -> bool {
 /// if that matters.
 type LooksOf =
     (*const Vec<Material>, Vec<i64>, (Option<u8>, u32), (PlaceOf, Option<u32>, Option<u32>));
+/// The same with the colours it is dyed in.
+type LooksKey = (LooksOf, ([u64; 4], bool));
 /// Where it stands, how wide it is by its depth, and for a soft border its half size and turn.
 type PlaceOf = (Option<[u64; 3]>, u64, Option<([u64; 2], bool)>);
 
@@ -410,7 +414,7 @@ struct Making<'a> {
     simpler: HashMap<(String, bool, Option<Covering>), Option<stills::Read>>,
     /// Where the looks of a list of materials begin: parts share them.
     /// With the list whose address is in the key: while it is kept no other list gets that address.
-    looks: HashMap<(LooksOf, ([u64; 4], bool)), (usize, Rc<Vec<Material>>)>,
+    looks: HashMap<LooksKey, (usize, Rc<Vec<Material>>)>,
     /// How many numbers a model can get (`model_number`); None: not found, and told.
     numbers: Option<u32>,
     /// Which of its windows are lit at night.
@@ -603,6 +607,7 @@ impl Model {
             area: ground::Area::default(),
             reach: None,
             is_on_ground: false,
+            grown: 0..0,
             streets: Vec::new(),
             cover: Default::default(),
             marks: None,
@@ -1030,7 +1035,8 @@ impl Model {
             self.puts_on_ground(figure, &found, making);
         }
         opening_times::took("what moves");
-        let taken = |number: usize| figure.as_ref().is_some_and(|own| own.taken[number]);
+        let taken =
+            |number: usize| figure.as_ref().is_some_and(|own| own.taken.get(number) == Some(&true));
         // First all holes: a decal of the ground may come before the pool that is in it.
         // The hole of what waits for a state is there while that part is drawn (technique CutOut): Anno 117 0x1424b4110
         // asks 0x142325120 for every pass, Anno 1800 0x141ed5410 draws its models with the mask 40h.
@@ -1052,7 +1058,9 @@ impl Model {
         }
         self.sorts_holes();
         opening_times::took("holes");
-        if let Some(own) = opening.land.as_ref().and_then(|own| own.recv().ok()) {
+        let mut plants = Vec::new();
+        if let Some(mut own) = opening.land.as_ref().and_then(|own| own.recv().ok()) {
+            plants = std::mem::take(&mut own.plants);
             // Before all others, so it lies below them; its number is that of no part.
             making.part = found.all.len();
             self.lays(own, making);
@@ -1062,11 +1070,20 @@ impl Model {
             let place = Place { scale: own.scale, ..Place::default() };
             self.add(("", &own.mesh), &Rc::new(own.materials), &place.matrix(), making);
         }
-        for (number, part) in found.all.iter().enumerate() {
-            steps::goes(Step::Prepares, number, found.all.len());
+        // What grows on the ground came with it: like that it is no part that one can pick.
+        let plants =
+            if plants.is_empty() { Parts::default() } else { street(&plants, opening, game) };
+        let (mut reach, all) = (None, found.all.len() + plants.all.len());
+        for (number, part) in found.all.iter().chain(&plants.all).enumerate() {
+            if number == found.all.len() {
+                // How far the model reaches stays what it was.
+                reach = Some((self.low, self.high, self.depth));
+                self.grown.start = self.runs.len() as u32;
+            }
+            steps::goes(Step::Prepares, number, all);
             making.slices.clone_from(&part.time_slices);
             making.tone = tone_of(part, making.game);
-            (making.object, making.part) = (part.object, number);
+            (making.object, making.part) = (part.object, number.min(found.all.len()));
             making.stands = Stands::of(part, making.game);
             making.covers.clone_from(&part.covers);
             // Its own number, whatever is drawn before it.
@@ -1137,9 +1154,16 @@ impl Model {
             if drawn > before && unshipped::Drawn::lacks(&part.materials) {
                 let mesh = making.mesh(&part.mesh).ok();
                 shown.adds(&part.materials, mesh.as_ref().map(|own| own.meshes.as_slice()));
-            } else {
+            } else if reach.is_none() {
                 shown.whole += drawn - before;
             }
+            if reach.is_some() {
+                drawn = before; // the plants are no parts of the object, so they are not counted
+            }
+        }
+        if let Some(own) = reach {
+            self.grown.end = self.runs.len() as u32;
+            (self.low, self.high, self.depth) = own;
         }
         if let Some(stills) = &mut self.stills {
             stills.makes(&self.looks, game.which, &mut self.blocks);

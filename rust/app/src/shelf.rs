@@ -302,7 +302,7 @@ impl Shelf {
             opening.land = land.or_else(|| {
                 let (gives, comes) = is_bare.then(std::sync::mpsc::channel)?;
                 own.spawn(move || {
-                    on_ground::paints(self, &[(file, Place::default())], Whose::Own, gives)
+                    on_ground::paints(self, (&[(file, Place::default())], &[]), Whose::Own, gives)
                 });
                 Some(comes)
             });
@@ -457,7 +457,7 @@ impl Shelf {
         let mut model = std::thread::scope(|own| {
             let land = picks.on_ground.then(|| {
                 let (gives, comes) = std::sync::mpsc::channel();
-                own.spawn(move || on_ground::paints_scene(self, stands, gives));
+                own.spawn(move || on_ground::paints_scene(self, stands, streets, gives));
                 comes
             });
             Model::of_scene(&self.game, &all, &goes, picks, land, self.lays_streets(streets))

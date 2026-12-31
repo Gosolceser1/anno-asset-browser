@@ -192,6 +192,7 @@ pub mod skin_117;
 mod sky_box;
 pub mod sky_cube_117;
 pub mod slots;
+pub mod small_plants;
 pub mod smooth_shine;
 pub mod speeds;
 pub mod states_1800;
