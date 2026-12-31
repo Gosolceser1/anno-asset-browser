@@ -81,7 +81,8 @@ pub fn begins(shelf: &Arc<Shelf>, folder: Option<PathBuf>, opened: u32) {
         }
         let file = folder.map(|own| own.join(format!("shaders-{:?}.list", shelf.which())));
         let (Some(file), Some(builds)) = (file, builds(&driver)) else { return };
-        if fs::read_to_string(&file).is_ok_and(|own| own == builds) {
+        let is_kept = !crate::card::driver_store::was_empty();
+        if is_kept && fs::read_to_string(&file).is_ok_and(|own| own == builds) {
             done.push(shelf.which());
             return;
         }
