@@ -64,8 +64,8 @@ pub fn bind(model: &Model, index: usize) -> Matrix {
     anno_files::cfg::Place { position: place, rotation: turn, scale: [1.0; 3] }.matrix()
 }
 
-/// The movement of one clip on one skeleton: for each joint its samplers.
-type Moved = Rc<Vec<Option<[usize; 2]>>>;
+/// The movement of one clip on one skeleton: for each joint the times and values of its turn and its place.
+type Moved = Rc<Vec<Option<[(usize, usize); 2]>>>;
 
 /// What several figures share.
 #[derive(Default)]
@@ -80,6 +80,8 @@ pub struct Held {
     pub joints: Vec<usize>,
     /// Those that stand on no other.
     pub roots: Vec<usize>,
+    /// The joint on which each stands.
+    stands_on: Vec<Option<usize>>,
 }
 
 impl Bones {
@@ -96,15 +98,11 @@ impl Bones {
             glb.floats(&backs, None, false)
         });
         let stands: Vec<Stand> = model.skeleton.iter().map(stand).collect();
-        let is_moved = |index: usize| {
-            playing.is_none_or(|own| own.rule.is_live() || own.bound.track(index).is_some())
-        };
+        let stands_on = stands_on(model, playing);
         let first = glb.nodes.len();
         let (mut roots, mut children) = (Vec::new(), vec![Vec::new(); stands.len()]);
         for (index, joint) in model.skeleton.iter().enumerate() {
-            let before = (joint.parent != NO_PARENT).then(|| usize::from(joint.parent));
-            // What a clip leaves alone with Rule::Baked stands by itself, and so does what is on it.
-            let before = before.filter(|&before| is_moved(index) && is_moved(before));
+            let before = stands_on[index];
             let own =
                 before.map_or(stands[index], |before| seen_from(&stands[before], &stands[index]));
             match before {
@@ -118,29 +116,53 @@ impl Bones {
             glb.nodes[first + index].children = children;
         }
         let joints: Vec<usize> = (first..glb.nodes.len()).collect();
+        glb.skins.push(object([("inverseBindMatrices", back.into()), ("joints", list(&joints))]));
+        let held = Held { skin: glb.skins.len() - 1, joints, roots, stands_on };
         if let Some(playing) = playing {
-            let key = (
-                name.to_owned(),
-                playing.file.clone(),
-                [playing.start, playing.scale].map(f64::to_bits),
-            );
-            let moved = self
-                .moved
-                .entry(key)
-                .or_insert_with(|| Rc::new(samplers(joints.len(), playing, glb)))
-                .clone();
-            for (&joint, own) in joints.iter().zip(&*moved) {
-                for (&sampler, path) in own.iter().flatten().zip(["rotation", "translation"]) {
-                    glb.moves(sampler, joint, path);
-                }
+            self.moves(&held, name, playing, glb);
+        }
+        held
+    }
+
+    /// Whether what is *playing* can move the joints as they are in the file: in the games it could put them on others.
+    pub fn fits(held: &Held, model: &Model, playing: &Playing) -> bool {
+        held.stands_on == stands_on(model, Some(playing))
+    }
+
+    /// What is *playing* moves the joints of the model in the file *name*.
+    pub fn moves(&mut self, held: &Held, name: &str, playing: &Playing, glb: &mut Glb) {
+        let key = (
+            name.to_owned(),
+            playing.file.clone(),
+            [playing.start, playing.scale].map(f64::to_bits),
+        );
+        let moved = self
+            .moved
+            .entry(key)
+            .or_insert_with(|| Rc::new(tracks(held.joints.len(), playing, glb)))
+            .clone();
+        for (&joint, own) in held.joints.iter().zip(&*moved) {
+            for (&own, path) in own.iter().flatten().zip(["rotation", "translation"]) {
+                glb.moves(own, joint, path);
             }
         }
-        glb.skins.push(object([("inverseBindMatrices", back.into()), ("joints", list(&joints))]));
-        Held { skin: glb.skins.len() - 1, joints, roots }
     }
 }
 
-fn samplers(count: usize, playing: &Playing, glb: &mut Glb) -> Vec<Option<[usize; 2]>> {
+/// The joint on which each stands while that is *playing*.
+fn stands_on(model: &Model, playing: Option<&Playing>) -> Vec<Option<usize>> {
+    let is_moved = |index: usize| {
+        playing.is_none_or(|own| own.rule.is_live() || own.bound.track(index).is_some())
+    };
+    let before = |(index, joint): (usize, &Joint)| {
+        let before = (joint.parent != NO_PARENT).then(|| usize::from(joint.parent));
+        // What a clip leaves alone with Rule::Baked stands by itself, and so does what is on it.
+        before.filter(|&before| is_moved(index) && is_moved(before))
+    };
+    model.skeleton.iter().enumerate().map(before).collect()
+}
+
+fn tracks(count: usize, playing: &Playing, glb: &mut Glb) -> Vec<Option<[(usize, usize); 2]>> {
     // Tracks with the same times share them.
     let mut known: HashMap<Vec<u32>, usize> = HashMap::new();
     let mut still = None;
@@ -152,7 +174,7 @@ fn samplers(count: usize, playing: &Playing, glb: &mut Glb) -> Vec<Option<[usize
                     let times = glb.floats(&[[playing.start.max(0.0) as f32]], None, true);
                     let turn = glb.floats(&[[0.0_f32, 0.0, 0.0, 1.0]], None, false);
                     let place = glb.floats(&[[0.0_f32; 3]], None, false);
-                    [glb.sampler(times, turn), glb.sampler(times, place)]
+                    [(times, turn), (times, place)]
                 })
             });
         };
@@ -176,7 +198,7 @@ fn samplers(count: usize, playing: &Playing, glb: &mut Glb) -> Vec<Option<[usize
         let bits = times.iter().map(|own| own[0].to_bits()).collect();
         let times = *known.entry(bits).or_insert_with(|| glb.floats(&times, None, true));
         let (turns, places) = (glb.floats(&turns, None, false), glb.floats(&places, None, false));
-        Some([glb.sampler(times, turns), glb.sampler(times, places)])
+        Some([(times, turns), (times, places)])
     };
     (0..count).map(&mut one).collect()
 }

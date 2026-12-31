@@ -309,8 +309,17 @@ if not native_ok and model and os.path.isfile(model):
     _diag("GLB import start", glb_bytes=os.path.getsize(model),
           removed_starter_meshes=len(starter_meshes))
     _CURRENT_STAGE = "GLB import"
-    import_result = bpy.ops.import_scene.gltf(filepath=model)
-    imported_objects = [obj for obj in bpy.context.scene.objects if id(obj) not in pre_import_ids]
+    # Blender draws a grey ball for each joint that has none after it; it would lie there as a mesh of the object.
+    _gltf_has = bpy.ops.import_scene.gltf.get_rna_type().properties.keys()
+    _wishes = {"disable_bone_shape": True} if "disable_bone_shape" in _gltf_has else {}
+    # The strength of a lamp in the file counts from a white surface as 1, not in lumens.
+    if "export_import_convert_lighting_mode" in _gltf_has:
+        _wishes["export_import_convert_lighting_mode"] = "COMPAT"
+    import_result = bpy.ops.import_scene.gltf(filepath=model, **_wishes)
+    from blender_smoke import by_night
+    _by_night = by_night()              # out of the way until the end: its own scene and collection
+    imported_objects = [obj for obj in bpy.context.scene.objects
+                        if id(obj) not in pre_import_ids and obj.name not in _by_night]
     imported_meshes = [obj for obj in imported_objects if obj.type == "MESH"]
     _diag("GLB import complete", import_result=tuple(import_result),
           imported_objects=len(imported_objects), **_scene_counts())
@@ -391,6 +400,50 @@ if model and os.path.isfile(model):
     except Exception as exc:  # noqa: BLE001 - what stands still beats a failed preview
         _diag("wind skipped", error=f"{type(exc).__name__}: {exc}")
 
+# Smoke, fire and sparks, after the wind that carries them.
+_CURRENT_STAGE = "smoke"
+if model and os.path.isfile(model):
+    try:
+        from blender_smoke import configure_anno_smoke
+        from glb_io import read_glb_file
+        _made, _failed = configure_anno_smoke(read_glb_file(model), native_ok)
+        _diag("smoke configured", effects=_made, failed=_failed)
+    except Exception as exc:  # noqa: BLE001 - an object without its smoke beats a failed preview
+        _diag("smoke skipped", error=f"{type(exc).__name__}: {exc}")
+
+# What is there only now and then; the add-on's own import has no numbers of the file's nodes.
+_CURRENT_STAGE = "comes and goes"
+if model and os.path.isfile(model) and not native_ok:
+    try:
+        from blender_comes import configure_anno_comes
+        from glb_io import read_glb_file
+        _diag("comes and goes configured", parts=configure_anno_comes(read_glb_file(model)))
+    except Exception as exc:  # noqa: BLE001 - what always stands there beats a failed preview
+        _diag("comes and goes skipped", error=f"{type(exc).__name__}: {exc}")
+
+# What it sounds like, from the folder beside the model.
+_CURRENT_STAGE = "sounds"
+if model and os.path.isfile(model):
+    try:
+        from blender_sounds import configure_anno_sounds
+        _diag("sounds configured", sounds=configure_anno_sounds(model))
+    except Exception as exc:  # noqa: BLE001 - a silent object beats a failed preview
+        _diag("sounds skipped", error=f"{type(exc).__name__}: {exc}")
+
+# Second pictures and the rooms behind windows, before the night: it shines less in a dark room.
+_CURRENT_STAGE = "pictures over pictures"
+if model and os.path.isfile(model):
+    try:
+        from blender_pictures import (configure_anno_changes, configure_anno_rooms,
+                                      configure_anno_second)
+        from glb_io import read_glb_file
+        _own = [obj for obj in meshes if obj.type == "MESH"], read_glb_file(model), native_ok
+        _diag("pictures over pictures configured", second=configure_anno_second(*_own),
+              changes=configure_anno_changes(*_own),
+              rooms=configure_anno_rooms(*_own))
+    except Exception as exc:  # noqa: BLE001 - the first picture beats a failed preview
+        _diag("pictures over pictures skipped", error=f"{type(exc).__name__}: {exc}")
+
 # The windows that shine by night; dark until the empty "Night" says otherwise.
 _CURRENT_STAGE = "night"
 if model and os.path.isfile(model):
@@ -402,6 +455,30 @@ if model and os.path.isfile(model):
         _diag("night configured", materials=lit)
     except Exception as exc:  # noqa: BLE001 - dark windows beat a failed preview
         _diag("night skipped", error=f"{type(exc).__name__}: {exc}")
+
+# Depth by a map of heights: after all that adds pictures, which are read by it too.
+_CURRENT_STAGE = "relief"
+if model and os.path.isfile(model):
+    try:
+        from blender_relief import configure_anno_relief
+        from glb_io import read_glb_file
+        deep = configure_anno_relief([obj for obj in meshes if obj.type == "MESH"],
+                                     read_glb_file(model), native_ok)
+        _diag("relief configured", materials=deep)
+    except Exception as exc:  # noqa: BLE001 - a flat surface beats a failed preview
+        _diag("relief skipped", error=f"{type(exc).__name__}: {exc}")
+
+# Pictures that slide: after the relief, whose places slide with them.
+_CURRENT_STAGE = "slides"
+if model and os.path.isfile(model):
+    try:
+        from blender_pictures import configure_anno_slides
+        from glb_io import read_glb_file
+        slid = configure_anno_slides([obj for obj in meshes if obj.type == "MESH"],
+                                     read_glb_file(model), native_ok)
+        _diag("slides configured", materials=slid)
+    except Exception as exc:  # noqa: BLE001 - a still picture beats a failed preview
+        _diag("slides skipped", error=f"{type(exc).__name__}: {exc}")
 
 _CURRENT_STAGE = "render scene"
 try:

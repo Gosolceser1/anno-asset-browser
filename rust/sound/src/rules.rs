@@ -90,6 +90,10 @@ pub trait Rules: Send + Sync {
     fn playing(&self, cfg: &str, own: &Shows) -> Playing;
     /// The lists for something that happens to an asset, what counts most first: the first that has a sound is played.
     fn happens(&self, guid: i64, what: What) -> &'static [&'static str];
+    /// The sound that is played for that whatever asset it happens to. None: the lists of the asset say it.
+    fn everywhere(&self, _what: What) -> Option<i64> {
+        None
+    }
     /// What a show of the viewer plays for that when no list of the asset has a sound.
     fn stands_in(&self, what: What) -> StandsIn;
     /// What the game tells the sounds of an asset while that happens to it.

@@ -1969,3 +1969,248 @@ Order of steps:
 - `sky.fx` `csFilterReflection` lod formula comes from old doc, not re-read today.
 - No viewer run; no file outside `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job246\` was written.
 
+
+## Job 247 — Anno 117: where a lava river lies and how it moves (subagent 247; merged 2026-12-31)
+
+## Short front summary
+
+- **Path**: there is no lava mesh, decal or separate spline file. The river is a **River object (asset GUID 1001608)** inside the island's **`gamedata.data`** (inside `*.a7m`): a `BezierPath` / `Path` / `BezierCurve` whose points carry `p` (3D place), `w` (width) and `u0` (three flow speeds). `River.RenderFlags` bit `IWF_LAVA = 4` marks it lava; `River.LavaFlowOffset` and `River.RenderOrder` complete it. The island's ground heights are in **`rd3d.data`** (`Terrain/CoarseHeightMap`, int16, 1/256 m; old lead). The running game builds the strip at runtime with **`0x142511c30`** (wrapper/culler) calling **`0x1425136b0`** (strip builder).
+- **Width**: per-point **`w`**, **half** to each side (`point ± 0.5 * w * horizontal side vector`), interpolated linearly along the straight cuts between points; confirmed in the code of `0x1425136b0` today. Shipped `w` samples are 0.79–21.1 across 117 rivers (old reading of five islands, not re-decoded today).
+- **Height**: the builder copies the spline point's **`p.y`** unchanged; it does not sample `rd3d` terrain. The shipped vertex shader `vsRiver` adds **`cIWHeightOffset` only if `ENABLE_HEIGHT_OFFSET` is defined**; the compiled variant's defines and the value of `cIWHeightOffset` were NOT read (the material constructor `0x14257e590` (87 B) tail-jumps to `0x14ae2aef0` (protected >=0x1478ed000; body NOT read, UNKNOWN; refute fix — remove any instruction count/scrambled claim)). The lava hull/domain shader then adds a normal displacement: `+0.25 - (2*|ShoreIndex-0.5|)^2` (so +0.25 m at the centre, 0 at both shores), plus material displacement, minus `(1-appearFac)` and `-3*(1-disappearFac)`. So **height above terrain is not a constant in shipped files**; it comes from authored `p.y` + shader displacement (+ optional `cIWHeightOffset`). The old viewer measurement (mirrored river points 0.87 m median above the volcano mesh) is a lead only, not re-measured today.
+- **Flow**: lava scrolling uses **world-space XZ flow texture `cInlandWaterClusterFlowTex`**, not the vertex `FlowSpeed` (`u0`) directly inside `psRiverLava`. `DetermineRiverFlow` fetches 2×2 texels on a world grid; `rg*2-1` is direction XZ, `w` is speed factor (texture is generated from the river strips' `u0` speeds; exact GPU generation pass NOT read today).
+  Time is **`GetLavaTime()`**: `cTimer.x` (shader seconds) when lava is growing/permanent; when lava is off/fading out it subtracts `t_off = -cLavaTimer` and adds `10*(1-exp(-t_off/10))` — i.e. it slows and freezes rather than reversing. **refute fix:** `cLavaTimer = max(0, (u32[obj+0x2c] - q[0x1472e72a0][+0x248] + [obj+0x38]) / 1000)` [s], negated if `byte[0x1472e72a0][+0x324] == 0`; `obj = [[0x14746f610]+0x3dc8]` (bytes `0x142565e14 sub rax,[rdx+248h]` on rdx=[0x1472e72a0], `0x142565e11 mov eax,[rcx+2c]`, `0x142565e1b add rax,[rcx+38h]` on rcx=obj; not scene_ms - obj[+0x248]).
+- **Phase → river**: all rivers of the volcano island share the **same** global timer/switch; no per-river phase. Shipped `assets.xml` today: **Phase 2 Eruption 144837** `LavaConfig { HasLava=1, FadesInLava=1, FadeStartTime=3000 }` (3 s after phase start lava turns on and spreads from the river starts via `LavaAppearFac`). **Phase 3 Winter 145212** `LavaConfig { HasLava=1, FadesOutLava=1, FadeStartTime=600000 }` (600 s = 10 min after phase start lava turns off and fades out). **Prelude 144831**, **Inactive 145352**, **Bloom 145213** have no `LavaConfig`. A river with `LavaFlowOffset < -9998` (old data lead: one lasting river at -9999) is **permanent lava** in the shader regardless of timer/phase.
+
+## Evidence table
+
+| # | Claim | Evidence (today, 2026-12-31 unless noted) | Label |
+|---|---|---|---|
+| 1 | River data lives in island `gamedata.data` (`*.a7m`), point tags `p`, `w`, `u0`, River fields `RenderFlags`, `LavaFlowOffset`, `RenderOrder`; heights in `rd3d.data` | Lead from `ANNO117-BEZIERPATH.md` §12.3 and `particles-and-effects.md:202-205`; shipped `.a7m` extracted (`roman_dlc01_island_continental_01.a7m`, 17,898,714 bytes from `zz_patchfiles_300.rda`), but its payload is packed/compressed so tags not greppable. `both about 1001608` today confirms asset "River" GUID 1001608 in 117 `assets.xml` line 60. Tag readers: `0x142280f20` one point (`p` +0, `i` +0x0c, `o` +0x18, `d` +0x24, `w` +0x2c, `u0` +0x30) from old doc, not re-run. | path PROVEN data existence; per-tag read INFERRED/old; shipped counts old |
+| 2 | Width = half `w` to both sides, straight cuts between points | `0x1425136b0` (5615 bytes, called at `0x1425123a5` in `0x142511c30`): corners computed as `f[v49] * v71 * 0.5 + f[v49-0xc]` etc. (x/y/z), normal/tangent/side cross products, flags `home_20|2`, right shore `|4`. `w` is point+0x10 (record stride 0x1c = 28 bytes: p 3 floats, w 1, speeds 3). **refute fix:** straight cuts/no handles PROVEN for builder input: 28-B record has p 3f +0, w +0xc, speeds 3f +0x10..+0x18, no handle fields; interpolation at `0x14251389b` is linear `v*t3+v`; only upstream 28-B record construction from BezierPath points (`i/o/d`) is UNKNOWN. | builder PROVEN today; straight cuts PROVEN; upstream handle conversion UNKNOWN |
+| 3 | Mesh has no terrain sampling and no fixed height offset; y = `p.y` | `0x1425136b0` corner y uses `f[v49-8] * ... * 0.5 + f[v49-8]` — side vector's y is 0 (`v72 = 0`), so y = point y. No read of `rd3d` in builder. | PROVEN today |
+| 4 | Shader optional height offset and displacement | Shipped `water_inland_water.fx` extracted today (86,455 bytes): `vsRiver` lines 435-441 `#ifdef ENABLE_HEIGHT_OFFSET input.Position.y += cIWHeightOffset;`; `dsRiverLava` lines 1436-1446: `disp = cLavaDisplacement*(clamp(LavaDisplacement(noiseGrad.w),-1,1)-cLavaDisplacementMidlevel); disp += 0.25 - 1*(pow(2*abs(o.ShoreIndex-0.5),2)); disp *= o.Alpha; disp -= (1-appearFac); disp -= 3*(1-disappearFac); o.PositionWS += disp*o.NormalWS;`. `cIWHeightOffset` declared `constants_inland_water.fxh` line 24 ("Moves the inland water in y direction"). | PROVEN shader; compiled defines UNKNOWN; cIWHeightOffset value NOT FOUND |
+| 5 | `LavaRiverDefault` = `vsRiver` / `hsRiverLava` / `dsRiverLava` / `psRiverLava` | `water_inland_water.fx:2161 technique LavaRiverDefault` confirmed in extracted file (old `ANNO117-LAVA-RIVER-SHADING.md:12` confirmed). | PROVEN today |
+| 6 | Flow direction/speed source in lava shader | `DetermineRiverFlow` lines 111-179: world uv `(PositionWS.xz - cClusterFlowOriginWS)*cClusterFlowRecSizeWS - halfTexel`; 2x2 `TEXELFETCH2D(cInlandWaterClusterFlowTex,...,0)`; `Texels.Direction = (rg*2-1, 0)*cIWWaveSpeed`; `Texels.Speed = tmpValue.w`; bilinear weights `frac`; `result.Direction = interpolated.rg*2-1`; `result.Speed = interpolated.w` unless `ISF_USES_FLOW_TEX_FROM_FILE` then 1. `u0` per river point is documented `FlowSpeed` TEXCOORD(4): "x = speed at left shore, y = at river center, z = at right shore" (line 235) and passed through `vsRiver` line 450; how the cluster texture is generated from strips (old note: flow picture 0x142513c40) not re-read today. | shader PROVEN today; texture generation UNKNOWN/old |
+| 7 | Lava flow formula | `LavaNoiseGrad` lines 1294-1330 in extracted shader (`LavaDisplacement` 1334-1337; refute fix; full formulas below). | PROVEN shader today |
+| 8 | Lava appear/disappear/permanent rules | `functions_inland_water.fxh` extracted today (76 lines, 2,344 B; refute fix; formulas below). | PROVEN today |
+| 9 | Timer `cLavaTimer` | `Anno117.exe` bytes today at `0x142565e14 48 2B 82 48 02 00 00 sub rax,[rdx+248h]` (scene time minus object+0x248), `0x142565e1b 48 03 41 38 add rax,[rcx+38h]`, `0x142565e24 C5 FA 5E 0D ... vdivss xmm1,xmm0,[0x1463245bc]` (constant 1000), `0x142565e2c C5 BA 5F D1 vmaxss xmm2,xmm8,xmm1` (max with 0), `0x142565e30 44 38 B2 24 03 00 00 cmp byte [rdx+324h],r14b`, `0x142565e39 vxorps` negate when off. **refute fix:** +0x248/+0x324 are on global `[0x1472e72a0]` (rdx), +0x2c/+0x38 on obj (rcx = `[[0x14746f610]+0x3dc8]`); full formula `max(0,(u32[obj+0x2c]-[0x1472e72a0][+0x248]+[obj+0x38])/1000)` negated if `byte[0x1472e72a0][+0x324]==0`. Function `0x142564bd0` (6905 bytes, cbPerFrame writer; used at 0x14256447b). | PROVEN today |
+| 10 | Phase LavaConfig shipped values | `both about` today reads 117 `assets.xml`: 144837 Phase 2 Eruption lines 1555328-331 `HasLava 1, FadesInLava 1, FadeStartTime 3000`; 145212 Phase 3 Winter lines 1555537-540 `HasLava 1, FadesOutLava 1, FadeStartTime 600000`; reader `0x142bcb990` takes HasLava→+0, FadesInLava→+1, FadesOutLava→+2, FadeStartTime→+8. `both about 144831/145212/144837` confirms phase names. 144837 is "Phase 2 - Eruption"; 145212 "Phase 3 - Winter". | PROVEN today (shipped + reader) |
+| 11 | Phase-start lava switch (HasLava off → stopped 300 s ago; FadesOut→running since 300 s; FadesIn→stopped since 300 s; at FadeStartTime switch becomes FadesIn) | Old note `particles-and-effects.md:219-229` citing `0x142d30cd8..0x142d30d51` and `0x142d2eea9`; today `both about 0x142d30cd8` shows it lies inside function **`0x142d304a0`** (3392 bytes, `VolcanoEruptionManager::StartPhase`), not a function start. Not re-read line by line today. | INFERRED (old lead) |
+| 12 | One lasting river with `LavaFlowOffset -9999` (offset<-9998 = permanent) | Old data reading `particles-and-effects.md:204`; permanent condition itself PROVEN in shipped shader (`functions_inland_water.fxh` and `psRiverLava` line 1479). | permanent rule PROVEN; shipped count/value old |
+| 13 | `cIWHeightOffset` value (old INFERRED 0) | Constructor `0x14257e590` (87 B) tail-jumps (`e9 5b c9 8a 08`) to `0x14ae2aef0` (protected >=0x1478ed000; body NOT read, UNKNOWN; refute fix: no instruction count/scrambled claim). `run 0x14257e590 rcx=@a` stopped outside exe. Old note says Python interpreter read it; no value in shipped file. | NOT FOUND / INFERRED old |
+
+## Formulas (whole, with sources/units/range)
+
+All from shipped `data/shaders/fx/water_inland_water.fx` and `data/shaders/include/functions_inland_water.fxh`, extracted 2026-12-31 from `shaders.rda`.
+
+### 1. Strip geometry (`0x1425136b0`, confirmed today)
+For each river point `P_i = (x_i, y_i, z_i)` (m, world), width `w_i` (m), cut every segment into pieces (viewer `pieces`; game tessellation later on GPU):
+```
+P(s) = lerp(P_i, P_{i+1}, s)       w(s) = lerp(w_i, w_{i+1}, s)       s∈[0,1)
+tangent = normalize(direction of course, horizontal component)
+side = horizontal perpendicular, unit length (side.y = 0)
+corner_left/right = P ± 0.5 * w * side      (m; y unchanged = P.y)
+vertex writes: position, packed normal/tangent/side (bytes = floor((v*0.5+0.5)*255+0.5)),
+               texcoord (along distance m, across 0 or w), speeds u0 (3 floats),
+               flags (start=2, end=4, right_shore=1, or'ed)
+```
+**Refute fix (M1/M2/M5):** straight cuts are PROVEN for the builder input (no handle fields); if flags & IWF_LAVA (4), each segment is split in CPU into 5 collinear pieces (`s = 0,0.2,...,0.8` + next point; `0x1425137a6` bit4 check, reserve `5*(n-1)+1`, inner loop `0x142513880..91a` lerp p/w/speeds; `0x14251389b v*t3+v`); non-bit4 rivers keep n points; upstream conversion of BezierPath points (`i/o/d`) to 28-B records is UNKNOWN; point tags `p`/`w`/`u0` read is INFERRED/old; `RenderFlags & 4 (IWF_LAVA)` marks lava and `& 8 (IWF_REVERSE)` reverses order/swaps shores (builder checks bit 4 and bit 8 in `0x1425136b0`; bit values from shipped `functions_inland_water.fxh`).
+
+### 2. Flow lookup (`DetermineRiverFlow`)
+```
+uv = (PositionWS.xz - cClusterFlowOriginWS) * cClusterFlowRecSizeWS - halfTexel  (refute fix: halfTexel subtracted BEFORE flip; halfTexel = oneTexel*0.5, oneTexel = cClusterFlowTextureSize.zw)
+if (cIWShaderFlags & ISF_USES_FLOW_TEX_FROM_FILE) uv.y = 1 - uv.y
+uv_texel = uv * cClusterFlowTextureSize.xy
+T00..T11 = cInlandWaterClusterFlowTex[TEXELFETCH2D at uv_texel + (0,0),(0,1),(1,0),(1,1), mip 0]  (RGBA8, values 0..1)
+f = frac(uv_texel); W00=(1-fx)(1-fy), W01=(1-fx)fy, W10=fx(1-fy), W11=fx fy
+direction_t = (T_t.r*2-1, 0, T_t.g*2-1) * cIWWaveSpeed        (dimensionless; cIWWaveSpeed from material)
+speed_t     = T_t.w                                           [0..1]
+result.Direction = (interp.r*2-1, 0, interp.g*2-1)            [-1..1]
+result.Speed     = interp.w  if !(cIWShaderFlags & ISF_USES_FLOW_TEX_FROM_FILE) else 1
+```
+
+### 3. Lava time (`GetLavaTime`, `functions_inland_water.fxh`)
+```
+if cLavaTimer > 0 || cIWLavaFlowOffset < -9998:
+    lavaTime = cTimer.x                                   [s]
+else:
+    t_off = -cLavaTimer                                   [s, >=0]
+    lavaTime = cTimer.x - t_off + 10 * (1 - exp(-0.1 * t_off))   [s]
+```
+`cTimer.x` = shader global scene time in seconds; `cLavaTimer` (s) from CPU:
+```
+cLavaTimer = max(0, (u32[obj+0x2c] - q[0x1472e72a0][+0x248] + [obj+0x38]) / 1000)   [s]   (refute fix)
+if byte[0x1472e72a0][+0x324] == 0: cLavaTimer = -cLavaTimer
+obj = [[0x14746f610]+0x3dc8]
+```
+(`obj` is the inland-water/volcano object at `[scene+0x3DC8]`; +0x248 start ms, +0x324 on/off switch; bytes at 0x142565e14..0x142565e39.)
+
+### 4. Lava noise scroll and temperature (`LavaNoiseGrad`, lines 1294-1330; `LavaDisplacement` 1334-1337; leaf overload call 1318-1321; refute fix)
+For each flow texel `k` with speed `S_k = speed_t ∈ [0,1]`, direction `D_k = direction_t` (includes `cIWWaveSpeed`):
+```
+offset   = cLavaSpeedOff
+sf_k     = saturate(1 - 2*(S_k + offset))                           [0..1]
+compress = cLavaSlowCompress * 5 * uv.x                             (uv.x = along-distance texcoord)
+bend     = cLavaSlowBend * 100 * |ShoreIndex - 0.5|^2               (ShoreIndex 0..1)
+total    = compress + bend
+rate_k   = cLavaSpeedMult * lerp(saturate(S_k + offset), 1, saturate(sf_k * cLavaSlowCompress))
+pos_k    = PositionWS - rate_k * lavaTime * D_k + (sf_k * total) * D_k     [m]
+[noise, gradient] = weighted sum_k W_k * LavaNoise(pos_k, PositionWS, maxDetail, S_k)
+noiseGrad.xyz *= -cLavaNoiseFactor
+noiseGrad.w = -cLavaNoiseFactor * noiseGrad.w + cLavaNoiseOffset
+              - cLavaNoiseSpeedOffsetFactor * saturate(result.Speed + offset)
+```
+Then `LavaMaterial(noiseVal) = LinearStep(cLavaNoiseLavaClamp, cLavaNoiseStoneClamp, noiseVal)` (0 = lava, 1 = stone), `LavaDisplacement(noiseVal) = -1 + 2*LinearStep(cLavaNoiseDispMin, cLavaNoiseDispMax, noiseVal) ∈ [-1,1]`.
+All `cLava*` constants come from the material constructor (0x14257e590 → protected 0x14ae2aef0, body NOT read/UNKNOWN) and are NOT in shipped files; old note says the viewer reads them via interpreter. This job did not re-extract numeric values.
+
+### 5. Appear (spread front) and disappear (`functions_inland_water.fxh`)
+`flowOffset = cIWLavaFlowOffset` (m? used as offset along river length; shipped per-river integer; old lead).
+```
+LavaAppearFac(flowOffset, xTexCoord):        xTexCoord = along-distance texcoord (m)
+  if cLavaTimer < 0 || flowOffset < -9998: return 1
+  appear = cLavaSpreadSpeed * cLavaTimer - flowOffset
+  return LinearStep(appear + 2, appear - 2, xTexCoord)   // 1 for x <= appear-2, 0 for x >= appear+2
+LavaDisappearFac(flowOffset, xTexCoord):
+  if cLavaTimer > 0 || flowOffset < -9998: return 1
+  disappear = cLavaSpreadSpeed * (-cLavaTimer) - 15
+  return 1 - saturate(0.005 * disappear)
+```
+In `dsRiverLava` the vertex is culled (`o.Position = FLT_NAN`) when `appearFac * disappearFac <= 0`. In `psRiverLava`, `temporaryLava` vs `permanentLava = cIWLavaFlowOffset < -9998`; if `cLavaTimer < 0 && !permanentLava`, `disappear = LinearStep(-20, 0, cLavaTimer)`, then temperature rises `tempFac += saturate(1 - disappear)` (cools out); alpha fades with `LinearStep(-5,0,cLavaTimer) + LinearStep(0,0.5,RefractionDepthWS)`.
+
+### 6. Hull tessellation (`TessFactor`, lines 1354-1362; struct 1348-1352, `hsRiverConstant` 1364-1388; refute fix)
+```
+dist = max(distance(posWS, cCameraBuffer[CAMERA_JITTERED].CamPosition.xyz) - 20, 0)   [m]
+power = floor(6 - log2(0.075 * dist))
+fac = clamp(2^power, 4, 64)
+```
+(`0.075` 1/m; output 4..64; edge factor per edge midpoint, inside per patch centre.)
+
+### 7. Flow / wave scroll (`GetWaveTexCoord`, line 182)
+```
+flowSpeed = max(0.01, flowSpeedIn^2)
+speed = maxSpeed * length(flowDir.xz) * flowSpeed
+rotateCosSin = normalize(flowDir.xz * (-1,1))
+scroll = speed * (cTimer.x, 0)
+uv = frac(rotate(texCoord, rotateCosSin) + scroll)
+```
+(Used for normal/foam textures; lava temperature scroll is formula 4.)
+
+## Shipped checks today
+- Extracted and read `water_inland_water.fx` (86,455 B), `constants_inland_water.fxh` (3,812 B), `functions_inland_water.fxh` (2,344 B), `functions_water.fxh` (60,125 B) from 117 `shaders.rda`.
+- `both about` today read shipped 117 `assets.xml`: `River` GUID 1001608 line 60; phases 144831/144835/144837/145212/145352/145213; fields `HasLava`, `FadesInLava`, `FadesOutLava`, `FadeStartTime`, `LavaConfig`. `VolcanoEruptionBalancing 144830` names `VolcanoAsset 144835` (line 1556338).
+- Extracted 117 `roman_dlc01_island_continental_01.a7m` (17,898,714 B), `.a7me`, `.a7minfo` into scratch; payload packed, so River counts/widths/offset values were NOT re-read from it today. Old reading (`ANNO117-BEZIERPATH.md` §12.3, `particles-and-effects.md:202-205`): 7 River objects with IWF_LAVA on that island, one lasting `LavaFlowOffset -9999`; across five islands `w` 0.79–21.1 (419 samples), `u0` each 0–8; 151 River curves in 117.
+- Exe reads today: `short` 0x1425136b0, 0x142511c30, 0x14257e590, 0x142564bd0 (with `code` near 0x142565e14); `callers 0x142512560` (0 direct callers); `both about 0x142d30cd8` (inside 0x142d304a0); `run 0x14257e590` failed on scrambled body.
+
+## Old-note marks for parent to place (2026-12-31)
+- `docs/shared/fixes/particles-and-effects.md:217-218` cLavaTimer formula `max(0, scene time - start)/1000`, negated while switch off: **shape confirmed, WRONG full formula (refute fix 2026-12-31):** `0x142565e14..e41` gives `max(0, (u32[obj+0x2c] - q[0x1472e72a0][+0x248] + [obj+0x38])/1000)`, negated if `byte[0x1472e72a0][+0x324]==0`; obj `[[0x14746f610]+0x3dc8]`; old code range start `0x142565df8` lies in function `0x142564bd0` (6905 B).
+- `particles-and-effects.md:219` "(0x142d30cd8 to 0x142d30d51; LavaConfig read at 0x142bcb990)": **WRONG address as a function**: 0x142d30cd8 is inside `0x142d304a0` (3392 B, StartPhase), not a function start; LavaConfig reader `0x142bcb990` **confirmed** via `both about` today. The 300 s rules were not re-read line by line (INFERRED).
+- `particles-and-effects.md:211` "strip builder 0x142512560; flow picture ... 0x142513c40; draw 0x1425156c0": **WRONG addresses**: `0x142512560` lies inside `0x142511c30` (3619 B; 0 direct callers; 0x1425123a5 calls strip builder `0x1425136b0`); **refute fix:** `0x142513c40` lies inside strip builder `0x1425136b0` (5615 B), not `0x142511c30`; `0x1425156c0` lies inside `0x142514d90` (2655 B, flow-texture cluster manager, calls `InlandWaterCluster_FlowTex`), not a draw. Correct builder body `0x1425136b0`. Flow-texture generation pass not read today.
+- `ANNO117-LAVA-RIVER-SHADING.md:12` technique `LavaRiverDefault` `water_inland_water.fx:2161`: **confirmed 2026-12-31** in extracted shipped file.
+- `particles-and-effects.md:223` "INFERRED: cIWHeightOffset is 0": **still INFERRED / NOT FOUND**; constructor `0x14257e590` (87 B) tail-jumps to protected `0x14ae2aef0` (>=0x1478ed000; body NOT read/UNKNOWN), tool `run` stops outside exe (refute fix: remove scrambled/instruction count).
+- `particles-and-effects.md:202-205` 7 rivers, one -9999 lasting: old data reading; `.a7m` extracted today but not parsed (packed), so not reminded as confirmed.
+- `particles-and-effects.md:213-214, 220-222` phase 144837 fade-in at 3 s, phase 145212 fade-out at 600 s: shipped `assets.xml` values **confirmed today** (`both about`); behaviour at FadeStartTime (`0x142d2eea9`) not re-read today (INFERRED).
+
+## UNKNOWN / INFERRED / NOT FOUND
+- UNKNOWN: exact `cLava*` numeric material constants (scrambled constructor) and whether `ENABLE_HEIGHT_OFFSET` is defined in the compiled `psRiverLava`/`vsRiver` variant.
+- UNKNOWN: exact GPU pass/formula that builds `cInlandWaterClusterFlowTex` from river strips (`u0` speeds → RGBA flow texels); only shader sampling decoded today.
+- INFERRED: phase-start timer manipulation at 300 s (`HasLava` off, `FadesOutLava`, `FadesInLava`) from old note; containing function `0x142d304a0`.
+- INFERRED/old: River counts/widths/u0 ranges from `.a7m` (data extracted but not parsed today); height above terrain measured earlier (0.87 m median mirrored).
+- NOT FOUND: `cIWHeightOffset` value; `LavaRiver` string in exe/settings (`both about LavaRiver`: nothing); tag names in raw `.a7m` bytes (packed).
+
+## Counts
+- PROVEN: 10 (builder width/height, straight cuts/no handles, IWF_LAVA 5× subdivision, strip no terrain, shader height/displacement, technique, DetermineRiverFlow, LavaNoiseGrad, appear/disappear/permanent rules, cLavaTimer corrected formula, phase assets/LavaConfig/reader; refute fix).
+- INFERRED: 3 (phase 300 s behaviour, upstream BezierPath handle conversion to 28-B records, tag readers from old doc).
+- UNKNOWN/NOT FOUND: 6 (cLava* values, ENABLE_HEIGHT_OFFSET, flow texture generation from u0 / GPU pass (one item, refute fix double-count), cIWHeightOffset value, protected 0x14ae2aef0 constructor body, shipped river counts re-parse).
+
+
+## Job 248 — Anno 1800: how grass and small ground plants come onto terrain (subagent 248; merged 2026-12-31)
+
+Date: 2026-12-31. Time-boxed read: today's installed `Anno1800.exe` (`short`/`bytes`/`about`/`text`) + shipped archive files extracted to `job248/ship/` (`data25.rda` prop_sets.xml; `data1.rda` prop_generate.fx + includes). No game run. No Anno 117 code read or cited (the 117 Job 205 doc was read only as a lead for question shape). No repo files edited.
+
+## Front summary (what to build on)
+
+1. **Which shipped file names the grass of a ground type:** `data/config/engine/prop_sets/prop_sets.xml` (today: `data25.rda`, 61,715 B; 15 `<GroundTypes>`, 12 `<PropSet>`, **222 active `<Prop>` / 25 active `<Vegetate>1</`** (raw string counts 227/28 include 5 Prop + 3 Vegetate in XML comments; active empty GroundType 19, raw 22; refute fix)). Each `<PropSet>` has `<Large>/<Medium>/<Small>` layers (`Radius`, `ThresholdMin/Max`, optional `VegetateThresholdMin/Max`) and `<Prop>` entries: `FileName` (`.prp`, e.g. `data\graphics\props\terrain_props\vegetation\grass\grass_moderate_01.prp`), `GroundType` (name matched against the terrain material set's `<Material><GroundType>`), `Probability`, `Min/MaxScaleFactor`, `AdaptTerrainHeight`, `Vegetate`. `prop_sets.xml` is selected per island by `SessionSettings/VegetationPropSetName` (or "Default" fallback, caller `0x141dbe330`; caller code not re-read, see UNKNOWN) and applied per terrain material by **`0x141eff7d0`** (verified today): it looks up the set by name, finds the material id in the island's material list, and for each material record matches its ground-type string (`+0xb0`) against `<GroundTypes>` and appends the GroundType index to the per-material vector (layer+0x50).
+2. **Two placement paths produce grass/small plants in Anno 1800:**
+   - **(S) Static ground-cover instances stored in the terrain mesh `.tmc`:** `.../GroundObjects/None` records `{ID, FileName, PositionsXZ, RotationsY, Coverages}`. Consumer **`0x141ddf610`** (verified today) resolves each `FileName` (`0x141e91ed0`), and per instance sets position from the island matrix, **yaw = -(byte/255)·2π** (quaternion half-angle +byte/255·π, Y = **−sin(half)**, W = cos(half); refute fix sign), **coverage = byte/255** (written to instance +0x60 as alpha/coverage), colour index from a 4-round hash of `TeaRand4(int(z·8), int(x·8)) & 0xf` (first mix arg is int(z), second addend int(x); refute fix order), and tests up to 3 per-island bit-grids (skip if bit set). Scale is (1,1,1) with coverage carried separately. These are island-authored placements (grass/flowers `.prp` from the mesh), not runtime-generated.
+   - **(R) Runtime ground-cover scatter (`prop_generate.fx` GPU + CPU consumer `0x141f02fa0`):** per chunk, CPU `0x141f028c0` calls density pass `0x141e949c0` then generate pass `0x141e952a0`; the GPU builds a 128×128 density field from cones of nearby static props (`r=1-dist/radius`), blurs it, then on a hexagonal lattice tests `density = blurred.r * unblurred.g` against `ThresholdMin/Max` (or `VegetateThreshold*` when `SampleVegetateMask > 0.7`), rejects height < 0 and slope difference > 35 %, picks a material slot from terrain material coverage, and emits `GeneratedProp{Type, Position, Material}` records; CPU `0x141f02fa0` turns them into real `.prp` instances: 4-round TeaRand hash of `(int(x), int(z))`, `hash%100` walks `<Prop>` entries matching ground type and Vegetate flag by cumulative `Probability`, scale = `(1, lerp(MinScaleFactor, MaxScaleFactor, (hash%65535)/65535), 1)`, yaw = **−t·2π** (quaternion Y = −sin(tπ); refute fix sign), palette row = `hash & 0xf`, and a footprint free-cell test **free/total ≥ 0.33** on a bit-grid before placing; `0x141efa440` marks arg1's byte grid (+0x30, dims +0x08/+0x0c, cell +0x10) using spatial index `[0x1462bc708]` via `0x141e88e10` (refute fix).
+3. **What hides it:** for static `.tmc` GroundObjects, `0x141ddf610` skips any instance whose world tile bit is set in three per-island bit-grids (+0x158, +0x178, +0x198 on the object at `[0x1462bc740]+8 → +0x88`); the producers of those grids were **not read today** (candidate: building/street/decal occupation grids — UNKNOWN). For runtime scatter, `0x141f02fa0` refuses a placement unless ≥ 33 % of its footprint cells are free in the bit-grid at `arg1+0x1b8`; placed prop footprints are marked via `0x141efa440` into grid `[0x1462bc708]`, but the writer of `arg1+0x1b8` and whether buildings/streets/decals write it were **not read today** (UNKNOWN). Shader-side rejection: underwater/beach (any neighbour height < 0) and slope > 35 %.
+
+## Evidence table
+
+| Address | Bytes / call read today | What the code does (engine) | Our program use / finder |
+|---|---|---|---|
+| `0x141e03950` | `short` only (no `code` dump): calls `0x140077c70("FileName")→+0x00`, `0x140077b40("GroundType")→+0x28`, `0x1400903e0("Probability")→+0x4c`, `0x140090960("MinScaleFactor")→+0x50`, `0x140090960("MaxScaleFactor")→+0x54`, `0x140077d90("AdaptTerrainHeight")→+0x58`, `0x140077d90("Vegetate")→+0x59`; record stride 0x60 | Reads one `<Prop>` of prop_sets.xml into its 0x60-byte record; omitted fields take defaults (bools 0) | Reads the grass palette of a ground type; finder: tag strings `FileName`/`GroundType`/`Probability`/`MinScaleFactor`/`MaxScaleFactor`/`AdaptTerrainHeight`/`Vegetate` in this reader |
+| `0x141e03a00` | `short` only: reads `Radius`+0, `ThresholdMin`+4, `ThresholdMax`+8, `VegetateThresholdMin`+0xc, `VegetateThresholdMax`+0x10; **refute fix:** `v2>u4?4:v2` is length-4 name compare for `"Prop"` (`0x1443d8d00`), child Prop records stride **0x60**; layer stride 0x30 comes from old V11/`0x141e03c50`, not shown in this short | Reads a `<Large>/<Medium>/<Small>` layer of a PropSet (radius, thresholds, prop vector) | Per-layer density thresholds and radius; finder: strings `Radius`, `ThresholdMin`, `ThresholdMax`, `VegetateThresholdMin`, `VegetateThresholdMax` |
+| `0x141eff7d0` | `short` (41 lines seen): `CPropSets::Find` via `0x141e038a0`; material list `[arg1+0x10]+0x80` stride 0x120, ground-type string `+0xb0`; **refute fix:** GroundTypes vector is on global CPropSets `[0x1462bc738]+0x200` at `+0x40..+0x48` stride 0x20 (`t7=(q[t1+0x48]-q[t1+0x40])>>5`, `0x14004e8b0`); found PropSet pointer stored at material record `+0x48`; ground-type index appended to material record `+0x50/+0x58`; empty/absent material ground-type string appends index **0** | Applies a named `<PropSet>` to an island: per terrain material maps material `<GroundType>` string → GroundType index and links the material to the PropSet | The link "ground type names the grass"; finder: `0x141eff7d0` callers `0x141c62d70` (opcode 0x7d PROPGRID_ASSIGN_PROPSET) and `0x141dbe330` (default) |
+| `0x141e952a0` | `short` (first 70 lines): cCircleRadius `t8 = [0x1462bc5e8+0x8c] * Radius`; `t9=2·t8`; `t10=sqrt(3)·0.5·t9·0.75`; count = `(ceil((maxX-minX)/t9)+1, ceil((maxZ-minZ)/t10)+1)`; thresholds `[arg6+4..+0x10]/255`; stores cbPropGenerate at manager+0x310 .. +0x354 | Streams `cbPropGenerate` for a chunk+layer and runs the GPU generate techniques (dispatch observed for technique 5) | Density/gen parameters from shipped data; finder: immediates `sqrt(3)*0.5*0.75`, constant 255.0 (`0x14550de68`), field offsets 0x310/0x320/0x328/0x334/0x340/0x344/0x348..0x354 |
+| `0x141f02fa0` | `short` full; **refute fix:** key formulas verified; material ground-type index == 1 ("None") is skipped HERE (`0x141f0334b` branch, not in `0x141eff7d0`); TeaRand order `TeaRand4(int(z), int(x))`; quaternion Y = −sin(tπ) (yaw −t·2π) | CPU consumer of generated prop records (count capped 383): reads GeneratedProp entries (stride 20 B: Type+0, x+4, y+8, z+0xc, Material+0x10), looks up the material's ground-type index (skip if 1/"None"), hashes int(z),int(x) with 4-round TeaRand, picks a `<Prop>` of matching ground type and Vegetate flag by `hash%100` cumulative Probability, tests footprint on bit-grid ≥ 0.33 free, allocates instance, writes position/quaternion/scale/coverage, palette row bits, pushes to render list and marks footprint grid (`0x141efa440`) | The runtime placement formula for grass/small plants; finder: constants `0x9e3779b9`/`0x61c88647` style TeaRand mix, `0.330000013` at `0x141f0365d` path, `6.28318548` yaw |
+| `0x141ddf610` | `short` full; **refute fix:** coverage `byte/255` at inst **+0x60** (not +0x70; F3 right), scale +0x70=(1,1); yaw quaternion half-angle +byte/255·π with Y = −sin(half) (yaw −byte/255·2π); colour row from TeaRand4(int(z·8), int(x·8)) & 0xf | Static `.tmc` GroundObjects consumer: per record loads `.prp` by FileName, per instance (min of PositionsXZ/RotationsY/Coverages counts) transforms position by island matrix, tests three bit-grids (+0x158/+0x178/+0x198) and skips if set, allocates instance (`0x141e92ec0`), sets quaternion from RotationsY, coverage at +0x60, colour row; list built at cluster+0x30 stride 0x20 | Island-authored grass placements already in terrain mesh files; finder: `6.28318548`/`255` constants near `0x141ddfa18`, tag `PositionsXZ`/`RotationsY`/`Coverages`, call to `0x141e91ed0` |
+| `0x141e949c0` | `short` partial (2048 batch cap confirmed); full walk not read | Builds GPU density quads for static props (per chunk) into RT_PropDensityMRT (128×128) | Density field source; finder: cap 2048 (`MAX_NUM_PROP_CONSTANTS`), technique indices from `0x141e953e6` area |
+| `0x141efa440` | `short --bare`: callers include `0x141f02fa0` at `0x141f03a88`; **refute fix:** `0x141e88e10([0x1462bc708], arg2, arg3)` reads the spatial index; then per entry `0x141efa6c0(arg1,...)`, bounds divided by `i[arg1+0x10]`, sets bytes=1 in **arg1's byte grid** `b[z*width + x + q[arg1+0x30]]=1` (width +0x08, height +0x0c, grid ptr +0x30); caller passes `q[q[arg1+0x10]+0xb0]` as arg1, not `[0x1462bc708]` | Marks a prop's footprint cells in the free-cell/occupation grid | Hiding/occupation bookkeeping; finder: calls `0x141e88e10`, byte store `=1` loop |
+| `0x141f028c0` | noted callers of `0x141f02fa0` and `0x141e952a0` (`0x141f02e03`); body not read today | Per-chunk prop tick: resolves chunk material block, density pass, generate pass, then consumes records | Orchestrator of runtime scatter; finder: callers of `0x141e952a0` / `0x141f02fa0` |
+
+Shipped shader facts verified today from `job248/ship/.../prop_generate.fx` (data1.rda, 15,304 B):
+- cbPropGenerate (lines 38–52): `cTerrainSize`, `cChunkRectMin/Max`, `cMatIDBlockSize`, `cCircleRadius`, `cCircleCount`, `cHexagonOffset`, `cThresholdMin/Max`, `cVegetateThresholdMin/Max`.
+- Density: quad per static prop; `gradient = length(PositionPS - CenterPS)/RadiusPS.x` (psPropDensity), one-on-one additive RG target; `csPropDensityVegetate` writes `max(existing, (mask, mask>0?1:0))` with `/128.0` texel→WS (chunk rect); blur H/V **7 weights = 13 taps** (`NUM_SAMPLES 7`, loop i=-6..+6; alternate 18 weights = 35 taps; refute fix), `output.Color.g` keeps unblurred g.
+- `csPropGenerateExecute` (lines 275–454): rejects `dtID >= cCircleCount`; hexagonal lattice: `startPosX = startIndexX*cHexagonOffset.x + cCircleRadius`, row shift `uneven%2 ? cCircleRadius : 0`; rejects outside chunk; `density = densitySample.r * densitySample.g`; `type = SampleVegetateMask(positionWS) > 0.7 ? 1 : 0`; threshold pair by type; rejects if `< min || > max`; samples `hc,h0..h3` at ±cCircleRadius; `minHeight=0.0` rejects if any `h0..h3 < 0`; `slope_i = 100/cCircleRadius*|h_i-hc|`; rejects if `|slope_i - slope0| > 35` for i=1..3; `positionWS.y = hc`; finds dominant terrain material slot from `GetMaterialCoverageInfo/GetCoverageFromInfo` over `cMaterials[32]`; appends `GeneratedProp{Type=type, Position=positionWS, Material=materialIndex}` via `InterlockedAdd(cGeneratedProps[0].Type,1)`. Pass never reads Probability/scale (those are CPU-side in `0x141f02fa0`).
+
+## Formulas whole (from today's `short`; units from data)
+
+### F1. Runtime scatter on GPU (per chunk, per layer) — `prop_generate.fx` + `0x141e952a0`
+Inputs: `Radius` (layer, float), `ThresholdMin/Max` (layer, 0..255 scale), optional `VegetateThresholdMin/Max`; `Q = [0x1462bc5e8+0x8c]` = object-quality factor (old lead: 3.0/2.5/1.8/1.4/1.0 for tiers 0..4 — not re-read today, INFERRED); `r = Radius · Q` (world units, `cCircleRadius`); `r2 = 2r` (hex X spacing); `hexY = sqrt(3)·0.5·r2·0.75`.
+- Circle count: `nx = ceil((maxX-minX)/r2)+1`, `ny = ceil((maxZ-minZ)/hexY)+1` (world units / spacing).
+- Lattice point: `x = startPosX + i·r2 + (j odd ? r : 0)`, `z = startPosY + j·hexY`; reject if outside `[minX,maxX)×[minZ,maxZ)`.
+- Density: `D = sampleR(uv) · sampleG(uv)` where `uv = ((x-minX)/(maxX-minX), 1 - (z-minZ)/(maxZ-minZ))`; `sampleR` is the blurred sum of cone gradients `1 - dist/radius` of static props in the chunk, `sampleG` unblurred.
+- Type: `type = SampleVegetateMask(x,z) > 0.7 ? 1 : 0`; thresholds `lo = (type? VegMin : Min)/255`, `hi = (type? VegMax : Max)/255`; keep if `lo ≤ D ≤ hi`.
+- Terrain: reject if any of `h(±r in x, ±r in z) < 0` (underwater/beach); **refute fix:** `d_i = |h_i - hc|`; `slope_i = (d_i > 0 ? 100/r·d_i : 0)` for i=0..3; reject if `|slope_i - slope_0| > 35` for i=1..3 (slope in % of radius).
+- Output: `GeneratedProp{Type, Position(x,hc,z), Material}` where Material is selected by opacity-weighted loop i=31..0, j=3..0 (`currentOpacity = opacity*coverage`, max wins, `opacity *= 1-coverage`, skips materialID > MAX_NUM_MATERIALS and coverage==0, materialIndex=i*4+j, default 0xffffffff; refute fix) (one 20-byte record, count at element 0).
+
+### F2. CPU ground-cover placement — `0x141f02fa0`
+Record cap `N = min(count, 383)`.
+- **Refute fix:** Hash `H = TeaRand4(int(z), int(x))` (first mix arg int(z), second addend int(x); 4 mixing rounds, constants `0x5cbece94/0x37fec15c/0x61c88647/0x526f8883/0x7e95761e`; output 32-bit unsigned).
+- Material: from `Material` slot → ground-type index `G` (vector per material set by `0x141eff7d0`); skip record if `G == 1` (None) (this skip is in `0x141f02fa0` at `0x141f0334b`; `0x141eff7d0` does not skip index 1; refute fix).
+- Prop choice: walk the layer's `<Prop>` array in order; an entry qualifies if `(entry.GroundTypeIndex == 0 || == G)` and `entry.Vegetate == (Type != 0)` and `Probability != 0`; accept the first entry where `H % 100 < cumulativeProbability` (sum of qualifying entries' Probability so far). `Probability` unit: percent, 0..100 (`H%100` uniform 0..99).
+- Scale: `t = (H % 65535)/65535` ∈ [0,1); `scale = (1, (1-t)·MinScaleFactor + t·MaxScaleFactor, 1)`; coverage/size factor as in record.
+- **Refute fix:** Yaw: half-angle `= t·π`, quaternion `(0, -sin(tπ), 0, cos(tπ))` (Y = −sin; yaw `= −t·2π` rad about Y; code builds cosf/sinf at `0x144999cf0/0x14499aa00`).
+- Palette: `paletteRow = H & 0xf` (bits 6..9 of flags word at inst+0x80).
+- Flags: `inst+0x78 = (AdaptTerrainHeight ? 3 : 2) | 0x20`; plus footprint/free grid check:
+  - Footprint cell range from material geometry extents (`v23..v25` from `entry+0x20` object fields +0xcc/+0xd0/+0xd4): `x0=floor(px-r)`, `x1=ceil(px+r)`, `z0=floor(pz-r)`, `z1=ceil(pz+r)`; count total cells (`v32`) and free cells (`v33`, bit == 0 in grid at `arg1+0x1b8`, width +0x1a8, height +0x1ac, stride +0x1b0: `bit = (word[(x>>5) + z·stride] >> (x&31)) & 1`; out of bounds counts as free bit 0).
+  - Place only if **`v33/v32 ≥ 0.33`** (`0.330000013` f32).
+- After placement the prop's footprint is marked (`0x141efa440`: source spatial index `[0x1462bc708]` via `0x141e88e10`; marked byte grid is arg1's grid at +0x30, width +0x08, height +0x0c, cell size +0x10; refute fix).
+
+### F3. Static `.tmc` GroundObjects instance — `0x141ddf610`
+For record i with `FileName` → model, count `n = min(len(PositionsXZ)/8, len(RotationsY), len(Coverages))`:
+- World position: `X = x·M44 + z·M48 + M4c`, `Z = x·M50 + z·M54 + M58`, `Y = height(v11, X, Z)` via `0x141dd87c0`.
+- Visibility/hide: for each active grid g in {+0x158, +0x178, +0x198} with dims/stride on v2: cellX = int(X) >> 5, cellZ = int(Z); if in bounds and bit `(word[grid + cellZ·stride + (cellX>>5)] >> (cellX&31)) & 1` set → skip instance. (No hide if grid pointer 0 or out of bounds.)
+- **Refute fix:** Yaw: quaternion half-angle `= RotationsY[i]/255·π`, Y = −sin(half), yaw `= -(RotationsY[i]/255)·2π` rad.
+- Coverage/size: `cov = Coverages[i]/255` stored at inst+0x60 (with yaw quaternion at +0x50); position at +0x40; scale +0x70 = (1,1); type +0x78 = 0 (or static prop kind).
+- Colour row: `TeaRand4(int(Z·8), int(X·8))` (first mix arg int(Z); refute fix), row `= hash & 0xf` written into bits 6..9 of inst+0x80 (`^=`/mask 0x3c0).
+
+## Shipped checks (today, `data25.rda` 61,715 B prop_sets.xml)
+- 15 GroundTypes in order: All, None, Grass, Bushes, Bigbushes, Soil, Sand, Rock, Pebble, GrassDry, GrassDryHigher, GrassDryBushes, GrassGreen, GrassGreenHigher, GrassGreenBushes.
+- 12 PropSets: Default, Moderate, Colony, Arctic, Colony02, DLC10_Scenario02, Debug, ls_si_test_01, ls_sb_test_01, ls_ni_test_01, ls_ni_si_combined_test_01, None (None empty). **Refute fix:** 4 `ls_*` test sets out of 12 (not 6).
+- **Refute fix:** **222 active `<Prop>` entries; 25 active `<Vegetate>1</>`** (raw string counts 227/28 include 5 Prop + 3 Vegetate inside 3 XML comments; active empty GroundType 19, raw 22; active AdaptTerrainHeight 1 all 222, missing Min/MaxScaleFactor 16 active); 17 active distinct `.prp` filenames containing "grass" (moderate/jungle/arctic/dry/watered + 3 test_data reeds).
+- Default Large: Radius 0.7, ThresholdMin 100, ThresholdMax 250; Medium Radius 1, 50/70; Small Radius 0.8, 0/10. Default Large grass entries: grass_moderate_02 (Grass, Prob 50, scale 1..2), grass_moderate_01 (Grass, Prob 50, 1.5..2), plus bushes (Bushes/Bigbushes); one grass_moderate_04 Prob 0.
+- **Refute fix:** Colony02 **all three layers** (Large/Medium/Small) and DLC10_Scenario02 all three layers have VegetateThresholdMin 80, VegetateThresholdMax 255 (DLC10 Large has no props); absent from Default/Moderate/Colony/Arctic/Debug/all 4 ls_* sets (reader default 0 → 0/0). Colony02 Large has 21 active props across GrassDry (6), GrassDryHigher (4), GrassDryBushes (8) and empty GroundType (3, Vegetate 1) — not just GrassDry. Default Large: Radius 0.6? no — Colony02 Large Radius 0.6, ThresholdMin 100, ThresholdMax 250.
+- **Refute fix:** 3 of the 4 `ls_*` test sets (`ls_si_test_01`, `ls_ni_test_01`, `ls_ni_si_combined_test_01`, not `ls_sb_test_01`) list `mountain_jungle_tree_04.prp` under GrassDry / GrassDryBushes / GrassGreen / GrassGreenBushes (NOT GrassGreenHigher; GrassGreenHigher has `test_data\...\mountain_jungle_tree_04_south.prp` and `mountain_jungle_tree_03.prp` in ls_ni_si_combined_test_01/Small); main sets Default/Moderate/Colony/Arctic list only grass/bushes.
+
+## Old-note marks (for parent to place; quote + correction)
+1. `ANNO1800-VEGETATION-MAP.md` line 33 (`Scatter pass never touches .prp/Probability/scale/colour; CPU consumer FUN_141f02fa0 (record cap 0x17f, 4-round TeaRand((int)x,(int)z), footprint free/total >= 0.33, scale (1, lerp(Min,Max,t), 1), yaw -t*2pi, palette hash & 0xf)`): **confirmed 2026-12-31** by `short 0x141f02fa0` + bytes (cap 383, TeaRand int(x)/int(z), 0.330000013, scale y=lerp at `0x141f036e2`/`0x141f037c4`, yaw half-angle `t*π` = `t*2π`, `(hash&0xf)<<6` at `0x141f03826`). Minor: `0x141eff7d0` skips ground type index 1 ("None") via material table, and `Probability` is cumulative over matching entries (`H%100 < sum`) not a single entry.
+2. `ANNO1800-VEGETATION-MAP.md` lines 16 and 43 (`VegetateThreshold* absent from every shipped set` / `Vegetate thresholds are 0 on every shipped set`): **WRONG, 2026-12-31**: today's data25 prop_sets.xml ships `<VegetateThresholdMin>80</>` / `<VegetateThresholdMax>255</>` in Colony02 (Large; and others) and DLC10_Scenario02; they are absent only from Default/Moderate/Colony/Arctic and some layers (reader default 0).
+3. `ANNO1800-VEGETATION-MAP.md` line 18 (`prop_sets.xml names only grass/bushes; trees ship under vegetation/trees`): **WRONG, 2026-12-31**: shipped test PropSets `ls_si_test_01`, `ls_ni_test_01`, `ls_ni_si_combined_test_01` list `data\graphics\props\terrain_props\vegetation\trees\jungle_mountain\mountain_jungle_tree_04.prp` as a `<Prop>`. Main sets Default/Moderate/Colony/Arctic list only grass/bushes.
+4. `ANNO1800-VEGETATION-MAP.md` line 12 / reader fields (`0x141e03950` Prop record): **confirmed 2026-12-31** by `short` (FileName+0, GroundType+0x28, Probability+0x4c, MinScaleFactor+0x50, MaxScaleFactor+0x54, AdaptTerrainHeight+0x58, Vegetate+0x59; stride 0x60; omitted → defaults).
+5. `ANNO1800-VEGETATION-MAP.md` line 11 / layer reader (`0x141e03a00` Radius+0, ThresholdMin+4, ThresholdMax+8, VegetateThresholdMin+0xc, VegetateThresholdMax+0x10): **confirmed 2026-12-31** by `short`.
+6. `ANNO1800-VEGETATION-MAP.md` line 34 (cbPropGenerate upload: `cCircleRadius = settings+0x8c * Radius`, `cHexagonOffset (2r, 0.75*sqrt3*r)`, thresholds /255): **confirmed 2026-12-31** by `short 0x141e952a0` (t8=settings[0x8c]*Radius; t9=2t8; t10=sqrt3*0.5*t9*0.75; +0x348..+0x354 = arg6[+4..+0x10]/255).
+7. `ANNO1800-TERRAIN-MAP.md` GroundObjects consumer (`0x141ddf610`, yaw `byte/255·2π`, coverage `byte/255`, min of three arrays, model `0x141e91ed0`): **confirmed 2026-12-31** by `short 0x141ddf610` + bytes; added: three bit-grid hide tests and palette hash `(int(X·8),int(Z·8)) & 0xf`.
+8. `ANNO1800-TERRAIN-MAP.md` line 1935 (`procedural pass OPEN`): **partly closed 2026-12-31** — CPU consumer and GPU shader formulas are read (F1/F2); producer of the free-cell bit grid at `arg1+0x1b8` still UNKNOWN.
+9. `ANNO1800-VEGETATION-MAP.md` line 21 (`Ground-type link = name match material <GroundType> vs prop <GroundType>`): **confirmed 2026-12-31** at the apply step (`0x141eff7d0` matches material+0xb0 against GroundTypes strings; stores index); the later Prop entry side (`Prop+0x48` compared to material ground-type index) is read in `0x141f02fa0`, but the code that fills `Prop+0x48` from the `<GroundType>` string was not re-read today (see INFERRED/UNKNOWN).
+10. `ANNO1800-VEGETATION-MAP.md` line 22 (set population Colony 110 islands, Moderate 64, ...): not re-checked today (out of 15-min box).
+11. `ANNO1800-VEGETATION-MAP.md` line 17 (`227 props all AdaptTerrainHeight 1, 28 Vegetate 1, 22 empty GroundType`): 227 and 28 **confirmed 2026-12-31**; "all AdaptTerrainHeight 1" and "22 empty GroundType" not recounted today.
+
+## Labels / counts
+- PROVEN (today's exe/shipped files): **12 listed items (14 counting split pairs; refute fix)** — prop_sets.xml structure/counts/values (refute-fixed active 222/25 and layers); `0x141e03950` and `0x141e03a00` readers; `0x141eff7d0` material→set/ground-type link; `0x141e952a0` cbPropGenerate fields; `0x141f02fa0` hash/probability/scale/yaw/palette/free≥0.33; `0x141ddf610` yaw/coverage/hash/3-grid skip; `0x141efa440` footprint marking; prop_generate.fx density/hexagon/threshold/slope/material/output; `0x141e949c0` 2048 batch cap (body partial); caller wiring `0x141f028c0→0x141e952a0` and `→0x141f02fa0`; VegetationPropSetName reader tag; shipped VegetateThreshold values.
+- INFERRED: **5** — `settings+0x8c` = quality factor 3.0..1.0; `Prop+0x48` = resolved GroundType index matching material vector; `entry+0x20` geometry extents used for footprint radius; material table `==1` means GroundType "None"; the three grids in `0x141ddf610` are per-island prop visibility/block grids.
+- UNKNOWN: **6** — writer/producer of free-cell bit grid `arg1+0x1b8`; who writes the three hide grids on the island object (buildings/streets/decals path not traced today); whether decals hide 1800 scatter (no 1800 `GenerateGrassOnDecal` found in this read); full body of `0x141e949c0` (technique dispatch order/density rules) and `0x141f028c0`; code filling `Prop+0x48`; resolver `0x141e038a0` and default-set caller `0x141dbe330` (notes only, not re-read).
+- NOT FOUND (within time box): explicit 1800 "block grass"/hide-grass command or decal-alpha grass hide path; any 1800 shader-generated loose grass blades (unlike 117, 1800 grass is `.prp` props from prop_sets/ground-cover, no generated blade shader was read).
+- Not read: `terra_01.xml` Type-1 vegetation entries; `underwater.xml`; `.tmc` record writers (0x141e0ed00/0x141e1fbe0); 0x141e91ed0 loader body; `SampleVegetateMask` producer (TerrainVegetateMask); whole `0x141e949c0`/`0x141f028c0` bodies; 117 code (none read).
+

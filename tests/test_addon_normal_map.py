@@ -238,7 +238,8 @@ class AddonNormalMapTests(unittest.TestCase):
             x, y = 2.0 * red - 1.0, 2.0 * green - 1.0
             z = math.sqrt(max(0.0, 1.0 - min(1.0, x * x + y * y)))
             self.assertAlmostEqual(color[0], red, places=6)
-            self.assertAlmostEqual(color[1], green, places=6)
+            # The games' green counts down the picture, Blender's up.
+            self.assertAlmostEqual(color[1], 1.0 - green, places=6)
             self.assertAlmostEqual(color[2], 0.5 + 0.5 * z, places=6)
             # Blender's Normal Map node decodes 2 * color - 1: the decoded
             # direction is the engine's unit tangent-space normal.
@@ -248,7 +249,7 @@ class AddonNormalMapTests(unittest.TestCase):
             # (normalize(MUL(normalTS, mtxTangent))), so compare directions.
             engine_length = math.sqrt(x * x + y * y + z * z)
             self.assertAlmostEqual(decoded[0] / length, x / engine_length, places=6)
-            self.assertAlmostEqual(decoded[1] / length, y / engine_length, places=6)
+            self.assertAlmostEqual(decoded[1] / length, -y / engine_length, places=6)
             self.assertAlmostEqual(decoded[2] / length, z / engine_length, places=6)
 
     def test_biased_rg_no_longer_produces_a_negative_z(self):

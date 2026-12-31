@@ -1537,8 +1537,6 @@ mod tests {
         assert_eq!(names("d 01"), ["D 01"]);
     }
 
-    /// Anno 117: the names of 20 objects in each language that it ships, beside the lines of the game's own files; and what
-    /// falls back on the English name.
     /// What names no .cfg but a folder of pieces stands in the list too, and all else as before.
     #[test]
     #[ignore = "needs the games"]
@@ -1567,6 +1565,8 @@ mod tests {
         }
     }
 
+    /// Anno 117: the names of 20 objects in each language that it ships, beside the lines of the game's own files; and what
+    /// falls back on the English name.
     #[test]
     #[ignore = "needs Anno 117"]
     fn each_language_of_117_has_the_names_of_its_own_file() {

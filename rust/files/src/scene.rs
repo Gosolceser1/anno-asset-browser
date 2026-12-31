@@ -1,6 +1,6 @@
 //! Several objects of one game side by side: the twin of app/scene_layout.py. It is the viewer's
 //! own, no game has it. Places are those of the picture, where x is mirrored in both games.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cfg::Place;
 use crate::helps::Added;
@@ -32,6 +32,20 @@ pub struct Stand {
     /// A building and its modules have the same number, the building first; 0: it belongs to none. The
     /// stamps of Anno 1800 keep a farm so, too (`ComplexOwnerID`, 0 names none, `layouts.rs`).
     pub farm: u32,
+}
+
+/// What goes when the one *at* that place of *all* is torn down, in the order in which it goes: with the building of a farm
+/// its modules, before it and in the order in which the farm has them; a module goes alone. So both games do it: the function
+/// that destroys an object first calls itself for each module that the building owns, then goes on with the building
+/// (Anno 1800 0x140c16b80 with bit 15 of its flags, which the tool for tearing down sets, 0x14027ef60; Anno 117 0x143382190,
+/// 0x1433821a3).
+pub fn torn_down(all: &[Stand], at: usize) -> Vec<usize> {
+    let Some(own) = all.get(at) else { return Vec::new() };
+    let mut farm = (0..all.len()).filter(|&one| own.farm > 0 && all[one].farm == own.farm);
+    if farm.next() != Some(at) {
+        return vec![at];
+    }
+    farm.chain([at]).collect()
 }
 
 /// The lowest and highest x of what an object stands on.
@@ -236,6 +250,9 @@ pub struct Kept {
     /// The building whose whole production chain this is, as the program laid it, and what helps
     /// there. With it the carts come back: they belong to the chain and stand nowhere.
     pub chain: Option<(i64, Added)>,
+    /// The streets: the middle of each tile in quarters of a tile, x and z as those of a stand, with the
+    /// number of the street that lies there.
+    pub streets: BTreeMap<[i64; 2], i64>,
 }
 
 /// What `Added` is called in the file.
@@ -265,8 +282,15 @@ impl Kept {
             format!("  \"chain\": {{ \"building\": {building}, \"with\": [{with}] }},\n")
         });
         let chain = chain.unwrap_or_default();
+        let one = |([x, z], street): (&[i64; 2], &i64)| format!("    [{x}, {z}, {street}]");
+        let streets = self.streets.iter().map(one).collect::<Vec<_>>().join(",\n");
+        let streets = if streets.is_empty() {
+            streets
+        } else {
+            format!(",\n  \"streets\": [\n{streets}\n  ]")
+        };
         format!(
-            "{{\n  \"format\": \"{FORMAT}\",\n  \"version\": {VERSION},\n  \"game\": {},\n{chain}  \"assets\": {all}\n}}",
+            "{{\n  \"format\": \"{FORMAT}\",\n  \"version\": {VERSION},\n  \"game\": {},\n{chain}  \"assets\": {all}{streets}\n}}",
             Json::from(self.game.as_str())
         )
     }
@@ -305,7 +329,21 @@ impl Kept {
             let [module, fertilizer, power] = HELPS.map(|own| with.contains(&own));
             Some((building as i64, Added { module, fertilizer, power }))
         });
-        Ok(Self { game: of("game").into(), stands: all.iter().filter_map(one).collect(), chain })
+        let whole = |own: &Json| {
+            let own = own.number().filter(|own| own.fract() == 0.0 && own.abs() < 1e12)?;
+            Some(own as i64)
+        };
+        let street = |own: &Json| {
+            let Json::List(own) = own else { return None };
+            let [x, z, street] = &own[..] else { return None };
+            Some(([whole(x)?, whole(z)?], whole(street).filter(|own| *own > 0)?))
+        };
+        let streets = match root.get("streets") {
+            Some(Json::List(all)) => all.iter().filter_map(street).collect(),
+            _ => BTreeMap::new(),
+        };
+        let stands = all.iter().filter_map(one).collect();
+        Ok(Self { game: of("game").into(), stands, chain, streets })
     }
 }
 
@@ -323,7 +361,7 @@ pub fn is_same(one: &[Stand], other: &[Stand]) -> bool {
 
 /// `Kept::text` of a scene that is no chain. *game*: "1800" or "117".
 pub fn kept(game: &str, all: &[Stand]) -> String {
-    Kept { game: game.into(), stands: all.into(), chain: None }.text()
+    Kept { game: game.into(), stands: all.into(), ..Kept::default() }.text()
 }
 
 /// The game and the objects of such a file.
@@ -376,6 +414,15 @@ mod tests {
     }
 
     #[test]
+    fn a_building_goes_after_its_fields() {
+        let one = |farm| Stand { cfg: "a.cfg".into(), farm, ..Stand::default() };
+        let all = [0, 1, 1, 2, 1].map(one);
+        assert_eq!(torn_down(&all, 1), [2, 4, 1]);
+        assert_eq!((torn_down(&all, 2), torn_down(&all, 0)), (vec![2], vec![0]));
+        assert_eq!((torn_down(&all, 3), torn_down(&all, 9)), (vec![3], vec![]));
+    }
+
+    #[test]
     fn a_farm_goes_as_one() {
         let its = [stand(5.0, 1.0, 0.0), stand(8.0, 1.0, 90.0), stand(5.0, 6.5, 0.0)];
         let house = stand(0.0, 0.0, 0.0);
@@ -416,10 +463,27 @@ mod tests {
     }
 
     #[test]
+    fn the_streets_come_back() {
+        let streets = BTreeMap::from([([-6, 2], 1_000_178), ([-2, 2], 1_010_136)]);
+        let stands = vec![stand(1.0, 2.0, 0.0)];
+        let own = Kept { game: "1800".into(), stands, streets, ..Kept::default() };
+        let text = own.text();
+        assert_eq!(Kept::read(&text), Ok(own.clone()));
+        // A file without them is as it was, and one that is wrong there loses only that tile.
+        assert!(!kept("1800", &own.stands).contains("streets"));
+        assert_eq!(Kept::read(&kept("1800", &own.stands)).unwrap().streets, BTreeMap::new());
+        for wrong in ["1000178.5", "-3", "\"a\"", "1, 2"] {
+            let own = Kept::read(&text.replace("1000178", wrong)).unwrap();
+            assert_eq!((own.streets.len(), own.stands.len()), (1, 1), "{wrong}");
+        }
+    }
+
+    #[test]
     fn a_chain_is_known_again() {
         let stands = vec![stand(1.0, 2.0, 0.0), stand(3.5, 2.0, 45.0)];
         let with = Added { module: true, fertilizer: false, power: true };
-        let own = Kept { game: "1800".into(), stands, chain: Some((1_010_278, with)) };
+        let chain = Some((1_010_278, with));
+        let own = Kept { game: "1800".into(), stands, chain, ..Kept::default() };
         assert_eq!(Kept::read(&own.text()), Ok(own.clone()));
         // A program that knows no chains still finds what stands there, and a scene is no chain.
         assert_eq!(read(&own.text()).unwrap().1, own.stands);

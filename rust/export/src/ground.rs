@@ -17,6 +17,21 @@ fn covers(place: &Matrix) -> [f64; 4] {
     [place[12] - wide, place[12] + wide, place[14] - deep, place[14] + deep]
 }
 
+/// The same *place* where its height is not 0. Many grounds of the games have `Extents.y` 0. For a flat square that is the same, but
+/// such a matrix cannot be turned round, which glTF asks for (3.5.3), and Blender shows nothing of it.
+pub fn with_a_height(mut place: Matrix) -> Matrix {
+    if place[4..7] == [0.0; 3] {
+        // Straight up from its plane, 1 long.
+        let [a, b] = [&place[8..11], &place[..3]];
+        let up = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        let long = up.iter().map(|own| own * own).sum::<f64>().sqrt();
+        if long > 0.0 {
+            (0..3).for_each(|axis| place[4 + axis] = up[axis] / long);
+        }
+    }
+    place
+}
+
 /// How far each of them goes down, from the uppermost to the lowest: a step below all that it touches.
 fn down(all: &[[f64; 4]]) -> Vec<f64> {
     let mut layers: Vec<u32> = Vec::new();
@@ -58,6 +73,15 @@ mod tests {
         let large = [-4.0, 4.0, -4.0, 4.0];
         let beside = [4.0, 6.0, -4.0, 4.0]; // it only touches the edge
         assert_eq!(down(&[small, large, beside, large]), [0.0, STEP, 0.0, 2.0 * STEP]);
+    }
+
+    #[test]
+    fn a_ground_without_a_height_gets_one() {
+        let flat: Matrix =
+            std::array::from_fn(|at| if at % 5 == 0 { [2.7, 0.0, 3.0, 1.0][at / 5] } else { 0.0 });
+        let own = with_a_height(flat);
+        assert_eq!((own[0], &own[4..7], own[10]), (2.7, &[0.0, 1.0, 0.0][..], 3.0));
+        assert_eq!(with_a_height(own), own);
     }
 
     #[test]

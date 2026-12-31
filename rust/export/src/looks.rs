@@ -7,7 +7,9 @@ use anno_files::surface::Mapping;
 
 use crate::blends;
 use crate::breeze;
+use crate::depth;
 use crate::glb::{Glb, object};
+use crate::overlaid;
 use crate::pictures::{Logo, Pictures, Wanted};
 use crate::windows;
 
@@ -304,6 +306,10 @@ pub fn add(own: &Material, roll: u32, lies: &str, pictures: &mut Pictures, glb: 
     told.extend(
         windows::of_material(own, color, pictures, glb).map(|own| ("night".to_owned(), own)),
     );
+    told.extend(depth::of_material(own, pictures, glb).map(|own| ("relief".to_owned(), own)));
+    let over = overlaid::of_material(own, pictures, glb);
+    told.extend(over.into_iter().map(|(name, own)| (name.to_owned(), own)));
+    told.push(("isGreenUp".to_owned(), true.into()));
     extras.push(("annoRda".to_owned(), Json::Object(told)));
     found.push(("extras".into(), Json::Object(extras)));
     glb.materials.push(Json::Object(found));

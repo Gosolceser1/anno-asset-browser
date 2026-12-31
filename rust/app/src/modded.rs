@@ -2,12 +2,14 @@
 //! `--model <game> <file on the disk>` opens a .cfg from anywhere with the game behind it.
 use std::path::{Path, PathBuf};
 
+use anno_files::catalogue::Catalogue;
 use anno_files::game::{Game, Which};
 use anno_files::mod_check::{self, Checked};
 use anno_files::mods;
 use anno_files::mods_on::{self, Installed};
 use anno_files::style_looks;
 use anno_files::style_report::{self, With};
+use anno_files::touched::{self, Touched};
 use anno_render::unpacked::Pixels;
 
 use crate::window::say;
@@ -49,7 +51,16 @@ pub fn laid(game: &Path, name: String) -> Result<String, String> {
     let file = Path::new(&name);
     let is_loose = file.is_absolute() && !name.ends_with(anno_files::scene::SUFFIX);
     let called = if is_loose {
-        let (with, called) = mods::opened(file)?;
+        let is_mod = anno_files::disk::is_dir(file);
+        let (with, called) = match is_mod.then(|| opens(game, file)).flatten() {
+            Some(own) => (file.to_path_buf(), own),
+            None => mods::opened(file).map_err(|why| {
+                let only = "it only changes settings of the game: nothing of it can be seen";
+                let brings = is_mod.then(|| mods::read(&[file.into()]).ok()).flatten();
+                let has = brings.iter().flatten().any(|own| !own.changes.is_empty());
+                if has { format!("{}: {only}", file.display()) } else { why }
+            })?,
+        };
         wanted.push(with);
         called
     } else {
@@ -66,6 +77,50 @@ fn counted(many: usize, what: &str) -> String {
     format!("{many} {what}{}", if many == 1 { "" } else { "s" })
 }
 
+/// What opens of a mod: the first object of the game's settings that it brings or changes and whose file is its own; else
+/// its first file that no other of its files names; else, as it has none, the first object that it changes. None: there
+/// is nothing in it to see.
+///
+/// A great building comes in phases, each an asset of its own (template `Monument`): its building sites are the last choice.
+fn first(all: &[Touched], wholes: &[String], is_its_own: impl Fn(&str) -> bool) -> Option<String> {
+    let is_site = |own: &&Touched| own.template == "Monument";
+    let of_kind = |new: bool, site: bool| {
+        all.iter().filter(move |own| own.is_new == new && is_site(own) == site)
+    };
+    let in_order = || {
+        let whole = of_kind(true, false).chain(of_kind(false, false));
+        whole.chain(of_kind(true, true)).chain(of_kind(false, true)).flat_map(|own| &own.files)
+    };
+    let own = in_order().find(|own| is_its_own(own)).or_else(|| wholes.first());
+    own.or_else(|| in_order().next()).cloned()
+}
+
+/// The same for the mod in the folder or .zip *with*, over the *game*. It is read for this, which takes seconds.
+pub fn opens(game: &Path, with: &Path) -> Option<String> {
+    let game = Game::open_with(game, &[with.to_path_buf()]).ok()?;
+    let all = touched::touched(&game).unwrap_or_default();
+    first(&all, &mods::wholes(game.mods()), |own| game.is_modded(own))
+}
+
+/// The objects of the game that its mods change, a line for each: by the name that the player knows,
+/// else as the settings call it. *names*: those of the game, when they were read.
+pub fn objects(all: &[Touched], names: Option<&Catalogue>) -> Vec<String> {
+    let one = |own: &Touched| {
+        let mut things = names.into_iter().flat_map(|own| &own.things);
+        let known = things.find(|thing| thing.guids.contains(&own.guid));
+        let name = known.map_or(&own.name, |own| &own.name);
+        let name = if name.is_empty() { "without a name" } else { name };
+        let does = if own.is_new { "new" } else { "changed" };
+        let shows = match &own.files[..] {
+            [] => "nothing to see: only settings".into(),
+            [file] => file.clone(),
+            [file, more @ ..] => format!("{file} and {} more", more.len()),
+        };
+        format!("{does}: {name} ({}, {}): {shows}", own.template, own.guid)
+    };
+    all.iter().map(one).collect()
+}
+
 /// Say what lies over the *game*, and where the files are that it names.
 pub fn tells(game: &Game) {
     if game.mods().is_empty() {
@@ -78,6 +133,10 @@ pub fn tells(game: &Game) {
         own.problems.iter().for_each(|own| say(&format!("PROBLEM: {own}")));
     }
     changed(game).iter().for_each(|own| say(own));
+    match touched::touched(game) {
+        Ok(all) => objects(&all, None).iter().for_each(|own| say(own)),
+        Err(why) => say(&format!("PROBLEM: {why}")),
+    }
     let found = mods::reached(game);
     let (own, games, nowhere) = (found.own, found.games, found.nowhere.len());
     say(&format!(
@@ -246,4 +305,34 @@ pub fn lines(game: &Game) -> Result<Vec<String>, String> {
         lines.push("No mods".into());
     }
     Ok(lines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mod_opens_as_the_object_that_it_is_about() {
+        let one = |guid, is_new, file: &str| Touched {
+            guid,
+            is_new,
+            name: String::new(),
+            template: String::new(),
+            files: vec![file.into()],
+            whose: String::new(),
+        };
+        let all = [one(1, false, "theirs.cfg"), one(2, false, "mod/old.cfg")];
+        let is_its_own = |own: &str| own.starts_with("mod/");
+        let wholes = ["mod/railing.cfg".to_owned()];
+        let opens = |all: &[Touched], wholes: &[String]| first(all, wholes, is_its_own);
+        assert_eq!(opens(&all, &wholes).unwrap(), "mod/old.cfg");
+        // What is new comes before what is changed.
+        let more = [&all[..], &[one(3, true, "mod/temple.cfg")]].concat();
+        assert_eq!(opens(&more, &wholes).unwrap(), "mod/temple.cfg");
+        let site = Touched { template: "Monument".into(), ..one(0, true, "mod/site.cfg") };
+        assert_eq!(opens(&[&[site], &more[..]].concat(), &wholes).unwrap(), "mod/temple.cfg");
+        assert_eq!(opens(&all[..1], &wholes).unwrap(), "mod/railing.cfg");
+        assert_eq!(opens(&all[..1], &[]).unwrap(), "theirs.cfg");
+        assert_eq!(opens(&[], &[]), None);
+    }
 }

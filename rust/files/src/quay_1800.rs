@@ -86,6 +86,8 @@ const PICTURES: [[(u64, &str); 2]; 3] = [
     ],
 ];
 
+pub mod streets;
+
 type Tile = (i32, i32);
 
 /// How the label of a mount begins that is a tile.
@@ -104,6 +106,9 @@ struct Street {
     columns: usize,
     groups: HashSet<String>,
     adapts_to: HashSet<String>,
+    /// `CfgAdditionAtlas`: the .cfg for each picture, and whether they stand in place of the pictures.
+    additions: Vec<String>,
+    is_of_cfgs: bool,
 }
 
 /// What lies under one building: the streets of LAYERS, 0 for none.
@@ -438,14 +443,20 @@ impl Quays {
                 found.under.entry(file).or_insert(ground);
             }
         }
-        let rest = rest("street");
-        let rest =
-            ["stylerows", "stylecols"].map(|own| rest.map_or(0, |rest| number(rest, own)) as usize);
-        for own in found.streets.values_mut() {
+        found.fills(rest("street"));
+        Some(found)
+    }
+
+    /// The rows and columns of a street that does not say them: those of *rest*, the game's own.
+    fn fills(&mut self, rest: Option<&Node>) {
+        let number = |name: &str| {
+            rest.and_then(|own| own.value(name).trim().parse::<usize>().ok()).unwrap_or(0)
+        };
+        let rest = ["stylerows", "stylecols"].map(number);
+        for own in self.streets.values_mut() {
             own.rows = if own.rows == 0 { rest[0] } else { own.rows };
             own.columns = if own.columns == 0 { rest[1] } else { own.columns };
         }
-        Some(found)
     }
 
     /// Which tiles lie under objects that share a raster: whose each is, its middle and what it shows. What is not
@@ -456,12 +467,6 @@ impl Quays {
         notes: &mut Vec<String>,
         game: &Game,
     ) -> Vec<(usize, [f64; 2], Laid)> {
-        let Some(Numbers { around, starts, beside }) = self.numbers else {
-            notes.push(
-                "the quay under it: how its tiles are picked is NOT FOUND in the program".into(),
-            );
-            return Vec::new();
-        };
         let areas = || all.iter().flat_map(|own| &own.areas);
         let Some(first) = areas().find_map(|own| own.1.first()) else { return Vec::new() };
         // The object stands so that its tiles are those of the map.
@@ -477,26 +482,37 @@ impl Quays {
             .flat_map(|(at, own)| own.areas.iter().flat_map(|own| &own.1).map(move |own| (own, at)))
             .map(|(own, at)| (tile(own), at))
             .collect();
-        let mut guids = Vec::new();
-        areas().map(|own| own.0).for_each(|own| {
-            if !guids.contains(&own) {
-                guids.push(own)
-            }
-        });
         let streets: HashMap<Tile, i64> =
             areas().flat_map(|(street, all)| all.iter().map(|own| (tile(own), *street))).collect();
+        let middle =
+            |own: Tile| [f64::from(own.0) + 0.5 + shift[0], f64::from(own.1) + 0.5 + shift[1]];
+        let laid = self.picks(&streets, notes, game);
+        laid.into_iter().map(|(own, laid)| (owners[&own], middle(own), laid)).collect()
+    }
+
+    /// What each tile of *streets*, on the raster of the map, shows, row by row. What is not readable goes into *notes*.
+    fn picks(
+        &self,
+        streets: &HashMap<Tile, i64>,
+        notes: &mut Vec<String>,
+        game: &Game,
+    ) -> Vec<(Tile, Laid)> {
+        let Some(Numbers { around, starts, beside }) = self.numbers else {
+            notes.push("how the tiles of a street are picked is NOT FOUND in the program".into());
+            return Vec::new();
+        };
+        let mut guids: Vec<i64> = streets.values().copied().collect();
+        guids.sort_unstable();
+        guids.dedup();
         let (mut laid, mut varied) = (HashMap::new(), HashMap::new());
         for guid in &guids {
             let Some(street) = self.streets.get(guid) else {
-                notes.push(format!("the street {guid} under it is not in assets.xml"));
+                notes.push(format!("the street {guid} is not in assets.xml"));
                 continue;
             };
             let Some(mapping) = game.bytes(&street.mapping).ok().filter(|own| own.len() >= 512)
             else {
-                notes.push(format!(
-                    "the street {guid} under it: {:?} is not readable",
-                    street.mapping
-                ));
+                notes.push(format!("the street {guid}: {:?} is not readable", street.mapping));
                 continue;
             };
             let counts = |other: &i64| {
@@ -526,12 +542,10 @@ impl Quays {
         for &own in &order {
             varied[&laid[&own].street].spread(starts, own, &mut laid);
         }
-        let middle =
-            |own: Tile| [f64::from(own.0) + 0.5 + shift[0], f64::from(own.1) + 0.5 + shift[1]];
         let last = |own: &Tile| {
             let mut one = laid[own];
             varied[&one.street].change(starts, *own, &mut one);
-            (owners[own], middle(*own), one)
+            (*own, one)
         };
         order.iter().map(last).collect()
     }
@@ -719,6 +733,13 @@ impl Street {
             columns: number("stylecols"),
             groups: words(own, "adaptgroups"),
             adapts_to: words(own, "neighborsthatmakeusadapt"),
+            additions: own
+                .child("cfgadditionatlas")
+                .into_iter()
+                .flat_map(|own| &own.children)
+                .map(|own| resolved("", own.value("cfg")))
+                .collect(),
+            is_of_cfgs: is_on(own, "rendercfgadditioninsteadofdecal"),
         }
     }
 

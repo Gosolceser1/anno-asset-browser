@@ -21,6 +21,7 @@ use crate::blender::{
     Addon, Opening, TOOLS, addon, checks, draws, found, launches, opens, opens_again, saves_as,
     sets_up, staging,
 };
+use crate::blender_sounds;
 use crate::dialog;
 use crate::journal;
 use crate::plays::Picks;
@@ -232,6 +233,10 @@ fn hands_over(
         let glb = staged.join(proposed(about));
         let mut end = exports(shelf, file, (of, picks), &glb, works)?;
         end.lines.remove(0);
+        if *of == Of::Whole && what != What::Draws {
+            let heard = blender_sounds::of(shelf, file, picks, &glb);
+            end.lines.extend(heard.err().map(|why| format!("Without its sounds: {why}")));
+        }
         let is_cfg = *of == Of::Whole && file.ends_with(".cfg") && what != What::Draws;
         let lacks = programs.lacks().filter(|_| is_cfg);
         let is_cfg = is_cfg && lacks.is_none();

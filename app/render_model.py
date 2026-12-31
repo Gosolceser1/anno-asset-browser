@@ -68,7 +68,13 @@ _CURRENT_STAGE = "GLB import"
 _diag("import start", glb=model,
       glb_bytes=os.path.getsize(model) if os.path.isfile(model) else 0,
       resolution=(res_w, res_h))
-import_result = bpy.ops.import_scene.gltf(filepath=model)
+# Blender draws a grey ball for each joint that has none after it; it would lie there as a mesh of the object.
+_gltf_has = bpy.ops.import_scene.gltf.get_rna_type().properties.keys()
+_wishes = {"disable_bone_shape": True} if "disable_bone_shape" in _gltf_has else {}
+# The strength of a lamp in the file counts from a white surface as 1, not in lumens.
+if "export_import_convert_lighting_mode" in _gltf_has:
+    _wishes["export_import_convert_lighting_mode"] = "COMPAT"
+import_result = bpy.ops.import_scene.gltf(filepath=model, **_wishes)
 
 meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
 if not meshes:

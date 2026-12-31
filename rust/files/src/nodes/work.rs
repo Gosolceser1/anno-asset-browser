@@ -579,7 +579,7 @@ impl Shader {
 
     /// What the language itself has.
     fn built_in(&mut self, name: &str, all: &[Rc<Value>]) -> Known {
-        if let ("int", [own]) = (name, all)
+        if let ("int" | "uint", [own]) = (name, all)
             && own.size == 1
         {
             return Ok(value(1, self.program.step("trunc", vec![own.own.clone()]), None));

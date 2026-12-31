@@ -114,6 +114,8 @@ use std::time::Instant;
 pub use asked::runs as asks;
 pub use command::runs as extracts;
 pub use export::as_exported;
+#[cfg(test)]
+pub use export::{object_exported, scene_exported};
 
 use anno_crowd::opening::spread::Direction;
 use anno_files::game::Which;
