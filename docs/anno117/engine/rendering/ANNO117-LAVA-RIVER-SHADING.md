@@ -9,7 +9,7 @@ existing lava-river findings in `docs/shared/fixes/particles-and-effects.md`
 
 ## Result
 
-The pass is the **`LavaRiverDefault`** technique (`water_inland_water.fx:2161`):
+The pass is the **`LavaRiverDefault`** technique (`water_inland_water.fx:2161`): **[Job 247, confirmed 2026-12-31 in shipped extracted file `water_inland_water.fx` (86,455 B): technique at line 2161 uses vsRiver/hsRiverLava/dsRiverLava/psRiverLava; flow/height/displacement formulas in `docs/shared/fixes/rendering-and-materials.md` Job 247]**
 vertex `vsRiver`, hull `hsRiverLava`, domain `dsRiverLava`, pixel
 **`psRiverLava`**, render target `RTT_DEFAULT`.
 

@@ -121,7 +121,7 @@ need confirming in Anno1800.exe and the shipped files (AGENTS.md 3).
   one pass follow the places of their materials in memory.
 - **Of two pictures of one pass the one that stands first in the file lies on top (2026-12-27).** PROVEN: the job 0x141e09790 puts the parts into a tree by
   that key, rising (0x141e098b9 to 0x141e098c6: a smaller one is left behind), and 0x141cf1f60 walks it from its first entry. The materials come from a stack:
-  a block of 64, each D8h bytes, is put on it in rising order (0x141d72a20, 0x141d577d3) and the last one is taken (0x141d577f4). So the material made first has
+  a block of 64, each D8h bytes, is put on it in rising order (0x141d72a20, 0x141d577d3) and the last one is taken (0x141d577f4). So the material made first has **[Job 250, confirmed 2026-12-31: DX12 64×0xD8 `0x141d57740` index `+0xD0` at `0x141d5783e`, DX11 64×0x98 `0x141d2d780` index `+0x90`; reader `0x141ca8e70` → `0x141ca86b0` call `0x141ca8f18`; link `0x141e7ba20 -> manager.vt24` (`0x141e7bc27`) **confirmed 2026-12-31 (refute fix: shown by `short 0x141e7ba20`)**; see `docs/shared/fixes/particles-and-effects.md` Job 250]**
   the highest address and is drawn last. PROVEN: the materials of a file are made in the order of its entries, each inside the reader of its own MATERIAL entry (0x141ca8e70, 0x141ca8f13 -> 0x141ca86b0). INFERRED: that they come out of one fresh block. The files agree:
   in 60 of 62 pairs where one picture lies wholly inside another of the same pass, the small one stands first (38 files; the other two:
   `production_colony02_05_field_06`, `production_colony02_27_field_04`). Those two are no other rule (looked at 2026-12-27): they name the same two

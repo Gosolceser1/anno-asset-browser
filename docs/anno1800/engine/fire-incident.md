@@ -456,17 +456,17 @@ kind, participant)` to run the per-kind session timers (map `+0xd8`); a triggere
   - if debuff timer `f[comp+0x1d8] > 0`: subtract; if active incident matches, reduce intensity by
     `f[comp+0x1d8]` (`0x140abf5dc..60a`).
   - else if not protected (session clock >= `+0x1e8`) and roll: base chance `0x140ac2b20` etc;
-    `t6 = (1 - intensity/100) * f[config+0x4c] * f[regionAsset2002450 + stage*48 + 0xd0]` (grow
+    `t6 = (1 - intensity/100) * f[config+0x4c] * f[regionAsset2002450 + stage*48 + 0xd0]` (grow **[Job 251, WRONG 2026-12-31: intensity is not in t6; code reads `A = f[comp+0x18+kind*88]` and uses `(1 - A/100)`, plus `+ f[cfg+0x4c] / F` when `F = 0x140ac2b20` < 1, skip while `i[comp+0x1dc] <= i[cfg+0x54]`; full formulas in `docs/shared/fixes/particles-and-effects.md` Job 251]**
     contribution), plus self-heal term `(intensity + f[config+0x50] - debuff) * f[region2002450 +
     stage*48 + 0xd4] * 0x140ac2b20`; clamp [0,100] (`0x140abf6e8..7cc`; asset 2002450 lookup at
     `0x140abf6a8`).
   - random `r12 = 0x141fa9690(rng,0,100)` at `0x140abf73b`: if `grow > roll` action `3` (grow);
-    else if `sum+bonus > roll` action `1` (heal); else action `2` (none; increments `comp+0x1dc`).
+    else if `sum+bonus > roll` action `1` (heal); else action `2` (none; increments `comp+0x1dc`). **[Job 251, WRONG 2026-12-31: labels swapped — action 1 raises intensity `max(min(f[cfg+0x30], intensity + f[comp+0x1d4]),0)`, action 3 sets self-heal block timer `f[comp+0x1d8]=f[cfg+0x38]` and flag bit 2 (`|=2`, not 1); see particles-and-effects.md Job 251]**
   - stores `comp+0x214 = action`, `+0x218 = roll`, `+0x21c = chance`, `+0x220 = bonus` if active;
     calls `0x140ac2a50(incident, comp)` to schedule next tick: `next = sessionClock +
     int(float(q[r1+0x28]-q[r1+0x20]) * rng01 + q[r1+0x20])` where `r1=0x140ac1bc0(kind)` (interval min/max
     at `+0x20/+0x28` of kind config).
-  - action 3: sets `comp+0x1d8 = f[config+0x38]` (self-heal block duration), sets `comp+0x1e0 |= 1`
+  - action 3: sets `comp+0x1d8 = f[config+0x38]` (self-heal block duration), sets `comp+0x1e0 |= 1` **[Job 251, WRONG 2026-12-31: mask is 2 (`v35-1` for v35=3), proven at `0x140abf858`; action 1 is the grow step; full tick formula in particles-and-effects.md Job 251]**
     (`v35-1`); action 1: sets intensity to `max(min(f[config+0x30], old+selfHealRate), 0)`; logs
     `"OID: {}, IID: {}, IT: {}, Action: {}, Intensity: {:.2f}, SelfHeal: {}"`.
   - calls `0x140ac2700(incident, buildingObj, oldI, newI)` and `0x140ac28c0(incident, buildingOID,
