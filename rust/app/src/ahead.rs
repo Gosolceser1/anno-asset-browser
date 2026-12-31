@@ -25,7 +25,9 @@ const LOOKS: Duration = Duration::from_millis(5); // from one question to the dr
 const ROOM: usize = 8 << 20; // bytes of the stack: a scene is made in one piece
 
 /// The window that pictures are drawn in with the driver that draws there, and the game that waits for there being one.
-static WINDOW: Mutex<(Option<(Place, String)>, Option<Waits>)> = Mutex::new((None, None));
+static WINDOW: Mutex<(Option<Drawn>, Option<Waits>)> = Mutex::new((None, None));
+/// Where pictures are drawn, and the driver.
+type Drawn = (Place, String);
 /// The game, the folder of the file that tells what is done, and how many objects were opened when the game was read.
 type Waits = (Arc<Shelf>, Option<PathBuf>, u32);
 /// The game that is chosen; None: the program is closed.
@@ -71,7 +73,10 @@ pub fn begins(shelf: &Arc<Shelf>, folder: Option<PathBuf>, opened: u32) {
     let works = move || {
         // Held until the end: one game after the other.
         let mut done = DONE.lock().unwrap_or_else(PoisonError::into_inner);
-        if done.contains(&shelf.which()) || !is_chosen(shelf.which()) || opening_times::many() != opened {
+        if done.contains(&shelf.which())
+            || !is_chosen(shelf.which())
+            || opening_times::many() != opened
+        {
             return;
         }
         let file = folder.map(|own| own.join(format!("shaders-{:?}.list", shelf.which())));
@@ -116,6 +121,7 @@ fn all(shelf: &Shelf, place: Place, opened: u32) -> Result<(u32, bool), String> 
     let mut scene = Box::new(Scene::new(&card, shelf.house(), None)?);
     scene.camera.takes(Event::Size { wide: SIDE, high: SIDE });
     let (gl, mut target, mut buffers) = (&card.gl, 0, [0; 2]);
+    // SAFETY: the context of the Card is current on this thread; one name is written into each.
     unsafe {
         (gl.glGenFramebuffers)(1, &mut target);
         (gl.glBindFramebuffer)(FRAMEBUFFER, target);
@@ -135,8 +141,9 @@ fn all(shelf: &Shelf, place: Place, opened: u32) -> Result<(u32, bool), String> 
     let lamps = lamplight::shadow_texts(&shelf.game);
     let is_1800 = shelf.which() == Which::Anno1800; // only its damage burns holes
     let burnt = is_1800.then(|| anno_render::burnt::text(&shelf.game).ok()).flatten();
+    let collapse = anno_render::collapse::Texts::read(&shelf.game).ok();
     let mut is_all = true;
-    let mut begins = Some((shelf.which(), lamps.as_ref(), burnt.as_deref()));
+    let mut begins = Some((shelf.which(), lamps.as_ref(), burnt.as_deref(), collapse.as_ref()));
     while scene.builds_ahead(begins.take()) {
         thread::sleep(LOOKS);
         if opening_times::many() != opened || !is_chosen(shelf.which()) {

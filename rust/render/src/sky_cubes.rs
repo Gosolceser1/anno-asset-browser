@@ -39,16 +39,11 @@ impl SkyCubes {
             let texture = begin(gl, CUBE);
             for (level, &side) in (0..).zip(levels) {
                 for face in FIRST_SIDE..FIRST_SIDE + 6 {
-                    let none = std::ptr::null();
-                    unsafe {
-                        (gl.glTexImage2D)(face, level, RGBA16F, side, side, 0, RGBA, FLOAT, none)
-                    };
+                    gl.has_flat(face, level, RGBA16F, [side; 2], RGBA);
                 }
             }
-            unsafe {
-                (gl.glTexParameteri)(CUBE, MAX_LEVEL, levels.len() as i32 - 1);
-                (gl.glBindTexture)(CUBE, 0);
-            }
+            gl.glTexParameteri(CUBE, MAX_LEVEL, levels.len() as i32 - 1);
+            gl.glBindTexture(CUBE, 0);
             texture
         };
         let levels = self.levels.clone();
@@ -65,12 +60,10 @@ impl SkyCubes {
     pub(crate) fn takes(&self, gl: &Gl, own: &Cube) {
         let is_alike = own.levels.iter().map(|own| own.0 as i32).eq(self.levels[1].iter().copied());
         if is_alike && self.textures[1] != 0 {
-            unsafe {
-                (gl.glActiveTexture)(TEXTURE0);
-                (gl.glBindTexture)(CUBE, self.textures[1]);
-            }
+            gl.glActiveTexture(TEXTURE0);
+            gl.glBindTexture(CUBE, self.textures[1]);
             fill(gl, own);
-            unsafe { (gl.glBindTexture)(CUBE, 0) };
+            gl.glBindTexture(CUBE, 0);
         }
     }
 
@@ -97,37 +90,33 @@ impl SkyCubes {
         ];
         for (name, kind, texture) in all {
             if let Some(unit) = usual::unit(name) {
-                unsafe {
-                    (gl.glActiveTexture)(TEXTURE0 + unit);
-                    (gl.glBindTexture)(kind, texture);
-                }
+                gl.glActiveTexture(TEXTURE0 + unit);
+                gl.glBindTexture(kind, texture);
             }
         }
-        unsafe { (gl.glActiveTexture)(TEXTURE0) };
+        gl.glActiveTexture(TEXTURE0);
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         let own = self.textures.len() - usize::from(self.borrows);
-        unsafe { (gl.glDeleteTextures)(own as i32, self.textures.as_ptr()) };
+        gl.deletes_textures(&self.textures[..own]);
         *self = Self::default();
     }
 }
 
 fn begin(gl: &Gl, kind: u32) -> u32 {
     let mut texture = 0;
-    unsafe {
-        (gl.glGenTextures)(1, &mut texture);
-        (gl.glActiveTexture)(TEXTURE0);
-        (gl.glBindTexture)(kind, texture);
-        for (what, value) in [
-            (TEXTURE_MIN_FILTER, LINEAR_MIPMAP_LINEAR),
-            (TEXTURE_MAG_FILTER, LINEAR),
-            (WRAP_S, CLAMP_TO_EDGE),
-            (WRAP_T, CLAMP_TO_EDGE),
-            (WRAP_R, CLAMP_TO_EDGE),
-        ] {
-            (gl.glTexParameteri)(kind, what, value);
-        }
+    gl.makes_texture(&mut texture);
+    gl.glActiveTexture(TEXTURE0);
+    gl.glBindTexture(kind, texture);
+    for (what, value) in [
+        (TEXTURE_MIN_FILTER, LINEAR_MIPMAP_LINEAR),
+        (TEXTURE_MAG_FILTER, LINEAR),
+        (WRAP_S, CLAMP_TO_EDGE),
+        (WRAP_T, CLAMP_TO_EDGE),
+        (WRAP_R, CLAMP_TO_EDGE),
+    ] {
+        gl.glTexParameteri(kind, what, value);
     }
     texture
 }
@@ -135,10 +124,8 @@ fn begin(gl: &Gl, kind: u32) -> u32 {
 fn cube(gl: &Gl, own: &Cube) -> u32 {
     let texture = begin(gl, CUBE);
     fill(gl, own);
-    unsafe {
-        (gl.glTexParameteri)(CUBE, MAX_LEVEL, own.levels.len() as i32 - 1);
-        (gl.glBindTexture)(CUBE, 0);
-    }
+    gl.glTexParameteri(CUBE, MAX_LEVEL, own.levels.len() as i32 - 1);
+    gl.glBindTexture(CUBE, 0);
     texture
 }
 
@@ -147,10 +134,7 @@ fn fill(gl: &Gl, own: &Cube) {
     for (level, (side, faces)) in (0..).zip(&own.levels) {
         let side = *side as i32;
         for (face, own) in (FIRST_SIDE..).zip(faces) {
-            let texels = own.as_ptr().cast();
-            unsafe {
-                (gl.glTexImage2D)(face, level, RGBA16F, side, side, 0, RGBA, HALF_FLOAT, texels)
-            };
+            gl.takes_flat(face, level, RGBA16F, [side; 2], (RGBA, HALF_FLOAT), own);
             crate::pause::gives();
         }
     }
@@ -159,14 +143,10 @@ fn fill(gl: &Gl, own: &Cube) {
 fn table(gl: &Gl, own: &Environment) -> u32 {
     let texture = begin(gl, TEXTURE_2D);
     for (level, (across, down, texels)) in (0..).zip(&own.returned) {
-        let (across, down, texels) = (*across as i32, *down as i32, texels.as_ptr().cast());
-        unsafe {
-            (gl.glTexImage2D)(TEXTURE_2D, level, RG16F, across, down, 0, RG, HALF_FLOAT, texels)
-        };
+        let size = [*across as i32, *down as i32];
+        gl.takes_flat(TEXTURE_2D, level, RG16F, size, (RG, HALF_FLOAT), texels);
     }
-    unsafe {
-        (gl.glTexParameteri)(TEXTURE_2D, MAX_LEVEL, own.returned.len() as i32 - 1);
-        (gl.glBindTexture)(TEXTURE_2D, 0);
-    }
+    gl.glTexParameteri(TEXTURE_2D, MAX_LEVEL, own.returned.len() as i32 - 1);
+    gl.glBindTexture(TEXTURE_2D, 0);
     texture
 }

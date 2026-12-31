@@ -51,7 +51,7 @@ pub struct Split {
 impl Split {
     /// None: the shaders here have no room for so many parts.
     pub fn of(own: &PartRules) -> Option<Self> {
-        (own.parts == PARTS && own.most <= PARTS).then(|| Self {
+        (own.parts == PARTS && own.most <= PARTS).then_some(Self {
             map_size: own.map_size as i32,
             most: own.most,
             step: own.step,
@@ -140,8 +140,8 @@ impl Split {
                 count - 1
             }
         };
-        for part in 0..shared {
-            own.power[part] = (part + 1) as f64 / shared as f64;
+        for (part, power) in own.power.iter_mut().enumerate().take(shared) {
+            *power = (part + 1) as f64 / shared as f64;
         }
         own
     }

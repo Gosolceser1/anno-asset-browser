@@ -10,7 +10,6 @@
 //! beyond that and we do not: a ray that finds nothing goes on over the heights of the island
 //! (RaymarchTerrain), which nothing here has; polished walls mirror in the same
 //! pass there, here in one of their own (`walls`).
-use std::ptr::null;
 
 use anno_files::mirror_rules::{MirrorRules, Size};
 
@@ -33,7 +32,6 @@ const WALLS_117: &str = include_str!("../shaders/mirror_117_walls.frag");
 const PLACE_117: &str = include_str!("../shaders/mirror_117_place.frag");
 const TIME_117: &str = include_str!("../shaders/mirror_117_time.frag");
 const FIRST_UNIT: u32 = 8; // the materials of the scene bind these anew
-const R32F: i32 = 0x822E;
 const NEAREST_LEVEL: i32 = 0x2700; // GL_NEAREST_MIPMAP_NEAREST
 const BASE_LEVEL: u32 = 0x813C;
 
@@ -63,8 +61,16 @@ pub struct Mirror {
 }
 
 enum Passes {
-    Anno1800 { trace: Program, smooth: Program, traced: Target, across: Target },
+    Anno1800(Box<Traced>),
     Anno117(Box<Chances>),
+}
+
+/// The mirror of Anno 1800: its two programs and what they draw into.
+struct Traced {
+    trace: Program,
+    smooth: Program,
+    traced: Target,
+    across: Target,
 }
 
 struct Chances {
@@ -96,13 +102,13 @@ impl Mirror {
         let (format, passes) = match rules.size {
             Size::Anno1800 { factor, .. } => {
                 let trace = TRACE_1800.replace("@SIZE_FACTOR@", &format!("{factor:?}"));
-                let passes = Passes::Anno1800 {
+                let passes = Traced {
                     trace: made(&trace)?,
                     smooth: made(SMOOTH_1800)?,
                     traced: Target::new(RGBA16F, 2, false),
                     across: Target::new(RGBA16F, 1, false),
                 };
-                (RGBA32F, passes) // places in metres
+                (RGBA32F, Passes::Anno1800(Box::new(passes))) // places in metres
             }
             Size::Anno117 { .. } => {
                 let chance = rules.chance.as_ref().ok_or("the chances of the mirror")?;
@@ -129,7 +135,7 @@ impl Mirror {
             }
         };
         let mut array = 0;
-        unsafe { (gl.glGenVertexArrays)(1, &mut array) };
+        gl.makes_array(&mut array);
         let mask = Target::new(format, 1, true);
         let results = if rules.chance.is_some() { 2 } else { 1 };
         Ok(Self { rules, mask, result: Target::new(RGBA16F, results, false), passes, array })
@@ -147,14 +153,12 @@ impl Mirror {
             Size::Anno117 { halved, .. } => own >> halved,
         });
         self.turns(gl, small)?;
-        unsafe {
-            (gl.glDisable)(BLEND);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDepthFunc)(LESS);
-            (gl.glDepthMask)(1);
-            (gl.glClearColor)(0.0, 0.0, 0.0, 0.0);
-            (gl.glClear)(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
-        }
+        gl.glDisable(BLEND);
+        gl.glEnable(DEPTH_TEST);
+        gl.glDepthFunc(LESS);
+        gl.glDepthMask(1);
+        gl.glClearColor(0.0, 0.0, 0.0, 0.0);
+        gl.glClear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
         let mut own = vec![("u_water_mask".into(), Value::Ints(1, vec![1]))];
         if self.is_over_time() {
             let says = self.rules.number("SAYS_ROUGH") as f32;
@@ -189,18 +193,16 @@ impl Mirror {
         self.turns(gl, small)?;
         let Passes::Anno117(own) = &mut self.passes else { return Ok(None) };
         let before = own.camera.filter(|_| scene != 0);
-        unsafe {
-            (gl.glDisable)(BLEND);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDepthFunc)(ALWAYS);
-            (gl.glDepthMask)(1);
-            (gl.glBindVertexArray)(self.array);
-        }
+        gl.glDisable(BLEND);
+        gl.glDisable(CULL_FACE);
+        gl.glEnable(DEPTH_TEST);
+        gl.glDepthFunc(ALWAYS);
+        gl.glDepthMask(1);
+        gl.glBindVertexArray(self.array);
         let read = [("u_normals", normals), ("u_rough", rough), ("u_depth", depth)];
         let settings = vec![("u_downscale".into(), Value::Ints(1, vec![halved as i32]))];
         fill(gl, &mut own.walls, &read, &settings);
-        unsafe { (gl.glDepthFunc)(LESS) };
+        gl.glDepthFunc(LESS);
         let Some([last, last_view]) = before else {
             own.camera = Some([*straight, *view]);
             self.result.forget(gl); // it says nothing of this camera
@@ -215,19 +217,18 @@ impl Mirror {
     /// Follow the mirrored views. What the water has to be told then, and the texture that is in
     /// *unit* from now on. Another framebuffer is bound afterwards.
     pub fn trace(&mut self, gl: &Gl, seen: &Seen, unit: u32) -> Result<Settings, String> {
-        unsafe {
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glDisable)(BLEND);
-            (gl.glBindVertexArray)(self.array);
-        }
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(CULL_FACE);
+        gl.glDisable(BLEND);
+        gl.glBindVertexArray(self.array);
         let size = self.mask.size;
         let water = self.mask.colors[0];
         let mut camera: Settings =
             vec![("u_proj".into(), matrix(seen.projection)), ("u_view".into(), matrix(seen.view))];
         let mut using = [0.0; 4];
         match &mut self.passes {
-            Passes::Anno1800 { trace, smooth, traced, across } => {
+            Passes::Anno1800(own) => {
+                let Traced { trace, smooth, traced, across } = &mut **own;
                 let Size::Anno1800 { factor, range, .. } = self.rules.size else {
                     return Err("the rules of another game".into());
                 };
@@ -337,13 +338,11 @@ impl Mirror {
                 own.count = own.count.wrapping_add(1);
             }
         }
-        unsafe {
-            (gl.glBindVertexArray)(0);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glActiveTexture)(TEXTURE0 + unit);
-            (gl.glBindTexture)(TEXTURE_2D, self.result.colors[0]);
-            (gl.glActiveTexture)(TEXTURE0);
-        }
+        gl.glBindVertexArray(0);
+        gl.glEnable(DEPTH_TEST);
+        gl.glActiveTexture(TEXTURE0 + unit);
+        gl.glBindTexture(TEXTURE_2D, self.result.colors[0]);
+        gl.glActiveTexture(TEXTURE0);
         Ok(vec![
             ("u_water_mask".into(), Value::Ints(1, vec![0])),
             ("u_water_has_mirror".into(), Value::Ints(1, vec![1])),
@@ -355,7 +354,8 @@ impl Mirror {
         self.mask.forget(gl);
         self.result.forget(gl);
         let programs = match &mut self.passes {
-            Passes::Anno1800 { trace, smooth, traced, across } => {
+            Passes::Anno1800(own) => {
+                let Traced { trace, smooth, traced, across } = &mut **own;
                 traced.forget(gl);
                 across.forget(gl);
                 vec![trace.id, smooth.id]
@@ -372,10 +372,8 @@ impl Mirror {
                 [walls, nearest, further, trace, place, time].map(|own| own.id).to_vec()
             }
         };
-        unsafe {
-            programs.into_iter().for_each(|own| (gl.glDeleteProgram)(own));
-            (gl.glDeleteVertexArrays)(1, &self.array);
-        }
+        programs.into_iter().for_each(|own| gl.glDeleteProgram(own));
+        gl.deletes_array(self.array);
     }
 }
 
@@ -385,31 +383,27 @@ fn even(gl: &Gl, own: &mut Target, size: [i32; 2]) -> Result<(), String> {
         return Ok(());
     }
     own.ready(gl, size, 0)?;
-    unsafe {
-        (gl.glActiveTexture)(TEXTURE0);
-        (gl.glBindTexture)(TEXTURE_2D, own.colors[0]);
-        for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-            (gl.glTexParameteri)(TEXTURE_2D, what, LINEAR);
-        }
+    gl.glActiveTexture(TEXTURE0);
+    gl.glBindTexture(TEXTURE_2D, own.colors[0]);
+    for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
+        gl.glTexParameteri(TEXTURE_2D, what, LINEAR);
     }
     Ok(())
 }
 
 /// Draw all pixels of what is bound.
 fn fill(gl: &Gl, program: &mut Program, read: &[(&str, u32)], settings: &Settings) {
-    unsafe { (gl.glUseProgram)(program.id) };
+    gl.glUseProgram(program.id);
     for (unit, &(name, texture)) in (FIRST_UNIT..).zip(read) {
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + unit);
-            (gl.glBindTexture)(TEXTURE_2D, texture);
-        }
+        gl.glActiveTexture(TEXTURE0 + unit);
+        gl.glBindTexture(TEXTURE_2D, texture);
         program.set_one(gl, name, &Value::Ints(1, vec![unit as i32]));
     }
     program.set(gl, settings);
-    unsafe {
-        (gl.glActiveTexture)(TEXTURE0);
-        (gl.glDrawArrays)(TRIANGLES, 0, 3);
-    }
+    gl.glActiveTexture(TEXTURE0);
+    // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound has
+    // no streams, the shader makes the corners from their numbers.
+    unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
 }
 
 fn whether(own: bool) -> Value {
@@ -448,49 +442,42 @@ impl Pyramid {
         }
         self.forget(gl);
         (self.of, self.sizes) = (size, halves(size));
-        unsafe {
-            (gl.glGenFramebuffers)(1, &mut self.buffer);
-            (gl.glGenTextures)(1, &mut self.texture);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, self.texture);
-            for (level, &[across, down]) in (0..).zip(&self.sizes) {
-                let kind = TEXTURE_2D;
-                (gl.glTexImage2D)(kind, level, R32F, across, down, 0, RED, FLOAT, null());
-            }
-            (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST_LEVEL);
-            (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+        gl.makes_frame(&mut self.buffer);
+        gl.makes_texture(&mut self.texture);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, self.texture);
+        for (level, &size) in (0..).zip(&self.sizes) {
+            gl.has_flat(TEXTURE_2D, level, R32F, size, RED);
         }
+        gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST_LEVEL);
+        gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
     }
 
     /// Draw into the *level*; only the one before it stays readable.
     fn begin(&self, gl: &Gl, level: usize) -> Result<(), String> {
         let before = level.saturating_sub(1);
         let [across, down] = self.sizes[level];
-        let good = unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, self.buffer);
+        let good = {
+            gl.glBindFramebuffer(FRAMEBUFFER, self.buffer);
             let (what, place) = (TEXTURE_2D, COLOR_PLACE);
-            (gl.glFramebufferTexture2D)(FRAMEBUFFER, place, what, self.texture, level as i32);
+            gl.glFramebufferTexture2D(FRAMEBUFFER, place, what, self.texture, level as i32);
             self.readable(gl, before, before);
-            (gl.glViewport)(0, 0, across, down);
-            level > 0 || (gl.glCheckFramebufferStatus)(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
+            gl.glViewport(0, 0, across, down);
+            level > 0 || gl.glCheckFramebufferStatus(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
         };
         good.then_some(()).ok_or("the card gives no pyramid of depths".into())
     }
 
     fn readable(&self, gl: &Gl, first: usize, last: usize) {
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, self.texture);
-            (gl.glTexParameteri)(TEXTURE_2D, BASE_LEVEL, first as i32);
-            (gl.glTexParameteri)(TEXTURE_2D, MAX_LEVEL, last as i32);
-        }
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, self.texture);
+        gl.glTexParameteri(TEXTURE_2D, BASE_LEVEL, first as i32);
+        gl.glTexParameteri(TEXTURE_2D, MAX_LEVEL, last as i32);
     }
 
     fn forget(&mut self, gl: &Gl) {
-        unsafe {
-            (gl.glDeleteFramebuffers)(1, &self.buffer);
-            (gl.glDeleteTextures)(1, &self.texture);
-        }
+        gl.deletes_frame(self.buffer);
+        gl.deletes_texture(self.texture);
         *self = Self::default();
     }
 }

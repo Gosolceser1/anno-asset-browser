@@ -4,6 +4,7 @@ use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::c_void;
 use std::ops::Range;
+use std::sync::Arc;
 
 use anno_cloth::strips::Look;
 use anno_crowd::hologram::Scan;
@@ -14,14 +15,17 @@ use anno_effects::small::Lights;
 use anno_files::daylight::Hour;
 use anno_files::dirt_117::Dirt;
 use anno_files::environment::{Cube, Skies};
+use anno_files::ghost_noise::GhostNoise;
 use anno_files::lamp_light::Shining as LampShining;
 use anno_files::mirror_rules::{MirrorRules, Size};
 use anno_files::particle_shadow::ParticleShadow;
 use anno_files::shadow::ShadowRules;
 use anno_files::smooth_shine::SmoothShine;
+use anno_files::style_marks::{self, JudgedBy};
 use anno_files::water::Waters;
 use anno_files::whole_object_117;
 use anno_render::bits::{Bits, BitsPass};
+use anno_render::collapse::{self, Collapse};
 use anno_render::contact_shade::ContactShade;
 use anno_render::corner_shade::CornerShade;
 use anno_render::cutouts::{NUMBERS, Openings};
@@ -37,7 +41,7 @@ use anno_render::mirror::Mirror;
 use anno_render::planned::Planned;
 use anno_render::probes::{Probes, Surroundings};
 use anno_render::renderer::Reflects;
-use anno_render::renderer::{Frame, HALF, Marks, Renderer, Spot, sides, wires};
+use anno_render::renderer::{Frame, HALF, Marks, Renderer, Spot, Tells, Verdict, tells, wires};
 use anno_render::ripples::Ripples;
 use anno_render::scene::{Block, Corners, Material, Settings, Stream, Value};
 use anno_render::sky_cubes::SkyCubes;
@@ -81,6 +85,7 @@ use crate::planned::{Held, Plans};
 use crate::slicing::{self, Shape};
 use crate::smoke::{Around, Smoke};
 use crate::stills::Stills;
+use crate::style_view::verdict;
 use crate::sun_goes::SunGoes;
 use crate::swaying::{Blowing, Gale};
 use crate::tiny::Tiny;
@@ -152,7 +157,13 @@ pub struct Shown {
     only_simpler: HashMap<usize, Vec<usize>>,
     /// Its edges are drawn, and not its faces.
     wires: bool,
-    sides: bool,
+    /// What colours tell instead of light.
+    tells: Tells,
+    /// The picture of colours of each material.
+    pictures: Vec<Option<String>>,
+    /// What the style check found of these pictures, once it was asked.
+    judged: Option<Arc<style_marks::Marks>>,
+    judges: Option<JudgedBy>,
     lines: Lines,
     /// How the sun of the game casts shadows; None: it casts none.
     shadow: Option<(ShadowRules, Cut)>,
@@ -209,6 +220,8 @@ pub struct Shown {
     /// How many materials there are.
     looks: usize,
     moves: Moves,
+    /// The small things on the pieces: the number of the first, and the piece of each.
+    things: (u32, Vec<u32>),
     /// The first corner of each block, and how far its middle is from its place now.
     away: HashMap<u32, Way>,
     begins: Vec<u32>,
@@ -272,6 +285,9 @@ fn farther(place: Point) -> f64 {
     from.map_or(1.0, |own| own / crate::simpler::length(place).max(1e-9))
 }
 
+/// The way of the wind, how strong it is, and the most that it can be.
+pub type Blows = ([f64; 2], f64, f64);
+
 impl Shown {
     /// Whether is drawn too what no part of the sun's map shows, and what no picture does.
     #[cfg(test)]
@@ -303,10 +319,32 @@ impl Shown {
         which: anno_files::game::Which,
         lamps: Option<&lamp_shadows_117::Texts>,
         burnt: Option<&str>,
+        collapse: Option<&collapse::Texts>,
     ) {
-        self.renderer.prepares(lamps, burnt);
+        self.renderer.prepares(lamps, burnt, collapse);
         // Smoke and fire: who needs them tells why there are none.
         let _ = Particles::new(self.renderer.gl(), which);
+    }
+
+    /// What draws a building that is taken away as its game does, with the noise it reads (`collapse`).
+    pub fn has_collapse(&mut self, own: collapse::Texts, noise: &GhostNoise) -> Result<(), String> {
+        self.renderer.has_collapse(own, noise)
+    }
+
+    /// These fall in the pictures that follow, until the next call; false: `has_collapse` was not called or failed.
+    /// The small things on their pieces (chimneys, window frames) go with them.
+    pub fn collapses(&mut self, all: &[Collapse]) -> bool {
+        let whole = |own: &Collapse| Collapse {
+            pieces: with_things(&own.pieces, &self.things),
+            ..own.clone()
+        };
+        let all: Vec<Collapse> = all.iter().map(whole).collect();
+        self.renderer.collapses(&all)
+    }
+
+    #[cfg(test)]
+    pub fn has_lava(&self) -> bool {
+        self.lava.is_some()
     }
 
     #[cfg(test)]
@@ -327,7 +365,7 @@ impl Shown {
         mut day: Option<&mut Day>,
     ) -> Result<Self, String> {
         let find = |name: &str| address(name).map_or(std::ptr::null(), |own| own.cast::<c_void>());
-        // The context stays current in this thread as long as there is a Card.
+        // SAFETY: the context stays current in this thread as long as there is a Card.
         let mut renderer = unsafe { Renderer::new(&find) }?;
         opening_times::took("the renderer");
         let sharp = model.rules.sharpness.map(|own| own as f32);
@@ -456,6 +494,7 @@ impl Shown {
             has_stone: model.rocks.is_some(),
         };
         opening_times::took("waves");
+        let pictures = model.looks.iter().map(|own| own.diffuse.clone()).collect();
         let mut files = Leaving::new(std::mem::take(&mut model.pictures), &model.looks);
         let mut materials = Vec::with_capacity(model.looks.len());
         for own in &model.looks {
@@ -550,6 +589,8 @@ impl Shown {
         };
         let blocks = model.blocks.iter().filter(has_corners).map(own);
         let moves = turns::beside(|| Moves::new(split, blocks));
+        let hosts = split.things.iter().map(|own| own.piece as u32).collect();
+        let things = (split.boxes.len() as u32, hosts);
         renderer.shades = shade.as_ref().map(|own| own.which);
         renderer.stone_text = model.rocks;
         renderer.wind_text = model.winds;
@@ -619,7 +660,7 @@ impl Shown {
         let on_card =
             living.as_ref().filter(|_| is_117 && std::env::args().any(|own| own == "--poses"));
         let on_card = on_card.and_then(Living::on_card).filter(|own| {
-            // The context is that of `Renderer::new`.
+            // SAFETY: the context is that of `Renderer::new`.
             let made = unsafe { renderer.poses_itself(&find, &own.frames.keys, &own.joints) };
             let tells = |why: &String| {
                 crate::journal::tells(&format!("the processor poses the joints: {why}"))
@@ -654,7 +695,10 @@ impl Shown {
             hour: Hour::plain(false),
             only_simpler,
             wires: false,
-            sides: false,
+            tells: Tells::Nothing,
+            pictures,
+            judged: model.marks.take(),
+            judges: None,
             lines: Lines::default(),
             shadow,
             room: [model.low, model.high],
@@ -723,6 +767,7 @@ impl Shown {
             open_holes: HashMap::new(),
             looks: count,
             moves,
+            things,
             away: HashMap::new(),
             begins,
         };
@@ -828,10 +873,35 @@ impl Shown {
             let bones = self.living.as_ref().map(|own| own.bones(now)).unwrap_or_default();
             self.lights(&bones);
         }
-        (self.wires, self.sides) = (wishes.wireframe, wishes.sides);
+        self.wires = wishes.wireframe;
+        self.tells = match wishes.judges {
+            Some(_) => Tells::Verdicts,
+            None if wishes.sides => Tells::Sides,
+            None => Tells::Nothing,
+        };
+        self.judges = wishes.judges;
+        self.shows_verdicts();
         self.renderer.shows_inside = wishes.inside || wishes.sides;
         self.renderer.moved(); // another sun
         Ok(())
+    }
+
+    /// What the style check found of its pictures, for `Sees::Judges`.
+    pub fn is_judged(&mut self, own: Arc<style_marks::Marks>) {
+        self.judged = Some(own);
+        self.shows_verdicts();
+    }
+
+    fn shows_verdicts(&mut self) {
+        let of = |by: JudgedBy| {
+            let one = |own: &Option<String>| match (&self.judged, own) {
+                (Some(all), Some(name)) => verdict(all.of(name, by)),
+                _ => Verdict::None,
+            };
+            self.pictures.iter().map(one).collect()
+        };
+        let all = self.judges.map(of).unwrap_or_default();
+        self.renderer.judges(all);
     }
 
     /// Whether its sun is still on the way to the camera at *now*.
@@ -1220,7 +1290,7 @@ impl Shown {
     }
 
     /// The second that explosions go by, the hour and the wind that they stand in.
-    pub fn burns_in(&self, wind: Option<&mut Wind>) -> (f64, &Hour, Option<([f64; 2], f64, f64)>) {
+    pub fn burns_in(&self, wind: Option<&mut Wind>) -> (f64, &Hour, Option<Blows>) {
         let wind = wind.map(|own| {
             let (way, strong) = own.at(self.lived);
             (way, strong, own.rules.limit)
@@ -1654,11 +1724,9 @@ impl Shown {
         if let Some((own, noise)) = &self.dirt {
             if let Some(unit) = usual::unit("u_wind_noise") {
                 let gl = self.renderer.gl();
-                unsafe {
-                    (gl.glActiveTexture)(TEXTURE0 + unit);
-                    (gl.glBindTexture)(TEXTURE_2D, *noise);
-                    (gl.glActiveTexture)(TEXTURE0);
-                }
+                gl.glActiveTexture(TEXTURE0 + unit);
+                gl.glBindTexture(TEXTURE_2D, *noise);
+                gl.glActiveTexture(TEXTURE0);
             }
             settings.extend(dirty(own));
         }
@@ -1689,7 +1757,7 @@ impl Shown {
         settings.push(("u_cloth_damage".into(), Value::Floats(1, vec![damage])));
         settings.push(("u_damage".into(), Value::Floats(1, vec![self.dirty() as f32])));
         settings.extend(wires(self.wires));
-        settings.extend(sides(self.sides && !self.wires));
+        settings.extend(tells(if self.wires { Tells::Nothing } else { self.tells }));
         settings
     }
 
@@ -1727,7 +1795,7 @@ impl Shown {
         } else {
             self.sun_goes = SunGoes::default();
         }
-        if self.wires || self.sides || back(view).is_none() || self.is_gone() {
+        if self.wires || self.tells != Tells::Nothing || back(view).is_none() || self.is_gone() {
             // One picture of a camera that is nowhere shows nothing: it needs no shadow either,
             // and lines have none.
             self.renderer.no_shades();
@@ -1942,6 +2010,7 @@ impl Shown {
             return Ok(Rest(false));
         }
         self.renderer.draw_solid(&frame)?;
+        self.renderer.draw_collapse(&frame)?;
         if self.scan.is_some() {
             let away = &self.away;
             self.renderer.draw_edges(&frame, view, |block| moved(block, away))?;
@@ -1998,11 +2067,9 @@ impl Shown {
                 own.push(("u_inv_view_proj".into(), Value::Matrices4(into)));
                 // The scene lies where the second colours are: no water has those.
                 for (name, texture) in ["u_second_diffuse", "u_water_depth"].iter().zip(textures) {
-                    unsafe {
-                        let unit = usual::unit(name).unwrap_or_default();
-                        (gl.glActiveTexture)(TEXTURE0 + unit);
-                        (gl.glBindTexture)(anno_render::gl::TEXTURE_2D, texture);
-                    }
+                    let unit = usual::unit(name).unwrap_or_default();
+                    gl.glActiveTexture(TEXTURE0 + unit);
+                    gl.glBindTexture(anno_render::gl::TEXTURE_2D, texture);
                 }
             }
             own.extend(told);
@@ -2041,4 +2108,22 @@ fn dirty(own: &Dirt) -> [(String, Value); 3] {
         ("u_dirt_grows".into(), Value::Floats(3, floats(&own.grows))),
         ("u_dirt_color".into(), Value::Floats(3, floats(&own.color))),
     ]
+}
+
+/// Those *pieces* and the small *things* on them, which have numbers of their own.
+fn with_things(pieces: &BTreeSet<u32>, (first, hosts): &(u32, Vec<u32>)) -> BTreeSet<u32> {
+    let things = (*first..).zip(hosts).filter(|own| pieces.contains(own.1)).map(|own| own.0);
+    pieces.iter().copied().chain(things).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_falls_takes_the_small_things_on_it_along() {
+        // Three pieces, 0 to 2; the things 3 to 6 are on 1, 0, 1 and 2.
+        let found = with_things(&BTreeSet::from([1, 2]), &(3, vec![1, 0, 1, 2]));
+        assert_eq!(found, BTreeSet::from([1, 2, 3, 5, 6]));
+    }
 }

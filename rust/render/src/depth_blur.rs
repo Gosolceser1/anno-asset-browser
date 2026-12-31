@@ -67,7 +67,7 @@ impl DepthBlur {
     pub fn new(gl: &Gl) -> Result<Self, String> {
         let program = Program::new(gl, VERTEX, FRAGMENT)?;
         let mut array = 0;
-        unsafe { (gl.glGenVertexArrays)(1, &mut array) };
+        gl.makes_array(&mut array);
         Ok(Self { program, copied: Target::new(RGBA8, 1, false), array })
     }
 
@@ -85,41 +85,39 @@ impl DepthBlur {
         let is_new = self.copied.buffer == 0 || self.copied.size != size;
         self.copied.ready(gl, size, 0)?;
         let [wide, high] = size;
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, self.copied.colors[0]);
-            if is_new {
-                for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                    (gl.glTexParameteri)(TEXTURE_2D, what, LINEAR);
-                }
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, self.copied.colors[0]);
+        if is_new {
+            for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
+                gl.glTexParameteri(TEXTURE_2D, what, LINEAR);
             }
-            (gl.glBindFramebuffer)(READ_FRAMEBUFFER, into);
-            (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, self.copied.buffer);
-            let (what, how) = (COLOR_BUFFER_BIT, NEAREST as u32);
-            (gl.glBlitFramebuffer)(0, 0, wide, high, 0, 0, wide, high, what, how);
-            (gl.glBindFramebuffer)(FRAMEBUFFER, into);
-            (gl.glViewport)(0, 0, wide, high);
-            for what in [DEPTH_TEST, BLEND, CULL_FACE] {
-                (gl.glDisable)(what);
-            }
-            (gl.glUseProgram)(self.program.id);
-            (gl.glActiveTexture)(TEXTURE0 + 1);
-            (gl.glBindTexture)(TEXTURE_2D, depth);
-            (gl.glActiveTexture)(TEXTURE0);
-            self.program.set(gl, &settings);
-            (gl.glBindVertexArray)(self.array);
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glBindVertexArray)(0);
-            (gl.glEnable)(DEPTH_TEST);
         }
+        gl.glBindFramebuffer(READ_FRAMEBUFFER, into);
+        gl.glBindFramebuffer(DRAW_FRAMEBUFFER, self.copied.buffer);
+        let (what, how) = (COLOR_BUFFER_BIT, NEAREST as u32);
+        gl.glBlitFramebuffer(0, 0, wide, high, 0, 0, wide, high, what, how);
+        gl.glBindFramebuffer(FRAMEBUFFER, into);
+        gl.glViewport(0, 0, wide, high);
+        for what in [DEPTH_TEST, BLEND, CULL_FACE] {
+            gl.glDisable(what);
+        }
+        gl.glUseProgram(self.program.id);
+        gl.glActiveTexture(TEXTURE0 + 1);
+        gl.glBindTexture(TEXTURE_2D, depth);
+        gl.glActiveTexture(TEXTURE0);
+        self.program.set(gl, &settings);
+        gl.glBindVertexArray(self.array);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindVertexArray(0);
+        gl.glEnable(DEPTH_TEST);
         Ok(())
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         self.copied.forget(gl);
-        unsafe {
-            (gl.glDeleteVertexArrays)(1, &self.array);
-            (gl.glDeleteProgram)(self.program.id);
-        }
+        gl.deletes_array(self.array);
+        gl.glDeleteProgram(self.program.id);
     }
 }

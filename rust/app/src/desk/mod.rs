@@ -11,7 +11,7 @@ mod blender;
 mod build_bar;
 mod build_menu;
 mod building;
-mod caches;
+pub mod caches;
 mod card;
 mod census;
 mod chain;

@@ -24,7 +24,10 @@ fn plots(shelf: &Shelf, all: &[(&str, Place)]) -> Vec<(usize, Tile)> {
         for [x, z] in Ground::read(cfg, &shelf.game).into_iter().flat_map(|own| own.tiles) {
             let mut at = *place;
             at.then(Place { position: [x, 0.0, z], ..Place::default() });
-            found.push((number, Tile { middle: [at.position[0], at.position[2]], quarters: [true; 4] }));
+            found.push((
+                number,
+                Tile { middle: [at.position[0], at.position[2]], quarters: [true; 4] },
+            ));
         }
     }
     found
@@ -36,7 +39,9 @@ fn with_all_between(tiles: &[Tile]) -> Vec<Tile> {
     let mut all: Vec<[f64; 2]> = tiles.iter().map(|own| own.middle).collect();
     all.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
     all.dedup();
-    let turns = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let turns = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| {
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    };
     let half = |all: &mut dyn Iterator<Item = [f64; 2]>| {
         let mut line: Vec<[f64; 2]> = Vec::new();
         for own in all {
@@ -53,10 +58,13 @@ fn with_all_between(tiles: &[Tile]) -> Vec<Tile> {
     let (Some(low), Some(high)) = (all.first(), all.last()) else { return Vec::new() };
     let up = all.iter().map(|own| own[1]);
     let [bottom, top] = [up.clone().fold(f64::MAX, f64::min), up.fold(f64::MIN, f64::max)];
-    let is_in = |at: [f64; 2]| line.iter().zip(line.iter().cycle().skip(1)).all(|(a, b)| turns(*a, *b, at) >= 0.0);
+    let is_in = |at: [f64; 2]| {
+        line.iter().zip(line.iter().cycle().skip(1)).all(|(a, b)| turns(*a, *b, at) >= 0.0)
+    };
     let columns = 0..=(high[0] - low[0]) as usize;
     let places = columns.flat_map(|x| (0..=(top - bottom) as usize).map(move |z| [x, z]));
-    let between = places.map(|[x, z]| [low[0] + x as f64, bottom + z as f64]).filter(|at| is_in(*at));
+    let between =
+        places.map(|[x, z]| [low[0] + x as f64, bottom + z as f64]).filter(|at| is_in(*at));
     let between = between.map(|middle| Tile { middle, quarters: [true; 4] });
     tiles.iter().copied().chain(between).collect()
 }
@@ -100,7 +108,10 @@ mod tests {
         // In one row, and one alone.
         let all = with_all_between(&[one(0.5, 0.5), one(3.5, 0.5)]);
         assert!(is_there(&all, 1.5, 0.5) && is_there(&all, 2.5, 0.5) && !is_there(&all, 1.5, 1.5));
-        assert!(is_there(&with_all_between(&[one(0.5, 0.5)]), 0.5, 0.5) && with_all_between(&[]).is_empty());
+        assert!(
+            is_there(&with_all_between(&[one(0.5, 0.5)]), 0.5, 0.5)
+                && with_all_between(&[]).is_empty()
+        );
     }
 
     #[test]
@@ -110,7 +121,9 @@ mod tests {
             let shelf = Shelf::read(folder.as_ref()).unwrap();
             let mut many = std::collections::BTreeMap::<_, Vec<&str>>::new();
             for own in &shelf.catalogue.things {
-                let Some(file) = own.files.first().filter(|own| own.contains("/buildings/")) else { continue };
+                let Some(file) = own.files.first().filter(|own| own.contains("/buildings/")) else {
+                    continue;
+                };
                 let has_plot = !plots(&shelf, &[(file, Place::default())]).is_empty();
                 many.entry((has_plot, shelf.is_for_land(file))).or_default().push(file);
             }

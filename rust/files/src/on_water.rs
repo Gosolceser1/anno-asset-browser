@@ -33,8 +33,9 @@ mod tests {
     #[test]
     fn only_the_two_names_for_water_say_so() {
         let said = |name: &str| {
-            let text =
-                format!("<A><Values><Mesh><MeshPlacement>{name}</MeshPlacement></Mesh></Values></A>");
+            let text = format!(
+                "<A><Values><Mesh><MeshPlacement>{name}</MeshPlacement></Mesh></Values></A>"
+            );
             of(Node::read(&text).find("values"))
         };
         assert_eq!(["OnWater", "OnWaterSlope"].map(said), [Some(true); 2]);

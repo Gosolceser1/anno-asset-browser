@@ -10,7 +10,6 @@
 //! What differs: the ground is flat, where the games ask their terrain. Anno 117 pulls the lines 0.02 towards the camera
 //! before the division by w; how much that is hangs on the near plane of its camera, which is NOT FOUND, so it is left out.
 use std::collections::BTreeSet;
-use std::ffi::c_void;
 
 use anno_files::build_grid::Grid;
 use anno_files::game::Which;
@@ -61,14 +60,21 @@ const EDGE: f32 = 2.0;
 
 /// Two triangles along a line: to its right, seen from above in the picture, and for the edge of the grid to its left too.
 /// *bare*: how much of a line is there, at a place.
-fn line(found: &mut Vec<f32>, kind: f32, [from, to]: [[f64; 2]; 2], bare: impl Fn([f64; 2]) -> f32) {
+fn line(
+    found: &mut Vec<f32>,
+    kind: f32,
+    [from, to]: [[f64; 2]; 2],
+    bare: impl Fn([f64; 2]) -> f32,
+) {
     let left = if kind == EDGE { -1.0 } else { 0.0 };
     let corner = |is_end: bool, side: f32| {
         let (own, other) = if is_end { (to, from) } else { (from, to) };
         let [x, z, far_x, far_z] = [own[0], own[1], other[0], other[1]].map(|own| own as f32);
         [x, z, far_x, far_z, kind, side, f32::from(u8::from(is_end)), bare(own)]
     };
-    for (is_end, side) in [(false, 1.0), (false, left), (true, 1.0), (true, 1.0), (false, left), (true, left)] {
+    for (is_end, side) in
+        [(false, 1.0), (false, left), (true, 1.0), (true, 1.0), (false, left), (true, left)]
+    {
         found.extend(corner(is_end, side));
     }
 }
@@ -76,15 +82,19 @@ fn line(found: &mut Vec<f32>, kind: f32, [from, to]: [[f64; 2]; 2], bare: impl F
 impl Laid {
     /// TestTile: whether the tile that begins at *x*, *z* tiles from the start belongs to it.
     fn has(&self, [x, z]: [i32; 2]) -> bool {
-        let away = |axis: usize, own: i32| self.start[axis] + f64::from(own) + 0.5 - self.middle[axis];
+        let away =
+            |axis: usize, own: i32| self.start[axis] + f64::from(own) + 0.5 - self.middle[axis];
         away(0, x).hypot(away(1, z)) <= self.grid.radius
     }
 
     fn corners(&self) -> Vec<f32> {
-        let first = [0, 1].map(|axis| (self.middle[axis] - self.start[axis] - self.grid.radius).floor() as i32 - 1);
+        let first = [0, 1].map(|axis| {
+            (self.middle[axis] - self.start[axis] - self.grid.radius).floor() as i32 - 1
+        });
         let count = (2.0 * self.grid.radius).ceil() as i32 + 3;
         let mut found = Vec::new();
-        for (x, z) in (0..count * count).map(|own| (first[0] + own % count, first[1] + own / count)) {
+        for (x, z) in (0..count * count).map(|own| (first[0] + own % count, first[1] + own / count))
+        {
             if self.has([x, z]) {
                 self.tile([x, z], &mut found);
             }
@@ -93,7 +103,9 @@ impl Laid {
     }
 
     fn tile(&self, [x, z]: [i32; 2], found: &mut Vec<f32>) {
-        let at = |[dx, dz]: [f64; 2]| [self.start[0] + f64::from(x) + dx, self.start[1] + f64::from(z) + dz];
+        let at = |[dx, dz]: [f64; 2]| {
+            [self.start[0] + f64::from(x) + dx, self.start[1] + f64::from(z) + dz]
+        };
         let bare = |own: [f64; 2]| 1.0 - self.cover.at(own) as f32;
         let is_taken = |own: [i32; 2]| self.taken.contains(&own);
         let empty = is_taken([x, z]);
@@ -190,31 +202,27 @@ impl BuildGrid {
             Some(own) => own,
             none => {
                 let (program, mut array, mut buffer) = (Program::new(gl, VERTEX, FRAGMENT)?, 0, 0);
-                unsafe {
-                    (gl.glGenVertexArrays)(1, &mut array);
-                    (gl.glGenBuffers)(1, &mut buffer);
-                    (gl.glBindVertexArray)(array);
-                    (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
-                    for (at, parts, from) in [(0, 4, 0_usize), (1, 4, 16)] {
-                        (gl.glEnableVertexAttribArray)(at);
-                        (gl.glVertexAttribPointer)(at, parts, FLOAT, 0, 4 * NUMBERS as i32, from as *const _);
-                    }
+                gl.makes_array(&mut array);
+                gl.makes_buffer(&mut buffer);
+                gl.glBindVertexArray(array);
+                gl.glBindBuffer(ARRAY_BUFFER, buffer);
+                for (at, parts, from) in [(0, 4, 0_usize), (1, 4, 16)] {
+                    gl.reads_floats(buffer, at, parts, 4 * NUMBERS, from);
                 }
                 none.insert((program, array, buffer))
             }
         };
-        unsafe {
-            (gl.glBindVertexArray)(*array);
-            (gl.glBindBuffer)(ARRAY_BUFFER, *buffer);
-        }
+        gl.glBindVertexArray(*array);
+        gl.glBindBuffer(ARRAY_BUFFER, *buffer);
         if self.laid.as_ref() != Some(laid) {
             let own = laid.corners();
-            let from: *const c_void = own.as_ptr().cast();
-            unsafe { (gl.glBufferData)(ARRAY_BUFFER, size_of_val(&*own) as isize, from, STATIC_DRAW) };
+            gl.fills_buffer(ARRAY_BUFFER, &own, STATIC_DRAW);
             self.count = (own.len() / NUMBERS) as i32;
             self.laid = Some(laid.clone());
         }
-        let floats = |parts: u8, own: &[f64]| Value::Floats(parts, own.iter().map(|&own| own as f32).collect());
+        let floats = |parts: u8, own: &[f64]| {
+            Value::Floats(parts, own.iter().map(|&own| own as f32).collect())
+        };
         let matrix = |own: &Matrix| Value::Matrices4(own.iter().map(|&own| own as f32).collect());
         let own = &laid.grid;
         let bright = |[red, green, blue, covers]: [f32; 4]| {
@@ -222,43 +230,41 @@ impl BuildGrid {
             [red, green, blue, f64::from(covers)]
         };
         let colors = [own.fill, own.line, own.border].map(bright);
-        unsafe {
-            (gl.glUseProgram)(program.id);
-            program.set_one(gl, "u_proj", &matrix(seen.projection));
-            program.set_one(gl, "u_view", &matrix(seen.view));
-            program.set_one(gl, "u_level", &floats(1, &[seen.level]));
-            program.set_one(gl, "u_middle", &floats(2, &laid.middle));
-            program.set_one(gl, "u_thick", &floats(2, &[own.thin, own.thick]));
-            program.set_one(gl, "u_colors", &floats(4, colors.as_flattened()));
-            program.set_one(gl, "u_fade", &floats(2, &own.fade));
-            program.set_one(gl, "u_there", &floats(1, &[seen.there]));
-            if seen.over && laid.tiles != Tiles::Squares {
-                (gl.glEnable)(DEPTH_TEST);
-                (gl.glDepthFunc)(LEQUAL as u32);
-            } else {
-                (gl.glDisable)(DEPTH_TEST);
-            }
-            (gl.glDepthMask)(0);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glEnable)(BLEND);
-            // STANDARD_ALPHA_BLEND_STATES; the fourth number stays how much is covered.
-            (gl.glBlendFuncSeparate)(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-            (gl.glDrawArrays)(TRIANGLES, 0, self.count);
-            (gl.glDisable)(BLEND);
-            (gl.glDepthMask)(1);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glBindVertexArray)(0);
+        gl.glUseProgram(program.id);
+        program.set_one(gl, "u_proj", &matrix(seen.projection));
+        program.set_one(gl, "u_view", &matrix(seen.view));
+        program.set_one(gl, "u_level", &floats(1, &[seen.level]));
+        program.set_one(gl, "u_middle", &floats(2, &laid.middle));
+        program.set_one(gl, "u_thick", &floats(2, &[own.thin, own.thick]));
+        program.set_one(gl, "u_colors", &floats(4, colors.as_flattened()));
+        program.set_one(gl, "u_fade", &floats(2, &own.fade));
+        program.set_one(gl, "u_there", &floats(1, &[seen.there]));
+        if seen.over && laid.tiles != Tiles::Squares {
+            gl.glEnable(DEPTH_TEST);
+            gl.glDepthFunc(LEQUAL as u32);
+        } else {
+            gl.glDisable(DEPTH_TEST);
         }
+        gl.glDepthMask(0);
+        gl.glDisable(CULL_FACE);
+        gl.glEnable(BLEND);
+        // STANDARD_ALPHA_BLEND_STATES; the fourth number stays how much is covered.
+        gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+        // SAFETY: the context is current on this thread (`Gl::load`); the buffer has *count*
+        // corners, as many as were laid.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, self.count) };
+        gl.glDisable(BLEND);
+        gl.glDepthMask(1);
+        gl.glEnable(DEPTH_TEST);
+        gl.glBindVertexArray(0);
         Ok(())
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         if let Some((program, array, buffer)) = self.made.take() {
-            unsafe {
-                (gl.glDeleteProgram)(program.id);
-                (gl.glDeleteVertexArrays)(1, &array);
-                (gl.glDeleteBuffers)(1, &buffer);
-            }
+            gl.glDeleteProgram(program.id);
+            gl.deletes_array(array);
+            gl.deletes_buffer(buffer);
         }
         self.laid = None;
     }
@@ -271,7 +277,14 @@ mod tests {
     fn laid(tiles: Tiles, radius: f64, covers: [f32; 3]) -> Laid {
         let [fill, line, border] = covers.map(|own| [1.0, 1.0, 1.0, own]);
         let grid = Grid { fill, line, border, thick: 0.1, thin: 0.1, radius, fade: [0.0; 2] };
-        Laid { grid, tiles, start: [0.0; 2], middle: [0.5; 2], taken: BTreeSet::new(), cover: Cover::default() }
+        Laid {
+            grid,
+            tiles,
+            start: [0.0; 2],
+            middle: [0.5; 2],
+            taken: BTreeSet::new(),
+            cover: Cover::default(),
+        }
     }
 
     fn kinds(own: &Laid) -> [usize; 3] {

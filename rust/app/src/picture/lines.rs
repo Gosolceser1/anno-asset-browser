@@ -4,7 +4,6 @@ use anno_crowd::boxes::Ends;
 use anno_crowd::motion::alone::Place as Alone;
 use anno_crowd::motion::named::Opened as Named;
 use anno_effects::shape::Block;
-use anno_render::gl::FRAMEBUFFER_BINDING;
 
 use crate::camera::Matrix;
 use crate::cuts::{self};
@@ -94,11 +93,11 @@ impl Scene {
             behind[guide..].iter_mut().for_each(|own| own.1 = cut.rest_of(&own.1));
         }
         if behind.iter().any(|own| !own.1.is_empty()) {
-            let (gl, mut into) = (self.model.gl(), 0);
-            unsafe { (gl.glGetIntegerv)(FRAMEBUFFER_BINDING, &mut into) };
+            let gl = self.model.gl();
+            let into = gl.bound_frame();
             let depth = match self.wishes.is_plain() {
-                true => self.plain.depth_after(gl, into as u32)?,
-                false => self.finish.depth_after(gl, into as u32)?,
+                true => self.plain.depth_after(gl, into)?,
+                false => self.finish.depth_after(gl, into)?,
             };
             self.model.lines_behind((projection, view), &behind, depth)?;
         }

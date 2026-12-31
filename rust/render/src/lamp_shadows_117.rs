@@ -28,7 +28,8 @@ use crate::targets::{DepthTarget, beside};
 use crate::usual;
 
 const OWN: &str = include_str!("../shaders/lamp_shadows_117.glsl");
-const POSITIONS: [(&str, &str); 2] = [("position", "turned_apart(rest_normal)"), ("v_world", "turned_apart(normal)")];
+const POSITIONS: [(&str, &str); 2] =
+    [("position", "turned_apart(rest_normal)"), ("v_world", "turned_apart(normal)")];
 /// Where plant_wind lets a corner stand, and what lets all of them.
 const STANDS: [&str; 2] = ["if (mode == 0 || mode == 8) {", "if (true) {"];
 /// What the shipped text of the caster asks for. Where the wind of the game is in the shader, that
@@ -55,11 +56,13 @@ impl Texts {
         let own = &rules.texts;
         let (head, rest) = OWN.split_once("//@ lookup\n").unwrap_or_default();
         let (lookup, caster) = rest.split_once("//@ caster\n").unwrap_or_default();
-        let number = |own: &str| if own.contains('.') { own.to_owned() } else { format!("{own}.0") };
+        let number =
+            |own: &str| if own.contains('.') { own.to_owned() } else { format!("{own}.0") };
         let taps = |own: &(String, String)| format!("{}, {}", number(&own.1), own.0);
         let near = format!("{:?}", own.near);
         let across = (rules.numbers.atlas / rules.numbers.tile).to_string();
-        let rows: Vec<String> = own.samples.iter().map(|[x, y]| format!("vec4({x:?}, {y:?}, 0.0, 0.0)")).collect();
+        let rows: Vec<String> =
+            own.samples.iter().map(|[x, y]| format!("vec4({x:?}, {y:?}, 0.0, 0.0)")).collect();
         let (many, rows) = (rows.len(), rows.join(", "));
         let offsets = format!("const vec4 cShadowSampleOffsets[{many}] = vec4[{many}]({rows});\n");
         let shipped = offsets + &own.lookup.replace("MUL(", "SHADOW_MUL(");
@@ -80,8 +83,9 @@ impl Texts {
     /// The scene's fragment shader with those shadows.
     pub fn scene(&self, text: &str) -> String {
         debug_assert!([LIGHT, LIGHTS].iter().all(|own| text.matches(own).count() == 1));
-        let shaded =
-            format!("        intensity *= lamp_shadow(p, at);\n        if (intensity <= 0.0) continue;\n{LIGHT}");
+        let shaded = format!(
+            "        intensity *= lamp_shadow(p, at);\n        if (intensity <= 0.0) continue;\n{LIGHT}"
+        );
         text.replacen(LIGHT, &shaded, 1).replacen(LIGHTS, &format!("{}{LIGHTS}", self.lookup), 1)
     }
 
@@ -130,8 +134,11 @@ impl From {
 
     /// Whether the lamp still stands as it did, but for that *slack*.
     fn stands(&self, was: &Self, slack: f64) -> bool {
-        let off = |own: [f64; 3], was: [f64; 3]| (0..3).any(|axis| (own[axis] - was[axis]).abs() > slack);
-        !off(self.place, was.place) && !off(self.away, was.away) && (self.reach, self.cone) == (was.reach, was.cone)
+        let off =
+            |own: [f64; 3], was: [f64; 3]| (0..3).any(|axis| (own[axis] - was[axis]).abs() > slack);
+        !off(self.place, was.place)
+            && !off(self.away, was.away)
+            && (self.reach, self.cone) == (was.reach, was.cone)
     }
 
     fn faces(&self) -> usize {
@@ -195,7 +202,20 @@ impl Shadows {
         let (atlas, drawn, was) = (DepthTarget::default(), HashMap::new(), HashMap::new());
         let (wander, owners) = (BTreeSet::new(), BTreeSet::new());
         let (fades, at_once, now) = (HashMap::new(), false, 0.0);
-        Self { rules, plan, atlas, drawn, fades, at_once, now, was, wander, owners, frame: 0, behind: false }
+        Self {
+            rules,
+            plan,
+            atlas,
+            drawn,
+            fades,
+            at_once,
+            now,
+            was,
+            wander,
+            owners,
+            frame: 0,
+            behind: false,
+        }
     }
 
     /// Draw what changed of the maps of *lamps*, each with its number, seen from an eye in the picture that the matrix
@@ -211,8 +231,11 @@ impl Shadows {
         mut draw: impl FnMut(&[(Settings, Sees)]),
     ) -> Result<(), String> {
         let near = self.rules.texts.near;
-        let shining: HashMap<usize, From> =
-            lamps.iter().map(|(key, own)| (*key, From::of(own))).filter(|(_, own)| own.reach > near).collect();
+        let shining: HashMap<usize, From> = lamps
+            .iter()
+            .map(|(key, own)| (*key, From::of(own)))
+            .filter(|(_, own)| own.reach > near)
+            .collect();
         let (planes, beyond) = (seen::planes(into), self.rules.numbers.beyond);
         let mut asks: Vec<Asks> = shining
             .iter()
@@ -221,7 +244,14 @@ impl Shadows {
                     Some(cone) => seen::cone(&planes, own.place, own.away, own.reach, cone),
                     None => seen::all_around(&planes, own.place, own.reach, beyond),
                 };
-                Asks { key, place: own.place, reach: own.reach, cone: own.cone, seen, is_wanted: true }
+                Asks {
+                    key,
+                    place: own.place,
+                    reach: own.reach,
+                    cone: own.cone,
+                    seen,
+                    is_wanted: true,
+                }
             })
             .collect();
         asks.sort_by_key(|own| own.key);
@@ -231,7 +261,9 @@ impl Shadows {
         let asks: Vec<Asks> = maps
             .keys()
             .map(|&key| (key, asks.binary_search_by_key(&(key / 2), |own| own.key)))
-            .filter_map(|(key, at)| Some(Asks { key, is_wanted: !going.contains_key(&key), ..asks[at.ok()?] }))
+            .filter_map(|(key, at)| {
+                Some(Asks { key, is_wanted: !going.contains_key(&key), ..asks[at.ok()?] })
+            })
             .collect();
         let is_seen = |own: &(&usize, &Fade)| own.1.share > 0.0 && !self.at_once;
         let seen: BTreeSet<usize> = self.fades.iter().filter(is_seen).map(|own| *own.0).collect();
@@ -244,30 +276,34 @@ impl Shadows {
             let own = asks.iter().find(|own| own.key == key);
             own.map_or(0.0, |own| self.plan.importance(own, eye))
         };
-        let ranks: HashMap<usize, f64> = self.plan.tiles.keys().map(|&key| (key, rank(key))).collect();
+        let ranks: HashMap<usize, f64> =
+            self.plan.tiles.keys().map(|&key| (key, rank(key))).collect();
         let chosen = self.stale(&shining, &maps, &ranks, of);
         self.frame += 1;
-        let drawn: Vec<(Tile, From, What)> =
-            chosen.iter().map(|key| (self.plan.tiles[key], shining[&(key / 2)], maps[key])).collect();
+        let drawn: Vec<(Tile, From, What)> = chosen
+            .iter()
+            .map(|key| (self.plan.tiles[key], shining[&(key / 2)], maps[key]))
+            .collect();
         if !drawn.is_empty() {
             beside(gl, || self.draw(gl, &drawn, &mut draw));
         }
         self.drawn.retain(|key, _| self.plan.tiles.contains_key(key));
         for (key, (tile, from, what)) in chosen.into_iter().zip(drawn) {
-            self.drawn.insert(key, Drawn { tile, from, what, changes: of(what), frame: self.frame });
+            self.drawn
+                .insert(key, Drawn { tile, from, what, changes: of(what), frame: self.frame });
         }
         self.fade();
         let slack = self.rules.numbers.slack;
         let waits = self.plan.tiles.keys().any(|key| !self.drawn.contains_key(key));
-        let is_old =
-            |(key, own): (&usize, &Drawn)| own.changes != of(own.what) || !shining[&(key / 2)].stands(&own.from, slack);
-        self.behind = waits || self.drawn.iter().any(is_old) || self.fades.values().any(|own| !own.is_done());
+        let is_old = |(key, own): (&usize, &Drawn)| {
+            own.changes != of(own.what) || !shining[&(key / 2)].stands(&own.from, slack)
+        };
+        self.behind =
+            waits || self.drawn.iter().any(is_old) || self.fades.values().any(|own| !own.is_done());
         if let Some(unit) = usual::unit("u_lamp_atlas") {
-            unsafe {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(TEXTURE_2D, self.atlas.texture);
-                (gl.glActiveTexture)(TEXTURE0);
-            }
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(TEXTURE_2D, self.atlas.texture);
+            gl.glActiveTexture(TEXTURE0);
         }
         Ok(())
     }
@@ -320,19 +356,24 @@ impl Shadows {
             self.owners.clear();
             return asks.iter().map(|own| (2 * own.key, What::All)).collect();
         };
-        let has_moved = |own: &Asks| was.get(&own.key).is_some_and(|was| !shining[&own.key].stands(was, numbers.slack));
+        let has_moved = |own: &Asks| {
+            was.get(&own.key).is_some_and(|was| !shining[&own.key].stands(was, numbers.slack))
+        };
         self.wander.extend(asks.iter().filter(|own| has_moved(own)).map(|own| own.key));
         let mut ranked: Vec<(bool, f64, &Asks)> = asks
             .iter()
             .map(|own| (!self.owners.contains(&own.key), self.plan.importance(own, eye), own))
             .filter(|own| own.1 > numbers.moving)
-            .filter(|(.., own)| self.wander.contains(&own.key) || reach.is_touched(own.place, own.reach))
+            .filter(|(.., own)| {
+                self.wander.contains(&own.key) || reach.is_touched(own.place, own.reach)
+            })
             .collect();
         // Who has one keeps it before another gets one.
         ranked.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
         // A new one waits until those that go away have given their squares back (0x14247dbd0 to 0x14247dbf4).
         let held = |own: &&usize| *own % 2 == 1 && !self.at_once;
-        let held: BTreeSet<usize> = self.plan.tiles.keys().filter(held).map(|own| own / 2).collect();
+        let held: BTreeSet<usize> =
+            self.plan.tiles.keys().filter(held).map(|own| own / 2).collect();
         let kept = |own: &usize| shining.get(own).map_or(0, From::faces);
         let (mut lamps, mut taken) = (held.len(), held.iter().map(kept).sum::<usize>());
         let mut squares = 0;
@@ -340,8 +381,12 @@ impl Shadows {
         for (.., own) in ranked {
             let more = shining[&own.key].faces();
             let is_held = held.contains(&own.key);
-            let has_room = is_held || lamps < numbers.lamps_a_frame && taken + more <= numbers.squares_a_frame;
-            if self.owners.len() < numbers.lamps_a_frame && squares + more <= numbers.squares_a_frame && has_room {
+            let has_room =
+                is_held || lamps < numbers.lamps_a_frame && taken + more <= numbers.squares_a_frame;
+            if self.owners.len() < numbers.lamps_a_frame
+                && squares + more <= numbers.squares_a_frame
+                && has_room
+            {
                 if !is_held {
                     (lamps, taken) = (lamps + 1, taken + more);
                 }
@@ -350,10 +395,9 @@ impl Shadows {
             }
         }
         let still = asks.iter().map(|own| own.key).filter(|own| !self.wander.contains(own));
-        let moving = self
-            .owners
-            .iter()
-            .map(|own| (2 * own + 1, if self.wander.contains(own) { What::All } else { What::Moving }));
+        let moving = self.owners.iter().map(|own| {
+            (2 * own + 1, if self.wander.contains(own) { What::All } else { What::Moving })
+        });
         still.map(|own| (2 * own, What::Still)).chain(moving).collect()
     }
 
@@ -362,11 +406,15 @@ impl Shadows {
         let numbers = &self.rules.numbers;
         let across = numbers.atlas / numbers.tile;
         let of = |key: usize| {
-            self.drawn.get(&key).zip(self.fades.get(&key)).map_or(0.0, |(Drawn { tile, .. }, fade)| {
-                let [column, row] = tile.at.map(|own| own / numbers.tile);
-                let above = (tile.size / numbers.tile).ilog2() as i32;
-                f64::from(1 + column + across * (row + across * above)) + fade.share.clamp(0.0, 1.0) / 2.0
-            })
+            self.drawn.get(&key).zip(self.fades.get(&key)).map_or(
+                0.0,
+                |(Drawn { tile, .. }, fade)| {
+                    let [column, row] = tile.at.map(|own| own / numbers.tile);
+                    let above = (tile.size / numbers.tile).ilog2() as i32;
+                    f64::from(1 + column + across * (row + across * above))
+                        + fade.share.clamp(0.0, 1.0) / 2.0
+                },
+            )
         };
         [of(2 * key), of(2 * key + 1), 0.0]
     }
@@ -409,33 +457,35 @@ impl Shadows {
         chosen
     }
 
-    fn draw(&self, gl: &Gl, maps: &[(Tile, From, What)], draw: &mut impl FnMut(&[(Settings, Sees)])) {
-        unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, self.atlas.buffer);
-            (gl.glViewport)(0, 0, self.atlas.size[0], self.atlas.size[1]);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDepthMask)(1);
-            (gl.glDisable)(BLEND);
-            (gl.glClearDepth)(0.0); // near 1, far 0
-            (gl.glEnable)(SCISSOR);
-            for (Tile { at: [x, y], size, .. }, from, _) in maps {
-                let [across, down] = lamp_plan_117::shape(from.cone, &self.rules.numbers);
-                (gl.glScissor)(*x, *y, across * size, down * size);
-                (gl.glClear)(DEPTH_BUFFER_BIT);
-            }
-            (gl.glDisable)(SCISSOR);
-            (gl.glClearDepth)(1.0);
-            (gl.glDepthFunc)(GREATER);
-            (0..CLIPS).for_each(|at| (gl.glEnable)(CLIP + at));
+    fn draw(
+        &self,
+        gl: &Gl,
+        maps: &[(Tile, From, What)],
+        draw: &mut impl FnMut(&[(Settings, Sees)]),
+    ) {
+        gl.glBindFramebuffer(FRAMEBUFFER, self.atlas.buffer);
+        gl.glViewport(0, 0, self.atlas.size[0], self.atlas.size[1]);
+        gl.glEnable(DEPTH_TEST);
+        gl.glDepthMask(1);
+        gl.glDisable(BLEND);
+        gl.glClearDepth(0.0); // near 1, far 0
+        gl.glEnable(SCISSOR);
+        for (Tile { at: [x, y], size, .. }, from, _) in maps {
+            let [across, down] = lamp_plan_117::shape(from.cone, &self.rules.numbers);
+            gl.glScissor(*x, *y, across * size, down * size);
+            gl.glClear(DEPTH_BUFFER_BIT);
         }
+        gl.glDisable(SCISSOR);
+        gl.glClearDepth(1.0);
+        gl.glDepthFunc(GREATER);
+        (0..CLIPS).for_each(|at| gl.glEnable(CLIP + at));
         let faces = maps.iter().flat_map(|(tile, from, what)| {
-            (0..from.faces()).map(move |face| (self.face(tile, from, face), self.sees(from, face, *what)))
+            (0..from.faces())
+                .map(move |face| (self.face(tile, from, face), self.sees(from, face, *what)))
         });
         draw(&faces.collect::<Vec<_>>());
-        unsafe {
-            (0..CLIPS).for_each(|at| (gl.glDisable)(CLIP + at));
-            (gl.glDepthFunc)(LESS);
-        }
+        (0..CLIPS).for_each(|at| gl.glDisable(CLIP + at));
+        gl.glDepthFunc(LESS);
     }
 
     /// What of the world that face shows.
@@ -469,14 +519,10 @@ impl Shadows {
     fn ready(&mut self, gl: &Gl) -> Result<(), String> {
         let size = [self.rules.numbers.atlas; 2];
         self.atlas.ready(gl, size, true)?;
-        unsafe {
-            (gl.glBindTexture)(TEXTURE_2D, self.atlas.texture);
-            let nothing = std::ptr::null();
-            let [across, down] = size;
-            (gl.glTexImage2D)(TEXTURE_2D, 0, DEPTH32F, across, down, 0, DEPTH_COMPONENT, FLOAT, nothing);
-            // cLinearClampCmpSampler; lit where the point is no farther than the map.
-            (gl.glTexParameteri)(TEXTURE_2D, COMPARE_FUNC, GEQUAL);
-        }
+        gl.glBindTexture(TEXTURE_2D, self.atlas.texture);
+        gl.has_flat(TEXTURE_2D, 0, DEPTH32F, size, DEPTH_COMPONENT);
+        // cLinearClampCmpSampler; lit where the point is no farther than the map.
+        gl.glTexParameteri(TEXTURE_2D, COMPARE_FUNC, GEQUAL);
         Ok(())
     }
 
@@ -497,7 +543,10 @@ mod tests {
             (own.share, own.is_done())
         };
         assert_eq!([at(8.0, true), at(8.25, true)], [(0.0, false), (0.5, false)]);
-        assert_eq!([at(8.25, false), at(8.5, false), at(8.75, false)].map(|own| own.0), [0.5, 0.25, 0.0]);
+        assert_eq!(
+            [at(8.25, false), at(8.5, false), at(8.75, false)].map(|own| own.0),
+            [0.5, 0.25, 0.0]
+        );
         assert_eq!([at(9.0, true), at(9.5, true)], [(0.0, false), (1.0, true)]);
     }
 

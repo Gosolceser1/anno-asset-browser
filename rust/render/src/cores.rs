@@ -5,7 +5,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 const FEW: usize = 100_000;
 
 /// What *makes* finds for each number below *count*, by all cores where there are *many* corners to look at.
-pub fn each_of<T: Send, F: FnMut(usize) -> T>(count: usize, many: usize, makes: impl Fn() -> F + Sync) -> Vec<T> {
+pub fn each_of<T: Send, F: FnMut(usize) -> T>(
+    count: usize,
+    many: usize,
+    makes: impl Fn() -> F + Sync,
+) -> Vec<T> {
     let cores = std::thread::available_parallelism().map_or(1, usize::from).min(count);
     if many < FEW || cores < 2 {
         return (0..count).map(makes()).collect();
@@ -13,7 +17,9 @@ pub fn each_of<T: Send, F: FnMut(usize) -> T>(count: usize, many: usize, makes: 
     let next = AtomicUsize::new(0);
     let works = || {
         let mut find = makes();
-        let taken = std::iter::from_fn(|| Some(next.fetch_add(1, Ordering::Relaxed)).filter(|&at| at < count));
+        let taken = std::iter::from_fn(|| {
+            Some(next.fetch_add(1, Ordering::Relaxed)).filter(|&at| at < count)
+        });
         taken.map(|at| (at, find(at))).collect::<Vec<_>>()
     };
     let mut found: Vec<(usize, T)> = std::thread::scope(|scope| {

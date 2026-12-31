@@ -22,7 +22,7 @@ pub fn into(text: &str) -> String {
 impl Grade {
     pub fn new(gl: &Gl, table: &ColorTable) -> Self {
         let mut texture = 0;
-        unsafe { (gl.glGenTextures)(1, &mut texture) };
+        gl.makes_texture(&mut texture);
         fill(gl, texture, table);
         Self { texture, white_point: table.white_point as f32, weight: table.weight as f32 }
     }
@@ -34,7 +34,7 @@ impl Grade {
     }
 
     pub fn forget(&self, gl: &Gl) {
-        unsafe { (gl.glDeleteTextures)(1, &self.texture) };
+        gl.deletes_texture(self.texture);
     }
 }
 
@@ -45,31 +45,26 @@ fn fill(gl: &Gl, texture: u32, table: &ColorTable) {
         Texels::HalfFloats(own) => (RGB16F, HALF_FLOAT, own),
         Texels::Floats(own) => (RGB32F, FLOAT, own),
     };
-    unsafe {
-        (gl.glActiveTexture)(TEXTURE0);
-        (gl.glBindTexture)(TEXTURE_3D, texture);
-        let data = texels.as_ptr().cast();
-        (gl.glTexImage3D)(TEXTURE_3D, 0, kept, size, size, size, 0, RGB, given, data);
-        for (what, value) in [
-            (TEXTURE_MIN_FILTER, LINEAR),
-            (TEXTURE_MAG_FILTER, LINEAR),
-            (WRAP_S, CLAMP_TO_EDGE),
-            (WRAP_T, CLAMP_TO_EDGE),
-            (WRAP_R, CLAMP_TO_EDGE),
-        ] {
-            (gl.glTexParameteri)(TEXTURE_3D, what, value);
-        }
-        (gl.glBindTexture)(TEXTURE_3D, 0);
+    gl.glActiveTexture(TEXTURE0);
+    gl.glBindTexture(TEXTURE_3D, texture);
+    gl.takes_deep(TEXTURE_3D, 0, kept, [size; 3], (RGB, given), texels);
+    for (what, value) in [
+        (TEXTURE_MIN_FILTER, LINEAR),
+        (TEXTURE_MAG_FILTER, LINEAR),
+        (WRAP_S, CLAMP_TO_EDGE),
+        (WRAP_T, CLAMP_TO_EDGE),
+        (WRAP_R, CLAMP_TO_EDGE),
+    ] {
+        gl.glTexParameteri(TEXTURE_3D, what, value);
     }
+    gl.glBindTexture(TEXTURE_3D, 0);
 }
 
 /// Bind the table *own* and give the settings for it, also for none: the shaders have a unit of its
 /// own for it, as two kinds of pictures in one unit draw nothing.
 pub fn settings(gl: &Gl, own: Option<&Grade>) -> Settings {
-    unsafe {
-        (gl.glActiveTexture)(TEXTURE0 + UNIT as u32);
-        (gl.glBindTexture)(TEXTURE_3D, own.map_or(0, |own| own.texture));
-    }
+    gl.glActiveTexture(TEXTURE0 + UNIT as u32);
+    gl.glBindTexture(TEXTURE_3D, own.map_or(0, |own| own.texture));
     let (white_point, weight) = own.map_or((0.0, 0.0), |own| (own.white_point, own.weight));
     [
         ("u_graded", Value::Ints(1, vec![own.is_some().into()])),

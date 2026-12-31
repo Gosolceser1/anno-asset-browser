@@ -138,11 +138,9 @@ fn units() -> Settings {
 }
 
 pub fn bind(gl: &Gl, unit: u32, texture: u32) {
-    unsafe {
-        (gl.glActiveTexture)(TEXTURE0 + unit);
-        (gl.glBindTexture)(TEXTURE_2D, texture);
-        (gl.glActiveTexture)(TEXTURE0);
-    }
+    gl.glActiveTexture(TEXTURE0 + unit);
+    gl.glBindTexture(TEXTURE_2D, texture);
+    gl.glActiveTexture(TEXTURE0);
 }
 
 #[cfg(test)]

@@ -4,7 +4,8 @@ use crate::game::{Game, Which};
 use crate::shadow::{find, words};
 
 const FILE: &str = "data/shaders/fx/cloth.fx";
-const SEEN: &str = "float fresnel = saturate ( 1 - abs ( dot ( input . NormalWS , viewVecWS ) ) ) ;";
+const SEEN: &str =
+    "float fresnel = saturate ( 1 - abs ( dot ( input . NormalWS , viewVecWS ) ) ) ;";
 const METAL: &str = "rimIntensity * = 1.0 - metallic ;";
 
 /// The power and the share that it has at the edge.
@@ -45,7 +46,9 @@ mod tests {
         let own = Sheen { power: 3.0, share: 0.25, spares_metal: false };
         assert_eq!(numbers(&old, Which::Anno1800), Some(own));
         assert_eq!(numbers(&old, Which::Anno117), None);
-        let new = words(&format!("rimIntensity *= 1.0 - metallic; {seen} fresnel = Pow3(fresnel) * 0.25;"));
+        let new = words(&format!(
+            "rimIntensity *= 1.0 - metallic; {seen} fresnel = Pow3(fresnel) * 0.25;"
+        ));
         assert_eq!(numbers(&new, Which::Anno117), Some(Sheen { spares_metal: true, ..own }));
     }
 

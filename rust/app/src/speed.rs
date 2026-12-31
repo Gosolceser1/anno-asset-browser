@@ -54,6 +54,8 @@ impl CardLoad {
     pub fn new() -> Option<Self> {
         let path = format!("\\GPU Engine(pid_{}_*)\\Utilization Percentage", std::process::id());
         let mut own = Self { query: null_mut(), counter: null_mut() };
+        // SAFETY: the texts end with 0 and live until the calls are over; the query is used only when it
+        // was opened.
         unsafe {
             if PdhOpenQueryW(std::ptr::null(), 0, &mut own.query) != 0 {
                 own.query = null_mut();
@@ -70,6 +72,8 @@ impl CardLoad {
     /// The share of the time since the last call that it drew for us, 0 to 1.
     pub fn share(&mut self) -> Option<f64> {
         let (mut size, mut count) = (0, 0);
+        // SAFETY: the query and the counter are those of `new`; the room has as many bytes as Windows
+        // asked for, and *count* items stand at its beginning, with names that end with a zero.
         unsafe {
             PdhCollectQueryData(self.query);
             let ask = PdhGetFormattedCounterArrayW;
@@ -95,7 +99,9 @@ unsafe fn is_drawing(name: *const u16) -> bool {
     if name.is_null() {
         return false;
     }
+    // SAFETY: the caller holds that it ends with a zero.
     let long = (0..).take_while(|&at| unsafe { *name.add(at) } != 0).count();
+    // SAFETY: so many letters were just counted.
     let name = unsafe { std::slice::from_raw_parts(name, long) };
     String::from_utf16_lossy(name).ends_with(ENGINE)
 }
@@ -103,6 +109,7 @@ unsafe fn is_drawing(name: *const u16) -> bool {
 impl Drop for CardLoad {
     fn drop(&mut self) {
         if !self.query.is_null() {
+            // SAFETY: `new` has opened it, and it is closed once.
             unsafe { PdhCloseQuery(self.query) };
         }
     }

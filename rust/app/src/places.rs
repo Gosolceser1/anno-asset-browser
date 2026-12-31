@@ -151,37 +151,35 @@ impl Table {
         let high = places.len().div_ceil(IN_ROW);
         let mut found = vec![0.0_f32; high * IN_ROW * NUMBERS];
         for (into, (place, colors)) in
-            found.chunks_exact_mut(NUMBERS).zip(places.iter().zip(colors))
+            found.as_chunks_mut::<NUMBERS>().0.iter_mut().zip(places.iter().zip(colors))
         {
             into[..12].copy_from_slice(place);
             into[12..].copy_from_slice(colors);
         }
-        unsafe {
-            (gl.glGenTextures)(1, &mut own.texture);
-            (gl.glActiveTexture)(TEXTURE0 + unit());
-            (gl.glBindTexture)(TEXTURE_2D, own.texture);
-            for (what, how) in [(TEXTURE_MIN_FILTER, NEAREST), (TEXTURE_MAG_FILTER, NEAREST)] {
-                (gl.glTexParameteri)(TEXTURE_2D, what, how);
-            }
-            let (wide, high, from) = ((IN_ROW * TEXELS) as i32, high as i32, found.as_ptr());
-            (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA32F, wide, high, 0, RGBA, FLOAT, from.cast());
-            (gl.glActiveTexture)(TEXTURE0);
+        gl.makes_texture(&mut own.texture);
+        gl.glActiveTexture(TEXTURE0 + unit());
+        gl.glBindTexture(TEXTURE_2D, own.texture);
+        for (what, how) in [(TEXTURE_MIN_FILTER, NEAREST), (TEXTURE_MAG_FILTER, NEAREST)] {
+            gl.glTexParameteri(TEXTURE_2D, what, how);
         }
+        let size = [(IN_ROW * TEXELS) as i32, high as i32];
+        gl.takes_flat(TEXTURE_2D, 0, RGBA32F, size, (RGBA, FLOAT), &found);
+        gl.glActiveTexture(TEXTURE0);
         own
     }
 
     /// For the next picture: another model may have had the unit.
     pub fn bind(&self, gl: &Gl) {
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + unit());
-            (gl.glBindTexture)(TEXTURE_2D, self.texture);
-            (gl.glActiveTexture)(TEXTURE0);
-        }
+        gl.glActiveTexture(TEXTURE0 + unit());
+        gl.glBindTexture(TEXTURE_2D, self.texture);
+        gl.glActiveTexture(TEXTURE0);
     }
 }
 
 impl Drop for Table {
     fn drop(&mut self) {
+        // SAFETY: the context of the Card is current on this thread as long as a model of it is
+        // there; one name.
         unsafe { (self.deletes)(1, &self.texture) };
     }
 }

@@ -56,7 +56,7 @@ impl<'a> Small<'a> {
                     textures.len() - 1
                 })
             });
-            (texture, look.color.map(|own| f64::from(own).max(0.0).powf(1.0 / GAMMA)))
+            (texture, look.color.map(|own| own.max(0.0).powf(1.0 / GAMMA)))
         });
         let looks = looks.collect();
         let mut own =

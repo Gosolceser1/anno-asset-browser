@@ -28,10 +28,8 @@ pub fn bind(gl: &Gl, program: &mut Program, sheet: Option<&Material>) {
     let picture = usual::unit("u_wind_ripple");
     for &(unit, texture) in sheet.apart_textures.iter().filter(|own| Some(own.0) == picture) {
         program.set_one(gl, "u_wind_ripple", &Value::Ints(1, vec![unit as i32]));
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + unit);
-            (gl.glBindTexture)(TEXTURE_2D, texture);
-        }
+        gl.glActiveTexture(TEXTURE0 + unit);
+        gl.glBindTexture(TEXTURE_2D, texture);
     }
 }
 

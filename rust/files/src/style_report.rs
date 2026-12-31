@@ -13,6 +13,7 @@ use crate::regions::Regions;
 use crate::style::{Compared, NONE, Odd, Sheet, Sheets, compared};
 use crate::style_kept;
 use crate::style_looks::{self, Looks, MEASURES, Painted, TOLD, Unpack};
+use crate::style_marks::{JudgedBy, Marks};
 use crate::style_shape::{self, Among, CLEAR, PLAIN, REACH, SEEN, SHARP, Shape, Shaped, Shapes};
 
 /// With so many of the game's buildings, of any kind, one is compared: the nearest. Our own choice.
@@ -38,6 +39,8 @@ pub struct Report {
     pub fits: Vec<String>,
     /// All .cfg files of the object.
     pub files: BTreeSet<String>,
+    /// Of its pictures, set where the words are chosen: the viewer shows them as colours.
+    pub marks: Marks,
 }
 
 impl Report {
@@ -174,6 +177,7 @@ fn painted(all: &[Painted], shares: &BTreeMap<String, f64>, report: &mut Report)
     ];
     /// The one of them where a number of the material can do it, too.
     const SHINE: usize = 3;
+    const BRIGHTNESS: usize = 0;
     // Two shaders can use one picture: what both say of it is said once.
     let mut said = BTreeSet::new();
     for own in all {
@@ -184,7 +188,11 @@ fn painted(all: &[Painted], shares: &BTreeMap<String, f64>, report: &mut Report)
             let Some(one) = one else { continue };
             let [least, middle, most] = one.kin;
             let is_weak = at == TOLD || one.alarms * 100 > own.of * WEAK;
-            let Some(is_more) = one.is_more().filter(|_| !is_weak && is_seen) else {
+            let is_more = one.is_more().filter(|_| !is_weak && is_seen);
+            if at == BRIGHTNESS {
+                report.marks.sets(&own.file, JudgedBy::Brightness, is_more);
+            }
+            let Some(is_more) = is_more else {
                 fits.push(format!("{name} {:.0} (theirs {least:.0} to {most:.0})", one.own));
                 continue;
             };
@@ -267,11 +275,13 @@ fn shaped(own: &Shaped, shares: &BTreeMap<String, f64>, report: &mut Report) {
         let same = one.alike([CLEAR; 2], from);
         tells(what, one, one.is_more([CLEAR; 2]).filter(|_| !is_small), (advice, same));
     }
+    let mut marks = Marks::default();
     for (file, one) in &own.pixels {
         let (name, is_seen) = covers(file, shares);
         let what = format!("{name}: pixels on a tile of surface");
         // Such a picture gives only its colour: no pattern of it could look blurred.
         let is_more = one.is_more(SHARP).filter(|_| is_seen && one.own >= PLAIN);
+        marks.sets(file, JudgedBy::Sharpness, is_more);
         tells(
             &what,
             one,
@@ -285,6 +295,7 @@ fn shaped(own: &Shaped, shares: &BTreeMap<String, f64>, report: &mut Report) {
             ),
         );
     }
+    report.marks.takes(&marks);
 }
 
 /// The places that the people of the object are sent to, and that its .fc does not have.
