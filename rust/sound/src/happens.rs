@@ -50,6 +50,21 @@ pub enum What {
     /// A storm blows around it, or a hole draws it in, until that is over.
     Blows,
     Pulls,
+    /// In the build mode: it cannot stand there.
+    Refused,
+    /// It is picked up to be moved, is set down again, and goes back to where it was.
+    MoveBegun,
+    Moved,
+    GivenBack,
+    /// What is in hand is turned, is a copy of one that stands, and is put away.
+    Turned,
+    Copied,
+    Left,
+    /// A street begins there or gets another corner, and that is taken back.
+    WayBegun,
+    WayGivenUp,
+    /// It is clicked.
+    Selected,
 }
 
 /// Which asset.

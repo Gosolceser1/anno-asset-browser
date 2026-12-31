@@ -46,6 +46,8 @@ pub type Quarter = ([i64; 2], u8);
 pub enum Why {
     /// By the building itself, or by the piece with that place in the list.
     Taken(Option<usize>),
+    /// Anno 1800: it is too high for the gate over it, or what stands there for this gate.
+    TooTall(Option<usize>),
     TooFar,
     /// No radius is set, and it touches neither the building nor a piece that hangs on it.
     Loose,
@@ -109,6 +111,10 @@ pub struct Piece {
     blocks: bool,
     /// Whether it may stand straight and slanted. None: the game has one grid.
     grids: Option<[bool; 3]>,
+    /// Anno 1800, a gate: how high what stands below it may be.
+    arch: Option<f64>,
+    /// How high it is where that is asked. None: its .ifo does not say.
+    tall: Option<f64>,
 }
 
 /// A building on the tiles, with all that says how its modules may lie. Places are those of
@@ -130,6 +136,13 @@ pub struct Plot {
 /// A `Direction` in radians as eighths, to the nearest.
 pub fn eighths(turn: f32) -> i32 {
     ((turn / FRAC_PI_4).round() as i32).rem_euclid(8)
+}
+
+/// How high an object reaches: Anno 1800 takes it from the box around its model (0x140cab8f0: its middle and its half
+/// height, read by 0x140ca9660).
+fn top(markers: &Markers) -> Option<f64> {
+    let own = markers.boxes.iter().find(|own| own.kind == "MeshBoundingBox")?;
+    Some(own.place[1] + own.half[1])
 }
 
 /// The two quarters that a step of the slanted grid by one takes.
@@ -166,8 +179,10 @@ fn is_rectangle(ground: &Ground) -> bool {
 }
 
 impl Piece {
-    fn new(kind: &str, ground: Option<Ground>, rule: Option<&Rule>) -> Self {
+    fn new(kind: &str, ground: Option<Ground>, rule: Option<&Rule>, tall: Option<f64>) -> Self {
         Self {
+            arch: rule.and_then(|own| own.arch),
+            tall: rule.and_then(|own| own.counts_as).or(tall),
             kind: kind.into(),
             ground,
             blocks: rule.is_none_or(|own| own.blocks),
@@ -177,16 +192,48 @@ impl Piece {
 
     /// The building *guid*, of whose look the .ifo says these *markers*.
     pub fn of(markers: &Markers, guid: i64, rules: &Rules, which: Which) -> Self {
-        Self::new("", Ground::of(markers, which), rules.of(guid))
+        Self::new("", Ground::of(markers, which), rules.of(guid), top(markers))
     }
 
     /// The building *guid* with its look *cfg*. Reads the .ifo: slow, to be made once.
     pub fn read(cfg: &str, guid: i64, rules: &Rules, game: &Game) -> Self {
-        Self::new("", Ground::read(cfg, game), rules.of(guid))
+        Self::of(&Markers::read(cfg, game), guid, rules, game.which)
     }
 
     pub fn has_ground(&self) -> bool {
         self.ground.is_some()
+    }
+
+    /// Of which of the two, this one and the *other*, the whole rectangle counts and not only its own tiles, when they
+    /// are too near to each other. Anno 1800, 0x140b1d410 (confirmed 2026-12-30): that of a gate below which something
+    /// higher than its arch would stand (0x140b1d5ad, 0x140b1d729; just as high still fits), and of two gates both
+    /// (0x140b1d599).
+    pub fn is_whole(&self, other: &Self) -> [bool; 2] {
+        let is_over = |gate: &Self, one: &Self| {
+            gate.arch.is_some_and(|arch| one.tall.is_some_and(|own| own > arch))
+        };
+        if self.arch.is_some() && other.arch.is_some() {
+            return [true; 2];
+        }
+        [is_over(self, other), is_over(other, self)]
+    }
+
+    /// `takes` of the whole rectangle around it: a gate leaves out the tiles below its arch. Only Anno 1800 asks for
+    /// that, where nothing is slanted.
+    pub fn takes_whole(
+        &self,
+        by: &Placement,
+        place: [f64; 2],
+        eighths: i32,
+    ) -> Result<Vec<Quarter>, Why> {
+        self.ground.as_ref().ok_or(Why::NoGround)?;
+        match self.lies(by, place, eighths.rem_euclid(8)).ok_or(Why::NotOnThisGrid)? {
+            Lies::Straight([x0, z0], [x1, z1]) => {
+                let tiles = (z0..z1).flat_map(|z| (x0..x1).map(move |x| [x, z]));
+                Ok(tiles.flat_map(|tile| [0, 1, 2, 3].map(|own| (tile, own))).collect())
+            }
+            Lies::Slanted(..) => self.takes(by, place, eighths),
+        }
     }
 
     /// Whether nothing else may stand where it does.
@@ -297,15 +344,18 @@ impl Plot {
         rules: &Rules,
         placement: &Placement,
     ) -> Result<Self, String> {
-        let piece = |guid: i64, kind: &str, ground: Option<Ground>| {
-            Piece::new(kind, ground, rules.of(guid))
+        let piece = |guid: i64, kind: &str, markers: Option<Markers>| {
+            let ground = markers.as_ref().and_then(|own| Ground::of(own, game.which));
+            Piece::new(kind, ground, rules.of(guid), markers.as_ref().and_then(top))
         };
-        let ground = Ground::read(cfg, game).ok_or("NOT FOUND: the ground of the building")?;
+        let markers = Markers::read(cfg, game);
+        let ground =
+            Ground::of(&markers, game.which).ok_or("NOT FOUND: the ground of the building")?;
         let stands = ground.is_on_line.map(|own| if own { 0.0 } else { 0.5 });
         let looks = owner.modules.iter().map(|own| {
             let looks = own.looks.iter().map(|look| {
                 let is_there = own.folder.is_none() && own.files.contains(look);
-                piece(own.guid, &own.kind, is_there.then(|| Ground::read(look, game)).flatten())
+                piece(own.guid, &own.kind, is_there.then(|| Markers::read(look, game)))
             });
             (own.guid, looks.collect())
         });
@@ -314,7 +364,7 @@ impl Plot {
             placement: *placement,
             reach: placement.reach(owner, rules.of(owner.guid), game),
             stands,
-            own: piece(owner.guid, "", Some(ground)),
+            own: piece(owner.guid, "", Some(markers)),
             eighths: 0,
             pieces: looks.collect(),
             limits: owner.limits.clone(),
@@ -369,12 +419,24 @@ impl Plot {
             Ok(own) => own.into_iter().collect::<HashSet<_>>(),
             Err(why) => return Some(why),
         };
-        let mut unknown = None;
+        let (here, turn, mut unknown) = (at, eighths, None);
         let house = (&self.own, self.stands, self.eighths);
         let others =
             laid.iter().enumerate().filter_map(|(at, own)| Some((Some(at), self.laid(own)?)));
         for (whose, (one, at, eighths)) in std::iter::once((None, house)).chain(others) {
             if !one.blocks {
+                continue;
+            }
+            let whole = own.is_whole(one);
+            if whole != [false; 2] {
+                let takes = |one: &Piece, at, eighths, is_whole| {
+                    let takes = if is_whole { Piece::takes_whole } else { Piece::takes };
+                    takes(one, &self.placement, at, eighths).unwrap_or_default()
+                };
+                let own = takes(own, here, turn, whole[0]);
+                if takes(one, at, eighths, whole[1]).iter().any(|its| own.contains(its)) {
+                    return Some(Why::TooTall(whose));
+                }
                 continue;
             }
             match one.takes(&self.placement, at, eighths) {
@@ -536,7 +598,35 @@ mod tests {
         let [x, z] = [wide / 2.0, high / 2.0];
         let outlines = vec![(BUILDS, vec![[-x, -z], [x, -z], [x, z], [-x, z]])];
         let ground = Ground::of(&Markers { outlines, ..Markers::default() }, Which::Anno117);
-        Piece { kind: "main".into(), ground, blocks: true, grids: Some([true; 3]) }
+        let kind = "main".into();
+        Piece { kind, ground, blocks: true, grids: Some([true; 3]), arch: None, tall: None }
+    }
+
+    #[test]
+    fn a_gate_lets_only_low_things_stand_below_it() {
+        // Two posts with a tile between them, as wall_gate_v01.
+        let post = |x: f64| [[x, -0.5], [x + 1.0, -0.5], [x + 1.0, 0.5], [x, 0.5]].to_vec();
+        let outlines = vec![(BUILDS, post(-1.5)), (BUILDS, post(0.5))];
+        let ground = Ground::of(&Markers { outlines, ..Markers::default() }, Which::Anno117);
+        let gate = Piece { ground, arch: Some(1.0), tall: Some(1.0), ..piece(1.0, 1.0) };
+        let hut = |tall: f64| Piece { tall: Some(tall), ..piece(1.0, 1.0) };
+        let own = |stands: &Piece, comes: &Piece, x: f32| {
+            let placed = Placed { guid: 7, variation: 0, place: [x, 0.0, 0.5], turn: 0.0 };
+            let mut own = plot();
+            own.stands = [10.5, 10.5];
+            own.own = piece(1.0, 1.0);
+            own.pieces = HashMap::from([(7, vec![stands.clone()]), (8, vec![comes.clone()])]);
+            own.refuses(&[placed], (8, 0), [0.5, 0.5], 0)
+        };
+        let too_tall = Some(Why::TooTall(Some(0)));
+        assert_eq!(own(&gate, &hut(1.0), 0.5), None); // as high as the arch
+        assert_eq!(own(&gate, &hut(1.1), 0.5), too_tall);
+        assert_eq!(own(&hut(1.1), &gate, 0.5), too_tall); // the gate comes later
+        assert_eq!(own(&hut(1.0), &gate, 0.5), None);
+        assert_eq!(own(&gate, &hut(0.5), 1.5), Some(Why::Taken(Some(0)))); // on a post
+        assert_eq!(own(&gate, &hut(9.0), 2.5), None); // beside it
+        // Two gates never share the ground below them.
+        assert_eq!(own(&gate, &gate, 1.5), too_tall);
     }
 
     /// A building of 2 by 2 on a crossing; 7 is a field of 2 by 2, of which three may stand.

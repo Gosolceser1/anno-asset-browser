@@ -3600,6 +3600,11 @@ Events are played either on the object's sound component (component 733) through
 > - **`BuildSuccessfulUnique`:** its shipped description settles what was open: "Will be triggered at the same time as the BuildSuccessful sound
 >   but only once per Savegame"; the exe adds the list behind the ordinary one when the count `0x140c57470` is 0 (`0x140dba380..408`). Only
 >   asset 601470 (Dockland) has one.
+> - **In the program since 2026-12-30 (`files`; read again before it was built, all as above):** `sound/src/happens.rs` has a name for each moment
+>   (refused, move begun, moved, given back, turned, copied, left, way begun, way given up, selected). `rules_1800.rs` and `rules_117.rs` say
+>   which list each plays; the three sounds of Anno 1800 that belong to no object (leaving, turning, copying) are read from the two assets
+>   that are named here. A moment for which a game has no list is silent. In Anno 117 `BLD_MoveSuccess` and `BLD_Copy` are played by what their name
+>   says (INFERRED: who asks for them was not found).
 > - **Upgrade** 4 (`0x140c1bac4`), **failed** 5 (`0x140c1b2c3`, `0x140c1b39f`, `0x14027bf57`), **downgrade** 27 as a batch sound (`0x140c1c33c`): the calls are confirmed.
 > - Not read again: which numbers the shipped files name beyond those here, the tree brush, the batch sound's counts and switch.
 
