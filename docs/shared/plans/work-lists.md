@@ -311,6 +311,18 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## window
 
+- [ ] **W38 The game's action sounds play at the action, not from a list (user, 2026-12-30, picture of the Sound menu with 31 rows
+  of one building: "why do you give so many sounds if these sounds need to be tied with mouse actions when we build").** Each row
+  of an asset's `SoundEmitter` belongs to something one does: `BLD_Build` at setting down (plays already), `BLD_BuildFail` where it
+  may not stand, `BLD_MoveStart` / `BLD_MoveSuccess` at taking up and setting down again, `BLD_Rotate`, `BLD_Copy`, `BLD_Cancel`
+  at putting it back, `BLD_Upgrade` / `BLD_Downgrade` / `BLD_UpgradeFailed`, `BLD_StreetWaypointAdd` / `Cancel` in the street tool
+  (W37), `OBJ_Select` at a click on a building, `OBJ_ConnectedToStreet` when a road reaches its door, `OBJ_SelfDestroy` /
+  `OBJ_RuinedByCombat` / `OBJ_Repairing` / `OBJ_Repaired` with the shows that break and mend. Wire each to its action in the build
+  mode and the shows, each game by its own asset and its own names; when the engine plays which (who calls it) is read in the exe
+  where the name does not say it (a job for DeepSeek through main if needed). The menu then holds only what has no action here:
+  ambience and loops; the `MultiplayerBuildingSounds` (another player's actions) and `IncidentSounds` (fire, illness, tremor: we
+  have no incidents) leave the list and stand under More > Inspect for who wants to hear one. Check: a tour that does each action
+  and reads which sound was asked for, both games.
 - [ ] **W37 Streets, rails and quays laid by pulling, as each game does (user, 2026-12-30).** The tool: Anno 1800 `CBuildModeStreet`
   (0x140b3a0f0): the way with one bend, which leg first (|dx| against |dz|), Shift for way points, plazas as a rectangle; "Job 227"
   (e) and "Job 168". Anno 117 `CBuildModeGraphBase<0>`: both bend orders, the slanted and the straight candidate, weights from
