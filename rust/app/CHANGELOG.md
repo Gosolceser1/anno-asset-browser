@@ -19,6 +19,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Beside a mod's building now stand the game's buildings of its own kind: beside a winery the Vintner first.
 - The style report says beside each remark how many of the game's own buildings get the same one: "(2 of 287 of the game's own get this too.)".
 - "Add to scene" takes a farm with its fields and modules, as the game ships them or as you laid them out. In the scene the farm is one thing: one line in "Arrange scene", moved and turned around its building, removed and saved whole.
+- Anno 117: 69 rows that were missing in the list, with their names: 39 ground patterns (the quay, mosaics, marble tiles), 15 landscaping patterns (gardens, forests, flowers) and 15 drawn fields (wheat, vines, olive grove).
+- A mod that only changes the game's settings is read: what it adds stands in the list by name (a mod with 37 quay patterns shows all 37).
 
 ### Changed
 - The style report makes far fewer remarks on buildings that are the game's own: large surfaces are compared with large ones of the same kind of building, and scraps such as ropes no longer count like walls.
@@ -40,6 +42,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report still makes a remark on about one in six of the games' own buildings.
 - In Anno 117, a second building clicked while the first is still landing can leave its place empty for some seconds.
 - A farm in a scene has no people on its fields yet. In "Build on one ground" a building still moves alone and its fields stay.
+- A ground pattern or quay opens as a single piece, not as an area yet. A mod that changes which trees a woodcutter plants is read but not shown yet.
 
 ## v0.0.19, 2026-12-30, about 17:30
 
