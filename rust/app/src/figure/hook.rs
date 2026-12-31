@@ -18,6 +18,32 @@ pub struct Where {
     pub now: f64,
     /// How much of what has it is to be seen, above 0 and up to 1.
     pub share: f64,
+    /// For how many seconds it has been seen by now.
+    pub there: f64,
+}
+
+/// For how many of the *seconds* that a script has run somebody has been seen without a break.
+/// *marks*: the milliseconds and how much of them is seen then; the script is *length* long and
+/// repeats from *lead* on.
+fn seen_for(marks: &[(i64, f64)], [lead, length]: [i64; 2], seconds: f64) -> f64 {
+    let (all, lead, length) = (seconds.max(0.0) * 1e3, lead as f64, length as f64);
+    let repeats = all >= length && length > lead;
+    let now = if repeats { lead + (all - lead).rem_euclid(length - lead) } else { all };
+    // The last moment in which nothing of them was seen.
+    let last = |from: f64, to: f64| {
+        let own = marks.iter().filter(|own| own.1 <= 0.0).map(|own| own.0 as f64);
+        own.filter(|at| (from..=to).contains(at)).reduce(f64::max)
+    };
+    let gone = if !repeats {
+        last(0.0, now).map(|at| now - at)
+    } else if let Some(at) = last(lead, now) {
+        Some(now - at)
+    } else if let Some(at) = last(now, length) {
+        Some(now + length - lead - at)
+    } else {
+        last(0.0, lead).map(|at| all - at)
+    };
+    gone.unwrap_or(all) / 1e3
 }
 
 #[derive(Clone)]
@@ -99,6 +125,20 @@ impl Figure {
         role.map_or(1.0, |own| self.is_there(own, seconds))
     }
 
+    /// For how many seconds what has the *hook* has been seen by its script at its second.
+    // Who comes out or goes home by the hour is not reckoned with.
+    pub fn there_for(&self, hook: &Hook, seconds: f64) -> f64 {
+        let role = match hook.on {
+            On::Role(role) => Some(role),
+            _ => hook.root.and_then(|own| self.members[own].role),
+        };
+        let role = role.and_then(|own| self.roles[own].as_ref());
+        role.map_or(seconds, |own| {
+            let script = &own.timeline;
+            seen_for(&script.opacity, [script.lead, script.length], seconds)
+        })
+    }
+
     /// Where the *hook* is in the game's own space, when its own time is *seconds*. *bone*: gives
     /// the matrix of the bone with that number in the same space. None: what has it is not seen.
     pub fn where_is(
@@ -142,8 +182,23 @@ impl Figure {
 mod tests {
     use std::path::Path;
 
-    use super::Where;
+    use super::{Where, seen_for};
     use crate::shelf::Shelf;
+
+    #[test]
+    fn who_comes_late_has_been_there_since_then() {
+        // Nobody for 2 s, in within 1 s, out from 8 to 9 s; it repeats from 1 s on, after 10 s.
+        let marks = [(0, 0.0), (2000, 0.0), (3000, 1.0), (8000, 1.0), (9000, 0.0)];
+        let there = |seconds| seen_for(&marks, [1000, 10_000], seconds);
+        assert_eq!([there(2.5), there(7.0)], [0.5, 5.0]);
+        assert_eq!([there(11.5), there(16.0)], [0.5, 5.0]);
+        // Somebody who is always there, and one who comes once and stays.
+        assert_eq!(seen_for(&[(0, 1.0)], [0, 4000], 9.0), 9.0);
+        assert_eq!(seen_for(&[(0, 0.0), (500, 1.0)], [1000, 4000], 9.0), 9.0);
+        // Seen over the end of a round.
+        let marks = [(0, 1.0), (1000, 0.0), (2000, 0.0), (3000, 1.0)];
+        assert_eq!(seen_for(&marks, [0, 4000], 4.5), 2.5);
+    }
 
     /// Prints where the lamps and effects of the objects in ANNO_HOOKS are at some seconds. A line
     /// of it: the folder of the game, a tab, the .cfg.
