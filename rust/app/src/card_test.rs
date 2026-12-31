@@ -15,11 +15,12 @@ use crate::window::{Closes, Window};
 use crate::wishes::{Sees, Time, Wishes};
 use crate::{picture, shaders_test, sun_sides_test};
 
-/// Objects that ask for what only the files of a game bring: lamps with shadows, rocks, water, burnt holes, plants.
-const OBJECTS: [&str; 6] = [
+/// Objects that ask for what only the files of a game bring: lamps with shadows, rocks, water, burnt holes, plants, lava.
+const OBJECTS: [&str; 7] = [
     "data/base/graphics/roman_celtic/buildings/production/food/bread/food_bakery.cfg",
     "data/base/graphics/roman/buildings/ornaments/small_bathhouse/small_bathhouse_01.cfg",
     "data/base/graphics/celtic/buildings/production/field/barley/field_barley.cfg",
+    "data/dlc01/graphics/roman/environment/volcano/volcano_main_performance_01.cfg",
     "data/cdlc04/graphics/vehicles/skinpack_airships/airship_01/airships.cfg",
     "data/graphics/buildings/residence/residence_tier04_02/residence_tier04_02.cfg",
     "data/graphics/buildings/ornamental/uplay_props/fountain_01.cfg",
@@ -48,12 +49,17 @@ fn the_card_builds_every_shader_with_the_texts_of_the_games() {
     let window = Window::open(tell, None).unwrap();
     let _closes = Closes(window.place());
     let card = Card::new(window.place()).unwrap();
-    let (mut objects, mut faults) = (0, Vec::new());
+    let (mut objects, mut lavas, mut faults) = (0, 0, Vec::new());
     for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
         let shelf = Shelf::read(folder.as_ref()).unwrap();
         for name in OBJECTS.into_iter().filter(|own| shelf.game.has(own)) {
             let model = shelf.model(name, Picks::default()).unwrap();
+            let has_lava = model.lava.is_some();
             let mut scene = picture::Scene::new(&card, model, None).unwrap();
+            if has_lava && !scene.has_lava() {
+                faults.push(format!("{name}: no flowing lava"));
+            }
+            lavas += usize::from(has_lava);
             scene.falls(&shelf.game, 0.5).unwrap(); // with what draws a building that is taken away
             let (many, found) = scene.tries_all();
             println!("{name}: {many} shaders, {} faults", found.len());
@@ -61,7 +67,7 @@ fn the_card_builds_every_shader_with_the_texts_of_the_games() {
             objects += 1;
         }
     }
-    assert_eq!(objects, OBJECTS.len());
+    assert_eq!((objects, lavas), (OBJECTS.len(), 1));
     assert!(faults.is_empty(), "{} faults:\n{}", faults.len(), faults.join("\n"));
 }
 

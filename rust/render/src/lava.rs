@@ -16,6 +16,7 @@
 use anno_files::game::Game;
 use anno_files::lava_117::{CORNER_FLOATS, Lava, Numbers};
 use anno_files::shader_text::{HEAD, ShaderText};
+use anno_files::surface_shader::SurfaceShader;
 
 use crate::gl::*;
 use crate::matrix::{Matrix, times};
@@ -347,7 +348,17 @@ fn river(
         (include("functions_lighting_base.fxh")?, include("functions_pbr_lighting.fxh")?);
     let own = ShaderText::of("scene.frag", SCENE);
     let light = LIGHT.iter().map(|&(kind, name)| own.function_giving(kind, name));
-    let light = light.map(|own| own.map(|own| own + "\n")).collect::<Result<String, _>>()?;
+    let mut light = light.map(|own| own.map(|own| own + "\n")).collect::<Result<String, _>>()?;
+    // Lava has no hair, and nobody blurs its light as that of skin.
+    statement(&mut light, "u_has_hair", "")?;
+    statement(&mut light, "g_soft", "")?;
+    let numbers = SurfaceShader::read(game);
+    let name = |own: &String| own.split(' ').next().unwrap_or_default().to_owned();
+    let lacks =
+        numbers.missing.iter().find(|own| light.contains(&format!("SURFACE_{}", name(own))));
+    if let Some(lacks) = lacks {
+        return Err(lacks.clone());
+    }
     let lamps = SCENE.find(LAMPS[0]).zip(SCENE.find(LAMPS[1])).map(|(from, to)| &SCENE[from..to]);
     let lit = [
         include_str!("../shaders/lava_light.glsl"),
@@ -358,6 +369,7 @@ fn river(
             base.between("result.Specular *= LinearStep(0.0,", ',')?
         ),
         lamps.ok_or("the lamps in scene.frag")?,
+        &numbers.text(),
         &light,
         include_str!("../shaders/lava_lit.glsl"),
     ]

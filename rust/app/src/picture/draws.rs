@@ -103,6 +103,11 @@ impl Scene {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub fn has_lava(&self) -> bool {
+        self.model.has_lava()
+    }
+
     /// What the style check found of the pictures on it (`style_view::marks`), for `Sees::Judges`. Called by the window
     /// once it asks for it; `--check` gives it with the model.
     #[allow(dead_code)]

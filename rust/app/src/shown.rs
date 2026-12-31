@@ -343,6 +343,11 @@ impl Shown {
     }
 
     #[cfg(test)]
+    pub fn has_lava(&self) -> bool {
+        self.lava.is_some()
+    }
+
+    #[cfg(test)]
     pub fn tries_all(&self) -> (usize, Vec<String>) {
         self.renderer.tries_all()
     }
