@@ -30,6 +30,7 @@ use std::sync::Arc;
 use anno_files::assets::{self, Reading, Wanted};
 use anno_files::catalogue::sources;
 use anno_files::cfg::Node;
+use anno_files::facts::{self, Price};
 use anno_files::game::{Game, Which};
 use anno_files::program::Program;
 
@@ -82,6 +83,10 @@ pub struct Kinds {
     pub smart: Option<Smart>,
     /// The same of Anno 117.
     pub right: Option<Right>,
+    /// What one of them costs.
+    pub prices: HashMap<i64, Price>,
+    /// It is paid by its steps, as in Anno 117, and not by its tiles.
+    pub by_steps: bool,
 }
 
 /// Loads how far off the tile may be, for the question at 0x140b3d191 (Anno 1800, `vt33` of the
@@ -196,6 +201,12 @@ impl Kinds {
             };
             found.all.insert(guid, Arc::new(kind));
         }
+        found.by_steps = game.which == Which::Anno117;
+        let guids: Vec<i64> = found.all.keys().copied().collect();
+        found.prices = facts::prices(game, &guids).unwrap_or_else(|why| {
+            crate::journal::tells(&format!("NOT FOUND: what a street costs: {why}"));
+            HashMap::new()
+        });
         let usuals = game.bytes(from.properties)?;
         let usuals = Node::read(&String::from_utf8_lossy(&usuals));
         if game.which == Which::Anno117 {
@@ -498,7 +509,8 @@ pub mod tests {
 
     pub fn kinds(smart: Option<Smart>) -> Kinds {
         let all = [(1, kind(1, "badstreet")), (2, kind(2, "goodstreet"))].into();
-        Kinds { all, over: [("badstreet".into(), "goodstreet".into())].into(), smart, right: None }
+        let over = [("badstreet".into(), "goodstreet".into())].into();
+        Kinds { all, over, smart, ..Kinds::default() }
     }
 
     fn is_whole(all: &[Tile]) -> bool {

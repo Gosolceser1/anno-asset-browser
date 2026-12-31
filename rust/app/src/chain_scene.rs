@@ -559,6 +559,32 @@ mod tests {
         }
     }
 
+    /// How long the choice of an arrangement takes, for every building that has some.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn a_farm_is_arranged_at_once() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(Path::new(folder)).unwrap();
+            let owners = shelf.modules().unwrap();
+            let mut all = Vec::new();
+            for cfg in owners.all.iter().filter_map(|own| own.files.first()) {
+                // They are read before, as without the choice.
+                let many = shelf.layouts.of(&shelf.game, owners, cfg).len();
+                let clock = std::time::Instant::now();
+                if arrangement(&shelf.game, owners, &shelf.layouts, cfg).is_some() {
+                    all.push((clock.elapsed().as_secs_f64() * 1000.0, many, cfg));
+                }
+            }
+            all.sort_by(|one, other| other.0.total_cmp(&one.0));
+            let most = all.iter().map(|own| own.1).max();
+            println!("ARRANGED {:?}: {} buildings, {most:?} at most", shelf.game.which, all.len());
+            all.iter()
+                .take(5)
+                .for_each(|own| println!("ARRANGED {:.1} ms, {} {}", own.0, own.1, own.2));
+            assert!(all[0].0 < 200.0, "{:?}", all[0]);
+        }
+    }
+
     #[test]
     fn a_share_of_a_building_is_a_whole_one() {
         let all = [None, Some(0.25), Some(1.0), Some(2.0 + 1e-9), Some(2.5)];

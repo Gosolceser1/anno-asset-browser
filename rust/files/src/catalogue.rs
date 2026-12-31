@@ -81,7 +81,7 @@ pub struct Thing {
     said: [String; 2],
 }
 
-/// Anno 117: a quay, a field or a pattern that is laid over an area from pieces.
+/// Anno 117: a quay or a pattern that is laid over an area from pieces.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ground {
     /// The .cfg files of its folder (`Polygon/Path`), by their names.
@@ -157,6 +157,8 @@ struct Asset {
     folder: String,
     /// Its pieces lie along a direction (Polygon/IsDirected); None: it does not say.
     is_directed: Option<bool>,
+    /// Its pieces are beds of a farm (Polygon/Category is Field); None: it does not say.
+    is_field: Option<bool>,
     /// The files of Object/Variations in their order, "" for a look without one that is shipped.
     looks: Vec<String>,
     /// The name of the sequence that it starts with (Mesh/DefaultSequence).
@@ -264,6 +266,10 @@ fn of_node(guid: i64, base: i64, node: &Node, game: &Game) -> Asset {
             "" => None,
             own => Some(own == "1"),
         },
+        is_field: match at(node, &["values", "polygon", "category"]).trim() {
+            "" => None,
+            own => Some(own == "Field"),
+        },
         looks: looks(node, |own| game.has(own)),
         start,
         opens: match game.which {
@@ -325,6 +331,7 @@ impl Asset {
             self.looks.clone_from(&from.looks);
         }
         self.is_directed = self.is_directed.or(from.is_directed);
+        self.is_field = self.is_field.or(from.is_field);
         self.fall = self.fall.or(from.fall);
         self.destroyed.fills(&from.destroyed);
         self.struck.fills(&from.struck);
@@ -362,6 +369,7 @@ fn inherit(assets: &mut [Asset]) {
                 own.looks.clone_from(&from.looks);
             }
             own.is_directed = own.is_directed.or(from.is_directed);
+            own.is_field = own.is_field.or(from.is_field);
             own.fall = own.fall.or(from.fall);
             own.opens.fill(&from.opens);
             own.destroyed.fills(&from.destroyed);
@@ -1278,10 +1286,12 @@ fn laid_of(assets: &mut [Asset], game: &Game) {
     }
 }
 
+/// What opens as an area. A field does not, though the game lays it so too: who opens one wants to see the bed, and it is
+/// laid round its farm (`modules`).
 fn grounds(assets: &[Asset]) -> HashMap<String, Ground> {
     let lies_there = |own: &Asset| {
         let within = |file: &String| file.rsplit_once('/').is_some_and(|at| at.0 == own.folder);
-        !own.folder.is_empty() && own.files.iter().all(within)
+        own.is_field != Some(true) && !own.folder.is_empty() && own.files.iter().all(within)
     };
     let mut found = HashMap::new();
     for own in assets.iter().filter(|own| lies_there(own)) {
@@ -1416,6 +1426,7 @@ mod tests {
             files: vec![file.into()],
             folder: String::new(),
             is_directed: None,
+            is_field: None,
             looks: Vec::new(),
             start,
             opens: Default::default(),
@@ -1593,6 +1604,17 @@ mod tests {
             let mut kinds: std::collections::BTreeMap<&str, usize> = Default::default();
             laid.iter().for_each(|own| *kinds.entry(own.template.as_str()).or_default() += 1);
             println!("  {} laid from pieces: {kinds:?}", laid.len());
+            let mut areas: std::collections::BTreeMap<(&str, bool), usize> = Default::default();
+            let own = grounds(&assets);
+            for one in &laid {
+                *areas.entry((&one.template, own.contains_key(&one.files[0]))).or_default() += 1;
+            }
+            println!("  {} open as an area, by their template: {areas:?}", own.len());
+            for own in laid.iter().filter(|own| own.is_field == Some(true)) {
+                println!("  a field: {} {}", own.name, own.files[0]);
+                assert!(!areas.contains_key(&(&own.template, true)), "{areas:?}");
+            }
+            assert!(!areas.contains_key(&("PolygonObject", false)), "{areas:?}");
             assert_eq!(laid.is_empty(), game.which == Which::Anno1800);
             let is_there = |own: &&&Asset| own.files.iter().all(|file| game.has(file));
             assert_eq!(laid.iter().filter(is_there).count(), laid.len());
@@ -1601,7 +1623,8 @@ mod tests {
                 own.guids.iter().all(|guid| laid.iter().any(|own| own.guid == *guid))
             };
             for own in all.things.iter().filter(is_new).filter(|_| !laid.is_empty()) {
-                println!("  {} / {}: {} files", own.group, own.name, own.files.len());
+                let first = &own.files[0];
+                println!("  {} / {}: {} files, {first}", own.group, own.name, own.files.len());
             }
             println!("  {} rows, {} files that no asset names", all.things.len(), all.others.len());
         }
