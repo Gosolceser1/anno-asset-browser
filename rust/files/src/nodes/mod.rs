@@ -1,9 +1,13 @@
 //! A function of the shipped shader source as a list of plain calculations, for a program that cannot run a shader:
 //! Blender makes a node of each (app/node_program.py). All numbers and formulas in the list are those of the source.
 //! The twin of app/hlsl_nodes.py; the rocks of Anno 1800: `rocks`.
+pub mod changes;
 pub mod night;
 mod read;
+pub mod relief;
 pub mod rocks;
+pub mod rooms;
+pub mod second;
 pub(crate) mod source;
 pub mod waves;
 pub mod wind;
@@ -203,7 +207,7 @@ impl Program {
 
 impl Finished {
     /// `steps` and `outputs`, as app/node_program.py reads them.
-    fn json(&self) -> [(String, Json); 2] {
+    pub fn json(&self) -> [(String, Json); 2] {
         let step = |(operation, inputs): &Step| {
             Json::from_iter(
                 std::iter::once((*operation).into()).chain(inputs.iter().map(Input::json)),

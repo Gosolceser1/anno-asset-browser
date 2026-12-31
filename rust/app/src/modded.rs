@@ -329,6 +329,8 @@ mod tests {
         // What is new comes before what is changed.
         let more = [&all[..], &[one(3, true, "mod/temple.cfg")]].concat();
         assert_eq!(opens(&more, &wholes).unwrap(), "mod/temple.cfg");
+        let site = Touched { template: "Monument".into(), ..one(0, true, "mod/site.cfg") };
+        assert_eq!(opens(&[&[site], &more[..]].concat(), &wholes).unwrap(), "mod/temple.cfg");
         assert_eq!(opens(&all[..1], &wholes).unwrap(), "mod/railing.cfg");
         assert_eq!(opens(&all[..1], &[]).unwrap(), "theirs.cfg");
         assert_eq!(opens(&[], &[]), None);

@@ -201,6 +201,17 @@ pub fn as_exported(shelf: &Shelf, file: &str) -> Result<Vec<u8>, String> {
     Ok(ordered(shelf, file, (&Of::Whole, Picks::default()), Some(SMALL), does)?.0.0)
 }
 
+/// The same with larger pictures, and what is told of it.
+#[cfg(test)]
+pub fn object_exported(
+    shelf: &Shelf,
+    file: &str,
+    side: u32,
+) -> Result<(Vec<u8>, anno_export::Report), String> {
+    let does = |order: &Order| made(&shelf.game, order, &AtomicBool::new(false), |_| ());
+    Ok(ordered(shelf, file, (&Of::Whole, Picks::default()), Some(side), does)?.0)
+}
+
 /// The same of the objects of a scene, with what is told of it.
 #[cfg(test)]
 pub fn scene_exported(

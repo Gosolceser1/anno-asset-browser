@@ -133,6 +133,7 @@ impl Pictures<'_> {
             let bare = (255.0 * (1.0 - own.roughness.clamp(0.0, 1.0))).round() as u8;
             Some(made(size, |place| {
                 let [x, y, ..] = normal.map_or([128, 128, 0, 0], |own| own.at(place));
+                let y = if own.is_green_up { u8::MAX - y } else { y };
                 [x, y, 0, rough.map_or(bare, |own| u8::MAX - own.at(place)[1])]
             }))
         };
