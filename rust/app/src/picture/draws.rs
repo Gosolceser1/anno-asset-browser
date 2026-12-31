@@ -25,8 +25,6 @@ impl Scene {
     /// `draw`, on the window itself. What a new model makes ready (ripples, shadows) may have left
     /// a picture of its own as the place to draw to, and then the window would stay black.
     pub(super) fn draw_in_window(&mut self) -> Result<(), String> {
-        // SAFETY: the functions are those of the context that is current in this thread; 0 is the
-        // window itself.
         unsafe { (self.model.gl().glBindFramebuffer)(FRAMEBUFFER, 0) };
         self.draw()
     }
@@ -99,8 +97,6 @@ impl Scene {
         self.model.cuts(cut);
         self.model.glow = self.slice.glow(self.block.diagonal());
         let mut into = 0;
-        // SAFETY: the functions are those of the context that is current in this thread; it answers
-        // with one number, for which there is room.
         unsafe { (self.model.gl().glGetIntegerv)(FRAMEBUFFER_BINDING, &mut into) };
         self.model.eye = self.camera.way_off();
         // The lowest level of Anno 117 shifts every other picture and joins them.
