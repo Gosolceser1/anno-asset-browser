@@ -43,36 +43,22 @@ const RARE: &str = "Sounds of what does not happen here";
 
 /// The lists that are heard when one does it: in the build mode (`acts`), at the end of a plan,
 /// and where a building comes down. The names of Anno 1800, then those of Anno 117.
-const DONE: [&str; 26] = [
+const DONE: [&str; 10] = [
     "constructionsounds/buildsuccessful",
-    "constructionsounds/buildfailed",
-    "constructionsounds/buildmovestart",
-    "constructionsounds/buildmovesuccess",
-    "constructionsounds/buildmoveend",
     "constructionsounds/buildupgrade",
-    "constructionstreetsounds/buildaddwaypoint",
-    "constructionstreetsounds/buildcancelwaypoint",
-    "selectionsounds",
     "destroysounds",
     "buildingruined",
     "constructionsounds/bld_build",
-    "constructionsounds/bld_buildfail",
-    "constructionsounds/bld_movestart",
-    "constructionsounds/bld_movesuccess",
-    "constructionsounds/bld_rotate",
-    "constructionsounds/bld_copy",
-    "constructionsounds/bld_cancel",
     "constructionsounds/bld_upgrade",
-    "constructionstreetsounds/bld_streetwaypointadd",
-    "constructionstreetsounds/bld_streetwaypointcancel",
-    "obj_select",
     "obj_destroyorkill",
     "obj_selfdestroy",
     "obj_ruinedowned",
     "obj_ruinedbycombat",
 ];
 /// What belongs to an event that this program does not have: another player builds, a house is ill.
-const EVENTS: [&str; 6] = [
+/// And what `acts::Act::what` knows no sound for yet: such a list goes to `DONE` when it does.
+const EVENTS: [&str; 7] = [
+    "selectionsounds",
     "constructionsounds/",
     "constructionstreetsounds/",
     "multiplayerbuildingsounds/",
@@ -633,6 +619,7 @@ mod tests {
             "ConstructionSounds/BLD_Rotate",
             "MultiplayerBuildingSounds/BLD_MP_Destroy",
             "OBJ_Repaired",
+            "ConstructionSounds/BLD_Build",
         ];
         own.hears(Told::Extras(all.map(String::from).to_vec()));
         // Each line still plays its own list.
@@ -645,7 +632,7 @@ mod tests {
         };
         assert_eq!(plays(&own.once_lines(Heads::Stays)), [2]);
         let Line::Inside(_, rare) = own.rare() else { panic!("no line leads to them") };
-        assert_eq!(plays(&rare), [1, 4, 5]);
+        assert_eq!(plays(&rare), [0, 1, 3, 4, 5]);
     }
 
     #[test]
