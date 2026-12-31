@@ -76,6 +76,7 @@ pub mod helps;
 pub mod hours;
 pub mod hours_117;
 pub mod hours_1800;
+pub mod hunters;
 pub mod hurt;
 pub mod in_hand;
 pub mod incident_fire;

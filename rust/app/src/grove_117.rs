@@ -6,18 +6,21 @@
 //! as each other; the game looks from any tile on for the next one that is free. To which side a tree falls is decided by
 //! our chance; the game works it out of its place in the session, and all sides are as likely there too.
 use anno_files::felling_117::Felling;
+use anno_files::woodcutters::Does;
 
 use crate::dice::Dice;
 use crate::grove::{Cut, Falls, Grove, Life, Round, Stands};
 
 /// *tiles*: how many are for a tree; each has a grown one when it begins. *cycle*: how long a production takes. *grows*:
-/// how long a tree takes, and how large it is before.
+/// how long a tree takes, and how large it is before. Who gathers is there for as long as who fells
+/// (0x143d40780), and leaves the tree as it is.
 pub fn of(
     tiles: usize,
     radius: f64,
     cycle: f64,
     grows: [f64; 2],
     felling: Felling,
+    does: Does,
     dice: &Dice,
 ) -> Grove {
     let ([grows, small], way) = (grows, felling.way(radius));
@@ -38,7 +41,7 @@ pub fn of(
         // Each is felled once: it begins anew before one can be felled again.
         let is_grown = stands[tile].planted.is_none();
         let fells = is_grown.then_some(arrives);
-        if is_grown {
+        if is_grown && does == Does::Fells {
             let side = chance() * std::f64::consts::TAU;
             let cut = Cut { at: arrives, side, falls: Falls::Of117(felling) };
             let regrows = arrives + felling.stump_stands(grows);
@@ -53,7 +56,7 @@ pub fn of(
             let began = regrows - small * grows;
             stands[tile] = Life { planted: Some(regrows), grows: Some([began, grows]), ..tree };
         }
-        rounds.push(Round { worker, tile, leaves, arrives, fells, home: arrives });
+        rounds.push(Round { worker, tile, leaves, arrives, works: fells, home: arrives });
         leaves += cycle;
     }
     let left = stands.into_iter().enumerate();
@@ -71,14 +74,14 @@ mod tests {
     fn a_felled_tree_leaves_a_stump_and_then_a_small_one() {
         let game = Game::open(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
         let felling = Felling::read(&game).unwrap();
-        let own = of(190, 8.0, 60_000.0, [1_800_000.0, 0.15], felling, &Dice::fixed("grove"));
+        let own = of(190, 8.0, 60_000.0, [1_800_000.0, 0.15], felling, Does::Fells, &Dice::fixed("grove"));
         println!("{}; {} lives", own.told(), own.lives.len());
         own.each_tile_has_one(190);
         let lasts = own.lasts;
         let is_whole =
-            |own: &&Round| own.fells.is_some_and(|own| (0.0..lasts - 400_000.0).contains(&own));
+            |own: &&Round| own.works.is_some_and(|own| (0.0..lasts - 400_000.0).contains(&own));
         let round = own.rounds.iter().find(is_whole).unwrap();
-        let (tile, cut) = (round.tile, round.fells.unwrap());
+        let (tile, cut) = (round.tile, round.works.unwrap());
         assert_eq!(cut - round.leaves, felling.way(8.0));
         assert_eq!(own.on(tile, cut - 1.0), Some((false, 1.0)));
         assert_eq!(own.on(tile, cut + 1.0), Some((true, 1.0)));

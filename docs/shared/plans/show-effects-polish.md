@@ -1268,14 +1268,16 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
   at a tree that is cut (0x143d40b70). `confirmed 2026-12-29` in today's exe; each of the models that go out has one sequence of either: 100694785 and 251735041.
 - How our program uses it: `files/src/woodcutters.rs` reads the events and the 15000 at run time, found again by their instruction bytes (the patterns stand there); `app/src/woodcutters.rs` makes the walk:
   `sets off = falls - waits - way / speed`, `arrives = falls - waits`, `leaves = falls`, all in ms.
-- LEFT OUT in Anno 117: who taps resin (events 184 and 183) and who gathers where no tree is cut (39 and 48): no tree falls for them.
+- **Who gathers (S28, 2026-12-30):** where a building cuts no tree he goes to it all the same, works there and goes home, and the tree stays (`woodcutters::Does::Gathers`): in Anno 1800
+  by the switches `CutTree` 0 and `ShowCollectFeedback` 1 of the building, in Anno 117 by the events 39 on the way and 48 at the tree.
+- LEFT OUT in Anno 117: who taps resin (31752, 31761; events 184 and 183): `GlobalBalancing` gives these two events no sequence, so the game's files do not say what he plays.
 - **Switched on 2026-12-29** (`areas::opened`: the work area in the window, `--area`): 19 buildings of Anno 1800 and 9 of Anno 117 have people who go out
   (`files/src/woodcutters.rs`). `woodcutters::felled` takes from drawing's `Round`s which tree falls when; `woodcutters::of` makes the walk of each man;
   `Opening::goes` brings them into the picture of a single object, as `scene_with` does for a scene. Trees and people run by the same clock.
 - For a tree that is too young when a worker would arrive nobody is seen: Anno 1800 sends nobody there (0x140d61500).
 - Anno 117 counts a worker free as soon as the tree falls. With us he is seen going home first, and somebody else goes meanwhile.
 - **OURS:** they go straight, only round their own hut and through the trees; 0.3 s to appear and to be gone; they come out where the carts begin (`transporter_spawn` in the `.ifo`).
-- **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin or gathers without felling.
+- **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin.
 
 - **In a scene, too (S26, 2026-12-30):** in a production chain and in the build mode each hut has its trees and its people, with View > "Work area and
   trees" on, as a hut alone (`areas::in_scene`), on the
@@ -1283,6 +1285,34 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
   They go straight, also through a neighbour. No tree stands on
   a tile where a cart drives (OURS: its middle is 0.75 from there, along x or z, or more; the tree itself stands a little off that middle).
 - **Seen (2026-12-29):** `reports/screenshots/shows/woodcutters.png`, a hut of each game 0.3 s before the fall, 1 s and 5 s after it: the man strikes at the trunk, it goes over, he walks away; Anno 117 leaves the stump. To aim at one: the log names the first six falls with their second and place; an object opens some seconds into that clock (`Figure::opens_at`), so `--second` is the second of the fall less the one that the line `view_1` says at `--second 0`; the place in `--views` is `yaw,pitch,3m,-x,0.4,zt`.
+
+## Who else goes out of a building with a work area (S28, 2026-12-30)
+
+**The hunters of Anno 1800.** With the work area on, animals go about round a hunting cabin, a hunter comes out, looks for one, goes up to it, shoots, goes to it, it is gone, and he carries it home.
+The numbers are read at run time by `files/src/hunters.rs`; the walks are made of them by `app/src/hunt.rs`. What the exe does (job 209, read again 2026-12-30), and what each place is for in ours:
+
+| Place | What the game does there | With us |
+|---|---|---|
+| 0x140bf53f0 | keeps `HunterPerBuilding` pairs of an animal and a hunter for each building of the list `HunterConfig/HunterFeedbackData` | so many pairs |
+| 0x140ef9f40 | half side of the square in which both go about = whole part of `InfluenceRadius`, at most the number there | the same |
+| 0x140bf4924 | a new animal is at least so far from the building | the same |
+| 0x14f7b8bd0 | the animal stands for `least + (most - least) * chance` seconds, then goes to a point by chance | the same |
+| 0x141875170, 0x141874ade | the hunter goes from point to point and rests at each, by the same formula with numbers of its own | the same |
+| 0x141875409 | after so long without success he goes to where the animal is | the same |
+| 0x141874990 | near enough (square of the distance under a number): it stays where it is, he goes to it with another walk | the same |
+| 0x141874b64, 0x141874c77 | nearer still he turns to it and shoots, if nothing stands between them; else he goes on to 1 tile | he always shoots |
+| 0x141874e55 | the animal falls so long before the end of the shot | the same |
+| 0x140c052a2, 0x14186d46b | it vanishes when he is there; he goes home with a walk of its own | the same |
+
+- The patterns that find each place again after an update of the game stand beside its number in `files/src/hunters.rs`; one that is not found is NOT FOUND, and nobody hunts.
+- **OURS:** they go straight and only round their own building; he comes from the gate and goes back to it; the next pair comes as soon as he is gone; after 30 minutes it begins again; they are at it
+  already when the building is opened.
+- **LEFT OUT:** whether something stands between him and the animal; which of three places for a new animal the game takes (by a number of the ground whose meaning is not known); the time of the change
+  from one sequence to the next, which the game adds to the shot.
+- **Anno 117** has no list of hunters.
+
+**What the games' files do not say** (each has a work area and nobody is seen): the resin tappers of Anno 117, 31752 and 31761; in Anno 1800 the buildings whose switches are both 0, and 100806, 100807, 24860,
+2396 and 24657, for which the game names nobody. The tree planters 132933 and 133010 have no trees as long as no ground is chosen.
 
 ## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)
 

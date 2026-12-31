@@ -87,6 +87,9 @@ pub struct Area {
     /// both exes then have 0 (0x142247187, 0x14292f189).
     pub least: f64,
     pub cuts: bool,
+    /// Whether somebody goes to its trees to gather what they have, and leaves them: it cuts none,
+    /// and in Anno 1800 the asset says that it is shown (`ShowCollectFeedback`, 0x140d613f0).
+    pub gathers: bool,
     /// Anno 1800: whether it plants anew. None: the game has no such word.
     pub plants: Option<bool>,
     /// Anno 1800: who works there. None: nobody does, or the asset does not say it.
@@ -423,6 +426,8 @@ impl Areas {
                 needed,
                 least: own.number("minproductivityfactor").unwrap_or(0.0),
                 cuts: is("cuttree").unwrap_or(false),
+                gathers: is("cuttree") == Some(false)
+                    && (game.which == Which::Anno117 || is("showcollectfeedback") == Some(true)),
                 plants: is("planttree"),
                 works: works.filter(|own| own.workers > 0 && own.growing > 0.0),
                 cycle: cycle.map(|own| own * 1000.0),
@@ -574,7 +579,7 @@ mod tests {
         let (name, files) = (String::new(), Vec::new());
         let (kind, needed) = (kind.to_owned(), Some(needed));
         let (guid, least, cuts, plants) = (1, 0.0, true, None);
-        Area { guid, name, files, radius, kind, needed, least, cuts, plants, works: None, cycle: None, trees }
+        Area { guid, name, files, radius, kind, needed, least, cuts, gathers: false, plants, works: None, cycle: None, trees }
     }
 
     /// A building of 4 x 4 tiles.

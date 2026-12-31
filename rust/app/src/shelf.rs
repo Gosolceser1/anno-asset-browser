@@ -11,6 +11,7 @@ use anno_files::extract::{self, Named, named_by};
 use anno_files::field_hands::FieldHands;
 use anno_files::footprints;
 use anno_files::game::{Game, Which};
+use anno_files::hunters::Hunters;
 use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
 use anno_files::mounts::Mount;
@@ -96,6 +97,7 @@ pub struct Shelf {
     /// What says how buildings may stand.
     standing: OnceLock<Result<(footprints::Rules, Placement), String>>,
     woodcutters: OnceLock<Result<Woodcutters, String>>,
+    hunters: OnceLock<Result<Hunters, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -177,6 +179,7 @@ impl Shelf {
             kit: OnceLock::new(),
             standing: OnceLock::new(),
             woodcutters: OnceLock::new(),
+            hunters: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -403,6 +406,11 @@ impl Shelf {
     pub fn woodcutters(&self) -> Result<&Woodcutters, &str> {
         let own = self.woodcutters.get_or_init(|| Woodcutters::read(&self.game));
         own.as_ref().map_err(String::as_str)
+    }
+
+    /// Who goes out from its buildings to hunt; read once.
+    pub fn hunters(&self) -> Result<&Hunters, &str> {
+        self.hunters.get_or_init(|| Hunters::read(&self.game)).as_ref().map_err(String::as_str)
     }
 
     /// How buildings of this game break; read once.

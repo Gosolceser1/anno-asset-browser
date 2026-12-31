@@ -1,5 +1,5 @@
-//! Who goes from a building to the trees of its work area (`areas`): out to one, fells it, and
-//! home again. When each tree falls says whoever makes the trees fall.
+//! Who goes from a building to the trees of its work area (`areas`): out to one, fells it or gathers
+//! what it has, and home again. When each tree falls says whoever makes the trees fall.
 //!
 //! Who they are, what they play, how fast they go, how long they are at the tree before it falls
 //! and how far from it they stop is the game's (`anno_files::woodcutters`). OURS: they go straight
@@ -13,7 +13,7 @@ use anno_files::game::Game;
 use anno_files::markers::{BUILDS, Markers};
 use anno_files::people::{Actor, Step, Timeline};
 use anno_files::sequence::Sequences;
-use anno_files::woodcutters::{Plays, Woodcutters};
+use anno_files::woodcutters::{self, Plays, Task, Woodcutters};
 
 use crate::chain_carts::picked;
 use crate::chain_scene::GATE;
@@ -25,14 +25,15 @@ const FADES: i64 = 300;
 /// So many falls are told in the log.
 const TOLD: usize = 6;
 /// OURS, tiles: so far from the walls of their building they go.
-const BESIDE: f64 = 0.3;
+pub(crate) const BESIDE: f64 = 0.3;
 
-/// A tree that somebody fells. All places are those of the game, x and z from the middle of the
+/// A tree that somebody fells, or gathers from. All places are those of the game, x and z from the middle of the
 /// building; times are thousandths of a second.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Felled {
     pub worker: usize,
     pub tree: [f64; 2],
+    /// Then they are done, and it falls if they fell it.
     pub falls: f64,
 }
 
@@ -44,7 +45,7 @@ pub fn felled(rounds: &[Round], places: &[[f64; 3]]) -> Vec<Felled> {
     let mut busy: Vec<f64> = Vec::new();
     let mut found = Vec::new();
     for own in rounds {
-        let (Some(falls), Some([x, _, z])) = (own.fells, places.get(own.tile)) else { continue };
+        let (Some(falls), Some([x, _, z])) = (own.works, places.get(own.tile)) else { continue };
         let free = busy.iter().position(|until| *until <= own.leaves);
         let worker = free.unwrap_or(busy.len());
         busy.resize(busy.len().max(worker + 1), 0.0);
@@ -66,7 +67,7 @@ pub(crate) fn far(one: [f64; 2], other: [f64; 2]) -> f64 {
     (one[0] - other[0]).hypot(one[1] - other[1])
 }
 
-fn between(one: [f64; 2], other: [f64; 2], share: f64) -> [f64; 2] {
+pub(crate) fn between(one: [f64; 2], other: [f64; 2], share: f64) -> [f64; 2] {
     [0, 1].map(|axis| one[axis] + (other[axis] - one[axis]) * share)
 }
 
@@ -148,11 +149,11 @@ impl Hut {
 
 /// A part of what somebody does: from when until when, from where to where, and what they play.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Leg {
-    from: f64,
-    until: f64,
-    ends: [[f64; 2]; 2],
-    plays: i64,
+pub(crate) struct Leg {
+    pub from: f64,
+    pub until: f64,
+    pub ends: [[f64; 2]; 2],
+    pub plays: i64,
 }
 
 /// What one model does: how fast it goes, in tiles a second, the numbers of its sequences on the
@@ -195,7 +196,7 @@ fn trip(hut: &Hut, felled: &Felled, does: &Does) -> Vec<Leg> {
 }
 
 /// What of it lies between 0 and *lasts*, and not *before* the last one is over.
-fn kept(legs: Vec<Leg>, before: f64, lasts: f64) -> Vec<Leg> {
+pub(crate) fn kept(legs: Vec<Leg>, before: f64, lasts: f64) -> Vec<Leg> {
     let cut = |own: Leg| {
         let (from, until) = (own.from.max(before), own.until.min(lasts));
         let at = |now: f64| {
@@ -207,8 +208,9 @@ fn kept(legs: Vec<Leg>, before: f64, lasts: f64) -> Vec<Leg> {
     legs.into_iter().filter_map(cut).collect()
 }
 
-/// All that one does in that time; seen only on the way and at the tree. None: nothing.
-fn told(trips: &[Vec<Leg>], lasts: f64) -> Option<Timeline> {
+/// All that one does in that time; seen only on the way and at the tree, and coming and going within
+/// *fades*. None: nothing.
+pub(crate) fn told(trips: &[Vec<Leg>], lasts: f64, fades: i64) -> Option<Timeline> {
     let place = |[x, z]: [f64; 2]| [x, 0.0, z];
     let first = trips.iter().flatten().next()?;
     let (start, look) = (first.ends[0], first.ends[1]);
@@ -235,7 +237,7 @@ fn told(trips: &[Vec<Leg>], lasts: f64) -> Option<Timeline> {
             now = until;
         }
         let (from, until) = (from as i64, last.until.round() as i64);
-        let fades = FADES.min((until - from) / 2);
+        let fades = fades.min((until - from) / 2);
         // Who is on the way when everything begins is there at once.
         let comes = if from == 0 { 1.0 } else { 0.0 };
         opacity.extend([(from, comes), (from + fades, 1.0), (until - fades, 1.0)]);
@@ -252,11 +254,14 @@ fn told(trips: &[Vec<Leg>], lasts: f64) -> Option<Timeline> {
 pub fn of(
     game: &Game,
     cutters: &Woodcutters,
-    building: i64,
+    (building, does_there): (i64, woodcutters::Does),
     hut: &Hut,
     (felled, lasts): (&[Felled], f64),
 ) -> (Vec<(Actor, Place)>, Vec<String>) {
-    let looks = cutters.of(building);
+    let looks = match cutters.of(building, does_there) {
+        Ok(own) => own,
+        Err(why) => return (Vec::new(), vec![format!("NOT DRAWN: {why}")]),
+    };
     let (Some(plays), Some(size)) = (cutters.plays.as_ref(), cutters.size) else {
         let lost = cutters.lost.iter().map(|own| format!("NOT DRAWN: who fells the trees: {own}"));
         return (Vec::new(), lost.collect());
@@ -270,9 +275,12 @@ pub fn of(
     let mut does_as = HashMap::new();
     for worker in 0..many {
         let Some(Look { file, .. }) = picked(looks, dice.roll()) else { continue };
-        let does = *does_as.entry(file.clone()).or_insert_with(|| does(game, file, plays, size));
+        let does = *does_as.entry(file.clone()).or_insert_with(|| {
+            let task = plays.of(does_there);
+            does(game, file, (plays, task), size)
+        });
         let Some(does) = does else {
-            said.push(format!("NOT DRAWN: {file}: it does not walk or fells nothing"));
+            said.push(format!("NOT DRAWN: {file}: it does not walk or does nothing at a tree"));
             continue;
         };
         let mut own: Vec<&Felled> = felled.iter().filter(|own| own.worker == worker).collect();
@@ -284,7 +292,7 @@ pub fn of(
             legs
         });
         let trips: Vec<Vec<Leg>> = trips.collect();
-        if let Some(told) = told(&trips, lasts) {
+        if let Some(told) = told(&trips, lasts, FADES) {
             found.push((Actor::going(file.clone(), told.sized(size)), Place::default()));
         }
     }
@@ -292,20 +300,20 @@ pub fn of(
     falls.sort_by(|a, b| a.falls.total_cmp(&b.falls));
     let first = falls.iter().take(TOLD).map(|own| {
         let (seconds, [x, z]) = (own.falls / 1000.0, own.tree);
-        format!("; one falls at {seconds:.1} s of its clock, {x:.1} and {z:.1} from the middle")
+        format!("; one until {seconds:.1} s of its clock, {x:.1} and {z:.1} from the middle")
     });
     let first: String = first.collect();
-    said.insert(0, format!("{} go out to fell trees{first}", found.len()));
+    said.insert(0, format!("{} go out to the trees{first}", found.len()));
     said.dedup();
     (found, said)
 }
 
 /// None: the .cfg has no sequence for the way or for the tree.
-fn does(game: &Game, file: &str, plays: &Plays, size: f64) -> Option<Does> {
+fn does(game: &Game, file: &str, (plays, task): (&Plays, &Task), size: f64) -> Option<Does> {
     let text = game.bytes(&game.loaded_cfg(file)).ok()?;
     let all = Sequences::read(&Node::read(&String::from_utf8_lossy(&text))).all;
     let first = |wanted: &[i64]| wanted.iter().find_map(|id| all.iter().find(|own| own.id == *id));
-    let (way, tree) = (first(&plays.walks)?, first(&plays.fells)?);
+    let (way, tree) = (first(&task.walks)?, first(&task.works)?);
     let (waits, stops) = (plays.waits, plays.stops);
     let own = Does { speed: way.speed * size, walks: way.id, fells: tree.id, waits, stops };
     (own.speed > 0.0).then_some(own)
@@ -322,7 +330,7 @@ mod tests {
     fn who_walks_home_is_not_sent_again() {
         let one = |tile, leaves: f64, fells| {
             let arrives = leaves + 20.0;
-            Round { worker: 0, tile, leaves, arrives, fells, home: arrives }
+            Round { worker: 0, tile, leaves, arrives, works: fells, home: arrives }
         };
         let rounds = [
             one(0, 0.0, Some(20.0)),
@@ -349,7 +357,7 @@ mod tests {
     fn they_are_there_before_the_tree_falls_and_leave_when_it_does() {
         let tree = Felled { worker: 0, tree: [5.0, 0.0], falls: 60_000.0 };
         let legs = kept(trip(&HUT, &tree, &DOES), 0.0, 100_000.0);
-        let own = told(&[legs], 100_000.0).unwrap();
+        let own = told(&[legs], 100_000.0, FADES).unwrap();
         assert_eq!(own.length, 100_000);
         // 3.35 tiles at 0.3 a second.
         let out = 55_000.0 - 3.35 / 0.3 * 1000.0;
@@ -388,11 +396,11 @@ mod tests {
         let trips = trees.map(|(tree, falls)| {
             kept(trip(&HUT, &Felled { worker: 0, tree, falls }, &DOES), 0.0, 100_000.0)
         });
-        let own = told(&trips, 100_000.0).unwrap();
+        let own = told(&trips, 100_000.0, FADES).unwrap();
         assert_eq!((own.opacity(0.0), own.length), (1.0, 100_000));
         assert!(far(at(&own, 0.0), HUT.gate) > 2.0);
         // Still on the way home when it begins again.
         assert_eq!(own.opacity(99.99), 1.0);
-        assert_eq!(told(&[], 100_000.0), None);
+        assert_eq!(told(&[], 100_000.0, FADES), None);
     }
 }
