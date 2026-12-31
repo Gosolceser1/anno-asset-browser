@@ -83,7 +83,9 @@ impl Exe {
         exe.functions = exe
             .data
             .get(first..first + length)?
-            .chunks_exact(12)
+            .as_chunks::<12>()
+            .0
+            .iter()
             .filter_map(|one| exe.unwind(one))
             .filter(|one| one.start != base)
             .collect();

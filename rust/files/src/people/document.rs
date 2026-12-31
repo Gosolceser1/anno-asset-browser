@@ -109,7 +109,9 @@ fn text(raw: &[u8]) -> Option<String> {
         let (numbers, behind) =
             list[4..].split_at_checked(size).filter(|_| size.is_multiple_of(4))?;
         let numbers = numbers
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|four| i32::from_le_bytes([four[0], four[1], four[2], four[3]]));
         let words: Vec<String> = numbers.map(|number| number.to_string()).collect();
         found.extend_from_slice(words.join(" ").as_bytes());
@@ -137,7 +139,7 @@ fn down<'a>(node: &'a Node, path: &[&str]) -> Option<&'a Node> {
 }
 
 /// The entries of a list that are really there.
-fn items<'a>(node: Option<&'a Node>) -> impl Iterator<Item = &'a Node> {
+fn items(node: Option<&Node>) -> impl Iterator<Item = &Node> {
     node.into_iter()
         .flat_map(|list| &list.children)
         .filter(|one| one.name == "i" && one.value("hasvalue") != "0")
@@ -274,7 +276,7 @@ impl Config {
         let variations = item.child("assetvariationlist");
         let listed = variations.map_or(Vec::new(), |one| list(one, "guidvariationlist"));
         let mut actors: Vec<(i64, i64)> =
-            listed.chunks_exact(2).map(|two| (two[0], two[1])).collect();
+            listed.as_chunks::<2>().0.iter().map(|two| (two[0], two[1])).collect();
         if which == Which::Anno117 {
             // Its reader (0x14456edb0) knows a second form.
             let pairs = items(variations.and_then(|one| one.child("assetvariations")))

@@ -130,7 +130,7 @@ fn table(program: &Program) -> Option<[u8; 256]> {
     let mut found = Vec::new();
     for at in (0..code.len()).filter(|&at| code[at..].starts_with(&LOAD)) {
         let own: [u8; EACH] = program.exactly(place(start, &code, at + 8, at + 8)?)?;
-        found.extend(own.chunks_exact(4).map(|own| own[0]));
+        found.extend(own.as_chunks::<4>().0.iter().map(|own| own[0]));
     }
     let table: [u8; 256] = found.try_into().ok()?;
     let mut sorted = table;

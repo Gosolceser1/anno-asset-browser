@@ -122,7 +122,7 @@ impl Tags {
             DeleteDC(device);
             found
         };
-        found.chunks_exact_mut(4).for_each(|own| own.swap(0, 2));
+        found.as_chunks_mut::<4>().0.iter_mut().for_each(|own| own.swap(0, 2));
         Some(found)
     }
 
@@ -133,6 +133,7 @@ impl Tags {
         }
         let ([wide, high], pixels) = (self.size(own.text), self.pixels(own.text, own.is_marked)?);
         let mut texture = 0;
+        // SAFETY: the caller has the context of *gl* in this thread; *pixels* are wide * high of four bytes.
         unsafe {
             (gl.glGenTextures)(1, &mut texture);
             (gl.glBindTexture)(TEXTURE_2D, texture);
@@ -153,10 +154,12 @@ impl Tags {
             Some(own) => own,
             None => {
                 let mut array = 0;
+                // SAFETY: the caller has the context of *gl* in this thread; one number is asked for.
                 unsafe { (gl.glGenVertexArrays)(1, &mut array) };
                 (Program::new(gl, VERTEX, FRAGMENT)?, array)
             }
         };
+        // SAFETY: as above; the program and the array were made in this context.
         unsafe {
             (gl.glDisable)(DEPTH_TEST);
             (gl.glDisable)(BLEND);
@@ -171,11 +174,13 @@ impl Tags {
             let ([left, top], [wide, high]) = (own.place, self.size(own.text));
             let place = vec![left as f32, top as f32, wide as f32, high as f32];
             program.set_one(gl, "u_place", &Value::Floats(4, place));
+            // SAFETY: as above; the shader makes its four corners itself, no buffer is read.
             unsafe {
                 (gl.glBindTexture)(TEXTURE_2D, texture);
                 (gl.glDrawArrays)(TRIANGLE_STRIP, 0, 4);
             }
         }
+        // SAFETY: as above.
         unsafe {
             (gl.glBindTexture)(TEXTURE_2D, 0);
             (gl.glBindVertexArray)(0);
@@ -186,6 +191,7 @@ impl Tags {
         self.textures.retain(|(text, is_marked), texture| {
             let stays = tags.iter().any(|own| own.text == text && own.is_marked == *is_marked);
             if !stays {
+                // SAFETY: as above; it is one of ours, and `retain` forgets it now.
                 unsafe { (gl.glDeleteTextures)(1, &*texture) };
             }
             stays

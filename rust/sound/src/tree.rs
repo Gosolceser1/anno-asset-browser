@@ -166,7 +166,7 @@ impl Item {
             }
             Self::Layer(wait, own) => {
                 let own: Vec<_> = own.iter().filter_map(|own| own.only(recording)).collect();
-                (!own.is_empty()).then(|| Self::Layer(*wait, own))
+                (!own.is_empty()).then_some(Self::Layer(*wait, own))
             }
             Self::Chance(share, own) => Some(Self::Chance(*share, own.only(recording)?.into())),
             Self::Late(wait, own) => Some(Self::Late(*wait, own.only(recording)?.into())),
@@ -668,7 +668,7 @@ mod tests {
         );
         let voice = |media| {
             let own = own.voices()[0].clone();
-            Item::Voice(Arc::new(Voice { source: Source { media, ..own.source.clone() }, ..own }))
+            Item::Voice(Arc::new(Voice { source: Source { media, ..own.source }, ..own }))
         };
         let turns = Turns {
             loops: 1,

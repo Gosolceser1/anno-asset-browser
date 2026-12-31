@@ -208,11 +208,11 @@ impl Tree {
         while at < text.len() {
             if text[at] != b'<' {
                 let end = find(&text, at, b"<").unwrap_or(text.len());
-                if let Some(&above) = open.last() {
-                    if !text[at..end].iter().copied().all(is_space) {
-                        let own = self.makes(Kind::Text, number, [at, end, end], 0);
-                        self.hangs(own, above);
-                    }
+                if let Some(&above) = open.last()
+                    && !text[at..end].iter().copied().all(is_space)
+                {
+                    let own = self.makes(Kind::Text, number, [at, end, end], 0);
+                    self.hangs(own, above);
                 }
                 at = end;
                 continue;
@@ -572,10 +572,10 @@ impl Tree {
                 continue;
             }
             let name = self.name(own).to_vec();
-            if name == b"Asset" {
-                if let (Some(number), Some(list)) = (self.number(own), &mut self.assets) {
-                    list.entry(number).or_default().push(own);
-                }
+            if name == b"Asset"
+                && let (Some(number), Some(list)) = (self.number(own), &mut self.assets)
+            {
+                list.entry(number).or_default().push(own);
             }
             if let Some(list) = self.named.get_mut(&name) {
                 list.push(own);

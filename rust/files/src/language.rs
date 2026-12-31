@@ -10,22 +10,25 @@ use crate::json::Json;
 use crate::program::Program;
 use crate::{language_117, language_1800};
 
+/// The languages of a game and the name of the one that was chosen.
+pub type Taken = (Languages, String);
+
 /// The language that counts in this program, one of these names, for each game: both can be open. Without one: English.
-static TAKEN: Mutex<Vec<(Which, Arc<(Languages, String)>)>> = Mutex::new(Vec::new());
+static TAKEN: Mutex<Vec<(Which, Arc<Taken>)>> = Mutex::new(Vec::new());
 
 /// Take this language of that game from now on, for what is read after this.
-pub fn takes(which: Which, own: Option<(Languages, String)>) {
+pub fn takes(which: Which, own: Option<Taken>) {
     let mut all = TAKEN.lock().unwrap_or_else(|own| own.into_inner());
     all.retain(|own| own.0 != which);
     all.extend(own.map(|own| (which, Arc::new(own))));
 }
 
 /// The one that was taken for that *game*.
-pub fn taken(game: &Game) -> Option<Arc<(Languages, String)>> {
+pub fn taken(game: &Game) -> Option<Arc<Taken>> {
     taken_for(game.which)
 }
 
-fn taken_for(which: Which) -> Option<Arc<(Languages, String)>> {
+fn taken_for(which: Which) -> Option<Arc<Taken>> {
     let all = TAKEN.lock().unwrap_or_else(|own| own.into_inner());
     all.iter().find(|own| own.0 == which).map(|own| own.1.clone())
 }

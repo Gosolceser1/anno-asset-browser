@@ -55,7 +55,7 @@ fn tier_1800(path: &str) -> Option<(String, String)> {
         let own = own.strip_prefix("col")?;
         let own = own.strip_prefix("ony").or_else(|| own.strip_prefix("on")).unwrap_or(own);
         let own = own.strip_prefix('_').unwrap_or(own);
-        let (number, rest) = digits(own).map_or(("", own), |own| own);
+        let (number, rest) = digits(own).unwrap_or(("", own));
         Some((number, rest.strip_prefix('_')?))
     };
     let of_tier = |own: &str| {

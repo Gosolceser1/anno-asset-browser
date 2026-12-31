@@ -251,6 +251,8 @@ pub struct Heard {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use std::f64::consts::FRAC_1_SQRT_2;
+
     use super::*;
 
     /// What the exe says.
@@ -316,7 +318,7 @@ pub(crate) mod tests {
     fn a_sound_comes_from_its_side() {
         let own = numbers();
         let ahead = one(own.sides(&heard([0.0, 0.0, 9.0])));
-        assert!(near(ahead[0], 0.7071, 1e-4) && near(ahead[1], 0.7071, 1e-4));
+        assert!(near(ahead[0], FRAC_1_SQRT_2, 1e-4) && near(ahead[1], FRAC_1_SQRT_2, 1e-4));
         let right = one(own.sides(&heard([4.0, 0.0, 0.0])));
         assert!(right[0] < 1e-3 && near(right[1], 1.0, 1e-6));
         let left = one(own.sides(&heard([-4.0, 0.0, 0.0])));
@@ -368,7 +370,7 @@ pub(crate) mod tests {
         let quarter = one(flat(true, true, -50.0));
         assert!(near(quarter[0], 0.75_f64.sqrt(), 1e-9) && near(quarter[1], 0.5, 1e-9));
         assert_eq!(flat(false, false, -50.0), AS_IT_IS);
-        assert!(near(flat(false, true, 0.0)[1][1], 0.7071, 1e-4));
+        assert!(near(flat(false, true, 0.0)[1][1], FRAC_1_SQRT_2, 1e-4));
         assert_eq!(one(flat(true, false, 100.0)), [numbers().even; 2]);
         let half = one(own.sides(&Heard { share: 50.0, across: -100.0, ..heard([4.0, 0.0, 0.0]) }));
         assert!(near(half[0], 0.5, 1e-3) && near(half[1], 0.5, 1e-3));

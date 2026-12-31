@@ -967,7 +967,7 @@ mod tests {
             }
             let mut count: std::collections::BTreeMap<String, (usize, HashSet<i64>, String)> =
                 Default::default();
-            for (&guid, _) in &lists {
+            for &guid in lists.keys() {
                 let own_event =
                     own.event(guid, &own.told(&Values::new(), &Around::default()), &mut Vec::new());
                 let Some(event) = own_event else { continue };

@@ -425,10 +425,14 @@ impl<'m, 'a> Processor<'m, 'a> {
         }
         let (value, bits) = (self.get(size), 8 * size as u32);
         match kind {
-            2 => return Ok(self.put(!value, size)),
+            2 => {
+                self.put(!value, size);
+                return Ok(());
+            }
             3 => {
                 let value = self.flags.sum(5, 0, value, size);
-                return Ok(self.put(value, size));
+                self.put(value, size);
+                return Ok(());
             }
             _ if size == 1 => return Err("a product or share of bytes".into()),
             _ => {}

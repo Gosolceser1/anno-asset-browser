@@ -288,7 +288,7 @@ impl Clues {
         }
     }
 
-    fn textures<'a>(&'a self, material: usize) -> &'a [String] {
+    fn textures(&self, material: usize) -> &[String] {
         &self.looks[material].textures
     }
 
@@ -782,8 +782,8 @@ mod tests {
             }
             let (mut right, mut none, mut wrong, mut hidden) = (0, 0, 0, 0);
             let mut by_key: HashMap<(u32, Option<usize>), Vec<usize>> = HashMap::new();
-            for own in 0..split.numbers.len() {
-                let key = (split.numbers[own], material_at(&materials, own));
+            for (own, &number) in split.numbers.iter().enumerate() {
+                let key = (number, material_at(&materials, own));
                 by_key.entry(key).or_default().push(own);
             }
             for (at, &(triangle, placement)) in

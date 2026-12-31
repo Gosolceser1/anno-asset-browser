@@ -201,7 +201,7 @@ fn resampled(keys: &[Key], length: u32, step: u32) -> Vec<Key> {
             time: second(number),
         });
     }
-    if length % step != 0
+    if !length.is_multiple_of(step)
         && let Some(&from) = found.last()
     {
         let share = (ends[ends.len() - 1] - from.time * SECOND) / f64::from(step);

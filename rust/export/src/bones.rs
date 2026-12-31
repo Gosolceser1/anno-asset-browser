@@ -102,7 +102,7 @@ impl Bones {
         let first = glb.nodes.len();
         let (mut roots, mut children) = (Vec::new(), vec![Vec::new(); stands.len()]);
         for (index, joint) in model.skeleton.iter().enumerate() {
-            let before = Some(usize::from(joint.parent)).filter(|_| joint.parent != NO_PARENT);
+            let before = (joint.parent != NO_PARENT).then(|| usize::from(joint.parent));
             // What a clip leaves alone with Rule::Baked stands by itself, and so does what is on it.
             let before = before.filter(|&before| is_moved(index) && is_moved(before));
             let own =

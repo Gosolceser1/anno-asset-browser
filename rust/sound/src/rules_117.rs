@@ -279,7 +279,9 @@ fn bank_names<'a>(names: impl Iterator<Item = &'a str>, language: &str) -> Vec<S
 }
 
 /// The sounds, and under which numbers the banks know all else that the game tells them.
-fn read_audio(game: &Game) -> Result<(HashMap<i64, Audio>, HashMap<i64, u32>), String> {
+type Audios = (HashMap<i64, Audio>, HashMap<i64, u32>);
+
+fn read_audio(game: &Game) -> Result<Audios, String> {
     let raw = game.bytes(AUDIO)?;
     let read = |node: &Node| {
         let text = |path: &[&str]| down(node, path).map_or("", |own| &own.text[..]).to_owned();

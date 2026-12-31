@@ -405,9 +405,9 @@ impl Sequences {
         let shared =
             if models.iter().any(Option::is_some) { None } else { root.find("animations") };
         let mut clips: Vec<usize> =
-            models.iter().map(|own| own.or(shared).map_or(0, |list| count(list))).collect();
+            models.iter().map(|own| own.or(shared).map_or(0, count)).collect();
         if clips.is_empty() {
-            clips.push(shared.map_or(0, |list| count(list)));
+            clips.push(shared.map_or(0, count));
         }
         let mut conditions = Vec::new();
         gather(root, &mut conditions);

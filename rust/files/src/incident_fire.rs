@@ -109,7 +109,9 @@ mod tests {
         );
         let is = |own: &[String], name: &str| assert_eq!(own, [format!("data/{name}.cfg")]);
         let own = of_1800(&Node::read(&old).children[0]).unwrap();
-        (is(&own.wall, "up"), is(&own.roof, "flat"), is(&own.smoke, "both"));
+        is(&own.wall, "up");
+        is(&own.roof, "flat");
+        is(&own.smoke, "both");
         let spawn = |name: &str, more: &str| {
             format!(
                 "<Item><CFGs>{}</CFGs><DummyData>{more}<Name>D</Name></DummyData></Item>",
@@ -120,7 +122,9 @@ mod tests {
         let roof = spawn("fire", "") + &spawn("smoke_1", "");
         let new = format!("<A><EffectsToSpawn>{roof}{window}</EffectsToSpawn></A>");
         let own = of_117(&Node::read(&new).children[0]).unwrap();
-        (is(&own.wall, "smoke_window"), is(&own.roof, "fire"), is(&own.smoke, "smoke_1"));
+        is(&own.wall, "smoke_window");
+        is(&own.roof, "fire");
+        is(&own.smoke, "smoke_1");
     }
 
     /// ANNO_GAMES: the files that were typed until 2026-12-27.

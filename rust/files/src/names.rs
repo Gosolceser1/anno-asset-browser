@@ -141,7 +141,7 @@ fn is_ending(text: &str, step: u8, words: &Words) -> bool {
 }
 
 /// What orders the files of one asset.
-fn rank<'a>(path: &'a str, words: &Words) -> (Reverse<usize>, bool, u8, String) {
+fn rank(path: &str, words: &Words) -> (Reverse<usize>, bool, u8, String) {
     let (stem, kind) = split_kind(path);
     let stem = last(stem);
     let place = words.kinds.iter().rev().position(|&one| one == kind).map_or(0, |at| at + 1);

@@ -144,7 +144,7 @@ mod tests {
     fn the_top_left_part_in_red_green_and_blue() {
         let own = top_left(&picture(0, HALF), [2, 2]).unwrap();
         let own: Vec<u16> =
-            own.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).collect();
+            own.as_chunks::<2>().0.iter().map(|two| u16::from_le_bytes([two[0], two[1]])).collect();
         assert_eq!(own, [3, 2, 1, 13, 12, 11, 103, 102, 101, 113, 112, 111]);
     }
 

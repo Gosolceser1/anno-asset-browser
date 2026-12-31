@@ -122,7 +122,7 @@ impl<'a> Dice<'a> {
             return None;
         }
         let share =
-            (u64::from(chooser.next()) * events.weight_steps >> 32) as f64 / events.weight_top;
+            ((u64::from(chooser.next()) * events.weight_steps) >> 32) as f64 / events.weight_top;
         let (mut reached, wanted) = (0.0, single(share * total));
         weights.iter().position(|weight| {
             reached += weight;

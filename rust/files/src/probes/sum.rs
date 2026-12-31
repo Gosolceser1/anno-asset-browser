@@ -44,7 +44,9 @@ impl Volume {
         let cells = wide * deep;
         let mut sums = vec![0.0; CELL * cells * rules.layers];
         sums[..CELL * cells]
-            .chunks_exact_mut(CELL)
+            .as_chunks_mut::<CELL>()
+            .0
+            .iter_mut()
             .for_each(|own| own[..4].copy_from_slice(&rules.ground));
         let origin = [across.start, along.start];
         for ((grid, world), own) in placed.iter().zip(&boxes) {
@@ -53,7 +55,9 @@ impl Volume {
         let factors = rules.ranges.map(|own| rules.steps / own);
         let parts = std::array::from_fn(|part| {
             let cells = sums
-                .chunks_exact(CELL)
+                .as_chunks::<CELL>()
+                .0
+                .iter()
                 .flat_map(|own| own[4 * part..4 * part + 4].iter().zip(factors));
             cells.map(|(own, factor)| byte(own * factor)).collect()
         });
@@ -132,7 +136,11 @@ fn add(
                 }
                 let found = between(grid, at);
                 let to = ((layer * deep + (z - near) as usize) * wide + (x - left) as usize) * CELL;
-                for (to, own) in sums[to..to + CELL].chunks_exact_mut(4).zip(found.chunks_exact(4))
+                for (to, own) in sums[to..to + CELL]
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .zip(found.as_chunks::<4>().0.iter())
                 {
                     to[0] += own[0];
                     for axis in 0..3 {

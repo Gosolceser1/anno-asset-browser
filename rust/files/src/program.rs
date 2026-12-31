@@ -184,9 +184,7 @@ impl Program {
                 // One more that fits nowhere ends what reaches the end of the section.
                 let last = (data.len() < PIECE || start + PIECE as u64 == own.start + own.size)
                     .then_some(0);
-                let longs = data
-                    .chunks_exact(8)
-                    .map(|own| u64::from_le_bytes(own.try_into().unwrap_or_default()));
+                let longs = data.as_chunks::<8>().0.iter().map(|own| u64::from_le_bytes(*own));
                 for value in longs.chain(last) {
                     if run.last().is_some_and(|&before| value > before && value - before < step) {
                         run.push(value);
@@ -218,7 +216,9 @@ impl Program {
     pub fn long_text(&self, address: u64) -> Option<String> {
         let raw = self.read(address, 256)?;
         let mut letters = raw
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|four| u32::from_le_bytes([four[0], four[1], four[2], four[3]]));
         let mut text = String::new();
         loop {
@@ -233,7 +233,9 @@ impl Program {
     pub fn wide_text(&self, address: u64) -> Option<String> {
         let letters: Vec<u16> = self
             .read(address, 512)?
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|two| u16::from_le_bytes([two[0], two[1]]))
             .collect();
         let end = letters.iter().position(|&letter| letter == 0)?;

@@ -33,6 +33,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
+- OPEN, Anno 117: a quay, a ground pattern or a landscaping pattern opens as one of its pieces, not as an area; see "Mods that only change settings, and the grounds of Anno 117 in the list".
 - OPEN, Anno 1800: what a mod changes in the tooltips (`export.bin.xml`) is not made, as that file is no text; nothing in the viewer reads it. See "The mods that are installed here, and mods in the viewer".
 - OPEN, both games: the modules of a building (fields, wings, enclosures) are named on the card and in the Debug report, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". Layouts from the games' own files can be read for 8 of 61 buildings of Anno 1800 and 21 of 45 of Anno 117. How the game lays them by itself waits for jobs 96 and 97.
 - OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
@@ -1716,6 +1717,34 @@ Anno 117, 8 mods:
 | `imperium-tools-taller-needs-list` 1.2.0 | 1 no ending | 1 | 0 | 0 | - | - |
 | `anno117-islands` 0.1 | - | 0 | 0 | 1 | - | - |
 | `cheat-keybinds-serp` 1.15.0 | 15 png, 1 lua | 0 | 16 | 13 | addnextsibling 94, add 73, replace 28, merge 3 | Dependencies/Optional console-ubi; Dependencies/LoadAfter hot-reload-ubi, console-ubi |
+
+### Mods that only change settings, and the grounds of Anno 117 in the list (F61, steps 1 to 3, 2026-12-30)
+
+Tried with two mods for Anno 117, each a .zip as it was downloaded (`patch/changed.rs`, test `what_each_mod_of_a_set_does`; ANNO_MODS
+takes any folders or .zip files, so the table grows with every mod that is at hand):
+
+| Mod | Files | Lists | Changes made | Waiting for a condition | Not understood | New in the list |
+|---|---|---|---|---|---|---|
+| 37 patterns for the Roman quay | 666 | 13 | 524 | 0 | 0 | 37 (before the mend: 0) |
+| other trees for the Celtic lumberjack | 0 | 1 | 2 | 0 | 0 | 0, it only changes values |
+
+- **FIXED: a quay of Anno 117 was not in the list, neither the mod's nor the game's own.** The list took only assets that name a .cfg. A
+  ground that is laid from pieces names a folder instead (`Values/Polygon/Path`), whose .cfg files are the pieces. Now the pieces
+  in that folder are its files (`catalogue.rs`, `laid_of`). 99 assets of the game come in by it: 43 `ModulePolygonField` and 56
+  `PolygonObject`, in 69 rows of the groups Cultivation Area (15), Ground Patterns (39) and Landscaping Patterns (15). Anno 1800 has no
+  such tag; its list keeps its 4,080 rows.
+- An asset that names a .cfg keeps it, and one that says no folder takes the pieces of its base as it takes files.
+- OPEN: one opens a single piece, not a ground. The rule that lays pieces over an area is built (`rust/app/src/fields/pieces.rs`), but it
+  is only called for a farm's fields. What speaks for one rule for all of them, read in today's exe on 2026-12-30:
+  - 0x1438c7f30 (once for each region of the running game, from 0x1438c7a00; found again by its request for block 426, which is
+    `Polygon`) goes through EVERY asset that has a `Polygon` and hands its `Path`, `FencePath` and `IsDirected` to the drawing. It asks
+    for `Category` (+0x2a) only to choose one of three numbers: 0 for Quay, 1 for Field and Fence, 2 for Plaza and Garden.
+    What the drawing does with that number was NOT read. Our program does not use it yet.
+  - The function that lays the pieces, 0x142637630, has one caller (0x142640740) and stands in no table.
+  - The names of the nine quay pieces (`x000`, `x00x`, `x0x0`, `x0xx`, `01x01`, `02x02`, `04x04`, `tri02`, `tri04`) are those that
+    `pieces.rs` reads (its rule: 0x142640ba0).
+  That a quay's edge has walls (`FencePath`, folder `quay_01/walls`) and how those are laid was NOT read.
+- OPEN: the lumberjack with the trees of the mod is not looked at.
 
 ## Whole-game audits
 

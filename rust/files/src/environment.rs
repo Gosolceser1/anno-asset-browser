@@ -110,7 +110,7 @@ impl Cube {
                 side,
                 std::array::from_fn(|face| {
                     let at = HEADER + face * whole + before;
-                    let own = file[at..at + size].chunks_exact(HALF);
+                    let own = file[at..at + size].as_chunks::<HALF>().0.iter();
                     own.map(|own| u16::from_le_bytes([own[0], own[1]])).collect()
                 }),
             ));

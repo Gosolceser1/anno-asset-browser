@@ -368,7 +368,8 @@ mod tests {
             assert_eq!(own.edges.without, without);
             let near = (own.edges.near - 4e-6).abs() < 1e-9;
             assert!(
-                near && own.edges.alike == 0.95 && (own.edges.angle - 1.047_197_6).abs() < 1e-6
+                near && own.edges.alike == 0.95
+                    && (own.edges.angle - std::f32::consts::FRAC_PI_3).abs() < 1e-6
             );
             assert_eq!(own.color, (game.which == Which::Anno117).then_some(u32::MAX));
             let tall = (game.which == Which::Anno117).then_some(1080.0);

@@ -167,7 +167,7 @@ fn windows(game: &Game) -> Result<[Option<[f64; 3]>; 2], String> {
         Which::Anno117 => (GBUFFER, "BASE_GLOW_COLOR = float3 ( # , # , # )"),
     };
     let own = one(game, file, pattern)?;
-    let mut colors = own.chunks_exact(3).map(|own| [own[0], own[1], own[2]]);
+    let mut colors = own.as_chunks::<3>().0.iter().map(|own| [own[0], own[1], own[2]]);
     Ok([colors.next(), colors.next()])
 }
 
@@ -211,7 +211,7 @@ fn sharpness(game: &Game) -> Result<Vec<f64>, String> {
     let program = Program::open(&game.exe())?;
     let table = program.read(TABLE, EACH * MANY).ok_or("the table of the samplers")?;
     let mut most = None;
-    for own in table.chunks_exact(EACH) {
+    for own in table.as_chunks::<EACH>().0 {
         let sharp = u16::from_le_bytes([own[6], own[7]]);
         let fits = own[0] <= 2
             && own[1..5].iter().all(|&own| own <= 3)

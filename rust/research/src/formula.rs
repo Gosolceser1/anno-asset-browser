@@ -1036,7 +1036,7 @@ mod tests {
         assert_eq!(over(0x1234_5677, 35), None);
         for (times, by, own) in [(0xCCCC_CCCD_u64, 35, 10_u64), (0xAAAA_AAAB, 33, 3)] {
             for x in (0..=u32::MAX).step_by(65_521).chain([u32::MAX, 9, 10, 11, 29, 30]) {
-                assert_eq!(u64::from(x) * times >> by, u64::from(x) / own);
+                assert_eq!((u64::from(x) * times) >> by, u64::from(x) / own);
             }
         }
     }

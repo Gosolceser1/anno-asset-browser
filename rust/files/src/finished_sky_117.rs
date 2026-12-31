@@ -65,10 +65,10 @@ impl Around {
         let [down, across] = [number(file, 12)? as usize, number(file, 16)? as usize];
         let size = across.checked_mul(down)?.checked_mul(TEXEL).filter(|&own| is_it && own > 0)?;
         let raw = file.get(HEADER..HEADER.checked_add(size)?)?;
-        let one = |own: &[u8]| {
+        let one = |own: &[u8; TEXEL]| {
             std::array::from_fn(|k| half(u16::from_le_bytes([own[2 * k], own[2 * k + 1]])).into())
         };
-        Some(Self { across, down, texels: raw.chunks_exact(TEXEL).map(one).collect() })
+        Some(Self { across, down, texels: raw.as_chunks::<TEXEL>().0.iter().map(one).collect() })
     }
 
     /// Between four texels, not across an edge (cLinearClampSampler).
@@ -239,7 +239,8 @@ mod tests {
     fn the_shader_says_its_numbers() {
         let own = "const float2 invAtan = float2(0.1591, 0.3183); uv *= invAtan;\n    uv += 0.5; float lod = 4 + cSkyRoughness * 6u;";
         let own = Words::read(own).unwrap();
-        assert_eq!((own.turns, own.middle, own.level), ([0.1591, 0.3183], 0.5, [4.0, 6.0]));
+        let turns = ["0.1591", "0.3183"].map(|own| own.parse().unwrap()); // as the text rounds them
+        assert_eq!((own.turns, own.middle, own.level), (turns, 0.5, [4.0, 6.0]));
         assert!(Words::read("").is_err());
     }
 }

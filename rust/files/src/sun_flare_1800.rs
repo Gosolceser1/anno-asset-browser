@@ -97,12 +97,12 @@ fn pieces(program: &Program, end: u64) -> Result<Vec<[f32; 8]>, String> {
     let size =
         last.checked_sub(list).filter(|own| (1..=0x1000).contains(own) && own % EACH as u64 == 0);
     let raw = memory.bytes(list, size.ok_or("the list of the sun's flare")? as usize);
-    let one = |own: &[u8]| {
+    let one = |own: &[u8; EACH]| {
         std::array::from_fn(|at| {
             f32::from_le_bytes(own[4 * at..4 * at + 4].try_into().expect("4 bytes"))
         })
     };
-    Ok(raw.chunks_exact(EACH).map(one).collect())
+    Ok(raw.as_chunks::<EACH>().0.iter().map(one).collect())
 }
 
 #[cfg(test)]

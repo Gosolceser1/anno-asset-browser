@@ -316,7 +316,8 @@ impl<'b> Condition<'_, 'b> {
     }
 
     fn compared(&mut self) -> Option<i64> {
-        const SIGNS: [(&str, fn(&i64, &i64) -> bool); 6] = [
+        type Holds = fn(&i64, &i64) -> bool;
+        const SIGNS: [(&str, Holds); 6] = [
             ("==", i64::eq),
             ("!=", i64::ne),
             (">=", i64::ge),
@@ -378,8 +379,8 @@ fn words<'a>(text: &'a str, strange: &Cell<bool>) -> Vec<&'a str> {
             rest.len() - rest.trim_start().len()
         } else if rest.starts_with("//") {
             rest.find('\n').map_or(rest.len(), |at| at + 1)
-        } else if rest.starts_with("/*") {
-            rest[2..].find("*/").map_or(rest.len(), |at| at + 4)
+        } else if let Some(comment) = rest.strip_prefix("/*") {
+            comment.find("*/").map_or(rest.len(), |at| at + 4)
         } else {
             let length = match letter {
                 '"' => rest[1..].find('"').map_or(rest.len(), |at| at + 2),

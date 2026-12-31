@@ -378,7 +378,7 @@ impl Turn {
         }
         let clocks = state.clocks.clone();
         let changes = cases.iter().any(|own| own.1 != first);
-        changes.then(|| Self { moves: Moves::Cases(cases), place: first, joints, need, clocks })
+        changes.then_some(Self { moves: Moves::Cases(cases), place: first, joints, need, clocks })
     }
 
     /// Seconds until it is where it was; None: it only looks at something, or stands still.

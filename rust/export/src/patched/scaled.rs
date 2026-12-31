@@ -80,7 +80,7 @@ fn blocks(own: &Pixels, [across, down]: [usize; 2]) -> Pixels {
             }
         }
         let share = (1 << 24) / count;
-        sums.map(|sum| (u64::from(sum) * u64::from(share) >> 24) as u8)
+        sums.map(|sum| ((u64::from(sum) * u64::from(share)) >> 24) as u8)
     };
     Pixels { across: wide, down: high, own: (0..wide * high).map(mean).collect() }
 }

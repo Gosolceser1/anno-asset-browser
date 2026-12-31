@@ -24,12 +24,12 @@ fn said_117(text: &str) -> Option<f64> {
     find(&words, "FixBanding ( color , screenPos ) ;")?;
     find(&words, "color . rgb + = ( ( noise * 2 - 1 ) / scale ) * color . a ;")?;
     let scale = *find(&words, "const float scale = # ;")?.first()?;
-    (scale > 0.0).then(|| 1.0 / scale)
+    (scale > 0.0).then_some(1.0 / scale)
 }
 
 fn said(text: &str) -> Option<f64> {
     let divisor = *find(&words(text), "( noise * 2 - 1 ) / #")?.first()?;
-    (divisor > 0.0).then(|| 1.0 / divisor)
+    (divisor > 0.0).then_some(1.0 / divisor)
 }
 
 #[cfg(test)]

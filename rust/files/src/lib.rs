@@ -264,10 +264,16 @@ pub unsafe extern "C" fn anno_files_assets(
     count: *mut usize,
 ) -> i32 {
     guarded(|| {
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let text = unsafe { read(text, text_length) }?;
+        // SAFETY: as above.
         let section = unsafe { read(section, section_length) }?;
+        // SAFETY: as above.
         let tags = unsafe { read(tags, tags_length) }?;
+        // SAFETY: as above.
         let found = unsafe { write(found, 1) }?;
+        // SAFETY: as above.
         let count = unsafe { write(count, 1) }?;
         let wanted = Wanted::new(section, tags)?;
         let entries = assets::entries(text, &wanted, Reading::of(reading)?)?.into_boxed_slice();
@@ -287,13 +293,19 @@ pub unsafe extern "C" fn anno_files_assets_free(found: *mut Entry, count: usize)
         if found.is_null() {
             return None;
         }
+        // SAFETY: a call of ours made it from a boxed slice of this length, and it is given back once.
         drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(found, count)) });
         Some(())
     })
 }
 
 /// The words of a text that Python joined by line breaks; None: not UTF-8.
+///
+/// # Safety
+/// *text* belongs to memory of that length, which stays as it is while the answer is used.
 unsafe fn lines<'a>(text: *const u8, length: usize) -> Option<Vec<&'a str>> {
+    // SAFETY: the caller lends this memory for the call and says its length;
+    // `read` and `write` refuse null, what is not aligned and what is too long.
     let text = std::str::from_utf8(unsafe { read(text, length) }?).ok()?;
     Some(if text.is_empty() { Vec::new() } else { text.split('\n').collect() })
 }
@@ -322,31 +334,49 @@ pub unsafe extern "C" fn anno_files_groups(
     keys_length: *mut usize,
 ) -> i32 {
     guarded(|| {
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let paths = unsafe { lines(paths, paths_length) }?;
         if paths.len() != count {
             return None;
         }
         let words = Words {
+            // SAFETY: the caller lends this memory for the call and says its length;
+            // `read` and `write` refuse null, what is not aligned and what is too long.
             folders: unsafe { lines(folders, folders_length) }?,
+            // SAFETY: as above.
             endings: unsafe { lines(endings, endings_length) }?,
+            // SAFETY: as above.
             kinds: unsafe { lines(kinds, kinds_length) }?,
         };
         let found = names::groups(&paths, &words)?;
         let joined = found.keys.join("\n");
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let keys_length = &mut unsafe { write(keys_length, 1) }?[0];
+        // SAFETY: as above.
         unsafe { write(keys, *keys_length) }?
             .get_mut(..joined.len())?
             .copy_from_slice(joined.as_bytes());
         *keys_length = joined.len();
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         unsafe { write(order, count) }?.copy_from_slice(&found.order);
+        // SAFETY: as above.
         unsafe { write(sizes, count) }?[..found.sizes.len()].copy_from_slice(&found.sizes);
+        // SAFETY: as above.
         unsafe { write(groups, 1) }?[0] = found.sizes.len();
         Some(())
     })
 }
 
 /// The pieces of a text that Python joined by zero characters; None: not UTF-8.
+///
+/// # Safety
+/// *text* belongs to memory of that length, which stays as it is while the answer is used.
 unsafe fn pieces<'a>(text: *const u8, length: usize) -> Option<Vec<&'a str>> {
+    // SAFETY: the caller lends this memory for the call and says its length;
+    // `read` and `write` refuse null, what is not aligned and what is too long.
     let text = std::str::from_utf8(unsafe { read(text, length) }?).ok()?;
     Some(if text.is_empty() { Vec::new() } else { text.split('\0').collect() })
 }
@@ -373,19 +403,31 @@ pub unsafe extern "C" fn anno_files_effects(
     length: *mut usize,
 ) -> i32 {
     guarded(|| {
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let files = unsafe { pieces(files, files_length) }?;
+        // SAFETY: as above.
         let includes = unsafe { pieces(includes, includes_length) }?;
+        // SAFETY: as above.
         let effects = unsafe { pieces(effects, effects_length) }?;
+        // SAFETY: as above.
         let grammar = unsafe { pieces(grammar, grammar_length) }?;
+        // SAFETY: as above.
         let found = unsafe { write(found, 1) }?;
+        // SAFETY: as above.
         let length = unsafe { write(length, 1) }?;
         let [material, category, define, types @ ..] = &grammar[..] else { return None };
         if files.len() % 2 != 0 || includes.len() % 3 != 0 {
             return None;
         }
         let sources = Sources {
-            files: files.chunks_exact(2).map(|one| (one[0], one[1])).collect(),
-            includes: includes.chunks_exact(3).map(|one| ((one[0], one[1]), one[2])).collect(),
+            files: files.as_chunks::<2>().0.iter().map(|one| (one[0], one[1])).collect(),
+            includes: includes
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|one| ((one[0], one[1]), one[2]))
+                .collect(),
         };
         let grammar = Grammar { material, category, define, types: types.to_vec() };
         let text = told(&effects::read(&effects, &sources, &grammar)?).into_boxed_str();
@@ -426,6 +468,7 @@ pub unsafe extern "C" fn anno_files_text_free(found: *mut u8, length: usize) -> 
         if found.is_null() {
             return None;
         }
+        // SAFETY: a call of ours made it from a boxed slice of this length, and it is given back once.
         drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(found, length)) });
         Some(())
     })
@@ -445,7 +488,10 @@ pub unsafe extern "C" fn anno_files_bc7(
     pixels_length: usize,
 ) -> i32 {
     guarded(|| {
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let blocks = unsafe { read(blocks, blocks_length) }?;
+        // SAFETY: as above.
         bc7::unpack(blocks, width, unsafe { write(pixels, pixels_length) }?)
     })
 }
@@ -466,8 +512,12 @@ pub unsafe extern "C" fn anno_files_png(
     length: *mut usize,
 ) -> i32 {
     guarded(|| {
+        // SAFETY: the caller lends this memory for the call and says its length;
+        // `read` and `write` refuse null, what is not aligned and what is too long.
         let pixels = unsafe { read(pixels, pixels_length) }?;
+        // SAFETY: as above.
         let found = unsafe { write(found, 1) }?;
+        // SAFETY: as above.
         let length = unsafe { write(length, 1) }?;
         let file = png::packed(pixels, width, channels)?.into_boxed_slice();
         length[0] = file.len();

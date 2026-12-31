@@ -32,7 +32,7 @@ impl Sha1 {
 
     fn part(&mut self, part: &[u8]) {
         let mut words = [0_u32; 80];
-        for (word, four) in words.iter_mut().zip(part.chunks_exact(4)) {
+        for (word, four) in words.iter_mut().zip(part.as_chunks::<4>().0.iter()) {
             *word = u32::from_be_bytes([four[0], four[1], four[2], four[3]]);
         }
         for at in 16..80 {
@@ -72,9 +72,9 @@ impl Sha1 {
             let rest = std::mem::take(&mut self.rest);
             self.part(&rest);
         }
-        let parts = bytes.chunks_exact(PART);
-        self.rest = parts.remainder().to_vec();
-        parts.for_each(|own| self.part(own));
+        let (parts, rest) = bytes.as_chunks::<PART>();
+        self.rest = rest.to_vec();
+        parts.iter().for_each(|own| self.part(own));
     }
 
     fn text(mut self) -> String {
@@ -85,7 +85,7 @@ impl Sha1 {
             end.push(0);
         }
         end.extend(bits.to_be_bytes());
-        end.chunks_exact(PART).for_each(|own| self.part(own));
+        end.as_chunks::<PART>().0.iter().for_each(|own| self.part(own));
         self.state.iter().map(|own| format!("{own:08x}")).collect()
     }
 }

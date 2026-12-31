@@ -370,7 +370,7 @@ pub(crate) mod tests {
         let root = own.0.join("Mod");
         assert!(is_dir(&own.0) && is_dir(&root) && is_dir(&root.join("maps")));
         assert!(!is_dir(&root.join("Data/A.cfg")) && is_file(&root.join("data/a.CFG")));
-        assert_eq!(sorted(&own.0).unwrap(), [root.clone()]);
+        assert_eq!(sorted(&own.0).unwrap(), std::slice::from_ref(&root));
         assert_eq!(sorted(&root).unwrap(), ["Data", "b.txt", "maps"].map(|own| root.join(own)));
         assert_eq!(read(&root.join("Data/../data/a.cfg")).unwrap(), b"one");
         // 2026-12-29T13:14:16Z

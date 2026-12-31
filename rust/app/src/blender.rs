@@ -525,6 +525,7 @@ fn comes_forward(program: u32) {
     unsafe extern "system" fn looks(window: *mut c_void, own: isize) -> i32 {
         // SAFETY: *own* is the `Sought` below, which outlives the search.
         let own = unsafe { &mut *(own as *mut Sought) };
+        // SAFETY: Windows calls this with a window that it has just found.
         if owner(window) != own.program || unsafe { IsWindowVisible(window) } == 0 {
             return 1;
         }
@@ -537,7 +538,9 @@ fn comes_forward(program: u32) {
         // SAFETY: `looks` is called only until this returns.
         unsafe { EnumWindows(looks, &raw mut own as isize) };
         if !own.window.is_null() {
+            // SAFETY: it takes nothing.
             if owner(unsafe { GetForegroundWindow() }) == std::process::id() {
+                // SAFETY: a window that is gone meanwhile is refused.
                 unsafe { SetForegroundWindow(own.window) };
             }
             return;
@@ -558,6 +561,7 @@ fn shows(
     let mut blender =
         command.creation_flags(NO_WINDOW).spawn().map_err(|own| format!("Blender: {own}"))?;
     let program = blender.id();
+    // SAFETY: it takes a plain number.
     unsafe { AllowSetForegroundWindow(program) }; // its window may come in front of this one
     thread::spawn(move || comes_forward(program));
     let staged = staged.to_path_buf();

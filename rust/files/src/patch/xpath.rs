@@ -516,10 +516,9 @@ fn two(
 ) -> Result<Value, String> {
     if let (Sign::Equal, Expression::Path(Start::Here, steps), Expression::Text(text)) =
         (sign, one, other)
+        && steps.iter().all(is_plain)
     {
-        if steps.iter().all(is_plain) {
-            return Ok(Value::Truth(says(tree, here.node, steps, text)));
-        }
+        return Ok(Value::Truth(says(tree, here.node, steps, text)));
     }
     let one = value(tree, one, here)?;
     // The second is not looked at when the first decides.

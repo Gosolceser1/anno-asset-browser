@@ -311,7 +311,7 @@ impl Plot {
         });
         Ok(Self {
             which: game.which,
-            placement: placement.clone(),
+            placement: *placement,
             reach: placement.reach(owner, rules.of(owner.guid), game),
             stands,
             own: piece(owner.guid, "", Some(ground)),

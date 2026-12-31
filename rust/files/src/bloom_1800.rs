@@ -86,7 +86,7 @@ impl Shader {
             .filter_map(|own| own.try_into().ok())
             .collect();
         // Both sides of the blur are written out, each with its own weight.
-        let sides = weights.get(1..)?.chunks_exact(2);
+        let sides = weights.get(1..)?.as_chunks::<2>().0.iter();
         if steps.is_empty()
             || weights.len() != 1 + 2 * steps.len()
             || sides.clone().any(|two| two[0][1] != two[1][1])
