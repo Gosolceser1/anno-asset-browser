@@ -79,6 +79,18 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## drawing
 
+- [ ] **D25 A laid street is drawn, both games (after D24's shader mend).** Anno 1800: a street tile is a decal of the style's
+  atlas cell (insets 2.5/(cols*256), 0x141dc8010; cell = picture / StyleCols, picture % StyleCols, 0x141dcade0), props by
+  `CfgFileName`, `HidePropsAfterBuilding`; "Job 227" (c). Anno 117: the pieces are .cfg models of the tile set, on the terrain;
+  wedges at doors. Read each address again first. Input: files' F64 list of pieces. Check: pixels of 20 shapes against the atlas
+  cell worked out by hand; both games apart.
+- [ ] **D24 Speed, first of all (user, 2026-12-30: "performance agent needs to work on the performances badly").** Before every
+  other job of yours. `checks` measures v0.0.19 (job C13) and hands you the list of the worst cases with numbers; you take them from
+  the top: the slowest pictures (ms a picture, the 1 % worst), the longest stand-stills (opening, a show's start, taking a building
+  into the hand, a scene of a whole chain), memory that grows. For each: where the time goes (measured, CPU and GPU apart), the mend
+  the engine's way (section 2: what the games do to save time is decoded, not invented), and the number after. What lies in another
+  helper's file: one message to its owner with the measurement. Check: the same tours as C13, before and after, both games; no
+  picture changes (pixels compared). One commit a mend.
 - [>] 2026-12-30, 17:30: D23 first (the user's bug of the first second; job 221 says how the games do it), then the yellow rim of the ground, D22 (the games' collapse shaders, for S31), D17 (colours for the style check; files' 8f04573 is on main), R1.
 - [>] 2026-12-30: D14 to D16 and D18 merged (f95de47, 891af89, c647b9e: ground of the region in a work radius with a soft rim). Next: D19 ground round any building opened alone (a switch in View), D20 ground under "Build on one ground", D21 the night look of Anno 117's blueprint, D17 its part of the style check. Open questions from main: the pale glow at the ground's rim, the bare gaps in a drawn field of Anno 117 (job 214).
 
@@ -115,6 +127,36 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## shows
 
+- [ ] **S36 Carts and trains drive on roads and rails (user, 2026-12-30: "that cart guy needs to carry on the road not on the empty
+  space like a game"; "will train work").** Anno 1800: only `IsLogicRoad` tiles of the cart's `PathLayers`; the door tile; way time
+  D_ms = trunc((2 + C)/v*1000) + 1000 with C = sum of int(12/SpeedFactor)/12 over the tiles, v = `TransporterSpeed`; loading wait;
+  rails are Street 1010136 on layer Railway, the refinery 101331 sends its transporter 120025, oil harbours hold 3/4/5/7 trains
+  (`TrainStation/MaxTrainCount`): "Job 227" (d), (f), (g). Anno 117: jobs 130 to 156 (door, way, speed, step). All read again
+  first. In a chain scene the roads are laid by the game's own tool rule between door and warehouse (W37's function), carts only
+  on them. Check: 0 cart steps off a road tile over all chains; way times against the formula by hand. After S35's overlaps.
+- [ ] **S35 In a whole chain every building that needs free land gets its own (user, 2026-12-30: "anything related to radius it
+  cannot overlap", "we need those").** Anno 1800: the 28 `FreeAreaProductivity` assets (`InfluenceRadius`, `NeededAreaPercent`;
+  `free-area.md`, read again first). Measure how many work areas overlap in today's chain scenes and each one's free share; place
+  them so each reaches its threshold, radius from the asset; count again: none below it. Anno 117 only what job 230 (d) proves.
+- [ ] **S34 The people on a farm's fields are different from one another, as in the games (user, 2026-12-30: "on the farm fields
+  feedbacks are incorrect. they look the same in the game all different").** Goal: on a field the hands differ as in the game: which
+  unit of the class each one is (man, woman, clothes), which work it does, and when; not copies in step. First count what ours does
+  on three farms a game: how many different models, how many different work sequences, and whether they play in step. Leads, to read
+  again: `files/src/field_hands.rs` says a hand plays "one of `SuitableWorkSequences` by chance" (Anno 1800, 0x141869dc0) and that the
+  class "lists the units"; so check how a unit of the class is drawn for each hand (the weights, the random source, per hand or per
+  farm), whether each hand has its own clock and start time, and whether skins or colours vary on one model; Anno 117 by its own exe
+  (events 7 and 2). Ask main for a decode job where the rule is not known. Files: yours; `field_hands.rs` is files' (a line with its
+  yes). Check: the three counts before and after, both games, and one picture of a field a game. With S33. To `main`, `checks`.
+- [ ] **S33 People and carts move as smoothly as in the games (user, 2026-12-30: "animations are rough from original game", asked
+  which: "People and carts").** Goal: a walking person and a driving cart look as in the game: no steps that slide, no jerk at a
+  turn or at a change of clip, no stepping in place. First MEASURE, then mend: in one scene with a cart and field hands, for 10
+  seconds, per picture: the place of the unit (is the step even? jumps over 1.5 times the mean are counted), the clip's time against
+  the distance walked (do the feet slide: distance per clip cycle against the game's own walking speed for that unit), the turn per
+  picture at a bend, and what happens where one clip ends and the next begins. Then compare each with the engine's way, read again in
+  each game's exe (leads: `street_units`, `way_times`, crowd's notes; a decode job from main where a rule is missing: how the engine
+  ties a clip's speed to the walking speed, blends two clips, turns a unit at a bend, and moves it between its own ticks). Files:
+  yours (crowd, the people's and carts' files in app). NOT part of it: the path itself (streets: DeepSeek's jobs 227 and 228).
+  Check: the measured numbers before and after, both games; `checks` measures once on its own. To `main`, `checks`.
 - [>] 2026-12-30, 17:30: S30 and S26 with checks; S28 hunters, S29 farm vehicles, S31 the games' own collapse (waits for D22), S32 carts 0.25 beside the middle read at run time; nothing in `surprise.rs` before the user's answer on D23; R1 without the calls from Python.
 - [x] **S11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").** **Done 2026-12-29: 2ed8f32, c8293ab.**
   Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
@@ -137,6 +179,26 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## files
 
+- [ ] **F64 A laid street knows its pieces, both games, each its own way (user, 2026-12-30: "roads cant build ... research it
+  gamedata and engine"; main read the leads again on 2026-12-30).** One function a game: from the tiles (Anno 1800) or the way
+  (Anno 117) of a street asset to the list of pieces with place, turn and file. Anno 1800: `DecalMapping` `*.txt.bin` = 512 bytes,
+  256 neighbour masks x (picture, turn & 3), the eight neighbours from the exe's pair table 0x1451116f0, variation by the hash of
+  the tile, `transition_tiles.txt`, picture -> cell of the style grid (`StyleRows`/`StyleCols`): ANNO1800-OBJECT-STATE-MAP.md, "Job
+  227" (a) to (c); `quay_1800.rs` reads the table already: widen it to all 321 Street assets, rails (1010136, `railwaydecal`) too.
+  Anno 117: no table; a mesh graph: the 26 endings `_straight.cfg` .. `_building_connector.cfg` (static table 0x1472ede30, filled by
+  0x140344590; read by main today), piece kind 0x1423cfcd0, ending and turn 0x1423d5f50 / 0x1423d3c90 / 0x1423d5b90, the four
+  `WedgeConfig` files at a building's door (0x142ee1330): ANNO117-OBJECT-CONDITION-BITS.md, "Job 201", "Job 169", "Job 178". Every
+  address read again in today's exe before it is built on, with `confirmed` or `WRONG` at the place. Nothing typed: lengths 01, 02,
+  05, 07, 10, 15, 20, 30, 40 come from the files of the folder. Check: for 20 shapes a game (straight, bend, T, X, end, 1x1,
+  slanted in 117) the pieces against the rule worked out by hand; all shipped street assets give a piece for every case or are
+  named. Then window's street tool and drawing's picture hang on it. Before F60's later steps.
+- [ ] **F63 A work area that is shared costs output, as in Anno 1800 (user, 2026-12-30: "we need those").** What is decoded already
+  (`docs/anno1800/gameplay/free-area.md`, reader 0x1422474a0: radius, `NeededAreaPercent`, `MinProductivityFactor`), read again in
+  today's exe first. Then: for a timber yard, kiln, hunter and the other 28 `FreeAreaProductivity` assets in a scene or in "Build on
+  one ground", the free share of its radius and the productivity that follows, as a number for the card (window's line with its yes)
+  and for the chain's layout (shows). Two that overlap share the tiles as job 230 (a) says; until that is read again, say "shared
+  tiles not counted yet". Anno 117 only after job 230 (d). Check: three buildings alone and two overlapping, numbers against the
+  formula by hand; both games apart. After F61's quay area.
 - [ ] **F62 A farm's fields go before its building (checks, 2026-12-30: both games take the fields away first when a farm's building is
   torn down; ours leaves them standing).** The games' way is the rule (AGENTS.md section 2). Read it again in each game's exe before
   building; in a scene and in "Build on one ground"; window's file by a line with its yes. Check: a tour in each game, the fields
@@ -249,6 +311,24 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## window
 
+- [ ] **W38 The game's action sounds play at the action, not from a list (user, 2026-12-30, picture of the Sound menu with 31 rows
+  of one building: "why do you give so many sounds if these sounds need to be tied with mouse actions when we build").** Each row
+  of an asset's `SoundEmitter` belongs to something one does: `BLD_Build` at setting down (plays already), `BLD_BuildFail` where it
+  may not stand, `BLD_MoveStart` / `BLD_MoveSuccess` at taking up and setting down again, `BLD_Rotate`, `BLD_Copy`, `BLD_Cancel`
+  at putting it back, `BLD_Upgrade` / `BLD_Downgrade` / `BLD_UpgradeFailed`, `BLD_StreetWaypointAdd` / `Cancel` in the street tool
+  (W37), `OBJ_Select` at a click on a building, `OBJ_ConnectedToStreet` when a road reaches its door, `OBJ_SelfDestroy` /
+  `OBJ_RuinedByCombat` / `OBJ_Repairing` / `OBJ_Repaired` with the shows that break and mend. Wire each to its action in the build
+  mode and the shows, each game by its own asset and its own names; when the engine plays which (who calls it) is read in the exe
+  where the name does not say it (a job for DeepSeek through main if needed). The menu then holds only what has no action here:
+  ambience and loops; the `MultiplayerBuildingSounds` (another player's actions) and `IncidentSounds` (fire, illness, tremor: we
+  have no incidents) leave the list and stand under More > Inspect for who wants to hear one. Check: a tour that does each action
+  and reads which sound was asked for, both games.
+- [ ] **W37 Streets, rails and quays laid by pulling, as each game does (user, 2026-12-30).** The tool: Anno 1800 `CBuildModeStreet`
+  (0x140b3a0f0): the way with one bend, which leg first (|dx| against |dz|), Shift for way points, plazas as a rectangle; "Job 227"
+  (e) and "Job 168". Anno 117 `CBuildModeGraphBase<0>`: both bend orders, the slanted and the straight candidate, weights from
+  `MeshGraphStyle`; "Job 169" (read again by checks 2026-12-29: the way is right). The menu's rows for every street asset of the
+  region, the preview in the hand, cost by length, undo, taking away. The pieces come from files' F64 behind one function; until it
+  is there the preview shows the tiles of the way only. Each game by its own rule, its own test. Replaces W36's "not built yet".
 - [>] 2026-12-30, 17:30: its half of the gate of v0.0.19 (70 tours) FIRST; then 10ac06a with checks, the mend of the building missing after quick clicks (Anno 117), the tour step `firsts` for D23, the View switch for `--land`, S27's call, the half tile at 45 degrees (F58), R1.
 - [>] 2026-12-30: W32 to W34 merged (f67a771, e0efe3a); W35 first part and the .zip from the menu merged f15438b. Next: files' new neighbours in (its two stop-gap filters out, the picture again), checks' three small points ("Done" where a mod has a fault), the click on a line of the report (after D17), the game's kit of a region, the calls of S24, S27 and D19.
 
@@ -278,6 +358,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## checks
 
+- [ ] **C13 Where v0.0.19 is slow, measured (user, 2026-12-30: "performance agent needs to work on the performances badly").** Now,
+  before other reading. With `anno_bench` and tours, alone in the queue (`look`), both games: opening (small, large, Hippodrome,
+  a mod), each kind of show, the build mode with a building in the hand and a pulled row, a whole chain as a scene with people and
+  carts, a farm with fields, particles and cloth in wind. For each: ms a picture (mean, 1 % worst, the worst), stand-stills over
+  50 ms with what ran then, CPU and GPU apart, memory at start and end. One table sorted by what the user feels most, to drawing
+  (D24) and main; the owner named for each row. Then again after each of drawing's mends.
 - [>] 2026-12-30, 17:30: read job 221 first (D23 builds on it), then shows a86e76f and 2005fa5, window 10ac06a; C12 thin against fat LTO; R1: its own crates (binja's three functions that must be `unsafe fn`), the rule in every read, the four numbers at every version; v0.0.17's memory level.
 - [ ] **C6 DeepSeek's answers that a job waits for** (standing job, on the main chat's word). The main chat names the answer and
   the helper that waits. Read the instructions it cites again in today's exe (`anno_research.exe <game> code <address>`), write
@@ -299,6 +385,42 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+
+**v0.0.20 holds everything on these lists (user, 2026-12-30, 21:50: "do all for v.20").** No version is cut before: every open
+and waiting job of every helper, the backlog of the scan, and what DeepSeek's jobs 226 to 232 unblock (streets, rails, the train,
+trees by hand, the clock and speed, feet, radii, chains that look built). Out of it stays only what the user set aside by word (the
+sea under coast buildings: "Not now") and what waits for an answer only he can give (`[?]`). The order inside: speed first (D24,
+C13), then what he reported from his own screen, then the rest. Merges go on as branches are read; the gate runs once, at the end.
+- [w] **Build mode as the games have it, three gaps (user, 2026-12-30: "why i cant plant or paint trees. animations are rough from
+  original game ... roads cant build that cart guy needs to carry on the road not on the empty space like a game. research it gamedata
+  and engine").** Streets: DeepSeek's jobs 227 (Anno 1800) and 228 (Anno 117); trees by hand: job 229. When checks has read each
+  answer again: jobs for window (the tool in the build menu, dragging), files (reading the street's files, the path), drawing (the
+  street's picture) and shows (the cart follows the path). Animations "rough": asked the user which ones; then checks measures the
+  viewer against the game's own timing for that case.
+- [w] **A chain is laid out to work well, not just set side by side (user, 2026-12-30: "the chain needs to calculate efficiency not
+  just random placements ... that's the rule of anno 1800 gameplay. research it").** Have: how MANY of each building, from the games'
+  own count of goods in a minute (`files/src/whole_chain.rs`: 60000 / (CycleTime * 1000) * Amount * productivity; read in both exes,
+  jobs 108 and 109). Missing: WHERE they stand is ours (`app/src/chain_scene.rs` says so): no warehouse, no road network, no way
+  time. After job 227 (d) is read again (door tile, range along roads, the cart's way and loading, `SpeedFactor`): a layout that
+  keeps every producer in reach of a warehouse over the shortest roads, and per building what the game shows: goods in a minute,
+  productivity in percent, and what holds it back (waits for goods, store full, no road). Jobs for files (the numbers), window (the
+  card) and shows (the layout) then.
+  **And it must look built, not scattered (user, 2026-12-30, picture of Anno 117's bread chain in v0.0.19: "we have to improve it to
+  build chains beautifully when we are going to get roads placed").** Seen in his picture: four buildings each on its own patch with
+  black between, no common ground; the field runs out in a thin crooked tail; carts drive over nothing; no warehouse; the buildings
+  face any way. Wanted with the roads (jobs 227, 228): one ground of the region under the whole chain (D18 to D20); roads from every
+  door to a warehouse and on to the next building, carts only on them; doors to the road; fields as compact blocks beside their farm
+  (the game's own way of laying fields, decoded, not ours); the order of the chain readable from left to right; work areas apart
+  (S35); the camera's ride along the road. Until the roads are there: the common ground and compact fields can come first.
+  Two more pictures of his (Anno 117, v0.0.19): the chain of the bird tongues: five buildings each on its own patch, the dust of
+  carts over nothing; the chain of the oysters: coast buildings (oyster beds on stilts, the works on their quay wall) stand in a row
+  on the dry grid with no sea and no shore, two small huts at the left stand INTO each other, and the stilts of one reach the wall
+  of the next. So also wanted: a building whose asset asks for coast or water stands at a shore with the sea before it (the ground
+  kind of each asset is in the data: Anno 1800 `Building/TerrainType`; Anno 117 by its own tag, to look up), and no two buildings'
+  grounds ever overlap (count it over all chains of both games, as S35 does for work areas).
+  **The sea under coast buildings: NOT NOW (user, 2026-12-30, asked with his picture of Anno 117's fisher's hut: "Not now").** It
+  stays as he chose on 2026-12-20 (no sea drawn). Nobody builds a shore or sea, for one building or a chain, until he asks; S35
+  only counts which chain buildings ask for coast or water.
 
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 

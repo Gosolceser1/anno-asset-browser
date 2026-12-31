@@ -21,16 +21,23 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Add to scene" takes a farm with its fields and modules, as the game ships them or as you laid them out. In the scene the farm is one thing: one line in "Arrange scene", moved and turned around its building, removed and saved whole.
 - Anno 117: 69 rows that were missing in the list, with their names: 39 ground patterns (the quay, mosaics, marble tiles), 15 landscaping patterns (gardens, forests, flowers) and 15 drawn fields (wheat, vines, olive grove).
 - A mod that only changes the game's settings is read: what it adds stands in the list by name (a mod with 37 quay patterns shows all 37).
+- View has a switch for the ground of the region.
+- More > Inspect > "The game's kit of its region" lists the textures the buildings of a region share, and "Buildings that use this file" who uses one.
 
 ### Changed
 - The style report makes far fewer remarks on buildings that are the game's own: large surfaces are compared with large ones of the same kind of building, and scraps such as ropes no longer count like walls.
 - The ground of a region ends softer, and the grid's lines stop before it.
 - The style report only tells, and no longer blames, a building that does not glow at night or lacks a sequence where more than one in ten of the game's own of that kind lack it too.
+- "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
 
 ### Fixed
 - A mod that names a file outside its own folder ends with "Ended with problems" and names the file.
 - A style report asked for after a new version was installed no longer takes the old version's measurements.
 - A building of Anno 117 that stands at 45 degrees no longer turns straight when you pull it in the picture.
+- A mod whose settings file holds a remark written `<!--> ... -->` is no longer refused (one flagship mod made 12 of its 101 changes).
+- The house of the start page no longer stands in the view while an object opens: the view stays empty until the object is whole.
+- Anno 117: buildings turned by 45 degrees keep to the grid when a row is placed.
+- In the text view of a settings file, a remark written `<!--> words -->` is shown as one remark.
 
 ### Faster
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.

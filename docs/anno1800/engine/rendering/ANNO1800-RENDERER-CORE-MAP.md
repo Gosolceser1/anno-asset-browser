@@ -909,7 +909,7 @@ Ctor `0x140723de0` clears `+0x40/+0x48/+0x50/+0x58/+0x60/+0x78` and sets `f[+0x8
     loop/clock/CPauseManager code → writer **UNKNOWN**. Both multiply `float(t7)`; no other use in the loop.
     **Confirmed/corrected 2026-12-28 (job 102, raw `code`):** scaling/gate/clamp/ctor 1.0 confirmed; **correction:** the table is **6 floats from `0x145e64ed0`** = `{0.25, 0.25, 0.5, 1.0, 2.0, 5.0}` (not 4 from `ed8`), and `0x145e64ed8` (`SlowdownSpeed` default 0.5) is overwritten in the clock ctor `0x140723de0` from asset 140416 `GameSpeedFeature` field `+0x2c`; states 0/1 play/plain (1.0), 2 pause, 3 fast (2.0), 4 faster (5.0), 5 slow (SlowdownSpeed); extra direct script writer `0x140724860` via `0x1416b2700` (table all 6 entries). Additional detail and formulas in "The step of the day" → Job 102 (a). Also `0x14072470a` (not `0x140724705`) is `add qword [rsi+78h],64h`.
   - `TryToStep 0x1407241d0` gate `0x140724429`: `q[+0x78] + 100 <= q[+0x60] + q[+0x48]` (tick only if
-    due, else `b[+0x84] = 1`); on tick `0x140724510` does `q[+0x78] += 100` (`0x140724705`) and
+    due, else `b[+0x84] = 1`); on tick `0x140724510` does `q[+0x78] += 100` (`0x140724705` — **WRONG address, 2026-12-30 (job 232):** it is `0x14072470a 48 83 46 78 64 add qword ptr [rsi+78h],64h`) and
     `i[+0x80]++` — at most one tick per pass, no catch-up.
   - **Used step `q[clock+0x50]`** (`0x1400e51c4..51f5`): if `i[clock+0x90] != 0` then
     `v = q[clock+0x48]` and the clamp is skipped (`0x1400e51cf jne 0x1400e51ee`). Else

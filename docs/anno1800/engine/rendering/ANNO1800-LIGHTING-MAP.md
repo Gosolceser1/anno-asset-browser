@@ -850,7 +850,7 @@ BACQ slot 9 `0x141e95bc0` loads A = `[0x1462bc7d0]+0x4d60` and calls `0x141e43a9
 
 `0x141e95bc0` itself also: sets LUT shares from A+0x4d30 and copies the three LUT records (J.6), updates bit 10 of A+0x4688 (`0x141e95eb3`), packs cTimeOfDay/cDayNight from A+0x4cf0/+0x4cf8..+0x4d10 (`0x141e95eec/f2f`), reads SkyCloudDensity working block+0xaf8 = A+0xbe0 into G+0x4e08 (`0x141e95f3c`), and builds the sky rotation matrices (`0x141e95fef..`; water map §10.1.4).
 
-### J.5 Weather blend and storm stage `0x141e74050` (PROVEN)
+### J.5 Weather blend and storm stage `0x141e74050` (PROVEN) **[Job 224, confirmed 2026-12-30 with corrections: zenith fog factor is 0.80*0.85=0.68 of t12*WeatherFogColor (not 0.80); SunColor alpha lerps to 1.0 (not 0.2); lightning `0x141e74d10` reads `W+0xd4..+0xe0` (W+0xd0=15 read by caller `0x141e74050` at `0x141e747e1`); no shipped WeatherFeature/region setting raises `W+0x1c4` (normal-play activation UNKNOWN); full formulas/numeric checks in docs/shared/fixes/particles-and-effects.md "Job 224".]**
 Called only from `0x141e43a90` (J.4 step 12), rdx = working block B = A+0xa0, rdi = W = `[0x1462bc7c8]`.
 - Returns immediately if render ctx `[0x1462d7748]+0x388 != 0` (`0x141e74078/80`, `0f 85 d3 08 00 00`).
 - `snow = clamp(W+8 + B+0xb0c, 0, 1)` (doc Snow + W snow delta); `rain = clamp(W+0xc + B+0xb04, 0, 1)` (doc Rain + W rain delta) (`0x141e74086..741b5`). If either > 0: `t2 = max(snow, rain) * B+0xb10` (WeatherFogDensity), `t3 = 1−t2`:
@@ -862,7 +862,7 @@ Called only from `0x141e43a90` (J.4 step 12), rdx = working block B = A+0xa0, rd
   - `B+0x7b8..+0x7c4` (SunColor) = `lerp(old, 0.2, t2²)` (`pow(t2,2)` via `0x1443fe4c0` at `0x141e74567`, store `0x141e745e2`);
   - `B+0x7e8` (CloudParams[0]) `*= 1 − 0.6*t2`; `B+0x7ec` (CloudParams[1]) `+= 0.2*t2` (`0x141e74621/642`).
 - Always (unless RT override returned): `0x141e74d10(W, rain)` (`0x141e74651`) updates weather lightning state from W+0xd0..+0xe0 and session tick A+0x34; writes W+0x1a4..+0x1ac (lightning direction), W+0x1b0..+0x1c4 (index, next-strike ticks, phase, intensity).
-- **Storm stage** only if `W+0x1c4 > 0` (`0x141e74662`, skip `0x141e74666`), `x = W+0x1c4`, `k = cbScattering+0x68` mirrored at `[0x1462bc638]+0x138` (`0x141e746c4`, `0x141e74814`):
+- **Storm stage** only if `W+0x1c4 > 0` (`0x141e74662`, skip `0x141e74666`), `x = W+0x1c4`, `k = cbScattering+0x68` mirrored at `[0x1462bc638]+0x138` (`0x141e746c4`, `0x141e74814`): **[Job 224: no shipped WeatherFeature/region setting raises `W+0x1c4`; whether normal play does is UNKNOWN.]**
   - `B+0x90..+0x9c` (ambient): 4 channels `lerp(old, 0.1*old/luma(old.rgb), x)` (`0x141e7479a`);
   - `B+0xb0..+0xbc` (diffuse): rgb `lerp(old, (1−0.5k)*W+0xd0, x)`, alpha `lerp(old_a, 1, x)` (`0x141e747f1`);
   - `B+0x6d4..+0x6dc` (light dir) = W+0x1a4..+0x1ac, 12 B (`0x141e74800/80e`);

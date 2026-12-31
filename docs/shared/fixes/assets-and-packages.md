@@ -1720,13 +1720,34 @@ Anno 117, 8 mods:
 
 ### Mods that only change settings, and the grounds of Anno 117 in the list (F61, steps 1 to 3, 2026-12-30)
 
-Tried with two mods for Anno 117, each a .zip as it was downloaded (`patch/changed.rs`, test `what_each_mod_of_a_set_does`; ANNO_MODS
-takes any folders or .zip files, so the table grows with every mod that is at hand):
+Twelve mods as they were downloaded, each alone over the game it is for (`patch/changed.rs`, test `what_each_mod_of_a_set_does`;
+`extract/needs.rs`, test `what_a_mod_names_is_there`; ANNO_MODS takes any folders or .zip files). "Condition not met": the change has a
+`Condition` that is not so, for example that the game does not have a line yet. "Not there": files that the mod's .cfg files name and
+neither the mod nor the game has. "New": numbers in the list that the game alone does not have.
 
-| Mod | Files | Lists | Changes made | Waiting for a condition | Not understood | New in the list |
-|---|---|---|---|---|---|---|
-| 37 patterns for the Roman quay | 666 | 13 | 524 | 0 | 0 | 37 (before the mend: 0) |
-| other trees for the Celtic lumberjack | 0 | 1 | 2 | 0 | 0 | 0, it only changes values |
+| Mod (ModID) | Game | Files | Lists | Changes made | Condition not met | Not understood | New | .cfg | Files they name | Not there |
+|---|---|---|---|---|---|---|---|---|---|---|
+| roman-quay-ground-patterns | 117 | 666 | 13 | 524 | 0 | 0 | 37 | 333 | 157 | 0 |
+| celtic-lumberjack-trees | 117 | 0 | 1 | 2 | 0 | 0 | 0 | 0 | | |
+| latium-rain | 117 | 0 | 1 | 3 | 0 | 0 | 0 | 0 | | |
+| Natura Animalia | 117 | 0 | 1 | 21 | 0 | 0 | 1 | 0 | | |
+| gamblinghouse-variation | 117 | 14 | 1 | 7 | 0 | 0 | 0 | 3 | 84 | 0 |
+| valetudinarium | 117 | 73 | 1 | 15 | 0 | 0 | 11 | 11 | 241 | 0 |
+| governors-palace-skin | 117 | 201 | 12 | 14 | 0 | 0 | 1 | 1 | 96 | 0 |
+| finchen-building-ornaments | 117 | 137 | 8 | 71 | 0 | 0 | 43 | 38 | 485 | 5 |
+| aegyptian-architecture | 117 | 403 | 13 | 58 | 0 | 0 | 15 | 111 | 769 | 1 |
+| temple-of-jupiter | 117 | 326 | 2 | 26 | 0 | 0 | 4 | 78 | 1086 | 27 |
+| immersive-flagship-mod | 117 | 110 | 13 | 101 (before the mend: 12) | 0 | 0 (before: 1) | 3 | 35 | 232 | 28 |
+| Community_Patch, 36 mods in one | 1800 | 76 | 189 | 1487 | 751 | 0 | 0 | 18 | 296 | 2 |
+
+- **FIXED: the whole assets.xml of immersive-flagship-mod was refused.** It holds `<!--> Kassandra fix-->`. Our reader looked for the end of
+  a remark from its first letter on and found it inside `<!-->`; now it looks behind the four letters `<!--` (`patch/tree.rs`). The mod's
+  three new skins of the flagship stand in the list since then. `anno_research` had the same fault where it tells an element whole.
+- "Not there" is as the mods were shipped: names of an older build of the mod, or of files the game no longer has.
+- Community_Patch says no game in its modinfo.json; its changes fit Anno 1800 alone (none is made over Anno 117). Eleven of its mods also
+  change the tooltips (`export.bin`), which is not done: see "Open issues".
+- NOT checked: which of the 751 conditions the game itself would judge otherwise; whether a mod's object looks right (no picture yet).
+- latium-rain changes 3 values and has no picture of its own: what the rain looks like then is not shown.
 
 - **FIXED: a quay of Anno 117 was not in the list, neither the mod's nor the game's own.** The list took only assets that name a .cfg. A
   ground that is laid from pieces names a folder instead (`Values/Polygon/Path`), whose .cfg files are the pieces. Now the pieces
@@ -1739,8 +1760,8 @@ takes any folders or .zip files, so the table grows with every mod that is at ha
   - 0x1438c7f30 (once for each region of the running game, from 0x1438c7a00; found again by its request for block 426, which is
     `Polygon`) goes through EVERY asset that has a `Polygon` and hands its `Path`, `FencePath` and `IsDirected` to the drawing. It asks
     for `Category` (+0x2a) only to choose one of three numbers: 0 for Quay, 1 for Field and Fence, 2 for Plaza and Garden.
-    What the drawing does with that number was NOT read. Our program does not use it yet.
-  - The function that lays the pieces, 0x142637630, has one caller (0x142640740) and stands in no table.
+    **confirmed 2026-12-30 (Job 226):** runtime word order is the exe string table `0x145656900` via `0x1427c4c30` (Quay 0, Field 1, Plaza 2, Fence 3, Garden 4; XML strings, default `Quay` 0), and `0x1438c7f30` maps 0→0, 1→1, 2→2, 3→1, 4→2, other→1; the sentence above is right (the `datasets.xml` `PolygonCategory` Ids differ and are not the runtime word). What the protected folder builder does with the number (`0x14a2999e0`, body NOT read) stays UNKNOWN; the piece rule below it reads no Category. See `docs/shared/fixes/ground-water-and-placement.md` **Job 226**. Our program does not use it yet.
+  - The function that lays the pieces, 0x142637630, has one caller (0x142640740) and stands in no table. **confirmed 2026-12-30 (Job 226):** the same pipeline handles quay, field, plaza/mosaic, fence and garden Polygon grounds (pass 1 `0x1426389d0`, pass 2 `0x142637820`, rectangles `0x142637e40`, chooser `0x142641f70`); see **Job 226**.
   - The names of the nine quay pieces (`x000`, `x00x`, `x0x0`, `x0xx`, `01x01`, `02x02`, `04x04`, `tri02`, `tri04`) are those that
     `pieces.rs` reads (its rule: 0x142640ba0).
   That a quay's edge has walls (`FencePath`, folder `quay_01/walls`) and how those are laid was NOT read.
