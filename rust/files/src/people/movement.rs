@@ -97,7 +97,8 @@ impl Piece {
     pub fn part(&self, [from, until]: [f64; 2], ms: i64) -> Self {
         let [(start, yaw), (end, last)] = [from, until].map(|own| self.at(own));
         let [v0, v1] = self.speeds;
-        let speeds = [from, until].map(|own| v0 + (v1 - v0) * (own / self.ms as f64).clamp(0.0, 1.0));
+        let speeds =
+            [from, until].map(|own| v0 + (v1 - v0) * (own / self.ms as f64).clamp(0.0, 1.0));
         Self { ms, start, end, yaw, turn: last - yaw, speeds, ..*self }
     }
 

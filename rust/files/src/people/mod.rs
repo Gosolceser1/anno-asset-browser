@@ -187,7 +187,9 @@ impl People {
         let cfg = cfg.to_lowercase();
         let document = self.document(&cfg, game)?;
         let guids = self.assets.of(&cfg);
-        let state = asked.state.unwrap_or_else(|| self.assets.state(guids, &document.states, &self.numbers));
+        let state = asked
+            .state
+            .unwrap_or_else(|| self.assets.state(guids, &document.states, &self.numbers));
         let key = Self::key(&cfg, place);
         let mut source = self.source(&key);
         let mut found = self.plan(&cfg, &document, state, asked.ground, &mut source, game);

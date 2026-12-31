@@ -157,6 +157,9 @@ static ASKED: OnceLock<Asked> = OnceLock::new();
 static AT: AtomicU64 = AtomicU64::new(0);
 
 /// Tells where the function stopped, and ends the program: nothing goes on after that.
+///
+/// # Safety
+/// *own* is what Windows hands to a handler of faults: it and its record can be read as long as this runs.
 unsafe extern "system" fn stopped(own: *const Stopped) -> i32 {
     const GOES_ON: i32 = 0;
     const FAULTS: [u32; 6] =
