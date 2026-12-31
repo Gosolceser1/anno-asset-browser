@@ -54,6 +54,10 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
    binja 146 (0), effects 68 (0), research 63 (4), files 42 (1), screen 32 (14), cloth 23 (0), export 11 (6), sound 9 (8),
    bench 9 (5), binja-host 7 (0), bridge 6 (0). Where many blocks only call the graphics card, put them behind one safe function
    with one explanation (the Book 20.1: a safe abstraction) instead of a comment on each.
+   **Left out (main, 2026-12-30, after shows' remark): files that only hold the calls from Python** go with the Python program.
+   Counted in files with `no_mangle` or `extern "C" fn`: effects 68 of 68, cloth 23 of 23, screen 32 of 32, picture 147 of 151,
+   crowd 105 of 150, files 38 of 42, render 74 of 485, binja 14 of 146 (binja's are Binary Ninja's own calls and stay in R1).
+   What is left to explain: render about 411, app's own, binja 146, crowd 45, research 63, and a handful elsewhere.
 4. **`unwrap()` where bad input is expected**: readers of game and mod files return the error (files 1,044, app 743, sound 88,
    research 86, export 80; most of them in tests, which stay).
 
@@ -75,6 +79,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## drawing
 
+- [>] 2026-12-30, 17:30: D23 first (the user's bug of the first second; job 221 says how the games do it), then the yellow rim of the ground, D22 (the games' collapse shaders, for S31), D17 (colours for the style check; files' 8f04573 is on main), R1.
 - [>] 2026-12-30: D14 to D16 and D18 merged (f95de47, 891af89, c647b9e: ground of the region in a work radius with a soft rim). Next: D19 ground round any building opened alone (a switch in View), D20 ground under "Build on one ground", D21 the night look of Anno 117's blueprint, D17 its part of the style check. Open questions from main: the pale glow at the ground's rim, the bare gaps in a drawn field of Anno 117 (job 214).
 
 - [x] **D3 Mend the largest part that D2 found**, one mend a commit. The half-done "window stays alive" of the optimizations chat is **Done 2026-12-28: merged e1f980d (one step of the Hippodrome 0.9 s to 0.05 s, opens about 9 % sooner); a third mend (simpler meshes on all cores) waits for checks.**
@@ -110,6 +115,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## shows
 
+- [>] 2026-12-30, 17:30: S30 and S26 with checks; S28 hunters, S29 farm vehicles, S31 the games' own collapse (waits for D22), S32 carts 0.25 beside the middle read at run time; nothing in `surprise.rs` before the user's answer on D23; R1 without the calls from Python.
 - [x] **S11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").** **Done 2026-12-29: 2ed8f32, c8293ab.**
   Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
   into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
@@ -131,6 +137,68 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## files
 
+- [ ] **F61 A mod that changes the game's settings is shown (user, 2026-12-30: "i have a mods im just wondering if its possible to
+  visualize it. in our viever", then "Yes, give the job").** Two mods of the user's own for Anno 117, in his Downloads folder:
+  `roman-quay-ground-patterns-130-5wqv.zip` (333 .cfg + 333 .bfg of quay tops in nine shapes for 37 patterns, an assets.xml with 7
+  ModOps and 37 `PolygonObject` assets and one `ConstructionCategory`, texts in 12 languages, no pictures of its own: the 75 it names
+  are the game's) and `celticlumberjacktrees-4tl6.zip` (only an assets.xml: 3 ModOps, two `merge`, naming 60 of the game's tree .cfg;
+  planting chance 100 %). Read by main as lists only; read them as data, each unpacked in its own empty folder, nothing in them run.
+  Goal, what the user sees: he opens the zip (v0.0.19's menu entry); the quay mod's 37 quays stand in the list with their names, and
+  one opened shows a quay AREA in its pattern, laid from the nine shapes as the game lays it; the tree mod shows the Celtic
+  lumberjack with its work area planted by the mod's list. And any other mod that only changes settings shows what it changes.
+  Steps: 1. try both today and write down what opens and what not (no guessing). 2. apply a mod's assets.xml over the game's (the
+  mod loader's ModOps: `add`, `addNextSibling`, `addPrevSibling`, `merge`, `replace`, `remove`, with `GUID`/`Path` and conditions;
+  jakobharder.github.io/anno-mod-loader is the word on them); what is not understood is counted and named, never skipped silently.
+  3. the mod's new assets in the list. 4. the quay area: how Anno 117 picks a top's shape for a tile of a polygon is the engine's
+  rule; if our files do not have it yet, ask main for a decode job (which file waits, what one sees). 5. with shows: the lumberjack's
+  trees from the changed settings (S26's tree list).
+  Files: yours (`rust/files`, the mod reading in app that is yours); the window's list and shows' trees by "Lines in others' files"
+  or a message to the owner. NOT part of it: Anno 1800's mods beyond what falls out of the same reader (say what does); writing
+  mods; a mod reading outside its own folder or the game's files (never); the mod's options (`showQuayProps`) beyond their default.
+  Check: both zips opened without a window (`--check`), one picture each looked at; the count of ModOps applied / not understood;
+  the game's own objects unchanged without a mod (anno_research `apart` before and after). Result to `main` and `checks`.
+  Order: after the farm with its modules and F60 step 0.
+  **Widened by the user the same evening ("we have so many mods and everyone folows mod loader rules and game rules ... our viver
+  needs to support all. possible?"):** the reader of step 2 is built for the mod loader's whole rule set, not for these two mods:
+  every ModOp type, `Include`, `Condition`, `modinfo.json` (dependencies, load order, options at their defaults), several mods at
+  once in their order. Measured, not claimed: a table "mod, ModOps, applied, not understood, files it brings, opened / failed" over
+  a set of mods the user has downloaded himself (ask main for the folder; we download none), in `docs/shared/fixes/`. What a mod
+  changes that the viewer has no picture for (prices, needs, texts of quests) is listed as "changes rules, nothing to see".
+- [ ] **F60 Everything of an object in Blender (user, 2026-12-30, with "Greco gateway": "does blender supports all of it, if does make it fully ported ... plan it").**
+  Goal: "Open in Blender" brings what the viewer shows: the line "Not in the file" gets shorter with every step until only what Blender
+  cannot hold is left, each such thing named with its reason. Today's gateway (Anno 117): 41 of 41 parts, 36 materials, 32 pictures;
+  NOT in the file: 25 effects of particles, 6 meshes with what the corners say of wind and ground, 1 material that wind moves.
+  Files (all yours): `rust/export`, `rust/app/src/blender*.rs`, `rust/app/src/blender_sets_up.py`, `tools/blender-addons/`; the add-on
+  stays Python (AGENTS.md section 1). NOT part of it: sending changed objects back into a game; a renderer that equals the game's (it
+  stays CLOSE, and says so). Known, as leads: what is left out is counted in `rust/export/src/lib.rs` (lines 180, 313) and `unsaid.rs`
+  (11 kinds); glTF has no word for most of it, so the data rides in the file's extras and as named vertex attributes and the add-on
+  builds it in Blender. Formulas come from each game's shipped shader source, per game, never from the other one.
+  Read first: `docs/shared/fixes/blender-and-export.md`, "What Blender's own source says we can lean on" (main, 2026-12-30): the
+  importer makes a mesh attribute of every glTF attribute named `_...` by itself, writes extras as custom properties, and has hooks
+  (`gather_import_mesh_after_hook`, `gather_import_node_after_hook`) our add-on can build in; every Geometry Nodes node the plan needs
+  is in the source. A lead until step 0 has tried it in the installed Blender.
+  Steps, each its own commit, in this order (the first decides the rest):
+  0. **What the installed Blender can do, tried and not guessed:** one script run without a window in the installed Blender (5.3):
+     named mesh attributes read by Geometry Nodes; a simulation zone that emits, moves and ends points; instances that face the
+     camera with a picture cut into frames; a value driven by the frame number in a shader and in Geometry Nodes; displacement in the
+     renderer of the viewport; speakers. A table in `docs/shared/fixes/blender-and-export.md`: works / works with a limit / does not.
+  1. **The corners' data** (the 6 meshes): what each game's vertices say of wind and ground goes into the GLB as named attributes
+     (not as colours that Blender would paint), and the add-on keeps them.
+  2. **Wind** (plants, cloth, flags, the 1 material): a node group per game after that game's shader (`cloth.fx`, the plants' sway),
+     fed by the attributes of step 1 and one wind direction and strength for the scene; the cloth of the gateway moves on Play.
+  3. **Materials that move or change** (`unsaid.rs`): a picture that slides, a picture that changes, a second picture over the first,
+     a second map of shade, light that glows at night (one switch "night" for the scene), water, rooms behind windows, depth by a
+     map of heights, pieces that fly: each as a node group, or named as what Blender cannot show.
+  4. **Particles** (the 25): our reader of the games' particle files gives emitters (where, how many, how long, speed, size, colour
+     over life, the picture and its frames); the add-on builds each as a node system that plays on the timeline. First the gateway's
+     fires and smoke, then every kind the games ship, counted: N of M kinds built, the others named.
+  5. **All sequences and what comes and goes:** every clip as an action of its own, not only the first; what is there only at night
+     or only in a state, in collections one can switch.
+  6. **Sounds** as speakers where the object has them, if step 0 says they work.
+  Check: for each step the gateway and two objects of Anno 1800 (one with cloth, one with smoke) opened in Blender without a window,
+  one picture rendered at the viewer's camera and compared with the viewer's `--check` picture of the same moment in numbers
+  (the share of pixels that differ, and where); the count in "Not in the file" before and after. Result to `main` and `checks`.
+- [>] 2026-12-30, 17:30: a farm goes into a scene with its modules (window's yes is given); the count beside each finding of the style report; job 222 when checks has read it; R1 (files has most of the layout and Clippy findings, and the test in `island_xml.rs:346` that checks nothing).
 - [>] 2026-12-30: F51 to F54 merged (b1db1c2, 74fdc1b: a mod never reads outside its folder or the game's files; `.lnk` of Anno 1800 NOT followed until the user says yes). F55 the style report on the games' own buildings (still about one remark for every two; name the measures), F56 its speed (24 s, then 8.5 s), F59 a real mod of Anno 1800: handed in, 631394c BACK for the stamp of the kept measurements. Then: neighbours of a mod's building (Vintner first), window's kit, F57 save and load of what is built, F58 a building of Anno 117 turned by 45 degrees.
 
 - [w] **F4 The ice floe** (user, 17:40: "why ice flow is not properly rendering?"; `Ice Floes static`, GUID 100809, Template IceFloe,
@@ -177,6 +245,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## window
 
+- [>] 2026-12-30, 17:30: its half of the gate of v0.0.19 (70 tours) FIRST; then 10ac06a with checks, the mend of the building missing after quick clicks (Anno 117), the tour step `firsts` for D23, the View switch for `--land`, S27's call, the half tile at 45 degrees (F58), R1.
 - [>] 2026-12-30: W32 to W34 merged (f67a771, e0efe3a); W35 first part and the .zip from the menu merged f15438b. Next: files' new neighbours in (its two stop-gap filters out, the picture again), checks' three small points ("Done" where a mod has a fault), the click on a line of the report (after D17), the game's kit of a region, the calls of S24, S27 and D19.
 
 - [ ] **W4 The double check of the Python window, next part** (user rule: the Python window is not deleted before every button, menu,
@@ -205,6 +274,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## checks
 
+- [>] 2026-12-30, 17:30: read job 221 first (D23 builds on it), then shows a86e76f and 2005fa5, window 10ac06a; C12 thin against fat LTO; R1: its own crates (binja's three functions that must be `unsafe fn`), the rule in every read, the four numbers at every version; v0.0.17's memory level.
 - [ ] **C6 DeepSeek's answers that a job waits for** (standing job, on the main chat's word). The main chat names the answer and
   the helper that waits. Read the instructions it cites again in today's exe (`anno_research.exe <game> code <address>`), write
   `confirmed <date>` or `WRONG, <date>: <what stands there>` under it in the doc, commit, and tell the helper and `main`.
@@ -266,8 +336,11 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   4. *Its life* as a show (shows, after S13): a ship idle, setting sail, sailing, furling; a mine from deposit to works; a farm from house to full fields; a chain as a row of its buildings handing goods on.
 - [x] v0.0.17: built from `main` 273b884, gate passed whole (465 tests; camera 121 shows, 0 leaps; leaks +2.21 MB an opening in the gate's short run and -0.03 over checks' 98 openings; nine pictures looked at), **INSTALLED and released 2026-12-29, about 03:10 (tag v0.0.17).** The gate's leak run has 14 rounds from now on.
 - [x] v0.0.18: built from `main` (tag v0.0.18), gate passed whole: camera 121 shows on three objects, 0 leaps, never through a wall; leaks level over 28 openings (memory -0.04 MB, card +0.10 MB an opening); nine pictures looked at; window's 68 tours, 2,464 steps, 1 wrong step that was the tour's own. **INSTALLED and released 2026-12-30, about 04:15.** In it: mods (folder, part file, lists, checks, style report by command), build on one ground with the building on the mouse, drawn fields of Anno 117, a woodcutter's trees on the region's ground, field workers, carts of a chain and the ride. NOT seen in a visible window. The long leak run (Anno 117, large objects, a chain) is with `checks`.
-- [>] DeepSeek (2026-12-30, 04:30): jobs 134 to 208 and 210 answered (15 blocked, 12 removed by the user). Open: 209 hunters of Anno 1800, 211 and 212 who goes out of work-area buildings, 213 a building taken away, 214 plants of a drawn field (117), 215 a blueprint at night (117), 216 animals on a pasture. The watcher wakes it while a job is open; `checks` reads each answer a helper waits for (C6).
-- [>] v0.0.19 (2026-12-30): on main after the tag: shows' S19, S23, S24, S25 (0138400) and window's W35 first part with a mod's .zip from the menu (f15438b). To come: shows' S27 and S30, files' F55 to F59 (its 631394c is BACK from checks for the stamp of the kept measurements), drawing's D19 to D21, window's kit of a region.
+- [>] DeepSeek (2026-12-30, 17:30): jobs 134 to 221 answered (15 blocked, 12 removed by the user). checks marked 209 to 220: 209, 210, 211, 215, 216, 217, 220 hold; 213 one place of Anno 117 WRONG; 212 one place wrong; 214 corrected by drawing (the oats' gaps are the game's); 218 one line wrong; 219's formula rewritten. 221 (what a game shows of an object not loaded yet: nothing until it is whole enough, no fade; for D23) waits for checks' read. Open: 222 (Anno 117, a farm and its fields in stamps and saves, for files), 223 (copying and moving a placed building, for window). The watcher wakes it when it idles.
+- [w] v0.0.19 (2026-12-30): built from `main` 4a49f97 (tag v0.0.19; 38,109,696 bytes; copy in my scratch `data/v0.0.19`). It has shows' S19, S23, S24, S25, window's W35 first part and a mod's .zip from the menu. Gate, my half PASSED: camera on three objects 0 leaps, never through a wall; leaks over 28 openings memory +0.13 MB, card +0.04 MB an opening; eight pictures looked at. Waits for window's 70 tours (18 through at 17:00), then install (the user's program closed) and the release.
+- [>] v0.0.20, on main after the tag (8107a01, workspace check clean, KNOWN 47): shows ed28a63 (S27), drawing up to 2108cea (D19, D20, `--land`), window up to 5158085 (setting down, copy, move), files up to 8f04573 (F55 to F59, neighbours, kit, saved chains with carts, 45 degrees). To come on checks' OK: shows a86e76f (S30), 2005fa5 (S26), S28, S29, S31 (waits for D22); window 10ac06a and its mend of the building missing after quick clicks (Anno 117); files' farm with its modules in a scene; drawing D22, the yellow rim, D17.
+- [?] **D23, the user's bug (2026-12-30: "the first second when i opening asset its shows weird shape or not rendering properly", at every opening).** Found by drawing on its own build: with "A random show for each object I open" on (his setting), 10 shows begin with a building that is not whole (4 of 30 openings wrong); with it off, whole from the first picture. Not explained: he says every opening. The user is asked: stand whole for a moment before the random show, or leave those 10 shows out of the draw; nobody changes `surprise.rs` or `thread.rs` before his answer. Going on meanwhile: drawing (installed exe, between two objects, his window size), window (a tour step `firsts` that keeps the first pictures), DeepSeek's 221.
+- [>] R1, proper Rust (user, 2026-12-30): counted, the rule in AGENTS.md, each helper has its part (the job above). C12 (checks): thin against fat LTO measured.
 
 ## Done
 

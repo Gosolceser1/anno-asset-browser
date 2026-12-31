@@ -2318,7 +2318,7 @@ offset `weather+0x24`. Viewer: base angle EXACT (0 from the ctor); the random of
 carry the same GUID as `<WeatherPresets>`. Both contain exactly one `<Wind>` block with `ChangeInterval` 900000,
 `ChangeIntervalRandomDeviation` 300000, `BlendInterval` 120000 and `MaxDirectionChange` 90 — and **no direction
 vector** (`<WindDirection>` does not occur inside `<Wind>`). The engine's reader string is `WeatherPresets`
-(`0x1452bc058`, `sub_142129050`), so the DLC spelling is the one that reader matches; a reader for the base
+(`0x1452bc058`, `sub_142129050`), so the DLC spelling is the one that reader matches; a reader for the base **[Job 224, WRONG 2026-12-30: shipped main `assets.xml` has `<WeatherPresets>` (line 737784) with 6 presets Default, Storm, Apocalyptic, ChristmasModerate_ForceAllowSnow, FirstPersonNonsense_Rain, FirstPersonNonsense_Snow; `WeatherStates`, `Orkan`, `WeatherOfDoom` have 0 rows in census (24,433 files); 2 `<Wind>` blocks (Default and ChristmasModerate_ForceAllowSnow), not one; the 4 scenario/DLC assets.xml have 0 WeatherPresets; see docs/shared/fixes/particles-and-effects.md "Job 224".]**
 `<WeatherStates>` spelling is NOT FOUND in the string index.
 
 The other wind asset, `<RealWindFeature>` GUID 142552, has `<RealWindEnabled>0</RealWindEnabled>` and only strength

@@ -170,6 +170,7 @@ impl Card {
 impl Drop for Card {
     fn drop(&mut self) {
         if !self.query.is_null() {
+            // SAFETY: it was opened by `new` and is closed only here.
             unsafe { PdhCloseQuery(self.query) };
         }
     }
@@ -215,6 +216,7 @@ impl Program {
     /// Its memory in MB and the share of the time that it draws, percent.
     fn card(&self) -> Option<[f64; 2]> {
         let own = self.card.as_ref()?;
+        // SAFETY: the query is open as long as `own` lives.
         unsafe { PdhCollectQueryData(own.query) };
         let begins = format!("pid_{}_", self.number);
         let memory: f64 = own.of(0, &begins)?.iter().map(|own| own.1).sum();

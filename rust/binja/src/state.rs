@@ -22,13 +22,22 @@ unsafe extern "system" {
 /// (free memory, what all programs together can still reserve) in GB.
 pub fn memory() -> (f64, f64) {
     let mut memory = Memory { size: size_of::<Memory>() as u32, ..Memory::default() };
+    // SAFETY: `memory` has the layout that Windows writes, and `size` tells its length.
     unsafe { GlobalMemoryStatusEx(&mut memory) };
     let gigabytes = |bytes: u64| bytes as f64 / f64::from(1 << 30);
     (gigabytes(memory.bytes[1]), gigabytes(memory.bytes[3]))
 }
 
 pub fn status(ask: &Ask) -> Answer {
-    const STATES: [&str; 7] = ["not begun", "held", "done", "looks for functions", "reads code", "analyses", "analyses more"];
+    const STATES: [&str; 7] = [
+        "not begun",
+        "held",
+        "done",
+        "looks for functions",
+        "reads code",
+        "analyses",
+        "analyses more",
+    ];
     let (progress, (free, reserve)) = (ask.exe.progress(), memory());
     Ok(format!(
         "{}\ngame {}, {:#x}-{:#x}, {}\nanalysis: {} {} of {}\n{} functions\nunsaved changes: {}\n\
@@ -46,15 +55,21 @@ pub fn status(ask: &Ask) -> Answer {
     ))
 }
 
-const SEMANTICS: [&str; 5] = ["none", "code", "constant data", "data that can be written", "external"];
+const SEMANTICS: [&str; 5] =
+    ["none", "code", "constant data", "data that can be written", "external"];
 
 pub fn sections(ask: &Ask) -> Answer {
     let segments = ask.exe.segments();
     let mut lines = vec!["section\tstart\tend\tlabel\tsegment".to_string()];
     for one in ask.exe.sections() {
-        let flags = segments.iter().find(|(start, end, _)| (*start..*end).contains(&one.start)).map_or(0, |found| found.2);
-        let rights: String =
-            [(4, 'r'), (2, 'w'), (1, 'x')].iter().map(|&(bit, letter)| if flags & bit != 0 { letter } else { '-' }).collect();
+        let flags = segments
+            .iter()
+            .find(|(start, end, _)| (*start..*end).contains(&one.start))
+            .map_or(0, |found| found.2);
+        let rights: String = [(4, 'r'), (2, 'w'), (1, 'x')]
+            .iter()
+            .map(|&(bit, letter)| if flags & bit != 0 { letter } else { '-' })
+            .collect();
         // Written globals under such a label are read as the exe's own bytes, and the branches behind them go.
         let wrong = flags & 2 != 0 && matches!(one.semantics, 1 | 2);
         lines.push(format!(
@@ -95,7 +110,10 @@ pub fn count(ask: &Ask) -> Answer {
         };
         *kinds.entry(kind).or_insert(0) += 1;
         let at = one.start();
-        let place = sections.iter().find(|one| (one.start..one.end).contains(&at)).map_or("?", |one| one.name.as_str());
+        let place = sections
+            .iter()
+            .find(|one| (one.start..one.end).contains(&at))
+            .map_or("?", |one| one.name.as_str());
         *places.entry(place).or_insert(0) += 1;
     }
     Ok(format!("{} functions\n{kinds:?}\nby section {places:?}", functions.len()))
@@ -103,21 +121,33 @@ pub fn count(ask: &Ask) -> Answer {
 
 pub fn show(ask: &Ask) -> Answer {
     let at = ask.address(ask.first("ADDRESS")?)?;
-    if ask.exe.show(at) { Ok(format!("shown: {at:#x}")) } else { Err(format!("{at:#x} cannot be shown")) }
+    if ask.exe.show(at) {
+        Ok(format!("shown: {at:#x}"))
+    } else {
+        Err(format!("{at:#x} cannot be shown"))
+    }
 }
 
 pub fn settings(ask: &Ask) -> Answer {
     let part = ask.plain.first().map_or("", String::as_str);
+    // SAFETY: nothing of ours is handed over but a text that ends with a 0, if any; the answer is
+    // freed below.
     let settings = unsafe { BNCreateSettings(c"default".as_ptr()) };
     let mut count = 0;
+    // SAFETY: the settings were made above; Binary Ninja writes the length of the list into
+    // `count`.
     let list = unsafe { BNSettingsKeysList(settings, &mut count) };
     let mut lines = Vec::new();
     for at in 0..count as usize {
+        // SAFETY: `at` is below the length that was told with the list, and each entry is a text
+        // that ends with a 0.
         let key = unsafe { std::ffi::CStr::from_ptr(*list.add(at)) }.to_string_lossy().into_owned();
         if key.contains(part) {
-            lines.push(format!("{key}\t{}", setting(settings, ask, &key)));
+            // SAFETY: the settings were made above and are freed only below.
+            lines.push(format!("{key}\t{}", unsafe { setting(settings, ask, &key) }));
         }
     }
+    // SAFETY: both are ours to free, and only here; every key that was read is a copy.
     unsafe {
         BNFreeStringList(list, count);
         BNFreeSettings(settings);
@@ -126,6 +156,14 @@ pub fn settings(ask: &Ask) -> Answer {
     Ok(lines.join("\n"))
 }
 
-pub fn setting(settings: *mut Options, ask: &Ask, key: &str) -> String {
-    take(unsafe { BNSettingsGetJson(settings, text(key).as_ptr(), ask.exe.raw, null_mut(), null_mut()) })
+/// What *key* is set to.
+///
+/// # Safety
+/// *settings* came from `BNCreateSettings` and was not freed yet.
+pub unsafe fn setting(settings: *mut Options, ask: &Ask, key: &str) -> String {
+    // SAFETY: the settings live (the caller's word), so does the open view; the text of the key lives to the end of the
+    // line; the answer is ours to free, which `take` does.
+    unsafe {
+        take(BNSettingsGetJson(settings, text(key).as_ptr(), ask.exe.raw, null_mut(), null_mut()))
+    }
 }

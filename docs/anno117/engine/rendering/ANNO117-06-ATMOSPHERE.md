@@ -444,6 +444,8 @@ Calling convention: `arg1` = 0xAB0 record, `arg2` = XML node. Four value readers
 bool/byte `0x140400350`; colour/float3 `0x1404fbe60`; float `0x14042e8e0`; wide string `0x1404004d0` copied with
 `0x1451e6510` into 0xFE-byte buffers (length cap 254 bytes: `t = len*2+2; min(t,254)`).
 
+**Weather fields of the same reader, the seasons, the volcano `EnvironmentEffectType2`, `globals.xml` weather, the weather map and what moves clouds/fog/lightning/wind over time (2026-12-30):** `docs/shared/fixes/particles-and-effects.md` heading `## Job 225` (Anno 117 section, below `0x1478ed000` only; old leads marked there).
+
 | tag | offset in record | reader / note |
 |---|---:|---|
 | `StaticLightDir` | +0x1c8 | bool `0x140400350` (bytes at `0x1422f5d54..0x1422f5d7b`) |
