@@ -2308,6 +2308,9 @@ Scope: Anno 117 only, installed `Anno117.exe`, static `short`/`code`/`bytes`/`ca
 
 ## Job 255 — three checks leftovers: Anno 117 pulled-street price rounding, quarter checks, Anno 1800 street+rail crossing (subagent 255 + parent; merged 2026-12-31)
 
+**Read again by `checks`, confirmed 2026-12-31:** (a) the length (0x142f5959e) and the rule of the game's other prices, `(ceil(Amount * length) + ItemsPerCost - 1) / ItemsPerCost` (0x1433fa4af to 0x1433fa4e6); that a street's price is rounded so too stays INFERRED, and our bar says "about".
+(b) bit 15 at 0x14352b9c8 and bit 8 at 0x14352feb7: neither asks for a building. (c) not read again; that dirt takes 1010165 and stone 1010183 stays INFERRED.
+
 Scope: static read of today's installed `Anno117.exe` (build 390) and `Anno1800.exe`, all cited 117 addresses below `0x1478ed000`; protected bodies named by call sites only and marked UNKNOWN. Shipped files extracted today: 117 `data/base/config/export/assets.xml` (46,557,274 B), 1800 `data/config/export/main/asset/assets.xml` (289,292,488 B). No repo file edited by the subagent; no game/viewer run.
 
 ### Front summary
@@ -2388,6 +2391,14 @@ Scope: static read of today's installed `Anno117.exe` (build 390) and `Anno1800.
 
 ## Job 256 — Anno 117: how the pieces of a street's bend are bent, cut and joined (subagent 256; merged 2026-12-31; overlaps Job 252)
 
+**Read again by `checks`, 2026-12-31, confirmed for a bend (kind 8) and the shipped shader; and its UNKNOWN factor `S(bin)` is most likely known (INFERRED):** the bent piece is made by `functions_spline.fxh` of the game itself, `SplineWorldMatrix`, so nothing of it has to be guessed:
+- **The two ends** lie on the two links, each `f + 0.02` from the knot (0x1423d5147, 0x1423d542e), so the knot is the control point `C` of the curve and `|Start - C| + |End - C| = (f_m + 0.02) + (f_o + 0.02)`.
+- **The length:** 0x1423d4da9 to 0x1423d4db3 multiply exactly that sum by the factor from the protected 0x14a7e0af0, which gets only the angle in eighths. The shader's `SplineLength` multiplies the same sum by `BezierCurveLengthAdjustmentFactor`, by
+  the angle too: 1.0 for straight on, 0.94 for a bend of 45 degrees (dot product of the two arms below 0), 0.8 for 90 degrees, 0.625 for the sharp one of 135 degrees. Both have to be the same number, else the pieces would not end at the end of the curve. The protected body was not read.
+- **How the pieces join:** each piece begins at `step = int(s / 0.01)` hundredths of a metre along the curve (0x1423d5358); a corner of its mesh lies at `t = (step * 0.01 + z) / length * scale`; `scale = length / s_end` (0x1423d542e, record +0x1c) stretches the row so that its last piece ends at t = 1.
+  The place is the curve through Start, C and End at t, and across it the piece is as wide as its mesh. That is what closes the gaps.
+- confirmed as well: the blend 0x1423d2110, its packing at 0x1424b4562, the switch at 0x14250a57d, the tables 0x145586ba0 and 0x145586c10. Not read again: the fan's protected choice, the upload to the card, the wedges.
+
 Scope: Anno 117 only, installed `Anno117.exe` build 390 below `0x1478ed000` (`short`/`bytes`/`callers`/`text`) + shipped shader/table files extracted today (scratch `job256\ship`, 12,714 B `model_street.fx`, 53,820 B `model_common.fxh`, 17,935 B `functions_spline.fxh`, 4,521 B `constants_model.fxh`, 27,589 B `model_base.fxh`, 2,289 B `spline_data_updater.fx`). Protected targets named only; bodies NOT read. No game/viewer run.
 
 ### Front summary
@@ -2454,6 +2465,9 @@ Actually placed in BITS today (grep `Job 256`): line 6019 (bend factor/fan partl
 - **Not read:** protected bodies; any 117 code ≥0x1478ed000; no game/viewer run.
 
 ## Job 252 — Anno 117: the piece in the middle of a slanted crossing and of a square filled with street (subagent 252; merged 2026-12-31; with Job 256)
+
+**Read again by `checks`, confirmed 2026-12-31:** the choice when the protected part leaves a corner open: 14 for a right angle with short links (0x1423d3825 to 0x1423d3845), else the table 0x145586c10 (0x1423d3850); `_x` only for four links with four right angles (0x1423d0521, 0x1423d0526) and only
+when no short pair was found before (0x1423d045b). So a slanted crossing is a fan of `_corner_45_short_inner` and `_corner_135`, as far as the readable code goes; what the protected 0x14a7e72f0 puts there first stays UNKNOWN. Not read again: the counts of the tileset's files.
 
 Scope: Anno 117 only, installed `Anno117.exe` build 390 below `0x1478ed000` + shipped `assets.xml` (46,557,274 B) and `street_*`/`quay_street_*` tileset `.cfg` (2,581 extracted street files in `job252\ship`). Protected bodies NOT read. No game/viewer run.
 
@@ -2523,6 +2537,9 @@ Scope: Anno 117 only, installed `Anno117.exe` build 390 below `0x1478ed000` + sh
 - **Not read:** protected bodies; any 117 code ≥0x1478ed000; no game/viewer run.
 
 ## Job 253 — Anno 1800: the 15 Street assets with no readable `DecalMapping` or no `.cfg` (subagent 253; merged 2026-12-31)
+
+**Read again by `checks`, confirmed 2026-12-31, and it agrees with what `files` found and built (ba38a92): 8 are left to another part of the game (`IsRenderedExternally`), 7 have a mapping and no .cfg; the ground draws none.** 0x140c661cd leaves out the first 8,
+0x140c662c9 gives the 7 the look 0, 0x141dc8077 sets nothing up for a look without a file. (1010584 lacks both and is one of the 8.) The rest of the table was not read again.
 
 Scope: Anno 1800 only; installed `Anno1800.exe` (`short`/`code`/`bytes`/`about`) + shipped `assets.xml` (289,292,488 B), `assetspc.xml`, `templates.xml`, `properties.xml`, cfgs/ifos extracted under `job253\ship`, `job253\cfgs`, `job253\ifos`. No 117 code read; no protected address.
 

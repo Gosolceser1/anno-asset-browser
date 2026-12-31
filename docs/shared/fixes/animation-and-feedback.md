@@ -7025,6 +7025,9 @@ Listed only as call targets seen from below-boundary code; no body was used:
 
 ## Job 254 — Anno 117: what the worker of a resin collector does (subagent 254; merged 2026-12-31)
 
+**Read again by `checks`, confirmed 2026-12-31:** the time of one round, `trunc(R / 0.3 * 1000) + 15000` ms (0x14372ae98 to 0x14372aebe: 38,333 ms at R = 7); task 2, to collect, where nothing is cut (0x14372b969); without `CutTree` he goes on at once (0x14372ab01); walking is event 184 (0x143d408fb).
+Not read again: event 183, the places in the lists of the shipped files, how the actor is made. What he plays at the tree stays open: no file names a clip for it.
+
 Scope: Anno 117 only, installed `Anno117.exe` build 390 below `0x1478ed000` + shipped `maindata` (`assets.xml`, `properties.xml`, `templates.xml`, `datasets.xml`, 6 worker `.cfg`, 2 resin building `.cfg`; extracted under `job254\ship`). Protected targets named by call sites only; bodies NOT read. No game frame/viewer run.
 
 ### Front summary
