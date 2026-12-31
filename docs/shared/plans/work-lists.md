@@ -115,6 +115,15 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## shows
 
+- [ ] **S34 The people on a farm's fields are different from one another, as in the games (user, 2026-12-30: "on the farm fields
+  feedbacks are incorrect. they look the same in the game all different").** Goal: on a field the hands differ as in the game: which
+  unit of the class each one is (man, woman, clothes), which work it does, and when; not copies in step. First count what ours does
+  on three farms a game: how many different models, how many different work sequences, and whether they play in step. Leads, to read
+  again: `files/src/field_hands.rs` says a hand plays "one of `SuitableWorkSequences` by chance" (Anno 1800, 0x141869dc0) and that the
+  class "lists the units"; so check how a unit of the class is drawn for each hand (the weights, the random source, per hand or per
+  farm), whether each hand has its own clock and start time, and whether skins or colours vary on one model; Anno 117 by its own exe
+  (events 7 and 2). Ask main for a decode job where the rule is not known. Files: yours; `field_hands.rs` is files' (a line with its
+  yes). Check: the three counts before and after, both games, and one picture of a field a game. With S33. To `main`, `checks`.
 - [ ] **S33 People and carts move as smoothly as in the games (user, 2026-12-30: "animations are rough from original game", asked
   which: "People and carts").** Goal: a walking person and a driving cart look as in the game: no steps that slide, no jerk at a
   turn or at a change of clip, no stepping in place. First MEASURE, then mend: in one scene with a cart and field hands, for 10
