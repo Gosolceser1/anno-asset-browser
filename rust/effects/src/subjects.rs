@@ -108,7 +108,7 @@ mod tests {
     /// The roof of a building of 24 by 24, 10 high, or as high as *high* says.
     fn roof(high: impl Fn(f64, f64) -> f64) -> Vec<[Way; 3]> {
         let at = |own: usize| (f64::from(own as u32 % 24) + 0.5, f64::from(own as u32 / 24) + 0.5);
-        (0..576).map(|own| at(own)).map(|(x, z)| [[x, high(x, z), z]; 3]).collect()
+        (0..576).map(at).map(|(x, z)| [[x, high(x, z), z]; 3]).collect()
     }
 
     #[test]

@@ -577,7 +577,8 @@ mod tests {
         };
         let blows = |own: &mut Moving| (0..40).for_each(|_| own.step(0.016, [9.0, 0.0], None));
         let (mut along, mut turned) = (of(&straight, false), of(&TURNED, false));
-        (blows(&mut along), blows(&mut turned));
+        blows(&mut along);
+        blows(&mut turned);
         // Along its plane it catches nothing.
         assert!(
             off(&along).abs() < 1e-9 && off(&turned) > 0.02,

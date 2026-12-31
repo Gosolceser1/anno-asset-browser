@@ -1,6 +1,8 @@
 //! What breaks in an effect, and what its pieces hit: they go their own ways then, whole or in
 //! chunks, with who stands on them (exploded_motion._broken, shards.Shards.place and
 //! collisions.Collisions.poses).
+use std::cmp::Ordering;
+
 use crate::effect_calls::{BreakCalls, Breaks, Chunk, Leaves, Row, Show, parts, turned};
 use crate::lists::List;
 use crate::turning::{Point, axis_angle};
@@ -250,7 +252,7 @@ impl<B: Breaks> Broken<B> {
     /// still stands.
     fn in_film(&self, own: &Piece, first: usize, now: f64, row: &Row) -> Option<Option<Vec<Pose>>> {
         // No number, or not yet: both are no "later".
-        if !(now > own.falls) {
+        if now.partial_cmp(&own.falls) != Some(Ordering::Greater) {
             return Some(None);
         }
         let homes = &self.homes[first..first + own.count as usize];

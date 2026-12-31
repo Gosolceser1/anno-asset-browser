@@ -89,11 +89,11 @@ pub fn of(kind: Kind, scene: &Scene, ways: &[Box<dyn Leaving>], ends: f64) -> (G
 /// earthquake from one side and then from another; of what is lifted off where it comes loose.
 pub fn trembles(kind: Kind, scene: &Scene, ways: &[Box<dyn Leaving>]) -> Vec<[f64; 4]> {
     if matches!(kind, Kind::Lifted) {
-        let loose = |way: &Box<dyn Leaving>| {
+        let loose = |way: &dyn Leaving| {
             let (core, [x, _, z]) = (way.core(), way.core().block.middle());
             [core.starts + SLACK * core.lasts, x, z, LOOSENS * core.weight]
         };
-        return ways.iter().map(loose).collect();
+        return ways.iter().map(|way| loose(way.as_ref())).collect();
     }
     if !matches!(kind, Kind::Shaken) {
         return Vec::new();

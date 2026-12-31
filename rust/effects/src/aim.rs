@@ -91,7 +91,7 @@ impl Stage {
 
     /// The block, and how high the ground is, from which it is reckoned where the guns stand.
     pub fn shelled(&self) -> (Block, f64) {
-        let whole = self.whole.as_ref().unwrap_or(&self.block).clone();
+        let whole = *self.whole.as_ref().unwrap_or(&self.block);
         // What reaches under the height 0, the ground of the games, stands in that.
         let under = self.ground < 0.0 && 0.0 < whole.high[1];
         (whole, if under { 0.0 } else { self.ground })
