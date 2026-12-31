@@ -156,6 +156,13 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## files
 
+- [ ] **F63 A work area that is shared costs output, as in Anno 1800 (user, 2026-12-30: "we need those").** What is decoded already
+  (`docs/anno1800/gameplay/free-area.md`, reader 0x1422474a0: radius, `NeededAreaPercent`, `MinProductivityFactor`), read again in
+  today's exe first. Then: for a timber yard, kiln, hunter and the other 28 `FreeAreaProductivity` assets in a scene or in "Build on
+  one ground", the free share of its radius and the productivity that follows, as a number for the card (window's line with its yes)
+  and for the chain's layout (shows). Two that overlap share the tiles as job 230 (a) says; until that is read again, say "shared
+  tiles not counted yet". Anno 117 only after job 230 (d). Check: three buildings alone and two overlapping, numbers against the
+  formula by hand; both games apart. After F61's quay area.
 - [ ] **F62 A farm's fields go before its building (checks, 2026-12-30: both games take the fields away first when a farm's building is
   torn down; ours leaves them standing).** The games' way is the rule (AGENTS.md section 2). Read it again in each game's exe before
   building; in a scene and in "Build on one ground"; window's file by a line with its yes. Check: a tour in each game, the fields
