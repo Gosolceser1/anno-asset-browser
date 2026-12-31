@@ -860,7 +860,7 @@ Read side by side, nothing clicked; the texts were also compared by a script. "S
 | Find a file (Ctrl+F), the sum beside it, Full report | there | the same | SAME |
 | Ctrl+C | the chosen paths | the same | SAME |
 | double click, Enter: a picture | large, Esc leads back | the same | SAME |
-| double click, Enter: a model of the object | that model alone, the object stays open (as "Show one model") | opens the .rdm as an object of its own | DIFFERS Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), not looked at in the window yet (`model_linked` in desk/mod.rs). |
+| double click, Enter: a model of the object | that model alone, the object stays open (as "Show one model") | opens the .rdm as an object of its own | DIFFERS Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), seen 2026-12-30 in a tour: Enter on heavy_06_part1_lod0.rdm shows it alone, the factory stays open (`model_linked` in desk/mod.rs). |
 | double click, Enter: any other file | finds it in the list | opens it | DIFFERS **Window chat, 2026-12-27: left as it is by the main chat's decision of today.** |
 | Full report: summary, files, missing ones (40) | there | the same, and how many more | SAME |
 | Full report: assets with their GUID | there | "Assets of the game that show these .cfg files" | SAME in content |
@@ -1156,7 +1156,7 @@ goes after 8 seconds, stays while something is read; the same words mark a probl
    the whole answer. Python ends the job at once and says "Stopped: …".
 2. While the amount is not known Python counts: "Load order… 3 s". Rust shows only "Load order…" (`goes` in `job.rs` writes the text only with an amount).
 3. F3 on Output works only while no field has the keys: after a click into the messages or into Find it does nothing (`mod.rs`: an entry gives all keys
-   but Enter back). Python has no F3 there. **Window chat, 2026-12-27: in the code (joined v0.0.13, read again): F3 finds the next one also while Find or the messages have the keys (`desk/mod.rs`, before the keys of a field are given back). Not looked at in the window.**
+   but Enter back). Python has no F3 there. **Window chat, 2026-12-27: in the code (joined v0.0.13, read again): F3 finds the next one also while Find or the messages have the keys (`desk/mod.rs`, before the keys of a field are given back). Seen 2026-12-30 in a tour: Enter in Find goes to line 6 of the messages, F3 to line 27.**
 4. Report for a bug: Python writes "report: path" into the messages and shows "Report saved: …" with Show in folder. Rust says the path only at the
    top right, for 8 seconds, and has no button. `saved("Report saved", …)` is there already and does it.
 5. `before.rs` does not take over whether More tools is open (`show_expert_tools` in gui.json; here "more tools") nor List every file in the log
