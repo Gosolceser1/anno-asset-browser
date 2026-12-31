@@ -324,6 +324,14 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   answer again: jobs for window (the tool in the build menu, dragging), files (reading the street's files, the path), drawing (the
   street's picture) and shows (the cart follows the path). Animations "rough": asked the user which ones; then checks measures the
   viewer against the game's own timing for that case.
+- [w] **A chain is laid out to work well, not just set side by side (user, 2026-12-30: "the chain needs to calculate efficiency not
+  just random placements ... that's the rule of anno 1800 gameplay. research it").** Have: how MANY of each building, from the games'
+  own count of goods in a minute (`files/src/whole_chain.rs`: 60000 / (CycleTime * 1000) * Amount * productivity; read in both exes,
+  jobs 108 and 109). Missing: WHERE they stand is ours (`app/src/chain_scene.rs` says so): no warehouse, no road network, no way
+  time. After job 227 (d) is read again (door tile, range along roads, the cart's way and loading, `SpeedFactor`): a layout that
+  keeps every producer in reach of a warehouse over the shortest roads, and per building what the game shows: goods in a minute,
+  productivity in percent, and what holds it back (waits for goods, store full, no road). Jobs for files (the numbers), window (the
+  card) and shows (the layout) then.
 
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
