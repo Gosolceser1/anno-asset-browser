@@ -39,6 +39,15 @@ pub struct Told {
     pub made: usize,
     pub unmet: usize,
     pub problems: Vec<String>,
+    /// The assets that were changed or came new, by their numbers, in the order of the changes.
+    pub touched: Vec<Touched>,
+}
+
+/// An asset that a list changes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Touched {
+    pub number: String,
+    pub is_new: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -392,6 +401,11 @@ impl Runner<'_> {
             return Err(format!("nothing is at {}{path}", within.helper));
         }
         for target in targets {
+            // What only gets a neighbour stays as it is.
+            let is_beside = matches!(what, What::After | What::Before);
+            if !(is_beside && self.tree.name(target) == b"Asset") {
+                self.touches(target);
+            }
             // What an earlier one took away stays away.
             if !self.tree.is_gone(target) && target != TOP {
                 self.change(own, what, target, &content)?;
@@ -399,6 +413,22 @@ impl Runner<'_> {
         }
         self.told.made += 1;
         Ok(())
+    }
+
+    /// Keep in mind which asset *target* belongs to.
+    fn touches(&mut self, target: Place) {
+        let mut around = std::iter::successors(Some(target), |own| self.tree.above(*own));
+        let asset = around.find(|own| self.tree.name(*own) == b"Asset");
+        if let Some(number) = asset.and_then(|own| self.tree.number(own)) {
+            self.keeps(&number, false);
+        }
+    }
+
+    fn keeps(&mut self, number: &[u8], is_new: bool) {
+        let number = String::from_utf8_lossy(number).trim().to_owned();
+        if !self.told.touched.iter().any(|own| own.number == number) {
+            self.told.touched.push(Touched { number, is_new });
+        }
     }
 
     fn change(&mut self, own: Place, what: What, target: Place, content: &[Place]) -> Done<()> {
@@ -645,6 +675,11 @@ impl Runner<'_> {
 
     /// The `<ModValue>` in what was just put in: `0x14074bcf0` of Anno 117.
     fn is_new(&mut self, own: Place) -> Done<()> {
+        if self.tree.name(own) == b"Asset"
+            && let Some(number) = self.tree.number(own)
+        {
+            self.keeps(&number, true);
+        }
         if self.around.which != Which::Anno117 || self.tree.kind(own) != Kind::Element {
             return Ok(());
         }
@@ -929,6 +964,19 @@ mod tests {
         );
         for which in [Which::Anno1800, Which::Anno117] {
             all_well(which, list, &wanted);
+        }
+    }
+
+    #[test]
+    fn it_knows_which_assets_it_touches() {
+        let list = "<ModOp Type='add' GUID='1' Path='/Values/Flags'><X/></ModOp>\
+            <ModOp Type='remove' GUID='1' Path='/Values/Flags'/>\
+            <ModOp Type='addNextSibling' GUID='1'>\
+            <Asset><Values><Standard><GUID>77</GUID></Standard></Values></Asset></ModOp>";
+        for which in [Which::Anno1800, Which::Anno117] {
+            let touched = made(which, list).1.touched;
+            let own: Vec<_> = touched.iter().map(|own| (&*own.number, own.is_new)).collect();
+            assert_eq!(own, [("1", false), ("77", true)], "{which:?}");
         }
     }
 

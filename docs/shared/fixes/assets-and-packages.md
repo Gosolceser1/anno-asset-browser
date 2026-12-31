@@ -1767,6 +1767,54 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
   That a quay's edge has walls (`FencePath`, folder `quay_01/walls`) and how those are laid was NOT read.
 - OPEN: the lumberjack with the trees of the mod is not looked at.
 
+#### Two mods of the user opened to nothing (F65, 2026-12-30)
+
+- **Natura Animalia (Anno 117): the start page stayed.** The window opened only .cfg files that the mod itself brings, and this one only changes entries
+  of the game's `assets.xml`. Now `patch/ops.rs` keeps the number of each entry that a mod touches, and `files/src/touched.rs` tells its name,
+  whether it is new, and every .cfg that it names (an animal's stands in its herd, `AnimalCFG`). The bar says how many entries the mod changes;
+  the list under it names each.
+- **"Railing edit 1" of the Temple of Jupiter: an empty view.** All three of its materials say `cOpacity` 0.0, and v0.0.19 left such parts out without a
+  word. The rule of the next part, which came after that version, draws them.
+- **What opens first** (`app/src/modded.rs`, `first`; our own choice, no game has one): the first object that the mod brings, or else changes,
+  in the game's settings and whose file is its own; else its first file that no other of its files names; else the first object of the game
+  that it changes. So the temple opens, not its railing, which came first by name.
+
+Every mod of the table was opened by itself without a window (`--check`):
+
+| Mod (ModID) | Opened | What one sees |
+|---|---|---|
+| temple-of-jupiter | with a picture | the railing, whole |
+| finchen-building-ornaments | with a picture | a standard with an eagle |
+| gamblinghouse-variation | with a picture | the building, 175 of 175 parts |
+| valetudinarium | with a picture | the building, 167 of 167 parts |
+| immersive-flagship-mod | with a picture | a piece of a deck |
+| governors-palace-skin | with a picture | the palace, 140 of 140 parts |
+| aegyptian-architecture | with a picture | a building, 84 of 84 parts |
+| roman-quay-ground-patterns | with a picture | one tile of the paving |
+| Natura Animalia | with a picture | the peacock |
+| celtic-lumberjack-trees | with a picture | the first of its 60 trees |
+| Community_Patch (Anno 1800) | with a picture | a tourist with his suitcases |
+| latium-rain | refused, with the reason | nothing: it only changes settings, and the bar says so |
+
+NOT checked: the pictures of the first eight were taken before the rule for what opens first; the window itself was not opened.
+
+#### Shared work ground and a farm that is torn down (F63, F62, 2026-12-31)
+
+- **`files/src/shared_ground.rs`, `worked`** says for each lumberjack, hunter or beekeeper of a scene how many tiles are left to it and what it makes
+  of them, 1 being as much as alone with all it needs. *In the game* (Anno 1800 0x140d5ca40): a tile whose middle is at most r from the building's middle
+  is its own; it is worth 0 where something stands on it, else 1 / (1 + n), n being the other circles of the same kind that hold it. Then
+  `share = 100 * worth / tiles`, `productivity = least + (1 - least) * min(share / needed, 1)` with `NeededAreaPercent` and
+  `MinProductivityFactor` of the asset. The circle of a neighbour is measured from the middle of a tile, the own one from the building's middle
+  (0x140d5d675 to 0x140d5d73f), so two equal buildings beside each other do not lose the same: 193 and 187 tiles of 256 for two
+  lumberjacks 9 tiles apart. Anno 117 (0x14372995f) needs a number of tiles, not a share (`work_area.rs`).
+- **Several assets show one file, each with its own radius** (the lumberjack: 9, on Uncle's island 3): the number of the asset decides, not its file.
+- Checked: each such building alone and two at one radius from each other; Anno 1800's 27 buildings counted a second time by the formula, no
+  difference; 16 of them make less beside another (lumberjack 94.2 %). None of the 19 of Anno 117 does at that distance: they need 45 to 180 tiles and
+  have more left. NOT here: water, rock, the edge of the island, items.
+- **`scene::torn_down`** gives the order in which a farm goes: its modules as the farm lists them, then the building; a module goes alone. *In the game*
+  the function that destroys an object calls itself for each module first when bit 15 of its flags is set, as the tool for tearing down does: Anno 1800
+  0x140c16b80 (`shr eax,0Fh; test al,1`, flags from 0x14027ef60) and Anno 117 0x143382190 (`bt edx,0Fh`), both confirmed 2026-12-31.
+
 #### Whole buildings of two mods were missing: which fields of a material Anno 117 takes (2026-12-30)
 
 - **Seen:** of a gambling house and a valetudinarium (two mods of Anno 117) only the props were drawn. All of their materials say `cOpacity` 0, and the
