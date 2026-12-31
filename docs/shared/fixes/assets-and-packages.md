@@ -1568,7 +1568,8 @@ or through others, the most used first; `users(file)` the buildings that name a 
 - **Judged** are the mod's own files only. The game's pieces that it borrows are as they are; both numbers are told.
 - **Measured** of the files, for each shader of its own: whether a material names a picture for colour, normals and metal; the format of
   each of these pictures; whether the smaller sizes are all there; what a vertex of a mesh has; whether a mesh has simpler ones for
-  afar. A picture or a mesh counts once, however many materials use it.
+  afar. A picture or a mesh counts once, however many materials use it. Since 2026-12-31 also format and sizes of the pictures of props,
+  which stand in a .prp and in no .cfg one by one.
 - **The rule**: a value has the share `count / all` in the mod. With `as_much` of `of` buildings having at least the same share of it, it
   stands out when `as_much x 100 <= of x 5`; it is said that none has it when no building has it at all. Fewer than 10 buildings
   with the trait say nothing. The 5 and the 10 are ours. The same rule is tried on each of the game's buildings against the rest, and the line
@@ -1616,6 +1617,10 @@ same shader draws, all looked at with at most 128 pixels a side. A stored colour
   in each number, by the way it is made.
 - The winery: its wall has 252 pixels on a tile, its juice 266 and its jars 214, where the middle of the game is 698: blurred. Triangles, height
   and slopes are usual. Anno 1800: the slope of one factory (22 degrees, usual 23 to 50) and a cinnamon tree that is sharper than usual.
+- **Since 2026-12-31, also for each tile of ground:** people, by its own .fc when it shows what it shows first; particles, by the .rdp of
+  the effects that run then (one .rdp that cannot be read: not compared); sounds of all sequences of its own files, each sound once. Not
+  counted: the sounds that only its asset names (`FeedbackSounds`), and those of its people. Few particles or sounds do no harm and are not
+  advised against.
 - 60 to 140 seconds for the 14 objects of one mod, 35 to 80 for the four wineries, by what else runs, each building of the game being read once.
 
 ### The first folder of a modder: a large winery for Anno 117
@@ -1775,6 +1780,30 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
   - The names of the nine quay pieces (`x000`, `x00x`, `x0x0`, `x0xx`, `01x01`, `02x02`, `04x04`, `tri02`, `tri04`) are those that
     `pieces.rs` reads (its rule: 0x142640ba0).
   That a quay's edge has walls (`FencePath`, folder `quay_01/walls`) and how those are laid was NOT read.
+  READ 2026-12-31 (`confirmed 2026-12-31`, all of it in today's Anno117.exe): the walls stand like the fence of a field
+  (`app/src/fields/fences.rs`), and a folder with files `c...` also has corners and posts:
+  - **Posts between two pieces of a run**: the four functions that set the runs (the first is 0x142639540, the post at 0x142639d9c) take one
+    of list 5 (`c180`) after each piece while the run goes on, where the two pieces meet, turned as they are.
+  - 0x14263d850 goes over every tile and then every point between tiles, x from 0 to the width and z from 0 to the depth, and sets corners there.
+  - **In the middle of a tile** (0x14263da70). `p` = the tile's four parts, +x = 1, +z = 2, -x = 4, -z = 8, each set if this area or
+    another of the same owner covers it. For k = 0 to 3, `q` = p turned to the right by k of its four bits. `(q & 7) == 5`: list 7, `c270`;
+    `(q & 15) == 2`: list 3, `c090`. Turn = k * 90 + 315 degrees.
+  - **At a point between tiles** (0x14263e310). `p` = the eight parts around it, those of the tiles at (x, z - 1): -x = 1, +z = 2; (x, z): -z = 4,
+    -x = 8; (x - 1, z): +x = 16, -z = 32; (x - 1, z - 1): +z = 64, +x = 128. For k = 0 to 7, `q` = p turned to the right by k of
+    its eight bits; turn = (first + k) * 45 degrees. A row fits if `(q & mask) == wanted`:
+    | wanted | 5 | 9 | 17 | 33 | 65 | 129 | 128 |
+    |---|---|---|---|---|---|---|---|
+    | mask | 7 | 15 | 31 | 63 | 127 | 255 | 255 |
+    | first | 4 | 5 | 6 | 3 | 3 | 3 | 2 |
+    | list | 8 `c315` | 7 `c270` | 6 `c225` | 5 `c180` | 4 `c135` | 3 `c090` | 2 `c045` |
+
+    The row of `c180` counts only if this area alone would not fit it: then the posts of the run are there already.
+  - Of several files in one of these lists: number `floor(min(0.9999, h) * count)`, `h` from the tile as for the pieces of a run. The shipped quay has one each.
+  - Found again by the tables, which are written into the stack at 0x14263daf0 and 0x14263e38d.
+  - Which way a straight piece turns: 0x142639540 counts two runs, [rsp+54h] where only the part above the line is covered (part 1 of the tile at z - 1)
+    and [rsp+5Ch] where only the one below is (part 3 of the tile at z). It fills the first by its first loop, turned 180 degrees (half of it, 1.57079637, at
+    0x142639bbd), the second by its second loop, turned 0 (half of it, 3.14159274, at 0x14263a187: a whole circle). So does `fences.rs`. **Job 260 has the
+    two sides the other way round: WRONG, 2026-12-31.** Its tables of corners and names are the same as those read here.
 - **DONE 2026-12-31: a mod that changes only the trees of a region opens on the building that plants them** (`modded::opens`, `planted_by`), no
   longer on one tree. Its work area grows the mod's list: 224 tiles of Production Forest Roman Celtic Wood, one kind of tree without the
   mod, many with it (two pictures, looked at). OPEN: the window shows the area only where "with its work area" is chosen.

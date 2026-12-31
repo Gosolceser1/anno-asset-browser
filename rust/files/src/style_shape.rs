@@ -1,21 +1,25 @@
 //! The form of a building in numbers, beside those of the game's: how many triangles and draws it
 //! takes, how high it is, how far it reaches beyond its ground, how steep its slopes are, and how
-//! many pixels its pictures have on a tile of surface. This is the viewer's own, and no rule of a
-//! game.
+//! many pixels its pictures have on a tile of surface; how many people, particles and sounds it has. This is the
+//! viewer's own, and no rule of a game.
 //!
 //! Measured is the object as it stands, with all that its files put on it, the pieces of the game
-//! too, without people. A number stands out when at most `EDGE` of a hundred of the game's
+//! too, without the triangles and pictures of its people. A number stands out when at most `EDGE` of a hundred of the game's
 //! buildings have less, or at most so many have more. So up to twice as many of the game's own
 //! stand out in each number, by the way it is made.
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use crate::cfg::Place;
+use crate::cfg::{Node, Place};
 use crate::footprints::Ground;
 use crate::game::Game;
 use crate::material::Material;
 use crate::parts::{Around, Kind, Wish, whole};
+use crate::people::{Asked, People};
 use crate::rdm::{self, Model};
-use crate::sequence::Play;
+use crate::rdp::{Rdp, Units};
+use crate::sequence::{Play, Sequences};
+use crate::style::{self, Trait};
 use crate::style_kept::keeps;
 use crate::style_looks::Paint;
 use crate::style_work::{Failed, each};
@@ -45,8 +49,14 @@ pub const PLAIN: f64 = 8.0;
 /// Our own choice.
 pub const REACH: (usize, f64) = (4, 1.0);
 
+/// Who and what is there when it shows what the game shows first: people by its own .fc, particles by the .rdp of the
+/// effects that run then, sounds by all sequences of its own files, each sound once. Those that only its asset names
+/// (`FeedbackSounds`) and those of its people are not counted.
+const PEOPLE: usize = 6;
+const COUNT: usize = 9;
+
 /// What is measured, and what to do with too little and with too much of it; "": that does no harm.
-pub const MEASURES: [(&str, [&str; 2]); 6] = [
+pub const MEASURES: [(&str, [&str; 2]); COUNT] = [
     (
         "triangles for each tile of ground",
         ["It has less detail than the game's: add some", "Use fewer triangles, or simpler props"],
@@ -57,20 +67,32 @@ pub const MEASURES: [(&str, [&str; 2]); 6] = [
     ("height in tiles", ["", "Make it lower"]),
     ("reach beyond its ground in tiles", ["", "Pull it in, or give it more ground in its .ifo"]),
     ("slope of its roofs in degrees", ["Make the roofs steeper", "Make the roofs flatter"]),
+    (
+        "people for each tile of ground",
+        ["Put more people into its .fc", "Take people out of its .fc"],
+    ),
+    ("particles for each tile of ground", ["", "Use fewer effects, or some with fewer particles"]),
+    (
+        "sounds of its sequences for each tile of ground",
+        ["", "Begin fewer sounds in its sequences"],
+    ),
 ];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shape {
     /// `MEASURES`; None: it has nothing of the kind.
-    pub own: [Option<f64>; 6],
+    pub own: [Option<f64>; COUNT],
+    tiles: f64,
     /// The pixels along a tile of surface for each picture of colours.
     pub pixels: BTreeMap<String, f64>,
     /// The part of its whole surface that each picture of colours covers.
     pub shares: BTreeMap<String, f64>,
     /// The materials of all that stands on it, also of the props in a .prp.
     paints: BTreeSet<Paint>,
+    /// Format and sizes of their pictures, as in `style`, so that also those of props are compared.
+    pub(crate) traits: Vec<Trait>,
 }
-keeps!(Shape { own, pixels, shares, paints });
+keeps!(Shape { own, tiles, pixels, shares, paints, traits });
 
 /// Where a number lies among those of the game.
 #[derive(Clone, Debug, PartialEq)]
@@ -249,7 +271,7 @@ fn pixels(file: &[u8]) -> Option<f64> {
 
 impl Shape {
     /// None: it takes no ground, or nothing of it is drawn.
-    fn of(cfg: &str, game: &Game) -> Option<Self> {
+    fn of(cfg: &str, game: &Game, units: Option<&Units>) -> Option<Self> {
         let ground = Ground::read(cfg, game).filter(|own| !own.tiles.is_empty())?;
         let tiles = ground.tiles.len() as f64;
         let ends = [0, 1].map(|axis| {
@@ -276,10 +298,11 @@ impl Shape {
             .flat_map(|own| [&own.diffuse, &own.normal, &own.metallic])
             .flatten()
             .collect();
-        let files: HashMap<&String, (usize, Option<f64>)> = all
-            .into_iter()
-            .filter_map(|own| game.bytes(own).ok().map(|file| (own, (file.len(), pixels(&file)))))
-            .collect();
+        let mut files = HashMap::new();
+        for own in all {
+            let Ok(file) = game.bytes(own) else { continue };
+            files.insert(own, (file.len(), pixels(&file), style::picture(&file)));
+        }
         let memory = files.values().map(|own| own.0).sum::<usize>() as f64 / f64::from(1 << 20);
         let highest = sums.highest;
         let slopes = sums.slopes.iter().filter(|own| own[2] > highest * LOW);
@@ -288,7 +311,36 @@ impl Shape {
             let own = files.get(name)?.1?;
             (*area > 0.0 && *parts > 0.0).then(|| (name.clone(), (own * parts / area).sqrt()))
         });
+        let paints: BTreeSet<Paint> =
+            found.all.iter().flat_map(|own| own.materials.iter().filter_map(Paint::of)).collect();
+        let mut traits: BTreeSet<Trait> = BTreeSet::new();
+        for own in &paints {
+            let roles = [Some(&own.diffuse), own.normal.as_ref(), own.metallic.as_ref()];
+            for (role, file) in style::ROLES.into_iter().zip(roles) {
+                let Some(file) = file else { continue };
+                let Some((_, _, Some(its))) = files.get(file) else { continue };
+                let its = style::of_picture(role, &own.effect, its);
+                traits.extend(its.map(|(what, value)| (what, value, file.clone())));
+            }
+        }
+        let mut known: HashMap<&str, Option<usize>> = HashMap::new();
+        let particles = found.effects.iter().map(|own| {
+            *known.entry(&own.file).or_insert_with(|| {
+                let own = Rdp::read(&game.bytes(&own.file).ok()?, *units?).ok()?;
+                Some(own.particles.len())
+            })
+        });
+        // One that cannot be read makes the sum no number.
+        let particles = particles.sum::<Option<usize>>();
+        let mut sounds = HashSet::new();
+        for own in &found.timed {
+            let Ok(file) = game.bytes(&own.cfg) else { continue };
+            let own = Sequences::read(&Node::read(&String::from_utf8_lossy(&file)));
+            sounds.extend(own.all.iter().flat_map(|own| &own.sounds).map(|own| own.guid));
+        }
         Some(Self {
+            tiles,
+            traits: traits.into_iter().collect(),
             own: [
                 Some(sums.triangles as f64 / tiles),
                 Some(sums.draws as f64 / tiles),
@@ -296,16 +348,15 @@ impl Shape {
                 Some(highest),
                 Some(sums.beyond.max(0.0)),
                 slope,
+                None, // `Shapes::reads`
+                particles.map(|own| own as f64 / tiles),
+                Some(sounds.len() as f64 / tiles),
             ],
             pixels: pixels.collect(),
             shares: (sums.areas.into_iter())
                 .map(|(name, own)| (name, own / sums.area.max(f64::MIN_POSITIVE)))
                 .collect(),
-            paints: found
-                .all
-                .iter()
-                .flat_map(|own| own.materials.iter().filter_map(Paint::of))
-                .collect(),
+            paints,
         })
     }
 }
@@ -315,13 +366,16 @@ pub struct Shapes<'a> {
     game: &'a Game,
     known: HashMap<String, Option<Shape>>,
     pub(crate) failed: Failed,
+    /// Read when the first building is measured. None: not readable, so nobody is counted.
+    people: OnceCell<Option<People>>,
+    units: OnceCell<Option<Units>>,
 }
 
 impl<'a> Shapes<'a> {
     /// *kept*: what was measured of the same game before.
     pub(crate) fn new(game: &'a Game, kept: Vec<(String, Shape)>) -> Self {
         let known = kept.into_iter().map(|(name, own)| (name, Some(own))).collect();
-        Self { game, known, failed: Failed::new() }
+        Self { game, known, failed: Failed::new(), people: OnceCell::new(), units: OnceCell::new() }
     }
 
     pub(crate) fn count(&self) -> usize {
@@ -337,8 +391,18 @@ impl<'a> Shapes<'a> {
         let game = self.game;
         let left: BTreeSet<&String> =
             all.iter().filter(|own| !self.known.contains_key(*own)).collect();
+        if left.is_empty() {
+            return;
+        }
+        let units = self.units.get_or_init(|| Units::read(game).ok()).as_ref();
         // Each holds the meshes of a whole building.
-        let found = each(&left, 8, |own| Shape::of(own, game), &mut self.failed);
+        let mut found = each(&left, 8, |own| Shape::of(own, game, units), &mut self.failed);
+        let people = self.people.get_or_init(|| People::read(game, 0).ok()).as_ref();
+        for (cfg, own) in &mut found {
+            let (Some(own), Some(people)) = (own, people) else { continue };
+            let there = people.on(cfg, &Asked { state: None, ground: 0.0 }, game);
+            own.own[PEOPLE] = Some(there.map_or(0, |own| own.actors.len()) as f64 / own.tiles);
+        }
         self.known.extend(found);
     }
 
@@ -349,6 +413,13 @@ impl<'a> Shapes<'a> {
         let all = all.iter().filter_map(|own| self.known.get(own)?.as_ref());
         let all = all.flat_map(|own| &own.paints);
         all.filter(|own| !only_mods || game.is_modded(&own.diffuse)).cloned().collect()
+    }
+
+    /// Format and sizes of the pictures of each of these, also of its props.
+    pub(crate) fn traits(&mut self, all: &[String]) -> HashMap<String, Vec<Trait>> {
+        self.reads(all);
+        let of = |own: &String| Some((own.clone(), self.known.get(own)?.as_ref()?.traits.clone()));
+        all.iter().filter_map(of).collect()
     }
 
     /// What part of its surface each picture of that object covers. None: it takes no ground.
