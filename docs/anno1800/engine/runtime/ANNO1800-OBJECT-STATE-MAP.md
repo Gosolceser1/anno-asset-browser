@@ -1264,6 +1264,8 @@ For `CTransporter` load vector `L = q[transporter+0xC0] .. q[transporter+0xC8]` 
 
 **Leads confirmed / WRONG:** confirmed today in installed Anno 1800 exe: `0x142116950` is `Transporter7` reader and `TransporterSpeed` goes to `+0x1c` float (not +0x14/+0x18 = ProcessingTimes default fallback), `FeedbackType` to `+0x20` word; `0x14202be90` is property 796/0x31C getter; `0x1410ff7e0`/`0x1410ffb70` maintain current load at CTransporter `+0xC0..+0xC8`; `0x1410e4fa0`/LogisticNode not involved in cart look. No old WRONG note on cart visuals found in docs; `show-effects-polish.md` last sections have no cart section (lead not present there today); forward note for docs: do **not** write "FactoryTransporter cfg = economy_market_cart_02 only" — Warehouse class 140890 uses horse carriage 01 + rear trailer, electric uses motorized_vehicle_01, SA uses cart_03 / horse 02. **UNKNOWN/open:** exact readable instruction consuming holder order byte +0x8a and selecting 6000/6001 (sequence IDs) (**SOLVED, 2026-12-29: head of this job**); reset semantics of sticky Type-2 condition bits across empty↔loaded sequences; factory vs warehouse non-electric cart classes in all DLC regions not exhaustively listed beyond base/SA/Arctic; product never reaches visual (proven; no per-good cargo model found in these cfgs/assets).
 
+**[Job 227G, confirmed 2026-12-30]** `T_ms`, `B_eff`, `F0`, `P`, tick decrement `P*100`, `rate=60000/T_ms·Amount·F0`, electricity `0x140d469a0`/`0x140d46a00` and FreeAreaProductivity factor branch re-read today in `0x140d50ad0`, `0x140d523b0`, `0x140d4e790`, `0x140d49a10`, `0x140d533d0`; new/refined: `+0x208` is the **fertility gate** (`NeededFertility` / island set or item `FactoryUpgrade+0x14`, `0x140d50280`), not workers/conditions; `+0x13C` is smoothed card `"Productivity"` (25-step interpolation, `0x140d50e70`/`0x1409811c0`), `+0x1F4` current `P`; `+0x128 = ceil(max(1,F0))` scales kind-0 cart max when `EconomyFeature7+0x20` on; no street-distance/`SpeedFactor` term in `P`/`F0`; see **Job 227 (g)** at end. **[Job 227F, confirmed 2026-12-30]** LogisticNode fields +0x10..+0x2c confirmed via `0x1422a8190`; `Transporter7` 120025 train values, rail asset 1010136, oil chain stations/MaxTrainCount 3/4/5/7 and train look 2001096→2001175→2001174 confirmed in shipped assets; see **Job 227 (f)**.
+
 ## Job 127 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`files` + shipped `assets.xml`/`properties.xml`/`.cfg`; subagent 127A, parent raw-verified `0x140C708D0`, `0x140C70370`, `0x140C85580`, `0x140C848D0`, `0x140F4A6B0`, `0x141BDED70`, `0x1410F09A0`, `0x1408CCB70`, `0x140954E10`, bytes `0x1410FE2DF`, `0x14188EF84`, `0x140C6EB27`, `0x140C70611`, `0x140C70D6B`, `0x140C70D44`, `0x140C683FC`, and own twin checks `0x140C06510`/`0x141883E30`/`0x141c17090`/`0x1420EB540`/`0x140C68160`): unit of `TransporterSpeed`, multiplication chain, and what road kind does — PROVEN unless marked
 
 **Short answer**
@@ -2218,17 +2220,17 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 **Short answer.**
 1. **Which tool pulls a street.** `ConstructionMode` (asset property 281, read `0x14217e390`; `0x140872400` stores its word at `BuildModeManager+0x42` at `0x1408725f0`) picks the tool in factory `0x140872c80` (case = `w[manager+0x42]`): 0 Default = place tool `CBuildModeObject` (856 B, `0x140b281e0`), **1 Street = `CBuildModeStreet`** (360 B, ctor `0x140b3a0f0`, vt `0x145106978`, RTTI `.?AVCJR` descriptor `0x145f45b00`; script cast check in `"Current build mode is null or not of type CBuildModeStreet"` `0x141604e70`), 2 Move = reuses area component 127, **3 Railway = `CBuildModeRailway`** (312 B, ctor `0x140b37400`, vt `0x145106860`, RTTI `.?AVCJT` `0x145f45b58`; message `"…CBuildModeRailway"` at `0x1416052a0`), 4 Tree = tree painter. **A pulled street does NOT go through `0x140b2b5c0`/`0x140b2d460`** — those are the place tool's area drag (`0x140b28b20`/`0x140b2c650`, `manager+0x173`).
-   `CBuildModeStreet` mouse path: slot 5 `0x140b3ad40` → state machine **`0x140b40260`** (state `+0x80`: 0 idle, 1 dragging, 2 second phase; `+0x13a` shift/lock; `+0x84/+0x8c` last anchor tile `(x,z)`; `+0x98..+0xa0` tile vectors); left down/double `vt32 0x140b3bd40` (sets anchor, clears list), move `vt33 0x140b3cf90` (updates `+0x8c/+0x90`, sets corner preference `+0x110`, calls preview `0x140b3d260`), up `vt34 0x140b3bfe0` (calls `0x140b3e6b0`, commits tiles via `0x140b3dc60`/`0x140c5f3f0`).
+   `CBuildModeStreet` mouse path: slot 5 `0x140b3ad40` → state machine **`0x140b40260`** (state `+0x80`: 0 idle, 1 dragging, 2 second phase; `+0x13a` shift/lock; `+0x84/+0x8c` last anchor tile `(x,z)`; `+0x98..+0xa0` tile vectors); left down/double `vt32 0x140b3bd40` (sets anchor, clears list), move `vt33 0x140b3cf90` (updates `+0x8c/+0x90`, sets corner preference `+0x110`, calls preview `0x140b3d260`), up `vt34 0x140b3bfe0` (calls `0x140b3e6b0`, commits tiles via `0x140b3dc60`/`0x140c5f3f0`). **WRONG, 2026-12-30 (227E): `+0x13a` is NOT Shift** — it is the alternative-control-scheme lock (set only when `0x140401a70()+0x10==1`, cleared on left up, blocks `vt33`); Shift is **`b[tool+0x130]`** set by slot 7 key handler `0x140b3ad90` (key index 4; bytes `c6 81 30 01 00 00 01/00`; shipped `BuildAddWaypoint` text: SHIFT+LMB), consumed by `vt34` `0x140b3bfe0` waypoint branch. Mouse-move events type 0 are ignored by `0x140b40260`; preview follows cursor via tool slot 9 `0x140b3a490` calling `vt33(0)` / `vt32(0)`.
 2. **The way from first to last tile (`0x140b3e6b0` → `0x140b3ec90`).**
    - **Plazza streets (`record+0x34 & 0x10`, bit 4 = `IsPlazza` desc `+0x60`, e.g. Quay System/Quay Base/Harbour Poller/field baseplates):** `0x140b3ec90` **fills the whole axis-aligned rectangle** spanned by anchor and target, every tile once, fixed diagonal sweep (formula 2; return 0).
-   - **Ordinary streets:** first asks island grid route finder **`0x141c00590`** over bounding rect of from/to **expanded by 16 tiles each side** (`min−16 … max+16`), start = anchor, target = cursor tile, direction mode `q+0x30 = ((tool+0x110 & 1)==0)+1`, cell predicate `tool+0x108` (`0x140b4d130`, vt `0x145106558`; slot 2 `0x140b4d2d0` returns cell flags from island area grid, street-record flags/layer and blockers/water; `0x3ffffffd` = impassable). If it returns 1 the path built by `0x141c01bc0` (parent pointers in rect) is used → return 1. **Only when the route finder returns 0** does `0x140b3f020` build the **one-bend L**: X-first then Z if `tool+0x110 bit 0 == 0`, Z-first then X if `1` (formula 1). `tool+0x110` is set by `0x140b3cf90` only when `max(|dx|,|dz|) < i[settings [0x1462da338]+0x14]`: `=1` if `|dx|<|dz|` (drag more vertical → Z first), `=0` if `|dx|>|dz|`; initially 0 → X first. On each step the L pushes the tile only if existing street record there (`q[island+0x40+0x278][cellByte]`) has all layer bits `i[rec+0x38]` of our street (`(our & other)==our`); empty tiles count 0 and pass. So it goes around blockers/water/incompatible street layers through the route finder; the L is only the no-route fallback.
+   - **Ordinary streets:** first asks island grid route finder **`0x141c00590`** over bounding rect of from/to **expanded by 16 tiles each side** (`min−16 … max+16`), start = anchor, target = cursor tile, direction mode `q+0x30 = ((tool+0x110 & 1)==0)+1`, cell predicate `tool+0x108` (`0x140b4d130`, vt `0x145106558`; slot 2 `0x140b4d2d0` returns cell flags from island area grid, street-record flags/layer and blockers/water; `0x3ffffffd` = impassable). If it returns 1 the path built by `0x141c01bc **confirmed 2026-12-30** route rect raw `0x140b3ee08..0x140b3ee60` = `[minX-0x10..maxX+0x10] × [minZ-0x10..maxZ+0x10]`, direction byte `((b[arg1+0x110]&1)==0)+1` (`0x140b3ee90..98`), success returns 1 (`0x140b3efca`) with the path built by `0x141c01bc0` (parent pointers in rect). **When the route finder returns 0** the label `0x140b3f020` (inside `0x140b3ec90`) builds the **one-bend L**: X-first then Z if `tool+0x110 bit 0 == 0`, Z-first then X if `1` (formula 1). `tool+0x110` is set by `0x140b3cf90` only when `max(|dx|,|dz|) < i[settings [0x1462da338]+0x14]`: `=1` if `|dx|<|dz|` (drag more vertical → Z first), `=0` if `|dx|>|dz|`; initially 0 → X first. On each step the L pushes the tile only if existing street record there (`q[island+0x40+0x278][cellByte]`) has all layer bits `i[rec+0x38]` of our street (`(our & other)==our`); empty tiles count 0 and pass. So it goes around blockers/water/incompatible street layers through the route finder; the L is only the no-route fallback.
 3. **Piece and turn per tile from neighbours (the table).** For street records the engine does **not** use job 139's 4-neighbour `InfluencedVariationDirection` table (street assets have no such `Building` fields). It uses the **8-neighbour mask + per-street-asset 256-entry `DecalMapping` table**:
    - mask at `0x140c68f00` over the 8 `{dx,dz}` pairs at `0x1451116f0` = `(-1,+1),(0,+1),(+1,+1),(+1,0),(+1,-1),(0,-1),(-1,-1),(-1,0)` (NW,N,NE,E,SE,S,SW,W); neighbour counts if its cell byte equals ours (same street record) or `(this record+0x18 & neighbour record+0x14) != 0` (`NeighborsThatMakeUsAdapt` of this & `AdaptGroups` of neighbour; optional tag match via `0x140c610e0` when `record+0x36 bit0`);
-   - lookup `block = b[record+0x0d]` → 512-byte block in `q[streetmap+0x2a0]`: `picture = block[mask*2]`, `turn = block[mask*2+1] & 3` (`0x140c69134..6a`);
+   - lookup `block = b[record+0x0d]` → 512-byte block in `q[streetmap+0x2a0]`: `picture = block[mask*2]`, `turn = block[mask*2+1] & 3` (`0x140c69134..6a`); **confirmed 2026-12-30** (raw mask pairs `0x1451116f0`, mask loop `0x140c68f00`, lookup bytes; 512-byte blocks loaded by `0x140c69180` = 256×2; 15 shipped `.txt.bin` all 512 B; template `.txt` never read by exe) [Job 227];
    - quay neighbour rule `0x140c6aaa0` (places 11,12,30,31 only, formula 4), then `DecalVariation` S/M rules `0x140c6a3c0`/`0x140c71280` (hash formula 5);
    - `transition_tiles.txt` 40 rules (formula 6; loader `0x140c608a0`, applier inline in `0x140c66560` and `0x140c68cf0`): changes picture/turn at a tile of Dirt Street (InternalID 1) beside Stone Street (2) and vice versa;
-   - packed into map cell `+0x10` by `0x140c730d0`: `((turn & 3) * 256) | u8(picture) | (old & 0xfffc0000)`.
-4. **At a building's door.** No street code reads a building's door/spawn dummy. Street tile mask sees **only street cells**; street route avoids building footprints through the grid predicate (Blocking/terrain/blockers). A building's own tiles get a separate `Street` ground decal named by `Blocking/GroundDecalAsset` (`0x140d07c30`→`0x140c5f3f0`, job 136, confirmed today for 101058); `feedback_door` dummies read only by feedback actor spawner `0x141875d40` (`0x141875f87` asks `"feedback_door"`); cart destinations are footprint-ring tiles (`0x141fad710`/`0x140c6f500`, job 144), not a door. No street tool/decals use a door.
+   - packed into map cell `+0x10` by `0x140c730d0`: `((turn & 3) * 256) | u8(picture) | (old & 0xfffc0000)`. **confirmed 2026-12-30** (bytes `0x140c7310e..28`; map cell 24 B at `+0x10`, marker bits 14..17 from M variation) [Job 227].
+4. **At a building's door.** No street code reads a building's door/spawn dummy. Street tile mask sees **only street cells**; street route avoids building footprints through the grid predicate (Blocking/terrain/blockers). A building's own tiles get a separate `Street` ground decal named by `Blocking/GroundDecalAsset` (`0x140d07c30`→`0x140c5f3f0`, job 136, confirmed today for 101058); `feedback_door` dummies read only by feedback actor spawner `0x141875d40` (`0x141875f87` asks `"feedback_door"`); **confirmed 2026-12-30** by 227C/227D: 0 `Entrance`/`Door`/`StreetDock`/`EntranceDummy` tags in assets.xml (104,190 Asset lines), 0 `StreetDock` in exe text, only `door`/`feedback_door` strings in feedback systems; cart destination is the cheapest reachable **ring tile around `Blocking`** (`0x140c6f500`→`0x141fad710`; fallback origin tile when Blocking null; A* target first settled ring cell `0x140c855ef`), and `transporter_spawn` is only the idle/park position (`0x1410fd240`→`0x1410fd4c0`), not a door; street flat picture is a 1×1 generated quad sampling `street.fx` atlas cell `row=picture/StyleCols`, `col=picture%StyleCols` (227C), not a mesh at a door; cart destinations are footprint-ring tiles (`0x141fad710`/`0x140c6f500`, job 144), not a door. No street tool/decals use a door.
 5. **Quay, rail, fence.**
    - **Quay** (1010567 Quay System): template `Street`, `IsPlazza 1`, `IsHarbour 1`, `InternalID 11`, StyleRows/Cols 8×8, `DecalMapping quay_new.txt.bin`, `DecalVariation quay_new_var.txt`, `NeighbourToTransitionRule 44`; built with **CBuildModeStreet**; dragging fills a rectangle (formula 2) and pieces use quay rule (formula 4). Region coast replacements (`Quay Street Moderate` 601443, `Quay Street SA` 131865) are extra records at map start by `0x140c67c60` (picks per-region IsRailway=1, IsLogicRoad=0, not canal, quality 0..3 streets, `+0x140c68570`).
    - **Rail** (1010136 Rails): template `Street`, `InternalID 3`, `IsRailway 1`, `ConstructionMode Railway`, `DecalMapping railwaydecal.txt.bin` → **CBuildModeRailway** (factory case 3, ctor `0x140b37400`, vt `0x145106860`); mouse slot 5 `0x140b37a00` calls **`0x140b39ce0`** directly (no `0x140b34670` router): state `+0x94` (1→2 on first click, 3 later), tile/waypoint vector `+0x98..+0xa0`, helpers `0x140b38680`/`0x140b38510`, own preview `0x140b376e0`. Its line/path rule not decoded in full — **UNKNOWN**, do not assume street formulas. **[Job 175, confirmed 2026-12-29: state 1→2 on left down/dbl, 3 on first move, left up commits unless `b[+0x80]` set by wheel; right up swaps `+0xe0` route direction mode; path rule now decoded (per-segment route finder rect ±16, mode `1+((b[tool+0xe0]&1)==0)`, no L fallback, corner-only simplification, nodes via `0x1407d8200`); node geometry partly UNKNOWN; see "Job 175".]**
@@ -2239,7 +2241,7 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 2. **Plazza fill (`0x140b3ec90`, `b[ourRec+0x34] & 0x10` = IsPlazza):** `sx = (fx > tx) ? -1 : 1`, `sz = (fz > tz) ? -1 : 1`; push `from`; loop until `cur = to`: if `cur.x == fx` or `cur.z == tz`: `m = min((tx − (cur.x+sx))·sx, (cur.z − fz)·sz)`; next `= (cur.x + sx + m·sx, cur.z − m·sz)`; else next `= (cur.x − sx, cur.z + sz)`; push next. Covers every tile of rectangle `[min..max]×[min..max]` once (e.g. 4×3 → (0,0),(1,0),(0,1),(2,0),(1,1),(3,0),(2,1),(3,1),(0,2)? works for any dx,dz; verified b **confirmed 2026-12-30** numeric on anchor (0,0)→cursor (3,1): (0,0),(1,0),(0,1),(2,0),(1,1),(3,0),(2,1),(3,1) = 8 of 4×2 tiles, returns 0 at `0x140b3edea`y hand for 3×3 and 3×1). Return 0.
 3. **8-neighbour mask → picture/turn:** `mask = Σ bit_i` where `bit_i = 1` iff neighbour `cell(x+dx_i,z+dz_i)` is a count-match; `base = q[streetmap+0x2a0] + b[rec+0x0d]·512`; `picture = base[2·mask]`; `turn = base[2·mask+1] & 3`.
 4. **Quay neighbour rule (`0x140c6aaa0`, before S/M):** only when `place = b[rec+0x0c] ∈ {11,12,30,31}` and `picture ∈ {3,4,1}`. Directions `(dx,dz) ∈ {(0,1),(1,0),(0,−1),(−1,0)}`; `d1 = (7 − turn) & 3`, `d2 = (6 − turn) & 3`; a neighbour "changes nothing" iff its place `p` is 0,11,12,14,30 (`(0x40005801 >> p) & 1`) (p>30 always changes). `picture = 3→39` if neighbour at `d1` changes; `4→30` if `d1` or `d2` changes; `1→22` if both corner neighbours (`d1+d2` diagonal) change. `turn` unchanged.
-5. **DecalVariation S/M hash (`0x140c71280` / `0x140c6a3c0`):** hash `h(n) = f(x + z·0x10000 + n)` with `a += ~(a<<15); a ^= a>>10; a *= 9; a ^= a>>6; a += ~(a<<11); a ^= a>>16`. S entry list per picture: `idx = h(B0BF) % count` (count = repeats/weight); `literal = list[idx] = {newPicture (-1 keep), turnDelta}`; `pic = (newPicture == −1) ? pic : newPicture`; `turn = (turn + (h(1617E) & 3) · turnDelta) & 3`. M lines replace a filled `w×h` run of identical street/picture/turn by a block (streetdecal_var: 4×1 strips 24..27, 28..31, 32..35; turn 0 order `i+j·X`, 1 `(X−1−i)·Z+j`, 2 `X·Z−1−i−j·X`, 3 `i·Z+Z−1−j`; odd turn swaps w,h).
+5. **DecalVariation S/M hash (`0x140c71280` / `0x140c6a3c0`):** hash `h(n) = f(x + z·0x10000 + n)` with `a += ~(a<<15); a ^= a>>10; a *= 9; a ^= a>>6; a += ~(a<<11); a ^= a>>16`. S entry list per picture: `idx = h(B0BF) % count` (count = repeats/weight); `literal = list[idx] = {newPicture (-1 keep), turnDelta}`; `pic = (newPicture == −1) ? pic : newPicture`; `turn = (turn + (h(1617E) & 3) · turnDelta) & 3`. M lines replace a filled `w×h` run of identical street/picture/turn by a block (streetdec **confirmed 2026-12-30** from raw `0x140c71280` and `0x140c6a3c0`; hashes `x + (z<<16) + 0xB0BF / 0x1617E`; order: quay rule → M pass → S pass, M-covered cells carry bits 14..17 and are skipped by S; Dirt Street numeric checks: tile (5,3) S pic 2 turn 2 → turn 0; M at (10,4) 4×1 line 24..27, block turn 2, pictures 27,26,25,24; see Job 227)al_var: 4×1 strips 24..27, 28..31, 32..35; turn 0 order `i+j·X`, 1 `(X−1−i)·Z+j`, 2 `X·Z−1−i−j·X`, 3 `i·Z+Z−1−j`; odd turn swaps w,h).
 6. **Transition rule (`transition_tiles.txt`, 24-byte entry `{place, oldPicture, neighbourPlace, nbrMask, newPicture, turnAdd}`):** applies in file order, first match wins: `b[rec+0x0c] == place` and `picture == oldPicture` and for every set bit `k` of `nbrMask`, neighbour at rotated direction `pair[(k − 2·turn) mod 8]` has street place `== neighbourPlace`; then `picture = newPicture`, `turn = (turn + turnAdd) & 3`. 40 rules shipped (Dirt 1 / Stone 2; e.g. Stone `2 0 1 85 41 2`: isolated Stone picture 0 beside Dirt on NW,NE,SE,SW → picture 41, turn+2). **WRONG, 2026-12-30: the neighbour direction is `pair[(k − 2·turn − 1) mod 8]`, not `(k − 2·turn) mod 8`.** Raw `0x140c66560` (`0x140c66963`: `t11=(k + turn·(-2))·2; t12=(t11+0x1e)&15; t24=(t11+0x1f)&15`, table `0x1451116f0`) and `0x140c68cf0` (`0x140c68dd2/df6` same `+0x1e/+0x1f`) index `pair[(k − 2·turn + 7) & 7]` (e.g. k=0,turn=0 → pair 7 = (-1,0) W). Thus rule `2 0 1 85 41 2` (bits 0,2,4,6) checks W,N,E,S (the four orthogonal neighbours), not NW,NE,SE,SW; `2 0 1 84 39 2` checks N,E,S (missing W), matching the 5-rule set for an isolated Stone touching Dirt on 4 or 3 sides.
 
 ### Address / byte table
@@ -2280,6 +2282,8 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 ### Checks and UNKNOWN
 **Ran (2026-12-29, installed `Anno1800.exe` + shipped files):** `short`/`code`/`bytes`/`about`/`field` on all addresses above; extracted shipped `assets.xml`/`properties`/`templates` and `data/config/street/{streetdecal.txt(.bin),streetdecal_var.txt,quay_new.txt(.bin),quay_new_var.txt,transition_tiles.txt}` with `files`; PowerShell checks of XML blocks, table sizes and hashes; parent raw-verified pair table `0x1451116f0`, bytes `0x140c69134..6a`, `0x140c6aaa0` mask/pictures; scratch `job168` deleted. **UNKNOWN / not fully decoded:** exact cell-cost/blocker classification of `0x140b4d2d0`/`0x140b1fdc0` and route-finder `0x141c00590` (which cells blocked vs costly, heuristic/diagonal cost); `0x140b3e6b0` stored-path splice (`+0xd8`, global `+0x1b4`); full `CBuildModeRailway` waypoint/path rule (`0x140b39ce0`/`0x140b38680`/`0x140b38510`) **[Job 175, 2026-12-29: now decoded (state machine/waypoints/route mode/corner simplification/path nodes); node geometry still UNKNOWN; see "Job 175".]**; which exact pass writes live map cell vs preview (`0x140c66560` vs `0x140c654b0`/`0x140c642a0`); meaning of `ExecuteTransitionRule 64` / `NeighbourToTransitionRule 44` (record `+0x2b/+0x2c` copied, consumer not found—`field` shows only reads in builder/tests) **[Job 175, WRONG offsets, 2026-12-29: copied at record +0x3c/+0x3d (`0x140c6851c/24`, `0x140c68527/2f`); consumer still not found; OverbuildRule word at +0x22 consumed by placement check `0x140b49d90`; see "Job 175".]**; `0x140c68570` role in coast palette; `StreetBuilding` Harbour Poller special handling in `0x140c642a0` beyond `i==100452` branch; `C` line of `DecalVariation`; `CanBuildOnShore`/BridgeAsset replacement `0x140c6c930` (region config `+0x1230` pairs) full condition; **[Job 197, filled/partly WRONG, 2026-12-29: `0x140c6c930` is the CoastGUIDReplacements lookup (region block `+0x1230/+0x1238`, reader `0x142363ab0`/`0x142364fd0`), full condition written in "Job 197"; not BridgeAsset lookup; see "Job 197".]** viewer placement in `desk/plot.rs` not checked; no game/Binary Ninja/viewer run.
 
+
+**[Job 227, confirmed 2026-12-30]** Formulas 3/4/5 and lookup/repack/mask pairs of this section re-read today in `0x140c68f00`, `0x140c6aaa0`, `0x140c71280`, `0x140c6a3c0`, `0x140c69180`; formula 6 direction corrected at line (pair index `(k−2·turn−1)&7`); door/ground-decal/`feedback_door` statement confirmed; `+0x13a` Shift error and slot-7 rail wheel error marked above; all 15 `.txt.bin` are 512 B, `.txt` companions 23..283 B; see **Job 227** at the end of this file.
 
 ## Job 161 — Anno 1800: one piece laid by a click — its turn and look, and what neighbours do when a piece is removed (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`callers`/`about` + shipped 1800 assets; own work, parent raw-verified `0x14f4ef300`, `0x140b2c650` `0x140b2cb19..cbfc` bytes, `0x140b29d40`, `0x140b2b150`, `0x140c16b80`, `0x140c160f0`, callers of `0x140c16b80`/`0x140c18770`/`0x140d198e0`/`0x140c18180`/`0x140c19cb0`, `0x140b44350`, `0x140b364d0`) — PROVEN unless marked; no game/viewer run
 
@@ -2797,7 +2801,7 @@ terrain-baked decal:
 
 **Short answer.**
 1. **Which tool and mouse path.** Rails 1010136 have `ConstructionMode Railway` → factory case 3, `CBuildModeRailway` (312 B, ctor `0x140b37400`, vt `0x145106860`). Its slot 5 `0x140b37a00` takes the mouse event, converts screen x/y (`event+0x18/+0x1c`) through the ground picker `0x140287bc0` (fallback `0x1402877a0()+0x40/+0x48`), and calls **`0x140b39ce0(tool, event, type=event+0x10, button=event+0x14, &groundPoint{x,+8=z})`** directly (no `0x140b34670` router). This is **not** the street tool (case 1, `CBuildModeStreet`, vt `0x145106978`, state machine `0x140b40260` with vt32/33/34): rail is one state machine `0x140b39ce0` + preview updater `0x140b38510` + path builder `0x140b38680`, one state word `+0x94` initialised to **1** by the ctor (`0x140b37491`).
-   - `type`: `0`=move, `1`=down, `2`=up, `3`=double-click; `button`: `0`=left, `1`=right, `2`=middle; slot 7 (`0x140b37ad0`) handles `button==4` (wheel): direction `0` → `b[tool+0x80]=1`, direction `1` → `b[tool+0x80]=0`.
+   - `type`: `0`=move, `1`=down, `2`=up, `3`=double-click; `button`: `0`=left, `1`=right, `2`=middle; slot 7 (`0x140b37ad0`) handles `button==4` (wheel): direction `0` → `b[tool+0x80]=1`, direction `1` → `b[tool+0x80]=0`. **WRONG, 2026-12-30 (227E + raw `short 0x140b37ad0`): event `+0x10` is key type 0 down / 1 up and `+0x14` is key index 4 (Shift), not a wheel button; slot 7 is the key-event handler (same bytes/shape as street slot 7 `0x140b3ad90`), and `+0x80` is the Shift-held flag; it does not select wheel waypoint mode.**
    - **Left down/dbl while state 1** (`type∈{1,3}`, `(type−1)&~2==0`): state `+0x94:=2` (`0x140b39d53`), waypoint sound `0x140b42c40(tool,&point,0)` (same helper as street; sound id 0x19/0x1a by arg3^1), `0x140b38680(tool,&tile,&groundPoint)` computes/snaps the path, first tile pushed into waypoint vector `+0x98..+0xa0/+0xa8` (element 8 B = int x,z), anchor tile stored at `+0x84`.
    - **Move** (`type==0`): jumps to `0x140b38510`. State 1: recompute at cursor tile `+0xe8/+0xec`. State 2: pushes anchor tile centre `(i[+0x84]+0.5, i[+0x88]+0.5)` as waypoint, recomputes at cursor, **state `+0x94:=3`** (`0x140b38615`). State 3: recompute at cursor tile centre.
    - **Left up** (`type==2`, `button==0`) in state 3 (or state 2 in gamepad mode): if `b[tool+0x80]!=0` (`0x140b39e94`) it only **appends another waypoint** (`0x140b38680` + push); if `b[tool+0x80]==0` it **commits** (`0x140b39efd..0x140b39fdf`): selects island railway record and sends the build command via `0x1407c2320(ghost+0x108, tool+0x10, &tool+0xb0, tool+0x40)`, clears module list `0x140b44350(tool+0x20, al==0)`, resets tool `0x140b38010`, pushes a 0 waypoint, clears ghost globals.
@@ -2842,7 +2846,7 @@ terrain-baked decal:
 | `0x140b37a00` `8B 6A 1C` `44 8B 72 18`; `0x140b37a74 E8 47 01 75 FF`; `0x140b37ab5 E8 26 22 00 00` | Slot 5: event screen x/y (`+0x18/+0x1c`) → ground via `0x140287bc0` (fallback `+0x40/+0x48`), calls `0x140b39ce0(tool,event,type,button,&point{x,z})` | not used | slot 5 of vt; call `0x140b39ce0`; bytes above |
 | `0x140b39ce0` `48 89 5C 24 08 57 48 83 EC 40`; `0x140b39d53 C7 83 94 00 00 00 02 00 00 00`; `0x140b39d8b E8 F0 E8 FF FF`; `0x140b39e49 E9 C2 E6 FF FF`; `0x140b39e57 41 83 F8 02`; `0x140b39e94 80 BB 80 00 00 00 00`; `0x140b39eaa E8 D1 E7 FF FF`; `0x140b39f5a E8 C1 83 C8 FF`; `0x140b39f70 E8 9B E0 FF FF`; `0x140b3a0cb 41 FF 90 90 00 00 00` | Rail click state machine: state 1→2 on left down/dbl, pushes waypoint, sound `0x140b42c40`, `0x140b38680`; move → `0x140b38510`; left up: `b[+0x80]` set appends waypoint, clear commits via `0x1407c2320` then resets; right up → vt18 with ±1; middle up resets/cancels | not used | slot 5 calls `0x140b39ce0` at `0x140b37ab5`; bytes above |
 | `0x140b38510` `F3 0F 11 44 24 40`; `0x140b3859f E8 DC 00 00 00`; `0x140b385c0 48 89 02`; `0x140b3860b E8 70 00 00 00`; `0x140b38615 C7 83 94 00 00 00 03 00 00 00`; `0x140b38669 E8 12 00 00 00` | Preview update by state: state 2 pushes anchor tile centre (+0.5 constant `0x14550d700`), computes path at cursor, sets state 3; states 1/3 compute at cursor tile | not used | called from `0x140b39e49` (move) and `0x140b376e0` at `0x140b378b3`; bytes above |
-| `0x140b37ad0` `80 7A 14 04`; `0x140b37add C6 81 80 00 00 00 01`; `0x140b37aee C6 81 80 00 00 00 00` | Slot 7 wheel: `button==4`, direction 0 sets `b[tool+0x80]=1`, direction 1 clears it (whether left up appends waypoint or commits) | not used | slot 7 vt; bytes above |
+| `0x140b37ad0` `80 7A 14 04`; `0x140b37add C6 81 80 00 00 00 01`; `0x140b37aee C6 81 80 00 00 00 00` | Slot 7 wheel: `button==4`, direction 0 sets `b[tool+0x80]=1`, direction 1 clears it (whether left up appends waypoint or commits). **WRONG, 2026-12-30 (227E + raw `short`): slot 7 is the key-event handler for key index 4 (Shift, `+0x14==4`; `+0x10` 0 down / 1 up) and `+0x80` is the Shift-held flag; not wheel.** | not used | slot 7 vt; bytes above |
 | `0x140b37b90` `01 9F E0 00 00 00`; `0x140b37baf C6 87 E4 00 00 00 01`; `0x140b37bf0 E8 8B 0A 00 00` | Slot 18 / right click: `i[+0xe0]+=arg2` (±1), sets `b[+0xe4]=1`, recomputes `0x140b38680` at cursor tile centre; changes route direction mode parity | not used | vt18 call `0x140b3a0cb`; bytes above |
 | `0x140b376e0` `0x140b37744 E8 C7 19 00 00`; `0x140b378ac 48 89 83 E8 00 00 00`; `0x140b378b3 E8 58 0C 00 00`; `0x140b378cc C7 40 70 34 89 1E 00`; `0x140b377cf E8 5C 1B 00 00` | Slot 9 per-frame preview: ground pick/fallback, tile change → `0x140b38510`; clears highlight `0x140b39110`, adds rects `0x140b39080`, runs ghost preview `0x140b39330`, sets manager+0x70=2001204 | not used (preview ghost not wired) | slot 9 vt; bytes above |
 | `0x140b38680` `48 8B C4 48 89 58 18`; `0x140b386ff F3 0F 11 45 A8`; `0x140b38724 FF 50 78`; `0x140b3872c E8 4F 05 13 00`; `0x140b3884d E8 AE 67 FE FF`; `0x140b388b2 E8 29 09 00 00`; `0x140b389a6 E8 85 03 00 00`; `0x140b389b0 0F 84 EA 01 00 00`; `0x140b389d7 E8 54 B4 00 00`; `0x140b38a2d E8 CE F7 C9 FF`; `0x140b38a47 E8 14 98 CC FF`; `0x140b38c51 E8 9A 2A 48 01` | Rail path builder: snap ground point (`0x140b1f000`, query 2.0 constant), find island rail record/layer, per waypoint pair route `0x140b38d30` (abort on 0), build path nodes `0x1407d8200` per simplified hop into `+0xb0` via `0x140802260`, walk/validate with `0x141fbb6f0`; single point → `0x140b391e0` | not used | called from `0x140b37b90`, `0x140b38510` (3×), `0x140b39ce0` (2×); header `48 8B C4` |
@@ -3927,3 +3931,1630 @@ flags.
 - No runtime frame/picture observed; static exe + shipped files only.
 
 ---
+
+## Job 227 — Anno 1800: a street from the click to the picture, and who may drive on it (2026-12-30; 227A `.txt.bin` format, 227B variation, 227C picture/decal/atlas/door, 227D cart road/door/search, 227E+parent drag tool, 227F rails/train oil chain, 227G productivity by place)
+
+**Scope.** Installed `Anno 1800.exe`, read 2026-12-30 with `anno_research 1800` (`about`/`short`/`code`/`bytes`/`callers`/`refs`/`files`/`text`) and shipped `maindata` (`assets.xml`, `properties.xml`, `templates.xml`, `data/config/street/*`, cfgs/ifos/dds). Anno 1800 only; no Anno 117 value/rule. Static read, no game frame. PROVEN unless marked.
+
+### Plain summary
+
+- **Table (a):** every shipped `DecalMapping` `*.txt.bin` is 512 B = 256 entries × 2 bytes, one per 8-neighbour mask: byte0 = picture (`0..255`), byte1 = turn (`&3`). Neighbour bits 0..7 use pairs `0x1451116f0` = `(-1,+1),(0,+1),(+1,+1),(+1,0),(+1,-1),(0,-1),(-1,-1),(-1,0)`; a neighbour matches when its cell street byte equals ours (equality-only path, no tag check), or — only when `ourRec+0x18 != 0` — `(ourRec+0x18 & nbrRec+0x14)!=0` (`NeighborsThatMakeUsAdapt`/`AdaptGroups`) with optional `CheckComplexID` tag match (`0x140c610e0`; **refuted 2026-12-30: tag check exists only in this AdaptGroups path, not in the equality-only block `0x140c690b4..0x140c69125`**). Loader `0x140c69180` caches 512-byte blocks by FNV-1a path in `map+0x2a0`/`+0x2b8`; block index is street record `+0x0d`. The `.txt` beside it is never read by the exe; it is a 3×3 template (`X` present, `.` absent, `?` don't care; row0 z+1, col0 x−1; turns CCW) whose last matching block/turn in file order reproduces all 15 shipped `.txt.bin` (3840/3840). Picture maps to atlas cell `row=picture/StyleCols`, `col=picture%StyleCols` (`0x141dcade0` at `0x141dcb02a`); Dirt Street defaults 9×4 and its DDS is 1024×2304.
+- **Variation (b):** deterministic hash of map tile `(x,z)`: `mix32(x+(z<<16)+0xB0BF) % weightCount` picks S/M entry, `mix32(x+(z<<16)+0x1617E)` updates turn `(turn + hash2*entry.turns)&3`. Order per map update: quay neighbour rule → M pass (w×h blocks, marker bits 14..17, S skips them) → S pass. `streetdecal_var.txt` S buckets 0/2/5/12/14 and M block 2 (three 4×1 strips 24..27, 28..31, 32..35); numeric checks for Dirt Street (5,3) and (10,4) below.
+- **Drag (e):** `ConstructionMode Street` → `CBuildModeStreet` (`0x140b3a0f0`, vt `0x145106978`). Shift is `b[tool+0x130]` (key slot 7 `0x140b3ad90`, key index 4; shipped `BuildAddWaypoint` text says SHIFT+LMB), not `+0x13a` (alternative-control lock). Mouse-move events are ignored by `0x140b40260`; preview follows cursor via slot 9 `0x140b3a490` calling `vt33(0)` / `vt32(0)`. Path builder `0x140b3e6b0`→`0x140b3ec90`: IsPlazza rectangle sweep (returns 0), else route finder `0x141c00590` in rect ±16 with predicate `0x140b4d2d0`, mode `1+((pref&1)==0)` (returns 1), else one-bend L block `0x140b3f020` inside `0x140b3ec90` (returns 2) with pref 0 = X-first, pref 1 = Z-first (`pref=1` when |dx|<|dz|, `0` when |dx|>|dz|). Snap radius 2.0 (`0x140b1f000`, query `0x140b3bc80`); preview grid layer 0 (`island+0x28`), commit layer 1 (`island+0x68`); commit command `0x14f62c190` header `0x30432095`/`0xc093f3fd`; overbuild matrix `0x140c83830`: allowed iff `i32[feature 140346 + 0x10 + 4*(newRule + 10*existingRule)] > 0`.
+- **Rails/trains (f):** rails are Street asset **1010136** (`InternalID 3`, `IsRailway 1`, `IsLogicRoad 0`, `railwaydecal.txt.bin`); crossings 1010165/1010183/80138, bridge 101384. Oil refinery **101331** (`heavy_10`) is `PathLayers Railway` with `WarehouseTransporterAsset 120025`; oil well **101332** is only a module inside its radius. Oil harbours I–IV **100783/101403/101404/119259** are rail stations with **`TrainStation/MaxTrainCount` 3/4/5/7** (default 1); oil power plant **100780** has `PathLayers Street;Railway`, input oil 1010566 Amount 1 CycleTime 5, `WarehouseTransporterAsset 120025`, no TrainStation. Train carrier **120025 TrainTransporter**: capacity 200, Loading/Unloading 10 s, speed 2.5 tiles/s; look chain 2001096 → 2001175 → **2001174 Default Train** (`railway_01.cfg`, `TrailerType TrainDynamic`, `TrailerCount 3`, wagon variations `railway_oil_01/02.cfg`). Trains use the island rail graph from `.ifo` dummies `railroadbase01`/`railroad01..04` (not street A*); wait = `max(int(LoadMod·LoadTime·1000), int(UnloadMod·UnloadTime·1000))` = 10,000 ms; no rail dummies/path → empty path → no connection → no train. Exact cap-enforcement call site and multi-train departure timing are UNKNOWN.
+- **Productivity by place (g):** no direct street-distance or `SpeedFactor` term exists in `P`/`F0`; location acts only through delivery time. Cart leg `D_ms = trunc((2 + C)/v·1000) + 1000` with `C = Σ int(12/SpeedFactor)/12` tiles and `v = TransporterSpeed` (0.7 default); loading wait `max(trunc(LoadTime·LoadMod·1000/Dcheat), trunc(UnloadTime·UnloadMod·1000/Dcheat))`; order is 3 waypoints source(0) → target(D) → source(D). Batching gate `0x140d4abe0`: cart deferred unless `D <= budget` or output full, `budget = (time_goods − wait_building [capped by ClampedMaxTransporterLogisticCost]) / 2`. Cart counts: kind 0 max = `TransporterCountMax × ceil(max(1,F0))` via `Factory7+0x128` when `EconomyFeature7/ScaleMaxTransportersWithMaxProductivity` (+0x20, shipped 1) on; dedicated warehouse kind 1 max = 1; kind 2 = train. Stops: `+0x202` set when any input `vt11(product,48) < Amount` or incident ≤ 0; `TryStartNextCycle` refuses if InProgress, waiting/blocked `+0x202`, paused `+0x200`, no output or output full (`0x140d4c2c0`: free space `vt15(product,47) <= 0`; capacity `FactoryOutputs/StorageAmount`). `P` (`+0x1F4`, `0x140d4e790`) = 0 idle/paused/fertility gate `+0x208==0`; else `F0 × maintenance × heated/incident extras`; `F0` (`+0x1F0`, `0x140d523b0`) = `max(0, (base_eff/100 + island + session + electricity + module_bonus) × module_mult × free_area_factor)`. Fertility gate `+0x208` (`0x140d50280`): `Factory7/NeededFertility` must be in island set or item `FactoryUpgrade+0x14`; else P = 0. Card `"Productivity"` is smoothed `+0x13C` (steps = int(ProductivityPoints×ProductivityTimeMultiplier / SaturationTrackerSharpnessDivisor) = 25 default, sample interval `CycleTime/ProductivityPoints`, default 1 s; Grain Farm 60 s → 2 s) while `"CurrentProductivity"` reads `+0x1F4`; e.g. a building whose carts arrive late stops between deliveries and its card smooths down although running `P` is 100 %.
+
+### Old-doc corrections already placed at their lines (2026-12-30)
+
+- `ANNO1800-OBJECT-STATE-MAP.md` Job 168 formula 6 (`transition_tiles.txt`): **WRONG** neighbour direction is `pair[(k − 2·turn − 1) mod 8]` (raw `0x140c66560` `0x140c66963` `+0x1e/+0x1f` and `0x140c68cf0` `0x140c68dd2/df6`), so `2 0 1 85 41 2` checks W,N,E,S (orthogonal), not diagonals; marked at line.
+- Job 168 formula 1/2 and route rect/mode confirmed 2026-12-30 at line; `0x140b3f020` is a label inside `0x140b3ec90`, not a function start; preference = 1 when |dx|<|dz| (Z-first), 0 when |dx|>|dz| (X-first); numeric examples (0,0)→(3,1): L pref 0 = (0,0),(1,0),(2,0),(3,0),(3,1), pref 1 = (0,0),(0,1),(1,1),(2,1),(3,1); rectangle sweep = (0,0),(1,0),(0,1),(2,0),(1,1),(3,0),(2,1),(3,1).
+- Job 168 `+0x13a` shift/lock: **WRONG, 2026-12-30** — Shift is `b[tool+0x130]` (`0x140b3ad90` bytes `80 7a 14 04 ... c6 81 30 01 00 00 01`); `+0x13a` is alt-control-scheme lock. Mouse move type 0 ignored by `0x140b40260`; slot 9 `0x140b3a490` calls `vt33(0)`; marked here (old line said "mouse move vt33" — refined).
+- Job 227 *Known* `.txt` size range "78 to 283 bytes": shipped companions range **23..283 B** (`quay_invisible_tile.txt` 23 B, `simpledecal.txt` 24 B); 15 files total.
+- Job 168 formula 3/4/5 and lookup/repack/mask pairs confirmed 2026-12-30 at their lines; formula 5 hashes use `x + (z<<16) + 0xB0BF/0x1617E`; M/S order and checks in (b).
+
+
+### (a) Table format and templates (227A, raw verified)
+
+
+Date 2026-12-30; Anno 1800 installed exe only (`C:\Program Files (x86)\Steam\steamapps\common\Anno 1800\Bin\Win64\Anno1800.exe`); no Anno 117 value or rule used; no repo file edited; scratch `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job227a\`. All exe facts below were read today with `anno_research.exe 1800` (`short`, `code`, `bytes`, `callers`, `about`, `files`); PROVEN unless marked.
+
+#### 1. Summary (the answer in ten lines)
+
+1. Every shipped `DecalMapping` `*.txt.bin` of Anno 1800 is **exactly 512 bytes = 256 entries x 2 bytes**, one entry for each of the 256 possible 8-neighbour masks of a tile. Census: `files <maindata> ".txt.bin"` lists **15 files**, all in `data/config/street/`, all 512 bytes (`streetdecal.txt.bin` = 512 B, SHA-256 `E8B2FE1BDC4AC5570043ED7191B7097F55876AF3E16B4C2F36163AFC8AADDC32`).
+2. Entry at offset `2 * mask`: **byte 0 = picture (u8, 0..255; `streetdecal.txt.bin` uses only 0..14)**, **byte 1 = turn**, read by the engine as **`byte[2*mask+1] & 3`** (0..3 quarter-turns). There is **no variant and no flag field** in an entry; bits 2..7 of byte 1 are ignored by the engine and are 0 in all 15 shipped files (all second bytes are in {0,1,2,3}).
+3. The mask has 8 bits, bit `i = 1 << i` for the neighbour at offset `(dx, dz)` from the pair table at `0x1451116f0` (8 pairs of int32, 64 bytes): bit0 `(-1,+1)`, bit1 `(0,+1)`, bit2 `(+1,+1)`, bit3 `(+1,0)`, bit4 `(+1,-1)`, bit5 `(0,-1)`, bit6 `(-1,-1)`, bit7 `(-1,0)` (with x right, z up: NW,N,NE,E,SE,S,SW,W; clockwise from NW). Sum: `mask = sum_i (match_i ? 1<<i : 0)`, 0..255.
+4. A neighbour matches when its cell's street byte equals this street's byte, OR (when record `+0x18` != 0) `(this record+0x18 & neighbour record+0x14) != 0` (from Street `NeighborsThatMakeUsAdapt` / `AdaptGroups`); if record `+0x36 & 1` (Street `CheckComplexID`) both cells must also have the same tag from `0x140c610e0` — **only in this `+0x18 != 0` AdaptGroups path** (`0x140c68fa7..0x140c69029`); when record `+0x18 == 0` the mask uses equality only and never calls `0x140c610e0` (**refuted 2026-12-30**, W4).
+5. The engine reads the table through `record+0x0d` (a byte; index of a 512-byte block) into the street map's vector at `+0x2a0`: `picture = byte[q[map+0x2a0] + block*512 + mask*2]`, `turn = byte[... + mask*2 + 1] & 3`. Lookup bytes `0x140c69134..6a` in `0x140c68f00`, called only at `0x140c68d36` in `0x140c68cf0`.
+6. Loader `0x140c69180` (only caller `0x140c68160` at `0x140c68281`): FNV-1a 64-bit over the UTF-16 path from Street `DecalMapping` (`desc+0x30`), cached in a hash map at `map+0x2b8` (entry `+0x30` = block index); on a miss it appends one **512-byte** block to the vector at `map+0x2a0` (stride `>>9` / `<<9`), opens the wstring path and reads **exactly 0x200 bytes** at `0x140c69308` (`mov r8d, 200h` at `0x140c692fe`, `call 0x140074c90`); returns the block index, which `0x140c68160` stores as the low byte at `record+0x0d` (`mov [rbp+4], al` at `0x140c68286`, record base `rbp-9`).
+7. The `.txt` beside each `.txt.bin` is a plain-text list of **templates**: an integer `picture` line followed by 3 lines of 3 characters over `{?,X,.}`, blocks repeated, terminated by `-1`. `streetdecal.txt` = 281 bytes, CRLF, 61 lines + trailing blank (`-1\r\n\r\n`), SHA-256 `5AA4278077257CE96F2B7B14BBFC8DE87BCD422FAF9F13403C06D8C560E78D8D`, **15 templates, pictures 0..14**; centre cell is always `X`; `X` = neighbour must be present, `.` = must be absent, `?` = don't-care.
+8. Template axes (verified against the exe bit pairs and all 256 entries): template row 0 (top) = z+1, row 2 (bottom) = z-1; col 0 (left) = x-1, col 2 (right) = x+1. A turn `t` (0..3) rotates the template offsets **counter-clockwise** seen with x right, z up: `t=1: (dx,dz)->(-dz,dx)` (in template coordinates `(r,c)->(2-c,r)`), `t=2: (-dx,-dz)`, `t=3: (dz,-dx)`. Example: picture 1 has E (`+x`) present; mask 8 (E) -> `1/0`; mask 2 (N) -> `1/1` (E rotated +90° CCW gives N).
+9. Exact `.txt` -> `.txt.bin` rule (data-proven on all 15 shipped pairs, **15 x 256 = 3840 entries, 0 mismatch**): for each mask 0..255, take the **last matching template block in file order**, and among turns 0..3 the **last (highest) matching turn**; write `byte0 = picture`, `byte1 = turn`. For `streetdecal.txt` blocks are in picture order 0..14 and their side-neighbour patterns are mutually exclusive, so the picture is simply the template matching the side neighbours, and symmetric patterns take the highest matching turn (e.g. picture 0 and 14 -> turn 3; straight picture 2: E+W mask 0x88 -> `2/2`, N+S mask 0x22 -> `2/3`). 52 masks match more than one turn of the same picture; 256/256 entries match their template.
+10. The exe **does not read the template `.txt`** (loader `0x140c69180` opens the `DecalMapping` wstring path exactly and reads raw 512 bytes; `about streetdecal` / `about streetdecal.txt`: no such text in exe; only one caller of the DecalMapping loader). The `.txt` is a shipped human/authoring description of the `.txt.bin` (its origin as editor source is INFERRED; the exact reproduction rule is PROVEN on the shipped data only). In the renderer the picture number is the index into the Street's cfg style grid: `row = picture / StyleCols`, `col = picture % StyleCols` (0-based; `0x141dcade0` at `0x141dcb02a` divides by `StyleCols = style+0x22 & 0x7f`; `0x141dc8010` uses `rows = style+0x21 & 0x7f`, `cols = style+0x22 & 0x7f`); no folder or cfg filename is stored in the table — the cfg/decal atlas comes from the Street asset's `CfgFileName` (`0x1420eb540` field `+0x18`, at `0x1420eb5ca`).
+
+#### 2. Address / byte table (what it does / our viewer / what finds it again)
+
+| Address or data | What the code or bytes do in the engine (one sentence) | Our viewer (read only 2026-12-30) | What finds it again |
+|---|---|---|---|
+| `0x1420eb540` (2897 B, table slot `0x1452c16f8`) | Street asset property reader; for `DecalMapping` tests presence (`0x1420eb625 call 0x14008cbc0`, bytes `E8 96 15 FA FD`), clears old wstring at `desc+0x30` (`0x1420eb632 4D 89 6E 30`), and calls the string reader at `0x1420eb64e` (`E8 AD 61 FB FF`, arg `desc+0x30` via `0x1420eb640 4D 8D 46 30`). | `rust/files/src/quay_1800.rs:715-716` reads XML tag `decalmapping` itself (`file("decalmapping")`), not via exe. | Property tag string `DecalMapping` at `0x1452b8aa8`; table slot `0x1452c16f8`; bytes `4D 8D 46 30 E8 AD 61 FB FF`. |
+| `0x1420a1800` (284 B) | Generic string property reader: takes parser, tag name, destination pointer; here called for `DecalMapping` with destination `desc+0x30` and stores the path wstring. | Not used (viewer reads XML). | Call instruction `0x1420eb64e` (`E8 AD 61 FB FF`); tag `0x1452b8aa8`. |
+| `0x14008cbc0` (149 B) | Tag presence check called for `DecalMapping` at `0x1420eb625`; its byte result is tested at `0x1420eb62c 74 25` (if zero, skips the string read at `0x1420eb64e`). | Not used (viewer checks XML presence). | Call `0x1420eb625` (`E8 96 15 FA FD`); `about DecalMapping`. |
+| `0x140c68160` (1039 B; callers `0x140c67730` @ `0x140c67b50`, `0x140c67c60` @ `0x140c6802d/71/a2/d3/04/2f`) | Builds the 64-byte street record for one Street asset: gets Street desc via `0x142010d90` at `0x140c681af`; if `desc+0x30 != null` copies the wstring via `0x14004e610` (`0x140c68260`) and calls loader `0x140c69180` (`0x140c68281 E8 FA 0E 00 00`); stores returned block index byte at record `+0x0d` (`0x140c68286 88 45 04`, record base `rbp-9` from `0x140c68532 48 8D 55 F7`); stores InternalID at `+0x0c` (`0x140c68215 88 45 03`), AdaptGroups/Neighbors at `+0x14/+0x18` (`0x140c683a4/ae`), StyleRows/Cols bytes at `+0x1c/+0x1d` (`0x140c683b6/be 88 45 13/14`), CheckComplexID into `+0x36` bit0 (`0x140c684d3 movzx [r14+67h]`, `0x140c684e3 88 4D 2D`), then stores the record via `0x140c688e0` at `0x140c68539`. | No 64-byte street record in Rust; `quay_1800.rs` derives the same fields per Street from XML (lines 96-107, 715-719). | Call instructions `0x140c68281`, `0x140c68260`, `0x140c68539`; bytes at `0x140c68286`, `0x140c68532`. |
+| `0x140c69180` (523 B; only caller `0x140c68160` @ `0x140c68281`) | DecalMapping table loader and 512-byte block allocator: hashes path wstring (FNV-1a 64: offset `0xCBF29CE484222325` at `0x140c691b0`, prime `0x100000001B3` at `0x140c691bf`, `len*2` UTF-16 bytes at `0x140c691ba`), looks up cache hash map `map+0x2b8` (`0x140c691ed call 0x140924170`), returns cached `dword [entry+0x30]` (`0x140c691fb 8B 40 30`); on miss appends a 512-byte block to vector `map+0x2a0` (stride `>>9` at `0x140c69221 48 C1 FE 09`, `<<9` at `0x140c6922e 48 C1 E2 09`, end stored `map+0x2a8` at `0x140c69235`; grow `0x140c8f840` at `0x140c6925a`, or `0x140c8aaf0`->`0x14f5994f0` at `0x140c6926a`), opens path (`0x140c692e1 call 0x14007ee90`), reads **512 bytes** into new block `[map+0x2a8]-0x200` (`0x140c692f7 48 81 EA 00 02 00 00`, `0x140c692fe 41 B8 00 02 00 00`, `0x140c69308 E8 83 B9 40 FF call 0x140074c90`), inserts hash entry (`0x140c6931b call 0x140c881e0`), stores block index `esi` at `entry+0x30` (`0x140c69323 89 70 30`), returns it (`0x140c69371 8B C6`). | `quay_1800.rs:494-501` reads the mapping file directly with `game.bytes(&street.mapping)` and requires `len() >= 512`; no hash/vector cache; no `.txt`. | Read-size bytes `41 B8 00 02 00 00` + `E8 83 B9 40 FF`; FNV constants `0CBF29CE484222325h` / `100000001B3h`; `arg1+0x2a0` stride 512; store `89 70 30`. |
+| `0x140c68f00` (634 B; only caller `0x140c68cf0` @ `0x140c68d36`) | Computes the 8-neighbour mask and looks up picture/turn: inputs `arg1` street map, `arg2` street record, `arg3=x`, `arg4=z`, `arg5=&picture`, `arg6=&turn`, `arg7` grid mode (`0` = direct byte grid `q[arg1+8]` at `0x140c68f61`, nonzero = `0x140c836d0`); loops 8 pairs `(dx,dz)` at `0x1451116f0` (`0x140c68fca..0x140c690a7`), bit `1<<i`; neighbour counts on equal street byte (`0x140c69073..91`, or equality-only path `0x140c690b4..0x140c69125` when `record+0x18==0`) or on `(record+0x18 & nbrRecord+0x14)!=0` (`0x140c6908f`), with tag check via `0x140c610e0` when `record+0x36 & 1` (`0x140c68fa7`); lookup: `movzx r8d,[record+0x0d]` (`0x140c69134 44 0F B6 40 0D`), `mask*2` (`0x140c69139 8D 04 1B`), `block<<9` (`0x140c69147 49 C1 E0 09`), `+q[map+0x2a0]` (`0x140c6914b 4D 03 87 A0 02 00 00`), `picture=byte[base]` (`0x140c69152 42 0F B6 0C 02`, store `0x140c69157 89 08`), `turn=byte[base+1]&3` (`0x140c69159 42 0F B6 4C 02 01`, `0x140c69167 83 E1 03`, store `0x140c6916a 89 08`); returns `arg6`. | `quay_1800.rs`: mask pairs are read from exe bytes at `0x140c68fce` (`AROUND` pattern lines 57-61, `Numbers::read` lines 185-199), mask built lines 506-511, `picture=mapping[2*mask]`, `turn=mapping[2*mask+1]&3` line 512; matching at lines 502-505 checks same Street or AdaptGroups overlap; the CheckComplexID tag path is not implemented (comment lines 27-29 says 101064 is skipped). | Pair table `0x1451116f0` (64 bytes below); bytes `0x140c69134..6a`; call instruction `0x140c68d36 E8 C5 01 00 00`. |
+| `0x1451116f0` (data, 64 bytes) | 8 pairs of int32 `(dx,dz)` for bits 0..7: `(-1,+1),(0,+1),(+1,+1),(+1,0),(+1,-1),(0,-1),(-1,-1),(-1,0)`; raw `ff ff ff ff 01 00 00 00 | 00 00 00 00 01 00 00 00 | 01 00 00 00 01 00 00 00 | 01 00 00 00 00 00 00 00 | 01 00 00 00 ff ff ff ff | 00 00 00 00 ff ff ff ff | ff ff ff ff ff ff ff ff | ff ff ff ff 00 00 00 00`. | Read from the exe at run time by `Numbers::read` (`rust/files/src/quay_1800.rs:185-199`), used in `laid` lines 506-511. | `bytes 0x1451116f0 64`; lea at `0x140c68fce` points to `0x1451116f4` (first read is `[ptr-4]`), viewer pattern subtracts 4. |
+| `0x140c610e0` (2356 B) | Returns a 64-bit tag/id used for the neighbour cell; called by `0x140c68f00` only when `record+0x36 & 1` (Street `CheckComplexID`), compared with the tile's own tag in `0x140c68fa7..0x140c69029`. | Not used (viewer ignores CheckComplexID; `quay_1800.rs:27-29`). | Calls at `0x140c68fb4` and `0x140c69008`; test `0x140c68fa7`. |
+| `0x140c836d0` (347 B) | Alternate cell lookup for mode `arg7 != 0`; all three callers of `0x140c68cf0` pass `arg7 = 0` (`0x140c61d96`, `0x140c62b12`, `0x140c6585a`), so the live path is the direct byte grid `q[arg1+8]`. | Viewer reads the direct grid. | Calls at `0x140c68f38`, `0x140c6903d`, `0x140c690d7`; caller arg7=0 bytes at `0x140c61d96/0x140c62b12/0x140c6585a`. |
+| `0x140c68cf0` (514 B; callers `0x140c61a20` @ `0x140c61d96`, `0x140c62980` @ `0x140c62b12`, `0x140c654b0` @ `0x140c6585a`) | Tile look wrapper: calls `0x140c68f00` at `0x140c68d36` for base picture/turn, then applies `transition_tiles.txt` rules (`map+0x370`, 24-byte entries) matching place and rotated neighbour mask, overriding picture (`entry+0x10`) and adding turn (`(entry+0x14+turn)&3`) at `0x140c68d94..0x140c68ec5`. | Not implemented in `quay_1800.rs` (no transition_tiles rules). | Call `0x140c68d36`; vector `+0x370`; compare block `0x140c68d94`. |
+| `0x140c730d0` (135 B; callers `0x140c6a3c0` @ `0x140c6aa27`, `0x140c6aaa0` @ `0x140c6acfa`) | Writes picture/turn into the street-map cell: computes on the stack dword `(old & 0xfffc0000) | ((turn & 3) << 8) | u8(picture)` (bytes `0x140c7310e 25 00 00 FC FF`, `0x140c73113 83 E2 03`, `0x140c7311a C1 E2 08`, `0x140c7311d 40 0F B6 CF`, `0x140c73121 0B D1`, `0x140c73123 0B D0`, stored to stack `0x140c73128 89 54 24 38`) and calls helper `0x140c73160` at `0x140c73147` to merge it into cell field `+0x10` (24-byte cell record at `q[q[map+0x10]+8]`). | Viewer keeps `Laid { picture: u8, turn: u32, ... }` (`quay_1800.rs:227-234`) but packs no map cells. | Bytes `25 00 00 FC FF 83 E2 03 45 0F AF C1 C1 E2 08`; call `0x140c73147 E8 14 00 00 00`; call sites above. |
+| `0x140c73160` (91 B) | Cell merge helper called at `0x140c73147`: copies byte 0 and bits 8..17 from the packed dword into the cell's `+0x10` field and leaves the other bits of the cell (short: masks `0x300`, `0xc00`, `0x3000`, `0xc000`, `0x30000`). | Not used. | Call `0x140c73147`; short `0x140c73160`. |
+| `0x140c8f840`, `0x140c8aaf0`->`0x14f5994f0`, `0x14007ee90`, `0x140074c90`/`0x140074790`, `0x140924170`, `0x140c881e0`, `0x14004e610`, `0x140c688e0` | Helpers in the loader chain: vector capacity grow (`0x140c8f840`, call `0x140c6925a`), vector append/thunk (`0x140c8aaf0`->`0x14f5994f0`, call `0x140c6926a`), stream/file open (`0x14007ee90`, call `0x140c692e1`), stream setup/read (`0x140074790` call `0x140c69207`; `0x140074c90` reads 512 bytes call `0x140c69308`), hash map find (`0x140924170` call `0x140c691ed`) and insert (`0x140c881e0` call `0x140c6931b`), wstring copy (`0x14004e610` call `0x140c68260`), record table store (`0x140c688e0` call `0x140c68539`). | Not used: viewer reads the file whole with `game.bytes` and does not cache or build street records. | Call sites listed; `short` sizes (402, 68, 1013, 359/218, 128, 673, 120, 216 B). |
+| `0x140c67640` (237 B; callers `0x140293a90` @ `0x140293a94`, `0x140c5cc40` @ `0x140c5d155`), `0x140c67730` (1328 B), `0x140c67c60` | Street-map start: clears vector `+0x2a0`/`+0x2a8` (`0x140c6765e`) and hash map `+0x2b8` (`0x140c6766c`), sets style counter 1 (`0x140c67693`), calls `0x140c67730` (`0x140c6769d`) and `0x140c67c60` (`0x140c676a5`); both call `0x140c68160` to make street records from assets. | Not used. | Calls `0x140c6769d`, `0x140c676a5`, `0x140c67b50`, `0x140c6802d`. |
+| `0x141dc8010` (2299 B; caller `0x141dc4ea0` @ `0x141dc4f5a`) | Style prop/atlas setup: reads `rows = b[style+0x21] & 0x7f`, `cols = b[style+0x22] & 0x7f` (reads `0x141dc81d1` bytes `44 0F B6 43 22`, `0x141dc81d9 83 E0 7F`; short shows insets `2.5/(cols*256)` at `+0x28`, `2.5/(rows*256)` at `+0x2c`, deltas `1/cols - 2*insetU` at `+0x30`, `1/rows - 2*insetV` at `+0x34`). | `quay_1800.rs` reads `StyleRows`/`StyleCols` from XML (`lines 441-447, 718-719, 744-754`) for cfg prop cell placement; decal UV code not in Rust. | Bytes at `0x141dc81d1`, `0x141dc81d9`; call `0x141dc4f5a`; short lines at `0x141dc8219/1e/68/6d`. |
+| `0x141dcade0` (at `0x141dcb02a`) | Renderer node -> atlas cell: takes `picture = (node+0xc >> 15) & 0x3ff`, divides by `StyleCols` (`b[style+0x22] & 0x7f`) -> `row = picture / cols`, `col = picture % cols` (`0x141dcb02a`), then calls UV writer `0x141dca5b0` at `0x141dcb02a E8 81 F5 FF FF`. | Not implemented for 1800 street decals (Rust has only the cfg DECAL flat square). | `short 0x141dcade0` line `0x141dcb02a`; bytes `E8 81 F5 FF FF`. |
+
+#### 3. Format, whole
+
+##### 3.1 `*.txt.bin`
+
+- File size exactly 512 bytes (`0x200`), read with `mov r8d, 0x200` (`0x140c692fe 41 B8 00 02 00 00`) at `0x140c69308`.
+- Indexing: 256 entries of 2 bytes; entry for `mask` is at `2*mask` and `2*mask+1`, `mask` 0..255.
+- `byte[2*mask]` = picture index (`u8`, no mask applied at lookup: `movzx ecx, byte [rdx+r8]` at `0x140c69152`).
+- `byte[2*mask+1]` = turn; engine masks `& 3` at `0x140c69167` (`83 E1 03`). Bits 2..7 ignored. In all 15 shipped files the byte is only 0..3 (checked: distinct second-byte values = `0,1,2,3`).
+- No variant and no flags in an entry. Variant selection is a separate `DecalVariation` file (Street `+0x38`), flags live in the map cell/record (not here).
+- The block belongs to the street map object (`map+0x2a0` vector of 512-byte blocks, `map+0x2a8` end, `map+0x2b0` capacity; `map+0x2b8` hash map path -> entry with block index at `+0x30`). Block index is stored in each street record's low byte `+0x0d`; lookup shifts it `<< 9` (512).
+
+##### 3.2 Mask bits (pair table `0x1451116f0`)
+
+| bit | offset `(dx,dz)` | name (x right, z up) |
+|---|---|---|
+| 0 | `(-1,+1)` | NW |
+| 1 | `(0,+1)` | N |
+| 2 | `(+1,+1)` | NE |
+| 3 | `(+1,0)` | E |
+| 4 | `(+1,-1)` | SE |
+| 5 | `(0,-1)` | S |
+| 6 | `(-1,-1)` | SW |
+| 7 | `(-1,0)` | W |
+
+Raw 64 bytes: `ff ff ff ff 01 00 00 00 00 00 00 00 01 00 00 00 01 00 00 00 01 00 00 00 01 00 00 00 00 00 00 00 01 00 00 00 ff ff ff ff 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 00 00 00`.
+
+Formula (whole):
+`mask = sum_{i=0..7} ( counts_i ? (1 << i) : 0 )`
+where `counts_i` is true if cell `(x + dx_i, z + dz_i)` is inside the map grid and its street byte equals this street's byte (equality-only path `0x140c690b4..0x140c69125`, no tag check), or — only when `record+0x18 != 0` — `(record+0x18 & neighbourRecord+0x14) != 0`; in that AdaptGroups path only, if `record+0x36 & 1` (`CheckComplexID`), both cells must also have the same tag from `0x140c610e0` (`0x140c68fa7..0x140c69029`).
+Lookup formula:
+`base = q[map+0x2a0] + b[record+0x0d] * 512`
+`picture = b[base + 2*mask]` (int32 output)
+`turn = b[base + 2*mask + 1] & 3` (int32 output).
+
+##### 3.3 `*.txt` format and relation to `*.txt.bin`
+
+- Syntax (all 15 `.txt` companions parse cleanly): repeated blocks of 4 lines: integer `picture` line, then 3 lines of 3 characters each; characters are only `?`, `X`, `.` (verified across all 15 `.txt`: chars set `?, ., X`; centre `row1[1]` is `X` in every block, 0 bad). Terminated by a line `-1`; blank lines ignored; CRLF, trailing blank line.
+- Axes: row 0 (top) = z+1, row 1 = z, row 2 = z-1; column 0 = x-1, col 1 = x, col 2 = x+1. The centre is the tile itself. `X` = neighbour at that offset must be present (mask bit 1), `.` = must be absent (mask bit 0), `?` = either.
+- Turn: template offset `(dx,dz)=(c-1,1-r)`; turn `t` gives `(dx,dz)` rotated `t` quarter-turns counter-clockwise (x right, z up): `t=0 (dx,dz)`, `t=1 (-dz,dx)`, `t=2 (-dx,-dz)`, `t=3 (dz,-dx)` (equivalent to template cell `(r,c)->(2-c,r)` per quarter-turn).
+- Generation rule (matches every shipped pair): for each mask 0..255, start with no entry; walk blocks in file order, then `t = 0,1,2,3`; when rotated template `t` matches the mask (all `X`/`.` cells satisfied), overwrite entry with `(picture, t)`; last match wins. Write `picture` to byte0 and `t` to byte1.
+- `streetdecal.txt`: 15 blocks, pictures 0..14, in ascending order; blocks have mutually exclusive side-neighbour constraints, so picture = the matching template; 52 masks (the rotationally symmetric cases) match several turns of the same picture and take the highest (`turn 3` for pictures 0, 5, 14; picture 2 gets turn 2 for E+W and turn 3 for N+S; see table).
+- All 15 shipped pairs: last-match rule 0 mismatches out of 15*256 = 3840 entries. Note `railwaydecal.txt` has 15 blocks with repeated/out-of-order picture numbers (e.g. starts with `5`, then `1,2,3,4,5,6,4,...`); order in file is what decides, which proves the "last matching block in file order" rule (not "highest picture number").
+- `.txt` is not read by the exe in any path found: the only DecalMapping loader `0x140c69180` (only caller `0x140c68160` at `0x140c68281`) opens the `DecalMapping` wstring exactly (`0x14007ee90` at `0x140c692e1`) and reads 512 raw bytes (`0x140074c90` at `0x140c69308`); `about streetdecal` and `about streetdecal.txt` report no such text in the exe; no parser of `{?,X,.}` templates was found. (NOT FOUND; not NOT PRESENT, since only these searches were done.)
+
+##### 3.4 How picture numbers map to rows / folders / cfgs
+
+- The table stores neither a cfg path nor a folder; the Street asset's own `CfgFileName` (`0x1420eb540` reads tag `CfgFileName` into `+0x18` at `0x1420eb5ca`) names the cfg (e.g. Dirt Street 1000178 -> `data/graphics/effects/street/earth/earth_street_01/earth_street_01.cfg`, confirmed by `about earth_street_01`).
+- `StyleRows`/`StyleCols` are Street properties (`0x1420eb540` fields `+0x48`/`+0x4c`, read at `0x1420eb6bf`/`0x1420eb6d2`; Street defaults in `properties.xml` (Street `DefaultValues`: StyleRows 9, StyleCols 4; `about StyleRows` says default 9, `about StyleCols` default 4; Dirt Street 1000178 has no override in the tool's list). The record stores them as bytes at `+0x1c`/`+0x1d` (`0x140c683b6`/`0x140c683be`).
+- Atlas cell (0-based, row-major): `row = picture / StyleCols`, `col = picture % StyleCols`. Exe: `0x141dcade0` at `0x141dcb02a` takes `picture = (node+0xc >> 15) & 0x3ff`, divides by `b[style+0x22] & 0x7f` (StyleCols) and multiplies back for the remainder, passes `arg6=row`, `arg7=col` to `0x141dca5b0`. `0x141dc8010` reads rows/cols from `style+0x21`/`+0x22`.
+- Shipped proof for Dirt Street 1000178: `earth_street_01.cfg` has `<Decals><Config><ConfigType>DECAL</ConfigType>` `ShaderID 1`, `cModelDiffTex .../earth_street_01_diff.psd`; extracted `earth_street_01_diff_0.dds` header: **1024 x 2304** = 4 columns x 9 rows of 256 px cells, exactly StyleCols 4 / StyleRows 9. So `streetdecal.txt.bin` pictures 0..14 use cells: 0-3 row 0, 4-7 row 1, 8-11 row 2, 12-14 row 3 (col 0..2); variation pictures 24..35 occupy rows 6..8 (cells 24..35 of the 36-cell 9x4 grid). (This is the atlas reading; full street rendering is letter (c).)
+
+#### 4. Shipped file proof: `streetdecal.txt` and `streetdecal.txt.bin`
+
+- `streetdecal.txt.bin`: 512 bytes, SHA-256 `E8B2FE1BDC4AC5570043ED7191B7097F55876AF3E16B4C2F36163AFC8AADDC32`. 256 entries; distinct `(picture,turn)` pairs = 47; distinct pictures = 0..14; distinct turns = 0,1,2,3; second bytes only 0..3 (no high bits set in any of 512 bytes; 0 entries have bits >= 2 set). Turn histogram: turn0 51, turn1 51, turn2 68, turn3 86. Picture histogram: 0:16, 1:64 (16 each turn 0..3), 2:32 (16 each turn 2 and 3), 3:32 (8 each turn 0..3), 4:16 (4 each turn), 5:1 (turn 3), 6:32 (8 each turn), 7:16 (4 each turn), 8:16 (4 each turn), 9:4 (1 each turn), 10:16 (4 each turn), 11:4 (1 each turn), 12:2 (1 each turn 2,3), 13:4 (1 each turn), 14:1 (turn 3); sum 256.
+- `streetdecal.txt`: 281 bytes (62 CRLF, last bytes `-1\r\n\r\n`), SHA-256 `5AA4278077257CE96F2B7B14BBFC8DE87BCD422FAF9F13403C06D8C560E78D8D`; 15 templates, pictures 0..14, terminated `-1`.
+- Proof of template rule on streetdecal: 256/256 table entries match their template with the turn transform (mismatches 0); every mask matches at least one template (0 masks unmatched); 52 masks match >1 turn of the same picture (rotation-symmetric patterns; exact list of multi-turn masks: 0,1,4,5,16,17,20,21,34,35,38,39,50,51,54,55,64,65,68,69,80,81,84,85,98,99,102,103,114,115,118,119,136,137,140,141,152,153,156,157,170,187,200,201,204,205,216,217,220,221,238,255); for every one the table's turn is the highest matching turn.
+- Worked numbers (mask -> bits -> bytes -> picture/turn -> template check):
+  - mask 0 (`0x00`, none) -> bytes `00 03` -> 0/3; template 0 `?.?/.X./?.?` requires N,E,S,W absent, diagonals `?` (hence all 16 masks with only diagonal bits: 0,1,4,5,16,17,20,21,64,65,68,69,80,81,84,85 -> 0/3; turn 3 arbitrary among 4 matching).
+  - mask 2 (`0x02`, N) -> `01 01` -> 1/1; template 1 `?.?/.XX/?.?` has E present, N/W/S absent, diagonals `?`; turned +90° CCW E->N.
+  - mask 8 (`0x08`, E) -> `01 00` -> 1/0; template 1 as-is.
+  - mask 10 (`0x0a`, N+E) -> `03 01` -> 3/1; template 3 `?.?/.XX/?X.` has E+S present; turn 1 maps E->N, S->E.
+  - mask 34 (`0x22`, N+S) -> `02 03` -> 2/3; template 2 `?.?/XXX/?.?` has W+E present, N/S absent; turn 3 maps E->S? (straight vertical, symmetric so turns 1 and 3 both match, highest 3 chosen).
+  - mask 136 (`0x88`, E+W) -> `02 02` -> 2/2; template 2, turns 0 and 2 match, highest 2 chosen.
+  - mask 170 (`0xaa`, N+E+S+W, no diagonals) -> `05 03` -> 5/3; template 5 `.X./XXX/.X.` all four sides present, diagonals `?`; 4 turns match, highest 3.
+  - mask 15 (`0x0f`, NW+N+NE+E) -> `06 01` -> 6/1; template 6 `?.?/.XX/?XX` turned 1.
+  - mask 255 (`0xff`, all 8) -> `0e 03` -> 14/3; template 14 `XXX/XXX/XXX` (all 8 present), 4 turns match, highest 3.
+- All 15 shipped `.txt.bin`/`.txt` pairs (sizes and contents checked; every block parse terminated `-1`, centre always `X`):
+
+| pair (data/config/street/) | .bin | .txt bytes | template blocks | pictures in .txt | distinct (pic,turn) in .bin | last-match mismatches |
+|---|---|---|---|---|---|---|
+| crossingdecal | 512 | 78 | 4 | 0,1 | 6 | 0 |
+| crossingdecal_01 | 512 | 82 | 4 | 23 | 4 | 0 |
+| crossingdecal_02 | 512 | 82 | 4 | 22 | 4 | 0 |
+| crossingdecal_irrigation_pipe | 512 | 135 | 7 | 19,20 | 8 | 0 |
+| fencesdecal | 512 | 279 | 15 | 0..14 | 47 | 0 |
+| grounddecal | 512 | 279 | 15 | 0..14 | 47 | 0 |
+| quay | 512 | 283 | 15 | 0..7,14,21,22,27,29,30,38 | 47 | 0 |
+| quay_base | 512 | 283 | 15 | 0,1,2,3,5,6,7,9,12,17,18,25,26,28,33 | 47 | 0 |
+| quay_invisible_tile | 512 | 23 | 1 | 56 | 1 | 0 |
+| quay_new | 512 | 282 | 15 | 0..7,9,17,18,25,26,28,33 | 47 | 0 |
+| quay_street | 512 | 282 | 15 | 0..7,9,17,18,25,26,28,33 | 47 | 0 |
+| railwaydecal | 512 | 276 | 15 | 1..6 (blocks repeated/out of order) | 22 | 0 |
+| simpledecal | 512 | 24 | 1 | 0 | 1 | 0 |
+| streetdecal | 512 | 281 | 15 | 0..14 | 47 | 0 |
+| transitiondecal | 512 | 78 | 4 | 0,5 | 6 | 0 |
+
+- Census of `.txt.bin` in all shipped archives (`files <maindata> ".txt.bin"`): **15 files**, all in `data/config/street/`, all 512 bytes. `.txt` companion sizes among these pairs range 23..283 bytes (so the job's lead "78 to 283 bytes" misses the two tiny files: `quay_invisible_tile.txt` 23 B, `simpledecal.txt` 24 B; `streetdecal.txt` is 281 B).
+- Note the `.txt` shown here is the DecalMapping template file; `_var.txt` (DecalVariation, e.g. `streetdecal_var.txt`) is a different file parsed elsewhere (letter (b), not decoded here).
+
+##### 4.1 Templates of `streetdecal.txt` (verbatim)
+
+| picture | row 0 (z+1) | row 1 (z) | row 2 (z-1) |
+|---|---|---|---|
+| 0 | ?.? | .X. | ?.? |
+| 1 | ?.? | .XX | ?.? |
+| 2 | ?.? | XXX | ?.? |
+| 3 | ?.? | .XX | ?X. |
+| 4 | ?.? | XXX | .X. |
+| 5 | .X. | XXX | .X. |
+| 6 | ?.? | .XX | ?XX |
+| 7 | ?XX | .XX | ?X. |
+| 8 | .XX | XXX | ?.? |
+| 9 | .XX | XXX | .X. |
+| 10 | ?XX | .XX | ?XX |
+| 11 | .XX | XXX | .XX |
+| 12 | .XX | XXX | XX. |
+| 13 | .XX | XXX | XXX |
+| 14 | XXX | XXX | XXX |
+
+##### 4.2 The table whole: all 256 entries of `streetdecal.txt.bin` as `mask: picture/turn` (byte at `2*mask` / byte at `2*mask+1`)
+
+| masks 0-63 | masks 64-127 | masks 128-191 | masks 192-255 |
+|---|---|---|---|
+| 0: 0/3 | 64: 0/3 | 128: 1/2 | 192: 1/2 |
+| 1: 0/3 | 65: 0/3 | 129: 1/2 | 193: 1/2 |
+| 2: 1/1 | 66: 1/1 | 130: 3/2 | 194: 3/2 |
+| 3: 1/1 | 67: 1/1 | 131: 6/2 | 195: 6/2 |
+| 4: 0/3 | 68: 0/3 | 132: 1/2 | 196: 1/2 |
+| 5: 0/3 | 69: 0/3 | 133: 1/2 | 197: 1/2 |
+| 6: 1/1 | 70: 1/1 | 134: 3/2 | 198: 3/2 |
+| 7: 1/1 | 71: 1/1 | 135: 6/2 | 199: 6/2 |
+| 8: 1/0 | 72: 1/0 | 136: 2/2 | 200: 2/2 |
+| 9: 1/0 | 73: 1/0 | 137: 2/2 | 201: 2/2 |
+| 10: 3/1 | 74: 3/1 | 138: 4/2 | 202: 4/2 |
+| 11: 3/1 | 75: 3/1 | 139: 7/1 | 203: 7/1 |
+| 12: 1/0 | 76: 1/0 | 140: 2/2 | 204: 2/2 |
+| 13: 1/0 | 77: 1/0 | 141: 2/2 | 205: 2/2 |
+| 14: 6/1 | 78: 6/1 | 142: 8/0 | 206: 8/0 |
+| 15: 6/1 | 79: 6/1 | 143: 10/1 | 207: 10/1 |
+| 16: 0/3 | 80: 0/3 | 144: 1/2 | 208: 1/2 |
+| 17: 0/3 | 81: 0/3 | 145: 1/2 | 209: 1/2 |
+| 18: 1/1 | 82: 1/1 | 146: 3/2 | 210: 3/2 |
+| 19: 1/1 | 83: 1/1 | 147: 6/2 | 211: 6/2 |
+| 20: 0/3 | 84: 0/3 | 148: 1/2 | 212: 1/2 |
+| 21: 0/3 | 85: 0/3 | 149: 1/2 | 213: 1/2 |
+| 22: 1/1 | 86: 1/1 | 150: 3/2 | 214: 3/2 |
+| 23: 1/1 | 87: 1/1 | 151: 6/2 | 215: 6/2 |
+| 24: 1/0 | 88: 1/0 | 152: 2/2 | 216: 2/2 |
+| 25: 1/0 | 89: 1/0 | 153: 2/2 | 217: 2/2 |
+| 26: 3/1 | 90: 3/1 | 154: 4/2 | 218: 4/2 |
+| 27: 3/1 | 91: 3/1 | 155: 7/1 | 219: 7/1 |
+| 28: 1/0 | 92: 1/0 | 156: 2/2 | 220: 2/2 |
+| 29: 1/0 | 93: 1/0 | 157: 2/2 | 221: 2/2 |
+| 30: 6/1 | 94: 6/1 | 158: 8/0 | 222: 8/0 |
+| 31: 6/1 | 95: 6/1 | 159: 10/1 | 223: 10/1 |
+| 32: 1/3 | 96: 1/3 | 160: 3/3 | 224: 6/3 |
+| 33: 1/3 | 97: 1/3 | 161: 3/3 | 225: 6/3 |
+| 34: 2/3 | 98: 2/3 | 162: 4/3 | 226: 7/2 |
+| 35: 2/3 | 99: 2/3 | 163: 8/1 | 227: 10/2 |
+| 36: 1/3 | 100: 1/3 | 164: 3/3 | 228: 6/3 |
+| 37: 1/3 | 101: 1/3 | 165: 3/3 | 229: 6/3 |
+| 38: 2/3 | 102: 2/3 | 166: 4/3 | 230: 7/2 |
+| 39: 2/3 | 103: 2/3 | 167: 8/1 | 231: 10/2 |
+| 40: 3/0 | 104: 3/0 | 168: 4/0 | 232: 8/2 |
+| 41: 3/0 | 105: 3/0 | 169: 4/0 | 233: 8/2 |
+| 42: 4/1 | 106: 4/1 | 170: 5/3 | 234: 9/2 |
+| 43: 4/1 | 107: 4/1 | 171: 9/1 | 235: 11/2 |
+| 44: 3/0 | 108: 3/0 | 172: 4/0 | 236: 8/2 |
+| 45: 3/0 | 109: 3/0 | 173: 4/0 | 237: 8/2 |
+| 46: 7/0 | 110: 7/0 | 174: 9/0 | 238: 12/2 |
+| 47: 7/0 | 111: 7/0 | 175: 11/1 | 239: 13/2 |
+| 48: 1/3 | 112: 1/3 | 176: 3/3 | 240: 6/3 |
+| 49: 1/3 | 113: 1/3 | 177: 3/3 | 241: 6/3 |
+| 50: 2/3 | 114: 2/3 | 178: 4/3 | 242: 7/2 |
+| 51: 2/3 | 115: 2/3 | 179: 8/1 | 243: 10/2 |
+| 52: 1/3 | 116: 1/3 | 180: 3/3 | 244: 6/3 |
+| 53: 1/3 | 117: 1/3 | 181: 3/3 | 245: 6/3 |
+| 54: 2/3 | 118: 2/3 | 182: 4/3 | 246: 7/2 |
+| 55: 2/3 | 119: 2/3 | 183: 8/1 | 247: 10/2 |
+| 56: 6/0 | 120: 6/0 | 184: 7/3 | 248: 10/3 |
+| 57: 6/0 | 121: 6/0 | 185: 7/3 | 249: 10/3 |
+| 58: 8/3 | 122: 8/3 | 186: 9/3 | 250: 11/3 |
+| 59: 8/3 | 123: 8/3 | 187: 12/3 | 251: 13/3 |
+| 60: 6/0 | 124: 6/0 | 188: 7/3 | 252: 10/3 |
+| 61: 6/0 | 125: 6/0 | 189: 7/3 | 253: 10/3 |
+| 62: 10/0 | 126: 10/0 | 190: 11/0 | 254: 13/0 |
+| 63: 10/0 | 127: 10/0 | 191: 13/1 | 255: 14/3 |
+
+#### 5. Our viewer, read only (2026-12-30)
+
+- `rust/files/src/quay_1800.rs` (ground decals/quays under buildings; same `DecalMapping` format):
+  - lines 12-14 comment says the eight neighbours produce an entry in `DecalMapping` giving picture and turn; lines 57-61 `AROUND` pattern locates the neighbour pair table in the exe (`0x140c68fce`) and extracts its displacement; lines 185-199 `Numbers::read` reads the 8 pairs from `program.exactly(table)`; lines 96-107 `Street` stores `mapping`, `variation`, `rows`, `columns`, `groups`, `adapts_to`; lines 494-501 reads `game.bytes(&street.mapping)` and requires `len() >= 512`; lines 502-505 counts neighbour by same GUID or `adapts_to` overlap with other's `groups`; lines 506-512 builds the 8-bit mask from `around` and does `picture = mapping[2*mask]`, `turn = mapping[2*mask+1] & 3`; lines 521-522 parses `street.variation`; lines 715-719 reads `cfgfilename`, `decalmapping`, `stylerows`, `stylecols` from the Street XML.
+  - It does NOT read any `.txt` template, does not cache 512-byte blocks, does not implement `CheckComplexID` tag match (`quay_1800.rs:27-29` says 101064 is skipped) nor `transition_tiles.txt`; our variations are "ours, and told" for place on map (`quay_1800.rs:31-34`).
+- `rust/files/src/carts.rs`: no use of `DecalMapping` or street pieces; its only road-related call is `street_units::size` (`carts.rs:38, 225, 237`). No viewer use of letter (a).
+- `rust/app`: no 1800 street build/drawing code reads `DecalMapping` (grep `DecalMapping|streetdecal` across `rust/` hits only `quay_1800.rs`). `rust/app/src/chain_scene.rs:435-473` (test `a_street_is_one_tile_wide`) reads `earth_street_01.cfg` DECAL `Extents` and `properties.xml` `<StyleRows>`/`<StyleCols>` and checks `2*half/cols` and `2*half/rows` = 1.0; `rust/app/src/chain_ways.rs:1-3` states the chain streets are OURS (every tile between buildings is street, shortest with fewest corners), not game street assets. So the street piece selection from `DecalMapping` is not yet used by the 1800 build tool; only quay/ground-decal placement uses it.
+
+#### 6. UNKNOWN / INFERRED / NOT FOUND
+
+- PROVEN (exe today): 512-byte table read into vector `map+0x2a0` stride 512 (`0x140c69180`); hash map `+0x2b8`/`+0x30`; record `+0x0d` byte; mask pairs `0x1451116f0`; mask conditions (`0x140c68f00`); lookup bytes `0x140c69134..6a`; picture byte unmodified, turn `& 3`; Street reader `DecalMapping` into `+0x30` (`0x1420eb540`/`0x1420a1800`); `.txt` templates and all 15 `.txt.bin` = 512 B; last-match rule reproduces 3840/3840 entries (data computation, not exe code); atlas cell formula by StyleCols at `0x141dcb02a`; DDS 1024x2304; default StyleRows 9 / StyleCols 4.
+- PROVEN data: all 15 `.txt.bin` have second bytes 0..3; streetdecal pictures 0..14 and turn histogram; `streetdecal.txt` 281 B / 15 templates / `-1`.
+- INFERRED: the template `.txt` is the source/reference from which the `.txt.bin` was generated by the last-match rule (rule matches all shipped files, but no generator tool in `Anno1800.exe` was found; exe never reads the `.txt` in any path found).
+- NOT FOUND / UNKNOWN: no parser of the `.txt` template in `Anno1800.exe` (searched `about streetdecal`, `about streetdecal.txt`, loader path/callees of `0x140c69180`; only raw 512-byte read); internals of `0x140c610e0` (tag source for CheckComplexID) not read (not needed for the table format); how style `+0x21/+0x22` are filled from the street record `+0x1c/+0x1d` not traced today (only `0x141dcb02a`/`0x141dc8010` consumers read; Dirt Street defaults + DDS size agree); what the engine does when DecalMapping is absent (record builder still calls `0x140c69180` with an empty wstring at `0x140c68166..81`; behaviour of the empty path not followed).
+
+#### 7. Leads re-read today (check rule)
+
+- `ANNO1800-OBJECT-STATE-MAP.md:2253-2259`, `ANNO1800-TERRAIN-MAP.md:3965-3968`: 8-neighbour pairs `(-1,+1)..(-1,0)` at `0x1451116f0`, mask bit `1<<i`, `base[mask*2]` picture, `base[mask*2+1] & 3` turn, `record+0x0d` block *512, loader `0x140c69180` reading 512 bytes at `0x140c69308`, `cd` at `0x140c69134..6a`, templates `?.?`/`X`/`.` with top row z+1 right col x+1 and turn counter-clockwise — **confirmed 2026-12-30** (bytes and short above).
+- `ANNO1800-OBJECT-STATE-MAP.md:2267` streetdecal examples mask0=0*3, mask2=1*1, mask8=1*0, mask10=3*1, mask15=6*1, mask32=1*3, mask128=1*2, mask136=2*2, mask255=14*3 — **confirmed 2026-12-30** on the shipped 512 bytes.
+- Job 227 *Known* "`.txt` of 78 to 283 bytes": **partly wrong as a range for all DecalMapping tables**: shipped `.txt` companions range 23..283 B (`quay_invisible_tile.txt` 23 B, `simpledecal.txt` 24 B, crossing/transition 78 B, streetdecal 281 B); 78..283 holds for the larger tables only.
+- Old Job 80 `.txt` format description (picture number + 3x3 template, `X` present, `.` absent, `?` don't care, centre the tile, ended `-1`, bit0..7 NW..W clockwise, turn quarter CCW) — **confirmed 2026-12-30** on all 15 `.txt` pairs, plus new fact: blocks may repeat / be out of order (railwaydecal.txt) and the last matching block/turn in file order generates every `.txt.bin` (0 mismatches of 3840).
+
+#### 8. The 12 cheap checks
+
+1. Comparison direction: mask match equality (`u8(v1) == u8(v18)` at `0x140c6910e`, `home_8 == u8(v13)` at `0x140c69073`) and AdaptGroups `(this+0x18 & nbr+0x14) != 0` (`0x140c6908f`): checked operands: `record+0x18` = NeighborsThatMakeUsAdapt (from `desc+0x8c` stored at record+0x18 by `0x140c683ae`), `nbrRecord+0x14` = AdaptGroups (from `desc+0x88` stored at record+0x14 by `0x140c683a4`); direction is symmetric bit-and; equality path `record+0x18 == 0` goes to `0x140c690b4` (equality only).
+2. Address is call/function: all functions cited by their `short` start (`0x1420eb540`, `0x1420a1800`, `0x140c68160`, `0x140c69180`, `0x140c68f00`, `0x140c68cf0`, `0x140c730d0`, `0x140c73160`, `0x141dc8010`...); calls cited by `call` instruction address (`0x140c68281`, `0x140c68d36`, `0x140c69308`, `0x140c691ed`, `0x140c6931b`, `0x140c6925a`, `0x140c6926a`, `0x140c692e1`, `0x1420eb625`, `0x1420eb64e`, `0x141dcb02a`, `0x140c73147`), never a lea.
+3. Two numberings: `record+0x0d` block index (0-based order of distinct DecalMapping paths in `map+0x2a0`, not InternalID) vs `record+0x0c` InternalID (street table slot, byte from `desc+0x2c` at `0x140c68215`, table slot in `0x140c688e0` at `0x140c68539`); picture number (0..14) vs atlas row/col; mask bits (0..7 offsets) stated explicitly.
+4. Numbers computed: read size `41 B8 00 02 00 00` = `0x200` = 512; FNV prime `0x100000001B3`, basis `0xCBF29CE484222325`; mask `1<<i`; `&3`; `<<9`; `0xfffc0000`; DDS 1024x2304 = 4x9x256; histogram sums 256; 15*256=3840.
+5. Write width: `mov byte ptr [rbp+4], al` at `0x140c68286` = 1 byte low of returned int; record+0x0d read with `movzx r8d, byte [rax+0Dh]`; `dword [rax+0x30]` at `0x140c691fb` is block index in hash entry; `byte [rax]` picture and `byte [rax+1] & 3` turn; second-byte high bits ignored.
+6. "None" with count: `.txt.bin` census from `files <maindata> ".txt.bin"` = 15 files, all 512 B; "no template parser" written as NOT FOUND (searches named), not NOT PRESENT; "no high bits in second bytes" checked across all 15 files (distinct second bytes = 0,1,2,3).
+7. Value source: mask from grid cell byte `q[q[map+8]+8]` indexed `width*z+x`; `arg7` all callers = 0; table base `q[map+0x2a0]`; block index from record+0x0d (from loader return); Record `+0x18/+0x14` from Street `+0x8c/+0x88`; `StyleRows/Cols` from Street `+0x48/+0x4c` via record `+0x1c/+0x1d`.
+8. Two lists side by side: mask pairs at `0x1451116f0` (8 pairs of int32) named by reads `(i[v8-4], i[v8])`; `0x1452b8aa8` is the `DecalMapping` tag string (bytes confirmed by `about` and short), not `DecalVariation` (`0x1452b8a98`); `map+0x2a0` vector vs `+0x2b8` hash map named by uses.
+9. Every way in/out: `0x140c69180` has exactly one caller at `0x140c68281`; cache hit path returns `[entry+0x30]` at `0x140c691fb`, miss path grows vector, reads 512, inserts, stores `esi`, returns `eax=esi` at `0x140c69371`; `0x140c68f00` one caller `0x140c68cf0` at `0x140c68d36`, which has 3 callers all passing arg7=0; `0x140c68f00` two mask modes (`record+0x18==0` equality path `0x140c690b4`, else AdaptGroups path `0x140c68f90`) and optional tag check `0x140c68fa7`; both out params written.
+10. Typed constant vs data: `0x200` is the read size in code; StyleRows default 9 / StyleCols default 4 come from `properties.xml` (data), Dirt Street uses defaults; no values typed from a doc into the proof.
+11. What the function does, not its name: `0x140c69180` is a path-keyed 512-byte block loader/cache (not a parser); `0x140c68f00` builds mask + looks up picture/turn; `0x140c68cf0` adds transition rules; `0x140c730d0` packs map cell; `0x140c73160` merges bit fields.
+12. Our own code read: `quay_1800.rs` lines cited above (494-512, 57-61, 185-199, 715-719, 27-29, 441-447, 744-754), `carts.rs` lines 38/225/237 (no DecalMapping), `chain_scene.rs` 435-473, `chain_ways.rs` 1-3.
+
+#### 9. Files in scratch (job227a)
+
+- `shipped/data/config/street/` (4 files: streetdecal.txt, streetdecal.txt.bin, streetdecal_var.txt, streetdecal_var_ext.txt), `streetdir/data/config/street/` (47 files of the street config folder), `cfgs/` (earth_street_01.cfg + earth_street_01_diff_0.dds and siblings), `streetdecal_parsed.txt`, `streetdecal_table.txt`, `table_md.txt`, `templates_md.txt`, `code_140c69180.txt`, `code_140c68160.txt`, `allbin_list.txt`.
+
+### (b) Variation file and pick rule (227B)
+
+
+Date: 2026-12-30. Game: Anno 1800 only, installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800`), shipped `maindata`.
+Scratch: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job227b` (extracted files under `varfiles/`, `streetfiles/`, `quayfiles/`, `xml/`; code/short dumps and `calc_cs.ps1`).
+
+#### Summary (letter b, direct)
+
+**There is no random seed, no RNG state and no runtime rand call in the selection.** A variation is chosen by two fixed 32-bit integer hashes of the **map tile coordinates** `(x, z)`:
+
+- `hash1 = mix32(x + (z << 16) + 0xB0BF)` picks an entry in the bucket for the tile's base picture (both an `M` block entry and an `S` single-picture entry are picked this way).
+- `hash2 = mix32(x + (z << 16) + 0x1617E)` changes the tile's turn; only its low two bits enter (`turn = (baseTurn + hash2 * entry.turns) & 3`).
+
+`mix32(h)` is the 32-bit sequence already visible in the code (all steps mod 2^32):
+`h += ~(h << 15); h ^= h >> 10; h *= 9; h ^= h >> 6; h += ~(h << 11); h ^= h >> 16;`
+(the final value is 32-bit; the division `div rax, count` is unsigned with high half 0, so the bucket index is `hash % count`).
+
+The file is `Street/DecalVariation` (`Street` description `+0x38`), parsed once per distinct path into an 80-byte object. Its `S` lines build per-picture lists of 8-byte `{int newPicture; int turns}` entries; its `M` lines build per-picture lists of 40-byte `{int w; int h; vector<int> grid; int turns}` entries. `count` in a line duplicates that entry `count` times, so **`count` is the weight**; there is no separate weighted-prime. A tile's base picture is the low byte from `DecalMapping` (before variation), and its base turn is bits 8-9. Per picture bucket, the selected row is `hash1 % (sum of count weights for that picture)`; file order is preserved. `newPicture == -1` keeps the picture but the turn is still changed. If the file is missing/empty, or the picture has no bucket or weight 0, the tile is unchanged.
+
+Order over one tile map update (`0x140c6a3c0`): (1) quay neighbour rule `0x140c6aaa0` runs first on the map cells; (2) an **M pass** runs over all tiles, and an `M` entry becomes a `w × h` block of replacement pictures if the whole block matches (same street record, same picture, same base turn); block cells get marker bits `0xC000`/`0x30000`; (3) an **S pass** runs over remaining cells (valid street, not M-covered) calling `0x140c71280`, which updates picture and/or turn and repacks `cell+0x10`.
+
+Numeric check from shipped data: Dirt Street `1000178` uses `streetdecal.txt.bin` + `streetdecal_var.txt`. Mask `0x88` (E+W straight) gives base picture 2, turn 2 (bytes at offset `2*0x88 = 272`: `02 02`). At tile `(5,3)` with a non-fitting 3-tile run, `S 2 -1 2 1` gives `hash2 & 3 = 3` → `turn = (2 + 3*2) & 3 = 0`, picture stays 2. At the start `(10,4)` of a 4-tile straight run, `M` applies: `hash1 % 3 = 0` picks `M 2 4 1 24 25 26 27 2 1`; base turn 2 even → `X=4, Z=1`; `hash2 & 3 = 2` → block turn 2; pictures left-to-right are `27,26,25,24`; packed `cell+0x10` = `0xC21B, 0xC61A, 0xCA19, 0xCE18`.
+
+##### Leads re-read today
+
+- **confirmed 2026-12-30:** `Street/DecalVariation` reader in `0x1420eb540`: presence test `0x14008cbc0` at `0x1420eb65d`, string reader call `0x1420eb686` (`E8 75 61 FB FF` call `0x1420a1800`) storing into `desc+0x38`; `DecalMapping` at `0x1420eb64e` storing `desc+0x30` (`0x1420eb5ca`, `0x1420eb64e`). `0x140c68160` reads `desc+0x38` at `0x140c68300`..`0x140c68313` and calls loader `0x140c69390` at `0x140c68332`.
+- **confirmed 2026-12-30:** parser `0x140c71390` (`call 0x140c694ad`), token length 1 (`0x140c71835 cmp rcx,1`, `0x140c71839 jne`), `S` byte `0x53` at `0x140c7183f/42`, `M` byte `0x4D` at `0x140c71b6e..74`, `C` byte `0x43` at `0x140c71ede/e1`. S/M line formats as below. `#S`/`#C` first token length 2 → skipped.
+- **confirmed 2026-12-30:** S picker `0x140c71280` called at `0x140c6aa05` in `0x140c6a3c0`; hashes at `0x140c712f0..0x140c71328` (start `0xB0BF`) and `0x140c7132b..0x140c7135f` (start `0x1617E`); unsigned `div` at `0x140c71331`; turn multiply/add/and at `0x140c71361..69`; newPicture check `-1` at `0x140c7136e..77`.
+- **confirmed 2026-12-30:** `0x140c6a3c0` (`call 0x140c65978` in `0x140c654b0`; `0x140c654b0` called at `0x140c292db5` in `0x140292c60`), quay rule call `0x140c6a3e4`, M pass hashes at `0x140c6a530..0x140c6a56b` and `0x140c6a596..0x140c6a5d1`, S pass at `0x140c6a909..0x140c6a9f0`, repack call `0x140c6aa27` (`E8 A4 86 00 00` call `0x140c730d0`).
+- **confirmed 2026-12-30:** second compiled copy `0x140c6ad60` contains the same M and inlined S selection (same `0xB0BF`/`0x1617E` hashes, same object `+8` S / `+0x20` M arrays, same masks `0xC000`/`0x30000`); called at `0x140c67010` in `0x140c66560` and at `0x140c61ee2` in `0x140c61a20`. Main path above is `0x140c6a3c0`; second copy proves the same formulas.
+- **confirmed 2026-12-30:** old note "row + col*0x10000" was wrong; code is `x + (z << 16)` (`0x140c6a530..3` uses `r13d<<16 + [rsp+30h]` with x=`edi`/`[rsp+30h]`, z=`r13d`; `0x140c712f0/f6` uses `edi + (r8d<<16)` where arg4=x, arg5=z).
+- **confirmed 2026-12-30:** old note "count puts entry into list so many times" confirmed (`0x140c71a12..61`, `test ecx,ecx; jle` skips count<=0); negative count ignored (shipped `poller_var.txt` has `S 0 0 1 -1`).
+- **confirmed 2026-12-30:** old note M block rules confirmed: swap w/h on odd base turn (`0x140c6a580 test r10b,1`), turn formula (`0x140c6a5d3..5e5`), block match (`0x140c6a618..691`), grid index formulas (`0x140c6a710..743`), marker bits in packed cell, S skip on `0xC000`/`0x30000` (`0x140c6a9cd..9db`).
+
+#### Address / byte table
+
+| Address / bytes | What the code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x1420eb540` Street desc reader; `0x1420eb65d` call `0x14008cbc0`, `0x1420eb686` call `0x1420a1800` (`E8 75 61 FB FF`) | Reads asset `Street` tags: `DecalMapping` into `desc+0x30` (`0x1420eb64e`), `DecalVariation` presence test and string into `desc+0x38` (`0x1420eb686` call `0x1420a1800`). `0x1420a1800` copies the tagged wstring to the given field. | `rust/files/src/quay_1800.rs:717` reads `decalvariation` text for its `Street` struct (`variation`). | tag texts `0x1452b8a98` (`DecalVariation`), `0x1452b8aa8` (`DecalMapping`), `0x1452b89d0` (`CfgFileName`); table slot `0x1452c16f8`; calls above. |
+| `0x140c68160` (1039 B), call `0x140c68332` (`E8 59 10 00 00`) to `0x140c69390` | Builds the 64-byte street record for each Street asset (table `map+0x278`, stride 64, indexed by `cell+9`): copies wstring `desc+0x38` at `0x140c68300..13`, loads variation index, stores mapping index `+0x0d` and variation index `+0x0e` (selection reads `record+0x0e` at `0x140c6a98d`; old note says table store at `0x140c688e0`, not re-dumped here). | No equivalent record builder; viewer reads the text per asset directly (`quay_1800.rs:521-522`). | strings `CfgFileName`/`DecalMapping`/`DecalVariation`; call `0x140c68332`; record reads at `0x140c6a98d`/`0x140c6a4a2`. |
+| `0x140c69390` (433 B), called at `0x140c68332`; parser call at `0x140c694ad` (`E8 DE 7E 00 00`) | Loads/caches a `DecalVariation` path: FNV-1a 64-bit over the wchar bytes (`0x140c693b7..f1`, offset basis `0xCBF29CE484222325`, prime `0x100000001B3`), map at `map+0x310`; on miss allocates 80-byte object (vtable `0x145111618`, S vector at `+8`, M vector at `+0x20`), pushes into `map+0x2f8..0x300` vector, calls parser `0x140c71390(obj, path)`, stores index at map entry `+0x30` (at `0x140c694cc`), returns index in `al` (stored as street record `+0x0e` at `0x140c68337`). Cache means two Streets naming the same file share one object/index. | `rust/files/src/quay_1800.rs:521-522` reads each street's variation text separately and parses itself; no cache object/indices. | call `0x140c694ad`; bytes `48 B8 25 23 22 84 E4 9C F2 CB` at `0x140c693b7`; object fields `+8`/`+0x20` used in `0x140c6a4d4`, `0x140c712a3`, etc. |
+| `0x140c71390` (6563 B), called at `0x140c694ad` | `DecalVariation` parser. Reads text line by line with `>>` tokens (line breaks 13/10 at `0x140c714fc/506`), first token must have length 1 (`0x140c71835/39`). `S`: 4 ints `picture newPicture turns count` (stack initialisers before extraction: picture -1, newPicture -1, turns 0, count 1), rejects index <0, pushes `{newPicture,turns}` `count` times into per-picture list of `obj+8` (`0x140c71848..0x140c71a61`). `M`: `picture w h` + `w*h` grid ints + `turns count`; requires w,h >= 1 (`0x140c71c26..32`), pushes 40-B `{w,h,vector<int> grid,turns}` `count` times into `obj+0x20` (`0x140c71b85..0x140c71d...`). `C`: branch at `0x140c71ecb..ee1`, body not decoded. Missing/unopenable file: open `0x14007ee90` returns 0 at `0x140c71469` → jump `0x140c72c86` cleanup, object stays empty. | `rust/files/src/quay_1800.rs:248-277` `Variations::read`: same `S`/`M` formats, ignores non-matching lines/`#`; `count.max(0)` matches engine `jle` skip; no `C` branch needed (no active shipped C lines). | tags/branch bytes `48 83 F9 01 0F 85 ... 80 38 53 0F 85` at `0x140c71835..44`; `80 38 4D` at `0x140c71b71..74`; `80 38 43` at `0x140c71ede/e1`; function start `48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41`. |
+| `0x140c6a3c0` (1745 B), called at `0x140c65978` (`E8 43 4A 00 00`); start bytes `48 89 5C 24 10 44 88 44 24 18 48 89 4C 24 08 55` | Per map-update variation pass over a tile region `arg2` (`+8` x0, `+0xc` z0, `+0x10` cell grid {width,height,vector 24-B cells}): (1) call `0x140c6aaa0` at `0x140c6a3e4` (quay neighbour picture fix for InternalID 11/12/30/31); (2) M pass over cells (`0x140c6a430..0x140c6a909`); (3) S pass over cells (`0x140c6a909..0x140c6aa73`) calling `0x140c71280` at `0x140c6aa05`, then `0x140c730d0` at `0x140c6aa27`. Cell layout: 24 bytes; `+8` valid byte (`0x140c6590e` sets 1), `+9` street record index byte, `+0xa` word, `+0xc` byte, `+0x10` packed dword (bits 0-7 picture, 8-9 turn, 10-11 i, 12-13 j, 14-15 X-1, 16-17 Z-1; bits 18-31 preserved by `& 0xFFFC0000`). Both passes check `record(table+street*64)+0x0e` < variation-object count; `jbe invalid vector subscript` (`0x140c6a4b8`, `0x140c6a9ab`) so out-of-range is an `at()` throw, not a skip. | `rust/files/src/quay_1800.rs:488-535` does the same sequence for building ground decals: mapping → `Beside::of` → `spread` (M) → `change` (S); tile coords from scene placement `shift`/`floor` (`467-473`), with comment `31-34` that a lone building's world map coordinates are unknown so it uses its own corner. `rust/app` streets (`chain_ways.rs`) are explicitly OURS and do not use `DecalVariation`; `carts.rs` has no decal/variation code (only `street_units` at line 38, 225/237). | calls `0x140c65978`, `0x140c6aa05`, `0x140c6aa27`, `0x140c6a3e4`; hash constants `0xB0BF`/`0x1617E`; callers `0x140c654b0` → `0x140292c60` table `0x145074a78`. |
+| `0x140c71280` (261 B), called at `0x140c6aa05` (`E8 76 68 00 00`); start bytes `48 89 5C 24 08 48 89 7C 24 10 4C 63 12 41 8B F9` | S single-picture picker `(varObj, &picture, &turn, x, z)`: bounds `picture<0` or `picture >= S array len` return; list count `(end-begin)>>3`; if 0 return; hash1 `x+z*0x10000+0xB0BF` `% count` (unsigned) picks entry; `turn = (turn + hash2 * entry.turns) & 3` with `hash2 = mix32(x+z*0x10000+0x1617E)`; if `entry.newPicture != -1`, `picture = entry.newPicture`. Range: entry index `0..count-1`, turn `0..3`, picture file int (packed low byte in caller). | Exact equivalent in `rust/files/src/quay_1800.rs:237-244` (`mixed`) and `307-316` (`change`, including turn always modified and `new.unwrap_or(own.picture)`). | start bytes above; call `0x140c6aa05`; hash bytes `8d 8f bf b0 00 00 41 c1 e0 10 33 d2 41 03 c8` at `0x140c712f0`; second `8d 8f 7e 61 01 00 49 f7 f1 41 03 c8 8b c1 c1 e0 0f` at `0x140c7132b`. |
+| `0x140c6ad60` (2047 B), called at `0x140c67010` in `0x140c66560` and `0x140c61ee2` in `0x140c61a20`; start bytes `48 89 54 24 10 48 89 4C 24 08 53 55 56 57 41 54 41 55 41 56 41 57` | Second compiled copy of the same variation pass (M pass + inlined S, same hashes `0xB0BF`/`0x1617E`, same S `+8` / M `+0x20` arrays, same `0xC000`/`0x30000` skip and repack). Used by other map update paths: `0x140c66560` called at `0x1402929fd` from `0x1402929f0` (table `0x145074a28`); `0x140c61a20` called at `0x140c6499b` in `0x140c642a0` (called from `0x140c5fc00` at `0x140c5fecb/0x140c60259`). | Same formulas already in `quay_1800.rs`; no separate viewer path. | call sites above; same hash constants and field offsets; function start bytes. |
+| `0x140c654b0` (1828 B), call `0x140c65978`; start bytes `88 54 24 10 55 53 56 57 41 54 41 55 41 56 41 57` | Street map update: scans the street grid (`map+8` width/height/bytes), updates cells and transition/area data, builds full-map region via `0x140c72ec0` with rect `{0,0,width,height}`, then calls variation pass `0x140c6a3c0`. Called from `0x140292c60` at `0x140292db5` (table `0x145074a78`). | Viewer handles ground decals per building `quay_1800.rs:488-535`; no full session street map tick. | call `0x140c65978`; caller `0x140c292db5`; start bytes. |
+| `0x140c6aaa0` (694 B), called at `0x140c6a3e4` (`E8 B7 06 00 00`); start bytes `40 56 48 83 EC 60 48 8B F2 E8 F2 F7 47 FF` | Quay neighbour rule run before variation (InternalID 11,12,30,31; pictures 3→39, 4→30, 1→22; mask `0x40005801` and four directions); writes cells via `0x140c730d0` at `0x140c6acfa`. Variation runs after it, so its new pictures are inputs to the variation buckets (in shipped `streetdecal_var.txt` they are out of S range, so unchanged). | `rust/files/src/quay_1800.rs:165-181` `Beside::of` mirrors it. | call `0x140c6a3e4`; function start bytes; `0x140c6acfa`. |
+| `0x140c730d0` (135 B), called at `0x140c6aa27` and `0x140c6acfa`; start bytes `48 89 5C 24 08 57 48 83 EC 20 44 2B 41 0C` | Packs map cell `+0x10`: `(old & 0xFFFC0000) | u8(picture) | ((turn & 3) << 8)`. Clears bits 8..17 (turn and M marker fields) and preserves bits 18..31. | `quay_1800.rs` `Laid` picture/turn equivalent; `is_large` bool replaces marker bits. | call `0x140c6aa27`; bytes `25 00 00 FC FF` (`and eax,0xFFFC0000`) at `0x140c7310e`; `83 E2 03 ... C1 E2 08` at `0x140c73113..1a`. |
+| `0x140c692...` / `0x140c68f00` (base mapping) | Base picture/turn before variation: `picture = mapBlock[2*mask]`, `turn = mapBlock[2*mask+1] & 3` (block chosen by street record `+0x0d << 9`); mask from 8-neighbour offsets `0x1451116f0`. Verified table bytes only in this letter; exe lookup not re-dumped here (lead confirmed Job 168/197). | `quay_1800.rs:494-520` does the same mapping lookup. | text `DecalMapping`; `0x140c69152/59/67`; 512-byte `.txt.bin` = 256 pairs. |
+
+#### Formulas (whole, terms and units)
+
+##### 1. Hash `mix32` (32-bit unsigned arithmetic, result 0..2^32-1)
+
+```
+key(x,z,start) = (x + (z << 16) + start) mod 2^32
+h = key
+h = (h + ~(h << 15)) mod 2^32
+h = (h ^ (h >> 10)) mod 2^32
+h = (h * 9) mod 2^32
+h = (h ^ (h >> 6)) mod 2^32
+h = (h + ~(h << 11)) mod 2^32
+h = (h ^ (h >> 16)) mod 2^32
+mix32(x,z,start) = h
+```
+- `x`: tile column in the street-map grid (0-based integer, tiles; from `edi`/`[rsp+30h]`, 32-bit).
+- `z`: tile row in the street-map grid (0-based integer, tiles; from `r13d`, shifted left 16, 32-bit).
+- `start`: `0xB0BF` (45247) for the picture/block choice; `0x1617E` (90494) for the turn.
+- All operations are 32-bit (`shl`/`shr`/`not`/`xor`/`add`/`imul` in 32-bit regs; `div` uses zero-extended 32-bit result in RAX, high half RDX=0).
+- Source: `0x140c712f0..0x140c71328` and `0x140c7132b..0x140c7135f` in `0x140c71280`; same sequence in M pass `0x140c6a530..0x140c6a56b` and `0x140c6a596..0x140c6a5d1`.
+
+##### 2. File line formats (parsed by `0x140c71390`)
+
+- `S <picture> <newPicture> <turns> <count>` (whitespace separated ints; first token length exactly 1 and byte `'S'`=0x53). `picture` = base picture index (0..255). Each of the `count` entries is `{int newPicture; int turns}`; appended in file order into bucket `S[picture]`. `newPicture == -1` means keep the tile's picture (turn is still changed). `count <= 0` adds nothing (shipped `poller_var.txt` has `-1`). `turns=0` leaves turn unchanged.
+- `M <picture> <w> <h> <w*h grid pictures...> <turns> <count>` (`'M'`=0x4D). Requires `w >= 1` and `h >= 1`; reads `w*h` ints into `grid`; each of `count` entries is `{int w; int h; vector<int> grid; int turns}` (40 bytes), appended in file order into bucket `M[picture]`.
+- `C ...` (`'C'`=0x43): parser branch exists at `0x140c71ecb..ee1`, body not decoded; 0 active `C` lines in all 13 shipped `*_var.txt` files.
+- Any line whose first token is not length-1 `S/M/C` (e.g. `#S`, `#C`, `#`) is skipped. Empty/missing file → empty buckets.
+- Bucket arrays are resized to `max(index)+1` with 24-byte vector elements (S at `obj+8`, M at `obj+0x20`); absent picture indices have empty vectors.
+
+##### 3. M pass (first; `0x140c6a3c0` loop `0x140c6a430..0x140c6a909`; same in `0x140c6ad60`)
+
+For each map tile `(x,z)` in region (outer z, inner x; x/z are map grid tile coordinates):
+1. Skip if `cell+9 == 0` (no street record). `varIdx = byte[streetRecordTable + (cell+9)*64 + 0x0e]`; if `varIdx >= count(variationObjects)` throw (invalid vector subscript). `obj = variationObjects[varIdx]`.
+2. `P0 = i[cell+0x10]`; `basePic = P0 & 0xFF`; `baseTurn = (P0 >> 8) & 3`. If `basePic >= len(M list)` or M list for `basePic` has 0 entries, skip.
+3. `h1 = mix32(x,z,0xB0BF)`; `m = M[basePic][ h1 % entries ]` (entries already include count duplicates).
+4. `X = (baseTurn & 1) ? m.h : m.w` (width along +x, tiles); `Z = (baseTurn & 1) ? m.w : m.h` (height along +z, tiles). If `X <= 0` or `Z <= 0` skip.
+5. `blockTurn = (baseTurn + (mix32(x,z,0x1617E) & 3) * m.turns) & 3`.
+6. Match condition: all cells `(x+i, z+j)` for `i=0..X-1, j=0..Z-1` are inside the region grid, have `cell+9 == start cell+9`, same low byte `cell+0x10 & 0xFF == basePic`, and same turn bits `(cell+0x10 ^ P0) & 0x300 == 0`. If any fails, no M change (S may still apply).
+7. If matched, for every `(i,j)`:
+   - grid index `n`:
+     - `blockTurn == 0`: `n = i + j*X`
+     - `blockTurn == 1`: `n = (X-1-i)*Z + j`
+     - `blockTurn == 2`: `n = X*Z - 1 - i - j*X`
+     - `blockTurn == 3`: `n = i*Z + Z - 1 - j`
+   - `pic = m.grid[n] & 0xFF` (code loads signed word then low byte).
+   - write `cell+0x10 = (old & 0xFFFC0000) | pic | (blockTurn << 8) | ((i & 3) << 10) | ((j & 3) << 12) | (((X-1) & 3) << 14) | (((Z-1) & 3) << 16)`; set `cell+8 = 1`.
+   - Marker bits: bits 14-15 (`0xC000` = `0x4000+0x8000`) hold `(X-1)&3`, bits 16-17 (`0x30000` = `0x10000+0x20000`) hold `(Z-1)&3`; S skips a tile if either group is nonzero (`P & 0xC000 != 0` or `P & 0x30000 != 0`). E.g. X=4,Z=1 gives bits 14-15 = 3 (`0xC000`) and bits 16-17 = 0; shipped M are 4×1, 1×2, 1×3, 1×4.
+   - Units: X,Z,w,h in tiles; blockTurn quarter-turns 0..3 (counter-clockwise seen z up/x right, same convention as DecalMapping turn).
+
+##### 4. S pass (second; `0x140c6a3c0` loop `0x140c6a909..0x140c6aa73` calling `0x140c71280`)
+
+For each map tile `(x,z)`:
+1. Skip if `cell+8 == 0` (no valid street) or `cell+9 == 0`. `varIdx = byte[record+0x0e]`; `obj = variationObjects[varIdx]` (bounds throw as above).
+2. `P = i[cell+0x10]`; skip if `(P & 0xC000) != 0` or `(P & 0x30000) != 0` (M-covered).
+3. `picture = P & 0xFF`; `turn = (P >> 8) & 3`; call `0x140c71280(obj, &picture, &turn, x, z)`.
+4. Inside `0x140c71280`:
+   - `picture = i[arg2]` (comes from `movzx eax,dl`, so 0..255 in the caller; the code's `cmp eax,-1; jl` at `0x140c71299` is never taken). If `picture >= len(S list)` (`0x140c712c8 jge`) → return unchanged.
+   - `list = S[picture]`; `N = (end-begin)/8` = sum of `count` of all S lines with that picture; if `N == 0` return unchanged.
+   - `h1 = mix32(x,z,0xB0BF)`; `idx = h1 % N` (unsigned remainder; 0..N-1).
+   - `entry = list[idx]`.
+   - `h2 = mix32(x,z,0x1617E)`; `turn = (turn + h2 * entry.turns) & 3` (32-bit multiply/add then `&3`; equivalent to `(turn + (h2 & 3) * (entry.turns & 3)) & 3`).
+   - If `entry.newPicture != -1`: `picture = entry.newPicture`.
+5. Caller repacks `cell+0x10 = (old & 0xFFFC0000) | u8(picture) | ((turn & 3) << 8)` via `0x140c730d0`.
+
+##### 5. Range / bias / seed
+
+- No RNG/seed/state: pure deterministic function of `(x,z)` and the parsed file. Repeated updates and reloads produce identical values. No `rand()` call in `0x140c71280`/`0x140c6a3c0`.
+- Entry index range: `0 .. N-1` where `N = sum of count weights` for that picture bucket (S and M buckets separate: S uses `obj+8`, M uses `obj+0x20`). Selection probability of a line = `count / N`, because parser replicates entries `count` times; order in bucket is file order. Modulo bias: `hash1 % N` on a 32-bit hash gives residues `0..(2^32 % N)-1` one extra out of 2^32 (negligible; no other bias).
+- Turn: `h2` full 32-bit multiplied by `turns`, then `&3`; depends only on `h2 mod 4` and `turns mod 4`; result 0..3. `turns=0` or 4 no change; `turns=2` changes by 0 or 2; `turns=1` or 3 can add any of 0..3.
+- Picture: base byte `0..255` (low byte); selected `newPicture` int from file is stored then packed low byte; shipped active values 0..45/62 etc, all fit byte.
+- Default when file is missing or path empty: loader still allocates/caches an empty variation object (path hash of empty string); parser fails open at `0x140c71469` and returns with zero entries; S/M passes find empty buckets and leave picture/turn from DecalMapping (and quay rule) unchanged. If a picture has no bucket or zero weights same no-op. If `count<=0`, line contributes no entries; negative count in shipped `poller_var.txt` is ignored.
+
+#### Shipped file proof (extracted fresh today with `files ..., "_var.txt" --out ...`)
+
+- 13 `*_var.txt` files extracted (`data0.rda` etc.), e.g. `fencesdecal_var.txt` 54 B (all `#S` commented → 0 entries), `no_var.txt` 1 B (`#` → 0 entries), `streetdecal_var.txt` 148 B, `quay_new_var.txt` 419 B, `canaldecal_var.txt` 182 B.
+- Counts across the 13 extracted active lines: **135 `S` lines, 13 `M` lines, 0 active `C` lines**. S picture indices 0..38 (max S index 38 in `quay_var.txt`), M picture indices 2 and 3 (max 3). S `turns` values: 0 (41), 1 (54), 2 (40). M `turns`: 0 (8), 2 (5). S `count`: -1 (1, ignored), 1 (121), 3 (4), 4 (3), 6 (6). M `count`: 1 (all 13).
+- `streetdecal.txt.bin` 512 B = 256 pairs `{picture,turn}&3`; verified bytes: mask `0x00` → `00 03` (pic 0 turn 3), `0x88` (E+W) offset 272 → `02 02` (pic 2 turn 2), `0x22` (N+S) offset 68 → `02 03` (pic 2 turn 3), `0xFF` → `0E 03` (pic 14 turn 3).
+- Dirt Street `1000178` (`assets.xml` line 517185..., Street block): `CfgFileName earth_street_01.cfg`, `InternalID 1`, `DecalMapping data/config/street/streetdecal.txt.bin`, `DecalVariation data/config/street/streetdecal_var.txt`; no explicit StyleRows/StyleCols (properties defaults 9×4).
+- `streetdecal_var.txt` whole content (148 B):
+  `S 0 -1 1 1; S 2 -1 2 1; S 5 -1 1 1; S 12 -1 2 1; S 14 -1 1 1; M 2 4 1 24 25 26 27 2 1; M 2 4 1 28 29 30 31 2 1; M 2 4 1 32 33 34 35 2 1`.
+  So S buckets: 0:{(-1,1)}, 2:{(-1,2)}, 5:{(-1,1)}, 12:{(-1,2)}, 14:{(-1,1)}; M bucket 2 has 3 entries (line1 grid 24-27, line2 28-31, line3 32-35), all `turns=2`, `count=1`.
+
+##### Numeric check 1 — S line (Dirt Street, tile `(5,3)`)
+
+- Input tile: map grid `x=5, z=3`; mask `0x88` (E+W neighbours) → base picture 2, turn 2 from table offset 272.
+- M does not apply if straight run shorter than 4 (e.g. 3-tile horizontal run x=4..6 at z=3: middle tile `(5,3)` has mask 0x88; M at (5,3) needs 4 tiles x=5..8 same picture 2/turn 2 → fails).
+- `key = 5 + (3 << 16) = 0x00030005`; `hash1 = 0x9FE525BB` (2682594747); S bucket 2 count N=1 → idx 0; entry `{-1, 2}`.
+- `hash2 = 0xC142E0A7` (3242385575); `hash2 & 3 = 3`; `turn = (2 + 3*2) & 3 = 8 & 3 = 0`; `newPicture=-1` → picture stays 2.
+- Result: picture 2, turn 0, packed `cell+0x10` = `0x00000002` (old high bits 0).
+
+##### Numeric check 2 — M block (Dirt Street, tiles `(10,4)..(13,4)`)
+
+- 4 horizontal straight tiles base picture 2 turn 2 (mask 0x88), same street record InternalID 1.
+- Start tile `(10,4)`: `key = 10 + (4<<16) = 0x0004000A`; `hash1 = 0x207324ED` (544417005); `hash1 % 3 = 0` → M line 1 `M 2 4 1 24 25 26 27 2 1`.
+- `baseTurn=2`, even → `X=w=4, Z=h=1`. `hash2 = 0x4BC10A12` (1270942226); `hash2 & 3 = 2`; `blockTurn = (2 + 2*2)&3 = 2`.
+- Match all 4 cells (same street/picture/turn, in bounds) succeeds.
+- Turn 2 grid index `n = X*Z - 1 - i - j*X = 3 - i`:
+  - `(10,4)` i=0: grid[3]=27; packed = 27 | (0xC2<<8) = `0x0000C21B`
+  - `(11,4)` i=1: grid[2]=26; packed = 26 | (0xC6<<8) = `0x0000C61A`
+  - `(12,4)` i=2: grid[1]=25; packed = 25 | (0xCA<<8) = `0x0000CA19`
+  - `(13,4)` i=3: grid[0]=24; packed = 24 | (0xCE<<8) = `0x0000CE18`
+- Bit fields for `(10,4)`: picture 27 (bits 0-7), turn 2 (bits 8-9), i=0 (bits 10-11), j=0 (bits 12-13), X-1=3 (bits 14-15 = 0xC000), Z-1=0 (bits 16-17), old bits 18+ = 0. S pass skips all four because `P & 0xC000 != 0`.
+
+##### Numeric check 3 — weighted S with `newPicture` (Canal `112842`, `canaldecal_var.txt`)
+
+- `assets.xml` line 3261369, asset `112842` "Canal" (Street): `InternalID 51`, `DecalMapping data/config/street/streetdecal.txt.bin`, `DecalVariation data/config/street/canaldecal_var.txt`, `IsLogicRoad 0`.
+- `canaldecal_var.txt`: for picture 2, S lines are `S 2 -1 2 6`; `S 2 32 2 6`; `S 2 33 2 6`; `S 2 34 2 6`; `S 2 35 2 6`; `S 2 36 2 1` → total N = 6*5 + 1 = 31 entries in file order: indices 0-5 `(-1,2)`, 6-11 `(32,2)`, 12-17 `(33,2)`, 18-23 `(34,2)`, 24-29 `(35,2)`, 30 `(36,2)`. (M bucket 2 has two entries 24-27 and 28-31; take a single/3-tile run where M fails as in check 1.)
+- Tile `(5,3)`, base picture 2 turn 2: `hash1 = 0x9FE525BB` = 2682594747; `2682594747 % 31 = 13` → entry index 13 = `(33,2)` (`newPicture=33, turns=2`).
+- `hash2 = 0xC142E0A7`; `hash2 & 3 = 3`; `turn = (2 + 3*2) & 3 = 0`.
+- Result: picture **33**, turn **0**; packed `cell+0x10 = 33 | (0<<8) = 0x21`. Weights: each of 32/33/34/35 has 6/31 chance, keep picture 6/31, picture 36 1/31, for a non-M tile with this bucket.
+
+#### UNKNOWN / INFERRED / NOT FOUND
+
+- **C line (`'C'`) semantics:** parser branch `0x140c71ecb..0x140c71ee1..` exists, body not decoded; **0 active C lines in 13 shipped `*_var.txt` files** (only commented `#C` in `railwaydecal_var.txt`, skipped by length-2 first token). UNKNOWN.
+- **Second copy `0x140c6ad60`:** S/M selection formulas and arrays confirmed; its role (which map update path, e.g. preview vs cell map) is not decoded beyond callers `0x140c66560`/`0x140c61a20`. INFERRED: another map update/preview path sharing the same rule.
+- **`record+0x0e` exact store instruction offset:** loader returns index in `al`, caller `0x140c68160` copies it to record byte (old note `+0x0e`); selection reads `record+0x0e` (`0x140c6a4a2`, `0x140c6a98d`). Field offset `+0x0e` consistent with mapping `+0x0d`; store instruction byte offset in record buffer not independently re-derived. PROVEN functionally by read sites.
+- **Base mapping lookup (`DecalMapping`)** is job 227a/earlier; table bytes checked here (`streetdecal.txt.bin` offset 272 `02 02`), exe lookup `0x140c69152/59/67` not re-dumped in this letter (old note confirms). Use as input only.
+- **World-origin of `(x,z)`:** inside `0x140c6a3c0` x,z are the region/map grid cell coordinates (region built from `{0,0,width,height}` in `0x140c654b0` via `0x140c72ec0`); whether the map grid origin equals island origin or has an offset was not traced here. The hash uses raw grid integers (same coordinates used by AreaIDs checks at `0x140c65680`), not object-local coordinates.
+- **No game/viewer run or GPU frame** in this subagent; no code changes.
+
+#### 12 cheap checks (engine-work-plan lines 49-100), applied
+
+1. **Comparison direction:** `0x140c712c8 jge` skips when `picture >= S array count` (after `0x140c712c5 cmp r10d,edx`); `0x140c71331 div` remainder; `0x140c71369 and eax,3`; `0x140c71372 cmp eax,-1; je` keeps picture; `0x140c6a9d3 ja` skips if `(P & 0xC000) > 0` (unsigned, nonzero); `0x140c6a9db ja` same `0x30000`. Both operands named.
+2. **Address is what it says:** functions from `short` starts listed (`0x140c71280` 261 B, `0x140c71390` 6563 B, `0x140c6a3c0` 1745 B, `0x140c69390` 433 B, `0x140c68160` 1039 B, `0x140c654b0` 1828 B, `0x140c6ad60` 2047 B, `0x1420eb540` 2897 B); call sites cited by call instruction (`0x140c6aa05`, `0x140c694ad`, `0x140c65978`, `0x140c68332`, `0x1420eb686`, `0x140c6a3e4`, `0x140c6aa27`), not by `lea`.
+3. **Numberings:** `InternalID` (byte, e.g. Dirt Street 1, Canal 51) indexes 64-byte street records via `cell+9`; record byte `+0x0e` is the variation-object index in `map+0x2f8` vector; per-picture bucket index is base picture (0..255; max shipped S 38, M 3); entry index = `hash % weightCount`. These are distinct numberings; example: Dirt Street asset GUID 1000178 vs InternalID 1 vs M index 2 vs entry 0.
+4. **Numbers computed:** `0xB0BF`=45247, `0x1617E`=90494, `0xC000`=bits 14+15 (`0x4000+0x8000`), `0x30000`=bits 16+17 (`0x10000+0x20000`), `0xFFFC0000` keeps bits 18..31, `0xFFFC00FF` clears bits 8..17. Verified from instruction bytes.
+5. **Width of writes:** record `+0x0e` byte (`movzx r8d,byte ptr [rcx+rax+0Eh]` at `0x140c6a98d`); cell `+8`/`+9` bytes; `cell+0x10` dword (`mov edx,[rdx+10h]` at `0x140c6a9b8`, `mov [r9],cl`, `and dword [r9],0xFFFC00FF`); picture/turn locals 4 bytes in stack (`[rsp+0B8h]`, `[rsp+0B0h]`), read as byte/word for repack.
+6. **"There is none" counts:** 0 active `C` lines in 13 shipped `*_var.txt` files (135 S + 13 M + 0 C active); only `#C` in `railwaydecal_var.txt` skipped; `fencesdecal_var`/`no_var` zero entries. Commands/searches: `files "_var.txt"` (13 files), PowerShell parse counts.
+7. **Where a value comes from:** `0x140c71280` args: rcx = variation object (`q[q[map+0x2f8] + varIdx*8]`), rdx = `&picture` (`[rsp+0B8h]`), r8 = `&turn` (`[rsp+0B0h]`), r9d = x (`edi`), stack `[rsp+28h]` = z (`r13d`); verified at call `0x140c6aa05` (`lea rdx,[rsp+0B8h]`, `lea r8,[rsp+0B0h]`, `mov r9d,edi`, `mov [rsp+20h],r13d`). Hash uses x then z<<16.
+8. **Two lists side by side:** S array at object `+8` (elements 24-byte vector of 8-byte entries) read in `0x140c71280` `q[rcx+8]` / `q[rcx+10h]`; M array at object `+0x20` (elements 24-byte vector of 40-byte entries) read in `0x140c6a4d4` `q[rdx+20h]` / `+28h`; parser S writes at `obj+8` (`r14`), M writes at `obj+0x20` (`r14 = rdi+0x20` at `0x140c71d06`).
+9. **Every way in/out:** M pass and S pass both covered; M failure falls through to S (cell bits 0xC000/0x30000 only set on successful M); S skip paths: `+8==0`, `+9==0`, bits set, picture out of range, empty bucket; bounds failure throws (not skip) via `0x140138760` `invalid vector subscript`; missing file returns via `0x140c71469` → `0x140c72c86`.
+10. **Typed constant vs data:** hash starts `0xB0BF`/`0x1617E` and 9/shift sequence are code constants at `0x140c712f0..`; picture/turn/weights/w/h/grid/turns all from `_var.txt`; base picture/turn from `DecalMapping`; tile x/z from map loop.
+11. **What a function does, not name/neighbour:** `0x140c71280` does S pick+turn+picture (read whole 261 B); `0x140c6a3c0` does quay-rule call + M + S (not merely "variation parser"); parser `0x140c71390` reads S/M/C lines, not asset tag; C branch exists but unused shipped.
+12. **Our code read:** `rust/files/src/quay_1800.rs` lines 221-277 (`Variations` struct/read), 237-244 (`mixed`), 280-316 (`spread`/`change`), 488-535 (call order, text at 521-522) read today; `rust/app/src/carts.rs` checked lines 38/225/237 (only `street_units` size; no `DecalVariation`/variation code); `rust/app/src/chain_ways.rs` lines 1-3 declares streets OURS; `rust/app/src/chain_scene.rs` line 27 STREET=1.0. Viewer `quay_1800.rs` comments 31-34 note lone building map place unknown.
+
+### (c) Picture, atlas, props, cfg additions and building door (227C)
+
+
+Scope: Wanted (c) only. Anno 1800 installed exe (`Anno1800.exe`) read today with
+`tools/dev/anno_research.exe 1800 short/code/bytes/about/text/files/callers`; shipped files extracted
+from `C:\Program Files (x86)\Steam\steamapps\common\Anno 1800\maindata` to scratch. No Binary Ninja,
+no code changes, no 117 values. Scratch: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job227c\`.
+
+#### Summary (short answer)
+
+1. **A normal street picture is a flat ground quad, not a mesh.** Per map tile the engine builds one
+   engine-generated quad of **1 x 1 world units** at the integer tile cell `(tx..tx+1, tz..tz+1)`
+   (`0x141dc5f60` -> `0x141dcade0` -> `0x141dca5b0`), with height `node+4` if set, else terrain
+   height from `0x141dccf90`. Its UVs select one cell of an atlas whose dimensions are
+   `StyleRows x StyleCols` (style bytes `+0x21` rows, `+0x22` cols), cell size 256 texels with a
+   2.5-texel rim (`U = col/cols + 2.5/(256*cols) + (251/(256*cols))*u0`, same for V).
+   The material and shader come from the Street's `CfgFileName` `.cfg` `<Decals><Config>` first
+   material and `data/shaders/fx/street.fx` (`0x141dc8010` at `0x141dc80e3`/`0x141dc8104`).
+2. **A `.cfg` can also provide the visible pieces.** The same `.cfg`'s `<PropContainers>` (kind 4)
+   are matched to the `StyleRows x StyleCols` cells by `<Decals><Config><Extents>`; one 72-byte prop
+   slot per picture is stored at `style+0x38[StyleCols*row+col]` (`0x141dc8010`), and per tile
+   `0x141dc7350` spawns that prop at tile centre + turned offset, terrain/node height + prop y, with
+   `q_turn * q_prop`. Shipped example: Quay System Base 100446 (8x8, Extents 4.0x4.0, 60 props, DECAL
+   diffuse `default_model_transparent_diff.psd` = transparent quad, so only props show); Dirt
+   Street 1000178 and Stone Street 1010035 have no props, only the atlas quad.
+3. **`RenderCfgAdditionInsteadOfDecal=1` replaces the atlas quad by `.cfg` pieces.** The flag is
+   packed into record+0x35 bit 4 at `0x140c68160` (`0x140c68468..0x140c684c5`). At `0x140c660a0`
+   (`0x140c663d1 43 F6 44 2C 35 10 test byte [r12+r13+35h],10h`; `je 0x140c664e8` when 0) a tile
+   with bit 4 set does not go into the flat-decal list; `0x140c6d340` takes
+   `CfgAdditionAtlas[picture]` (Street desc+0x70 vector indexed by the tile's picture number),
+   resolves that cfg path and spawns a cfg visual object at tile centre `(tx+0.5, height, tz+0.5)`
+   turned by the tile's turn (`0x141c587d0` -> `0x141c5f6a0` -> `0x141e5d7f0`). 12 Street assets in
+   assets.xml set it: Canal 112842 (37 atlas entries), Lake System 25957/26059 (28), Canal System
+   601933/453/454 (28), 6 canal crossing streets with 2 entries each.
+4. **At a building's door: NOTHING special is drawn by the street system.** Shop/property/asset
+   search: 0 `<Entrance`, 0 `<Door`, 0 `StreetDock`, 0 `EntranceDummy` in assets.xml (104,190 Asset
+   lines); properties.xml has 0 `Door`/0 `StreetDock`; exe text has 0 `StreetDock`, and only two
+   `door` strings: `"door"` (0x145136134, used at 0x140eea396 in feedback document parser
+   0x140eea260) and `"feedback_door"` (0x14519a2e0, used at 0x141875f87 in feedback actor door
+   lookup 0x141875d40, 643 .fc files / 648 mentions). Street neighbour mask `0x140c68f00` examines
+   only street-map cells, not buildings/doors. A building gets a Street ground plate only when its
+   `Blocking/GroundDecalAsset` / `GroundDecalInvisible` / `GroundDecalAssetExtra` is set: 262 asset
+   blocks in assets.xml carry one of those tags; 0 of them are `ResidenceBuilding`; targets are quay
+   streets (100446 44x, 102460 33x, 132528 29x, 22441 24x, 117730 24x, 114826 15x, 601492 7x ...),
+   farm-field fences (101058 23x, 101201 6x, 117650 6x, ...), bridges (101383/101385/101588/18270/
+   18269), courtyard plate 24774 (2x), canal 112842 (1x, WaterFurrow 114545). The layout is
+   `0x140d07c30` (Blocking desc 0x14200b490; visible id 0x140d06900; invisible 0x140d06980; extra
+   +0x24; if .ifo has dummy `groundbase` it tiles the dummy's box at 0x140d07dbf/0x140d080f0, else
+   only with `HasBuildingBaseTiles` the QuayArea/InvisibleQuayArea/ExtraBlocker or BuildBlocker
+   outlines). Those plates use the exact same picture/prop pipeline above.
+5. **`grounddecal.txt(.bin)`** (279 B / 512 B, plus `grounddecal_var.txt` 208 B) exists in
+   `data/config/street/` but **0 shipped settings files reference it** (`about grounddecal.txt.bin`:
+   not in settings, in no text file); its use (if any) is UNKNOWN.
+6. **Viewer today:** `rust/files/src/quay_1800.rs` only lays the ground-decal Street under
+   buildings/fences and only draws **props** of a picture cell (lines 624-657 `put`, 726-755
+   `props`); when a picture has no prop it counts it as "no prop in file" and draws nothing
+   (lines 649-657) - so Dirt/Stone flat atlas quads are never drawn. It reads StyleRows/StyleCols
+   (705-722, defaults 441-446) only for the prop-cell grid, not for UVs; it does not read
+   RenderCfgAdditionInsteadOfDecal/CfgAdditionAtlas; no 1800 `street.fx`, no per-tile quad, no
+   building-door decal code (`rust/app/src/desk/` has no street code; `carts.rs` only calls
+   `street_units::size` at lines 38/225/237 for cart size, not street drawing).
+
+#### Leads (old notes read again today)
+
+- `confirmed 2026-12-30`: Street reader `0x1420eb540` field offsets (CfgFileName +0x18, DecalMapping
+  +0x30, DecalVariation +0x38, StyleRows +0x48, StyleCols +0x4c, RenderCfgAdditionInsteadOfDecal
+  +0x6a, CfgAdditionAtlas +0x70); `0x1420a1800` string helper; `0x140c68160` record fields; style 0
+  skip in `0x141dc8010` (0x141dc8077), `0x141dcae0a..10`, `0x141dc7350` (0x141dc7372); `0x141dc8010`
+  UV constants and prop-grid formula; `0x141dc7350` tile centre + prop offset + quaternion formula;
+  `0x141dc5f60`/`0x141dcade0`/`0x141dca5b0` quad/UV/turn formula; `0x140c660a0` node packing and
+  style drop at record+0x35 bit6 (0x40); `0x141dcb800`/`0x141dcbe40` skip alpha 0 / bit1 tests;
+  `0x140d07c30`/`0x140d06900`/`0x140d06980`/`0x140d08690` building ground-decal path; five cfg-less
+  plates with StyleRows 0 / StyleCols 0 (checked rows/cols in assets.xml for 101383/101385/101588/
+  24774; 18270 is BaseAssetGUID 101588, not re-read as a row today); `grounddecal` old note said
+  "15 files"; only 2 (`.txt`, `.txt.bin`) + variant exist in data0.rda and are unreferenced.
+- `confirmed today, NEW (not in old job-85 notes)`: record+0x35 **bit4 (0x10)** is
+  RenderCfgAdditionInsteadOfDecal and branches at `0x140c660a0` 0x140c663d1 to `0x140c6d340`
+  (CfgAdditionAtlas[picture] -> cfg visual object); bit5 (0x20) is IsRenderedExternally and makes
+  `0x140c660a0` skip the tile at 0x140c661d3 (all 10 rail/crossing-rail assets have it).
+- `INFERRED (from old TERRAIN-MAP doc, not recounted today)`: `0x140f4afb0` table has 3 region
+  nodes and max 11 connection names, so region-palette styles (AutoCreateStyle 0, Rails) get
+  rows=3, cols=11 from `0x140c68570` (call args rows=(end-begin)>>5, cols=i[arg3+0x20] confirmed
+  today; shipped rails diffuse 2816x768 = 11x3 cells fits that); rails' own drawing is job 227F.
+- `UNKNOWN`: `0x141dca5b0`'s `b[obj+0x50]==2` special 12-entry corner table (0x141dca67e) and who
+  sets +0x50=2; mode is only collected in opaque pass at 0x141dcbaf2.
+- `WRONG` in old note (line 3996 TERRAIN-MAP): it says the node-building step copies map cell bits
+  into node+0xc was inferred; today `0x140c660a0` 0x140c662a0..c5 is the writer (confirmed).
+  No other WRONG found in the facts used here.
+
+#### Address / byte table (what it does - viewer today - finds again)
+
+| Address / bytes | What the code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x1420eb540` (2897 B, table slot `0x1452c16f8`) | Street property reader: reads `CfgFileName` -> desc+0x18 (call 0x1420eb5ca 0x1420a1800), `DecalMapping` -> +0x30 (0x1420eb64e), `DecalVariation` -> +0x38 (0x1420eb686), `StyleRows` -> +0x48 dword (0x1420eb6bf), `StyleCols` -> +0x4c (0x1420eb6d2), `RenderCfgAdditionInsteadOfDecal` bool -> +0x6a (call 0x1420eb967 0x140077d90; `lea r8,[r14+6Ah]` at 0x1420eb956), `CfgAdditionAtlas` presence test 0x1420eb976 -> clear +0x70 vector 0x1420eb983 -> iterate Items (0x1420eb995 0x14008c250) and append 8-byte text entries | `quay_1800.rs` `Street::of` lines 705-722 reads cfg/mapping/variation/rows/cols; ignores +0x6a/+0x70 | tags at 0x1452b89d0 CfgFileName, 0x1452b8aa8 DecalMapping, 0x1452b8a98 DecalVariation, 0x1452b8a58 StyleRows, 0x1452b8a48 StyleCols, 0x1452b8938 RenderCfgAdditionInsteadOfDecal, 0x1452b8a08 CfgAdditionAtlas |
+| `0x1420a1800` (284 B) | Wide-string tag reader helper: presence test 0x14008cbc0 then allocates/reads string into target pointer; used for CfgFileName/DecalMapping etc. | not used (own XML parser) | calls at 0x1420eb64e/0x1420eb686/0x1420eb5ca |
+| `0x1420ebd47..0x1420ebd98` (inside 0x1420eb540) | CfgAdditionAtlas push: reads desc +0x70/+0x78, stride 8, pushes one 8-byte entry (wide string ptr) at 0x1420ebd93 (`call 0x1420a2570`) | not used | bytes `mov rcx,[rax+70h]` 0x1420ebd47, `sub rax,rcx; sar rax,3` 0x1420ebd52..55 |
+| `0x140c67730` (1328 B; called 0x140c6769d in map start 0x140c67640) | Creates style 0 at 0x140c6777e: `0x140c5c9c0(0, empty 0x14504cd5c, 0, 0, 10, 4)`; loops `vt5(363)` = all assets with Street property 363 (`mov edx,16Bh` 0x140c67843); skips AutoCreateStyle==0 at 0x140c67b3f (`cmp byte [r14+10h],0`); reads desc+0x4c (StyleCols) and +0x48 (StyleRows) at 0x140c67b9f/ba2 into stack20/28 and calls `0x140c5c9c0` at 0x140c67bba (NormalColor) and 0x140c67bde (InvalidColor) | no equivalent; quay_1800 has no style creation | `mov edx,16Bh` at 0x140c67843; `mov ecx,[rax+4Ch]` 0x140c67b9f; `mov eax,[rax+48h]` 0x140c67ba2; calls 0x140c67bba/0x140c67bde; tag `AutoCreateStyle` 0x1452b89e0 |
+| `0x140c5c9c0` (637 B) | Style creation sender: builds colour from arg3 bytes /255; if player message queue exists sends command 319 via vt6/vt7; else calls `0x141dc7cf0` directly at 0x140c5cc24 with (renderer, styleIdx, cfgString, colour, isGroundDecal, rows, cols) | not used | `call 0x141dc7cf0` at 0x140c5cc24; `mov edx,13Fh` 0x140c5caee |
+| `0x141dc7cf0` (649 B) | 80-byte style record init: resolves cfg path via `0x141e59210` at 0x141dc7e4a; colour xmm at +0x10; IsGroundDecal into bit2 of +0x20 (0x141dc7e79..89); rows from 6th arg at 0x141dc7e8d..ad -> +0x21 (max(1,u8)&0x7f); cols from 7th arg at 0x141dc7eb1..c8 -> +0x22; zeroes +0x28..+0x34; builds prop-slot vector at +0x38 via `0x141e05400` at 0x141dc7f40 with rows*cols entries of 72 B | `quay_1800.rs` builds prop cells itself, no style record | `mov r8d,[rsp+108h]` 0x141dc7e8d; `mov ecx,[rsp+110h]` 0x141dc7eb1; `or [..+21h],cl` 0x141dc7ead; `or [..+22h],dl` 0x141dc7ec8; `call 0x141e05400` 0x141dc7f40 |
+| `0x140c68160` (1039 B) | Builds 64-byte street record: empty CfgFileName -> style ids 0 and flag bit6 at 0x140c68202 `48 89 5D FB` / 0x140c68206 `41 80 CF 40`; else allocates 2 styles. Loads mapping block via `0x140c69180` at 0x140c68281; variation via `0x140c69390` at 0x140c68332 (skipped if desc+0x65 IsRenderedExternally at 0x140c6821f); copies StyleRows byte [desc+0x48] -> record+0x1c at 0x140c683b1..b6 and StyleCols [desc+0x4c] -> +0x1d at 0x140c683b9..be; pick offset word 0xFCFC (-4,-4) at 0x140c683c1; packs record+0x34 flags at 0x140c68412..65; packs record+0x35 flags at 0x140c68468..c5 where bit4 = desc+0x6a bit0 (RenderCfgAddition), bit5 = desc+0x65, bit7 = desc+0x66, bit6 = empty-cfg | not used | bytes `88 45 13`/`88 45 14` 0x140c683b6/be; `66 C7 45 15 FC FC` 0x140c683c1; `movzx eax,[r14+6Ah]` 0x140c6847a; packed byte at 0x140c684c5 `44 88 45 2C` |
+| `0x140c69180` (523 B; called 0x140c68281) | Mapping loader: hashes DecalMapping path, opens file, reads 512 bytes at 0x140c69308 (`sub edx,200h; mov r8d,200h` 0x140c692f8..), appends block to vector map+0x2a0, stores block index in record+0x0d | `quay_1800.rs` reads mapping file by path, 512 B check | call at 0x140c68281; bytes at 0x140c69308 |
+| `0x140c69390` (433 B; called 0x140c68332) | Variation loader: reads desc+0x38 path, parses via `0x140c71390`, stored at record+0x0e | `quay_1800.rs::Variations::read` | call 0x140c68332 |
+| `0x140c68f00` (634 B) | 8-neighbour mask: loops pairs at table `0x1451116f0` = `(-1,+1),(0,+1),(+1,+1),(+1,0),(+1,-1),(0,-1),(-1,-1),(-1,0)`; counts neighbour if same Street or `(this rec+0x18 & nbr rec+0x14)!=0`; returns mask 0..255 | `quay_1800.rs` reads table by exe patterns (AROUND/STARTS) and applies it in `laid` | table bytes today at 0x1451116f0: `ff ff ff ff 01 00 00 00 00 00 00 00 01 00 00 00 ...`; loop `0x140c68fca..` |
+| `0x140c6a3c0` / `0x140c71280` / `0x140c6aaa0` / `0x140c66560` | Picture/turn post-rules: M large blocks and S variations (hash of `x+(z<<16)+0xB0BF` / `+0x1617E`), quay neighbour replacement (places 11,12,30,31), transition_tiles 40 rules; all rewrite picture/turn before pack | `quay_1800.rs::Beside`/`Variations` implement Beside/S/M; transition rules not in this file | job 227A/B covers; table 0x1451116f0; streetdecal_var.txt etc. |
+| `0x140c730d0` (135 B) | Packs map cell dword +0x10: `((turn&3)*256) | u8(picture) | (old & 0xfffc0000)` at 0x140c73128 `((arg5&3)*256)|u8(arg4)|(old&0xfffc0000)` | `Laid{picture,turn}` equivalent | `home_10 = ((arg5 & 3) * 256) | u8(arg4) | (home_10 & 0xfffc0000)` 0x140c73128 |
+| `0x140c660a0` (1214 B; called 0x140c65cd9 in 0x140c65be0, 0x140c66029 in 0x140c65da0) | Tile-node builder from map cell: skip if record+0x35 bit5 (IsRenderedExternally) at 0x140c661d3 `test byte [..+35h],20h`; builds 16-byte node +0=x i16,+2=z i16,+4=height 0xFF7FFFFF (-FLT_MAX),+8=colour0,+0xc=packed: `(picture low byte | turn bits8..9)<<15/25` via 0x140c662a5..c5 (raw `and r8d,300h; shl r8d,2; movzx eax,al; or r8d,eax; shl r8d,0Fh`), then if record+0x35 bit6 (0x40) clear skip style at 0x140c662cf..dd else OR record+4 style; if record+0x35 bit4 (0x10) set (`test byte [r12+r13+35h],10h` 0x140c663d1, `je 0x140c664e8`) falls through to cfg-addition path and calls `0x140c6d340` at 0x140c664e1 (r8d=street GUID, r9d=picture, stack turn); else normal path adds node to style bucket at 0x140c664e8..518 and calls `0x140c6d920` at 0x140c66533 (clears old cfg-add at tile) | not used | bytes `43 F6 44 2C 35 10` 0x140c663d1; call 0x140c6d340 at 0x140c664e1; `43 F6 44 2C 35 40` 0x140c662c9; `call 0x140c6d920` 0x140c66533 |
+| `0x140c6d340` (1503 B; called 0x140c664e1) | Cfg-addition tile spawner: args rcx=street map mgr ([session+0x20]), rdx=node, r8d=street GUID, r9d=picture, stack turn. Looks up Street desc via asset table + `0x142010d90` at 0x140c6d3a4; checks `picture < (desc+0x78-desc+0x70)>>3` at 0x140c6d3b2..c4; entry = desc+0x70 + picture*8; converts it to path string via `0x140405750` at 0x140c6d3d2; empty path -> return; tile centre `x+0.5, z+0.5` at 0x140c6d520..54b, height via `0x1402670a0` at 0x140c6d4e1, quaternion by turn 0..3 (turn 0 identity at 0x140c6d6bd); calls `0x141c587d0` at 0x140c6d7ec (queue [0x1462d6d58], player id, 1, id 0x1400962f0, cfg path, pos); 0x141c587d0 writes message type 69 to player queue or falls to `0x141c5f6a0` at 0x141c588f8; `0x141c5f6a0` calls `0x141e5d7f0` at 0x141c5f74a (normalizes cfg path, resolves via `0x141e570d0` -> `0x141e59210`, creates cfg visual instance), registers id via `0x141c54a60` at 0x141c5f763 and posts via `0x141c55040` at 0x141c5f78a | not used; no CfgAddition code in Rust | `call 0x140405750` 0x140c6d3d2; `mov rcx,[rax+70h]` 0x140c6d3b2; `mov esi,r9d` 0x140c6d379; `call 0x141c587d0` 0x140c6d7ec; `0x141e5d7f0` call at 0x141c5f74a |
+| `0x1402670a0` (101 B; called 0x140c6d4e1) | Tile centre -> terrain/height helper: takes packed x,z, calls `0x140288720` with x+0.5,z+0.5 and mode 1; returns height in xmm0 and object/terrain info | viewer samples own terrain | `0x140288720` call 0x1402670e9; constants 0.5 at 0x14550d700 |
+| `0x141dc4ea0` (403 B; called 0x141e96a33) | Lazy style setup: walks street render object's style list; for each style with cfg object and bit0 not set calls `0x141dc8010` at 0x141dc4f5a | not used | `call 0x141dc8010` 0x141dc4f5a |
+| `0x141dc8010` (2299 B) | Style setup: returns immediately if `q[style+0]==0` (style 0) at 0x141dc8077 `test rcx,rcx / je`; finds cfg group kind 7 (DECAL) via 0x141cc6be0 at 0x141dc8097; takes first material q[group+0x48]; checks mat+0x70; loads `data/shaders/fx/street.fx` (lea at 0x141dc80e3) and creates effect via `0x141e7ba20` at 0x141dc8104, stores at style+0x08 at 0x141dc811b; copies material params via 0x141ec9cb0/0x141eca310 at 0x141dc81ab/b8; reads rows/cols style+0x21/+0x22 at 0x141dc81c5.. (shift 8 = *256); sets bit1 of style+0x20 at 0x141dc81f3 `80 4B 20 02`; computes insetU +0x28 = 2.5/(cols*256) (`divss`, store 0x141dc8219), insetV +0x2c = 2.5/(rows*256) (0x141dc821e), deltaU +0x30 = 1/cols - 2*insetU (0x141dc8268), deltaV +0x34 = 1/rows - 2*insetV (0x141dc826d); flags at 0x141dc827e..8343; finds kind 4 prop container 0x141dc8350; loops rows x cols with Extents.x (DECAL cfg +0xa0) at 0x141dc83b8..cb and Extents.z (+0xa8) at 0x141dc83cb/t7/t8, cell centre x=col+0.5-Extents.x (`t8 = float(col)+(-Ext.x)+0.5`), z=Extents.z-row-0.5 (`t7 = Ext.z-float(row)-0.5`); compares prop placed mesh-box centre (mesh+0x38, variant+0xc0..c8, rotated/scaled at 0x141dc84db..0x141dc8759) within 0.5; stores 72-byte slot at style+0x38[cols*row+col] at 0x141dc87a7..87f2 and subtracts cell centre from offset at 0x141dc8802/8829 | `quay_1800.rs::Street::props` lines 726-755 reads DECAL Extents and PropContainers, does same cell centre, matches raw `<Position>` not mesh box; no UV/effect/prop-slot record | bytes `80 4B 20 02` 0x141dc81f3; `movzx edx,[rbx+21h]; movzx r8d,[rbx+22h]` 0x141dc81c5/81d1; 2.5 constant 0x14550dad0; 1 constant 0x14550d868; lea `data/shaders/fx/street.fx` 0x145200670 at 0x141dc80e3; call 0x141e7ba20 at 0x141dc8104; call 0x141cc6be0 at 0x141dc8097; call 0x141cc6be0(t1,4,0) at 0x141dc8350 |
+| `0x141dc5f60` (2330 B; called 0x141dc5938 in 0x141dc58f0 when object+0x34 bit2) | Builds street flat quads + props: active node count i[obj+0xe0]*4 vertices in global 0x146421bf0 (36 B P3f_T3f_N3f; strings `P3f_T3f_N3f`,`G3f_B3f`), second stream 0x146421c10 (24 B G3f_B3f), 6 R16 indices per node 0x146421c30, line indices 0x146421c50 only if obj+0x50==1 (0x141dc6196); calls style group count `0x141dca3e0` at 0x141dc627c; per node calls `0x141dcade0` at 0x141dc62a9; normals `0x141dc8940` at 0x141dc62de; uploads `0x141dc6920` at 0x141dc62e6 (StreetVB/StreetIB names in strings); per node prop spawner `0x141dc7350` at 0x141dc66ac | no equivalent; quay_1800 only builds prop Mounts | call 0x141dcade0 0x141dc62a9; call 0x141dc6920 0x141dc62e6; call 0x141dc7350 0x141dc66ac; bytes `48 89 5C 24 08` start 0x141dc5f60 |
+| `0x141dcade0` (871 B; called 0x141dc62a9) | Per-node builds 4 corners + UV: reads cols=style+0x22&0x7f (`0x141dcae88`), picture=(node+0xc>>15)&0x3ff (`0x141dcaea7..ae`), `div eax,ecx` at 0x141dcaebc -> row=quotient in r13d, col=remainder in r15d (`0x141dcaec4 sub r15d,ecx`); calls `0x141dca5b0` at 0x141dcb02a with (renderer, obj, node, style, corner, row r13, col r15, fade, ..., cornerFlag); then `0x141dcad10` at 0x141dcb074 adds 6 indices; in mode obj+0x50==2 cornerFlag = (row*cols+col)&1 = picture&1 at 0x141dcb050..69 | not used | bytes `0F B6 4D 22` 0x141dcae88; `div eax,ecx` 0x141dcaebc; `sub r15d,ecx` 0x141dcaec4; call 0x141dca5b0 0x141dcb02a; call 0x141dcad10 0x141dcb074 |
+| `0x141dca5b0` (1884 B; called 0x141dcb02a) | Writes quad vertices/UVs: world pos x=u16[node]+cx, z=u16[node+2]+cz at 0x141dcaa21/0x141dcaa27; turn=(node+0xc>>25)&3 at 0x141dcaa5f; corner UV base by turn: t0 (cx,1-cz) 0x141dcaad9, t1 (cz,cx) 0x141dcaabd, t2 (1-cx,cz) 0x141dcaa9a, t3 (1-cz,1-cx) 0x141dcaa70; U=f[+0x30]*u0+f[+0x28]+col/cols (0x141dcab0e..73), V=f[+0x34]*v0+f[+0x2c]+row/rows (0x141dcab28..8a); y=0 then node+4 if != -FLT_MAX else `0x141dccf90(terrain,x,z)` at 0x141dcabc4; mode obj+0x50==2 uses 12-entry corner table 0x141dca67e..6f3 | not used | bytes `41 8B 45 0C; C1 E8 19; 83 E0 03` 0x141dcaa55/5f; `F3 0F 11 44 98 0C` 0x141dcaa85; `call 0x141dccf90` 0x141dcabc4 |
+| `0x141dccf90` (176 B) | Terrain height query: if terrain+0xa0 nonzero fixed plane formula at 0x141dccfe8; else `0x141dccad0` FindIsland; none -> -12 (0x14550e26c); else bilinear `0x141dd87c0` at 0x141dcd03b | viewer samples own terrain | `0x141dccfa1`, `0x141dcd00a` (-12), call 0x141dd87c0 at 0x141dcd03b |
+| `0x141dc7350` (2082 B; called 0x141dc66ac) | Per-tile prop spawner: style b[node+0xc]!=0 at 0x141dc7372; picture=(node+0xc>>15)&0x3ff < slot count at 0x141dc73f3; slot mesh q[style+0x38+pic*72]!=0 at 0x141dc7404; allocates instance `0x141e92ec0` at 0x141dc7411; sin/cos half-angle sinf 0x14499aa00 at 0x141dc7523 and cosf 0x144999cf0 at 0x141dc754a of turn*pi/2; tile centre i[node]+0.5, i[node+2]+0.5; slot offset (+8/+0xc/+0x10) rotated by turn, quaternion slot +0x18.. combined, scale +0x28; y from node+4 if != -FLT_MAX else `0x141dccf90` at 0x141dc795d plus offset y; writes inst+0x40 pos, +0x50 quat, +0x60 scale, +0x70 colour, +0x78 flags at 0x141dc7992..79bd; queues `0x141d10860` at 0x141dc7b33 | `quay_1800.rs::put` lines 624-657 makes Mount per prop at tile x,z turned `place.then(*inner)`; no flat decals | bytes `0F 84 E6 07 00 00` 0x141dc7372; `movss xmm12,[-0]` 0x141dc750e; calls 0x14499aa00/0x144999cf0 0x141dc7523/0x141dc754a; call 0x141d10860 0x141dc7b33 |
+| `0x141dcb800` (1592 B; called 0x141c39335 from pass #3 0x141c39330 mode1, 0x141c395a5 from pass #30 0x141c395a0 mode2) | Street pass collector: requires renderer+0x28 effect nonnull and effect+0x151; walks street objects; at 0x141dcbae0 `t7=f[style+0x1c]; if 0 skip`; mode obj+0x50==2 only collected in opaque pass (0x141dcbaf2), no-Zpass; sorts into 6 buckets; calls group draw `0x141dcbe40` at 0x141dcbd32 etc | no street pass in viewer | strings/notes: passes #3 "Streets (Z Pre-Pass)" and #30 "Streets"; bytes `0F AF ..`; callers 0x141c39335/0x141c395a5 |
+| `0x141dcbe40` (1436 B; called from 0x141dcb800) | Group draw: reads style at renderer+0xc8+80*style (`lea rbx,[rax+rax*4]; shl rbx,4` 0x141dcc0ee..f8), skips if style+0x20 bit1==0 (`F6 43 20 02` 0x141dcc0ff), skips alpha f[style+0x1c]==0 (`F3 0F 10 43 1C; ucomiss xmm0,xmm6; je` 0x141dcc109..113), binds style+0x08 effect (street.fx) | not used | bytes at 0x141dcc0ff/0x141dcc109..113; renderer style vector renderer+0xc8 stride 80 |
+| `0x140d07c30` (2645 B; called 0x140d0520c in 0x140d051b0) | Building ground-decal layout: reads Blocking desc via 0x14200b490 at 0x140d07c84; visible Street id via 0x140d06900 at 0x140d07cae; invisible via 0x140d06980 at 0x140d07cbe; extra at 0x140d07ce4..f0 (+0x24); checks dummy name `"groundbase"` at 0x140d07d98 (string 0x14511c650), lookup 0x140cac880 at 0x140d07db4, branch 0x140d07dbf -> block 0x140d080f0 (in same function) lays GroundDecalAsset on dummy box; else only if Blocking+0x35 HasBuildingBaseTiles (0x140d07de1 `80 78 35 00`) tiles QuayArea/InvisibleQuayArea/ExtraBlocker or BuildBlocker via `0x140cb1850`/`0x140cb20d0` (calls 0x140d07eff/0x140d07fc9/0x140d080c4) | `quay_1800.rs::read`/`areas`/`put` implements building->Street selection and own tile raster (`middles`, `is_inside`) lines 383-460, 624-657; no engine tiler | tags `groundbase` 0x14511c650; bytes `74 03 ... 80 78 35 00` 0x140d07de1; calls 0x140cb1850 at 0x140d07eff, 0x140d07fc9, 0x140d080c4 |
+| `0x140d06900` (124 B) / `0x140d06980` (124 B) | Visible / invisible Street id of a building: Blocking+0x1c / +0x20 unless OverwriteGroundDecalWithRegionQuay (+0x28) then region config +0x110 / +0x114; called 0x140d07cae/cbe | `quay_1800.rs` implements same override via region array | bytes `80 78 28 00 75 08 8B 40 1C C3`; return `i[r6+110h]` / `i[r6+114h]`; callers 0x140d07cae/cbe |
+| `0x140d08690` (401 B; callback 0x140d77450 at 0x140d77459) | Per-tile write of building ground decal into session street map: if closure+0x18 (BuildDecalOutside) ==0 checks session area grid +0xf8/+0xfc/+0x100/+0x108; skips unless word !=0, (w&0x3f)!=0, w>=0x2000 (bytes `test al,3Fh; cmp ax,2000h; jb` 0x140d08736..44); optional map grid +0x368 -> street table +0x278; else closure+0x10 id; calls `0x140c5f3f0` at 0x140d08802 | `quay_1800.rs` lays own tiles, no area-id filter | bytes at 0x140d08736..44; call 0x140c5f3f0 0x140d08802; callback vt2 0x140d77450 |
+| `0x140c5f3f0` (220 B; called 0x140d08802) | Street map cell writer: bounds check, finds Street record by asset GUID in table q[arg1+0x278] stride 64, stores number at cell+0x14 and flag at +0x16, updates neighbours via `0x140c63260` | `quay_1800.rs::laid` keeps own map | bytes `48 8B 5C 24` etc; call 0x140c63260 at 0x140c5f4ac |
+| `0x141875d40` (3527 B) | Feedback actor door lookup: asks building model dummy `"feedback_door"` at 0x141875f87; unrelated to street picture | viewer uses feedback_door for people/actors, not street | string 0x14519a2e0; about feedback_door: 643 .fc, 648 mentions (643 Name, 5 StartDummyGroup) |
+| `0x140eea260` (840 B) | Feedback document token parser: compares `"door"` at 0x145136134 via 0x14004f950 at 0x140eea396; parses `...ms` tokens; unrelated to street picture | not used for streets | string 0x145136134; call 0x14004f950 at 0x140eea396 |
+
+(For the four job-227A/B mapping/variation functions above I did not repeat their complete tables
+here; see parent job 227 for (a)/(b). The picture pipeline below says where their output enters.)
+
+#### Picture pipeline (from tile to pixels, whole)
+
+1. **Tile's Street and cell.** A tile in the session street map holds the Street asset id and a
+   cell dword at cell+0x10, packed by `0x140c730d0` (call sites 0x140c6aa27, 0x140c6acfa):
+   `cell = (old & 0xfffc0000) | ((turn & 3) << 8) | u8(picture)`.
+   For building ground plates the same cells are written by `0x140d08690` -> `0x140c5f3f0`
+   from `0x140d07c30` (visible/invisible/extra Street ids from Blocking).
+2. **Tile-node packing (`0x140c660a0`).** Called from `0x140c65be0` (0x140c65cd9) and `0x140c65da0`
+   (0x140c66029) while walking the street map, it looks up the 64-byte street record by the tile's
+   street type byte, reads the cell dword:
+   - If `record+0x35 & 0x20` (IsRenderedExternally, bit5) is set -> tile is skipped (0x140c661d3).
+     All 10 shipped assets with `<IsRenderedExternally>1</IsRenderedExternally>` are Rails and rail
+     crossings (1010136, 1010165, 1010183, 1010584, 101409, 80138, 119035, 273697, 273698, 273699).
+   - Node at stack s_58 (16 bytes): `+0` x i16, `+2` z i16, `+4` float `-FLT_MAX` (bytes
+     `C7 45 EB FF FF 7F FF` at 0x140c66292), `+8` colour 0, `+0xc` packed:
+     `(picture & 0xff) << 15 | ((cell>>8)&3) << 25 | (old & 0xf0000000)` (0x140c662a0..c5).
+     If `record+0x35 & 0x40` (empty CfgFileName flag, bit6) is set, the low style byte stays 0;
+     else ORs `record+4` (NormalColor style id / InvalidColor `record+8` for another list).
+   - If `record+0x35 & 0x10` (RenderCfgAdditionInsteadOfDecal, bit4) is set: branch to
+     cfg-addition path (see step 6); otherwise add node to the normal street node list and call
+     `0x140c6d920` to clear any cfg-addition record at that tile.
+3. **Style setup (`0x141dc4ea0` -> `0x141dc8010`).** Before drawing, each style record (80 B at
+   renderer+0xc8, style index = node style byte) is set up:
+   - `q[style+0]` is the cfg object; if null (style 0 placeholder made by
+     `0x140c67730`: `0x140c5c9c0(0, "", 0, 0, 10, 4)`), `0x141dc8010` returns at 0x141dc8077:
+     nothing is drawn for style 0.
+   - It finds the `.cfg` group kind 7 (`<Decals><Config>`, 0x141cc6be0 at 0x141dc8097), takes its
+     first material (q[group+0x48]), requires material param ptr q[mat+0x70], loads
+     `data/shaders/fx/street.fx` (0x141dc80e3) with `0x141e7ba20` (0x141dc8104) and stores the
+     effect at style+0x08 (0x141dc811b); copies material textures/params with
+     `0x141ec9cb0`/`0x141eca310` (0x141dc81ab/b8).
+   - Rows = `b[style+0x21] & 0x7f`, Cols = `b[style+0x22] & 0x7f` (set by `0x141dc7cf0` from
+     Street `StyleRows`/`StyleCols`, min 1). If either is 0, returns at 0x141dc81e5/ed.
+   - Sets bit1 of `style+0x20` (0x141dc81f3) and computes 4 UV floats:
+     `style+0x28 insetU = 2.5/(cols*256)`
+     `style+0x2c insetV = 2.5/(rows*256)`
+     `style+0x30 deltaU = 1/cols - 2*insetU = 251/(256*cols)`
+     `style+0x34 deltaV = 1/rows - 2*insetV = 251/(256*rows)`.
+   - Reads DECAL block `<Extents.x>` (`+0xa0`) and `<Extents.z>` (`+0xa8`), scans kind 4
+     PropContainers (0x141cc6be0 kind 4 at 0x141dc8350) and fills `StyleCols*StyleRows` prop slots
+     at style+0x38 (72 B each): for row=0..rows-1, col=0..cols-1 cell centre is
+     `C.x = col + 0.5 - Extents.x`, `C.z = Extents.z - row - 0.5`; first prop whose placed
+     mesh-box centre is within 0.5 in x and z is copied, and its offset becomes
+     `(prop.Position.x - C.x, prop.Position.y, prop.Position.z - C.z)`.
+4. **Flat decal quad (`0x141dc5f60` -> `0x141dcade0` -> `0x141dca5b0`).** For every active node:
+   - picture = `(node+0xc >> 15) & 0x3ff`; cols = style+0x22&0x7f; `row = picture / cols`,
+     `col = picture % cols` (0x141dcae88..ec7); turn = `(node+0xc >> 25) & 3`;
+     picture `0..` beyond rows*cols is not clamped; if style==0 skip at 0x141dcae0a/10.
+   - World positions of 4 corners `(cx,cz) in {0,1}^2`: `x = tx + cx`, `z = tz + cz` (tx,tz are
+     the u16 at node+0/+2). Height starts 0; if `f[node+4] != -FLT_MAX` use it, else
+     `0x141dccf90(terrain, x, z)` per corner (building ground-decal cells write -FLT_MAX at
+     0x140c63086, so they follow terrain).
+   - UV corner base `(u0,v0)` by turn: turn0 `(cx, 1-cz)`; turn1 `(cz, cx)`; turn2 `(1-cx, cz)`;
+     turn3 `(1-cz, 1-cx)`. (Each +1 turn maps `(u0,v0)->(1-v0,u0)`; the quad corners stay in the
+     world, only UV corner is turned.)
+   - `U = col/cols + insetU + deltaU * u0`
+     `V = row/rows + insetV + deltaV * v0`
+     written at vertex+0x0c / +0x10 of the 36-byte `P3f_T3f_N3f` stream; 6 indices per node
+     `0x141dcad10`: cornerFlag 0 -> `[0,2,1,1,2,3]` (indices relative to base vertex, raw
+     0x141dcad31..83); normals built by 0x141dc8940; buffers uploaded by 0x141dc6920
+     (StreetVB/StreetIB).
+   - If the style has prop slots (`style+0x38[picture]` mesh nonnull), `0x141dc7350` spawns one
+     prop at the tile: `pi = picture`; `t = turn*pi/2`, half-angle `S=sin(-t/2) = -sin(t/2)`, `C=cos(t/2)` (**corrected 2026-12-30 W7:** `0x141dc750e/71a` loads -0 and `xorps` flips sign at `0x141dc751a` before `mulss 0.5` and `sinf` at `0x141dc7523`; final position formula remains consistent with rotation by -t);
+     offset o=(slot+8, slot+0xc, slot+0x10); position:
+     `X = tx+0.5 + o.x*cos(t) - o.z*sin(t)`,
+     `Z = tz+0.5 + o.x*sin(t) + o.z*cos(t)`,
+     `Y = (node+4 != -FLT_MAX ? node+4 : Height(X,Z)) + o.y` (Height = 0x141dccf90, -12 if no
+     island); quaternion `q_out = q_turn * q_prop` with `q_turn` built from S,C; scale unchanged;
+     colour slot+0x30.., flags slot+0x40.
+5. **Draw passes (`0x141dcb800`, `0x141dcbe40`).** Pass #3 (Z pre-pass, callback 0x141c39330 ->
+   `0x141dcb800(p,1)`) and pass #30 (Opaque, callback 0x141c395a0 -> `0x141dcb800(p,2)`) collect
+   the street objects into buckets; a style with alpha `f[style+0x1c]==0` or bit1 of style+0x20
+   clear is skipped; group draw binds `style+0x08` effect (`street.fx`) with the cfg's DECAL
+   material. Mode `b[obj+0x50]==2` is drawn only in pass 2 (opaque) and uses the 12-entry UV
+   corner table; purpose UNKNOWN.
+6. **Cfg additions instead of decal (`0x140c6d340`).** For a tile whose record+0x35 bit4 is set
+   (Street asset has RenderCfgAdditionInsteadOfDecal=1):
+   - picture number (low byte of cell) is used as an index into Street desc+0x70
+     (CfgAdditionAtlas, vector of 8-byte text entries); if `picture >= (end-begin)/8` nothing is
+     spawned; else path string = entry[picture] (0x140405750); empty path -> nothing.
+   - tile centre `(tx+0.5, height via 0x1402670a0, tz+0.5)`; orientation from turn (0..3).
+   - `0x141c587d0` sends message type 69 with the cfg path to the player's queue or calls
+     `0x141c5f6a0` locally; `0x141c5f6a0` calls `0x141e5d7f0` (path normalize + resolve cfg
+     through `0x141e570d0` -> `0x141e59210`; create cfg visual instance), registers it with an id
+     (0x141c54a60) and posts it (0x141c55040). Thus the visible piece is the cfg's own models
+     (e.g. Canal entry 0 `irrigation_channel_single_01.cfg` has `<Models>` with
+     `irrigation_channel_single_01_lod0.rdm` and a `<Decals>` terrain material). No flat street
+     quad is made for such a tile. The receiver's exact draw of that cfg visual was not chased
+     further (it is the generic cfg visual object path).
+
+#### Tables
+
+##### Street desc / record / style fields used (what naming, not by neighbour)
+
+- Street desc (property 363; `0x1420eb540`): `+0x10 AutoCreateStyle` (bool, default 1),
+  `+0x18 CfgFileName`, `+0x20 NormalColor`, `+0x24 InvalidColor`, `+0x28 BridgeAsset`,
+  `+0x2c InternalID`, `+0x30 DecalMapping`, `+0x38 DecalVariation`, `+0x40 HidePropsAfterBuilding`,
+  `+0x44 HidePropsWhileBuilding`, `+0x48 StyleRows` (dword), `+0x4c StyleCols` (dword),
+  `+0x50 Quality`, `+0x54 OverbuildRule` index, `+0x58 SpeedFactor`, `+0x5c IsLogicRoad`,
+  `+0x5d IsRailway`, `+0x5e IsGroundDecal`, `+0x5f IsHarbour`, `+0x60 IsPlazza`,
+  `+0x61 UsesObjectHighlighting`, `+0x62 IsCanal`, `+0x63 IsDirtCanal`, `+0x64 CanBuildOnShore`,
+  `+0x65 IsRenderedExternally`, `+0x66 IsDeletable`, `+0x67 CheckComplexID`,
+  `+0x68 HasFeedbackPathPlanningPenalty`, `+0x69 IsIrrigationPipe`,
+  `+0x6a RenderCfgAdditionInsteadOfDecal`, `+0x70 CfgAdditionAtlas` vector (8-B text entries).
+- 64-byte street record (`0x140c68160`): `+0` asset GUID (used to fetch desc), `+4` normal style
+  byte, `+8` invalid style byte, `+0x0c` InternalID byte, `+0x0d` mapping block index,
+  `+0x0e` variation index, `+0x1c StyleRows` byte, `+0x1d StyleCols` byte, `+0x1e` pick offset
+  word `0xFCFC` (-4,-4), `+0x34` flags (bit0 IsLogicRoad, bit1 IsRailway, bit2 IsGroundDecal,
+  bit3 IsHarbour, bit4 IsPlazza, bit5 CanBuildOnShore, bit6 IsIrrigationPipe,
+  bit7 UsesObjectHighlighting), `+0x35` flags (bit0 IsCanal, bit1 IsDirtCanal, bit2 desc+0x9c&1,
+  bit3 desc+0xa8&1, bit4 RenderCfgAdditionInsteadOfDecal, bit5 IsRenderedExternally,
+  bit6 no-cfg/empty CfgFileName, bit7 IsDeletable).
+- 80-byte style record (`0x141dc7cf0`/`0x141dc8010`): `+0x00` cfg object, `+0x08` effect instance
+  (street.fx), `+0x10..+0x1c` colour RGBA floats (alpha at +0x1c), `+0x20` flags (bit0 built,
+  bit1 effect+UV ready at 0x141dc81f3, bit2 IsGroundDecal), `+0x21 rows`, `+0x22 cols`,
+  `+0x24` material mode bits, `+0x28 insetU`, `+0x2c insetV`, `+0x30 deltaU`, `+0x34 deltaV`,
+  `+0x38` vector of 72-byte prop slots indexed `cols*row + col = picture`.
+
+##### Atlas / UV formulas with shipped numbers
+
+For any style with rows R, cols C and picture p:
+- `row = floor(p / C)`, `col = p % C` (unsigned div/remainder in 0x141dcade0).
+- `insetU = 2.5 / (256*C)`, `insetV = 2.5 / (256*R)`;
+  `deltaU = 1/C - 2*insetU = 251/(256*C)`, `deltaV = 1/R - 2*insetV = 251/(256*R)`.
+- For corner (cx,cz) in {0,1}^2 and turn (0..3): `(u0,v0)` = t0 `(cx,1-cz)`,
+  t1 `(cz,cx)`, t2 `(1-cx,cz)`, t3 `(1-cz,1-cx)`.
+- `U = col/C + insetU + deltaU*u0`, `V = row/R + insetV + deltaV*v0`.
+- Cell dimensions in world: the quad is 1x1 tile regardless of R,C; texture cell is 256x256
+  texels with 5-texel rim (2.5 each side).
+
+Shipped proof (extracted cfgs/textures; DDS header width/height read directly):
+| Street asset | StyleRows / StyleCols | Source | DECAL cfg Extents (x,y,z) | Diffuse texture (shipped dds) | Props |
+|---|---|---|---|---|---|
+| 1000178 Dirt Street | absent -> defaults 9 / 4 (properties.xml) | earth_street_01.cfg | 2.0, 0.5, 4.5 (=4*0.5 x 9*0.5) | earth_street_01_diff_0.dds 1024x2304 (4 cols x 9 rows x 256) | 0 (no PropContainers) |
+| 1010035 Stone Street | 12 / absent -> default 4 | earth_street_02.cfg | 2.0, 0.5, 6.0 (=4*0.5 x 12*0.5) | earth_street_02_diff_0.dds 1024x3072 (4 x 12) | 0 |
+| 100446 Quay System Base | 8 / 8 | quay_system_01.cfg | 4.0, 4.0 (8x8 cells) | DECAL diffuse `default_model_transparent_diff.psd` (transparent quad) | 1 PROPCONTAINER, 60 PROP entries (60 FileName) |
+| 112842 Canal | absent/absent; RenderCfgAddition=1, CfgAdditionAtlas 37 entries | no CfgFileName | n/a | cfg pieces from atlas (entry 0 irrigation_channel_single_01.cfg with Models/Decals) | n/a |
+| 1010136 Rails | 11 / 3 (AutoCreateStyle 0, IsRenderedExternally 1) | earth_street_03.cfg | 5.5, 0.7, 1.5 | earth_street_01_diff_0.dds under earth_street_03: 2816x768 = 11x3 cells | PropContainers present; skipped by street node builder due to bit5 |
+
+Worked number (Dirt Street, p=5 from `streetdecal.txt.bin` mask 0xAA = bytes at offset 340 -> picture
+5, turn 3):
+- row = 5/4 = 1, col = 5%4 = 1.
+- insetU = 2.5/1024 = 0.00244140625; insetV = 2.5/2304 = 0.0010850694444444444.
+- deltaU = 0.25 - 2*0.00244140625 = 0.2451171875; deltaV = 1/9 - 2*0.00108506944444 = 251/2304 =
+  0.1089409722222.
+- turn 3 at corner (cx=0,cz=0) -> u0=1, v0=1 -> U = 0.25+0.00244140625+0.2451171875=0.49755859375;
+  V = 1/9+0.001085069444+0.108940972222=0.221137152777... (**corrected 2026-12-30 W8**, was 0.221136); at (1,0) -> u0=1,v0=0 -> V = 0.112196...
+  Corner world positions for tile (10,20): (10,20),(11,20),(10,21),(11,21), each with terrain y.
+- `streetdecal.txt.bin` direct bytes read: mask 0x00 -> picture 0, turn 3; 0x02 -> 1,1;
+  0x08 -> 1,0; 0x22 -> 2,3; 0x88 -> 2,2; 0xAA -> 5,3; 0xFF -> 14,3.
+- Transition rules (`transition_tiles.txt`, 40 rules, max new picture = 44) fit Stone's 48 cells.
+- Quay cell example: Extents.x=4.0, Extents.z=4.0; prop `quay_system_01_01_01.prp` at
+  `(3.5, -0.5, 3.5)` matches col=7,row=0 -> cell centre `(7+0.5-4=3.5, 4-0-0.5=3.5)`, slot index
+  `8*0+7 = 7`; stored offset `(0,-0.5,0)`; at turn 0 tile `(tx,tz)` it stands at
+  `(tx+0.5, Height, tz+0.5)` + (0,-0.5,0), quaternion = prop quaternion.
+
+##### CfgAdditionAtlas (shipped counts)
+- assets.xml has 12 `<RenderCfgAdditionInsteadOfDecal>1</...>` Street assets:
+  25957 CDLC12 Lake System (28 cfg items), 26059 Light (28), 112842 Canal (37),
+  117786 Crossing Canal-Street (2), 127913 Crossing Canal-FastStreet (2),
+  601933 Canal System #1 (28), 451 Crossing Canal-Street (2), 452 Crossing Canal-FastStreet (2),
+  453 Canal System #2 (28), 510 Crossing DirtCanal-Street (2), 511 Crossing DirtCanal-FastStreet
+  (2), 454 Shrub System (28). (assetspc.xml additionally says 10 times as element; counts there
+  not recounted.)
+- Canal 112842 item list first 7: 0 irrigation_channel_single_01.cfg, 1 irrigation_channel_end_01.cfg,
+  2 irrigation_channel_short_01.cfg, 3 irrigation_channel_curv_01.cfg, 4 irrigation_channel_3way_01.cfg,
+  5 irrigation_channel_cross_01.cfg, 6 irrigation_channel_curv_bassin_01.cfg; entries 15..36
+  mostly repeated irrigation_channel_unsupported_01.cfg (37 total; max picture from
+  canaldecal_var.txt = 36 via `S 2 36 2 1`, M lines 24..27, 28..31; indices 0..36 match).
+
+##### Door / building ground plate data counts (assets.xml, 104,190 `<Asset>` lines)
+Command: streaming parser over extracted `data/config/export/main/asset/assets.xml` (67 MB
+compressed, 289,292,488 B) into `streets.tsv` / `blocks.tsv`, plus Select-String counts.
+- `<Entrance` 0; `<Door` 0; `StreetDock` 0; `EntranceDummy` 0 in assets.xml.
+- properties.xml: `Door` 0, `StreetDock` 0, `Entrance` 1 (unrelated description text containing
+  word; not a property), `StreetOutside` 1 default value 0.
+- assets.xml tags: `<StreetOutside` 0, `<BuildDecalOutside` 0, `<GroundDecalAsset>` 262 occurrences
+  (262 asset blocks with GroundDecal* tags), `<GroundDecalInvisible>` 186, `<GroundDecalAssetExtra>`
+  24, `<HasBuildingBaseTiles>` 200.
+- Of 58 assets with `<Template>Street</Template>` in assets.xml: 40 with CfgFileName, 50 with
+  DecalMapping, 25 with StyleRows, 20 with StyleCols, 31 with IsGroundDecal=1 (ground plates).
+  (76 `<Street>` property elements total; engine iterates property 363 = Street assets.)
+- Blocking assets with ground decal tags: 0 `ResidenceBuilding`; main templates are HarborOrnament
+  62, Farmfield 32, HarborBuildingAttacker 18, HarborWarehouse7 11, FactoryBuilding7 9,
+  BridgeBuilding 5, HarborWarehouseStrategic 5, QuestLighthouse 5, Shipyard 2, etc. (our parser
+  also saw 53 anonymous/override blocks and 26 Actions blocks whose template/name was not printed;
+  not used for the door conclusion).
+- exe strings: `text "StreetDock"` 0 found; `text "door"` 2 found (`door` at 0x145136134,
+  `feedback_door` at 0x14519a2e0); `about feedback_door` 643 .fc files, 648 mentions (643 Name,
+  5 StartDummyGroup).
+- `grounddecal.txt` / `.bin` exist (279 B / 512 B) but `about grounddecal.txt.bin`: not in settings
+  files, in no shipped text file; 0 references.
+
+#### UNKNOWN / INFERRED / NOT PRESENT
+
+- PROVEN (exe today): reader offsets, default data values, record/style layout, record+0x35 bit
+  meanings, style 0 skip, style UV constants, quad world size/height, prop grid formula and spawn
+  transform, cfg-addition branch and atlas indexing, building ground-decal call path, absence of
+  door tags/strings in settings/exe text, shipped texture dims/Extents/prop counts.
+- INFERRED: Rails style rows/cols from region table = 3/11 (call args confirmed; table counts
+  quoted from old note not recounted today); visible doorstep/paving at a building's door is part
+  of the building's own model/cfg (no engine door decal/cfg/tag found); prop match ±0.5 uses
+  placed mesh-box centre (code math at 0x141dc84db..8759 read in short, mesh centre field meaning
+  from old note); the identity of the 53 anonymous asset blocks in blocks.tsv not investigated.
+- UNKNOWN: who sets street render object `+0x50==2` (special 12-entry corner table at
+  0x141dca67e..6f3, only pass 2 at 0x141dcbaf2); exact turn-quaternion sign cases inside
+  0x140c6d340 (four sin/cos cases exist; turn 0 identity confirmed); how the cfg visual object
+  created by 0x141e5d7f0 is drawn downstream (generic cfg visual path not chased); purpose of
+  unreferenced grounddecal.txt.bin; how rails themselves are drawn (job 227F).
+- NOT PRESENT (with counts): door decal/cfg/tag (0 in 104,190 assets lines, 0 Door/StreetDock in
+  properties.xml, 0 StreetDock/String in exe, only 2 door strings used by feedback systems);
+  flat street quad shader `data/shaders/fx/street.fx` and CfgAddition handling in our Rust
+  (grep rust for `street.fx|CfgAdditionAtlas|RenderCfgAdditionInsteadOfDecal`: only 117
+  `model_street.fx` in material.rs:269; no 1800 street.fx); transition rules in quay_1800.rs not
+  found by name (not searched exhaustively; do not claim as NOT PRESENT without a grep count).
+
+#### 12 cheap checks (as applied)
+
+1. **Direction of comparisons:** style 0 returns when `q[style+0]==0` (`test rcx,rcx; je
+   0x141dc88bd` 0x141dc8073..77) — null means return; record+0x35 bit4 test at 0x140c663d1: `je
+   0x140c664e8` means bit4=0 -> normal path, bit4=1 -> cfg addition; tile skip at 0x140c661d3
+   `test [rec+0x35],0x20` `jne 0x140c66523` means bit5=1 -> skipped; tile filter 0x140d08736/44:
+   `je` skip if (w&0x3f)==0, `jb` skip if w<0x2000.
+2. **Address is function start/call:** all functions cited by their `short` start (0x1420eb540,
+   0x140c67730, 0x140c5c9c0, 0x141dc7cf0, 0x140c68160, 0x140c660a0, 0x140c6d340, 0x141dc8010,
+   0x141dc5f60, 0x141dcade0, 0x141dca5b0, 0x141dc7350, 0x141dcb800, 0x141dcbe40, 0x140d07c30,
+   0x140d08690, 0x140c5f3f0, 0x141875d40, 0x140eea260); calls cited by call instruction address
+   (0x140c664e1, 0x140c67bba, 0x141dc4f5a, 0x141dc62a9, 0x141dcb02a, 0x141dc66ac, 0x141dc8104,
+   0x141dc81ab/b8, 0x141dc7e4a, 0x140c68281, 0x140c68332, 0x140d08802, 0x141c5f74a, 0x140c6d7ec,
+   0x141c588f8). 0x140d080f0 is a block inside 0x140d07c30, said so.
+3. **Numberings kept apart:** asset GUID (Street id), InternalID (byte record slot / place),
+   style index (80-byte style record at renderer+0xc8), picture number (atlas cell index =
+   StyleCols*row+col, also CfgAdditionAtlas index when flag set), turn (0..3 quarter turns), cell
+   packed dword. Example where GUID != InternalID: 1000178 InternalID 1; 1010567 InternalID 11;
+   112842 InternalID 51.
+4. **Computed numbers:** 2.5 constant at 0x14550dad0; 256 = `shl 8` 0x141dc81ce/df; 0x7f mask
+   0x141dc81cb/c6; 0x3ff picture mask 0x141dcaeae; 0x10 = bit4 (RenderCfgAddition), 0x20 = bit5
+   (IsRenderedExternally), 0x40 = bit6 (no-cfg); 0x2000 filter in 0x140d0873c (8192);
+   0xFCFC = signed bytes -4,-4 at 0x140c683c1; 0xFF7FFFFF = -FLT_MAX at 0x140c66292.
+5. **Width of writes:** record+0x35 set with byte ops (`or r15b,40h` 0x140c68206, `mov [rbp+2Ch],r8b`
+   0x140c684c5); StyleRows/Cols read as bytes at 0x140c683b1/b9 into record bytes +0x1c/+0x1d;
+   UV floats written 4 bytes (`movss [rbx+28h]..[rbx+34h]` 0x141dc8219..826d); cell pack dword at
+   0x140c73128; node+0xc dword at 0x140c662c5.
+6. **"NOT PRESENT" counts:** door tags 0/104,190 assets lines; Door/StreetDock 0 in properties.xml;
+   StreetDock 0 exe strings; feedback_door 643 .fc/648 mentions; grounddecal.txt.bin 0 settings
+   references (2 files on disk); 0 ResidenceBuilding in 262 ground-decal blocks.
+7. **Where values come from:** picture/turn from map cell bits 0..7 and 8..9; row/col from picture
+   and style cols; rows/cols from Street desc +0x48/+0x4c (defaults properties.xml 9/4 only when
+   tags absent; explicit 0 tags on plates stored 0); Extents from cfg DECAL block +0xa0/+0xa8;
+   colour from NormalColor/InvalidColor; effect from cfg material; turn orientation from turn
+   value in node+0xc bits 25..26.
+8. **Two lists named by their adder/reader:** CfgAdditionAtlas at desc+0x70 (vector of text
+   entries, reader 0x1420eb540 push at 0x1420ebd93; consumed at 0x140c6d3b2..d2); PropContainers
+   kind 4 filled by 0x141dc8010 at 0x141dc8350 into style+0x38; normal style buckets filled in
+   0x140c660a0 at 0x140c66502..518 vs cfg-addition branch at 0x140c663dd..e1.
+9. **All paths in/out of blocks:** RenderCfgAddition branch: bit4=1 falls through at 0x140c663d7
+   to 0x140c663dd -> push + call 0x140c6d340 -> jmp 0x140c66538 (end); bit4=0 jumps 0x140c664e8 ->
+   bucket add -> call 0x140c6d920 at 0x140c66533 -> end. Style setup: null cfg returns at
+   0x141dc8077; missing DECAL group/material returns at 0x141dc80a2/0b9/c5/d2; zero rows or cols
+   returns at 0x141dc81e5/ed; prop count zero skips prop loop at 0x141dc835b/0x141dc838d.
+10. **Data vs typed constant:** 2.5 texel rim and 256 texel cell are code constants (verified
+    constants 0x14550dad0/0x14550d868 and shl 8); StyleRows/StyleCols, Extents, colour, texture,
+    props, atlas cfg paths are data; defaults 9/4 are properties.xml data, not code.
+11. **What the function does, not its name:** 0x141dc8010 reads cfg group kind 7 DECAL, loads
+    street.fx, reads style rows/cols, fills prop grid; 0x141dc7350 reads prop slot and spawns;
+    0x140c6d340 reads CfgAdditionAtlas (confirmed by raw `mov rcx,[rax+70h]`, vector bounds
+    `sar rax,3`, call 0x140405750, call 0x141c587d0); 0x140c660a0 packs node and branches on
+    record+0x35 bits 0x20/0x10/0x40 (confirmed raw bytes).
+12. **Our code read:** quay_1800.rs lines 624-657 (`put`: only props, cfg-empty skipped, flat count
+    note for pictures without prop), 705-722 (`Street::of` reads cfg/mapping/variation/rows/cols),
+    726-755 (`Street::props`: DECAL Extents + PropContainers, cell middle formula, raw Position
+    match), 441-446 (defaults rows/cols), 383-460 (read); mounts.rs:337 calls `quays.lay` for each
+    object; carts.rs lines 38/225/237 only `street_units::size`; `rust/files/src/` grep found no
+    `street.fx` 1800, no `CfgAdditionAtlas`, no `RenderCfgAdditionInsteadOfDecal`; chain_scene.rs
+    452-459 only a test reading properties defaults StyleRows/StyleCols.
+
+#### Files used in scratch
+- `extract/data/config/street/*` (47 files), `extract/data/graphics/effects/street/...` cfgs and
+  dds headers, `extract/data/graphics/buildings/special/quay_system_01/props/quay_system_01.cfg`,
+  `extract/data/config/export/main/asset/assets.xml`, `properties.xml`,
+  `extract/data/dlc06/graphics/effects/street/irrigation_system_01/irrigation_channel_single_01.cfg`.
+- Parsed tables: `streets.tsv`, `blocks.tsv`; code dumps: `street_reader.txt`,
+  `style_init_code.txt`, `style_create_code.txt`, `style_rec_code.txt`, `record_code.txt`,
+  `tile_node_code.txt`, `build_quads_code.txt`, `per_node_code.txt`, `cfgadd_code.txt`,
+  `prop_code.txt`.
+
+### (d) Road tiles, building ring/door, search cost and no-path (227D)
+
+
+Read 2026-12-30 in the installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800`, `short`/`code`/`bytes`/`callers`/`about`) and shipped data via `about` of the tags. **Anno 1800 only; nothing here is taken from Anno 117.** Evidence labels: PROVEN unless marked. Scratch: `C:/Users/vadim/AppData/Local/Temp/opencode/ds/data/job227d/` (short dumps).
+
+#### Summary (letters of Wanted (d))
+
+1. **Which tiles count as road.** A cell is a road tile for the cart/street planner iff the island ground grid has a nonzero record byte at `(x,z)` and the 64-byte ground/street record it selects has **`+0x34 bit 0` set**. That bit is the Street asset's **`IsLogicRoad`** (`0x1420eb540` stores it at street property record `+0x5c`, `0x140c68160` packs it into record `+0x34` bit 0). Default is 1 (`properties.xml` line 2470); 40 `assets.xml` entries set 0 (39 Street + 1 StreetBuilding), e.g. Lake System 25957, Quay System 1010567, fence baseplate 101058. The A* checks this field only in **road planning mode (`planner byte +0xE04 == 2`)**; every building/street path caller sets 2 (11 call sites in 8 functions; no caller sets 3). `planner byte == 3` exists only as the railroad-dummy branch (`0x140c6fb20`, reads dummy group `"railroad"`) and is unreached by these callers. `LogisticNode.PathLayers` is **not** a tile test: it is a per-building 8-bit mask (`+0x2c`, bits by table `0x1452c5860`: 0 Land, 1 Street, 2 Water, 3 Air, 4 Feedback, 5 Railway, 6 Animal, 7 FeedbackWater; default Street = bit 1). The street A* never reads it; it gates connections: callback `0x1410aabd0` skips street connection creation when the host's LogisticNode mask has **bit 5 (Railway)** set (`0x1410aac8c..94`), and AI record builder `0x1418ccad0` sets AI-record byte `+0x138` bit 0 for the same bit (`0x1418ccd4f..5c`). The building-pair path search itself is hard-coded to road planning mode (`C6 44 24 54 02` at `0x14020f84f`).
+2. **How a building joins the street (which tile is its door).** There is **no door or gate dummy**. For a building ref, `0x140c6f500` runs `0x141fad710` on the building's `Blocking` (component 274) shape (`object-info +0x90`: W at `+8`, H at `+0xc`, bits at `+0x18`, cell size `+0x28`, full flag `+0x2c`, origin `+0x20/+0x24`; building place `+0x40/+0x48`, yaw `+0x4c`). It emits the **ring of empty tiles orthogonally adjacent to the footprint** (full-rectangle case: 4 sides around rotated, floor/ceil bounding box, corners omitted; bitmask case: empty cells with at least one occupied 4-neighbour; callback `0x140c90b70` maps tile → set of building refs). If Blocking is null it falls back to the single tile `(trunc(f[obj+0x40]), trunc(f[obj+0x48]))`. If Slot property 297 (`0x14200cb90`) has block byte `+0x28 != 0` and `0x14026d860(obj)` returns a linked object, that object's ring is added under the same building ref. Source ring cells become A* starts (cost 0), target ring cells become targets; `0x1408d0680`→`0x141be95b0` drops cells whose layer cell is blocked (`(state & 3) == 1`) or whose connected-region id (`state >> 2`) is not present on the other side. The first target-flag cell settled from the heap (`0x140c85580`→`0x140c85b50`) ends the search: **the destination "door" is whichever reachable ring tile has the lowest road cost** (target ring cell reached through IsLogicRoad cells; 0-step if a ring cell is shared by source and target). Path points are tile centres `(tx+0.5, tz+0.5)`; the cart stops at the last point (`ArriveAtNextWaypoint 0x1410fd7a0` writes it to `+0x98` at `0x1410fdae9`). The owner's `transporter_spawn` dummy (`0x1410fd4c0`) is only the idle/park position, not the destination.
+3. **The search (cost per tile with SpeedFactor, penalty tags).** Cell record (`0x140c68160`): `inv = 1.0f / SpeedFactor` at `+0x24` (`0x140c683d8..ea`), **`cost = trunc(inv * 12.0f)`** (float multiply by 12 `0x14550dca4`, `cvttss2si` toward zero) at `+0x28` (`0x140c683ef..fc`), `SpeedFactor` at `+0x2c` (`0x140c683ff`). Units: cost points, 12 per normal-speed tile. A* cost of entering a neighbour cell = `record[+0x28]` (24-bit g counter); heuristic = **Manhattan distance × 8** (`i[+0xE48] = 8` written by `C7 87 48 0E 00 00 08 00 00 00` at `0x140c6eb27`, used at `0x140c857e9`). 4-neighbour table `0x1452a4708` = `(-1,0),(1,0),(0,-1),(0,1)`; opposite table `0x1452a4740` = `1,0,3,2`. A cell already queued/settled (state byte `& 3 != 0`) is skipped (no decrease-key; first push wins). Heap push `0x140c8a810` is a binary heap keyed by f; tie order is the heap's sift-up order; pop is `0x140c8b2b0`. Three search variants share the same cost/IsLogicRoad rule: (a) unbounded building-pair A* `0x140c848d0`→`0x140c85580` (called from `0x140c6e941` when range 0 and mode dword `+0xDF8 != 2`); (b) bounded search when range != 0: `0x140c84e60`→`0x140c8e670` (heap key = g, stops when popped g > `i[+0xE00] = int(range_tiles*12)` at `0x140c85088..95`); (c) mode dword `+0xDF8 == 2`: Dijkstra `0x140c84bc0`→`0x140c85850` (heap key = g), used e.g. by `0x1408cca30` whose config sets mode 2, range `int(arg6*12)`, byte 2. Path polyline `0x140c70370`: backtracks parent directions, stores tile centres, overwrites consecutive same-direction points, sets weighted length `leg+0x24 = (costsum & 0xFFFFFF)/12` (`0x140c7060d divss`, `0x140c70611`). Average road factor `0x140c708d0`: only for planner byte 2 (`0x140c70bfd`); per cell `0x140954e10` does `count += 1; sumInv += 1 / 0x1408ccb70(cell)`; `0x140c70d44..6b`: if count > 0 `avgSF = count / sumInv`, else 1.0; single-point leg uses `0x1408ccb70(cell)` (`0x140c70c40`). `0x1408ccb70` returns cell `+0x2c` (SpeedFactor) only if cell exists and `+0x34 & 1 != 0` (IsLogicRoad), else first of 4 neighbours with that flag, else 1.0. Visual speed = `TransporterSpeed × avgSF`; connection duration `0x140d4e940` = `trunc((2 + weighted_length)/speed * 1000) + 1000` ms (`0x140d4e9ce`, `t2 = 1*2 + f[arg3]`). **Penalty tags:** the only Street penalty tag in shipped settings is **`HasFeedbackPathPlanningPenalty`** (Boolean, default 1, `properties.xml` line 2472; 48 `assets.xml` entries set 0: 47 Street + 1 StreetBuilding, e.g. 25957, 1010567). Reader stores it at Street prop `+0x68` (`0x1420eb93b`); record builder stores it at record **`+0x36` bit 1** (`0x140c684c9..e3`, record base `rbp-9`). Its **consumer is UNKNOWN** today: none of the three search steps reads `+0x36`; they read only cost `+0x28` and flag `+0x34` bit 0; a search for reads of `+0x36` bit 1 in the street/path code found none (see UNKNOWN).
+4. **What a cart does when no street joins two buildings.** No connection, no assignment, no cart: a failed search has no path point vector (`arg3+8 == 0`); `0x14020fce0` logs only the debug string **`"No Path found for [{}] -> [{}]"` (`0x14506fea0` at `0x1402102d5`, gated by debug flags)** and stores a failed cache entry (valid byte `+0x5c`, range `+0x58`) that makes a repeat with the same/shorter range skip searching (`0x14020f910` checks `b[r1+0x5c]` and `f[r1+0x58]` at `0x14020fb20..2c`). Outgoing connections (`Factory7+0x38` list) are created/updated **only** by `CreateOrUpdateOutgoingConnection 0x140d4e940`, called only from path-found methods `0x140d67e70` (`0x140d67e80`) and `0x1410aabd0` (`0x1410aac9f`); no path → no connection → `0x1410e3100` finds no candidate (`Factory7+0x38..+0x40`); no consumer assignment (`+0xD0`); `TryStartDelivery 0x140d4c5d0` calls `0x140d4d3c0`/AddTransportOrder only for assigned records matched to an outgoing connection → **no transporter/cart is spawned**. No straight-line, teleport or direct-ground fallback exists. If a path existed and is missing when a cart leaves: `PrepareLeaveWaypoint 0x1410fdf50` lookup `0x1408cc690` returns invalid (`if s_280 != 0` false at `0x1410fe260`); it skips copying and never calls `0x141100520` (no drive order), returning false (no fallback path). If a cart is already travelling and its next waypoint is missing/invalid or target GUID changed with `LogisticNode.ResetOnGUIDChange` (`+0x34`): `ArriveAtNextWaypoint 0x1410fd7a0` calls **`0x1410fd240`**, which cancels the order (`0x1411000f0`), sets current building back to its owner (`+0x18`), clears waypoint list (`0x141108a80`) and path (`+0x50 = +0x48`), sets `+0x98` to owner building's `transporter_spawn` dummy position (`0x1410fd4c0`), clears wait flag and repositions the visual unit (`0x141100390`). The only "teleport" is this reset to the owner's spawn. No user-facing text for a missing cart street was found: `text "No street"` = 0 hits; `text "No Path"` = 1 hit (the debug log string above). (`NoStreetConnection` exists as a PlayerCounter/dataset and tutorial texts about street connections exist in assets; they are not part of the cart path/search/delivery chain traced here.)
+
+#### Leads from older notes (re-read today)
+
+- **Confirmed 2026-12-30:** `0x1420eb540` Street reader offsets — `SpeedFactor +0x58` (`0x1420eb81d`), `IsLogicRoad +0x5c` (`0x1420eb833`), `HasFeedbackPathPlanningPenalty +0x68` (`0x1420eb93b`).
+- **Confirmed 2026-12-30:** `0x140c68160` builds the 64-byte record: `+0x24 = 1/SF` (`0x140c683d8..ea`), `+0x28 = int((1/SF)*12)` (`0x140c683ef..fc`), `+0x2c = SF` (`0x140c683ff`), `+0x34` flags with bit 0 = IsLogicRoad (`0x140c68465`, record base `rbp-9` from `0x140c68532`), `+0x36` bit 1 = HasFeedbackPathPlanningPenalty, bit 0 = CheckComplexID (`0x140c684c9..e3`).
+- **Confirmed 2026-12-30:** A* `0x140c848d0`/`0x140c85580` cost = cell `+0x28`, heuristic Manhattan × 8 (factor written at `0x140c6eb27`), 4-neighbour table `0x1452a4708`, opposite table `0x1452a4740` = 1,0,3,2; range limit = range × 12 (`0x14020f83e..84b`).
+- **Confirmed 2026-12-30:** weighted length `leg+0x24 = (costsum & 0xFFFFFF)/12` (`0x140c70370`, `0x140c70611`); avgSF = `count / Σ(1/SF_cell)` (`0x140c708d0`, `0x140954e10`, `0x1408ccb70`).
+- **Confirmed 2026-12-30:** building-pair path search sets planner config byte `+0xE04 = 2` (`0x14020f84f C6 44 24 54 02`) and `kind/range` config from `0x14020f770`; old note called it "kind byte 2" — it is the same byte (`+0xE04`, planner layer/mode), not the `PathLayers` bit numbering (PathLayers Street is bit 1). Two numberings: PathLayers mask bit 1 = Street, planner byte 2 = road planning mode.
+- **Confirmed 2026-12-30:** PathLayers table `0x1452c5860` order = Land, Street, Water, Air, Feedback, Railway, Animal, FeedbackWater (strings read by `bytes`: `0x1450b8c04` Land, `0x1450c4640` Street, `0x1450763a8` Water, `0x1450c2c78` Air, `0x1450b8bf8` Feedback, `0x1450c4638` Railway, `0x1450c4648` Animal, `0x1452c86c8` FeedbackWater); mask bit = place (`1 << i16(v55)`, `0x1422a8591`).
+- **Confirmed 2026-12-30:** destinations are footprint-ring tiles, not a door/`transporter_spawn`; last path point is the stop (`0x1410fdae9`); owner `transporter_spawn` is idle/park only (`0x1410fd240`→`0x1410fd4c0`). (Old note "PathLayers bit mask" consumer outside the reader was not detailed; today found `0x1410aac8c..94` and `0x1418ccd4f..5c`.)
+- **Confirmed 2026-12-30:** no direct caller of `0x140c6e740` sets planner byte 3: 8 caller functions, 11 call sites, all set byte 2 (list below). The byte-3 railroad branch `0x140c6eb38` stays unreached by these callers.
+- **Changed / added detail (not a WRONG of an old fact):** `0x1408ccb70` checks the IsLogicRoad flag (`+0x34 & 1`) for the cell SpeedFactor used by avgSF and falls back to a 4-neighbour flag cell, else 1.0; average factor is only computed when planner byte == 2 (`0x140c70bfd`).
+- **Still UNKNOWN from Job 127:** consumer of record `+0x36` bit 1 (`HasFeedbackPathPlanningPenalty`).
+
+#### Address / byte table
+
+Every address: what the code does in the engine, viewer use today, and what finds it again. Functions are named by their first address; instructions inside a function are given by the address of the instruction/call.
+
+| Address · bytes | What code does in the engine | Viewer use today | Finds again |
+|---|---|---|---|
+| `0x1420eb540` (2897 B) Street asset reader; `0x1420eb81d E8 3E 51 FA FD` SpeedFactor→`+0x58`; `0x1420eb833 E8 58 C5 F8 FD` IsLogicRoad→`+0x5c`; `0x1420eb93b E8 50 C4 F8 FD` penalty→`+0x68` | Reads one Street asset's properties into its description record | `quay_1800.rs` reads Street tags for decal; `way_times.rs:70` reads only default `speedfactor`; nothing reads IsLogicRoad | tag strings `0x1452b87e8` SpeedFactor, `0x1452b87d8` IsLogicRoad, `0x1452b8820` HasFeedbackPathPlanningPenalty; calls above |
+| `0x1422a8190` (1633 B) LogisticNode reader; `0x1422a8421` PathLayers presence, `0x1422a8458 call 0x1400506f0` split `";"`, `0x1422a84c3` load pointer table `0x1452c5860`, `0x1422a8591` `i[+0x2c] |= 1 << (place & 0x1f)` | Turns `PathLayers` token list into per-building bit mask at `+0x2c` | 0 Rust hits for `PathLayers` | tag `PathLayers@0x1452e5970`, table `0x1452c5860` |
+| `0x1452c5860` (8 pointers) → strings above; `0x1451e1d90` (8 dwords `01 00 00 00`×4, `04 00 00 00`, `01 00 00 00`×3) | Name→bit position table for PathLayers; 8-entry dword table checked by planner (`entry != 1` refuses); index 4 has value 4 | 0 Rust hits | bytes/strings at those addresses; `0x140c6ea5f` lea table, `0x140c6ea66 83 3C 81 01` |
+| `0x140c68160` (1039 B) cell record builder; `0x140c683d8 F3 41 0F 10 4E 58` SF; `0x140c683de/3e6/3ea/3ef/3f7/3fc/3ff`; `0x140c68465 88 55 2B` rec+0x34; `0x140c684c5 44 88 45 2C` rec+0x35; `0x140c684e3 88 4D 2D` rec+0x36; `0x140c68532 48 8D 55 F7` record base; `0x140c688e0` copies 64 B into island table `[island+0x278]` indexed by `InternalID` (`0x140c68976..a8`) | Builds the 64-byte street/ground record from a Street description: inverse SF, truncated cost, flags, penalty | `quay_1800.rs` reads Street desc; no cost/record use | constants `0x14550d868` 1.0, `0x14550dca4` 12; call `0x140c683d8`; callers `0x140c67730`@`0x140c67b50`, `0x140c67c60` 6× |
+| `0x140c85580` (709 B) A* settle/expand; `0x140c855ef F6 C1 10 74 12` target bit 0x10; `0x140c855f7 E8 54 05 00 00 call 0x140c85b50`; `0x140c856e1 44 0F B6 14 01` cell byte; `0x140c856ef 80 BB 04 0E 00 00 02; 75 14` mode==2; `0x140c856ff 48 C1 E0 06; 0x140c85703 add [r11+278h]`; `0x140c8570a F6 40 34 01; je` IsLogicRoad bit; `0x140c85714 44 8B 50 28` cost; `0x140c85739 test [state+4],3; jne` first-visit; `0x140c85751 add` g; `0x140c857de..e9` Manhattan×8; `0x140c857fc E8 0F 50 00 00 call 0x140c8a810`; `0x140c85801..0b` set state bit 0 | A* expansion: checks neighbor cell record, IsLogicRoad in mode 2, adds truncated SpeedFactor cost, pushes `f=g+8·Manhattan`, settles first target ring cell | not used (`chain_ways.rs` has its own grid/search) | bytes above; neighbor table `0x1452a4708`, opposite `0x1452a4740`; +0xE48 factor |
+| `0x140c848d0` (749 B) A* driver; `0x140c84a1a` Manhattan×8 for initial start entries; `0x140c84b4e..5b` range check; `0x140c84b65 E8 16 0A 00 00 call 0x140c85580` | Pops heap best, stops on range/cost, expands with `0x140c85580` | not used | call at `0x140c84b65`; caller `0x140c6e941` |
+| `0x140c6e740` (715 B) search setup; `0x140c6e7e6..f5` copies 16-byte config to workspace `+0xDF8..+0xE07`; `0x140c6e891 call 0x140c6ea10`; `0x140c6eb27 C7 87 48 0E 00 00 08 00 00 00`; `0x140c6e941 call 0x140c848d0`; `0x140c6e950 call 0x140c84bc0`; `0x140c6e96f call 0x140c84e60`; `0x140c6e977 call 0x140c70370`; `0x140c6e988 call 0x140c708d0` | Configures workspace (mode `+0xDF8`, range `+0xE00`, layer byte `+0xE04`), picks start/target rings and search variant, builds polyline/length/avgSF, calls cache callback | not used | calls above; caller list: `0x14020f770`@`0x14020f8c3` + 7 other functions/10 more call sites |
+| `0x140c6ea10` (2677 B) search driver; `0x140c6ea58 0F B6 81 04 0E 00 00` layer byte; `0x140c6ea66 83 3C 81 01` table entry==1; `0x140c6eb38 80 BF 04 0E 00 00 03` (==3 railroad); `0x140c6eb41 call 0x140c6fb20`; `0x140c6eb48 call 0x140c6f500` starts; `0x140c6eb96 call 0x140c6f500` targets; `0x140c6ebc6 call 0x140c700f0` range prefilter; `0x140c6ec5c call 0x1408d0680` region filter; `0x140c6ee3e`/`0x140c6ef02` mark start/target flags 0x20/0x10 | Converts ref lists to ring tile sets, filters by connected region, marks targets, builds legs; returns 0 on no start/no target/bad layer | not used | calls above; `0x140c6ea5f` lea `0x1451e1d90`; string `"railroad"` via `0x140c6fb20` |
+| `0x140c6f500` (1508 B) candidate tile builder; `0x140c6f5b3 jne` Blocking present; `0x140c6f5b9 F3 0F 2C 57 40` fallback x; `0x140c6f5c4` fallback z; `0x140c6f7bb E8 50 DF 33 01 call 0x141fad710`; `0x140c6f7e8 E8 A3 D3 39 01 call 0x14200cb90` Slot; `0x140c6f803 call 0x14026d860`; `0x140c6f887 call 0x141fad710` linked ring | For each building ref: emits footprint ring tiles into tile→ref map; fallback origin tile without Blocking; linked Slot object ring under same ref | not used | calls/bytes above; callback `0x140c90b70` inserts ref id |
+| `0x141fad710` (2758 B) ring emitter; `0x141fad813` snap yaw to quarter (`floor((yaw+π/4)/(π/2))·(π/2)`); `0x141fad874 80 7B 2C 00` full flag; full ring callbacks `0x141fadda0..e71`; `0x141fadee7 call 0x141fac530` bitmask transform; `0x141fae178 FF 50 10` tile callback | Emits empty 4-neighbour ring around footprint: full rectangle ring without corners, or bitmask empty-cell ring; callback per `(tx,tz)` | not used | bytes above; called `0x140c6f7bb`/`0x140c6f887`; helper `0x141fac530` |
+| `0x1408d0680` (90 B) layer filter wrapper; `0x1408d0683 u8(arg2)>=u8 8`; `0x1408d06cf E8 ... call 0x141be95b0` | Selects path-layer region grid by layer byte and calls region comparison | not used | call `0x1408d06cf`; `0x141be95b0` state skip `(state&3)==1` at `0x141be96ba`, region `state>>2` at `0x141be96e4..` |
+| `0x140c84e60` (663 B) bounded search driver; `0x140c84f8b..f99` push initial starts g=0; `0x140c85088..95` stop when popped g > `i[+0xE00]`; `0x140c8509f call 0x140c8e670`; `0x140c84bc0`/`0x140c85850` mode-2 Dijkstra; `0x140c85850` checks layer==2 (`0x140c85a40`), rec+0x34 bit0 (`0x140c85a58`), cost +0x28, pushes g only (`0x140c85afd call 0x140c8a810`); `0x140c8e670` same cost/flag (`0x140c8e7e3/7f6/7fa/800`) and pushes g (`0x140c8e89f call 0x140c8a810`) | Range-limited (Dijkstra by g, stops above range×12) and mode-2 (Dijkstra) variants of the same road search | not used | calls/bytes above; config of `0x1408cca30` (`s_68=2`, `s_60=int(arg6*12)`, `s_5c=2`) |
+| `0x140c8a810` (205 B) heap push; `0x140c8a88f..` stores entry (32 B) at index, priority `arg3` (+0x1c), node coords/cost; sifts up; pop `0x140c8b2b0` | Binary heap for A*/Dijkstra; tie order = heap order | not used | calls `0x140c857fc`, `0x140c85afd`, `0x140c8e89f` |
+| `0x140c70370` (polyline builder); `0x140c7060d divss xmm0,xmm7`; `0x140c70611 F3 43 0F 11 44 2C 24` store `leg+0x24`; `0x140c70624 F3 0F 58 C6` add 0.5; `0x140c70726` overwrite collinear point | Backtracks settled target to start, writes tile centres, weighted length = cost/12 | `chain_carts.rs:98-102` sums own straight-tile steps, not this; no leg record | call `0x140c6e977`; `0x14550dca4` 12 |
+| `0x140954e10` (63 B); `0x140954e24 call 0x1408ccb70`; `0x140954e3d 1/f1 + ...`; `0x140954e45 i[...] += 1` | Per path cell accumulates `count` and `sumInv = Σ 1/SpeedFactor` for harmonic mean | not used | call `0x140c70c91` (use); `0x1408ccb70` |
+| `0x1408ccb70` (337 B) cell SF lookup; `0x1408ccbf4` flag `+0x34 & 1` check, else 4-neighbour loop `0x1408ccc40..8f`, else 1.0 at `0x14050d868`; returns `f[record+0x2c]` when >= 0 and candidate nonzero | Reads a cell's SpeedFactor only when it is a logic road; neighbour fallback; default 1.0 | not used | calls `0x140954e24`, `0x140c70c40` |
+| `0x140c708d0` (avgSF + cache callback); `0x140c70bfd` layer==2 check; `0x140c70c40 call 0x1408ccb70` single-point; `0x140c70d44..6b` `divss` count/sumInv; `0x140c70d6b F3 0F 11 45 80` store +0x18; `0x140c70e15 FF 50 10 call qword [rax+10h]` | Computes leg average road factor `N/Σ(1/SF)` (or 1.0) and must be mode 2; hands record to cache lambda `0x140247730`→`0x14020fce0` | not used | calls/bytes above; lambda vtable `0x14506d3f8` |
+| `0x14020f770` (407 B) cache search query; `0x14020f831 B9 01 00 00 00`; `0x14020f83e F3 0F 59 05 5E E4 2F 05` (×12); `0x14020f846 F3 48 0F 2C C0`; `0x14020f84b 89 44 24 50` range int; `0x14020f84f C6 44 24 54 02` planner byte 2; `0x14020f8c3 call 0x140c6e740` | Builds search config for building-pair cache query and calls workspace | not used | bytes/calls above; call from `0x14020f910`@`0x14020fcb3` |
+| `0x14020fce0` (1798 B) AddOrUpdateTrack result; failure branch `arg3+8 == 0` logs `0x14506fea0` at `0x1402102d5`; `0x1402103cd call 0x140213a40`; `0x1402103f0` copy cache record; called `0x140247737` (lambda slot2 `0x14506d3f8`) ← `0x140c70e15` | Stores found or empty ("No Path found") result into cache; debug log only when debug flags on | not used | log string `0x14506fea0` (`PathCacheArea.cpp:600`); calls `0x1402102d5`, `0x140210398` |
+| `0x14020f910` (963 B) cache update entry; `0x14020fb20..2c` checks entry `b[+0x5c]` valid and `f[+0x58]` failed range; `0x14020fcb3 call 0x14020f770`; `0x14020f9a8` state checks | Looks up cached pair; reuses failed answer for same/shorter range; runs search only for missing targets | not used | call `0x1407baef0`@`0x1407bb355` |
+| `0x1410aabd0` (229 B) path-found callback (vtable `0x145116390` slot 0); `0x1410aac82 call 0x14202ac90`; `0x1410aac8c 8B 40 2C; 0x1410aac8f C1 E8 05; 0x1410aac92 A8 01; 0x1410aac94 75 0E`; `0x1410aac9f call 0x140d4e940` | On a found path, if host LogisticNode PathLayers has Railway bit (bit 5) it does not create a street outgoing connection; else calls CreateOrUpdateOutgoingConnection | not used | bytes above; table `0x145116390`; call `0x140d4e940` at `0x1410aac9f` |
+| `0x1418ccad0` (3264 B) building AI record builder; `0x1418ccd3d call 0x14202ac90`; `0x1418ccd4f` tests `i[+0x2c]>>5 & 1`; `0x1418ccd5c b[t7+0x138] = (b&0xfd)|1` | Marks building AI record byte `+0x138` bit 0 when PathLayers Railway bit is set | not used | call `0x1418ccd3d`, read `0x1418ccd4f`, write `0x1418ccd5c` |
+| `0x140d4e940` (2974 B) CreateOrUpdateOutgoingConnection; `0x140d4e9ce t2 = 1*2 + f[arg3]`; `int(t2/f3*1000)+0x3e8`; callers only `0x140d67e70`@`0x140d67e80`, `0x1410aabd0`@`0x1410aac9f`; removal `0x140d4f4e0` called `0x140d67ed0`@`0x140d67ee0`, `0x14f70af20` | Creates/updates an outgoing consumer connection with duration formula, only from path-found callbacks; removes on path removal callback | not used | `refs 0x140d4e940` = 2 calls + 3 vtable tables (`0x1451180d8` etc slot 30); `refs 0x140d4f4e0` 3 tables |
+| `0x1410fdf50` (1516 B) PrepareLeaveWaypoint; `0x1410fe253 call 0x1408cc690`; `0x1410fe260 if s_280 != 0 goto ...`; `0x1410fe2e4 f[arg1+0x60]=s_270`; `0x1410fe331 >5.0` snap threshold (`0x14550dc14`); `0x1410fe357 d[+0x98]=d[v23]`; `0x1410fe391 call 0x141100390`; `0x1410fe4b6 call 0x141100520` | Looks up cached pair path, copies points, sets avgSF, snaps/repositions if far (>√5 tiles), builds visual drive order; missing path skips copy/spawn | `chain_carts.rs` builds own timeline from own paths; not this function | calls/bytes above; caller `0x1410fdcb0` (use at `0x1410fddca`) |
+| `0x1410fd7a0` (887 B) ArriveAtNextWaypoint; `0x1410fda8d` target `ResetOnGUIDChange` +0x34 check; `0x1410fdad9` set current ref; `0x1410fdae9` `d[+0x98] = last path point`; `0x1410fdb0d call 0x1410fd240` | At arrival sets stop to last path point; invalid/blocked waypoint → reset/park | not used | bytes/calls above; caller `0x140983610`@`0x140983781`/`0x1409837c1` |
+| `0x1410fd240` (553 B) reset/park; `0x1410fd259` cancel `0x1411000f0`; `0x1410fd2ac` current ref owner `+0x18`; `0x1410fd2b8 call 0x1410fd4c0`; `0x1410fd2c1 d[+0x98]=d[r1]`; `0x1410fd2dc call 0x141108a80` clear waypoints; `0x1410fd329 call 0x141100390` reposition | Cancels order, clears waypoints/path, puts cart at owner's `transporter_spawn` x,z, clears wait, repositions visual | not used | bytes above; `0x1410fd4c0` spawn dummy lookup (only x,z kept) |
+| `0x1410fd4c0` (spawn dummy lookup) | Reads `"transporter_spawn"` dummy of owner building (x,z only) for idle/park | not used | string `0x14514e538` len 17 (old Job 144 lead; called from `0x1410fd240`@`0x1410fd2b8`, re-read call today) |
+
+#### Rules and formulas (whole)
+
+##### 1. Road cell predicate (units: cell record fields)
+- Street asset (`0x1420eb540`): `SpeedFactor = f[street+0x58]` (default 1.0, range 0.01..3 from properties.xml); `IsLogicRoad = b[street+0x5c]` (default 1); `HasFeedbackPathPlanningPenalty = b[street+0x68]` (default 1).
+- Cell record `R = records + 64 * c`, `c = b[grid + z*W + x]`, `records = q[island+0x278]`, grid pointer `q[island+8]` (`W=i[grid]`, `H=i[grid+4]`, bytes `q[grid+8]`):
+  - `R[0x24] = 1.0f / SpeedFactor` (float)
+  - `R[0x28] = int( (1.0f / SpeedFactor) * 12.0f )` (cvttss2si = trunc toward zero), **cost points per tile**, 12 = `0x14550dca4`, 1.0 = `0x14550d868`
+  - `R[0x2c] = SpeedFactor`
+  - `R[0x34] & 1 = IsLogicRoad` (bit 1 IsRailway, bit 2 IsGroundDecal, bit 3 IsHarbour, bit 4 IsPlazza, bit 5 CanBuildOnShore, **bit 6 IsIrrigationPipe (desc+0x69), bit 7 UsesObjectHighlighting (desc+0x61)**; raw `0x140c68412..465`, refuted/corrected 2026-12-30 W1; (c) had this order right)
+  - `R[0x36] & 1 = CheckComplexID`, `R[0x36] & 2 = HasFeedbackPathPlanningPenalty`
+- A neighbour cell is enterable iff: `c != 0`; **layer byte `b[ws+0xE04]` must equal 2** AND `R[0x34] & 1 != 0` (IsLogicRoad). **Refuted 2026-12-30 W2:** there is no other-mode path — when `b[+0xE04] != 2` every neighbour is skipped (`0x140c856ef 80 BB 04 0E 00 00 02; 0x140c856f6 jne 0x140c85810` loop-next; same at `0x140c85a40` and `0x140c8e7e3`). Distance/neighbour coordinates: bounds checked against workspace rect `[i[+0xDE4]..+i[+0xDDC]) × [i[+0xDE8]..+i[+0xDE0])`, island grid `W×H`, and the workspace's own bounds.
+- `LogisticNode.PathLayers` mask `M = i[logistic+0x2c]`: table `0x1452c5860` places 0..7 as above; token sets bit `1 << place`; default Street = bit 1 (`0x2`); Railway = bit 5 (`0x20`). No tile is filtered by this mask; it is read by `0x1410aac8c` (skip street connection if `M & 0x20`) and `0x1418ccd4f` (set AI bit). Path planner itself always uses `b[+0xE04]=2` (`0x14020f84f`).
+
+##### 2. Ring around a building and target choice
+- Inputs: building ref → object `O`; `info = q[O+0x30]`; `place P = (f[O+0x40], f[O+0x48])`, yaw `y = f[O+0x4c]`. If `O.vt3(274,0)` (Blocking) is null → one tile `(trunc(f[O+0x40]), trunc(f[O+0x48]))` labelled with `ref = q[O+0x28]`.
+- Else shape `S = info+0x90`, fields `W=i[S+8]`, `H=i[S+0xc]`, `s=f[S+0x28]` (=1), bits `S+0x18`, flag `full=b[S+0x2c]`, origin `(f[S+0x20], f[S+0x24])`.
+- Effective yaw `a`: `w = wrap2π(y)`; if `|w − k·π/2| < 1e-6` for k∈{0..4} then `a=w`, else `a = wrap2π(floor((y+π/4)/(π/2))·(π/2))` (float32; `0x141fad813`, `0x141fac530`).
+- Full case (`full != 0`, branch from `0x141fad874`):
+  - corners `P + R(a)·{(x0,z0), (x0+W·s,z0), (x0+W·s,z0+H·s), (x0,z0+H·s)}`; `X0=floor(minX)`, `X1=ceil(maxX)`, `Z0=floor(minZ)`, `Z1=ceil(maxZ)` (`floorf 0x144c0af48`, `ceilf 0x14499c1dc`).
+  - emitted tiles: `{(x,Z0−1): X0≤x<X1}`, `{(x,Z1): X0≤x<X1}`, `{(X0−1,z): Z0≤z<Z1}`, `{(X1,z): Z0≤z<Z1}` (no corner tiles; callbacks at `0x141fadda0..0x141fade71`).
+- Bitmask case (`full == 0`, `0x141fadec5`): `0x141fac530` gives `cell(0,0)` world centre `c0 = R(a)·(x0+s/2, z0+s/2)+P`, step `e_i = R(a)·(s,0)`, step `e_j = (-e_i.z, e_i.x)`, `bx=floor(c0.x)`, `bz=floor(c0.z)`, `rx=round(e_i.x)`, `rz=round(e_i.z)` (halves away from zero). Loop `i=-1..W`, `j=-1..H`; emit iff cell is not occupied in-grid and at least one 4-neighbour `(i±1,j)`,`(i,j±1)` is occupied in-grid; tile `tx = bx + i·rx − j·rz`, `tz = bz + i·rz + j·rx`; callback `0x141fae178`.
+- Each tile `(tx,tz)` calls `0x140c90b70` → map `tile → set of building refs`.
+- Extra object: if Slot block (`0x14200cb90(q[O+0x18])`) has byte `+0x28 != 0` and `0x14026d860(O)` returns non-null `O2`, run the same ring on `O2`'s place/yaw/Blocking under the same `ref` (`0x140c6f7e8..f887`).
+- Search inputs: `start = ring(source refs)` (ws+8), `target = ring(target refs)` (ws+0x680); `0x1408d0680`→`0x141be95b0`: for each cell read layer state `st = vt2(x,z)`; if `(st & 3) == 1` blocked → drop; region id `= st >> 2`; keep only cells whose region id occurs on the other side. Start cells flag `0x20`, target cells flag `0x10` (`0x140c6ee3e`, `0x140c6ef02`).
+- **Target tile / door:** A* initialises heap with every start cell (`g=0`, `f=8·Manhattan(start,target-of-leg)`), pops smallest f; when a settled cell has target flag `0x10` (`0x140c855ef`), `0x140c85b50` records the leg target and the search ends for that target. For one destination the first target ring cell settled has the lowest road cost; that cell is the effective door. (If a start ring cell is also a target cell, it is settled with g=0 → zero-length leg.)
+- Polyline: from target cell follow stored parent direction `(state>>2)&3`, opposite of move direction from table `0x1452a4740 = {1,0,3,2}`, until start flag `0x20`; store points `(tx+0.5, tz+0.5)`; consecutive points with same move direction overwrite the previous point. Weighted length `= (Σ cost & 0xFFFFFF)/12` tiles. Average road factor `avgSF = N / Σ(1/SF_cell)` over cells with `N` steps; cell SF from `0x1408ccb70` (record `+0x2c` if `+0x34&1`, else a 4-neighbour with `+0x34&1`, else 1.0); one-point leg = `0x1408ccb70(cell)`; count<=0 → 1.0; computed only when layer byte == 2 (`0x140c70bfd`), else 1.0.
+- Cart duration: `t2 = 1*2 + weighted_length` tiles; `f3 = transporter speed` (tiles/s, `0x1410f09a0`/`Transporter7+0x1C`, 0.25 fallback); `duration_ms = trunc(t2 / f3 * 1000) + 1000` (`0x140d4e9ce`, constants 2 @`0x14550da48`, 1000 @`0x14550df10`, +1000 `0x3e8`). Visual drive speed = `TransporterSpeed × avgSF`.
+
+##### 3. Search cost / heuristic / variants
+- Unbounded (`range == 0`, mode dword `+0xDF8 != 2`): A* `0x140c848d0`→`0x140c85580`. For each of 4 directions `d`: `nx = x + dx[d]`, `nz = z + dz[d]`; bounds; `c = grid[nz*W+nx]`; if `c==0` skip; if layer byte==2 and `R[0x34]&1==0` skip; if cell state `&3 != 0` skip (already queued/settled; first push wins); `g' = (g + R[0x28]) & 0xFFFFFF`; `h = (|nx − tx| + |nz − tz|) * 8`; `f = g' + h`; push `(nx,nz,g',dir=opposite[d],f)` by heap `0x140c8a810`. 24-bit g masked (`& 0xFFFFFF`).
+- Bounded (`range != 0`, mode != 2): `0x140c84e60`→`0x140c8e670`, same entry test and cost, heap key = `g`; on pop, if `g > i[+0xE00]` (`= trunc(range_tiles * 12.0f)` made in `0x14020f770` at `0x14020f83e..84b`) stop; target flag checked at `0x140c8e6e4` → `0x140c85b50`.
+- Mode dword `+0xDF8 == 2`: `0x140c84bc0`→`0x140c85850`, same entry test/cost, heap key = `g`, no heuristic; used by `0x1408cca30` (config mode 2, range `int(arg6*12)`, byte 2) and other callers of `0x140c700f0`/`0x140c6e740`.
+- Heap: binary min-heap by priority f or g (`0x140c8a810` sift-up, `0x140c8b2b0` sift-down); equal keys ordered by heap sift order (not a defined secondary key); cells never re-opened.
+- Range prefilter in `0x140c700f0`: only when start list has exactly 1 entry (`(size & ~15)==16`), computes footprint box of source/target via `0x140c11c60` and drops targets whose box gap `(max(1, gapx+gapz)−1)*arg5 > range` (arg5 = int(range*12)? call `0x140c6ebc6` passes `i[+0xe00]`, `i[+0xe48]`). (Call only for range mode.)
+
+##### 4. Shipped numeric checks
+- **Dirt Street 1000178** (defaults from properties: `SpeedFactor 1`, `IsLogicRoad 1`, `HasFeedbackPathPlanningPenalty 1`): `1/SF=1.0`; `cost = trunc(1.0*12)=12`; weighted length per tile `12/12=1.0`; 20 tiles → `C=20`; `TransporterSpeed 0.7` → `duration=trunc((20+2)/0.7*1000)+1000 = trunc(31428.57)+1000 = 32428 ms`; `avgSF=20/20=1.0`, visual speed `0.7`.
+- **Stone Street 1010035** (`SpeedFactor 1.5` in assets.xml): `1/1.5 = 0.6666667`; `cost = trunc(8.0) = 8`; weighted length per tile `8/12 = 0.6667`; 20 tiles → `C = 160/12 = 13.3333`; `duration = trunc(15.3333/0.7*1000)+1000 = trunc(21904.76)+1000 = 22904 ms`; `avgSF = 20/(20·0.6667)=1.5`; visual speed `0.7×1.5 = 1.05 tiles/s`.
+- **CDLC12 Lake System 25957** (`SpeedFactor 1.4`, `IsLogicRoad 0`, `HasFeedbackPathPlanningPenalty 0`): `1/1.4 = 0.7142857`; `cost = trunc(8.571428) = 8` (same truncated cost as 1.5); `8/12=0.6667`; **but `+0x34 bit0 = 0` so no A*/Dijkstra step enters it**. In `0x1408ccb70` a cell with `+0x34&1==0` falls to neighbour or 1.0.
+- **Quay System 1010567** (`IsLogicRoad 0`, `HasFeedbackPathPlanningPenalty 0`, `IsPlazza 1`, `IsHarbour 1`): not a cart road. Shipped counts from `about IsLogicRoad`: `assets.xml` 40 elements set 0 (39 Street, 1 StreetBuilding pages examples 25957, 26059, 1010567), `assetspc.xml` 38; default 1 in properties.xml line 2470. `about SpeedFactor`: `assets.xml` 10 elements: 1.5 ×9, 1.4 ×1; `assetspc.xml` 9 ×1.5; default 1 line 2469. `about HasFeedbackPathPlanningPenalty`: 48 elements set 0 (`assets.xml`; 47 Street, 1 StreetBuilding), default 1 line 2472. `about Street`: 321 assets of kind Street.
+- **PathLayers** (`about PathLayers`): `assets.xml` 22 elements: Air 15, Street 3, Street;Railway 3, Railway 1; default Street properties.xml line 3782; oil heavy industry 101331 = Railway, oil power plant 117547 = Street, fuel station 118571 = Street;Railway.
+- **Config / call counts:** direct callers of `0x140c6e740`: 8 functions, 11 call sites (`0x14020f770` 1; `0x14070bf80` 1; `0x14070d250` 1; `0x14070f0c0` 2; `0x140712820` 1; `0x1408cca30` 1; `0x140c74120` 3; `0x140c76020` 1). **Refuted/corrected 2026-12-30 W3:** all 11 set layer byte `+0xE04 = 2` (e.g. `0x14020f84f C6 44 24 54 02`); the mode dword `+0xDF8` is 2 for 10 calls but **1 for `0x14020f770`** (`0x14020f831 B9 01 00 00 00; 0x14020f836 89 4C 24 48`; short `s_80=1`, `s_74=2`), so the building-pair path search takes bounded A* `0x140c84e60`, not mode-2 Dijkstra; none sets layer byte 3. Table `0x1451e1d90` bytes read = `01 00 00 00 01 00 00 00 01 00 00 00 01 00 00 00 04 00 00 00 01 00 00 00 01 00 00 00 01 00 00 00` (`[1,1,1,1,4,1,1,1]`).
+- **Text searches:** `text "No Path"` → 1 hit (`0x14506fea0` in `0x14020fce0`); `text "No street"` → 0 hits.
+
+#### Viewer today (read-only, 2026-12-30)
+- `rust/files/src/carts.rs:1-30`: file says what it reads (transporter asset, load, speed, waits, count, looks; no street path/IsLogicRoad/PathLayers); `:119-147` parses LogisticNode TransporterAsset/CountMax, Warehouse/Industrialization, Transporter7 speed/capacity/waits; `:245-263` `of()` selects cart; **no road/tile/path code**.
+- `rust/files/src/way_times.rs:1-14,60-79`: reads `Street/SpeedFactor` default only (`inherited::default(&all,"defaultvalues","street")` → `"speedfactor"` for 1800, line 70), formula `costs = tiles / road + added; ((costs / speed * second).trunc() + more) / second` (line 78-79); it has no per-street factor, no mixed-speed path, no path lookup.
+- `rust/app/src/chain_ways.rs:1-22`: `OURS` street grid between buildings (`is_street` flood fill lines 34-62), own Dijkstra (lines 90-134) with `CORNER=2`, `ASIDE=0.35`, `BEND=0.3`, `STEPS=6`, `APART=2.5`, `BESIDE=0.3`; not the game's path/cost/IsLogicRoad; stop nearest along wall (lines 140-166).
+- `rust/app/src/chain_carts.rs:86-117`: own timing by tile Manhattan steps (`steps.sum().round()` line 102) through `WayTimes`; `chain_scene.rs:25-27` `const STREET: f64 = 1.0` OURS.
+- `rust/app/src/desk/plot.rs` (1733 lines) and all `rust/app/src/desk/*.rs`: **0 hits** for `street`/`Street`; no street tool/path there yet.
+- Whole `rust/`: `IsLogicRoad` 0 hits, `PathLayers` 0 hits, `HasFeedbackPathPlanningPenalty` 0 hits; `SpeedFactor` 13 hits only game-speed factors (`speeds.rs`), `way_times.rs` defaults, and people script (`people/script.rs`, `numbers.rs`).
+
+#### UNKNOWN / INFERRED (with stopped address and searches)
+- **UNKNOWN — consumer of `HasFeedbackPathPlanningPenalty` (record `+0x36` bit 1).** Stored at `0x140c684c9..e3`; searched all three search steps (`0x140c85580`, `0x140c85850`, `0x140c8e670`) — they read only cost `+0x28` and `+0x34` bit 0; `field 0x36` in `0x140c00000..0x140d00000` found only bit 0 tests (`0x140c66560`, `0x140c68f00`) and a leaf read at `0x140c83924` (unrelated 47-byte function `0x140c838f0`), no bit-1 reader; `field 0x36` in ranges `0x140b0..`, `0x140c..`, `0x140e..`, `0x1418..`, `0x141b..` gave no `test ...,2` hit (tool reports some false-positive leaf lines). Old Job 127 UNKNOWN persists. INFERRED from its description ("Feedback Unit avoid spending too much time") that its consumer is a Feedback/people planner, not the cart road search; not proven.
+- **NOT PRESENT / UNKNOWN — planner config byte 3 railroad branch caller.** `0x140c6ea10` branch `cmp byte [rdi+0E04h],3` at `0x140c6eb38` calls `0x140c6fb20` (`"railroad"` dummies at `0x1450cb718`); `callers 0x140c6e740` lists 8 functions / 11 call sites and all set byte 2; no caller of byte 3 found in that list. Name/enum mapping of planner byte 2 to a `PathPlannerLayer` enum value is **UNKNOWN** (we only proved its behavior: IsLogicRoad test and all building callers set 2); PathLayers bit numbering is separate (Street = bit 1).
+- **UNKNOWN — exact layer-2 free-cell predicate is not traced beyond `0x141be95b0`.** `0x141be95b0` drops `(state&3)==1` and compares region ids; A* neighbor entry requires IsLogicRoad, but start ring cells are pushed with g=0 before any IsLogicRoad test (`0x140c848d0`/`0x140c84c...`; only neighbours are checked in `0x140c85580`). So a start ring cell that is non-road could in principle seed a path if layer-2 free grid allows it; whether layer 2's grid is built strictly from IsLogicRoad street records was not traced (stopped at `0x141be1550`/`0x141be2070` layer update call; no direct IsLogicRoad read there). Target ring cell entered by A* is necessarily IsLogicRoad.
+- **UNKNOWN — retry/reconnection after a broken path** is discussed in old `data-loading-speed.md` §3/9 (`0x140212370`, `0x140212ac0`); not re-read today, so listed as lead only; `RemoveOutgoingConnection 0x140d4f4e0` is proven to exist and be called from path-removal callback `0x140d67ed0` at `0x140d67ee0` and from `0x14f70af20` at `0x14f70afe6`.
+- **UNKNOWN — user-facing message when a building has no street.** No cart-side message found in path/search/delivery functions; only debug log `"No Path found for [{}] -> [{}]"` (`0x14506fea0`); text `"No street"` 0 hits. `NoStreetConnection` exists as PlayerCounter/dataset item and tutorial text assets; their runtime consumer (e.g. build-mode overlay hint) not traced.
+- **UNKNOWN — `0x14020fce0` failure cache record's exact flags beyond `+0x5c`/`+0x58`**: `0x14020f910` reads `b[entry+0x5c]` valid and `f[entry+0x58]` failure range; successful path checks use `f[entry]` length and `f[entry+0x18]` avgSF; the writer layout of the failed entry inside `0x14020fce0` not fully expanded (stopped at branch `0x14021011f`/`0x1402102d5`).
+
+### (e) What the build tool does while one drags (227E + parent raw verification)
+
+
+Game: Anno 1800 only, installed `Anno1800.exe` (Steam) read with `anno_research.exe 1800`
+(`short`/`code`/`bytes`/`about`/`slots`/`pattern`/`text`). Static read only, no game/viewer run.
+All addresses below are Anno 1800. Letters in `(a)`..`(e)` are job 227's Wanted letters; this answer is **227E = (e)**.
+Leads checked again today: Job 168 (2026-12-29) is right in its main path; one old label is corrected below
+(`+0x13a` is not shift; shift is `+0x130`). Where I only quote Job 168 without my own read, it is marked as such.
+
+#### 0. Short answer (whole drag in order)
+
+1. **Tool.** `ConstructionMode` 1 creates **`CBuildModeStreet`** (360 B, ctor `0x140b3a0f0`, vt `0x145106978`); its mouse slot 5 is `0x140b3ad40` -> click/key state machine **`0x140b40260`**. It does not use the place tool's area drag (`0x140b2b5c0`/`0x140b2d460`, Job 168 confirmed by slots).
+2. **Input event** (Job 172 layout confirmed in `0x140b3ad40` code): `+0x10` int type (0 move, 1 down, 2 up, 3 double click, 4 wheel), `+0x14` int button (0 left, 1 middle, 2 right), `+0x18/+0x1c` int screen x,y. Slot 5 reads type/button/x,y and calls `0x140b40260(tool, &point{x,y}, type, button, i[tool+0x110], b[tool+0x130])` (`0x140b3ad79`); consumes event (`b[event+8]=1`).
+3. **State machine `0x140b40260`** (fields: state `i[tool+0x80]` 0/1/2; anchor `i[tool+0x84/+0x88]`; cursor tile `i[tool+0x8c/+0x90]`; stored waypoint tiles `q[tool+0x98..+0xa0]` (24-byte entries); corner preference `i[tool+0x110]`; Shift held `b[tool+0x130]`; alt-control lock `b[tool+0x13a]`; last tile `i[tool+0xf8/+0xfc]`):
+   - **Mouse move (type 0) and wheel (type 4): ignored** here (`(type-1)&~2` leaves only type 1/2/3).
+   - **Left down / double click (type 1 or 3, button 0):** state 0 -> **`vt32 0x140b3bd40`** (sets anchor = snapped tile, cursor = anchor, clears waypoint tile list, calls preview `0x140b3d260(tool,0)`, then sets state = 1 in normal PC mode: `state = (b[tool+0x13b]!=0)+1`, `b[+0x13b]` only 1 on the alternative scheme `0x140401a70()+0x10==1`). State 1 -> state = 2 (`0x140b40517`, second phase of click-click; no anchor change). State 2 -> ignored. Only button 0 does anything.
+   - **Left up (type 2, button 0):** clears `b[+0x13a]=0`, resets last tile `+0xf8/+0xfc = -666`.
+     - If **Shift held (`b[+0x130]!=0`)**: calls **`vt34 0x140b3bfe0`** (waypoint branch: computes the path from anchor to release point with `0x140b3e6b0`, copies all tiles of the path into the stored 24-byte list `+0x98`, sets anchor = release point, state = 1, preview `0x140b3d260(tool,0)`; if the path was long or had enough turns the state becomes 3 at `0x140b3c3ad` — line 115..130 of short: path length > 12345678 entries? no: `(q[+0xa0]-q[+0x98])/24 <= 12345678` so effectively never; the second test sums manhattan distances of first 4 stored tiles and sets state 3 if total < 5; state 3 is used in 0x140b3a490? only known write, consumer not traced here = UNKNOWN). Then plays waypoint sound `0x140b42c40` (event `(arg3^1)+0x19`: 26 BuildAddWaypoint when arg3=0, 25 BuildCancelWaypoint when arg3=1; the call here passes arg3=0? `0x140b40549` with r8b=0 -> event 26) unless the stored list is empty or anchor equals the last stored tile. **Shift+LMB adds a waypoint without committing** (matches shipped text below).
+     - If **Shift not held (`b[+0x130]==0`)**: if anchor tile equals cursor tile (`+0x84/+0x88 == +0x8c/+0x90`) and not the alternative-scheme case `0x140b432d0()==1`: ends (no commit; state stays 1 -> a plain click starts a **click-move-click** line). Otherwise calls **`vt33 0x140b3cf90`** with `arg2=1` (coordinates given). `vt33` maps/snaps the point, sets cursor tile, calls **preview/commit `0x140b3d260(tool,1)`**, then sets state = 0 and calls `vt32(tool, 0, ...)` to start the single-tile preview at the cursor again.
+     - state 2 + Shift not held: tail-calls `vt33` with `arg2=1` (`0x140b402fe`), same commit.
+   - **Right button up (type 2, button 2):** state 0 -> manager slot 52 (`manager.vt52` exits build mode/clears tool); state 1 -> clears stored list and state = 0; state 2 -> if stored list is not empty pops the last stored 24-byte waypoint tile, sets anchor to the new last tile, removes it, calls `0x14f4f36d0` and refreshes preview; if list becomes empty sets state 0 (`0x140b403ea..0x140b40489`). This is the **right-click undo/cancel** (cancels last waypoint / line). On state 0 it closes the tool via manager.
+   - **Middle button up (type 2, button 1):** calls `vt18 0x140b3af70` (rotate tool direction) with ±1 (`0x140b404aa..d9`).
+
+4. **Mouse-move during drag / preview follows the cursor (important, differs from Job 168 wording).** Mouse-move events type 0 do not enter the state machine; the pointer update is **`vt33 0x140b3cf90` called with `arg2=0` ("use current cursor")** from tool **slot 9 `0x140b3a490`** at `0x140b3a506` (state 1) or `vt32` at `0x140b3a519` (state 0). Slot 9 is called by `CBuildModeManager` slot 8 `0x140871d80` at `0x140871e1b` with the active/hover byte (arg2 != 0). So while state 1 the preview line anchor->current cursor is recomputed each refresh (`vt33 -> d260(0)`); state 0 keeps a one-tile preview under the cursor. (Slot 8's caller is not traced in this answer = UNKNOWN.)
+   - Screen->ground: `0x14f4f31d0` (explicit x,y; uses tool cache `+0x13c..+0x144` if not -1; else alt scheme `0x140401a70()+0x10==1` returns `0x1402877a0()+0x50/+0x58`; else calls `0x1468c3f00(0x1402877a0(), out, x, y)` = pixel->ground look point) or `0x14f4f36d0` (current cursor; cache, alt scheme `+0x40/+0x48`, else camera focus `0x1402877a0()+0x40/+0x48`).
+   - **Snap:** query built by `0x140b3bc80` (zeros; `+0x3f = b[tool+0x138]`; `+0x58 = 1<<b[tool+0x134]` (6 -> 0x40, and |4 if index==1); `+0x20 = f[streetRec+0x30]` = SpeedFactor of our street); **`0x140b1f000(query, &point)`** searches tiles in the radius `f[query+0x38]` (2.0 set by callers), distance-sorted (`0x140b6f160`), first passing predicate; callers take `int(x), int(z)` = floor as the tile (`0x140b3bf29/33`, `0x140b3d1b1`, `0x140b3c1f0`). Thus first tile = anchor tile (`+0x84/+0x88`), last tile = snapped cursor tile (`+0x8c/+0x90`).
+   - **Corner preference (`+0x110`, `vt33` `0x140b3d1b1..0x140b3d200`):** `dx=|anchor.x-cursor.x|`, `dz=|anchor.z-cursor.z|`; if `max(dx,dz) < i[[0x1462da338]+0x14]` then `pref = 1` if `dx < dz` (drag steeper vertically -> Z-first), `pref = 0` if `dx > dz` (X-first); if equal or `max >= threshold` pref is left unchanged (initially 0 -> X-first). This pref is passed to the route finder mode and swaps the L-order (`pref=0` X-first, `pref=1` Z-first).
+
+5. **Path from anchor to cursor (`0x140b3e6b0` -> `0x140b3ec90`).** Anchor = `from`, cursor = `to`.
+   - **Plazza streets** (`b[ourStreetRecord+0x34] & 0x10`, IsPlazza, e.g. Quay System/field baseplate): block at `0x140b3ed09..0x140b3edea` fills the **whole axis-aligned rectangle** spanned by from and to, every tile once, fixed diagonal zigzag; returns 0. Formula in §1 (2).
+   - **Ordinary streets:** builds route query: rect `min(from,to)-16 .. max+16` (each side ±16), start `from`, target `to`, mode `= 1 + ((pref & 1)==0)` (pref 0 -> 1, pref 1 -> 2), predicate `q[tool+0x108]` (`0x140b4d130`, vt `0x145106558`, slot 2 `0x140b4d2d0`), layer mask `i[ourRec+0x38]`, cell cost table, etc. Calls **island grid route finder `0x141c00590`** at `0x140b3ef74`; if it returns non-zero the returned tile path is used (**return 1**): it is a Dijkstra/A* grid path inside that rect, around water/blockers/incompatible tiles; cell cost from `0x140b4d2d0` (passable flags; cost `(v14 & 0xfffffff)*4`, 32 over island+0x88 water/quay bit if layer bit 16 allowed; `0x3ffffffd` = impassable; mode 1/2 swaps the two initial direction weight arrays `s_160/s_170` at `0x141c00832..0x141c00861` so corner preference biases the path). Exact penalty weights of `0x140b4d2d0` not fully decoded (UNKNOWN; stopped in `0x140b4d2d0`, which I did short-read).
+   - **Only if the route finder returns 0** (or from == to, `0x140b3ee02`): **one-bend L fallback** block `0x140b3f020` inside `0x140b3ec90` (not a separate function). Formula in §1 (1): X-first then Z if pref bit 0 == 0, Z-first then X if 1; each tile pushed only if `(ourLayer | existingRecLayer) == ourLayer` (compatible layer; incompatible/other tiles are skipped -> holes); pushes `from` first. Return 2.
+   - **Path post-processing in `0x140b3e6b0`:** optional splice with previous stored corner path (`+0xd8..+0xe0`, settings `[0x1462da338]+0x1b0` distance threshold, `+0x1b4` enable byte, `+0x1a8/+0x1ac` thresholds): if the stored path does not start at anchor, or `|to - lastTile(+0xf8/+0xfc)| >= settings+0x1b0`, or new path has < 4 tiles, stored path is cleared; else with stored count > 2 and `b[settings+0x1b4]!=0` it splices and compares quality counts (tiles whose area cell byte is 0) choosing old-spliced vs new path; then **`0x140b3f1a0(tool, chosenList)`** stores the simplified **corner list** into `q[tool+0xd8..+0xe0]` (cleared first, only direction changes kept) and `0x140b3e6b0` copies the full tile list to the output. For an ordinary first drag the stored path is empty so this does nothing; relevant only to Shift waypoints.
+   - **Commit method:** `0x140b3d260` iterates old stored preview tiles `+0x98` and new path `s_128`; for each tile calls **`0x140b3cde0`** (overbuild/merge selector) -> **`0x140b3dc60`** (validity + grid write) -> **`0x140c5f3f0`** (tile write into one of two street grids). With `arg2=1` (commit) it writes grid layer **1** (`island+0x68`, `0x140c5f3f0` arg7=1) and `0x140b3e160` checks the ghost object (`tool+0x10`), unlock availability `0x140b783ab0`, then **`0x14f62c190`** (wrapper/thunk `0x140e1b3a0`) builds and sends the game command header dwords `0x30432095`/`0xc093f3fd` with the changed tile list (`+0x68`) and removed-object list (`+0x40`), adds them to area component 127 (`0x14f50a8a0`/`0x14f646e90`), plays success/fail sound `0x140b431c0` (event 1 success / 3 fail), destroys preview handles `0x140b44350`, clears lists. With `arg2=0` (preview refresh / draw) it writes grid layer **0** (`island+0x28`), clearing layer 0 first with `0x140c5f4d0(island,0)` at start of each `d260`; `0x140b3e3c0` hides street props around the preview rects. If `0x140b3e160` refuses, it clears both layers `0x140c5f4d0(island,0)` and `(island,1)`, resets state 0 if `b[+0x139]`, and clears lists.
+   - **Preview pieces/turns:** the tool does not pick picture/turn itself; it writes the street InternalID into the cell grid and calls `0x140c63260` (`0x140c5f3f0` at `0x140c5f4ac`) to refresh. Picture/turn for preview and committed tiles are both chosen from the 8-neighbour mask + 512-byte DecalMapping table (`0x140c68f00`, lookup `0x140c69134..6a`), quay rule, DecalVariation and transition rules — **Job 168 (jobs 227a–c territory), not re-read by 227e** (only the refresh call `0x140c63260` was short-read here).
+
+6. **Validity / blocked / occupied / overbuild / remove / refund** (per tile, `0x140b3cde0` at `0x140b3ce0c..`):
+   - Reads cell byte from island area-ID grid -> existing street record `t1 = island+0x278 + cell*64`.
+   - If existing record layer mask differs from ours (`(ourMask | existingMask) != ourMask`) and our mask != 0: asks **`0x14f5947e0(terrainWord, ourOrExisting, other, layerMask)`** for a **merged street record** (via `0x14203d770`, quality = max, flags OR/merge); if non-zero and not single-tile commit (`arg8==0`) calls `0x140b3dc60` with that merged guid (so incompatible/water/rail/etc along the path is replaced by a combined street record = auto overbuild/transition). If it returns 0, skips the tile.
+   - Else if existing street guid == 0 (empty): writes our street.
+   - Else if **`0x140c83830(island, x, z, newGuid)`** returns true: allowed overbuild -> writes our street. Formula: `StreetFeature` asset **140346** block `r3=0x142015890(asset 140346)`; `allowed = i32[r3+0x10 + 4*(i16[newRec+0x22] + i16[existingRec+0x22]*10)] > 0` (row = existing OverbuildRule, col = new OverbuildRule; record OverbuildRule at `+0x22` from Street reader `0x1420eb540`; matrix orientation **existing*10 + new**; shipped matrix from Job 175/168: only row Rail col Railcrossing = 1 and a few; not re-read shipped XML in 227e).
+   - Else if existing is LogicRoad (`record+0x34 &1`), our record is LogicRoad, our Quality (`+0x20`) > existing Quality and existing is not ground decal (`bit2==0`): merged record `0x14f5947e0(...)`; if non-zero writes it (upgrade), else nothing. Both LogicRoad case also appends packed tile `(z<<16)|x` to `tool+0x10..`? Actually to `tool+0x150..+0x160` via `0x140b3cde0` lines 27-44 (list of upgraded/overbuilt tiles).
+   - **Per-tile `vt30 0x140b3dff0`** (called from `0x140b3dc60` at `0x140b3dcb3`): builds query `0x140b3bc80`; `r2=0x140b1fdc0(query, tile)` (blocker/water/building/street predicate; returns 1 = blocked); if `r2==0` returns **valid 1**, else returns `0x140c83830(...)` (overbuild allowed). The exact predicate flags of the query are mostly 0 for a normal street (`+0x3f=b[tool+0x138]`), and the blocker classification of `0x140b1fdc0` was not decoded (UNKNOWN; stopped at `0x140b1fdc0` short). Blocked/water cells are chiefly avoided by the route finder predicate `0x140b4d2d0` (island+0x88 water/quay bit, `0x140b1fdc0`, street record flags `+0x34/+0x35/+0x38`; result `0x3ffffffd` = impassable).
+   - **Changed/removed lists:** `0x140b3dc60` collects changed tiles (`+0x68`: 4-byte packed tile + guid) and bbox (`+0xb0..+0xbc`); `tool+0x40` holds removed/overbuilt object entries (0x30 B) read by slot 9 `0x140b3a490` for **preview cost/refund** (loops objects from grid query `0x140c5fa70` over preview rects `+0x118` and removed entries; adds/removes resources `0x140b21960` and cost/refund via asset cost block `0x142019c90` * count, DifficultySettings block asset `2002450` `f[+0x18]` refund percentage; `0x140b227b0` workforce deltas; sets street colour/highlight state `0x140c6cbe0(island, guid, 1/0/3/4)` from `b[tool+0x148]` world-present and `b[tool+0x149]` latch). Who fills `tool+0x40` was not found in the street-tool shorts searched (UNKNOWN).
+   - **Cost/refund of the placed tile itself:** not computed in the street tool functions read (no `CBuildCost::Pay` `0x140b22a60` call in them); it is carried in the commit command `0x14f62c190` (header `0x30432095`/`0xc093f3fd`, payload tile dwords + object entries; command sent at `0x14f62c1e5` `0x1402a88a0`). The handler for that hash pair was not traced (UNKNOWN; stopped at `0x14f62c1e5`). Refund formula for overbuilt objects is in the command handler/preview path (preview formula above PROVEN; final payment/refund UNKNOWN).
+   - **Cancel:** right-click state 0 exits tool via manager slot 52 (`0x140b4048e..a3`); right-click with waypoints pops last waypoint; right-click with empty list state 0; left-up Shift+... uses waypoint; no Escape path in this function (UNKNOWN whether manager handles Escape).
+   - **Gap/water fill helper:** `0x140b3b330` runs in `d260` over consecutive changed tiles when not plazza and the list has >1 tile; only straight pairs (same x or same z) at distance >=2. Direction from `0x141faee80`; offsets table `0x1452a4708` = `(−1,0),(+1,0),(0,−1),(0,+1)` (32 B read); checks island+0x88 water/quay bit at both shifted cells or `arg8` (route result ==1); if true splits span at midpoint(s) (len 2 half, len 3 thirds, longer recursive) and `0x140b3b6c0` enumerates middle tiles (`0x140c689c0`), asks merged record `0x14f5947e0`, and writes via `0x140b3dc60` (`0x140b3bc15/2f`). It fills intermediate tiles of a long straight changed pair (auto bridge/overbuild pieces); exact gameplay name INFERRED.
+
+#### 1. Algorithms as formulas (whole)
+
+**(1) One-bend L fallback (`0x140b3ec90`, block at `0x140b3f020`):**
+```
+from=(fx,fz)=anchor, to=(tx,tz)=cursor tile
+sx = +1 if cur.x < tx else -1 (never changes sign needed since step toward)
+sz = +1 if cur.z < tz else -1
+xFirst = ((~pref) & 1) == 1  (pref=0 -> true -> X first; pref=1 -> false -> Z first)
+push from
+while cur != to:
+   if xFirst:  if cur.x != tx: cur.x += sx else: cur.z += sz
+   else:       if cur.z != tz: cur.z += sz else: cur.x += sx
+   if (layerMaskOur | layerMaskExistingAt(cur)) == layerMaskOur: push cur
+return 2
+```
+Start tile is always pushed; incompatible tiles are skipped; <= 1 bend; length |dx|+|dz| steps.
+
+**(2) Plazza rectangle fill (`0x140b3ec90`, block at `0x140b3ed09`; when `b[ourRec+0x34]&0x10` IsPlazza):**
+```
+sx = -1 if from.x > to.x else +1
+sz = -1 if from.z > to.z else +1
+push from
+while cur != to:
+   if cur.x == from.x or cur.z == to.z:
+      m = min( (to.x-(cur.x+sx))*sx , (cur.z-from.z)*sz )
+      next = ( cur.x + sx + m*sx , cur.z - m*sz )
+   else:
+      next = ( cur.x - sx , cur.z + sz )
+   push next ; cur = next
+return 0
+```
+Covers every tile of the rectangle [min..max]x[min..max] once.
+
+**(3) Route finder query (`0x140b3ec90`):**
+```
+rect = [ min(from.x,to.x)-16, min(from.z,to.z)-16,
+         min(from.x,to.x)+|dx|+16, min(from.z,to.z)+|dz|+16 ]
+mode = 1 + ((pref & 1) == 0)        // pref0 -> 1, pref1 -> 2
+start = from, target = to, predicate = q[tool+0x108] (0x140b4d130, slot2 0x140b4d2d0)
+layerMask = i[ourRec+0x38]
+if 0x141c00590(q[tool+0x100], query, outPath, outOther) != 0: return 1
+else: formula (1)
+```
+Cell cost from `0x140b4d2d0`: `0x3ffffffd` impassable; else `(v14 & 0xfffffff)*4` (v14 from straight/corner/lane flags of street record + street flags; if on island+0x88 water/quay bit and layer allowed -> cost 32). Exact v14 bit table NOT fully decoded (UNKNOWN).
+
+**(4) Corner preference (`0x140b3cf90`, `0x140b3d1b1..200`):**
+```
+dx=|anchor.x-cur.x|, dz=|anchor.z-cur.z|
+if max(dx,dz) < i[[0x1462da338]+0x14]:
+   if dx < dz: pref = 1   // Z first
+   elif dx > dz: pref = 0 // X first
+```
+`[0x1462da338]` is a settings object; offset +0x14 threshold value not read (UNKNOWN).
+
+**(5) Snap (`0x140b1f000` with query from `0x140b3bc80`):** ground point from `0x14f4f31d0`/`0x14f4f36d0`; nearest passing tile within radius `2.0` (query+0x38), distance-sorted; tile = `int(snapped)` floor. Query flags: `+0x3f=b[tool+0x138]`, `+0x58=1<<b[tool+0x134]` (|4 if index 1), `+0x20=SpeedFactor`. Other predicate bytes zero in `0x140b3dff0` (short).
+
+**Numeric examples, start (0,0), end (3,1), all layers compatible, pref=0 (dx=3>dz=1):**
+- Route finder: if a route exists returns its own tile path (not determined by this example; at most within rect x=-16..19, z=-16..17).
+- If no route (or from==to): L fallback X-first gives tiles **(0,0),(1,0),(2,0),(3,0),(3,1)** (5 tiles). With pref=1 (vertical drag): Z-first gives **(0,0),(0,1),(1,1),(2,1),(3,1)**.
+- Plazza rectangle fill: sx=+1,sz=+1: pushes **(0,0),(1,0),(0,1),(2,0),(1,1),(3,0),(2,1),(3,1)** = all 8 tiles of 4x2 rectangle.
+- Right-click undo: after 2 waypoints stored at anchor=(0,0) after segment to (3,1), right-click pops last stored tile and sets anchor to it; empty list -> state 0.
+
+#### 2. Address / byte table (what code does in engine · viewer use · finds again)
+
+Viewer: read `rust/app/src/desk/` read-only. Files present: `plot.rs` (81,126 B), `town.rs`, `field.rs`, `fields.rs`, etc.; **no street drag tool in viewer today** — `rust/app/src/desk/plot.rs` build mode exists (W34 note in Job 168 says street tool not wired); I did not grep its lines in this answer (no claim beyond "no street drag code found in `desk` listing/grep? not checked"). Treat viewer use as "not used (street drag not implemented in viewer as of Job 168 note; re-check plot.rs before building)".
+
+| Address · bytes | What code does in the engine | Viewer use | Finds again |
+|---|---|---|---|
+| `0x140b3ad40` (`8B 42 18 … 8B 42 1C … E8 E2 54 00 00`) | Slot 5 mouse listener of CBuildModeStreet: copies event+0x18/+0x1c point, reads event+0x10 type/+0x14 button, calls state machine `0x140b40260` with tool+0x110/+0x130, sets event+8=1 | not used yet (street tool absent) | slot 5 of vt `0x145106978` (+0x28); call `0x140b3ad79`; bytes at `0x140b3ad46..ad79` |
+| `0x140b40260` (`48 89 5C 24 10 57 48 83 EC 40`) | Street click/key state machine: type 2 up (shift waypoint vs commit), type 1/3 down (null->vt32, state1->2), right up undo/exit, middle up rotate; type 0 move/4 wheel ignored | not used yet | callers `0x140b3ad79` (slot5), `0x140b3ae0b` (slot1 action); bytes at start |
+| `0x140b3a0f0` | CBuildModeStreet ctor (360 B): state 0, anchor/cursor -0, +0x110 pref 0, +0x130 shift 0, +0x134 layer 6, +0x138 0, +0xf8/-0xfc -666, builds route finder 0x140b4d130 at +0x108 | not used | factory case 1 `0x140872c80`; vt `0x145106978` |
+| `0x140b3ad90` (`80 7A 14 04; 8B 42 10; 85 C0; … C6 81 30 01 00 00 01/00`) | Slot 7 key event handler: if event+0x14 key index == 4 then event+0x10==0 sets `b[tool+0x130]=1`, ==1 clears it; consumes event. Shipped text proves key index 4 = **Shift** (`BuildAddWaypoint`: "whenever the player adds a waypoint by pressing SHIFT + LMB") | not used | bytes above; key event formatter `0x14047ee00` ("Key Down, Key {}", +0x10 type/+0x14 byte index); shipped texts via about BuildAddWaypoint |
+| `0x140b3bd40` (`8B 42 18…`, `vt32`) | Left down/start: screen→ground, snap, anchor=+0x84=+0x8c cursor tile, clears tile list +0x98 via `0x140b51d40`, preview `0x140b3d260(tool,0)`, sets state 1 (or 2 if b[+0x13b]), alt-scheme lock +0x13a | not used | vt slot 32 of `0x145106978`; call from `0x140b3a519`, `0x140b4053b` |
+| `0x140b3cf90` (`0x140b3d1e8 3b 51 14`, `0x140b3d1f2 …`, `0x140b3d200 …`) | Pointer update (`vt33`): if b[+0x13a]!=0 return; screen→ground (given x,y if arg2 else current cursor); snap; cursor tile = +0x8c/+0x90; pref +0x110 formula; calls `0x140b3d260(tool, u8(arg2))`; if arg2!=0 -> state=0 and vt32(0) reset preview | not used | vt slot 33 (`+0x108`); bytes at `0x140b3d1b1..d20e`; call from `0x140b3a506` (slot9), `0x140b403b2`, `0x140b402fe` |
+| `0x140b3bfe0` (`vt34`) | Shift waypoint up: screen→ground, snap, `0x140b3e6b0(anchor, releasePoint)`, appends path tiles to 24-byte list +0x98, anchor=release, state=1 (or 3 if first tiles <5 total dist), preview `0x140b3d260(tool,0)` | not used | vt slot 34 (`+0x110`); call `0x140b40315`, `0x140b402e1` |
+| `0x140b3d260` (2549 B)` | Preview/commit core: if alt-scheme branch 0x140b3cb70; clears layer0 with `0x140c5f4d0(island,0)`; loops old stored tiles +0x98 and new path tiles -> `0x140b3cde0`->`0x140b3dc60`; appends changed list; `0x140b3b330` gap fill; if arg2==0: `0x140b3e3c0` hide props / set rects; else `0x140b3e160` commit check/send; returns | not used | callers `0x140b3bd40` @bf59, `0x140b3cf90` @d20e, `0x140b3bfe0` @c3b8; `0x140b3e160` @db99, `0x140b3e3c0` @dba6 |
+| `0x140b3e6b0` (1489 B) | Path orchestrator: `0x140b3ec90` for primary path; stored-path splice (+0xd8/+0xe0, settings +0x1b0/+0x1b4/+0x1a8/+0x1ac); quality counts; `0x140b3f1a0` updates stored corner list; copies chosen full path to out | not used | callers `0x140b3bfe0` @c23f, `0x140b3d260` @d58a |
+| `0x140b3ec90` (1284 B; L block at `0x140b3f020` inside it — **not a function**) | Path builder: plazza rectangle sweep (0x140b3ed09) return 0; else query rect ±16/mode/layer and route finder `0x141c00590` @ef74 return 1 if found; else one-bend L fallback (formula 1) return 2 | not used | bytes `0x140b3ed03` (`&0x10`), `0x140b3ee9f` rect, `0x140b3ef74` call, `0x140b3f0b5` order |
+| `0x141c00590` / `0x140b4d130` vt `0x145106558` slot 2 `0x140b4d2d0` | Route finder Dijkstra/A* over query rect/grid; predicate returns cost (0x3ffffffd impassable; `(v14&0xfffffff)*4`; 32 water/quay) and mode 1/2 swaps initial direction arrays at `0x141c00832..861` | not used | call `0x140b3ef74`; predicate vt `0x145106558`; constants `0x14550fbb4 0x3ffffffd` |
+| `0x140b3cde0` (432 B) | Per-path-tile overbuild/transition selector: existing record; layer mismatch -> merged record `0x14f5947e0`; empty -> our guid; `0x140c83830` allowed -> our guid; else LogicRoad+quality upgrade -> merged record; calls `0x140b3dc60` | not used | callers `0x140b3cb70` @cd21, `0x140b3d260` @d62e |
+| `0x140b3dc60` (904 B) | Per-tile apply: `r2=0x140c6c930` (coast replacement); `r3=vt30 0x140b3dff0`; if valid and changed appends tile+guid to +0x68 and bbox +0xb0.. and +0xc0; arg3=1 -> `0x140c5f3f0(island,x,z,guid,r3,b[tool+0x148]==0, 1)`; arg3=0 -> same with arg7=0 and flags; other listed calls not decoded here (UNKNOWN) | not used | callers `0x140b3b6c0` @bc15/bc2f, `0x140b3cde0` @ce8e/cf5b/cf89, `0x140b3d260` @d458 |
+| `0x140b3dff0` (361 B, vt30) | Tile validity: build query `0x140b3bc80`; `r2=0x140b1fdc0`; if not blocked -> 1 else `0x140c83830` (overbuild allowed) | not used | vt slot 30 (`+0xf0`); call `0x140b3dcb3` |
+| `0x140c83830` (179 B) | Overbuild rule check: StreetFeature asset 140346 block +0x10 int array `[newRule + existingRule*10] > 0` (record +0x22 OverbuildRule) | not used | bytes/asset 140346; callers `0x140b3ceac`, `0x140b3e137` |
+| `0x140c5f3f0` (220 B) | Writes a street cell: finds street record slot by guid (`island+0x278` records stride 0x40, +0xc slot), gets/creates hash cell in grid `island+0x28 + arg7*64` (`0x140c870d0`), stores word `+0x14 = (arg5<<8)|slot`, byte `+0x16 = arg6`, refreshes `0x140c63260(island,x,z)` | not used | callers `0x140b3dc60` @de0b/de60, demolish `0x14027e880`; grid layers +0x28 (preview) / +0x68 (commit) |
+| `0x140b3e160` (593 B) | Commit finalize: updates ghost object `tool+0x10`, check `0x140b22490`, popup 10200/163101 if inaccessible, unlock `0x140b783ab0`; allowed -> `0x14f62c190` command via `0x140e1b3a0`; refused -> clear layers 0 and 1 `0x140c5f4d0`; destroys preview handles `0x140b44350`; sound `0x140b431c0` (event 1 ok / 3 fail); clears lists +0x68/+0x150/+0x98, resets -666 | not used | call `0x140b3db99` from d260; bytes `0x140b3e2f0` call thunk |
+| `0x14f62c190` (`0x140e1b3a0` thunk) | Commit command sender: builds command header dwords `0x30432095` (`0x14f62c1d4`) and `0xc093f3fd` (`0x14f62c1db`), sends via `0x1402a88a0` (`0x14f62c1e5`), adds tile list `0x14f50a8a0` and object list `0x14f646e90` | not used | call `0x14f62c1e5`; hash immediates |
+| `0x140b3a490` (2197 B, tool slot 9, called by manager slot 8 `0x140871d80` @`0x140871e1b`) | On build-mode enter/refresh: if state0 calls vt32(0), state1 calls vt33(0) current cursor preview; then preview cost/resource record for grid rects +0x118 and removed entries +0x40 (assets cost block `0x142019c90`, workforce `0x142019890`, DifficultySettings 2002450 refund factor), sets street highlight state `0x140c6cbe0` | not used | slot 9 `+0x48`; call `0x140871e1b`; slot 8 `+0x40` |
+| `0x140b3b330` / `0x140b3b6c0` | Straight-gap fill over consecutive changed tiles at distance>=2: offsets table `0x1452a4708` `(-1,0),(1,0),(0,-1),(0,1)`; checks island+0x88 water/quay bits or route-result arg8; splits span; merged record `0x14f5947e0`, writes via `0x140b3dc60` | not used | call `0x140b3d6f2`; table `0x1452a4708`; `0x140c689c0` line enumerate |
+| `0x140b1f000` | Ground snap: search tiles in radius `f[query+0x38]` (2.0), distance-sort `0x140b6f160`, predicate checks, returns nearest valid tile point | not used | callers `0x140b3bd40`, `0x140b3cf90`, `0x140b3bfe0`, `0x140b38680` |
+| `0x14f4f31d0` / `0x14f4f36d0` | Screen/event point or current cursor -> ground look point (tool cache +0x13c.., alt scheme, else `0x1468c3f00` ray/camera) | not used | callers in vt32/vt33/vt34; cache constants -1 `0x14550e1b0` |
+| `0x140c5f4d0` | Clears all street cells of grid layer arg2 (0 = preview +0x28, 1 = commit +0x68); used at d260 start layer 0 and on commit refusal both | not used | call `0x140b3d3ac`, `0x140b3e2fd/310` |
+| `0x140b3e3c0` (540 B) | Preview-mode companion: computes rects around street tiles with Street desc `+0x44` margin, calls `0x1402946c0` (hide street props while building), stores rects +0x118 for slot9 cost preview | not used | call `0x140b3dba6` from d260 |
+| `0x140b42c40` | Waypoint sound: event `(arg3^1)+0x19` -> 26 BuildAddWaypoint (arg3=0) / 25 BuildCancelWaypoint (arg3=1), played from `0x140db9730`/`0x14076b0f0` | not used | immediate `0x19`; call `0x140b42c9e` |
+| `0x140b431c0` | Commit success/fail sound: event `2*arg4+1` (1 success, 3 fail) at asset guid + averaged point; also queues sound command `0x140b753e0/0x140b75500` | not used | call `0x140b43204`; caller `0x140b3e364` |
+
+#### 3. Shipped data proof used
+- **Shift+LMB waypoint** is stated by the game's own text: `both about BuildAddWaypoint` -> `SoundEmitter/ConstructionStreetSounds/BuildAddWaypoint` vector, description: *"Triggered whenever a waypoint is added. This happens once in the very beginning and then whenever the player adds a waypoint by pressing SHIFT + LMB"* (assets.xml line 223481 etc., 46 elements). This matches key index 4 in `0x140b3ad90` and the waypoint branch `vt34` on Shift.
+- `BuildAddWaypoint`/`BuildCancelWaypoint` names in `ANNO1800-NAMES-WORDS.md:4837/4842` and `sound.md:3595/3650` (lead confirmed by about text and call immediate `0x19`).
+- Street `OverbuildRule` choices: about OverbuildRule lists StreetUpgrading choice values Default, BadStreet, GoodStreet, Rail, Railcrossing, IrrigationPipe, IrrigationPipeStreetCrossing, Harbour, Visual, QuayStreet; 27 elements in assets.xml; reader `0x1420eb540` stores it at record +0x22 (record built `0x140c68160`; Job 175 + Job 168; I re-read the short of `0x140b3c83830` and callers; did not re-extract XML here).
+- `0x1452a4708` bytes read: `ff ff ff ff 00 00 00 00 01 00 00 00 00 00 00 00` then `00 00 00 00 ff ff ff ff 00 00 00 00 01 00 00 00` = (-1,0),(+1,0),(0,-1),(0,+1).
+
+#### 4. Leads: confirmed / WRONG / INFERRED / UNKNOWN
+- Job 168 confirmed 2026-12-30 (my reads): CBuildModeStreet ctor/mouse slot 5/state machine (`0x140b3a0f0`, `0x140b3ad40`, `0x140b40260`); anchor/cursor fields; `0x140b3cf90` pref formula; `0x140b3bfe0` -> `0x140b3e6b0` -> `0x140b3ec90`; plazza rectangle (`0x140b3ed09`), route finder query rect ±16 and call `0x141c00590` @`0x140b3ef74`, mode `((pref&1)==0)+1`, L fallback X-first/Z-first at `0x140b3f0b5`; per-tile `0x140b3dc60`/`0x140c5f3f0`; `0x140c83830` OverbuildRule matrix index `new + existing*10`. **WRONG:** Job 168 line "`+0x13a` shift/lock" — Shift is `b[tool+0x130]` set by slot 7 `0x140b3ad90`; `+0x13a` is a lock set only on the alternative control scheme (`0x140401a70()+0x10==1`) and blocks `vt33` updates; cleared on left up. **WRONG/refined:** mouse **move** events (type 0) are ignored by `0x140b40260`; preview follows the cursor through tool slot 9 `0x140b3a490` calling `vt33(0)` (state 1) or `vt32(0)` (state 0), not through a move event calling vt33 directly. Right-click up cancels/pops waypoint (state 1/2) or exits tool (state 0) — new detail.
+- Job 175 note "wheel" for slot 7 (`0x140b37ad0`/`0x140b3ad90`) **WRONG**: slot 7 is the key-event processor (`0x1404415f0` dispatcher calls `vt7`; formatter `0x14047ee00` "Key Down, Key {}", +0x10 state, +0x14 byte key index), key index 4 = Shift per shipped BuildAddWaypoint text.
+- `0x140b3f020` in Job 168 table is a **basic block inside `0x140b3ec90`**, not a function start (short started at `0x140b3ec90`).
+- INFERRED: `0x140b3b330`/`0x140b3b6c0` is auto bridge/gap overbuild fill for long straight changed-tile pairs across water/quay (mechanism proven: tables, split, merged record `0x14f5947e0`, writes `0x140b3dc60`; gameplay label inferred). `0x140b3e3c0` hides street props around preview while building (calls `0x1402946c0` and street `+0x44` margin; label inferred from code shape).
+- UNKNOWN (stopped addresses): (1) exact predicate/cost bit table of `0x140b4d2d0`/`0x140b1fdc0` (read short `0x140b4d2d0` + `0x140b1fdc0`; v14 lane/corner bit table not decoded). (2) Who calls manager slot 8 `0x140871d80` / whether slot 9 is called every frame or on hover tick (call at `0x140871e1b` proven; caller not traced). (3) Final cost/refund and handler of commit command `0x14f62c190` (`0x30432095`/`0xc093f3fd`; sent at `0x14f62c1e5`; handler not traced). (4) Filler of removed-object list `tool+0x40` (not found in street tool shorts). (5) State 3 (`0x140b3c3ad`, only write; consumer not traced). (6) `0x140b3cf90` snap threshold `i[[0x1462da338]+0x14]` value not read. (7) Escape-key cancel path not found in `0x140b40260` (UNKNOWN; maybe manager). (8) Colour/highlight semantics of `0x140c6cbe0` states 1/0/3/4 not traced beyond call. (9) Street `0x140b3bfe0` call arg to `0x140b42c40` on Shift release: opens `0x140b40541` with r8b=0 -> event 26 BuildAddWaypoint (confirmed sound.md/own code); `BuildCancelWaypoint` event 25 is used by the other branch (not this Shift-up path).
+- Viewer: I did not modify or read line numbers of `rust/app/src/desk/plot.rs` beyond directory listing per stop request; treat viewer column as "not wired yet (check before citing)".
+
+### (f) Railway and train of the oil chain (227F)
+
+
+Installed `C:/Program Files (x86)/Steam/steamapps/common/Anno 1800/Bin/Win64/Anno1800.exe` (`anno_research 1800`), shipped `assets.xml`, `properties.xml`, `templates.xml`, `datasets.xml`, 3 train `.cfg`/`.ifo` extracted under `job227f/ship`; no Binary Ninja, no repo file edited. Date 2026-12-30.
+Labels: PROVEN = read today in the exe `short`/callers/strings or today's shipped XML; INFERRED = lead/logic not traced to the end; UNKNOWN = stopped address and what was searched.
+
+#### 1. Summary
+
+- **The rails are Street asset `1010136` "Rails"** (InternalID 3, `IsRailway 1`, `IsLogicRoad 0`, `ConstructionMode Railway`, `DecalMapping railwaydecal.txt.bin`, `DecalVariation railwaydecal_var.txt`, `BridgeAsset 101384`, `OverbuildRule Rail`). Its tool is `CBuildModeRailway` (Job 175 lead, not re-read today). Africa has `119035`; crossing Street assets are `1010165`, `1010183`, `80138` (+ Africa `273697/8/9`); under buildings `1010584`; bridge groundplate `101385`.
+- **Which buildings are on rail (shipped data, PROVEN):**
+  - **Oil Refinery `101331`** (`heavy_10 (Oil Heavy Industry)`, template FarmBuilding): `LogisticNode`: `TransporterCountMax 0`, `PathLayers Railway`; `FactoryBase`: `WarehouseTransporterAsset 120025` (TrainTransporter). The **Oil Well is NOT a stop**: asset `101332 heavy_10_field (Oil Pump)` is template `OilPumpBuilding`, a `BuildingModule` required by the refinery (`ModuleGUID 101332`, build radius 12).
+  - **Oil Harbour I/II/III/IV `100783 / 101403 / 101404 / 119259`**: template `HarborWarehouseStrategic`, template `LogisticNode PathLayers Railway`, storage node (`ProductStorageList 120056`, `StorageMax 500/750/1000`), and **`TrainStation > MaxTrainCount 3 / 4 / 5 / 7`** (`properties.xml:13469` default **1**). The colony/Africa Oil Harbours (`101329/101405/101406/…`) have empty `TrainStation`/`LogisticNode` overrides → template/global defaults.
+  - **Oil Power Plant `100780`** (`electricity_02`): template `PowerplantBuilding` has `LogisticNode PathLayers Street;Railway`; `FactoryBase` input `1010566` (oil) Amount 1, `CycleTime 5`, `WarehouseTransporterAsset 120025`; it has **no `TrainStation` property** (destination/sender building, not a station).
+  - **Oil Storage `100784`** (`harbor_15`): `TransporterCountMax 0`, `StorageMax 200`, no TrainStation/train.
+  - Fuel Stations `118571 / 269840 / 119028` also carry `PathLayers Street;Railway`, `TransporterAsset 120062`, `WarehouseTransporterAsset 120025`, `TransporterCountMax 5` (outside the oil chain proper).
+- **Train carrier:** asset **`120025` "TrainTransporter"** (`Template Transporter`, `Transporter7`): **TransporterCapacity 200, LoadingTime 10, UnloadingTime 10, TransporterSpeed 2.5, FeedbackType TrainTransporter, NewWagonThreshold 20**, `MaxWagonCount` default 10, `MinWagonCount` unset. `TrainAsset` default is also `120025`. For oil refinery → harbour (target has `Warehouse` property 797) the engine picks `FactoryBase/WarehouseTransporterAsset` (= `120025`); mode 2 of the logistic selector returns `LogisticNode+0x18` (`TrainAsset`, default `120025`).
+- **Train look:** `FeedbackType TrainTransporter` (dataset `FeedbackTransporterType` Id 3) → `FeedbackBalancingModerate 2001096` → `TransporterClasses.TrainTransporter.TransporterClass = 2001175 "Default Train"` (`FeedbackUnitClass`, `DefaultBehaviour ResidenceVehicle`, `UnitAssets[0] = 2001174`) → **`2001174 "Default Train"`** (`TrafficFeedbackUnit`): `UnitType Train`, `CfgPath data/graphics/vehicle/railway_01/railway_01.cfg`, `SpeedSource Managed`, **`TrailerType TrainDynamic`, `TrailerCount 3`, `TrailerEndPartCfgVariations`: `railway_oil_01.cfg` and `railway_oil_02.cfg` (RelativeProbability 5)**. So one locomotive (`railway_01.cfg`, 20,720 B, 1 MODEL) + **3 oil tank wagons** picked from `railway_oil_01/02.cfg` (5,454 / 5,448 B, 1 MODEL each, same `railway_oil_01` model name, sequences 1000/6000/2000/6001/3000). Skins: `SkinDescriptionFeature 142915` maps TrainGuid 2001174→skin 80159, 142556→80158, 142989..142993→133419/133428/133429/133431/133433; further train assets `142556` Preorder Train, `142989..142995` CDLC04, `33054/33055` CDLC14 steampunk, `141997` Test Train (UnitAsset `141999`: OverwriteSpeed 0.8, TrainStatic, also `FeedbackDescription 2001096 > Test > TrainAsset 141997`).
+- **Path difference (PROVEN pieces):** a rail building is recognised by its `.ifo` dummies **`railroadbase01`** (0x1410f1c60) and **`railroad01..04`** (0x1410f2130/0x1410f23b0), and its CLogisticNode is rail-capable only when working, with `FactoryBase` and a product whose asset word `+0x2a == 5` **or** property `TrainStation` 795 (`0x1410f1d30`). The train route between waypoints is computed on the island **rail graph** (`q[island+0x40]`, 0x1407c2c40/0x1407d7c00/0x1407d8200), not the street A*; train speed is `TransporterSpeed` 2.5 tiles/s (fallback 0.25 @0x14550d614), mode 2 visual has **no right-hand lane offset** (Job 204/219 lead); train loading/unloading wait `0x1410feb30 = max(int(LoadMod·LoadTime·1000), int(UnloadMod·UnloadTime·1000))` ms = 10,000 ms with 120025 and default modifiers 1.
+- **Trains per line (PROVEN pieces):** `TrainStation > MaxTrainCount` (getter 0x14202bd90, property 795) is read by `CLogisticNode` slot 10 `0x1410ef840` for transporter type 2: oil harbour I/II/III/IV = **3/4/5/7** (default 1). `TrainStation` has waypoint list from the building's `LogisticNode` connections (0x140dd4820) and dispatches one CTrain (328 B, vtable 0x14514b7c0, created by `CreateTransporterImpl 0x1410f3790` type 2 → 0x14110c050) when its queue is empty; the CTrain visits the station's waypoint buildings. Exact enforcement call site of slot 10 and multi-train departure spacing = UNKNOWN (see §7).
+- **If rail is not connected:** a building without rail dummies/base fails `vt31` (0x1410f1d30) and 0x1407c2c40 returns an **empty path**; 0x140dd5db0 stores waypoint travel time 0; no connection exists in `LogisticNode` connection list → station waypoint list has no entry; no CTrain is sent. Exact blocked-train notification/back-off paths = partially UNKNOWN.
+- Our viewer has no railway/train code (`about 1010136` and `about 120025`: rust nothing; `rust/files/src/carts.rs:29` comment: "Not here: which goods go by rail (`TrainAsset`), what items change, how the game draws one of …").
+
+#### 2. Address / byte table
+
+| Address · bytes | What code does in the engine | Viewer use | Finds again |
+|---|---|---|---|
+| `0x1422a8190` (1633 B); `0x1422a8204` call `0x140090840(arg2,"TrainAsset"@0x1452de3a8,arg1+0x18)`; `0x1422a81de` `TransporterCountMax`→+0x10; `0x1422a81f1` `TransporterAsset`→+0x14 | `LogisticNode` asset reader: `TransporterCountMax +0x10`, `TransporterAsset +0x14`, `TrainAsset +0x18`, queue parallel +0x1c, Loading/UnloadingTimeModifier +0x20/+0x24, PathLayers mask +0x2c | not used | tags `TransporterCountMax`, `TransporterAsset`, `TrainAsset`, `QueueConfiguration`, `PathLayers` |
+| `0x1410eebf0` (338 B, vtable `0x1450f4048`? six copies, slot 3 at +0x18) | Selects transporter asset GUID by mode `arg2`: `0` → `LogisticNode+0x14` (or electrified `Industrializable+0x14`); `1` → `FactoryBase+0x50` `WarehouseTransporterAsset` (or `Industrializable+0x18`); **`2` → `LogisticNode+0x18` `TrainAsset`**; mode 0/1 require Electrifiable boosted & power (`0x140d469a0`) | not used | vtable slot 3; reads +0x14/+0x18, FactoryBase getter `0x14202a490`; finds by `vt3` on LogisticNode |
+| `0x1410ef840` (328 B, slot 10 at +0x50) | "Max transporter count by type": checks object valid `0x140c1d040`, owner id `!=8`, Pausable property 347 bitset; mode `2` → `0x14202bd90` getter property **795 TrainStation** → `i[+0x10]` = `MaxTrainCount`; mode 1 → 1; mode 0 → `LogisticNode+0x10` × Electrifiable +0x128 | not used | call `0x1410ef8ff` → `0x14202bd90`; getter immediate `0x31B` at `0x14202bdb2` |
+| `0x1421155b0` (54 B, table `0x1452c0af0`) | `TrainStation` property reader: `0x1421155d4 call 0x140090840(arg2,"MaxTrainCount"@0x1452bada0,arg1+0x10)` (int32) | not used | tag `MaxTrainCount`; property 795 |
+| `0x140dd4820` (3236 B) `CPropertyTrainStation::UpdateWaypointList` | Builds station waypoint list (+0x20..+0x28, entries 24 B {buildingRef +0/+8, time +0x10}) from `(LogisticNode+0x10).vt35` connection list (entries 0x28 B); sorts via 0x140f4d3b0/0x140f4d5c0/0x140f4df30/0x140f4e7e0 (rail travel times); logs `UpdateWaypointList-railwayConnections count {}` and `waypoints time {}, guid: {}` | not used | string `CPropertyTrainStation::UpdateWaypointList`@0x14512a8e8; callers `0x140dd43c0` |
+| `0x140dd43c0` (555 B) | Callback when a building changes (checked from 0x1407ef390 at 0x1407ef3b6 for property 795): tests Propagator/Electrifiable 769, Powerplant 789, TrainStation 795 via `0x1407ba460`, then calls `0x140dd4820` | not used | call `0x140dd457c`; callers `0x1407ef390` |
+| `0x140cd4ff0` (339 B, vtable slot) | Per-tick driver over building records with `b[obj+0x58]&1`: for each station calls `0x140dd5db0(comp)` then `0x140dd54d0(comp)`, then drops `BlockedTrainInfos` (+0x38..+0x40, 0x18 B entries) whose `+0x10 < now` | not used | call sites `0x140cd5072/0x140cd507a`; `BlockedTrainInfos`@0x14512a830 |
+| `0x140dd5db0` (562 B) | For each waypoint entry without time (`+0x10==0`), computes rail path `0x1407c2c40(islandRailNet, &path, station, target, vt3(LogisticNode,mode 2))` and stores `q[path.end-0x18]` (path time) at waypoint+0x10; at most 10 waypoints per call (`v4+1>=10`) | not used | call `0x140dd5ea1`; uses 0x1407c2c40 |
+| `0x140dd54d0` (1729 B) | Train dispatch per station: needs waypoints; requires `q[node+0x98]` queue empty: `(end-start)/48` of two 48-byte vectors at +8..+0x10 and +0x20..+0x28 == 0; gets idle CTrain via `0x140dd42f0(arg1,&ctrain)` (→ `0x1410e4660(...,2)` → LogisticNode slot 6 `0x1410ef0d0`); wait `0x1410feb30`; appends station waypoint `0x1410fd5e0(ctrain,stationRef,0)`; `0x1410f9960(ctrain, waypointList)`; sets `i[ctrain+0xb8]=(clamp(+0x68,60,200)+19)/20*5*4`; `+0x68 = clamp(+0x68-0x1b,60,200)`; registers CTrain at LogisticNode queue via `0x141103670(q[home_20],&ctrain,wait)`; timers +0x50 LastTrainSend, +0x58 LatestTrainResend, +0x60 m_EarliestTrain; constants 42000/240000/600000/120000/135000/10000/8000 ms | not used | log strings `CPropertyTrainStation`; call `0x140dd5a27`; fields +0x50/+0x58/+0x60/+0x68 |
+| `0x140dd42f0` (196 B) | Gets the station building's idle CTrain: `0x1410e4660(prop+0x10, &iface, 2)` → building's LogisticNode slot 6 `0x1410ef0d0(key=2)` → `0x140df8b10` wraps shared_ptr; 0 if none | not used | call `0x140dd431a` with `r8d=2` (short verified 2026-12-30) |
+| `0x1410e4660` (87 B) | `building.vt3(778,1); (node+0x10).vt6(&out, mode)` lookup of idle transporter of mode (`2` train in 0x140dd42f0, `0` cart in `TryStartDelivery 0x140d4d3c0` at 0x140d4d4fb) | not used | calls `0x1410e468c/0x1410e469c` |
+| `0x1410ef0d0` (270 B, slot 6) | Map lookup in CLogisticNode `+0x78..+0x80` (entries 0x20 B keyed int, key 2 = train): scans 16-byte shared_ptr list for obj with `i[obj+0x28]==arg3`, `b[obj+0x90]!=0`, empty route `q[obj+0x30]==q[obj+0x38]`; returns it | not used | vtable slot 6; reader fields +0x78..+0x80, object +0x28/+0x30/+0x38/+0x90 |
+| `0x1410f3790` (1217 B) `CLogisticNode::CreateTransporterImpl` | `arg3` type 0/1 → `0x14110bf90` (248 B CTransporter); **`arg3==2` → `0x14110c050` (328 B CTrain, vtable `0x14514b7c0`)**; asset GUID from slot 3 `0x1410eebf0` (`0x1410f3a41`); logs `Create new transporter type {}`@0x14514d890 | not used | string; call `0x1410f3a97`; table refs 0x1450f4030 etc. |
+| `0x14110c050` (270 B) | CTrain factory: alloc 328 B, shared_ptr control; `0x1410fc820(this+0x10, id, assetGUID, buildingRef, type=2)`; overwrites vtable `q[this+0x10]=0x14514b7c0`; zeroes +0xf8..+0x140 | not used | call `0x14110c0d1` to ctor; `0x14110c0de` store vtable |
+| `0x1410f8e10` (228 B) | CTrain constructor: sets fields +8..+0x60, flags, vectors +0xe8..+0x130, vtable `0x14514b7c0`; called only from `0x141126bc0` (328 B pool alloc, 2 callers: save chunk + `0x141114230`) | not used | call `0x141126c09` in `0x141126bc0`; vtable store at `0x1410f8ea7` (`mov [arg1],0x14514b7c0`, superseding initial 0x14514b7f8 at `0x1410f8e1c`) |
+| vtable `0x14514b7c0` slots 0..5: `0x1410f8f00`, `0x1410f8fb0`, `0x1410fa110`, `0x1410fa850`, `0x1410fc0a0`, `0x14004ee00` | CTrain: dtor, slot1, `HandleNextWaypoint`, `PrepareLeaveWaypoint`, `AddOrder`, slot5 stub | not used | `slots 0x14514b7c0 30` |
+| `0x1410fa110` (1851 B) `rdgs::CTrain::HandleNextWaypoint` | At current waypoint building: resolves component 778; loops waypoint cargo entries (stride 0x68, byte +0x28==0); signed type byte +0==0 pickup (building storage vt19, `0x1410ff7e0 AddCurrentLoad`, marks +0x28=1), type==1 dropoff (`0x1410ffb70 RemoveCurrentLoad`, building vt18); logs `Pickup Product GUID {}, amount {}`@0x14514e210 / `Dropoff Product GUID {}, amount {}`@0x14514e1c0 (Train.cpp lines 259/284) | not used | strings; callers via vtable slot 2; `0x1410fa4f4`/`0x1410fa7b7` |
+| `0x1410fa850` (1561 B) `rdgs::CTrain::PrepareLeaveWaypoint` | Gets current/next building refs (`0x1410fed20`, `0x1410fed70`); rail path between them `0x1407c2c40(islandRailNet,...,from,to,ctrain+0x10 asset?)` at `0x1410faaada`; second `0x1407c3300` at `0x1410fab51`; turns waypoint tiles into world centres `(i.x+0.5, i.z+0.5)` into path vector +0x48; `i[+0x60]=1`; calls margins `0x1407c3d90` at `0x1410fad62`; DequeueOptionalWaypoint `0x1410fb180` if no unhandled waypoints | not used | strings; calls at `0x1410faada/0x1410fad62` |
+| `0x1410f9960` (1956 B) `rdgs::CTrain::UpdateOptionalWaypoints` | Copies/updates optional waypoint list (arg2) into CTrain +0x100..; uses `0x1410fed20`/`0x1410fec90`; called from station dispatch `0x140dd54d0` at `0x140dd5999` and from `0x140dd54d0`'s sibling | not used | string `UpdateOptionalWaypoints`; call `0x140dd5999` |
+| `0x1410fae70` (776 B) `rdgs::CTrain::GetProductBalanceForRoute` | Builds product balance for current building ref (`0x140ae19a0(arg1+0x18)`), `0x1410feb30`, `0x140dd4680`; log `processing optional waypoint 3 count {}` (Train.cpp 464) | not used | call `0x1410fa19d` |
+| `0x1410fc0a0` (1604 B) `rdgs::CTrain::AddOrder` | Appends orders to CTrain waypoint vector +0x30..+0x38 (0x68 B entries), logs `waypoint count {}, ordertype {}, guid {}`@0x14514df58 (Train.cpp 822) | not used | vtable slot 4; string |
+| `0x1410fb180` (2089 B) `rdgs::CTrain::DequeueOptionalWaypoint` | Removes optional waypoint from list +0xe8..+0xf0, recalculates timing via `0x1410fd5e0` at `0x1410fb71b`/`0x1410fb94b`; log `processing optional waypoint 4 count {}` (Train.cpp 476) | not used | call `0x1410faa31` |
+| `0x1410feb30` (197 B) | Wait time: loads Transporter7 block (`0x14202be90`) and LogisticNode block (`0x14202ac90` of arg3 asset) and returns `q[out] = max( int(f[node+0x20]*f[t7+0x14]*1000), int(f[node+0x24]*f[t7+0x18]*1000) )`, 0 if missing; constant 1000 @0x14550df10 | not used | call `0x140dd566f`; fields +0x20/+0x24 and +0x14/+0x18 |
+| `0x1410fd5e0` (438 B) | Appends 0x68-byte waypoint entry to CTransporter/CTrain vector +0x30..+0x38: buildingRef, building id +0x10, `+0x18=arg3`, flags +0x28, copies CTrain +0x18/+0x20/+0x28 into +0x48/+0x50/+0x58, `+0x60 = q[this+8]` | not used | calls `0x140dd596e` (CTrain), `0x1410fb71b` |
+| `0x141103670` (316 B) | Appends 0x30-byte entry to transporter queue (`+0x10` vector, stride 0x30): copies order/transporter refs, wait `+0x20=arg3`, tail-calls transporter `vt5` (`0x1411037a8 jmp qword [rax+0x28]`) | not used | call `0x140dd5a27` (train), `0x1410f0931` (cart arrival) |
+| `0x1410f1c60` (207 B, LogisticNode slot 30) | If building `(b[obj+0x58]&1)` and property 274 Blocking present: looks up `.ifo` dummy **`railroadbase01`@0x14514d8c0** via `0x140c1c8c0` at `0x1410f1cd9`; if found sets flag `b[node+0xe1]=1` and stores tile `(int x,int z)` at `node+0xa4`; then `0x1410f2130` | not used | string; dummy lookup call |
+| `0x1410f2130` (631 B) | Clears tile vector `+0xc0/+0xc8`; loops 1..4 building names `railroad01..04` from base `"railroad0"@0x14514d8b0` + digit (`0x140051260`), dummy lookup `0x140c1c8c0` at `0x1410f2288`, pushes `(int x,int z)` to vector; then `0x1410f23b0` | not used | string `railroad0`; loop bound 4 (`v1+1>4`) |
+| `0x1410f23b0` (1665 B) | Internal rail connection of a building: checks component 292/word; for each `railroad0N` tile in vector: `b[node+0xf1]` flag, `0x1407e7d20(railMgr,&tile)` (rail node at tile), adjusts edge `+0xb4/+0xb8`, `0x1407d8200(railMgr,&nodes,tileStart,&tile,1)` at `0x1410f2570`, resolves each node point with `0x1407d7c00` | not used | call `0x1410f2396`; callers `0x1410f1e80` |
+| `0x1410f1d30` (307 B, slot 31) | Rail-capable test: `(b[obj+0x58]&1)`, `b[node+0xe1]`, route vector non-empty, `0x140c0fe70` working component, FactoryBase `0x14202a490`; true if product with asset word `+0x2a==5` in inputs/outputs OR property **795 TrainStation** non-null (`0x1410f1e40`) | not used | slot 31 vtable caller; returns bool |
+| `0x1410f1e70` (8 B, slot 32) | Returns `this+0xa4` (address of the `railroadbase01` tile pair) | not used | bytes `return arg1+0xa4` |
+| `0x1410f1eb0` (315 B, slot 34) | If `vt31` true: `0x1407d7c00(railMgr,&node,node+0xa4)` then `0x1407e6e20(node,&handler)` (rail base node hook) | not used | calls |
+| `0x1407c2c40` (1725 B) | Rail path between two buildings (`from`/`to` building refs, transporter asset id): requires both have LogisticNode 778 and `(node+0x10).vt31` true; gets base tile from `vt32`; looks up rail graph node via `0x1407d7c00(q[arg1+0x40],...)`; returns path over rail graph; empty (0) on failure | not used | callers `0x140dd5ea1/0x140dd60dd/0x140f4e954/0x1410faada` |
+| `0x1407c3d90` (673 B) | Train waypoint timing: gets building `0x140ae19a0`; reads Transporter7 via `0x14202be90` twice (current asset and fallback asset `[0x1462bc248]`/`arg3+0x10`), calls `0x1407d6e10` per 40-byte waypoint entry (at `0x1407c3fa5`) to apply time margins | not used | call `0x1410fad62`; call `0x1407c3fa5`; old formula lead (Job 127) `start = now+entry+0x10 − trunc(1000/v)`, `end = now+next+0x10 + trunc(1000/v)*10`, v fallback 0.25 — not re-derived in `code` today |
+| `0x1407d8200` | Rail graph path builder: builds path node list between two tiles in island rail manager (`0x1407d7c00` reads node endpoints); used by rail tool commit and building internal rail path | not used | callers `0x1407c1e3e`, `0x140b38a2d`, `0x1410f23b0`, `0x1410f2570` |
+| `0x140c6fb20` (1478 B) | `railroad` dummy endpoint branch for path search kind 3: reads dummy group `"railroad"@0x1450cb718` via `0x140cace80` | not used | called only from `0x140c6ea10` (kind==3 test `b[arg1+0xe04]==3` at `0x140c6eb38`) |
+| `0x140c6e740` (715 B) | Path-search wrapper; copies 16-byte request from arg5 into search+0xdf8..e07 (mode dword at +0xdf8, layer byte at +0xe04). Calls to `0x140c6e740`: 8 functions, 11 calls (`0x14020f770`, `0x14070bf80`, `0x14070d250`, `0x14070f0c0`×2, `0x140712820`, `0x1408cca30`, `0x140c74120`×3, `0x140c76020`) — **all pass layer byte `+0xe04 = 2`**; mode dword `+0xdf8` is 1 for `0x14020f770` (bounded A* `0x140c84e60`) and 2 for the other 10 (mode-2 Dijkstra; **corrected 2026-12-30 W3**); ctor `0x140c6e0f0` default kind byte 8 | not used | `0x140c6e1cc` default; callers' layer byte = 2 |
+| `0x1410f09a0` (363 B, LogisticNode slot 18) | Speed of selected transporter asset: checks target building property 797 **Warehouse**: if yes uses source `FactoryBase+0x50` `WarehouseTransporterAsset` (or electrified `Industrializable+0x18`), else source `LogisticNode+0x14` `TransporterAsset` (or `+0x14` electrified); asset lookup manager `0x1462da330.vt3`, `0x14202be90` Transporter7, returns `f[t7+0x1c]`, fallback `0.25`@0x14550d614 | not used | getter 778/770 calls at `0x1410f09ca/0x1410f0a01`; component 797 `0x1410f0a7c`; getter 796 `0x1410f0ae0` |
+| `0x1421155b0` / getter `0x14202bd90` | property 795 TrainStation reader / getter (immediate `0x31B` at `0x14202bdb2`) | not used | tags/bytes |
+
+#### 3. Oil-chain rail facts (shipped proof)
+
+| Building | Asset | Template | LogisticNode (shipped/effective) | Train/relevant FactoryBase |
+|---|---|---|---|---|
+| Oil Refinery (`heavy_10`) | 101331 | FarmBuilding | `TransporterCountMax 0`, `PathLayers Railway`; default `TransporterAsset 1010104`, `TrainAsset 120025` | output 1010566 Amount 1 StorageAmount 200 CycleTime 15; `WarehouseTransporterAsset 120025`; module 101332 Oil Pump (Oil Well) radius 12, ModulesRequiredForFullProductivity 1 |
+| Oil Well (`heavy_10_field`) | 101332 | OilPumpBuilding | BuildingModule — no LogisticNode | built in refinery radius; not a rail stop |
+| Oil Harbour I/II/III/IV | 100783 / 101403 / 101404 / 119259 | HarborWarehouseStrategic | template `PathLayers Railway`; storage node (ProductStorageList 120056) | **`TrainStation MaxTrainCount 3 / 4 / 5 / 7`**; StorageMax 500/750/1000 (I–III; IV not dumped) |
+| Oil Power Plant | 100780 | PowerplantBuilding | template `PathLayers Street;Railway`; `LogisticNode` empty in asset | input 1010566 Amount 1 StorageAmount 100 CycleTime 5; `WarehouseTransporterAsset 120025`; no TrainStation |
+| Oil Storage (`harbor_15`) | 100784 | HarborDepot | `TransporterCountMax 0` | StorageMax 200, ProductStorageList 120056; no train station |
+| TrainTransporter | 120025 | Transporter | — | `TransporterCapacity 200`, `LoadingTime 10`, `UnloadingTime 10`, `TransporterSpeed 2.5`, `FeedbackType TrainTransporter`, `NewWagonThreshold 20`; `MaxWagonCount` default 10 |
+| Default Train unit | 2001174 | TrafficFeedbackUnit | — | `UnitType Train`, `CfgPath railway_01.cfg`, `SpeedSource Managed`, `Trailer: TrainDynamic, TrailerCount 3, EndPartCfgVariations railway_oil_01.cfg (default prob), railway_oil_02.cfg (RelativeProbability 5)` |
+| Train class | 2001175 | FeedbackUnitClass | — | `DefaultBehaviour ResidenceVehicle`, `UnitAssets[0] 2001174` |
+| Feedback description | 2001096 | FeedbackDescription | — | `TransporterClasses.TrainTransporter.TransporterClass 2001175`; `Test.TrainAsset 141997` |
+
+Numbers check:
+- Oil rate: refinery `60000/15000*1 = 4.0/min`; power plant need `60000/5000*1 = 12.0/min`; 3 refineries per power plant (3×4=12); train capacity 200 goods, cycle 15 s ⇒ one train holds 200 oil = 50 refinery cycles; harbour storage 500/750/1000 (I/II/III).
+- Train wait (with 120025, default modifiers 1): `max(int(1·10·1000), int(1·10·1000)) = 10,000 ms` per loading/unloading (`0x1410feb30`). Cart default (1010104): `20,000 ms`; speed 0.7 vs 2.5 tiles/s (ratio 3.571×).
+- Oil Harbour IV `MaxTrainCount 7` = 7 trains; base tiers 3,4,5; default 1.
+- Dummy check on `heavy_10.ifo` (Job 175 lead, not re-extracted today): `railroad01 (0,0,-3)`, `railroad02 (0,0,+3)`, `railroadbase01 (0,0,0)`; `railroad01..04` loop in 0x1410f2130 confirms up to 4 rail dummies per building.
+
+#### 4. Formulas written whole
+
+1. **Train wait at a waypoint** (`0x1410feb30`, called from `0x140dd54d0` at `0x140dd566f`):
+   ```
+   t7   = Transporter7 block of the transporter asset (0x14202be90)
+   node = LogisticNode block of the destination/station building asset (0x14202ac90)
+   wait_ms = max( int(f[node+0x20] * f[t7+0x14] * 1000),   // LoadingTimeModifier * LoadingTime
+                  int(f[node+0x24] * f[t7+0x18] * 1000) )  // UnloadingTimeModifier * UnloadingTime
+   if any block missing -> 0
+   ```
+   Defaults: node+0x20/+0x24 = 1; 120025 Loading/Unloading = 10 → 10,000 ms. (The first asset argument `q[0x1462da330].vt3(...)` is hidden in `short`; it is the transporter asset of the CTrain/vehicle; mark the exact register source INFERRED.)
+2. **Transporter asset by mode** (`0x1410eebf0`, slot 3):
+   ```
+   mode 2 (train):  guid = i[LogisticNode + 0x18]                         // TrainAsset default 120025
+   mode 1 (warehouse): guid = electrified&&powered ? i[Industrializable+0x18] : i[FactoryBase+0x50]  // default 1010105
+   mode 0 (factory):   guid = electrified&&powered ? i[Industrializable+0x14] : i[LogisticNode+0x14]  // default 1010104
+   ```
+   Speed (`0x1410f09a0`): if target has Warehouse property 797 use mode-1 asset source; else mode-0 source; read `Transporter7+0x1c`; fallback 0.25 tiles/s. 120025 → 2.5 tiles/s.
+3. **Train count cap** (`0x1410ef840` mode 2): `max_trains = i[ TrainStation_property(building) + 0x10 ]` = tag `MaxTrainCount` (reader `0x1421155b0`), default `1`, Oil Harbour I–IV 3/4/5/7.
+4. **Station waypoint travel time** (`0x140dd5db0`): for waypoint with time 0:
+   ```
+   path = 0x1407c2c40(islandRailManager, stationBuilding, targetBuilding, vt3(LogisticNode,2))
+   waypoint.time (+0x10) = (path non-empty) ? q[path.end - 0x18] : 0
+   ```
+   at most 10 waypoints per call; empty path if either building fails LogisticNode 778 or `(node+0x10).vt31` (0x1410f1d30) or rail graph lookup 0x1407d7c00 fails.
+5. **Dispatch condition** (`0x140dd54d0`, numeric check of the comparison): `t3 = (q[queue+0x10]-q[queue+8])/48 + (q[queue+0x28]-q[queue+0x20])/48`; if `t3 > 0` return (e.g. t3=1 → returns, t3=0 → continues). Then if no idle CTrain (`0x140dd42f0` null) or no waypoints or all waypoint times non-zero? (early returns at 0x140dd55a4 when `q[wp+0x10]==0`), returns. Otherwise appends station as waypoint, `UpdateOptionalWaypoints`, sets load capacity `i[ctrain+0xb8] = (clamp(m_LoadCapacity,60,200)+19)/20*5*4` (80→80, 60→60, 200→200), `m_LoadCapacity = clamp(m_LoadCapacity-27,60,200)`, registers CTrain with wait, updates `LastTrainSend/EarliestTrain`.
+6. **Train route geometry** (`0x1407c2c40`/`0x1410fa850`): current and next building refs (`0x1410fed20`/`0x1410fed70`); rail graph path over island `q[island+0x40]` between building base tiles (`railroadbase01`, `vt32`); waypoint tile centres `(int x + 0.5, int z + 0.5)` stacked into the CTrain path +0x48; remaining timing offset by `0x1407c3d90` (leads: margins from TransporterSpeed, 0.25 fallback; exact signs/constants not re-derived today → INFERRED).
+7. **Loading formula (cart and train share the wait formula)**; cart wait adds `/Gc` (`0x1410fe940`) but train dispatch path uses `0x1410feb30` without Gc (PROVEN short).
+
+#### 5. Leads / old-doc marks
+
+- `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` Job 175 "rails 1010136 → CBuildModeRailway 0x140b37400 vt 0x145106860 slot 5 0x140b37a00 → 0x140b39ce0": **not re-read today** (lead). Rails asset fields confirmed from shipped assets/`about 1010136`; `0x140c6e740` caller-kind statement today refined: all 11 calls pass layer byte `+0xE04 = 2` (mode dword `+0xDF8` 1 for `0x14020f770`, 2 for other 10; W3 corrected 2026-12-30), no caller passes layer byte 3 (old "which caller sets kind 3 is UNKNOWN" → still UNKNOWN / possibly unreachable in this build).
+- `ANNO1800-OBJECT-STATE-MAP.md:1117/1158/1228`: LogisticNode fields `TransporterCountMax +0x10`, `TransporterAsset +0x14`, `TrainAsset +0x18`, PathLayers `+0x2c`; **confirmed 2026-12-30** via `short 0x1422a8190` (call bytes `0x1422a81f1`, `0x1422a8204`) and shipped values.
+- `ANNO1800-OBJECT-STATE-MAP.md:1228` 120025 values and `ANNO1800-OBJECT-STATE-MAP.md:1266` train feedback chain `Transporter7.FeedbackType → TransporterClasses → FeedbackUnitClass → UnitAsset → TrafficFeedbackUnit`: **confirmed 2026-12-30** in shipped `assets.xml` (2001096→2001175→2001174; chain by asset data; code reader `0x142116950`/FeedbackType+0x20 not re-short today, only `about`/notes).
+- Job 127 lead train margins `0x140c3d90`: **partly confirmed 2026-12-30** (function exists at `0x1407c3d90`, reads Transporter7 via `0x14202be90` twice, calls `0x1407d6e10`; exact formula `start = now+entry+0x10 − trunc(1000/v)`, `end = now+next+0x10 + trunc(1000/v)*10` not re-derived in `code` today → INFERRED lead).
+- `heavy_10.ifo` railroad dummy coordinates (Job 175): **not re-extracted today** (lead). Dummy names `railroadbase01` / `railroad01..04` confirmed in exe strings `0x14514d8c0`/`0x14514d8b0` and lookups `0x1410f1cd9`/`0x1410f2288`.
+- `rust/files/src/carts.rs:29` comment confirmed through `about TrainAsset` output ("Not here: which goods go by rail (TrainAsset)…"); no rail/train implementation in viewer.
+
+#### 6. Shipped proof / counts (today's extraction)
+
+- Extracted `data/config/export/main/asset/{assets.xml (289,292,488 B), properties.xml, templates.xml, datasets.xml}` plus `railway_01.cfg` (20,720 B), `railway_oil_01.cfg` (5,454 B), `railway_oil_02.cfg` (5,448 B), `railway_oil_01.ifo` (2,155 B), `railway_oil_02.ifo` (2,155 B), cargo cfgs (10,429/13,700/10,156 B), railway_02/03 cfgs. `railway_01` has 20720 B (extracted from data17.rda; data8 had a camerasettings cfg), `railway_01/maps` 12 dds; `railway_oil_01/02` 1 MODEL each, same `railway_oil_01` model name in oil_02, sequences 1000, 6000, 2000, 6001, 3000 (Loop 1 idle01/walk01).
+- `TrainStation` elements: assets.xml **13 = 9 empty + 4 with MaxTrainCount 3/4/5/7**; templates.xml **2** (lines 37301, 40061), not 3 (refuted/corrected 2026-12-30 W5); `MaxTrainCount` values 3 (`100783` line 516831), 4 (`101403` 516618), 5 (`101404` 516405), 7 (`119259` 3135264), default 1 (`properties.xml:13469`).
+- `TrainAsset` element: 16 assets.xml (`0` ×15 ScenarioRuinEco, `141997` in 2001096 Test), default `120025` in `properties.xml:13342`; `TrainAsset` reader `0x1422a8190`; `LogisticNode` default block lines 13339–13351.
+- `Transporter7` defaults `properties.xml:13471–13480`: Capacity 10, Loading/Unloading 20, Speed 0.7, FeedbackType FactoryTransporter, MaxWagonCount 10, NewWagonThreshold 100. 120025 overrides lines 666378–666386: 200/10/10/2.5/TrainTransporter/20.
+- `PathLayers` shipped values: Oil refinery 101331 `Railway` (line 493164), fuel stations 118571/269840/119028 `Street;Railway` (3128568/3128733/3128900), PowerplantBuilding template line 38491 `Street;Railway`, HarborWarehouseStrategic template line 37270 `Railway`. Default `Street` `properties.xml:3782`.
+- `WarehouseTransporterAsset 120025`: 6 assets (101331, 100780, 118571, 269840, 119028, plus line 4810798; about says 6), default 1010105.
+- `TrainDynamic` 2 assets (2001174 Default Train TrailerCount 3; 141899 Default Parade TrailerCount 7), `TrainStatic` 1 (141999 Test Train). `TrailerType` dataset: Coach/TrainStatic/TrainDynamic (properties default Coach).
+- `TrailerType TrainDynamic` + `TrailerCount 3`: 2001174 block lines 685547–685570.
+
+#### 7. UNKNOWN / INFERRED (stopped points)
+
+- **UNKNOWN — enforcement of `MaxTrainCount`**: getter `0x14202bd90` (property 795) and `CLogisticNode` slot 10 `0x1410ef840` (returns MaxTrainCount for mode 2) are proven, but the indirect call site that limits/creates CTrain objects by this cap was not located (CreateTransporterImpl `0x1410f3790` has no count check in its short; it is vtable-called, callers not all listed). Searched: vtable slots `0x1450f4048`, `callers 0x1410f3790` (0 direct), `about` TrainStation/MaxTrainCount.
+- **UNKNOWN — which one of the dispatched CTrain returns/waits and how 3–7 trains coexist**: `0x140dd54d0` requires the node queue at `q[node+0x98]` to be empty (t3==0), gets an idle CTrain from map key 2 (`0x1410ef0d0`), registers it with wait and calls `vt5` (`0x14004ee00`); the removal/completion path of queue entries and the timer semantics (LastTrainSend/LatestTrainResend/m_EarliestTrain 42,000 / 240,000 / 600,000 / 120,000 / 135,000 ms) were only partly read; exact dispatch interval formula not written.
+- **UNKNOWN — train handling of road crossings**: crossing Street assets (`1010165`, `1010183`, `80138`) and OverbuildableBy matrix (`0x140b49d90` row Rail only column Railcrossing) are shipped/proven in Job 175; today I did not read `0x140b49d90`/`0x1407c25a0`/`0x1407c41c0` to prove whether rail graph nodes include crossing tiles or how a dragged street becomes a crossing. Old note "which function substitutes Crossing Rails-* is UNKNOWN" stands.
+- **UNKNOWN — exact 0x1407c3d90 timing formula**: `code`/`short` today shows two `0x14202be90` reads and `0x1407d6e10` per 40-byte waypoint entry; the literal `−trunc(1000/v)` / `+trunc(1000/v)*10` from Job 127 was not re-derived in `code` (only lead).
+- **UNKNOWN — `0x1410feb30` first asset argument**: `short` hides the asset GUID/argument to `q[0x1462da330].vt3(...)` (register rcx?), so whether it is the CTrain's current transporter asset (120025) or a global is INFERRED; the terms `LogisticNode+0x20/+0x24`, `Transporter7+0x14/+0x18`, `*1000`, max are proven from short lines `0x1410febc8`.
+- **UNKNOWN — `0x140c6fb20` railroad dummy endpoint branch**: kind byte +0xe04 is set to 2 by all 11 calls of `0x140c6e740` in this build (ctor default 8); whether kind 3 is reachable elsewhere is UNKNOWN (no other writers found; `writers 0xe04` only ctor/0x140c6e740 copy).
+- **INFERRED — colony/Africa Oil Harbour TrainStation**: their assets have empty `<TrainStation />` → default `MaxTrainCount 1` and template `PathLayers Railway`; exact parsed values not individually dumped.
+- **INFERRED — Oil Refinery's own LogisticNode `TransporterAsset` is default 1010104 despite rail**: path comes from `PathLayers Railway`; asset chosen for warehouse target is `FactoryBase/WarehouseTransporterAsset 120025` (proven selector), while `TrainAsset 120025` is the mode-2 selector. Whether the refinery's own outbound cart/transporter is always 120025 through Warehouse target was not executed.
+- **UNKNOWN — what happens visually/functionally on a blocked/disconnected rail line**: proven: empty path (0x1407c2c40 `s_d0==0` → empty), waypoint time 0 (0x140dd5db0), building vt31 false without `railroadbase01`/dummies/FactoryBase; shipped texts `Notification Train Blocked` / "Train was blocked!" and `RailwayConnectionBlockedHintColor` in RailwayFeature 141598; exact notification/back-off branching in 0x140dd54d0 (timers) not fully decoded.
+- **NOT PRESENT with count**: no train/track .cfg beyond the listed train cfgs was checked by census; I did not run a census, so no NOT PRESENT claim is made here.
+
+### (g) What lowers a building's productivity by where it stands (227G)
+
+
+All addresses below were read today (2026-12-30) in the installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800 short/code/about/field/slots`) and the extracted shipped files (`assets.xml`, `properties.xml`, `templates.xml`, `datasets.xml`, extracted from `maindata` into `job227g/data`). No repo file was edited. Anno 1800 only; nothing carried from Anno 117.
+
+#### Short answer
+
+1. **No street-distance or `SpeedFactor` term exists in the productivity formula itself.** What location does is make carts arrive later: a building's cycle only starts when its output storage has room and its inputs are in stock (`Factory7+0x202`/`+0x130`). A long or slow road makes the cart round trip longer, so the warehouse/consumer is served later; output storage (`FactoryBase/FactoryOutputs/StorageAmount`) fills or input stock (`FactoryInputs/StorageAmount`) runs out, production stops, `CurrentProductivity` becomes 0, and the card's smoothed `Productivity` falls toward 0.
+2. **Cart trip time:** `D_ms = 0` if `2 + C <= 1e-6`, else `trunc((2 + C) / v * 1000) + 1000`, where `C = Σ int(12 / Street.SpeedFactor) / 12` along the cached road path (tiles) and `v = Transporter7.TransporterSpeed` (tiles/s, default 0.7). Route = source (0 ms) → target (`D_ms`) → source (`D_ms`), plus loading/unloading wait at the endpoints (`0x1410fe940`). The return leg uses the reversed cached polyline; its `D_ms` is the same for bidirectional streets (same weighted length and speed) — forward formula proven, reverse handled by `0x1410fdf50`/`0x1410fe2a0` (Job 144 lead, not re-read today).
+3. **Cart counts:** kind 0 (to consumer; also to warehouse when no consumers are assigned) = `TransporterCountMax` (default 1; `LogisticNode+0x10`) × `ceil(max(1, F0))` when `EconomyFeature7/Factories/ScaleMaxTransportersWithMaxProductivity` (`+0x20`, shipped default 1) is on (`Factory7+0x128`, written in `0x140d523b0`). Kind 1 (dedicated warehouse cart, only if the producer has assigned consumers, `+0xD0 != +0xD8`) has **max 1** always. Kind 2 is the train (`TrainAsset`, max field not decoded).
+4. **When it stops:** each tick (`0x140d49a10`): input check `vt11(product, 48) < Amount` for any input, or incident handler `+0x228` returning `<= 0`, sets `+0x202 = 1` (waiting/blocked). `TryStartNextCycle 0x140d52130` refuses to start if `+0x202 != 0` or output storage is full (`0x140d4c2c0` returns 1 when `vt15(product, 47) <= 0`), or `+0x200` paused, or no output, unless global session byte `[q[0x1462d5b88]+0x28 +0x93] != 0`. Output full means stored amount reaches `FactoryBase/FactoryOutputs/StorageAmount`.
+5. **Card productivity:** `0x140d4e790` computes `CurrentProductivity P` (`Factory7+0x1F4`): `0` when not InProgress (`+0x130==0`) or paused or fertility gate `+0x208==0`; otherwise `P = F0 * maintenance(+0x1E8) * heated/incident extras`. `F0` (`+0x1F0`, `0x140d523b0`) = `max(0, (base_eff/100 + island + session + electricity + module_bonus) * module_mult * free_area_factor)`. The card's **Productivity** (`+0x13C`, named property `"Productivity"` in `0x140d54aa0`) is a **smoothed** copy of `P` (moving average/interpolation, timer `0x140d50e70` + ticker `0x1409811c0`); `+0x1F4` itself is exposed as `"CurrentProductivity"`. Default sample interval `CycleTime_ms / ProductivityPoints` = 1 s for `CycleTime 30`; steps = `int(ProductivityPoints × ProductivityTimeMultiplier / SaturationTrackerSharpnessDivisor)` = int(30×5/6)=25; for ProductivityPoints 1 with ProductivityTimeMultiplier 30 steps = 5, not 0 (corrected 2026-12-30 W6; formula 2.8 below had it right).
+6. **Other location/productivity terms proven:** (a) **fertility gate** `+0x208` (farm needs `Factory7/NeededFertility` asset id in island fertility set or an item `FactoryUpgrade+0x14`; else `P = 0`); (b) **FreeAreaProductivity** factor `+0x1E4` (free-tile formula of Job 119; `0x140d523b0` sets 0 when target `+0x20 >` good count `+0x1c`, `-1` when host inactive, else `comp+0x18`); (c) **module count / module owner** `+0x1DC`/`+0x1E0` (a farm with few fields works at `built/limit`); (d) **power** `+0x1D8`; (e) **maintenance** `+0x1E8`. **No street connection** does not lower `P` directly; it only stops deliveries (building fills output storage and stops). **No street-distance term, no warehouse-distance term, no pollution/mail/happiness term** was found in `0x140d523b0` or `0x140d4e790`.
+
+---
+
+#### 1. Shipped data checks (today, extracted files + `about`)
+
+All files extracted with `anno_research.exe 1800 files "<maindata>" <part> --out job227g/data`.
+
+| Item | Value / count | Source |
+|---|---|---|
+| `Street/SpeedFactor` | Float, default **1**; assets.xml **10** elements: **1.5 × 9**, **1.4 × 1** (e.g. 1010035 Stone Street 1.5, 25957 Lake System 1.4); assetspc 9 × 1.5 | `properties.xml` line 2469; `about SpeedFactor`; extracted assets.xml line 517322, 223366 |
+| `LogisticNode/TransporterCountMax` | Integer, default **1**; assets.xml **104** elements: **0 × 70**, **2 × 24**, **5 × 4**, **1 × 3**, **4 × 3**; templates.xml **33 × 0**; assetspc 80 elements | `properties.xml:13340`; `about TransporterCountMax` |
+| `LogisticNode/TransporterAsset` | Asset, default **1010104 FactoryTransporter**; assets.xml 23: 0×15, 120062×6, 1010105×2; templates 6×1010106 | `properties.xml:13341`; `about TransporterAsset` |
+| `FactoryBase/WarehouseTransporterAsset` | Asset, default **1010105 WarehouseTransporter**; assets.xml 31: 0×20, 120025×6, 829×5 | `properties.xml:58866`; `about WarehouseTransporterAsset` |
+| `Transporter7` defaults | `TransporterCapacity 10`, `LoadingTime 20`, `UnloadingTime 20`, `TransporterSpeed 0.7`, `FeedbackType FactoryTransporter`, `MaxWagonCount 10`, `NewWagonThreshold 100` | `properties.xml:13471-13478` |
+| Transporter overrides | 120028 ElectricFactoryTransporter & 120027 ElectricWarehouseTransporter: Loading/Unloading **2/2**, speed **1.4**; 120025 TrainTransporter: capacity **200**, **10/10**, speed **2.5**; 120062 TractorTransporter: **2/2**, speed **1.2** | `about LoadingTime`, `UnloadingTime`, `TransporterCapacity`, `TransporterSpeed`; assets.xml 666322..666382 |
+| `LoadingTimeModifier` / `UnloadingTimeModifier` | Float, default **1**; only asset setting them: 8027 DLC12 industrialized_pasture_01 (Alpaca) = **0** both | `properties.xml:13345/13346`; `about LoadingTimeModifier` |
+| `FactoryBase/StorageAmount` | Integer; assets.xml **765** elements (4×161, 10×120, 6×85, 2×63, 5×63, 3×59, 7×46, 8×31, 21 others) | `about StorageAmount` |
+| `FactoryBase/CycleTime` | Integer seconds, default **30** (properties); Grain Farm 1010262 = **60**, Cattle Farm 1010263 = **120**, Hop Farm 1010264 = **90** | extracted assets.xml 485672..486090; `properties.xml` FactoryBase defaults |
+| `FactoryBase/BaseProductivity`, `ProductivityTimeMultiplier`, `ProductivityPoints` | defaults **100**, **5**, **30**; `ProductivityPoints` overridden to 1 on 100780, 118571, 269840 and 20 on 24304; assetspc 4×1 | `properties.xml:13300-13306`; `about ProductivityPoints` |
+| `FactoryBase/ClampMaxTransporterLogisticCost` / `ClampedMaxTransporterLogisticCost` | Bool + Float; bool set to 1 on **65** assets (Restaurant 21, Mall 18, BuffFactoryModule 9, CityInstitution 6, TowerRestaurant 5, …), no default in properties defaults (block zero -> 0); clamped float **69** assets (60×34, 85×18, 172×6, 0.1×5, 100×3, 18,45,67×1) | `about ClampMaxTransporterLogisticCost`, `about ClampedMaxTransporterLogisticCost`; `properties-toolone.xml:69532` |
+| `EconomyFeature7/Factories/ScaleMaxTransportersWithMaxProductivity` | Boolean default **1** | `properties.xml:13285`; `about ScaleMaxTransportersWithMaxProductivity` |
+| `EconomyFeature7/SaturationTrackerSharpnessDivisor` | Float = **6** (asset 1010000) | assets.xml 666881; `about SaturationTrackerSharpnessDivisor` |
+| `Factory7/NeededFertility` | Asset; assets.xml 34 elements (FarmBuilding 23, FreeArea… 5, others) e.g. Grain Farm 1010262 = **1010571**; default 0 | assets.xml 485670; `about NeededFertility` |
+
+**Shipped building examples (extracted assets.xml):**
+
+- **Grain Farm 1010262** (`agriculture_01`, FarmBuilding): `<Factory7><NeededFertility>1010571</NeededFertility></Factory7>`; `<FactoryBase><FactoryOutputs><Item><Product>1010192</Product><Amount>1</Amount><StorageAmount>2</StorageAmount></Item></FactoryOutputs><CycleTime>60</CycleTime><IsMainFactory>1</IsMainFactory></FactoryBase>`; `<LogisticNode />` (empty -> defaults: `TransporterCountMax 1`, `TransporterAsset 1010104`, `WarehouseTransporterAsset 1010105`, cart speed 0.7, capacity 10, wait 20/20).
+- **Warehouse I 1010371** (`logistic_02`): `<LogisticNode />` (empty -> defaults as above); `<Warehouse><WarehouseStorage><StorageMax>0</StorageMax>...`; no `FactoryBase` -> it does not produce or dispatch producer carts; producer buildings send their own carts to it. `TransporterCountMax` on the warehouse node is therefore the default 1, `TransporterAsset` default 1010104.
+- **Oil Heavy Industry 101331** (`heavy_10`): `LogisticNode/TransporterCountMax 0` (no street carts; rail, `TrainAsset`; `TransporterAsset` default 1010104 but count 0) — `assets.xml` line 493163; `about TransporterCountMax`.
+
+---
+
+#### 2. Formulas (terms, units, constants vs tags, order, range)
+
+##### 2.1 Way time `D` of one path leg (connection record)
+
+Writer: `CreateOrUpdateOutgoingConnection 0x140d4e940`, called from path callbacks `0x140d67e70`/`0x1410aabd0`; stored at connection record `+0x20`. Code bytes read today at `0x140d4e9af..0x140d4e9ed`:
+
+```
+t = 1.0 * 2.0 + C                 # 0x140d4e9af movss 1 @0x14550fb50; 0x140d4e9b7 mulss 2 @0x14550da48; 0x140d4e9bf addss C=[rdi]
+if 1e-6 >= t: D_ms = 0            # 0x140d4e9c3 movss 1e-6 @0x14550d424; comiss/jb
+else: D_ms = trunc(int32(t / v * 1000.0)) + 1000      # 0x140d4e9d5 divss; 0x140d4e9d9 mulss 1000 @0x14550df10; cvttss2si; add rdi,0x3E8
+```
+
+- `C`: weighted road length of the leg in tiles, from path cache `leg+0x24` (`0x140c70611`, Job 127/144 lead, **not re-read today**): `C = (Σ_tiles int(12 / SpeedFactor_tile)) / 12`. Default road `SpeedFactor 1` gives `C = number of tiles`.
+- `v`: speed of the cart asset chosen for this pair (tiles/s): `(LogisticNode+0x10).vt18(targetRef)` → `0x1410f09a0` selects the transporter asset (including powered variants) and reads `Transporter7+0x1C` (`TransporterSpeed`, reader `0x142116950`, getter `0x14202be90`, fallback **0.25** `0x14550d614`). Source: `0x140d4e9a9 call [rax+0x90]`; Job 127 (speed unit and fallback) confirmed by authors 2026-12-29, today only the call and 0x1410f0b10/0x14202be90 references re-read.
+- `+2`: the constant pair 1 (`0x14550fb50`) × 2 (`0x14550da48`), proven in bytes above. `+1000`: constant `0x14550df10`.
+- **Numeric check (Grain Farm 1010262, default cart 1010104, v=0.7):** 20 tiles normal street (SF 1): `C=20`, `D = trunc((2+20)/0.7*1000)+1000 = 31428+1000 = 32428 ms` (32.428 s). 20 tiles Stone Street SF 1.5: each tile `int(12/1.5)=8`, `C=160/12=13.3333`, `D = trunc((2+13.3333)/0.7*1000)+1000 = 21904+1000 = 22904 ms` (22.904 s). Same as Job 144's numeric examples.
+
+##### 2.2 Loading/unloading wait at a building
+
+Reader `0x1410fe940` (called from `OnReceiveTransporter 0x1410f04c0` at `0x1410f0903`; exact lines read today in short):
+
+```
+LoadTime   = Transporter7+0x14   # LoadingTime tag, default 20 (s)
+UnloadTime = Transporter7+0x18   # UnloadingTime tag, default 20
+LoadMod    = LogisticNode+0x20   # LoadingTimeModifier, default 1
+UnloadMod  = LogisticNode+0x24   # UnloadingTimeModifier, default 1
+Dcheat     = f[q[0x1462d5c60 - 8] + 0x50 + 0x10]   # 0x1410fe98c..fea96; role/default not read today -> UNKNOWN (likely cheat/speed factor)
+v_load   = (any order cargo item with type byte 0 > 0) ? trunc(LoadTime * LoadMod * 1000 / Dcheat) : 0
+v_unload = (any order cargo item with type byte 1 > 0) ? trunc(UnloadTime * UnloadMod * 1000 / Dcheat) : 0
+wait_ms  = max(v_load, v_unload)                 # 0x1410feaf1 cmp rdi/r? -> cmovl (max of two int64)
+```
+
+- Timeout `vt5 0x1411015f0` (called from `RegisterTransporter 0x141103670` and `LeaveWaypoint 0x1410fe540`): `timeout = now + max(15000, 3 * wait_ms)` (`0x1411015f7 lea r9,[rdx+rdx*2]`, `0x1411015fb mov eax,3A98h`, `cmovl`, store `+0xa8` at `0x141101662`).
+- The batching helper `0x1410feb30` computes the same wait **without** the cheat division and with its own building/transporter assets: `max(trunc(f[LogisticNode+0x20]*f[Transporter7+0x14]*1000), trunc(f[LogisticNode+0x24]*f[Transporter7+0x18]*1000))` (bytes: `0x1410feb90..febc8`, constant 1000 at `0x14550df10`).
+- **Numeric check (Grain Farm, cart 1010104):** `LoadingTime=20`, `UnloadingTime=20`, modifiers 1; a delivery order has type-0 items at source and type-1 items at destination; `wait = trunc(20*1*1000/Dcheat) = 20000 ms` if `Dcheat=1` (default not read -> marked INFERRED for Dcheat=1). Electric cart 120028/120027: 2 s each.
+
+##### 2.3 Route of a transport order (round trip)
+
+`0x141101590` (called by `TryStartDelivery 0x140d4d3c0` at `0x140d4d5a8` and `TryStartWarehouseDelivery 0x140d4d730` at `0x140d4e192`) adds three waypoints via `0x1410fd5e0`:
+
+```
+waypoint 1: source building ref,  duration 0       (0x1411015b3)
+waypoint 2: target building ref,  duration D       (0x1411015c1)
+waypoint 3: source building ref,  duration D       (0x1411015e3 tail jmp)
+```
+
+`LeaveWaypoint 0x1410fe540` (lines `0x1410fe8f6..90b`): arrival time `wp+0x20 = now + wp+0x18`; calls vt5 with duration -> timeout `now + max(15000, 3*duration)`. `ArriveAtNextWaypoint 0x1410fd7a0` sets current building and `CurrentFeedbackPosition +0x98 = last path point` (Job 129/144 confirmed; not re-read today).
+
+- **Round trip time (one cart, one delivery order, continuous operation):**
+  `T_round = D_out + wait_load_at_source + D_back + wait_unload_at_target + small tick/dispatch quantization`.
+  For a producer delivering to warehouse/consumer with normal roads and one cart: `T_round ≈ 2*D + trunc(LoadTime*LoadMod*1000/Dcheat) + trunc(UnloadTime*UnloadMod*1000/Dcheat)` (no tick offsets).
+  - **Numeric check (Grain Farm, 20 tiles SF 1, default cart):** `D=32428 ms`, wait 20000 + 20000 -> `T_round ≈ 104.856 s`; one cart carrying up to capacity 10 goods gives `~10/104.856 = 0.0954 goods/s = 5.72 goods/min` maximum transport rate. Production at 100 % = `60/60*1*1 = 1.0 goods/min`, so a single cart can keep up at full productivity on such a road; if the road is much longer/slower (e.g. D > ~25 s? break-even depends on storage/loading) the building will fill its 2-unit output storage and stop. Break-even for storage `S`: warehouse must remove output at production rate; with one cart capacity 10 and round trip T, rate `10/T` must exceed production rate `1/60` goods/s -> T < 600 s; but stall happens earlier whenever output accumulates to `StorageAmount 2` (2 cycles = 120 s) between dispatches/arrivals -> numeric illustration: if `D=200 s`, a cart sent once every T~440 s cannot clear 2 units; output hits 2 after 2 cycles, then production stops until the cart arrives.
+
+##### 2.4 Dispatch / batching gate `0x140d4abe0` (called from direct delivery `0x140d4d3c0` at `0x140d4d4c4`, warehouse delivery `0x140d4d730` at `0x140d4dacf` and `0x140d4de86`)
+
+This function is evaluated before a delivery order is created. Inputs: `arg1` out qword*, `arg2` amount of goods to move (call-dependent: direct delivery `arg7 - (arg6 - min(arg6, free_space_target))`; warehouse delivery `arg5 - (arg4 - min(arg4, free_space_target))`), `arg3` producer asset GUID `i[q[producer+8]+8]`, `arg4` producer Factory7*. Formula (read today in `short 0x140d4abe0`, `0x140d4aaf0`, `0x1410feb30`, `0x14025fc20`, `0x1410f0b10`):
+
+```
+### 0x140d4aaf0: time until the producer will have produced arg2 goods
+T_ms = trunc(float(FactoryBase.CycleTime_s[arg3]) * 1000)    # or INT64_MAX if no FactoryBase
+if b[Factory7 + 0x130] != 0:                                 # InProgress
+    progress = (T_ms - f[Factory7+0x134]) / T_ms             # 0..1 (remaining/T)
+else: progress = 0
+n = (i[Factory7+0x16c] != 0) ? arg2 / OutputAmount : arg2     # output Amount is +0x16c
+time_goods = n * T_ms - trunc(T_ms * progress)               # if not InProgress: arg2 * T_ms (progress=0)
+wait_building = max( trunc(LoadMod*LoadTime*1000), trunc(UnloadMod*UnloadTime*1000) )   # 0x1410feb30, producer asset & its LogisticNode TransporterAsset
+budget = time_goods - wait_building
+if FactoryBase.ClampMaxTransporterLogisticCost (+0x5c) != 0 and producer LogisticNode.TransporterAsset (+0x14) != 0:
+    v = Transporter7.speed(TransporterAsset) (fallback 0.25)                     # 0x1410f0b10
+    cap = trunc((FactoryBase.ClampedMaxTransporterLogisticCost(+0x60) + 2) / v * 1000) + 1000   # 0x14025fc20
+    budget = min(budget, cap)
+budget = budget / 2                                        # arithmetic shift right 1 (signed trunc)
+```
+
+Use at the call sites:
+- **Direct consumer (`TryStartDelivery 0x140d4c5d0` → `0x140d4d3c0`):** dispatch order if `budget <= 0` OR `D <= budget` OR output storage is full (`0x140d4c2c0` returns 1); otherwise return code 3 and defer (`0x140d4d4d0..e3`). So a distant consumer does not get small early shipments while output has room, but gets a cart once output storage is full.
+- **Warehouse (`TryStartWarehouseDelivery 0x140d4d730`):** proceed if `budget <= 0` OR `D <= budget`; else defer (`0x140d4dadb..e4`, `0x140d4de42..47`). No output-full exception in this branch (the warehouse is only reached when no consumers are assigned or output is full in `TryStartDelivery` at `0x140d4d287/297`).
+- **Numeric check:** Grain Farm StorageAmount 2, output Amount 1, CycleTime 60 s, idle: request 2 goods (`arg2=2`) -> `time_goods = 2*60000 = 120000 ms`, `wait_building = 20000 ms`, `budget = (120000-20000)/2 = 50000 ms`; normal 20-tile road D=32428 <= 50000 -> dispatch; 60-tile road C=60, D=trunc(62/0.7*1000)+1000=89571 ms > 50000 -> deferred until output full (then output-full shortcut applies on direct path). `ClampedMaxTransporterLogisticCost 60` (e.g. silo 269957): with v=0.7, `cap = trunc((60+2)/0.7*1000)+1000 = 89571 ms`; budget capped at 89571 then /2.
+
+##### 2.5 How many carts a building / warehouse has
+
+Reader `LogisticNode` `0x1422a8190`: `TransporterCountMax -> +0x10` at `0x1422a81de` (`0x140090840`, tag `0x1452e5908`), `TransporterAsset -> +0x14` at `0x1422a81f1`, `TrainAsset -> +0x18` at `0x1422a8204`, `LoadingTimeModifier -> +0x20`, `UnloadingTimeModifier -> +0x24` at `0x1422a8261/8274`, `PathLayers -> +0x2c`. Defaults in `properties.xml:13340` (`TransporterCountMax 1`) and `:13341` (`TransporterAsset 1010104`).
+
+Asset chosen by kind `GetTransporterAsset 0x1410eebf0` (args: component pointer `arg1`, kind `arg2`, powered check arg3):
+- **kind 0** (to consumer; and to warehouse when no consumers assigned): if host has `Electrifiable` (768) and its `Industrializable` (775) `Boosted` byte `+0x11` nonzero and `0x140d469a0` says electricity available -> `Industrializable+0x14` (`TransporterIndustrializationFactory`), else `LogisticNode+0x14` (`TransporterAsset`, default 1010104). (`0x1410eecca..0x1410eed18`)
+- **kind 1** (warehouse cart): same power test -> `Industrializable+0x18` (`TransporterIndustrializationWarehouse`), else `FactoryBase+0x50` (`WarehouseTransporterAsset`, default 1010105). (`0x1410eec49..0x1410eec97`)
+- **kind 2** (train): `LogisticNode+0x18` (`TrainAsset`, default 120025). (`0x1410eec1a..0x1410eec48`)
+
+Max count `0x1410ef840` (vtable slot 12 of vtable base `0x1450f4048`; check bytes table at `0x1450f40a8`):
+- Preconditions: `0x140c1d040(host, type, arg3)` true, owner/participant id `0x140c1d550(host,0,..) != 8`, and Pausable component 347 has none of its 4 tested bits set (`0x1410ef853..8c3`); else returns 0.
+- **kind 0:** `max = i[LogisticNode+0x10] * i[Factory7(769)+0x128]` (bytes `0x1410ef943..961`: `8B 58 10`; `BA 01 03 00 00` getter 769; `0F AF 98 28 01 00 00 imul ebx,[rax+0x128]`). `Factory7+0x128` is written in `0x140d523b0` only when F0 changes (`0x140d52685 jne`) and `EconomyFeature7` asset 1010000 block (getter `0x14202a190`) byte `+0x20` (`ScaleMaxTransportersWithMaxProductivity`, shipped 1) is nonzero: `i[+0x128] = int(ceil(max(1, f[+0x1f0])))` (`0x140d526b1 maxss`, `call 0x14499c1dc ceilf`, `cvttss2si`, store `0x140d526c5`). Constructor initialises `+0x128 = 0` (`0x140d475b5`) and F0 = -1 (`0x140d4766d`), so on first tick F0 changes and writes it when the flag is on.
+- **kind 1:** always returns **1** (`0x1410ef917 B8 01 00 00 00 ret`, after prechecks). Dedicated warehouse cart is one per producer, and only tried when producer has assigned consumers (`Factory7+0xD0 != +0xD8` at `0x140d4dea9`): `(LogisticNode+0x10).vt9(..., 1)` (`0x140d4ded3`, target `0x1410ef5d0` calls `vt13` spare-count `0x1410ef990` = `vt12 max - vt11 current`; requires `max-current > 0`). If it returns null, falls back to `vt6(..., 0)` kind 0 at `0x140d4dfce`.
+- **kind 2:** returns `i[block(0x14202bd90(asset))+0x10]` (`0x1410ef8ff..916`) = **`TrainStation` property 795 `MaxTrainCount`** (reader `0x1421155b0`, getter `0x14202bd90` immediate `0x31B`; default 1; Oil Harbours I–IV 3/4/5/7; **corrected 2026-12-30 C1**, matches (f)).
+- **Current count** `vt11 0x1410ef7b0`: looks up per-type record in sorted vector at `subobject+0x78..0x80` (32-byte records) and returns `(q[record+0x10]-q[record+8])>>4` = number of transporter entries. **Idle lookup** `vt6 0x1410ef0d0` scans the same type list for entry with `b[q[+0x90]] != 0` (busy/idle flag not named), empty waypoint vectors `q[+0x30]==q[+0x38]` and `i[+0x28]==type`; returns it or null. Creation when no idle transporter is handled by `CreateTransporterImpl 0x1410f3790` (log `"Create new transporter type {}"`, types 0/1 branch `0x1410f3b55` -> `0x14110bf90` -> ctor `0x1410fc820`; type 2 -> `0x1410c050`). Caller of creation slot not traced in this time -> UNKNOWN.
+- **Warehouse / building counts:** default `LogisticNode` empty -> `TransporterCountMax = 1`, `TransporterAsset = 1010104`, so every ordinary production building has max; 1 cart of kind 0, multiplied by `ceil(max(1,F0))` (a 200 % building gets 2 carts for kind 0). 24 assets in assets.xml set count 2, 4 set count 5, 3 set 4, 3 set 1, 70 set 0 (no carts: e.g. Oil Heavy Industry 101331 by rail, monuments/scenario ruins, etc. per `about TransporterCountMax`). A warehouse (1010371) has empty `LogisticNode` too -> 1 default cart max, but as it has no FactoryBase it sends no producer deliveries; the carts seen at a warehouse are the producers' kind 0/kind 1 carts.
+- **Capacity/amount per order:** `Transporter7/TransporterCapacity` default 10 (`properties.xml:13472`, `0x142116950` stores `+0x10`, getter `0x14202be90`); `AddTransportOrder 0x1410fedd0` clamps amount to `i[transporter+0xb8]` (`0x1410ff049`: `t7 = min(arg6, i[arg1+0xb8])`), i.e. one trip carries at most capacity.
+
+##### 2.6 Stop conditions, cycle and productivity
+
+**Tick `0x140d49a10` (646 B; called from `0x140ccd7d3`, `0x140d152df`, `0x1410aaa3b`):**
+1. If host byte `[q[host]+0x58]&1 == 0` or owner id == 8, return (`0x140d49a22..a37`).
+2. Input check (`0x140d49a4a..acd`): for each input pair at `Factory7+0x148..+0x150` (stride 8: product at +0, Amount at +4), query own LogisticNode storage `(LogisticNode+0x18).vt11(&val, product, 48)` (`0x140d49a84 r9d=0x30`, `0x140d49a9a call [rax+58h]`); if `val < Amount` (`0x140d49aa0 cmp [rsp+70h], eax; jl`) -> missing input. Also if `q[Factory7+0x228] != 0`, call `0x14022e6e0`; if result `<= 0` -> blocked. Result: `b[Factory7+0x202] = 1` if any input short/incident blocked, else 0 (`0x140d49ac4`/`acd`).
+3. `0x140d523b0` recomputes factors `F0` etc.; `0x140d52710` calls `0x140d4e790` and updates `CurrentProductivity f[+0x1F4]` (`0x140d52756`), triggering vt45 on sign/state changes (`0x140d5277e`).
+4. If `b[+0x130]` InProgress != 0 and `|f[+0x1F4]| >= 1e-6` (`0x140d49af2..b13`): `f[+0x134] -= f[+0x1F4] * 100` (`0x140d49b1d mulss 100 @0x14550dde8`); if result `<= 0` (`0x140d49b34 ja`) call vt44 (`call [rax+0x160]` at `0x140d49b3c`) = `OnProductionFinish 0x140d527a0`.
+5. `TryStartDelivery 0x140d4c5d0` (at `0x140d49b45`), then `vt42` at `0x140d49b50` = `TryStartNextCycle 0x140d52130` (vtable slot 42, offset `0x150`; same offset as `0x140d52130` table refs).
+6. Later calls: `0x140d4e2c0` per-consumer delivery rate/status, vt47, `0x140d533d0` transport booking rates, vt48 feedback icons `0x140d505c0`, `0x140d54560` warning timer.
+
+**`0x140d52130 TryStartNextCycle` (170 B):**
+```
+if b[+0x130] != 0: return                      # already running
+if b[+0x202] != 0 and globalSessionByte(+0x93) == 0: return   # waiting input / incident, unless special session byte
+if b[+0x200] != 0: return                      # paused
+if b[+0x21a] != 0: return                      # special producer (0x140c208e0)
+if i[+0x168] == 0 and none of b[+0x218,+0x219,+0x21b,+0x21c]: return   # no output product & not Monument/Powerplant/HeatProvider/BuffFactory
+if 0x140d4c2c0(F) != 0 and globalSessionByte(+0x93) == 0: return  # output storage full
+call vt43 (+0x158) = OnProductionStart 0x140d521e0
+```
+- `0x140d4c2c0` (217 B): returns 0 if `i[+0x168] == 0`; if FactoryBase `+0x8c` (`TeleportProducedGoodsIntoAreaStorage`, tag found at `0x14220f29f` string `0x1452d9e58`) is nonzero, it obtains the area storage via `(LogisticNode+0x18)` vtable `[+0x40]` and calls vt15 with flag 47; otherwise calls own `(LogisticNode+0x18).vt15(product, 47)`; returns `al = (result <= 0)` (`0x140d4c342..353`; fallback `0x140d4c354..398`). Flag 47 returns free storage space (`capacity - stored - reserved`; Job 128 stock interface). Full ⇔ free space `<= 0`.
+- `OnProductionStart 0x140d521e0` (454 B): for each input pair (`+0x148..+0x150`) consumes from own LogisticNode storage via `vt19(&out, product, amount, 18, 0, 0)` (`0x140d52332 call r10`, args `r9d=amount`, stack `0x12`=18; `0x140d521e0` reads `CycleTime` asset via `0x14202a490` at `0x140d52203..`); sets `b[+0x130] = 1` (`0x140d52377`) and `f[+0x134] = float(i[+0x1f8]) = T_ms` (`0x140d5238a`). If no FactoryBase (`0x14202a490` returns 0) it returns without starting.
+- `OnProductionFinish 0x140d527a0` (1133 B): clears `b[+0x130]` (`0x140d527c2`); adds main output `{i[+0x168], i[+0x16c]}` to own storage via `0x1410e4fa0` at `0x140d529e6` (if FactoryBase `+0x8c` nonzero, `LogisticNode+0x10` vt2 vtable path `0x140d52863..52932` to area storage via `vt18`), pushes to produced vector, calls `0x140d51070` for `AdditionalOutput` extras (Job 122; not re-read today).
+
+**Actual output and cycle time:** with the tick period `100 ms` (fixed `100` in code: `f[+0x134]-=P*100`; property tick callers `0x140ccd750`/`0x140d152c0` and Job 102 session tick 100 ms — tick cadence itself is INFERRED from those, decrement proven):
+```
+T_ms = trunc(float(i[FactoryBase+0x40] CycleTime_s) * 1000)    # 0x140d50ad0 verified 2026-12-30: 0x140d50b38 movd xmm0,[rax+40h]; cvtdq2ps; 0x140d50b40 mulss [0x14550df10]=1000; 0x140d50b48 cvttss2si rax,xmm0; 0x140d50b62 mov [rdi+1F8h],rax; no FactoryBase -> 0x7FFFFFFFFFFFFFFF
+cycle time while working = T_ms / P                            # P in 1.0=100%
+actual output per minute = (60000 / T_ms) * Amount_out * P = (60 / CycleTime_s) * Amount_out * P
+```
+- `0x140d4e790` returns P (`+0x1f4`):
+```
+if b[+0x21F] != 0: return 1.0                                  # per-terrain/owner flag from 0x140d50ad0 0x140d50cbc
+globalByte = (q[0x1462d5b88]!=0 && q[0x1462d5b88]!=8) ? b[q[q[0x1462d5b88]+0x28]+0x93] : 0
+if b[+0x130] == 0 and arg2 == 0: return 0.0                    # not InProgress
+if b[+0x200] != 0 and arg2 == 0: return 0.0                    # paused
+if b[+0x208] == 0: return 0.0                                  # fertility/condition gate
+P = f[+0x1F0] * f[+0x1E8]                                      # F0 * maintenance factor
+if globalByte == 0 and b[+0x203] == 0 and host.vt3(773,1) != 0:  # Heated property 305h; reads area/owner asset block getter 0x14202a790 (+0x14) or 1.0
+    P *= (f[block+0x14] or 1.0)
+if q[+0x228] != 0:
+    r = 0x14022e6e0(q[+0x228])                                 # int result; if r != 0 or u8(r) == b[+0x130]: P *= float(r)
+if q[+0x230] != 0: P *= f[q[+0x230]+4]
+return P
+```
+  Range: `P >= 0`, can exceed 1.0 from bonuses. `b[+0x203]` = bit10 of Pausable 347 (set in `0x140d49560`); `b[+0x200]` = paused from Pausable bits (bits {3,10,13} skipped; `0x140d49560`); special session byte path and +0x228/+0x230 identities -> UNKNOWN.
+
+**`F0` at `0x140d523b0` (854 B):**
+```
+f[+1D4] = 0x140d50550(host,0)                 # island/area factor: host.vt3(778) -> (comp+0x10).vt2() -> vt40(..., i[host+8], ...); returns f[r] if b[r+4]!=0 else 0
+f[+1EC] = B_eff / 100                          # from 0x140d50ad0: 0x14220e270(FactoryBase, UpgradeList 846): base + flat points, then percent applied once; B_eff = max(0, trunc((base+flat)*pct/100)+(base+flat))
+f[+1D0] = f[+1C8]+f[+1CC]                      # event/session bonus, written by 0x140d496c0 (Job 108 lead, not re-read today)
+f[+1D8] = (0x140d469a0(comp768) ? 0x140d46a00(host) : 0)   # electricity factor: Electrifiable+Industrializable/cheat; getter 0x14202a290 block + upgrade list
+f[+1DC] = 0x140d4b620(host)                    # module multiplier (default 1; module owner; if globalByte!=0 clamped max(1, f5))
+if ModuleOwner(291): L=0x14108e6d0(comp); f[+1E0] = min(i[comp+0x50],L) * (f[asset+0xA4] / float(L)) / 100   # MaxProductivityBoostForBoostedModules
+f[+1E4] = 1 if no FreeAreaProductivity(772); else if i[comp+0x20] > i[comp+0x1c]: 0; else if b[host+0x58]&1==0: -1; else f[comp+0x18]; if globalByte!=0: max(1, value)
+f[+1E8] = 0x1410632c0(comp779 Maintenance) * (0x14202b790(FactoryBase asset)+0x14 or 1.0; property 789 Powerplant presence -> factor 1)   # details partially Job 122 lead, constants read today 0x140d525c8..52636
+F0 = max(0, ((f[+1D4] + f[+1EC] + f[+1D0]) + f[+1D8] + f[+1E0]) * f[+1DC] * f[+1E4])    # 0x140d5267b store [rbx+1F0h]; negative -> 0 (home_10 VS home_8 cmov)
+```
+If `F0` changed (`0x140d52685`) and `EconomyFeature7` (asset 1010000, getter `0x14202a190`) byte `+0x20` (ScaleMaxTransportersWithMaxProductivity) != 0:
+`i[Factory7+0x128] = int(ceil(max(1, F0)))` (`0x140d526b1..c5`).
+
+##### 2.7 Fertility gate `+0x208` (farm on island without its crop)
+
+`0x140d50ad0` writes `+0x204` / `+0x208` via `0x140d50280` (404 B) on setup and reset (`0x140d48cb0`, `0x140d48fd0`, `0x140d49310`):
+```
+if b[+0x218] or b[+0x219] or b[+0x21A] or b[+0x21B] or b[+0x21C]:   # Monument 292, Powerplant 789, 0x140c208e0 check, HeatProvider 774, BuffFactory 765
+    b[+0x204] = 0; b[+0x208] = 1; return
+if globalSessionByte(+0x93) != 0: b[+0x204]=0; b[+0x208]=1; return
+r1 = asset property 769 (Factory7 block, getter 0x14202a390, immediate 0x301) of host asset
+if r1 == 0: return                       # leaves +0x208 as set (constructor initialises word +0x208 = 1 at 0x140d4768f)
+t1 = i[r1+0x10]                          # NeededFertility asset id (0 if none; reader 0x14220dc10 stores tag "NeededFertility" at block+0x10)
+i[+0x204] = t1
+if t1 == 0: b[+0x208] = 1; return
+island = 0x140afdf50(player+0x50, w[host+0x2c])     # island/area object for host's island id (object+0x2c)
+if island != 0:
+    r = 0x140b0eec0(island, t1)           # lookup fertility id t1 in island hash set at +0xa8 (returns bool)
+    b[+0x208] = r
+    if r == 0:
+        UpgradeList 846 entries: if any entry's FactoryUpgrade 824 block has i[+0x14] == t1 -> b[+0x208] = 1
+```
+- `+0x208 == 0` -> `0x140d4e790` returns `P = 0` -> building stands at 0 % productivity. Also placement uses same test in `0x140d504a0` (`0x14202a390`, `0x140b0eec0`, plus item `0x1408aeaa0`).
+- **Numeric check:** Grain Farm 1010262 `NeededFertility=1010571`; on an island whose fertility set contains 1010571, `+0x208=1` -> no penalty; on an island without 1010571 and no item with `FactoryUpgrade+0x14=1010571`, `+0x208=0` -> `P=0` (and placement refuses, `0x140d504a0`). Non-farm buildings have `NeededFertility=0` -> `+0x208=1`.
+
+##### 2.8 Card "Productivity" vs "CurrentProductivity" (smoothed value)
+
+- `0x140d47960` (2063 B) reads observer/record and calls `0x140d54aa0(&Factory7+0x130, ...)` at `0x140d47c40` and `0x140d47c7f`; `0x140d54aa0` writes named fields: `"InProgress"` (`0x14506bc98`, from `arg1+0` = `+0x130`), `"RemainingTime"` (`0x145120120`, from `arg1+4` = `+0x134`), `"Productivity"` (`0x1450f5c58`, from `arg1+0xC` = **`+0x13C`**) (`0x140d5503b/99`, `0x140d54add/b0b`). After that `0x140d47960` sets `rsi = Factory7+0x1F4` (`0x140d47c8c`) and writes `"CurrentProductivity"` (`0x14511f8c0`, from `+0x1F4`) via `0x140099ae0` (`0x140d47ca9..cb3`), or `-1` in serialize mode.
+- Debug text `0x140d48170`: `"Production State:" -> "Idle" if +0x130==0 else floor((T_ms - remaining)/T_ms * 100)` (`0x140d48270`), then `"   Productivity %.2f [atm %.2f]"` (`0x14511f978`): first = `+0x13C` (or 0 if `+0x200` paused, `0x140d482db..ea`), second = `+0x1F4` (`0x140d48350`).
+- Smoothing timer registered in `0x140d50e70` (called from reset `0x140d48cb0` at `0x140d48d02`; `0x140d50e70` 499 B):
+```
+t4 = max(1, ProductivityTimeMultiplier (FactoryBase+0x48, default 5))
+t5 = max(1, float(i[FactoryBase+0x4c] ProductivityPoints, default 30) * t4)   # default 150
+t6 = trunc(float(i[FactoryBase+0x40] CycleTime_s) * t4 * 1000 / t5)           # default 30*5*1000/150 = 1000 ms; Grain Farm 60*5*1000/150 = 2000 ms
+0x140980e00(t3, getter=0x140d4e780, setter=0x140d4e8c0, interval=t6, points=int(t5), init=i[Factory7+0x13c])
+0x1410f8090 stores: getter callable +0x18 (reads f[Factory7+0x1f4]), interval +0x8 = t6, setter callable +0x58 (writes f[Factory7+0x13c]), steps i[+0xa4] = int(float(arg5)/f[EconomyFeature7 block+0x40]) = int(150 / SaturationTrackerSharpnessDivisor 6) = 25   # block getter 0x14202a190, asset 1010000+0x40 read 0x1410f8133
+```
+- Ticker `0x1409811c0` (634 B; called from `0x140980da0` at `0x140980de0`): `now = clock` (`q[0x1462bc248]+0x78+0x64` or session +0x518); for each 168-byte record (`+0x58..+0x60`): if `now > q[record+0x10]` (next sample time): `q[record+0x10] = q[record+8] + now`; call getter -> `f1`; `start = f[record+0x9c]`; store `f[record+0x98] = start`;
+  - if `|f1 - start| < 0.001` -> `target = f1`;
+  - else `step = (f1 - start) / float(i[record+0xa4])`; if `0 < step < 0.001` -> 0.001; if `step < 0` -> `min(-0.001, step)`; `target = start + step` (`0x14098130c..343`); store `+0x9c=target`.
+  - Every tick: `displayed = float(q[record+8] - q[record+0x10] + now) / float(q[record+8]) * (f[record+0x9c] - f[record+0x98]) + f[record+0x98]`; if changed store `+0xa0` and call setter(displayed) -> `f[Factory7+0x13C]` (`0x14098134c..3c8`). (So each sample target moves 1/steps of the difference toward CurrentProductivity, and the reported value interpolates linearly from previous target to new target over `interval` ms; default 25 samples ≈ 25 s at 1 s interval, 50 s for Grain Farm's 2 s interval.)
+- **Numeric check:** Grain Farm 1010262 CycleTime 60, ProductivityPoints default 30, TimeMultiplier default 5, SharpnessDivisor 6 -> interval **2000 ms**, steps **25**; if it stops (P=0) at 100 % smoothed (1.0), each 2 s sample lowers target by `1/25=0.04` toward 0, displayed linearly over 2 s -> after 25 samples (50 s) displayed reaches 0. Default 30 s building: interval 1000 ms, 25 s to fall from 1 to 0. This is why a building that intermittently stops because of distant carts shows e.g. 80–90 % on the card even while its running `CurrentProductivity` itself is always 100 %.
+
+---
+
+#### 3. Address / byte table (what it does · viewer use · finds again)
+
+Viewer facts checked read-only today:
+- `rust/files/src/carts.rs:1-30` documents the cart chain; `:62-86` `Cart` fields (`most`, `capacity`, `speed`, `waits: [LoadingTime, UnloadingTime]`, `looks`); `:119-133` reads `LogisticNode/TransporterCountMax`, `TransporterAsset`, `FactoryBase/WarehouseTransporterAsset`, powered variants `TransporterIndustrializationFactory/Warehouse`; `:245-263` `of()` returns `most = 1` for dedicated warehouse cart (`is_one_more = to == Warehouse && guids[0] != guids[1]`) else `TransporterCountMax` — **missing** the `× ceil(max(1,F0))` scale of `Factory7+0x128` and the EconomyFeature7 flag; no batching, no route time/round trip, no stop/fertility/productivity.
+- `rust/files/src/way_times.rs:1-15, 37-87`: reads the 1800 formula from bytes at `0x140d4e9af` (`added=2`, `second=1000`, `more=1000`, default road factor from `properties.xml` Street SpeedFactor=1); `seconds(tiles, speed) = (trunc(((tiles/road + added)/speed*second)) + more)/second`; only uses default road factor 1, **not** per-tile `SpeedFactor`/path weighted length `C`; no loading wait, no cart count/stop/productivity.
+- `rust/files/src/whole_chain.rs:1-29`: knows rate `60000/(CycleTime*1000)*Amount*productivity` and notes no `BaseProductivity` !=100 in assets; `Cart::of` is not integrated with time/transport in the files read. No fertility/cart-fleet scaling/batching in these files.
+- No file of the viewer was edited by this job.
+
+| Address · bytes / text | What code does in the engine (caller/input/decision) | Viewer today | Finds again after update |
+|---|---|---|---|
+| `0x1420eb540` (`0x1420eb81d` `call 0x140090960`) | Street asset reader: stores `SpeedFactor` tag (`0x1452b87e8`) at Street block `+0x58`; read by path cell builder `0x140c68160` (not re-read today) | not used by `way_times.rs` (uses properties default 1) | strings `SpeedFactor`, `HasFeedbackPathPlanningPenalty`; call `E8 3E 51 FA FD` |
+| `0x140d4e940` (2974 B; `0x140d4e9af..ed`) | `CPropertyFactory7::CreateOrUpdateOutgoingConnection`: computes leg duration `D=int((2+C)/v*1000)+1000`; stores connection `+0x20`; called from path callbacks `0x140d67e70`/`0x1410aabd0` | `way_times.rs` reads same bytes for formula, but not called by carts/chain | text `CreateOrUpdateOutgoingConnection` `0x145120080`; bytes `mulss [0x14550da48]` + `cvttss2si` + `add rdi,3E8h`; `0x140d4e9d5` |
+| `0x14025fc20` (60 B; `0x14025fc3f/5b`) | time helper `trunc((farg1 + arg3*1)/farg2*1000)+1000` (0 if ≤1e-6); used by batching cap `0x140d4abe0` | not used | constants `0x14550fb50` (1), `0x14550df10` (1000), `0x14550d424` (1e-6), calls from `0x140d4aca5` |
+| `0x140d4abe0` (248 B; `0x140d4ac3d`, `0x140d4ac64`, `0x140d4aca5`, `0x140d4acb4`, `0x140d4acc4`) | batching gate: computes `budget = (time until producer has arg2 goods - load/unload wait)`, clamps by `ClampMaxTransporterLogisticCost` + `ClampedMaxTransporterLogisticCost` + cart speed (`0x14025fc20`), then `/2`; callers `0x140d4d3c0` (direct), `0x140d4d730` (warehouse), `0x140d4ace0`/`0x140d67670` distance helpers | not used | text/callers above; `0x140d4abf5 call 0x140d4aaf0`; `0x140d4ac60 cmp byte [rax+5Ch],0`; `0x140d4aca0 movss xmm0,[rdi+60h]`; `sar rax,1` at `0x140d4acc4` |
+| `0x14025fc20` / `0x1410f0b10` (60 B) | `0x1410f0b10(assetId)` reads `Transporter7+0x1C` speed of an asset, fallback 0.25 (`0x14550d614`); used in cap `0x1410f0b10(i[LogisticNode+0x14])` | not used | call `0x140d4ac92`; `0x14202be90`, const 0.25 |
+| `0x1410fe940` (482 B; `0x1410feab6`, `fead7`, `feaf1`) | loads/unloads wait: `max(trunc(LoadTime*LoadMod*1000/Dcheat), trunc(UnloadTime*UnloadMod*1000/Dcheat))` only for cargo item types 0/1 present; called from `OnReceiveTransporter 0x1410f04c0` at `0x1410f0903`; timeout set by vt5 `0x1411015f0` (`max(15000,3*wait)`) | `carts.rs` reads `LoadingTime`,`UnloadingTime` fields only; no wait/timeout calc | call `0x1410f0903`; tags `LoadingTime`/`UnloadingTime`; strings in Log `0x14514e550`; const 1000 `0x14550df10`; vt5 bytes `0x1411015f7 4C 8D 0C 52`, `0x1411015fb B8 98 3A 00 00` |
+| `0x1410feb30` (197 B) | batching wait for producer building: `max(trunc(LoadingTimeModifier*LoadingTime*1000), trunc(UnloadingTimeModifier*UnloadingTime*1000))`, no cheat divisor; called from `0x140d4abe0` at `0x140d4ac2a` | not used | call `0x140d4ac2a`; `0x1410feb90 movss [rax+20h]`, `0x1410feba7 movss [rax+24h]`; tags `LoadingTimeModifier`/`UnloadingTimeModifier` |
+| `0x1410fd5e0` (438 B; `0x1410fd6bf`) | adds one waypoint `{buildingRef +0/+8, ownerId +0x10, duration +0x18, ...}`; called by `0x141101590` and others | not used | `0x141101590` call from `0x140d4d5a8`/`0x140d4e192` |
+| `0x141101590` (88 B; `0x1411015b3`, `5c1`, `5e3`) | creates 3 waypoints in order source(0), target(D), source(D) for a transport order | not used | call sites `0x140d4d5a8`, `0x140d4e192`; bytes `48 8D ...` |
+| `0x1410fe540` (~1014 B; `0x1410fe8f6..90b`) | `LeaveWaypoint`: for first waypoint with flag `+0x28==0`, sets arrival `+0x20 = now + duration +0x18`, calls vt5 timeout; no waypoints -> reset `0x1410fd240` | not used | calls `0x140983b3c`, `0x1410f0459`; bytes `0x1410fe8fa 48 8D 04 0A`, `0x1410fe8fe 49 89 40 20` |
+| `0x1410fd7a0` (887 B; `0x1410fdae0/ae9`) | `ArriveAtNextWaypoint`: current building ref = target; stop position `+0x98` = last path point; Job 144/129 confirmed (not re-read today) | not used | call `0x140983781`; bytes `F2 0F 10 40 F8` / `F2 0F 11 86 98 00 00 00` |
+| `0x1422a8190` (1633 B; `0x1422a81de/1f1/204/261/274`) | `LogisticNode` reader: `TransporterCountMax+0x10`, `TransporterAsset+0x14`, `TrainAsset+0x18`, `LoadingTimeModifier+0x20`, `UnloadingTimeModifier+0x24`, `PathLayers+0x2c` | `carts.rs:119-133` reads Max/Assets XML; modifiers not read | tags `TransporterCountMax` `0x1452e5908`, `TransporterAsset` `0x1452e58f0`, `TrainAsset` `0x1452de3a8`, `LoadingTimeModifier` `0x1452e5a08`, `UnloadingTimeModifier` `0x1452e59f0`; calls `0x140090840`/`0x140090960` |
+| `0x1410eebf0` (338 B; `0x1410eebff/ec08/ec0d/eecca/eec49`) | chooses cart asset GUID by kind 0/1/2 with power (Electrifiable 768 + Industrializable 775 Boosted + `0x140d469a0`): 0 factory `LogisticNode+0x14`, powered `Industrializable+0x14`; 1 warehouse `FactoryBase+0x50`, powered `Industrializable+0x18`; 2 train `LogisticNode+0x18` | `carts.rs` same logic via XML/power flag for assets; does not scale count | call `0x1410f3a41`; getter calls `0x14202ac90` (778), `0x14202a490` (FactoryBase), `0x141049d40` (775) |
+| `0x1410ef840` (328 B; `0x1410ef917`, `0x1410ef943..961`) | max transporters by kind: kind 0 = `i[LogisticNode+0x10] * i[Factory7(769)+0x128]` (where +0x128 = `ceil(max(1,F0))` if EconomyFeature7+0x20 on); kind 1 = 1; kind 2 = `i[0x14202bd90(asset)+0x10]` = `TrainStation` property 795 `MaxTrainCount` (getter `0x14202bd90` immediate `0x31B`, default 1, Oil Harbours 3/4/5/7; C1 corrected 2026-12-30); 0 on precheck fail (`0x140c1d040`, owner id 8, Pausable 347 bits) | `carts.rs` sets `most=1` for warehouse; misses `×ceil(max(1,F0))` for kind 0 | vtable `0x1450f4048` slot 12 (`0x1450f40a8`); bytes `0x1410ef917 B8 01 00 00 00`, `0x1410ef961 0F AF 98 28 01 00 00`; getter immediate `0x301` in `0x14202a390` |
+| `0x1410ef7b0` (129 B) / `0x1410ef990` (66 B) | `vt11` returns current transporter count for type (entries in `subobject+0x78` map record); `vt13` returns `vt12(type) - vt11()` spare count | not used | vtable `0x1450f4048` slots 11/13 (`0x1450f40a0`, `0x1450f40b0`); bytes `0x1410ef830 (q[+0x10]-q[+8])>>4`, `0x1410ef9ad call vt11`, `0x1410ef9b7 call vt12` |
+| `0x1410ef0d0` (270 B) / `0x1410ef5d0` (206 B) | `vt6`: finds existing idle transporter of type (list record `+0x78`, entry `+0x90 != 0`, empty waypoints `+0x30==+0x38`, `i[+0x28]==type`); `vt9`: dedicated warehouse kind 1 getter: only if `vt13(type 1) > 0`, gets/parks transporter, else null | not used | vtable slots 6/9; call `0x140d4d4fb` (kind 0), `0x140d4ded3` (`vt9(...,1)`), `0x140d4dfce` (kind 0 fallback) |
+| `0x1410f3790` (1217 B; `0x1410f3a41`, `0x1410f3b81`) | `CreateTransporterImpl`: chooses type 0/1/2, calls `0x14110bf90` (types 0/1) or `0x1410c050` (type 2) -> ctor `0x1410fc820`; log `"Create new transporter type {}"` `0x14514d890` | not used | call `0x1410f3a41` (GetTransporterAsset), `0x1410f3b81`; strings `LogisticNode.cpp` `0x14514d3e0` |
+| `0x1410fedd0` (747 B; `0x1410ff049`) | `AddTransportOrder`: clamps order amount to `i[transporter+0xb8]` (capacity), registers orders at source/target; called from `0x140d4d669`/`0x140d4e259` | not used | log `"AddTransportOrder"` `0x14514e5b0`; bytes `0x1410ff049 4C 39 ...` / `0x140d4d669` |
+| `0x140d49a10` (646 B; `0x140d49a84/9a/aa0`, `0x140d49b1d/2c/3c`, `0x140d49b45/50`) | Factory7 tick: input stock check (`vt11` flag 48) + incident `+0x228` -> `+0x202`; calls `0x140d523b0` (F0), `0x140d52710` (P); if InProgress and |P|≥1e-6: `remaining -= P*100`, on ≤0 vt44 finish `0x140d527a0`; TryStartDelivery `0x140d4c5d0`; vt42 TryStartNextCycle `0x140d52130`; rate booking `0x140d533d0` at `0x140d49c49` | not used (no production tick in viewer) | callers `0x140ccd7d3`, `0x140d152df`, `0x1410aaa3b`; bytes `41 B9 30 00 00 00`, `F3 0F 59 15 C3 42 7C 04` (100), `FF 90 60 01 00 00`, `E8 D4 88 00 00` |
+| `0x140d52130` (170 B) | `TryStartNextCycle`: refuses if InProgress, `+0x202` waiting/blocked (unless global byte `+0x93`), `+0x200` paused, `+0x21A`, no output & no special flags, or `0x140d4c2c0` output full; else calls vt43 `0x140d521e0` | not used | vtable slot 42 `+0x150`; called `0x140d49b50`; bytes `80 B9 30 01 00 00 00`, `80 B9 02 02 00 00 00`, `FF 90 58 01 00 00` at `0x140d521c9` |
+| `0x140d4c2c0` (217 B; `0x140d4c2f3..342`) | output-full test: returns 0 if no output product; queries storage free space `vt15(product, 47)` (own `LogisticNode+0x18` or area storage via `vt8` if FactoryBase+0x8c `TeleportProducedGoodsIntoAreaStorage` !=0); returns `free <= 0` | not used | callers `0x140d4d4da`, `0x140d521b5`, `0x140d54597`; bytes `0x140d4c2fd 38 98 8C 00 00 00`; tag string `TeleportProducedGoodsIntoAreaStorage` `0x1452d9e58` at `0x14220f29f` |
+| `0x140d521e0` (454 B; `0x140d52332/77/8a`) | `OnProductionStart`: consumes all inputs from host LogisticNode storage via `vt19(product, Amount, 18,0,0)`; sets `InProgress=1`, `RemainingTime=T_ms` from `q[+0x1f8]`; needs FactoryBase (`0x14202a490`) else returns | not used | vt43 (`+0x158`); bytes `0x140d52377 C6 86 30 01 00 00 01`, `0x140d5238a` store f[+0x134]; `r9d=amount`, stack `0x12` at `0x140d5231b/232` |
+| `0x140d527a0` (1133 B; `0x140d527c2`, `0x140d529e6`) | `OnProductionFinish`: clears InProgress; adds output `i[+0x168], i[+0x16c]` to storage via `0x1410e4fa0` (or area storage if +0x8c); pushes produced vector; extras `0x140d51070` at `0x140d52a44` | not used | vt44 (`+0x160`); callers `0x140d1566c`, `0x141091695`, `0x140d49b3c`; bytes `44 88 B9 30 01 00 00` `C6` at 0x527c2, `E8 B5 25 39 00` at 0x529e6 |
+| `0x140d523b0` (854 B) | recomputes F0 factors every tick: island `+0x1D4` (`0x140d50550`), base `+0x1EC`, event `+0x1D0`, electricity `+0x1D8` (`0x140d469a0`/`0x140d46a00`), module bonus `+0x1E0`, module mult `+0x1DC` (`0x140d4b620`), free area `+0x1E4` (772), maintenance `+0x1E8` (779); F0 stored `+0x1F0` max(0,...); on F0 change writes `+0x128 = ceil(max(1,F0))` when EconomyFeature7+0x20 | `helps.rs:165` computes `(all/100 + power).max(0)` and free/fields only statically for chains (read grep, not full file); no tick; no `+0x128` cart scale | call `0x140d49ad7`; bytes store F0 `0x140d5267b F3 0F 11 83 F0 01 00 00`; `+0x1E4` store `0x140d525a2 F3 41 0F 11 06`; `+0x1E8` at `0x140d525d7..52636`; `+0x128` store `0x140d526c5 89 83 28 01 00 00` |
+| `0x140d4e790` (297 B; `0x140d4e7a0..8ab`) | current productivity P: 1 if `+0x21F`; 0 if not InProgress (`+0x130==0` and arg2==0) or paused `+0x200` or gate `+0x208==0`; else `F0 * f[+0x1E8] * heated factor optional * incident(+0x228) * optional(+0x230)` | not used | callers `0x140d4901c`, `0x140d5272f`, `0x141b2b8f7`; bytes `0x140d4e796 80 B9 1F 02 00 00 00`, `0x140d4e801 F3 0F 10 B3 F0 01 00 00`, `0x140d4e80e F3 0F 59 B3 E8 01 00 00` |
+| `0x140d52710` (132 B; `0x140d5272f/56/7e`) | calls `0x140d4e790`; if changed stores `f[+0x1f4]` and calls vt45 on sign/state changes (`0x140d52756`, `0x140d5277e`) | not used | call `0x140d49ae1`; store `0x140d52756 f[arg1+0x1f4] = f1` (short verified 2026-12-30) |
+| `0x140d50280` (404 B; `0x140d50290..503fd`) | fertility/condition gate `+0x208`: special classes 292/789/0x140c208e0/774/765 or global +0x93 -> +0x204=0,+0x208=1; else Factory7(769)+0x10 `NeededFertility`; 0 -> 1; else island fertility lookup `0x140b0eec0` or item FactoryUpgrade+0x14 match -> 1 else 0 | not used (`work_area.rs` reads free-area tags only) | callers `0x140d48cea`, `0x140d4906a/b4`, `0x140d49366`; bytes `0x140d5030c call 0x14202a390`, `0x140d5032e i[arg1+204]=i[r1+10]`, `0x140d50373 b[+208]=r5`; tag `NeededFertility` `0x1451636c8` stored by `0x14220dc10` at +0x10 |
+| `0x140d4e780` / `0x140d4e8c0` / `0x140d50e70` / `0x1409811c0` | card smoothing: getter reads `f[+0x1f4]`; setter writes `f[+0x13c]`; `0x140d50e70` registers interval `CycleTime*t4*1000/t5` and steps `int(t5/6)` via `0x140980e00`/`0x1410f8090` into list `areaCtx+0x128`; ticker `0x1409811c0` samples/moves target by 1/steps (min 0.001) and interpolates displayed | not used | `0x1410f7f70`/`0x1410f8090` vtable `0x1450ee3f8`; `0x14202a190` +0x40 (1010000); `0x140980e00` call `0x140d51001`; bytes `0x140d4e788 F3 0F 10 41 1F4`?; `0x1409812d2 call [rax+10h]`, `0x1409813bb`, `0x14098139c` interpolation |
+| `0x140d54aa0` (1637 B; `0x140d54add/b0b/5503b/55099`) | observer field writer: named `"InProgress"` (+0), `"RemainingTime"` (+4), `"Productivity"` (+0xC = +0x13C); caller `0x140d47960` also writes `"CurrentProductivity"` from `+0x1F4` (`0x140d47c8c..cb3`) and `"ProductionState"` (`0x14511f8d8`) | not used | strings `0x14506bc98`, `0x145120120`, `0x1450f5c58`, `0x14511f8c0`, `0x14511f8d8`; callers `0x140d47c40/7f` |
+| `0x140d48170` (2828 B; `0x140d48270`, `0x140d48306`) | debug text: `floor((T_ms-remaining)/T_ms*100)` and `"Productivity %.2f [atm %.2f]"` showing `+0x13C` (0 if +0x200 paused) and `+0x1F4` | not used | strings `0x14511f978`, `0x1450cab24`; callers `0x1410921c1`, `0x1410aaaa0` |
+| `0x140d533d0` (689 B; `0x140d5347d`, `0x140d53591`, `0x140d53629`) | books/cancels area demand/supply rates `60000/T_ms * Amount * F0` (inputs `+0x148..`, output `+0x168/+0x16C`) into AreaEconomyDependencyManager; uses F0 (`+0x1F0`), not P | not used | called `0x140d49c49`; constants 60000 `0x14550dfc4`; strings in log `0x140d6d6e0` |
+| `0x140d50ad0` (509 B; `0x140d50b62/ba2/bec`) | Factory7 setup: `T_ms=trunc(CycleTime*1000)` -> `+0x1F8`; `B_eff` via `0x14220e270` -> `f[+0x1EC]=B_eff/100`; flags `+0x218..21C` (components 292, 789, `0x140c208e0`, 774, 765), `+0x21D` (762), `+0x21E`/`+0x21F` (terrain/owner); calls `0x140d50280` from reset caller `0x140d48cea` (not traced further here) | not used | call `0x140d48ce2`; bytes `0x140d50b62 48 89 87 F8 01 00 00`; `0x140d50bc2 b[+218]=r6!=0` |
+
+**Cheap-check notes on the table:** function starts come from `short`/`about` (`0x140d4d730` start, not the call at `0x140d4dacf`; `0x140d4e940` start, not `0x140d4e9af`; calls cited by instruction address e.g. `0x140d49b3c`, `0x140d4d5a8`); immediate values converted (`0x3E8=1000`, `0x12=18`, `0x30=48`, `0x2F=47`, `0x301=769`, `0x30A=778`, `0x305=773`, `0x30B=779`, `0x1E8=488`, `0x128=296`); widths noted (`b` 1 byte, `i` 4, `q` 8, `f` float); numbering by tag/place named where they differ (component ids are property decimals, e.g. 769=0x301; table slots base `0x1450f4048` slot 12 at `+0x60` is `0x1410ef840`); NOT PRESENT claims limited to functions read (no distance/SpeedFactor term in `0x140d523b0`/`0x140d4e790`); shipped counts all from `about`/extracted file.
+
+---
+
+#### 4. What is PROVEN, INFERRED, UNKNOWN
+
+**PROVEN today (installed exe, code/bytes read today):**
+- D formula 0x140d4e940 (+ constants and instructions); wait 0x1410fe940; batching wait 0x1410feb30; 3-waypoint route 0x141101590/0x1410fd5e0; timeout 0x1411015f0.
+- `Transporter7`/`LogisticNode` readers and defaults via extracted properties + `about`; cart asset selection `0x1410eebf0`; max count formula `0x1410ef840` incl. `TransporterCountMax * Factory7+0x128` and kind-1 = 1; current/spare count `0x1410ef7b0`/`0x1410ef990`; `+0x128` writer in `0x140d523b0` gated by EconomyFeature7+0x20; capacity clamp in `0x1410fedd0`.
+- Factory7 tick `0x140d49a10` (input check, `+0x202`, `P*100` decrement, finish/start order); TryStartNextCycle `0x140d52130` gates; output-full `0x140d4c2c0`; OnProductionStart `0x140d521e0` consumes inputs + sets InProgress/remaining; OnProductionFinish `0x140d527a0` clears + adds output.
+- P formula `0x140d4e790`, F0 `0x140d523b0` terms/stores, fertility gate `0x140d50280` + `0x14202a390` property 769 + `NeededFertility` reader `0x14220dc10`, `FreeAreaProductivity` factor branch.
+- Card smoothing timer `0x140d50e70`/`0x1410f8090`, ticker `0x1409811c0`, getter/setter `0x140d4e780`/`0x140d4e8c0`, observer `0x140d54aa0` and `0x140d47960`, debug print `0x140d48170`.
+- Shipped examples/counts from extracted files and `about`.
+
+**INFERRED:**
+- Tick cadence 100 ms (code subtracts `P*100`; property tick callers and old job 102/108 say session tick 100 ms; scheduler not re-read).
+- Reverse leg duration equals forward D for same road/cart (Job 144/127 lead; forward formula + path reversal at `0x1410fe2a0` from docs, reversal not re-read today).
+- `Dcheat` default 1 in wait formula (constant/variable read but its value/default not traced today).
+- Exact meaning of `+0x228`/`+0x230` extra multipliers (0x14022e6e0 counts something in linked components / component 353; names unknown).
+- `0x140d50550` island/area factor meaning (`+0x1D4`, source subobject unread); `0x140d4b620` module multiplier internals; `0x1410632c0` maintenance factor internals; `0x140d496c0` session bonus (from Job 108 lead, not re-read today).
+- Meaning of per-terrain `+0x21F` flag (likely scenario/cheat auto-productivity; read as proven formula only).
+- Modifier `+0x230` etc.
+- Player-established interpretation that `+0x13C` is what the building card shows (named observer property `"Productivity"` proven; UI card binding itself not traced).
+- Batching `arg2` amount semantics at call sites (`arg7 - (arg6 - t1)` / `arg5 - (arg4 - t1)`) are exact code; whether `arg6`/`arg4` names are free storage vs available amount is from log strings, partially inferred.
+
+**UNKNOWN (stopped addresses / searches):**
+- `GetTransporterAsset`/max count caller that actually creates new transporters up to max when none idle (found max `0x1410ef840`, current `0x1410ef7b0`, spare `0x1410ef990`, Create `0x1410f3790`; which manager loop calls `vt13`/`CreateTransporterImpl` not traced; stopped at `0x1410ef840` table refs and `0x1409820f0` AreaGameTick start).
+- Train max count block `0x14202bd90` `+0x10` field/tag identity; train freight not part of (g) beyond count.
+- `0x1410fc820` constructor field `+0xb8` (assumed capacity from `AddTransportOrder` clamp; ctor itself not re-read today).
+- Warehouse I `StorageMax 0` in asset while template/actual warehouse storage may come from island/area storage; how `WarehouseStorage/StorageMax` is consumed was not read (stopped at asset XML line 501105; tag reader in docs job 108 lead `0x142127c80` not re-read). This affects warehouse capacity, not cart count/travel formula.
+- Whether workforce shortage enters P: `0x140d50280`/`+0x208` turned out to be fertility/conditions, not generic workforce. No workforce factor seen in `0x140d4e790`/`0x140d523b0`; where workforce shortage changes production/happiness not searched (stopped after `0x140d50280`).
+- `0x140d50e70` area timer object `areaCtx+0x128` identity and tick caller `0x140980da0` beyond call `0x140980de0` not read; smoothing formula itself proven.
+- Full custom scan of all assets (`scan_assets.ps1`) was started in background but not finished before the time limit; therefore aggregate counts are the verified `about` counts above, not a new per-asset TSV. Extract files remain in `job227g/data` (scratch).
+
+**Leads confirmed / WRONG today:**
+- `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` Job 108/122 formulas for `T_ms`, `B_eff`, `F0`, `P`, cycle decrement, `rate=60000/T_ms*Amount*F0`, Electricity `0x140d469a0`/`0x140d46a00`, `FreeAreaProductivity` factor branch: **confirmed 2026-12-30** in `short`/`code` at `0x140d50ad0`, `0x140d523b0`, `0x140d4e790`, `0x140d49a10`, `0x140d533d0`, `0x14220e270`. New: `+0x208` is the **fertility gate** (NeededFertility/island), not "workers/conditions"; `0x14202a390` is getter property 769 Factory7, not workforce; `+0x13C` is smoothed `Productivity`; `+0x128` scales max carts; `+0x8c` tag is `TeleportProducedGoodsIntoAreaStorage`.
+- Job 127/144/129/126 addresses: `0x1420eb540` SpeedFactor +0x58 confirmed today (line `0x1420eb81d`); `0x142116950`/`0x14202be90` confirmed via `about`/callers; `0x1410fe940` wait formula confirmed today (`max(Load,Unload)` as above); `0x1410fd7a0` last path point and `0x1410fd5e0`/`0x1410fe540` waypoint timing confirmed as leads today (call sites/bytes read); `0x140d4e940` formula confirmed today; `0x140d4c5d0`/`0x140d4d730` assigned consumer first/warehouse fallback confirmed in `short` today (branch `0x140d4d287/297` and `0x140d4d310..324`).
