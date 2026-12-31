@@ -1,7 +1,7 @@
 //! The objects in the banks of Anno 1800. Each is read whole and has to end on its last byte, so that a wrong width
 //! shows as an error and not as a wrong sound.
 use crate::bank::{
-    By, ByState, Change, Node, Numbered, Object, Prop, Props, Reach, Source, What, added,
+    By, ByState, Change, Jump, Node, Numbered, Object, Prop, Props, Reach, Source, What, added,
     attenuation, blend, curves, kinds, place, silence, skip_bus, skip_changed, turns,
 };
 use crate::bytes::Reader;
@@ -100,8 +100,9 @@ pub(crate) fn object(kind: u8, from: &mut Reader) -> Result<Option<Object>, Stri
             let (kind, target) = (from.u16()?, from.u32()?);
             from.skip(1)?;
             let props = Props::read(from, &PROPS)?;
+            let jump = Jump::read(kind, from)?;
             from.skips_rest(); // what else that kind of action has
-            Node { props, ..Node::default() }.with(What::Action { kind, target })
+            Node { props, ..Node::default() }.with(What::Action { kind, target, jump })
         }
         kinds::EVENT => {
             let actions = (0..from.var()?).map(|_| from.u32()).collect::<Result<_, _>>()?;

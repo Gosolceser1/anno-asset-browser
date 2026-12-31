@@ -220,12 +220,38 @@ pub struct Turns {
     pub playlist: Vec<(u32, i32)>,
 }
 
+/// The upper byte of an action that jumps to another place in what is playing.
+const JUMPS: u16 = 0x1e00;
+
+/// Where such an action goes: to `base` and what is drawn between the two others on top of it (Anno1800.exe 0x144a923a0
+/// reads it, 0x15998fc30 draws).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Jump {
+    /// A share of the length, else milliseconds.
+    pub is_share: bool,
+    pub base: f64,
+    pub range: [f64; 2],
+}
+
+impl Jump {
+    /// What an action of that *kind* has behind its properties; None: it is of another kind.
+    pub(crate) fn read(kind: u16, from: &mut Reader) -> Result<Option<Self>, String> {
+        if kind & 0xff00 != JUMPS {
+            return Ok(None);
+        }
+        let is_share = from.u8()? != 0;
+        let (base, range) = (from.f32()?, [from.f32()?, from.f32()?]);
+        Ok(Some(Self { is_share, base, range }))
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum What {
     Sound(Source),
     Action {
         kind: u16,
         target: u32,
+        jump: Option<Jump>,
     },
     Event(Vec<u32>),
     Random(Turns),
