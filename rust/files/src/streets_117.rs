@@ -13,10 +13,9 @@
 //!
 //! What lies between two nodes (0x14248cf00, 0x14248bc10): from where the piece of the one ends to where that of the
 //! other begins, always the longest straight piece that still fits; what is left over in the end gets the shortest one
-//! when it is longer than half of it (0x1423d6690).
+//! when it is longer than half of it (0x1423d6690). Then all of them are stretched to fill the link (`Stretch`).
 //!
-//! CLOSE: the row across a corner is as long as the way between its two ends. The game multiplies the two widths with a
-//! factor by the angle, which protected code gives; the row begins and ends in the same places.
+//! The row across a corner lies on a curve: `street_bend`.
 //! Not known, and told where it counts: which of two different streets gives the piece of the node where they meet.
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{FRAC_PI_2, TAU};
@@ -25,6 +24,7 @@ use crate::cfg::{Node, Place, resolved};
 use crate::game::Game;
 use crate::inherited::{self, Assets};
 use crate::program::Program;
+use crate::street_bend::{Bend, Lengths, Stretch};
 
 /// The function that makes the list of the endings, from its first instruction on, and how long it is.
 const ENDINGS: (u64, &str, usize) = (
@@ -233,6 +233,8 @@ pub struct Piece {
     pub street: i64,
     pub cfg: String,
     pub place: Place,
+    /// The curve that its mesh is laid along instead of standing there.
+    pub bend: Option<Bend>,
 }
 
 /// One straight part of a way. A street on one tile alone begins and ends in the same place.
@@ -254,6 +256,8 @@ pub struct Way {
 pub struct Streets {
     /// None: NOT FOUND in the program, and nothing is laid.
     numbers: Option<Numbers>,
+    /// None: NOT FOUND in the shader, and the pieces across a corner stand on a straight line.
+    lengths: Option<Lengths>,
     all: HashMap<i64, (Street, Set)>,
 }
 
@@ -460,7 +464,8 @@ impl Streets {
         let rest = inherited::default(&rest, "defaultvalues", NAME);
         let mut assets = Assets::read(text, b"<TileSetCfgFolder>")?;
         assets.with_templates(&usual, |_| true);
-        let mut found = Self { numbers: Numbers::read(game), ..Self::default() };
+        let mut found =
+            Self { numbers: Numbers::read(game), lengths: Lengths::read(game), ..Self::default() };
         let Some(numbers) = &found.numbers else { return Some(found) };
         for line in assets.with_tag() {
             let Some(own) = assets.whole(&line, &[NAME], &usual) else { continue };
@@ -527,12 +532,18 @@ impl Streets {
             .zip(&own_streets)
             .map(|(own, street)| numbers.kind(&knots, own, set(*street).first(WIDE_BEND).is_some()))
             .collect();
+        if self.lengths.is_none() && kinds.contains(&Kind::Row) {
+            let why = "how a bend is laid is NOT FOUND in the shader: its pieces stand straight";
+            notes.insert(why.into());
+        }
         let taken: Vec<Vec<f64>> =
             (0..knots.len()).map(|own| numbers.takes(&knots, own, kinds[own])).collect();
         for (at, own) in knots.iter().enumerate() {
             let (street, set) = (own_streets[at], set(own_streets[at]));
             let mut puts = |ending: usize, cfg: Option<&str>, place: Place| match cfg {
-                Some(cfg) => found.pieces.push(Piece { street, cfg: cfg.into(), place }),
+                Some(cfg) => {
+                    found.pieces.push(Piece { street, cfg: cfg.into(), place, bend: None });
+                }
                 None => {
                     let ending = &numbers.endings[ending];
                     notes.insert(format!("the street {street} has no piece *{ending}"));
@@ -559,12 +570,25 @@ impl Streets {
                         [own.at[0] + far * way.cos(), own.at[1] + far * way.sin()]
                     };
                     let (from, to) = (end(0), end(1));
-                    let row = Row { from, to, first: 0.0, last: apart(from, to) };
-                    let is_whole = row.fills(set, numbers.shortest, true, |cfg, place| {
-                        puts(STRAIGHT, Some(cfg), place);
+                    let long = self.lengths.as_ref().map(|all| all.long(from, own.at, to));
+                    let last = long.unwrap_or_else(|| apart(from, to));
+                    let row = Row { from, to, first: 0.0, last };
+                    let mut all = Vec::new();
+                    let whole = row.fills(set, numbers.shortest, true, |cfg, place, begins| {
+                        all.push((cfg.to_owned(), place, begins));
                     });
-                    if !is_whole {
+                    if whole <= 0.0 {
                         puts(STRAIGHT, None, Place::default());
+                    }
+                    for (cfg, place, begins) in all {
+                        let bend = self.lengths.as_ref().map(|all| Bend {
+                            start: from,
+                            knot: own.at,
+                            end: to,
+                            begins: all.step(begins),
+                            whole,
+                        });
+                        found.pieces.push(Piece { street, cfg, place, bend });
                     }
                 }
                 Kind::Fan => {
@@ -581,14 +605,31 @@ impl Streets {
                 let arm = knots[knot].arms.iter().position(|own| own.link == link)?;
                 let own = taken[knot][arm];
                 // The least width is none (0x14248bd28).
-                Some(if own == numbers.least { 0.0 } else { own })
+                let is_least = own == numbers.least;
+                Some((if is_least { 0.0 } else { own }, is_least))
             };
             let (Some(first), Some(last)) = (take(*from), take(*to)) else { continue };
+            let are_least = [first.1, last.1];
+            let (first, last) = (first.0, last.0);
             let last = apart(own.from, own.to) - last;
             let row = Row { from: own.from, to: own.to, first, last };
-            row.fills(set(own.street), numbers.shortest, false, |cfg, place| {
-                found.pieces.push(Piece { street: own.street, cfg: cfg.into(), place });
+            let mut all = Vec::new();
+            let end = row.fills(set(own.street), numbers.shortest, false, |cfg, place, at| {
+                all.push((cfg.to_owned(), place, at));
             });
+            let long = apart(own.from, own.to);
+            let lengths = self.lengths.as_ref().filter(|_| end > first);
+            let least = (are_least, numbers.least);
+            let stretch = lengths.map(|all| (all, Stretch::of(all, [first, last], end, least)));
+            for (cfg, mut place, at) in all {
+                if let Some((lengths, own_stretch)) = &stretch {
+                    let part = own_stretch.at(lengths, at) / long;
+                    let there = [0, 1].map(|at| own.from[at] + (own.to[at] - own.from[at]) * part);
+                    place.position = [there[0], 0.0, there[1]];
+                    place.scale[2] = own_stretch.scale;
+                }
+                found.pieces.push(Piece { street: own.street, cfg, place, bend: None });
+            }
         }
         found.notes = notes.into_iter().collect();
         found.notes.sort();
@@ -605,14 +646,14 @@ struct Row {
 }
 
 impl Row {
-    /// *must*: each part of it gets a piece. Whether it has one at least, or needs none.
+    /// *must*: each part of it gets a piece. What is put has with it where it begins. Where the last one ends.
     fn fills(
         &self,
         set: &Set,
         shortest: f64,
         must: bool,
-        mut puts: impl FnMut(&str, Place),
-    ) -> bool {
+        mut puts: impl FnMut(&str, Place, f64),
+    ) -> f64 {
         let long = apart(self.from, self.to);
         let way = [(self.to[0] - self.from[0]) / long, (self.to[1] - self.from[1]) / long];
         let mut at = self.first;
@@ -620,10 +661,10 @@ impl Row {
             let must = must || at == self.first;
             let Some((size, cfg)) = set.fits(self.last - at, must, shortest) else { break };
             let there = [self.from[0] + at * way[0], self.from[1] + at * way[1]];
-            puts(cfg, stands(there, way[1].atan2(way[0])));
+            puts(cfg, stands(there, way[1].atan2(way[0])), at);
             at += size;
         }
-        at > self.first || self.last - self.first <= SAME
+        at
     }
 }
 
@@ -712,7 +753,9 @@ mod tests {
         let row = |first: f64, last: f64| {
             let mut found = Vec::new();
             let row = Row { from: [0.0, 0.0], to: [0.0, 9.0], first, last };
-            row.fills(&set, 0.5, false, |cfg, place| found.push((cfg.into(), place.position[2])));
+            row.fills(&set, 0.5, false, |cfg, place, _| {
+                found.push((cfg.into(), place.position[2]));
+            });
             found
         };
         let is = |own: Vec<(String, f64)>, wanted: &[(&str, f64)]| {

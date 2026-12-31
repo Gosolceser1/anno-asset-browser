@@ -57,8 +57,18 @@ Inside a section, entries are in the order they were written; a later one can co
 
   - Anno 117: the .cfg pieces of the tile set. Tiles in a line are one way; a corner of two tiles is a slanted way only where no side leads there (OURS: the
     game has the ways themselves, a scene has only tiles).
-  - OPEN, Anno 117: in a bend the slanted pieces leave a notch on the outside, and a street two tiles wide has bare corners. The game gives each piece a
-    bend factor (`0x1423d2110`, into the 40-byte record at node + 0x60) that is not followed into the picture; the fan of kind 9 is in protected code.
+  - DONE 2026-12-31, Anno 117's bends (`rust/files/src/street_bend.rs`; the mesh of each piece is bent by `bent` in `rust/app/src/streets.rs`). Before, the straight pieces across a bend
+    left notches. The game's own shader lays them on a curve (`SplineWorldMatrix`, functions_spline.fxh; Job 256, read again in the file 2026-12-31): with S and E the ends of the row,
+    C the node, p1 = S + (C - S) t, p2 = C + (E - C) t, a corner lies at p1 + (p2 - p1) t, turned the way p2 - p1; t = (n u + z) / s, where the piece begins n steps of u metres
+    from S and the last one ends at s. The row is filled for the length L = (|S - C| + |E - C|) k, k by the angle. All numbers are read from the file. INFERRED: the exe has the same k.
+  - DONE 2026-12-31, Anno 117: the hairlines between the pieces of a slanted link. The end of 0x14248bc10, read 2026-12-31 (it lays the pieces between two nodes of a net; found again by
+    its callers 0x14248c9f0 and 0x14248cf00), stretches all pieces of a link so that they fill it: scale = (L - a - b) / (e - a), L from node to node, a and b what the nodes' pieces take, e the
+    end of the last piece (0x14248c3cd); with n nodes of the least width w = 0.1 also times (L - a - b) / (n w + L - a - b) (0x14248c404), and each piece is moved by
+    w (first node of the least width) + trunc((a / scale - a) / 0.01) * 0.01 (0x14248c463). Our `Stretch`. What one sees: no dark line across a slanted street.
+  - DONE 2026-12-31, both games: the ground of a scene lies under its streets too (OURS: one piece under all, as before under the buildings alone). All its tiles lie on one grid now:
+    plots with an odd and an even number of tiles lie half a tile apart, and then most of the plants were missing (a coal hut of Anno 117 with streets round it: 64 before, 510 now).
+    A bush may hang over a street: by the exe a plant stays while 0.33 of the tiles under it are free (`small_plants.rs`, Room).
+  - OPEN, Anno 117: a street two tiles wide has bare corners, and a slanted crossing a bare middle: the fan of kind 9 is in protected code.
   - NOT there: the wedge at a building's door (117), HidePropsAfterBuilding (1800), the light over a street being built.
 - ADDED 2026-12-31, grass and small plants on the ground of a region (`rust/files/src/small_plants.rs` holds the rules, `rust/app/src/land.rs` `plants` uses them): under a work
   area, round a single building and between the buildings of a scene. Both games strew them by their own prop_sets.xml, prop_generate.fx and exe; each was read again

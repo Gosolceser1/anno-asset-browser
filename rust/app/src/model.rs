@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anno_crowd::cutting::people::Cutout;
 use anno_crowd::cutting::split::Run;
-use anno_files::cfg::Place;
+use anno_files::cfg::{Place, multiplied};
 use anno_files::destroyed_1800::Destroyed;
 use anno_files::game::{Game, Which};
 use anno_files::gate::Gate;
@@ -31,6 +31,7 @@ use anno_files::scene::{self, SCENE, Stand};
 use anno_files::sequence::Play;
 use anno_files::shakes_117::Shakes;
 use anno_files::stone_text::stone_text;
+use anno_files::street_bend::Bend;
 use anno_files::style_marks::Marks;
 use anno_files::surface::Mapping;
 use anno_files::surface_rules::SurfaceRules;
@@ -304,6 +305,40 @@ fn street(stands: &[Mount], opening: &Opening, game: &Game) -> Parts {
     let mut found = gathered("", &own, Place::default(), game);
     found.missing.retain(|own| !own.is_empty());
     found
+}
+
+/// The parts of the pieces that are laid along a curve. Each has a mesh of its own, which *making* gets.
+fn bends(all: &[(String, Bend)], opening: &Opening, making: &mut Making) -> Vec<Parts> {
+    let one = |(number, (cfg, bend)): (usize, &(String, Bend))| {
+        let mount = Mount {
+            cfg: cfg.clone(),
+            place: Place::default(),
+            joint: None,
+            label: "a street".into(),
+        };
+        let mut found = street(&[mount], opening, making.game);
+        for (at, part) in found.all.iter_mut().enumerate() {
+            let place = std::mem::take(&mut part.place);
+            if part.mesh.is_empty() {
+                // INFERRED: a decal is not bent. It stands where its middle lies on the curve.
+                let [x, _, z] = bend.turned([0.0, 0.0, 1.0], place.position[2]);
+                let half = x.atan2(z) / 2.0;
+                part.place = Place {
+                    position: bend.place(place.position),
+                    rotation: multiplied([0.0, half.sin(), 0.0, half.cos()], place.rotation),
+                    ..place
+                };
+                continue;
+            }
+            let name = format!("bend {number}.{at} of {}", part.mesh);
+            let mesh =
+                making.mesh(&part.mesh).map(|own| Rc::new(streets::bent(&own, &place, bend)));
+            making.meshes.insert(name.clone(), mesh);
+            part.mesh = name;
+        }
+        found
+    };
+    all.iter().enumerate().map(one).collect()
 }
 
 fn told_still(why: &&str) {
@@ -699,8 +734,14 @@ impl Model {
                     let last = (!goes.is_empty()).then(|| sent(name, opening, goes, game));
                     let stands = streets.iter().map(|own| own.stands.as_slice());
                     let stands = stands.filter(|own| !own.is_empty());
-                    let streets = stands.map(|own| street(own, opening, game));
-                    together(all.iter().map(one).chain(last).chain(streets).collect())
+                    let mut laid: Vec<Parts> =
+                        stands.map(|own| street(own, opening, game)).collect();
+                    if let Some(own) = &streets {
+                        laid.append(&mut bends(&own.bends, opening, &mut making));
+                    }
+                    // All streets are one object.
+                    let laid = (!laid.is_empty()).then(|| together(laid));
+                    together(all.iter().map(one).chain(last).chain(laid).collect())
                 }
             };
             let own = parts.all.iter().flat_map(|own| own.materials.iter());
