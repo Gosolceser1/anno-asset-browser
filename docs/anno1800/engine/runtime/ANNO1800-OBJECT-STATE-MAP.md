@@ -47,6 +47,16 @@
 - [Job 204 (Anno 1800, 2026-12-30, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`floats`/`field`/`callers`/`both about` + shipped `properties.xml`/`assets.xml`; no game run): how carts and people on a street keep from going through each other — PROVEN unless marked](#job-204-anno-1800-2026-12-30-installed-anno1800exe-raw-shortcodebytesfloatsfieldcallersboth-about--shipped-propertiesxmlassetsxml-no-game-run-how-carts-and-people-on-a-street-keep-from-going-through-each-other--proven-unless-marked)
 - [Job 213 — Anno 1800: what one sees while a building is taken away (parent own piece, 2026-12-30)](#job-213--anno-1800-what-one-sees-while-a-building-is-taken-away-parent-own-piece-2026-12-30)
 - [Job 227 — Anno 1800: a street from the click to the picture, and who may drive on it (2026-12-30; 227A `.txt.bin` format, 227B variation, 227C picture/decal/atlas/door, 227D cart road/door/search, 227E+parent drag tool, 227F rails/train oil chain, 227G productivity by place)](#job-227--anno-1800-a-street-from-the-click-to-the-picture-and-who-may-drive-on-it-2026-12-30-227a-txtbin-format-227b-variation-227c-picturedecalatlasdoor-227d-cart-roaddoorsearch-227eparent-drag-tool-227f-railstrain-oil-chain-227g-productivity-by-place)
+- [Job 234 — Anno 1800: the loading wait's divisor and the train's timing (2026-12-30; installed Anno1800.exe, subagent 234; static only; old Job 227/175 leads re-read)](#job-234--anno-1800-the-loading-waits-divisor-and-the-trains-timing-2026-12-30-installed-anno1800exe-subagent-234-static-only-old-job-227175-leads-re-read)
+- [Summary](#summary)
+- [Address / byte table (what code does · viewer today · finds again)](#address--byte-table-what-code-does--viewer-today--finds-again)
+- [1. Loading wait formula (whole)](#1-loading-wait-formula-whole)
+- [2. Train: dispatch, timing, count, speed, wait (whole)](#2-train-dispatch-timing-count-speed-wait-whole)
+- [3. Closed rail / empty path / blocked / sharing](#3-closed-rail--empty-path--blocked--sharing)
+- [Old-note marks (ANNO1800-OBJECT-STATE-MAP.md)](#old-note-marks-anno1800-object-state-mapmd)
+- [UNKNOWN / INFERRED (stopped points)](#unknown--inferred-stopped-points)
+- [Viewer today (read-only)](#viewer-today-read-only)
+- [Counts](#counts)
 <!-- contents: end -->
 
 Anno 1800 per-object runtime state: condition mask, running sequence, transformer gates. Entries migrated from Old docs are leads until confirmed in Anno1800.exe (AGENTS.md 3).
