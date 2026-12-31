@@ -4735,6 +4735,8 @@ voice slots 6..10 (props 0x13..0x17) to aux-bus send stays **UNKNOWN** (engine s
 
 ## Job 257 — Anno 117: where the share of a Seek action (`0x1E03`) becomes a sample position (subagent 257; merged 2026-12-31)
 
+**Read again by `checks`, confirmed 2026-12-31:** 0x1450a3450 reads the record as written here; the table 0x1453b7de8 names 0x1450a3250 for carrying it out, and that is only a jump to 0x15651d370 in the protected part. It ends there: what becomes of the value stays UNKNOWN.
+
 Scope: Anno 117 only, installed `Anno117.exe` below `0x1478ed000` + shipped `3951764496.bnk` (en_us parsed; 4 language copies listed; 6,407,524 B each) and `docs/shared/fixes/sound.md` Job 237. Protected targets named as call targets only; bodies NOT read/cited. No repo code edited; no game/viewer run.
 
 ### Front summary

@@ -575,7 +575,10 @@ and `bends.frag`, `particles.vert`.** Each place opened in the shipped shader or
     nothing. 117: 0.05 `model_base.fxh:779`; cloth, `model_cutout`, `model_volume_cutout` nothing. The typed list gave the two cut-outs 0.05 in
     both games, and `decal_pbr` of 1800, which has no such call. New: `shadow_push.rs` reads it from each effect or the nearest file that it includes.
   - OPEN (found by the renderer chat): `model_cutout.fx` of both games moves its shadow by a depth of its own, `SHADOW_Z_BIAS` (1800 :79, :228; 117 :38,
-    :259). Nothing of ours builds that.
+    :259). Nothing of ours builds that. CLOSED 2026-12-31, not needed: that is the technique `CutOutShadow` (117 :440). Its first pass marks the pixels of the
+    sun's shadow map where the lid of a cut-out lies before what is drawn there, and the bias brings that lid 0.002 nearer; its second pass clears the depth
+    there. So the terrain over a pool or a dock casts no shadow into it. In our program the ground casts none at all, so there is nothing to clear. It is
+    needed when a ground of ours becomes a caster.
   - *Which props ignore the colour of their material*: the source never uses `cDiffuseColor`. `Traits::is_uncolored` read that already; the
     second rule by name goes.
   - *What is always mixed*: the blend state of the shipped technique. `Shaders::is_always_mixed` read that already; the second rule by kind goes.

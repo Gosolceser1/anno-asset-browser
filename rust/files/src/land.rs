@@ -49,6 +49,8 @@ pub struct Paint {
     /// Anno 117: the heights of black and white in metres, and whether they are added to what is below.
     pub heights: [f64; 2],
     pub adds: bool,
+    /// GroundType: which small plants and grass grow on it, by the names in prop_sets.xml. "": it says nothing.
+    pub ground: String,
 }
 
 /// A page of the colours: 16 metres of the island each.
@@ -77,6 +79,8 @@ pub struct Land {
     pub paints: Vec<Paint>,
     pub pages: Vec<Page>,
     pub page_wide: f64,
+    /// VegetationPropSetName of the island: the set of prop_sets.xml from which it has its small plants.
+    pub plants: Option<String>,
 }
 
 pub(crate) fn number(nodes: &[Entry], name: &str) -> Option<usize> {
@@ -144,6 +148,7 @@ fn paints(game: &Game, set: &str) -> Result<Vec<Paint>, String> {
                 Which::Anno1800 => [0.0; 2],
             },
             adds: own.value("displacementadd") == "1",
+            ground: own.value("groundtype").to_owned(),
         });
     }
     found.sort_by_key(|own| own.grit.is_some());
@@ -235,6 +240,7 @@ impl Land {
             paints: paints(game, &set)?,
             pages,
             page_wide,
+            plants: plants_of(game, &island),
             island,
         };
         let mut paints = std::mem::take(&mut own.paints);
@@ -289,12 +295,41 @@ impl Land {
         move |x, z| self.share(material, first[0] + x, first[1] + z)
     }
 
+    /// The GroundType of the material that covers most of that place, seen from above, as `csPropGenerateExecute` of
+    /// prop_generate.fx looks for it: from the uppermost down each has its coverage of what those above leave, and the
+    /// largest counts. "": no material, or it says none.
+    pub fn ground(&self, at: [f64; 2]) -> &str {
+        let [x, z] = self.away(at);
+        let mut found = (0.0, "");
+        let mut left = 1.0;
+        for own in self.paints.iter().rev() {
+            let share = self.around(own.number, at);
+            let row = |z: i64| share(0, z) * (1.0 - x) + share(1, z) * x;
+            let coverage = row(0) * (1.0 - z) + row(1) * z;
+            if left * coverage > found.0 {
+                found = (left * coverage, own.ground.as_str());
+            }
+            left *= 1.0 - coverage;
+        }
+        found.1
+    }
+
     fn is_there(&self, material: u8) -> bool {
         let ends = self.start.map(|own| (own / self.texel) as i64);
         let wide = (self.wide / self.texel) as i64;
         let mut all = (0..=wide).flat_map(|z| (0..=wide).map(move |x| [ends[0] + x, ends[1] + z]));
         all.any(|[x, z]| self.share(material, x, z) > 0.0)
     }
+}
+
+/// The set of small plants that an island names in GameSessionManager > SessionSettings.
+fn plants_of(game: &Game, island: &str) -> Option<String> {
+    let file =
+        crate::archive::inside(&game.bytes(island).ok()?, |own| own == "gamedata.data").ok()??;
+    let all = filedb::read(&file)?;
+    let own = filedb::child(filedb::child(&all, "GameSessionManager")?, "SessionSettings")?;
+    let name = String::from_utf8(filedb::bytes(own, "VegetationPropSetName")?.to_vec()).ok()?;
+    Some(name.trim_end_matches('\0').to_owned()).filter(|own| !own.is_empty())
 }
 
 /// The file of the materials of an island.
@@ -360,7 +395,7 @@ mod tests {
                 let began = std::time::Instant::now();
                 let own = Land::of(&game, region, 40.0, |own| !word.is_empty() && own.contains(word));
                 let own = own.unwrap_or_else(|why| panic!("{region}: {why}"));
-                println!("{region}: {} at {:?}, {} pages, {:?}", own.island, own.start, own.pages.len(), began.elapsed());
+                println!("{region}: {} at {:?}, {} pages, plants {:?}, {:?}", own.island, own.start, own.pages.len(), own.plants, began.elapsed());
                 for paint in &own.paints {
                     println!("  {paint:?}");
                 }

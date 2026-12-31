@@ -11,6 +11,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- The ground of a work area has the game's grass, bushes and flowers, in both games, as thick as the game's files say. They stay put in the shows.
+- Build mode: while a street is pulled, the line at the bottom says its length and its price in the game, for example "9 new tiles · 23 Coins" (Anno 1800) or "11.0 tiles long · about 55 Denarii" (Anno 117). Only what is new is counted.
 - Anno 117: around a building with a free work area stand the things that the game puts there (hives, ponies, cockles, hippos ...), and its workers walk from one to the next, work there and go home. The apiary has 8 hives and 2 beekeepers.
 - Build mode: Shift+drag with an empty hand frames buildings and streets; C copies them, M moves them, R turns the whole group.
 - Build mode: a field, wing or enclosure from the list goes to a building of its own that stands there and belongs to it.
@@ -47,6 +49,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Open in Blender" and the GLB export carry the numbers that say at each corner how wind and ground move it.
 
 ### Changed
+- Opening a mod that only changes settings says which entries of the game it changes, at the top of the messages, in place of "nothing in it can be seen: only settings" and of lines about 0 files.
+- After opening a mod that changes objects of the game its object stays in front; what it changes stands in Menu > Logs > Extractions and checks.
 - A farm opened with its fields shows the most compact of the arrangements that the game ships for it, as in a production chain, and no longer the first one, which could have notches and tails.
 - The 15 street kinds of Anno 1800 that the game itself draws no ground for say why.
 - The sounds of building left the lists of More > Inspect. Of Anno 117 those for a copy, a finished move and a way point taken back stay there: what plays them is not proven.
@@ -61,6 +65,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
 
 ### Fixed
+- A mod of Anno 117 that only changes settings was laid over Anno 1800 when that game was chosen, and nothing of it was found.
 - Anno 117: the giant dromedary opened as an empty place; now one sees the animal.
 - Anno 1800: smoke and flames that play once, and that somebody carries who comes into sight later (torches of rioters), begin with that person instead of when the object is opened.
 - A show on a plain piece of ground (plazas of Anno 117, a quay of Anno 1800) no longer loses the camera, which left the picture empty. After "Lifted off" and "Swallowed" things come back sooner.
@@ -92,12 +97,16 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The Blender add-on's import no longer loses pictures of which only a smaller copy was made when Blender saves.
 
 ### Faster
+- The first object after the start opens about a second sooner, because its ground is made behind the start page (Anno 1800 2.9 to 1.9 s, Anno 117 2.8 to 1.45 s). It costs about 200 MB of memory at its most.
+- The window goes on while the program reads what a mod changes.
 - Shaders are built once and kept in a store of the program's own: 2.5 to 3.6 s at the first opening after an install, 60 to 110 ms from the second start on.
 - The ground of a work area is kept between openings: the same building opens again in 1.2 to 1.4 s (1.5 to 2.3 before), an Anno 1800 farm in 0.5 to 0.7 s (2.7 to 3.5 before). It costs 0.3 to 0.4 GB of memory.
 - The first object after a start opens faster where the graphics driver keeps no shaders: the program keeps them itself (measured in Anno 117 with the driver's store empty: 17.6 s before, 7.4 to 9.6 s now; the second object is unchanged).
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- The small plants cost 2 to 3.6 ms a picture at 4K in a work area. Anno 117: the grass round trees has a sharp edge (the number that softens it is NOT FOUND); its loose blades are missing, and so is the grass that Anno 1800 stores in its map files.
+- Anno 117: the price of a pulled street says "about": the code that rounds it cannot be read. What a replaced street gives back is not counted in both games.
 - "Clockwork" and "Growing" on fields and other flat things still show only a few tips for the first 1 to 2 seconds. In Anno 117's work areas one building names a unit where a class belongs, so nobody goes there, and one has no workers.
 - The walls at the edge of a laid quay are not there. A lumberjack shows a tree mod's forest only with "work area" chosen. A missing mod is not opened by itself: open both. Anno 117's looping sounds that begin anywhere are not played yet (332, named by the program).
 - Anno 117: when a building is taken away, its cloth, lights, smoke and ground picture stay until the end.

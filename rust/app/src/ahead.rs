@@ -70,6 +70,12 @@ pub fn begins(shelf: &Arc<Shelf>, folder: Option<PathBuf>, opened: u32) {
         };
         drawn
     };
+    let own = shelf.clone();
+    let readies = move || {
+        own.readies_grounds(|| opening_times::many() == opened && is_chosen(own.which()));
+    };
+    // Without it the first object of a region waits for its ground.
+    let _ = thread::Builder::new().name("grounds ahead".into()).spawn(readies);
     let works = move || {
         // Held until the end: one game after the other.
         let mut done = DONE.lock().unwrap_or_else(PoisonError::into_inner);
