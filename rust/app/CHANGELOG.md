@@ -11,6 +11,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- Blender: an object arrives with its smoke and steam, every movement as an action of its own, its sounds as speakers that play with the timeline, depth in stone and brick, rooms behind windows, and what stands only by night in a collection "By night".
+- A scene file keeps its streets. Sounds for ten more moments of building: refused, moving, moved, given back, turned, copied, left, selected and pulling a street.
+- How much ground each lumberjack, hunter or beekeeper has left beside others, and what it makes of it.
 - With the work area on, Anno 1800's hunting cabins have game about them: a hunter comes out, looks for an animal, goes up to it, shoots, and carries it home.
 - Those who gather from trees that stay (the cherry and coconut planters of Anno 1800, the date palms of Anno 117) go out to them, and the trees are not cut.
 - View > Inspect > "Sharpness of its pictures" and "Brightness beside the game's" show on the building which of its pictures stand out: green like the game's, blue blurred or darker, orange sharper or brighter, grey not compared. The first time in a game this takes a minute or more.
@@ -45,6 +48,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
 
 ### Fixed
+- Mods: a mod that only changes the game's settings opens on what it changes (Natura Animalia opens on its peacock) and says how many entries it changes; a mod with many files opens on its building, not on a railing; a great building opens finished, not on its building site.
+- Blender: lamps were 683 times too weak; furnaces, street lamps and braziers light what is around them now. No grey balls on people.
 - In a production chain no building is drawn into the one beside it any more (counted over all chains: Anno 117 60 pairs before, Anno 1800 393; none now).
 - In a production chain of Anno 1800 the timber yards, hunters, charcoal kilns and tree planters each have their own free land (58 had too little, 24 shared tiles; none now).
 - The animals and people on the fields of a farm are no longer the same on every field moving in step.
@@ -72,6 +77,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- A laid street knows its pieces in both games, but the window still shows lines. In Anno 1800 15 of 72 street kinds have no piece for every shape; slanted crossings and filled squares of Anno 117 have no middle piece. Not in Blender: sparks and trails, the hole a building cuts into the ground, the ways people walk.
 - The streets of a chain are planned but not drawn yet, so carts still seem to drive over open ground. The feet of horses and people still slide a little. Nobody taps resin in Anno 117: the game's files do not say what such a worker plays.
 - With "Ground of its region" on, the ground is a hard grey rectangle in the two new inspect views.
 - Pulled streets show only as lines so far, a saved scene does not keep them, and there are no slanted streets, crossings with rails or prices yet. The building card's three numbers say "not counted yet".
