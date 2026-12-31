@@ -134,6 +134,18 @@ pub(crate) fn events_called<const N: usize>(
     Ok(found)
 }
 
+/// Anno 117: the same of all events, by name.
+pub(crate) fn events_by_name(
+    game: &Game,
+    config: &Node,
+    usual: &Node,
+) -> Result<HashMap<String, Event>, String> {
+    let sets = Datasets::read(&String::from_utf8_lossy(&game.bytes(DATASETS)?));
+    let mut by_id = sets.events(config, usual, &super::numbers::legacy(game)?);
+    let named = sets.all("SequenceEvent").iter();
+    Ok(named.filter_map(|own| Some((own.0.to_string(), by_id.remove(&own.1)?))).collect())
+}
+
 /// Anno 117: what gives the number of a sequence in a .cfg from the names of its action and info, and its variant.
 pub(crate) fn sequence_117(
     game: &Game,
