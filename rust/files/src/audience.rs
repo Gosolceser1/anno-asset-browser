@@ -22,10 +22,10 @@ pub struct Audience {
     pub tinted: usize,
 }
 
-fn row(raw: &[u8]) -> Row {
+fn row(raw: &[u8; PLACE_BYTES]) -> Row {
     let mut found = [0.0; 12];
-    for (value, four) in found.iter_mut().zip(raw.chunks_exact(4)) {
-        *value = f32::from_le_bytes([four[0], four[1], four[2], four[3]]);
+    for (value, four) in found.iter_mut().zip(raw.as_chunks::<4>().0.iter()) {
+        *value = f32::from_le_bytes(*four);
     }
     found
 }
@@ -43,9 +43,10 @@ pub fn read(data: &[u8]) -> Option<Audience> {
         let rows = Some(own("EntityTransforms"))
             .filter(|raw| raw.len() % PLACE_BYTES == 0)
             .unwrap_or_default();
-        found.places.push(Rc::new(rows.chunks_exact(PLACE_BYTES).map(row).collect()));
-        let shows = |four: &&[u8]| four[..3].iter().any(|&one| one < NEUTRAL) || four[3] < u8::MAX;
-        found.tinted += own("EntityColors").chunks_exact(4).filter(shows).count();
+        found.places.push(Rc::new(rows.as_chunks::<PLACE_BYTES>().0.iter().map(row).collect()));
+        let shows =
+            |four: &&[u8; 4]| four[..3].iter().any(|&one| one < NEUTRAL) || four[3] < u8::MAX;
+        found.tinted += own("EntityColors").as_chunks::<4>().0.iter().filter(shows).count();
     }
     Some(found)
 }

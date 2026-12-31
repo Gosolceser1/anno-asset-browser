@@ -41,8 +41,11 @@ const BYTES: usize = 20;
 const SIZES_THERE: usize = 28;
 const NAME: usize = 84;
 
+/// An exe and a level.
+type ReadFor = (PathBuf, usize);
+
 /// What was read last, for which exe and level: the table is large and each effect asks for it.
-static KNOWN: Mutex<Option<((PathBuf, usize), Arc<FewerSizes>)>> = Mutex::new(None);
+static KNOWN: Mutex<Option<(ReadFor, Arc<FewerSizes>)>> = Mutex::new(None);
 
 pub struct FewerSizes {
     wanted: usize,
@@ -92,9 +95,10 @@ impl FewerSizes {
         };
         let kept = kept().filter(|own| !own.is_empty()).ok_or_else(|| lacks("the name part"))?;
         let table = game.bytes(SIZES)?;
-        let one =
-            |own: &[u8]| Some((u64::from_le_bytes(own.get(..8)?.try_into().ok()?), own[LAST]));
-        let last = table.chunks_exact(RECORD).filter_map(one).collect();
+        let one = |own: &[u8; RECORD]| {
+            Some((u64::from_le_bytes(own.get(..8)?.try_into().ok()?), own[LAST]))
+        };
+        let last = table.as_chunks::<RECORD>().0.iter().filter_map(one).collect();
         Ok(Self { wanted: u32::from_le_bytes(wanted) as usize, kept, last })
     }
 

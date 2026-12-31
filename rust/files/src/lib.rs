@@ -384,8 +384,13 @@ pub unsafe extern "C" fn anno_files_effects(
             return None;
         }
         let sources = Sources {
-            files: files.chunks_exact(2).map(|one| (one[0], one[1])).collect(),
-            includes: includes.chunks_exact(3).map(|one| ((one[0], one[1]), one[2])).collect(),
+            files: files.as_chunks::<2>().0.iter().map(|one| (one[0], one[1])).collect(),
+            includes: includes
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|one| ((one[0], one[1]), one[2]))
+                .collect(),
         };
         let grammar = Grammar { material, category, define, types: types.to_vec() };
         let text = told(&effects::read(&effects, &sources, &grammar)?).into_boxed_str();

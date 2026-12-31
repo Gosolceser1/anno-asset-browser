@@ -392,11 +392,12 @@ fn guards(
             }
         } else if let Some(since) = held {
             let may = left > LEAST + EASE || (since.elapsed() > HOLD && left > AT_ONCE);
-            if may && let Some(turn) = tries.turn() {
-                if job.slows(false) {
-                    (held, trial) = (None, Some((turn, Instant::now())));
-                    eprintln!("quietly: goes on, {left:.1} GB are free");
-                }
+            if may
+                && let Some(turn) = tries.turn()
+                && job.slows(false)
+            {
+                (held, trial) = (None, Some((turn, Instant::now())));
+                eprintln!("quietly: goes on, {left:.1} GB are free");
             }
         }
         // The next held one may try when this one has shown what it takes.

@@ -166,7 +166,7 @@ impl Node {
     /// stands as in the lowest state that shows it.
     pub(crate) fn drawn_state(&self, raised: u32) -> u32 {
         let need = self.need();
-        if need == 0 || raised & need != 0 { raised } else { raised | need & need.wrapping_neg() }
+        if need == 0 || raised & need != 0 { raised } else { raised | need.isolate_lowest_one() }
     }
 
     /// Its steps that run while the bits *raised* are up.
@@ -377,17 +377,17 @@ pub fn rotated([x, y, z, w]: [f64; 4], v: [f64; 3]) -> [f64; 3] {
 pub fn resolved(from: &str, named: &str) -> String {
     let named = named.trim().replace('\\', "/").to_lowercase();
     let named = named.trim_start_matches('/');
-    let is_root = |part: &&str| matches!(*part, "data" | "shared");
+    let is_root = |part: &str| matches!(part, "data" | "shared");
     let parts: Vec<&str> = named.split('/').collect();
     let foreign = parts[0].ends_with(':') || parts[0] == "..";
     let root = if foreign {
-        parts.iter().take(parts.len() - 1).position(|part| is_root(&part))
+        parts.iter().take(parts.len() - 1).position(|part| is_root(part))
     } else {
         None
     };
     let inside = &parts[root.unwrap_or(0)..];
     let from = from.to_lowercase();
-    let mut found: Vec<&str> = if inside.len() > 1 && is_root(&&inside[0]) {
+    let mut found: Vec<&str> = if inside.len() > 1 && is_root(inside[0]) {
         Vec::new()
     } else {
         from.rsplit_once('/').map_or(Vec::new(), |(folder, _)| folder.split('/').collect())

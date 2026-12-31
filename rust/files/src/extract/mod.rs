@@ -234,9 +234,8 @@ pub fn run_told(
         _ => HashMap::new(),
     };
     let is_there = |file: &Live| {
-        let Some(written) = Some(&place)
-            .filter(|_| keeps)
-            .and_then(|place| place.written(&target(file), file.entry.size))
+        let Some(written) =
+            keeps.then_some(&place).and_then(|place| place.written(&target(file), file.entry.size))
         else {
             return false;
         };

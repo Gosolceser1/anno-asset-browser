@@ -41,6 +41,9 @@ pub(super) fn perform<'a>(tracks: &mut [Track<'a>], dice: &Dice<'a>) {
     }
 }
 
+/// For how many releases and players a meeting was looked for, and the one that was found.
+type Met = ([usize; 2], Option<(i64, i64)>);
+
 struct Performance<'t, 'a> {
     tracks: &'t mut [Track<'a>],
     dice: &'t Dice<'a>,
@@ -51,8 +54,8 @@ struct Performance<'t, 'a> {
     /// In the order in which they came.
     waiting: Vec<(usize, Arrival)>,
     releases: Vec<(i64, Meeting)>,
-    /// What `meeting` found, and for how many releases and players.
-    met: Cell<Option<([usize; 2], Option<(i64, i64)>)>>,
+    /// What `meeting` found the last time.
+    met: Cell<Option<Met>>,
 }
 
 impl<'t, 'a> Performance<'t, 'a> {

@@ -364,7 +364,9 @@ impl Regions {
 fn starts_with(map: &[u8]) -> Option<String> {
     let document = archive::inside(map, |name| name.to_lowercase().ends_with(DOCUMENT)).ok()??;
     let letters: Vec<u16> = value(&document, AMBIENT)?
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|two| u16::from_le_bytes([two[0], two[1]]))
         .collect();
     let name = String::from_utf16_lossy(&letters);

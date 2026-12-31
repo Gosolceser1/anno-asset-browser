@@ -268,7 +268,7 @@ impl Air {
         (r * r * (up * up - 1.0) + shell * shell).max(0.0).sqrt()
     }
 
-    fn to_top(&self, r: f64, up: f64) -> f64 {
+    fn up_to_top(&self, r: f64, up: f64) -> f64 {
         (-r * up + Self::beyond(r, up, self.top)).max(0.0)
     }
 
@@ -277,7 +277,7 @@ impl Air {
         if up < 0.0 && r * r * (up * up - 1.0) + self.bottom * self.bottom >= 0.0 {
             ((-r * up - Self::beyond(r, up, self.bottom)).max(0.0), true)
         } else {
-            (self.to_top(r, up), false)
+            (self.up_to_top(r, up), false)
         }
     }
 
@@ -441,7 +441,7 @@ impl<'a> Sky<'a> {
         let found = self
             .tables
             .through
-            .at((self.air.to_top(r, up) - nearest) / (rho + whole - nearest), rho / whole);
+            .at((self.air.up_to_top(r, up) - nearest) / (rho + whole - nearest), rho / whole);
         let sine = bottom / r;
         let horizon = -(1.0 - sine * sine).max(0.0).sqrt();
         let edge = sine * self.rules.sun_radius;
@@ -641,7 +641,7 @@ fn for_scene(own: [Rgb; 9]) -> [Rgb; 9] {
 
 /// A texel of csComputeTransmittanceLUT.
 fn weakened(air: &Air, rules: &Rules, r: f64, up: f64) -> Rgb {
-    let length = air.to_top(r, up) / rules.through_steps;
+    let length = air.up_to_top(r, up) / rules.through_steps;
     let mut sum = [0.0; 4];
     for at in 0..=rules.through_steps as u32 {
         let is_end = at == 0 || f64::from(at) == rules.through_steps;

@@ -122,7 +122,7 @@ impl Processor<'_, '_> {
             // Four whole numbers to floats.
             (0x5b, _) if !self.is_short && single == 0 && length == 16 => {
                 let mut data = self.source(16);
-                for own in data[..16].chunks_exact_mut(4) {
+                for own in data[..16].as_chunks_mut::<4>().0 {
                     let number = i32::from_le_bytes([own[0], own[1], own[2], own[3]]);
                     own.copy_from_slice(&(number as f32).to_le_bytes());
                 }

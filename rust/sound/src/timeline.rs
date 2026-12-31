@@ -109,6 +109,9 @@ enum Track {
     Row(Box<RowTrack>),
 }
 
+/// The samples of a sound, and whether they are of one channel.
+type Samples = (Arc<[Frame]>, bool);
+
 struct VoiceTrack {
     voice: Arc<Voice>,
     start: f64,
@@ -120,8 +123,8 @@ struct VoiceTrack {
     /// 0: for ever.
     loops: i64,
     count: i64,
-    /// Its seconds and samples, when it has begun, and whether they are of one channel.
-    sound: Option<(f64, Option<(Arc<[Frame]>, bool)>)>,
+    /// Its seconds and samples, when it has begun.
+    sound: Option<(f64, Option<Samples>)>,
 }
 
 /// A container.

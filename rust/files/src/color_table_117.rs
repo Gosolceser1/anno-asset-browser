@@ -135,7 +135,7 @@ mod tests {
 
     #[test]
     fn a_define_stands_in_the_compiled_shader() {
-        let shader = b"\x16\0POINT\0\0\x03\0\0\0\x02\x80\0\0200\0\0";
+        let shader = b"\x16\0POINT\0\0\x03\0\0\0\x02\x80\0\x00200\0\0";
         assert_eq!((told(shader, b"POINT\0"), told(shader, b"OTHER\0")), (Some(200.0), None));
     }
 }

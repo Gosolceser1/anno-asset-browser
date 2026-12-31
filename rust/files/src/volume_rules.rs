@@ -109,7 +109,7 @@ impl VolumeRules {
 pub(crate) fn wide(program: &Program, address: u64) -> Option<String> {
     const MOST: usize = 256;
     let raw = program.read(address, 2 * MOST)?;
-    let letters = raw.chunks_exact(2).map(|own| u16::from_le_bytes([own[0], own[1]]));
+    let letters = raw.as_chunks::<2>().0.iter().map(|own| u16::from_le_bytes([own[0], own[1]]));
     let letters: Vec<u16> = letters.take_while(|&own| own != 0).collect();
     String::from_utf16(&letters).ok().filter(|own| own.starts_with("data/"))
 }

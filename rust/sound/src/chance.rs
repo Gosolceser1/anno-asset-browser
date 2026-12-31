@@ -192,9 +192,13 @@ impl Turn {
             *left > 0
         })
     }
+}
+
+impl Iterator for Turn {
+    type Item = Item;
 
     /// What plays now; None: it is over.
-    pub fn next(&mut self) -> Option<Item> {
+    fn next(&mut self) -> Option<Item> {
         if self.is_over {
             return None;
         }
@@ -212,7 +216,9 @@ impl Turn {
         }
         self.row.choices[found?].1.clone()
     }
+}
 
+impl Turn {
     fn can_play(&self, number: usize) -> bool {
         self.row.choices[number].1.is_some()
     }

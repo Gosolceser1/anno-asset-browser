@@ -102,8 +102,12 @@ fn fields(program: &Program, header: &ShaderText) -> Result<Vec<(String, Vec<f32
     let mut found = Vec::new();
     for (name, at, count) in layout.into_iter().filter(|own| own.0.starts_with(PREFIX)) {
         let raw = memory.bytes(buffer + at as u64, 4 * count);
-        let own: Vec<f32> =
-            raw.chunks_exact(4).map(|own| float([own[0], own[1], own[2], own[3]]) as f32).collect();
+        let own: Vec<f32> = raw
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|own| float([own[0], own[1], own[2], own[3]]) as f32)
+            .collect();
         if own.iter().any(|own| !own.is_finite()) {
             return Err(name);
         }

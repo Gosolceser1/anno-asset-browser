@@ -408,8 +408,8 @@ fn turned_back(stored: [f32; 4]) -> [f64; 4] {
 fn number(raw: &[u8], is_big: bool) -> u32 {
     // Nearly all files are so: read at once, not byte by byte.
     match raw {
-        &[a, b, c, d] if !is_big => return u32::from_le_bytes([a, b, c, d]),
-        &[a, b] if !is_big => return u16::from_le_bytes([a, b]).into(),
+        [a, b, c, d] if !is_big => return u32::from_le_bytes([*a, *b, *c, *d]),
+        [a, b] if !is_big => return u16::from_le_bytes([*a, *b]).into(),
         _ => {}
     }
     let add = |sum: u32, &byte: &u8| sum << 8 | u32::from(byte);

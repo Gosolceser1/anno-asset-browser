@@ -21,8 +21,7 @@ pub struct Grid {
 }
 
 fn numbers<const N: usize>(data: Option<&[u8]>) -> Option<[[u8; 4]; N]> {
-    let own: Vec<[u8; 4]> = data?.chunks_exact(4).filter_map(|own| own.try_into().ok()).collect();
-    own.try_into().ok()
+    data?.as_chunks::<4>().0.try_into().ok()
 }
 
 impl Grid {
@@ -50,9 +49,9 @@ impl Grid {
             return Err(format!("a grid of {size:?} with {} cells", cells.len()));
         }
         let mut values = vec![0.0; CELL * cells.len()];
-        for (cell, to) in cells.iter().zip(values.chunks_exact_mut(CELL)) {
+        for (cell, to) in cells.iter().zip(values.as_chunks_mut::<CELL>().0.iter_mut()) {
             let Entry { held: Held::Nodes(own), .. } = cell else { continue };
-            for (name, to) in PARTS.iter().zip(to.chunks_exact_mut(4)) {
+            for (name, to) in PARTS.iter().zip(to.as_chunks_mut::<4>().0.iter_mut()) {
                 if let Some(own) = numbers::<4>(bytes(own, name)) {
                     to.copy_from_slice(&own.map(f32::from_le_bytes));
                 }

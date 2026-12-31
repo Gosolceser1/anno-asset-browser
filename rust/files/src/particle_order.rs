@@ -130,7 +130,7 @@ mod tests {
                 game.names().filter(|own| own.ends_with(".rdp")).map(str::to_owned).collect();
             let mut sorted = 0;
             for name in names {
-                let Ok(rdp) = Rdp::read(&game.bytes(&name).unwrap(), units.clone()) else {
+                let Ok(rdp) = Rdp::read(&game.bytes(&name).unwrap(), units) else {
                     continue;
                 };
                 let parts = (0..rdp.materials.len()).filter_map(|own| straight(&rdp, own));

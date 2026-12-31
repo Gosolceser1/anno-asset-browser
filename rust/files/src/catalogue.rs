@@ -853,8 +853,8 @@ impl Catalogue {
             .map(str::to_string)
             .collect();
         others.sort_unstable();
-        let (mut files, mut places): (Vec<(String, Vec<i64>)>, HashMap<String, usize>) =
-            Default::default();
+        let mut files: Vec<(String, Vec<i64>)> = Vec::new();
+        let mut places: HashMap<String, usize> = HashMap::new();
         for one in &assets[..of_main] {
             for file in &one.files {
                 let place = *places.entry(file.clone()).or_insert(files.len());
@@ -890,7 +890,7 @@ impl Catalogue {
                         }
                         let Some(weight) = own.weight() else { continue };
                         for file in &one.files {
-                            if said.get(file).is_none_or(|own| own.0 < weight) {
+                            if said.get(file).is_none_or(|own| !own.0 && weight) {
                                 said.insert(file.clone(), (weight, own.clone()));
                             }
                         }

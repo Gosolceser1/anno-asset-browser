@@ -100,7 +100,7 @@ pub(crate) fn object(kind: u8, from: &mut Reader) -> Result<Option<Object>, Stri
             let (kind, target) = (from.u16()?, from.u32()?);
             from.skip(1)?;
             let props = Props::read(from, &PROPS)?;
-            from.to_end(); // what else that kind of action has
+            from.skips_rest(); // what else that kind of action has
             Node { props, ..Node::default() }.with(What::Action { kind, target })
         }
         kinds::EVENT => {

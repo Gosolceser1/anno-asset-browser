@@ -379,7 +379,7 @@ mod tests {
     fn a_farm_goes_as_one() {
         let its = [stand(5.0, 1.0, 0.0), stand(8.0, 1.0, 90.0), stand(5.0, 6.5, 0.0)];
         let house = stand(0.0, 0.0, 0.0);
-        let all = joined(&[house.clone()], &[[-2.0, 2.0]], &its, [-1.0, 4.0]);
+        let all = joined(std::slice::from_ref(&house), &[[-2.0, 2.0]], &its, [-1.0, 4.0]);
         let all = joined(&all, &[[-2.0, 2.0], [-1.0, 4.0]], &its, [-1.0, 4.0]);
         assert_eq!(all.iter().map(|own| own.farm).collect::<Vec<_>>(), [0, 1, 1, 1, 2, 2, 2]);
         // Two metres beside the house, and the field three from its farm.

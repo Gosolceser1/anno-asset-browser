@@ -31,6 +31,9 @@ pub(crate) struct Entry<'a> {
     reader: &'a Reader<'a>,
 }
 
+/// The template and the values of an asset.
+type Base = (String, Option<Rc<Node>>);
+
 pub(crate) struct Reader<'a> {
     which: Which,
     raw: &'a [u8],
@@ -41,8 +44,8 @@ pub(crate) struct Reader<'a> {
     texts: HashMap<String, String>,
     /// The names of the regions by their RegionID.
     regions: HashMap<String, String>,
-    /// The template and the values of what others inherit from.
-    bases: RefCell<HashMap<i64, (String, Option<Rc<Node>>)>>,
+    /// What others inherit from.
+    bases: RefCell<HashMap<i64, Base>>,
     names: RefCell<HashMap<i64, String>>,
     icons: RefCell<HashMap<i64, String>>,
 }

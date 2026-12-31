@@ -436,7 +436,7 @@ mod tests {
                     told.slanted += 1;
                     continue;
                 }
-                let Some(its) = layout.file(owners, one).and_then(|own| of(own)) else {
+                let Some(its) = layout.file(owners, one).and_then(&mut of) else {
                     told.unread += 1;
                     continue;
                 };

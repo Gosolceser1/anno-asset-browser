@@ -196,7 +196,7 @@ pub(crate) fn archive(
         name: "changed by mods".into(),
         path: PathBuf::new(),
         entries: entries.collect(),
-        loose: changed.into_iter().map(Loose::Changed).collect(),
+        loose: changed.into_iter().map(|own| Loose::Changed(Box::new(own))).collect(),
     };
     (Some(archive), problems)
 }
@@ -205,7 +205,7 @@ impl Game {
     /// The files that mods change here.
     pub fn changed(&self) -> impl Iterator<Item = &Changed> {
         self.archives().iter().flat_map(|own| &own.loose).filter_map(|own| match own {
-            Loose::Changed(own) => Some(own),
+            Loose::Changed(own) => Some(&**own),
             Loose::File(_) => None,
         })
     }

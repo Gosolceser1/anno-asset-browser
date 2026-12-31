@@ -382,7 +382,8 @@ mod tests {
                 let [red, green, blue, covers] = parts.map(|own| f64::from(own) / 255.0);
                 [red.powf(2.2), green.powf(2.2), blue.powf(2.2), covers]
             };
-            let wanted: Vec<(&str, [[u8; 4]; 3], [f64; 5])> = match game.which {
+            type Wanted = (&'static str, [[u8; 4]; 3], [f64; 5]);
+            let wanted: Vec<Wanted> = match game.which {
                 // 16777215, -8355712, -8553091
                 Which::Anno1800 => vec![(
                     "",

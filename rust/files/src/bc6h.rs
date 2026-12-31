@@ -108,8 +108,8 @@ const MODES: [Mode; 14] = [
     mode(15, 16, [4, 4, 4], true, "rw0-9 gw0-9 bw0-9 rx0-3 rw15-10 gx0-3 gw15-10 bx0-3 bw15-10"),
 ];
 
-/// Where each bit goes: the end, the colour and the bit.
-fn places(bits: &str) -> Vec<(usize, usize, u32)> {
+/// Where each bit goes.
+fn places(bits: &str) -> Vec<Place> {
     let one = |own: &str| {
         let (names, own) = own.split_at(2);
         let at = |all: &str, at: usize| all.find(&names[at..=at]).unwrap_or(0);
@@ -159,8 +159,11 @@ fn half(own: i32, is_signed: bool) -> u16 {
     }
 }
 
+/// Where a bit goes: the end, the colour and the bit.
+type Place = (usize, usize, u32);
+
 struct Unpacker {
-    modes: Vec<(&'static Mode, Vec<(usize, usize, u32)>)>,
+    modes: Vec<(&'static Mode, Vec<Place>)>,
     is_signed: bool,
 }
 

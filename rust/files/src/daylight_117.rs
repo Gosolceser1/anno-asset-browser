@@ -154,7 +154,7 @@ pub struct Kept {
 /// What makes the sky.
 enum Makes {
     /// A finished picture, with the light on the ground.
-    Finished(Box<Finished>, atmosphere_117::Rules, Rgb),
+    Finished(Box<(Finished, atmosphere_117::Rules, Rgb)>),
     Air(Box<Makings>),
 }
 
@@ -291,7 +291,7 @@ impl Kept {
         let makes = if let Some((own, color)) = finished.ok().flatten() {
             // Its light on the ground is the file's own color: no moon takes part.
             without.retain(|own| own != "moonlight");
-            Makes::Finished(Box::new(own), rules, color)
+            Makes::Finished(Box::new((own, rules, color)))
         } else {
             let air = Air::read(&own.root, &numbers.air)
                 .ok_or_else(|| vec!["physicalatmosphere".to_owned()])?;
@@ -393,7 +393,7 @@ impl Kept {
     pub fn at(&self, at: Option<f64>) -> Daylight {
         let own = self.lamps(at);
         let sun_color = match &self.makes {
-            Makes::Finished(_, _, color) => *color,
+            Makes::Finished(own) => own.2,
             Makes::Air(makings) => makings.shining(&own),
         };
         let shares = self.numbers.tables.map(|limits| by_day(limits, at.unwrap_or(0.5)));
@@ -425,10 +425,13 @@ impl Kept {
     /// The sky then. This takes about a tenth of a second on eight cores.
     pub fn sky(&self, at: Option<f64>) -> Seen {
         let (even, shining) = match &self.makes {
-            Makes::Finished(own, rules, _) => (
-                rules.even_light(own.side() / 2, |towards| own.at(towards)),
-                own.blurred(self.factor),
-            ),
+            Makes::Finished(own) => {
+                let (own, rules, _) = &**own;
+                (
+                    rules.even_light(own.side() / 2, |towards| own.at(towards)),
+                    own.blurred(self.factor),
+                )
+            }
             Makes::Air(own) => own.sky(&self.lamps(at), self.factor),
         };
         Seen { even: even.map(|own| own.map(|one| one * self.share)), shining }

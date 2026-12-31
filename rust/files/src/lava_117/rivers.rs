@@ -162,7 +162,9 @@ fn whole(raw: &[u8]) -> Option<u32> {
 
 fn floats<const N: usize>(raw: &[u8]) -> Option<[f64; N]> {
     let own = raw
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|own| f64::from(f32::from_le_bytes([own[0], own[1], own[2], own[3]])));
     own.collect::<Vec<_>>().try_into().ok()
 }

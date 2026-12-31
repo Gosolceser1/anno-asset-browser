@@ -222,8 +222,8 @@ fn sides(file: &[u8]) -> Option<[Rgb; 6]> {
     for (side, own) in found.iter_mut().enumerate() {
         let end = whole.checked_mul(side + 1)?.checked_add(start)?;
         let last = file.get(end.checked_sub(count * 8)?..end)?;
-        for texel in last.chunks_exact(8) {
-            for (sum, raw) in own.iter_mut().zip(texel.chunks_exact(2)) {
+        for texel in last.as_chunks::<8>().0 {
+            for (sum, raw) in own.iter_mut().zip(texel.as_chunks::<2>().0.iter()) {
                 *sum += half(u16::from_le_bytes([raw[0], raw[1]])) / count as f64;
             }
         }
