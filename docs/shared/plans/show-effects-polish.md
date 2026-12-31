@@ -62,7 +62,6 @@ Only what is open in the Rust program on 2026-12-28; the older remarks "OPEN" fu
 
 - After "Blown up" small bits, mostly tiles and window panes, still hang over the heap; counted on eight objects (section "Nothing is a spectator, the new parts").
 - The empty pictures and fast turns of 2026-12-28 are mended but for about 9 of 120 objects, by numbers; nobody has watched them as a film. See "Faults that are left".
-- "Bombed from an airship" on flat things: the hull fills the picture for a moment.
 - All of Assemble on a house: at 0.12 and 0.25 s much of the picture changes at once (late pictures or shadow; a question for `drawing`).
 
 **Never looked at**
@@ -1017,7 +1016,7 @@ from chosen sides, and `lies.txt`: where each body lies).
 | Floor by floor, Raining down | 19 of 120, up to 1.7 s | an empty picture at the beginning | Mended 2026-12-31: 1 of 120 left, `garden01_04x04_v3`, 0.7 s. The show starts when the first piece comes into the picture (`coming/mod.rs`, `comes_out`) |
 | Clockwork, Growing | 16 of 120, all flat (fields, plants), up to 1.9 s | the same | Mostly mended 2026-12-31: Growing none, Clockwork 3 of 120 with 0.9 to 1.4 s (`harvester_01_colony_02`, `ruins_room_half_01`, `big_colony01_01_turret`). The show starts 0.35 s before a twentieth of all is out; a piece counts as out when a tenth of the points on its walls is over the ground, not the top of its box (`together.rs`, `bulk`) |
 | Lifted off, Swallowed | 14 of 120 | the place is empty for 1.0 to 1.8 s before the building comes back | Mostly mended 2026-12-31: Lifted off none, Swallowed 4 of 120 with 1.2 to 1.6 s. Looked at on `work_trailer.cfg` 0.3 s before it was back: the fence and the smoke come sooner, the difference is small. What had vanished comes back from 0.3 sizes up or from just under the ground (`home.rs`, `FROM`, `UNDER`), sets off at once (`AHEAD`), and the place is empty for 0.15 s and not 0.3 (`apart.rs`, `EMPTY`) |
-| Bombed from an airship | 4 flat things | the hull fills the whole picture for a moment (20 to 26 s) | `raid_ride.rs` |
+| Bombed from an airship | 4 flat things | the hull fills the whole picture for a moment (20 to 26 s) | WRONG, 2026-12-31: nobody can see that. The ship stays in the air while the building comes back, but has faded after a quarter of that way (`airship.rs`, `GOES`); the camera reaches the place after 83 % of it. The check counted a ship that is not drawn; mended there |
 | several | `residence_tier04_07_03_roof`, `agriculture_02_field_01` | the camera turns with 27 to 38 degrees a second and jerks once at 2.2 s | not looked at |
 | all | five objects without a place for the camera: four grounds of Anno 117 without a corner over the ground, and `quay_system_02_element_03_var_02` of Anno 1800, which has corners | the check stops | Mended 2026-12-31: a show in which nothing moves is 0 s long, 0 of 0 gave no number for the place of the camera in the check (`film_camera.rs`, `goes_on`; `aim.rs`, `NEAREST`). Nobody saw it in the program: the program from before the mend shows the plaza in 5 shows and the quay in 4 as they should, pictures of 2026-12-31. All five play through every show. The check still calls the four grounds empty, as it has no points on them; the quay has 8 faults of its own (empty pictures, nothing moves) |
 | all | `object_movers_06` | nothing in the picture in any show | not looked at |
