@@ -387,11 +387,12 @@ pub fn compared(own: &Compared) -> Vec<String> {
     lines
 }
 
-/// Each of them once, where it stands first, with how often it is there.
+/// Each file once, where it stands first, with how often it is named: a second .cfg that names it
+/// makes it no second file.
 fn once(all: &[(String, String)]) -> Vec<(&(String, String), usize)> {
     let (mut found, mut places) = (Vec::<(&(String, String), usize)>::new(), HashMap::new());
     for own in all {
-        let place = *places.entry(own).or_insert(found.len());
+        let place = *places.entry(&own.0).or_insert(found.len());
         match found.get_mut(place) {
             Some(one) => one.1 += 1,
             None => found.push((own, 1)),
@@ -522,7 +523,8 @@ mod tests {
     #[test]
     fn a_missing_file_stands_once() {
         let own = |name: &str| (name.to_owned(), "x.cfg".to_owned());
-        let missing = vec![own("a.prp"), own("b.prp"), own("a.prp")];
+        let other = ("a.prp".to_owned(), "y.cfg".to_owned());
+        let missing = vec![own("a.prp"), own("b.prp"), other];
         let lines = named(&Named { missing, ..Named::default() });
         assert_eq!(lines[4], "2 files are missing in this folder:");
         assert_eq!(lines[5], "  a.prp ×2   (from x.cfg)");
