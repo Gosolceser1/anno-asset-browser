@@ -105,6 +105,13 @@ impl Scene {
         Ok(())
     }
 
+    /// What the style check found of the pictures on it (`style_view::marks`), for `Sees::Judges`. Called by the window
+    /// once it asks for it; `--check` gives it with the model.
+    #[allow(dead_code)]
+    pub fn is_judged(&mut self, own: std::sync::Arc<anno_files::style_marks::Marks>) {
+        self.model.is_judged(own);
+    }
+
     /// Draw a picture that stands still, with as many before it as it takes.
     pub fn draw_settled(&mut self) -> Result<(), String> {
         self.model.shadows_at_once(true);

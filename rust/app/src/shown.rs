@@ -4,6 +4,7 @@ use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::c_void;
 use std::ops::Range;
+use std::sync::Arc;
 
 use anno_cloth::strips::Look;
 use anno_crowd::hologram::Scan;
@@ -20,6 +21,7 @@ use anno_files::mirror_rules::{MirrorRules, Size};
 use anno_files::particle_shadow::ParticleShadow;
 use anno_files::shadow::ShadowRules;
 use anno_files::smooth_shine::SmoothShine;
+use anno_files::style_marks::{self, JudgedBy};
 use anno_files::water::Waters;
 use anno_files::whole_object_117;
 use anno_render::bits::{Bits, BitsPass};
@@ -39,7 +41,7 @@ use anno_render::mirror::Mirror;
 use anno_render::planned::Planned;
 use anno_render::probes::{Probes, Surroundings};
 use anno_render::renderer::Reflects;
-use anno_render::renderer::{Frame, HALF, Marks, Renderer, Spot, sides, wires};
+use anno_render::renderer::{Frame, HALF, Marks, Renderer, Spot, Tells, Verdict, tells, wires};
 use anno_render::ripples::Ripples;
 use anno_render::scene::{Block, Corners, Material, Settings, Stream, Value};
 use anno_render::sky_cubes::SkyCubes;
@@ -83,6 +85,7 @@ use crate::planned::{Held, Plans};
 use crate::slicing::{self, Shape};
 use crate::smoke::{Around, Smoke};
 use crate::stills::Stills;
+use crate::style_view::verdict;
 use crate::sun_goes::SunGoes;
 use crate::swaying::{Blowing, Gale};
 use crate::tiny::Tiny;
@@ -154,7 +157,13 @@ pub struct Shown {
     only_simpler: HashMap<usize, Vec<usize>>,
     /// Its edges are drawn, and not its faces.
     wires: bool,
-    sides: bool,
+    /// What colours tell instead of light.
+    tells: Tells,
+    /// The picture of colours of each material.
+    pictures: Vec<Option<String>>,
+    /// What the style check found of these pictures, once it was asked.
+    judged: Option<Arc<style_marks::Marks>>,
+    judges: Option<JudgedBy>,
     lines: Lines,
     /// How the sun of the game casts shadows; None: it casts none.
     shadow: Option<(ShadowRules, Cut)>,
@@ -469,6 +478,7 @@ impl Shown {
             has_stone: model.rocks.is_some(),
         };
         opening_times::took("waves");
+        let pictures = model.looks.iter().map(|own| own.diffuse.clone()).collect();
         let mut files = Leaving::new(std::mem::take(&mut model.pictures), &model.looks);
         let mut materials = Vec::with_capacity(model.looks.len());
         for own in &model.looks {
@@ -667,7 +677,10 @@ impl Shown {
             hour: Hour::plain(false),
             only_simpler,
             wires: false,
-            sides: false,
+            tells: Tells::Nothing,
+            pictures,
+            judged: model.marks.take(),
+            judges: None,
             lines: Lines::default(),
             shadow,
             room: [model.low, model.high],
@@ -841,10 +854,35 @@ impl Shown {
             let bones = self.living.as_ref().map(|own| own.bones(now)).unwrap_or_default();
             self.lights(&bones);
         }
-        (self.wires, self.sides) = (wishes.wireframe, wishes.sides);
+        self.wires = wishes.wireframe;
+        self.tells = match wishes.judges {
+            Some(_) => Tells::Verdicts,
+            None if wishes.sides => Tells::Sides,
+            None => Tells::Nothing,
+        };
+        self.judges = wishes.judges;
+        self.shows_verdicts();
         self.renderer.shows_inside = wishes.inside || wishes.sides;
         self.renderer.moved(); // another sun
         Ok(())
+    }
+
+    /// What the style check found of its pictures, for `Sees::Judges`.
+    pub fn is_judged(&mut self, own: Arc<style_marks::Marks>) {
+        self.judged = Some(own);
+        self.shows_verdicts();
+    }
+
+    fn shows_verdicts(&mut self) {
+        let of = |by: JudgedBy| {
+            let one = |own: &Option<String>| match (&self.judged, own) {
+                (Some(all), Some(name)) => verdict(all.of(name, by)),
+                _ => Verdict::None,
+            };
+            self.pictures.iter().map(one).collect()
+        };
+        let all = self.judges.map(of).unwrap_or_default();
+        self.renderer.judges(all);
     }
 
     /// Whether its sun is still on the way to the camera at *now*.
@@ -1702,7 +1740,7 @@ impl Shown {
         settings.push(("u_cloth_damage".into(), Value::Floats(1, vec![damage])));
         settings.push(("u_damage".into(), Value::Floats(1, vec![self.dirty() as f32])));
         settings.extend(wires(self.wires));
-        settings.extend(sides(self.sides && !self.wires));
+        settings.extend(tells(if self.wires { Tells::Nothing } else { self.tells }));
         settings
     }
 
@@ -1740,7 +1778,7 @@ impl Shown {
         } else {
             self.sun_goes = SunGoes::default();
         }
-        if self.wires || self.sides || back(view).is_none() || self.is_gone() {
+        if self.wires || self.tells != Tells::Nothing || back(view).is_none() || self.is_gone() {
             // One picture of a camera that is nowhere shows nothing: it needs no shadow either,
             // and lines have none.
             self.renderer.no_shades();

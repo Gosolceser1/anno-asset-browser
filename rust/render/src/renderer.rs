@@ -74,9 +74,30 @@ pub fn wires(are: bool) -> Settings {
     ]
 }
 
-/// Whether the front and the back of each face *are* told apart by colours, instead of light.
-pub fn sides(are: bool) -> Settings {
-    vec![("u_face_orient".into(), Value::Ints(1, vec![i32::from(are)]))]
+/// What colours tell instead of light.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tells {
+    #[default]
+    Nothing,
+    /// The front and the back of each face.
+    Sides,
+    /// What was found of each material (`Renderer::judges`).
+    Verdicts,
+}
+
+pub fn tells(own: Tells) -> Settings {
+    vec![("u_face_orient".into(), Value::Ints(1, vec![own as i32]))]
+}
+
+/// How a material compares with others.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Verdict {
+    /// Nobody compared it.
+    #[default]
+    None,
+    Fits,
+    TooLittle,
+    TooMuch,
 }
 
 /// The triangles of a model, to be looked at without the card.
@@ -118,6 +139,8 @@ pub struct Renderer {
     left_out: HashMap<usize, (u32, u32)>,
     /// How much of a block's shadow is not there now; a block that is not named has all of it.
     shade_gone: HashMap<usize, f32>,
+    /// By material, for `Tells::Verdicts`; empty: none is asked for.
+    verdicts: Vec<Verdict>,
     /// The same of its picture, where the game mixes what is half there (`HALF`).
     half_gone: HashMap<usize, f32>,
     /// The place and the corners of a block with simpler meshes, level by level, the finest first.
@@ -1008,6 +1031,7 @@ impl Renderer {
             left_out: HashMap::new(),
             shade_gone: HashMap::new(),
             half_gone: HashMap::new(),
+            verdicts: Vec::new(),
             levels: HashMap::new(),
             casters_of: HashMap::new(),
             simpler: Simpler::default(),
@@ -1225,6 +1249,11 @@ impl Renderer {
             false => self.half_gone.remove(&block),
         };
         self.is_laid &= before.unwrap_or(0.0) == gone;
+    }
+
+    /// What is told of each material from now on. Empty: nothing, and what looks the same is drawn as one again.
+    pub fn judges(&mut self, own: Vec<Verdict>) {
+        self.verdicts = own;
     }
 
     /// How much of the picture of that block is not there.
@@ -2689,7 +2718,7 @@ impl Renderer {
             let alike = &self.alike;
             let same = if self.table.is_some() { &alike.states } else { &alike.looks };
             let same = |at: usize| match self.blocks[at].material {
-                own if set.numbers => own,
+                own if set.numbers || !self.verdicts.is_empty() => own,
                 own => same[own],
             };
             let half = |a: usize, b: usize| self.half(a) == self.half(b);
@@ -2812,6 +2841,8 @@ impl Renderer {
         if range.is_none() {
             program.set_material(gl, &material.settings, self.alike.model);
         }
+        let verdict = self.verdicts.get(self.blocks[own[0]].material).copied().unwrap_or_default();
+        program.set_one(gl, "u_verdict", &Value::Ints(1, vec![verdict as i32]));
         program.set_one(gl, "u_half_gone", &Value::Floats(1, vec![half]));
         let shaded = i32::from(self.shade != 0 && material.corner.takes);
         program.set_one(gl, "u_has_ssao", &Value::Ints(1, vec![shaded]));

@@ -328,7 +328,8 @@ bool sun_part(vec3 world, out vec3 at) {
 uniform int u_kind;          // engine shader family: 0 model, 1 water, 2 glass, 3 decal
 uniform float u_time;        // seconds, for water ripples
 uniform float u_color_detail;  // gradient factor of the colour texture (texture_detail_117)
-uniform int u_face_orient;   // 1: Blender face-orientation view (blue front, red back)
+uniform int u_face_orient;   // 1: Blender face-orientation view (blue front, red back); 2: u_verdict as a colour
+uniform int u_verdict;       // of this material (renderer.rs Verdict): 0 none, 1 it fits, 2 too little, 3 too much
 uniform int u_linear_out;    // 1: write scene-linear light for the HDR composite (gl_hdr)
 // model_water.fx (u_kind 1): the material's own settings and textures.
 uniform int u_has_wall_mirror;       // Anno 117: what polished walls mirror (mirror.rs walls)
@@ -2010,6 +2011,19 @@ void drawn() {
     burns_through();
 #endif
     // @DEPTH_ALONE@
+    if (u_face_orient == 2) {
+        // The viewer's own: what the style check found of the material. Its picture stays to be seen in grey.
+        // Grass has no normal.
+        float turned = dot(v_normal, v_normal) > 0.0 ? abs(dot(normalize(v_normal), normalize(v_view_dir))) : 1.0;
+        vec4 picture = texture(u_tex, uv);
+        float shade = 0.55 + 0.45 * turned;
+        shade *= 0.6 + 0.8 * sqrt(clamp(dot(picture.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0));
+        vec3 base = u_verdict == 1 ? vec3(0.55, 0.62, 0.52)
+            : u_verdict == 2 ? vec3(0.16, 0.42, 0.95)
+            : u_verdict == 3 ? vec3(1.0, 0.45, 0.08) : vec3(0.24);
+        frag = vec4(base * shade, u_kind == 3 ? picture.a : 1.0);
+        return;
+    }
     if (u_face_orient == 1) {
         // Blender's Face Orientation overlay: the side the triangle winding
         // faces is blue, its back is red.  Shade lightly so shape still reads.

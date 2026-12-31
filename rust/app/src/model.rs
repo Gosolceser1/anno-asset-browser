@@ -30,6 +30,7 @@ use anno_files::scene::{self, SCENE, Stand};
 use anno_files::sequence::Play;
 use anno_files::shakes_117::Shakes;
 use anno_files::stone_text::stone_text;
+use anno_files::style_marks::Marks;
 use anno_files::surface::Mapping;
 use anno_files::surface_rules::SurfaceRules;
 use anno_files::surface_shader::SurfaceShader;
@@ -137,6 +138,8 @@ pub struct Model {
     pub tour: Option<anno_effects::chain_ride::Ride>,
     /// The ground that it works on, for the grid; empty: none, or nobody asked for it (`areas`).
     pub area: ground::Area,
+    /// What the style check found of its pictures, when that was asked for (`style_view`).
+    pub marks: Option<Arc<Marks>>,
     /// Its radius in tiles, as the asset says it.
     pub reach: Option<f64>,
     /// It stands on the ground of its region, which shows how far its area goes.
@@ -584,6 +587,7 @@ impl Model {
             reach: None,
             is_on_ground: false,
             cover: Default::default(),
+            marks: None,
             grid: None,
             day: None,
             lamps: None,
