@@ -57,7 +57,7 @@ fn text(file: &Path) -> String {
     match bytes.strip_prefix(&[0xFF, 0xFE]) {
         Some(own) => {
             let own: Vec<u16> =
-                own.chunks_exact(2).map(|own| u16::from_le_bytes([own[0], own[1]])).collect();
+                own.as_chunks::<2>().0.iter().map(|own| u16::from_le_bytes(*own)).collect();
             String::from_utf16_lossy(&own)
         }
         None => String::from_utf8_lossy(&bytes).trim_start_matches('\u{feff}').into(),
@@ -156,11 +156,13 @@ fn programs() -> Vec<PathBuf> {
 
 /// The disks that are built in; one of a network or an empty reader would hold up the start.
 fn disks() -> Vec<PathBuf> {
+    // SAFETY: it takes nothing.
     let there = unsafe { GetLogicalDrives() };
     let all = (0..26).filter(|own| there >> own & 1 == 1);
     let named = all.map(|own| format!("{}:\\", char::from(b'A' + own as u8)));
     let is_fixed = |own: &String| {
         let own: Vec<u16> = own.encode_utf16().chain([0]).collect();
+        // SAFETY: the name ends with 0 and outlives the call.
         unsafe { GetDriveTypeW(own.as_ptr()) == FIXED }
     };
     named.filter(is_fixed).map(PathBuf::from).collect()

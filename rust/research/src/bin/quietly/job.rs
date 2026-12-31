@@ -33,6 +33,8 @@ impl Job {
         let mut limits: Limits = [0; 36];
         limits[FLAGS] = ENDS_WITH_ME;
         let length = size_of::<Limits>() as u32;
+        // SAFETY: *process* is a handle that the caller holds; the limits are as many bytes as is said, laid out
+        // as winnt.h has them.
         unsafe {
             let job = CreateJobObjectW(null(), null());
             let is_done = SetInformationJobObject(job, LIMITS, limits.as_ptr(), length) != 0
@@ -47,16 +49,19 @@ impl Job {
         limits[FLAGS] = ENDS_WITH_ME | ON_CORES;
         [limits[CORES], limits[CORES + 1]] = [cores as u32, (cores as u64 >> 32) as u32];
         let length = size_of::<Limits>() as u32;
+        // SAFETY: the job is open as long as `self`; the numbers are as many bytes as is said.
         unsafe { SetInformationJobObject(self.0, LIMITS, limits.as_ptr(), length) != 0 }
     }
 
     pub fn ends(&self) {
+        // SAFETY: the job is open as long as `self`.
         unsafe { TerminateJobObject(self.0, 1) };
     }
 
     /// Lets all that it holds all but stand still, or go on: what stands takes no more memory.
     pub fn slows(&self, is_slow: bool) -> bool {
         let rate: [u32; 2] = if is_slow { [CAPPED, CRAWLS] } else { [0, 0] };
+        // SAFETY: the job is open as long as `self`; the two numbers are as many bytes as is said.
         unsafe {
             SetInformationJobObject(self.0, RATE, rate.as_ptr(), size_of_val(&rate) as u32) != 0
         }

@@ -135,7 +135,8 @@ pub fn why(game: &Game, cfg: &str) -> Option<String> {
     let models: Vec<String> = models.map(|own| resolved(cfg, own)).collect();
     let is_mesh = |own: &str| mesh_levels::finest(game, own).is_some();
     let is_file = |own: &str| game.pick(own).is_some();
-    let all: [(_, _, &dyn Fn(&str) -> bool); 2] = [
+    type IsThere<'a> = &'a dyn Fn(&str) -> bool;
+    let all: [(_, _, IsThere); 2] = [
         (&models, "model file(s) of this .cfg", &is_mesh),
         (&files, "part(s) it places", &is_file),
     ];
