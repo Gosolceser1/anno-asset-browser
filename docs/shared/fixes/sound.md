@@ -4190,6 +4190,15 @@ Static only, installed `Anno117.exe` build 390 below `0x1478ed000`, `anno_resear
 
 ## Job 237 — Both games, each in its own exe and banks: the sound actions our reader skips (Seek/`0x1E03`, `0x1204`, `0x1303`, SetState/SetSwitch) (2026-12-30; 237 original + 237b replacement bank pass + parent own 1800 checks; Anno 117 below 0x1478ed000 only, protected body NOT read/UNKNOWN; static only)
 
+
+**Read again by `checks`, 2026-12-31: confirmed, and one UNKNOWN answered: where a Seek (0x1E03) goes to.** Both games read the same way (Anno 1800 0x144a923a0, Anno 117 0x1450a3450): a byte (+0x54), then
+A (+0x48), B (+0x4c), C (+0x50), then a byte (+0x55). Anno 1800 works out the place at 0x15998fc30 (called at 0x159992414): **place = A + B + U * (C - B)**, U drawn evenly from 0 up to 1; when B and
+C are the same nothing is drawn. So A is the base and B to C what is drawn on top: (0, 0, 0.8) begins anywhere in the first 0.8, (0.2, -0.15, 0.15) between 0.05 and 0.35, (0.8, 0, 0) always at 0.8. The first
+byte is 1 in all shipped records (count of job 237): then the number is handed on as it is, else as a whole number (0x159992434). That it is a share of the length of the sound (0 to 1), and not seconds, is INFERRED from that byte and
+from the shipped numbers. The negative numbers are no contradiction: they are B. In Anno 117 the call lies in the protected part; same record, same numbers: INFERRED.
+Confirmed too: 0x1204 is group and state, four bytes each (0x144a91700, 0x1450a0eb0), and sets that state (0x144a916d0); 0x1303 leads to the setter of a parameter (0x144a9cc59 to 0x144a9cc88). Not
+counted again: the records in the banks. What one hears of it: a sound that loops (wind, sea, crowd) begins somewhere else each time; ours always begins at its start.
+
 **Front summary (answer first).**
 - **Encoding (both games):** HIRC type 3 Action = `u32 id`, `u16 kind`, `u32 target`, `u8 0` + Props/ranges + type-specific tail; factories mask `kind & 0xff00` to choose the class (`0x0400` Play, `0x1200` SetState, `0x1300` SetGameParameter, `0x1900` SetSwitch, `0x1E00` Seek), low byte is variant/flags (`0x0403`, `0x1204`, `0x1303`, `0x1E03`); **refute fix: class execute methods compare the exact 16-bit kind** (e.g. 1800 `0x1599922f5/308` 0x1E02/0x1E03; 117 `0x1450cb37d/40a` 0x1302/0x1303 exact), no mask. Viewer `bank_135.rs:99-104` / `bank_172.rs:108-113` skip tails; `tree.rs:25,315-318` only plays `kind & 0xff00 == 0x0400` and drops/logs the rest.
 - **All live shipped `.bnk` counts (237b extracted 59 1800 + 19 117 banks; old sound.md counts 31/3/1 and 119 are WRONG as all-live-bank counts):** Anno 1800 `0x1E03` Seek **74** records (11 banks), `0x1204` SetState **107**, `0x1303` SetGameParameter **2**, `0x1901` SetSwitch 2 (old note omitted 1800 1901), `0x0403` Play 81,061. Anno 117 `0x1E03` **1,328 raw = 332 unique × 4 language copies** (`de_de/en_us/fr_fr/zh_cn` of bank 3951764496, 332 each), `0x1204` **264** (1412296107 has 83, en_us 3951764496 14), `0x1303` **58** (1412296107 42), `0x1901` 154, `0x0403` 62,097.

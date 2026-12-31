@@ -2271,6 +2271,15 @@ Viewer facts read from current `rust/files/src/scene.rs`, `rust/files/src/layout
 
 ## Job 239 — Anno 1800: which ruin belongs to which house (2026-12-30; subagent 239; installed Anno1800.exe + shipped maindata cfgs/properties/templates; static only)
 
+
+**Read again by `checks`, 2026-12-31: confirmed, one line WRONG, one rule added.** Confirmed in today's Anno1800.exe: no tag names a ruin's file (the three tags of Anno 117 are neither in the
+files nor in the exe); `HasRuinState` (0x1420694d6, asked at 0x140cf02b8), what has it not is destroyed (0x140cf046d); no hit points left leads there (0x140cf302c); the bit of `Ruin` goes up
+(0x140cf05f0 to 0x140cf060c); sound 22 (0x140cf075a); smoke and explosions (0x140cf07ec). A house keeps its own file.
+**WRONG, 2026-12-31:** "`ruins::dims` likely reads the wrong 0.5". Our pattern ends with the operand of 0x141c9d7b0, and `place(.., 36, 36)` takes that one: 0x14550d7c8 = 0.8. Nothing to change.
+**Added, for whoever plays the explosions:** 0x140cf4440 leaves at once when the building has no smoke: least above most (0x140cf46fd), a draw of 0 (0x140cf4711) or an empty list
+`RuinSmokeParticles` (0x140cf471f) all go to its end, 0x140cf500d, past the explosions, which begin at 0x140cf4b59. So `ExplosionEffects` go off on entering the ruin state only where smoke rises too: a
+house has no smoke (job 239), so none. Not read again: the counts of templates, the props of a container (0x141cbd122).
+
 **Front summary (answer first).**
 - **No ruin-file tag exists in Anno 1800** (`RuinStateConfig`, `UsedRuinStateBehavior`, `CustomRuinStateCfg` are Anno 117 `Health` tags — NOT PRESENT in 1800 settings/exe). **A building's ruin is the building's own asset/cfg shown under the `Ruin` render-condition bit;** no size/tier rule picks another file.
 - **Gate `Attackable/HasRuinState`** (Boolean default 0) read by `0x142069260` at `0x1420694d6`/`0x1420694e0` into **Attackable cfg `+0x50`** (`0x140077d90`); 63 templates (incl. `ResidenceBuilding`, `FactoryBuilding7`, `HarborDepot`, `OrnamentalBuildingRuin`) and 237 assets.xml entries (236×1, 1×0; assetspc 212×1). `1` = enters ruin state; `0` = destroyed.
