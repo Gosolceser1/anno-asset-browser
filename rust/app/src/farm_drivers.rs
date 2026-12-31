@@ -8,7 +8,7 @@
 //! and carts may go; one without any frees a strip a quarter wide along its four sides
 //! (0x140caafb0), or all of its ground with `DisableFeedbackArea`. The farm, its barn and its silo
 //! are closed to vehicles. Of all that only what hangs together stays, from the free quarter that
-//! is nearest to a point between the farm and the middle of it all (0x140ef9a14).
+//! is nearest to a point between the farm and the middle of it all (0x140ef9547).
 //!
 //! Each vehicle has a band of the rows for itself and drives it up and down (0x14186a710).
 //!
@@ -20,6 +20,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 
 use anno_files::cfg::Node;
+use anno_files::farm_vehicles::lays::Lays;
 use anno_files::farm_vehicles::{Drives, Limits, Vehicle};
 use anno_files::game::Game;
 use anno_files::markers::Markers;
@@ -35,11 +36,6 @@ use crate::field_workers::{around, covers, there};
 
 /// The outlines in which one may go.
 const MAY_GO: &str = "FeedbackBlocker";
-/// As wide is the strip along the sides of an object that names none, in tiles (0x140caafb0).
-const STRIP: f64 = 0.25;
-/// So much the farm counts for where the free ground begins, and the middle of all the rest of it
-/// (0x140ef9a14).
-const FARM_COUNTS: f64 = 0.7;
 
 /// What stands of a farm, as the farm sees it.
 pub struct Yard<'a> {
@@ -89,12 +85,13 @@ impl Frees {
         if says.is_some_and(|own| own != "0") { Self::All } else { Self::Strips }
     }
 
-    fn is_free(&self, [x, z]: [f64; 2], [xs, zs]: [[f64; 2]; 2]) -> bool {
+    /// *strip*: so wide is that along the sides.
+    fn is_free(&self, [x, z]: [f64; 2], [xs, zs]: [[f64; 2]; 2], strip: f64) -> bool {
         match self {
             Self::All => true,
             Self::Strips => [(x, xs), (z, zs)]
                 .iter()
-                .any(|(own, side)| own - side[0] < STRIP || side[1] - own < STRIP),
+                .any(|(own, side)| own - side[0] < strip || side[1] - own < strip),
             Self::Inside(all) => all.iter().any(|own| is_inside(own, [x, z])),
         }
     }
@@ -137,7 +134,7 @@ fn sides(points: impl Iterator<Item = [f64; 2]> + Clone) -> [[f64; 2]; 2] {
 }
 
 /// Where a vehicle may drive in the *yard*. None: the farm or its fields have no ground.
-fn free(game: &Game, yard: &Yard) -> Option<Free> {
+fn free(game: &Game, yard: &Yard, lays: &Lays) -> Option<Free> {
     let mut plots = Plots(game, HashMap::new());
     let farm = Stand { cfg: yard.cfg.into(), ..Stand::default() };
     let closed = [&farm].into_iter().chain(yard.added.iter().map(|own| &own.1));
@@ -152,7 +149,7 @@ fn free(game: &Game, yard: &Yard) -> Option<Free> {
     let first = |least: f64, lies: f64| (least - lies + 1e-6).floor() + lies;
     let from = [first(xs[0], lies[0]), first(zs[0], lies[1])];
     let tiles = [xs[1] - from[0], zs[1] - from[1]].map(|own| (own - 1e-6).ceil() as i32);
-    let mut found = Free::new(from, tiles);
+    let mut found = Free::new(*lays, from, tiles);
     let quarters = |found: &Free, corners: &[[f64; 2]; 4]| {
         let [xs, zs] = sides(corners.iter().copied());
         let to = |own: f64, axis: usize| (own - found.from[axis]) * 4.0;
@@ -166,7 +163,8 @@ fn free(game: &Game, yard: &Yard) -> Option<Free> {
         let [a, b, c, d] = plot.corners;
         for (at, middle) in quarters(&found, &plot.corners) {
             if covers(&[a, b, c], middle) || covers(&[a, c, d], middle) {
-                found.quarters[at] = plot.frees.is_free(from_there(stand, middle), plot.sides);
+                found.quarters[at] =
+                    plot.frees.is_free(from_there(stand, middle), plot.sides, lays.strip);
             }
         }
     }
@@ -178,7 +176,7 @@ fn free(game: &Game, yard: &Yard) -> Option<Free> {
     let middle = |[least, most]: [f64; 2]| f64::midpoint(least, most);
     let [own_xs, own_zs] = own.sides;
     let begins = [(own_xs, xs), (own_zs, zs)]
-        .map(|(own, all)| FARM_COUNTS * middle(own) + (1.0 - FARM_COUNTS) * middle(all));
+        .map(|(own, all)| lays.farm * middle(own) + lays.all * middle(all));
     connected(&mut found, begins);
     Some(found)
 }
@@ -361,7 +359,7 @@ pub fn of(
         said.push(format!("nobody drives on these fields: the game asks for {least} of them"));
         return (found, said);
     }
-    let Some(ground) = free(game, yard) else {
+    let Some(ground) = free(game, yard, &rules.drives.lays) else {
         said.push("NOT DRAWN: what drives on the fields: they have no ground".into());
         return (found, said);
     };
@@ -434,9 +432,10 @@ fn there_of(stand: &Stand) -> [f64; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::farm_rows::tests::LAYS;
 
     fn all_free(tiles: [i32; 2]) -> Free {
-        let mut own = Free::new([0.0; 2], tiles);
+        let mut own = Free::new(LAYS, [0.0; 2], tiles);
         own.quarters.fill(true);
         own
     }

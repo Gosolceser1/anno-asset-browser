@@ -1,14 +1,17 @@
 //! Anno 1800: the rows that the tractors of a farm drive up and down, as the game lays them
 //! (0x140bebe00, read whole 2026-12-30; the rules in short words stand in
-//! docs/shared/plans/show-effects-polish.md, "What drives on the fields"). The numbers of tiles and
-//! costs in it are part of its way to count, not settings: they stand here beside their address.
+//! docs/shared/plans/show-effects-polish.md, "What drives on the fields"). Its numbers and tables come
+//! from the exe (`anno_files::farm_vehicles::lays`).
 //!
 //! All of it is in tiles, in the space of the game, from the middle of the farm and turned with it.
 
+use anno_files::farm_vehicles::lays::Lays;
+
 /// Where a farm vehicle may drive, by quarters of a tile. The first of them begins at *from*, a
 /// corner of a tile.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Free {
+    pub lays: Lays,
     pub from: [f64; 2],
     /// Whole tiles along x and z.
     pub tiles: [i32; 2],
@@ -17,40 +20,16 @@ pub struct Free {
 
 /// So many quarters are a side of a tile.
 const FINE: i32 = 4;
-const QUARTER: f64 = 0.25;
-/// To the left, right, near and far (0x1452a4708), and the way back of each (0x1452a4740).
-const WAYS: [[i32; 2]; 4] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-const BACK: [usize; 4] = [1, 0, 3, 2];
-/// The two quarters of a tile at its side of each way (0x140bed056).
-const SIDES: [[[i32; 2]; 2]; 4] =
-    [[[0, 1], [0, 2]], [[3, 1], [3, 2]], [[1, 0], [2, 0]], [[1, 3], [2, 3]]];
-/// The inner quarters, then those of the sides, then the corners (0x140bedd93).
-const ORDER: [[i32; 2]; 16] = [
-    [1, 1],
-    [1, 2],
-    [2, 1],
-    [2, 2],
-    [0, 1],
-    [0, 2],
-    [1, 0],
-    [2, 0],
-    [3, 1],
-    [3, 2],
-    [1, 3],
-    [2, 3],
-    [0, 0],
-    [0, 3],
-    [3, 0],
-    [3, 3],
-];
+/// The four in its middle: all of them have to be free where one turns (0x140bed2e0 to 0x140bed445).
+const INNER: [[i32; 2]; 4] = [[1, 1], [1, 2], [2, 1], [2, 2]];
 
 /// A row of tiles from its first to its last, as it is driven.
 type Row = [[i32; 2]; 2];
 
 impl Free {
-    pub fn new(from: [f64; 2], tiles: [i32; 2]) -> Self {
+    pub fn new(lays: Lays, from: [f64; 2], tiles: [i32; 2]) -> Self {
         let many = (tiles[0] * tiles[1] * FINE * FINE).max(0) as usize;
-        Self { from, tiles, quarters: vec![false; many] }
+        Self { lays, from, tiles, quarters: vec![false; many] }
     }
 
     /// The place of a quarter in the list. None: it is outside.
@@ -66,12 +45,18 @@ impl Free {
 
     /// The middle of a quarter, in tiles from the farm.
     pub fn middle(&self, quarter: [i32; 2]) -> [f64; 2] {
-        [0, 1].map(|axis| self.from[axis] + (f64::from(quarter[axis]) + 0.5) * QUARTER)
+        let own = self.within(quarter);
+        [0, 1].map(|axis| self.from[axis] + own[axis])
+    }
+
+    /// The middle of a quarter of a tile, from the corner of that tile.
+    fn within(&self, quarter: [i32; 2]) -> [f64; 2] {
+        quarter.map(|own| f64::from(own) * self.lays.quarter + self.lays.eighth)
     }
 
     /// A tile counts when a quarter in the middle of one of its sides is free (0x140bec3f6).
     fn counts(&self, tile: [i32; 2]) -> bool {
-        SIDES.iter().flatten().any(|own| self.is_free(plus(corner(tile), *own, 1)))
+        self.lays.sides.iter().flatten().any(|own| self.is_free(plus(corner(tile), *own, 1)))
     }
 
     /// The points of the rows, two for each, in the order in which they are driven. *is_along_x*:
@@ -91,8 +76,8 @@ impl Free {
         if far(rows[0][0]) > far(rows[0][1]) {
             rows[0].reverse();
         }
-        in_order(&mut rows, usize::from(!is_along_x));
-        without_short(&mut rows);
+        in_order(&self.lays, &mut rows, usize::from(!is_along_x));
+        without_short(&self.lays, &mut rows);
         self.points(&rows)
     }
 
@@ -129,14 +114,13 @@ impl Free {
                 (true, is_right, _) => usize::from(is_right),
                 (false, _, is_far) => 2 + usize::from(is_far),
             };
-            let inner = |tile: [i32; 2]| {
-                ORDER[..4].iter().all(|own| self.is_free(plus(corner(tile), *own, 1)))
-            };
+            let inner =
+                |tile: [i32; 2]| INNER.iter().all(|own| self.is_free(plus(corner(tile), *own, 1)));
             let is_first = inner(first) && is_middle;
             found.extend(if is_first { self.mid(first) } else { self.pushed(first, way) });
             is_middle = true;
             if !inner(last) {
-                found.extend(self.pushed(last, BACK[way]));
+                found.extend(self.pushed(last, self.lays.back[way]));
                 continue;
             }
             // Going over to the next row there needs room for the turn.
@@ -148,7 +132,11 @@ impl Free {
                 (step.abs() == 1 && self.counts(plus(last, over, 1))).then_some(over)
             });
             is_middle = next.is_none_or(|over| self.has_room(last, over));
-            found.extend(if is_middle { self.mid(last) } else { self.pushed(last, BACK[way]) });
+            found.extend(if is_middle {
+                self.mid(last)
+            } else {
+                self.pushed(last, self.lays.back[way])
+            });
         }
         found
     }
@@ -166,28 +154,30 @@ impl Free {
     }
 
     fn mid(&self, tile: [i32; 2]) -> Option<[f64; 2]> {
-        Some([0, 1].map(|axis| self.from[axis] + f64::from(tile[axis]) + 0.5))
+        Some([0, 1].map(|axis| self.from[axis] + f64::from(tile[axis]) + self.lays.half))
     }
 
     /// Not in the middle of its tile, but further along the *way* (0x140bed7ec).
     fn pushed(&self, tile: [i32; 2], way: usize) -> Option<[f64; 2]> {
-        let (from, over) = (corner(tile), WAYS[way]);
+        let (from, over) = (corner(tile), self.lays.ways[way]);
         let is_free = |own: [i32; 2], far: i32| self.is_free(plus(plus(from, own, 1), over, far));
         let put = |own: [f64; 2], far: f64| {
             [0, 1]
                 .map(|at| self.from[at] + f64::from(tile[at]) + own[at] + f64::from(over[at]) * far)
         };
-        let of = |own: [i32; 2]| own.map(|own| (f64::from(own) + 0.5) * QUARTER);
-        let sides = SIDES[way];
+        let Lays { half, nearly, eighth, .. } = self.lays;
+        let sides = self.lays.sides[way];
         let own = match sides.map(|own| is_free(own, 0)) {
             [true, true] => {
                 let has_more = sides.iter().all(|own| is_free(*own, 1));
-                put([0.5, 0.5], if has_more { 0.5 } else { 0.375 })
+                put([half, half], if has_more { half } else { nearly })
             }
-            [false, false] => put(of(*ORDER.iter().find(|own| is_free(**own, 0))?), 0.0),
+            [false, false] => {
+                put(self.within(*self.lays.order.iter().find(|own| is_free(**own, 0))?), 0.0)
+            }
             [is_one, _] => {
                 let own = sides[usize::from(!is_one)];
-                put(of(own), if is_free(own, 1) { 0.125 } else { 0.0 })
+                put(self.within(own), if is_free(own, 1) { eighth } else { 0.0 })
             }
         };
         Some(own)
@@ -205,7 +195,7 @@ fn plus(own: [i32; 2], other: [i32; 2], times: i32) -> [i32; 2] {
 
 /// After each row the one that is the least way from it comes, begun at its nearer end
 /// (0x140bec8f0). *along*: the axis of the rows.
-fn in_order(rows: &mut [Row], along: usize) {
+fn in_order(lays: &Lays, rows: &mut [Row], along: usize) {
     let across = 1 - along;
     for at in 1..rows.len() {
         let [start, end] = rows[at - 1];
@@ -215,9 +205,10 @@ fn in_order(rows: &mut [Row], along: usize) {
             let is_beside = apart <= 1
                 && least <= first[along].max(last[along])
                 && first[along].min(last[along]) <= most;
-            let far = if is_beside { 0 } else { (apart + 100) * 10 };
+            let far = if is_beside { 0 } else { (apart + lays.apart) * lays.apart_times };
             let ways = |own: [i32; 2]| (start[0] - own[0]).abs() + (start[1] - own[1]).abs();
-            ((first[along] - end[along]).abs() + far) * 1000 + 2 * ways(first) + ways(last)
+            let between = (first[along] - end[along]).abs() + far;
+            between * lays.across + lays.nearer * ways(first) + ways(last)
         };
         let mut best = (i32::MAX, at, false);
         for (other, &[first, last]) in rows.iter().enumerate().skip(at) {
@@ -235,15 +226,15 @@ fn in_order(rows: &mut [Row], along: usize) {
 }
 
 /// Short rows go, as long as enough of the others stays (0x140becd60).
-fn without_short(rows: &mut Vec<Row>) {
+fn without_short(lays: &Lays, rows: &mut Vec<Row>) {
     let long = |own: &Row| ((own[1][0] - own[0][0]) + (own[1][1] - own[0][1])).abs() + 1;
     let many = |wanted: i32| rows.iter().filter(|own| long(own) == wanted).count() as i32;
-    let mut left = rows.len() as i32 - many(1) - many(2);
+    let mut left = rows.len() as i32 - (1..=lays.short).map(many).sum::<i32>();
     let mut tiles: i32 = rows.iter().map(long).sum();
-    let mut least = 2;
-    for own in 3..5 {
+    let mut least = lays.short;
+    for own in lays.short + 1..lays.long {
         (left, tiles) = (left - many(own), tiles - own * many(own));
-        if left < 2 || tiles < 30 {
+        if left < lays.rows || tiles < lays.tiles {
             break;
         }
         least += 1;
@@ -274,11 +265,51 @@ pub fn are_along_x(places: &[[f64; 2]]) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
+    /// As the exe of 2026-12-30 has them.
+    pub const LAYS: Lays = Lays {
+        farm: 0.7,
+        all: 0.3,
+        strip: 0.25,
+        quarter: 0.25,
+        eighth: 0.125,
+        half: 0.5,
+        nearly: 0.375,
+        nearer: 2,
+        across: 1000,
+        apart: 100,
+        apart_times: 10,
+        short: 2,
+        long: 5,
+        rows: 2,
+        tiles: 30,
+        ways: [[-1, 0], [1, 0], [0, -1], [0, 1]],
+        back: [1, 0, 3, 2],
+        sides: [[[0, 1], [0, 2]], [[3, 1], [3, 2]], [[1, 0], [2, 0]], [[1, 3], [2, 3]]],
+        order: [
+            [1, 1],
+            [1, 2],
+            [2, 1],
+            [2, 1],
+            [0, 1],
+            [0, 2],
+            [1, 0],
+            [2, 0],
+            [3, 1],
+            [3, 2],
+            [1, 3],
+            [2, 3],
+            [0, 0],
+            [0, 3],
+            [3, 0],
+            [3, 3],
+        ],
+    };
+
     fn all_free(tiles: [i32; 2]) -> Free {
-        let mut own = Free::new([-2.0, 1.0], tiles);
+        let mut own = Free::new(LAYS, [-2.0, 1.0], tiles);
         own.quarters.fill(true);
         own
     }
@@ -302,7 +333,7 @@ mod tests {
 
     #[test]
     fn nothing_is_driven_where_nothing_is_free() {
-        assert!(Free::new([0.0; 2], [6, 6]).rows(true, [0.0; 2]).is_empty());
+        assert!(Free::new(LAYS, [0.0; 2], [6, 6]).rows(true, [0.0; 2]).is_empty());
         // A row of two tiles is too short for it.
         assert!(all_free([2, 1]).rows(true, [0.0; 2]).is_empty());
     }

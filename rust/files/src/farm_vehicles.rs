@@ -21,6 +21,9 @@ use crate::facts::entry::Reader;
 use crate::game::Game;
 use crate::operands::{loads, written};
 use crate::program::Program;
+use lays::Lays;
+
+pub mod lays;
 
 /// Compares the fields that are built with the least.
 const LEAST: (u64, &str) = (0x1_40BE_EC88, "83fd??0f8c????????448b5740458bca");
@@ -97,6 +100,8 @@ pub struct Drives {
     pub of: u32,
     /// `ModuleLimitPercent` of the two buffs together.
     pub percent: i32,
+    /// How the rows lie and where one may drive.
+    pub lays: Lays,
 }
 
 impl Drives {
@@ -119,6 +124,7 @@ impl Drives {
                 // The multiplier is 2^32 / n, rounded up; n is a whole number.
                 of: ((1_u64 << 32) / u64::from(one(CHANCE, 1)?) + 1) as u32,
                 percent: buff(BUFFS[0])? + buff(BUFFS[1])?,
+                lays: Lays::read(&program)?,
             })
         };
         found().ok_or_else(|| "NOT FOUND: how the vehicles on a field go about".to_owned())
@@ -192,8 +198,36 @@ pub(crate) fn vehicle(
 mod tests {
     use super::*;
 
-    const DRIVES: Drives =
-        Drives { least: 20, works: 0.2, near: 500.0, stops: 4000.0, of: 6, percent: 50 };
+    const LAYS: Lays = Lays {
+        farm: 0.0,
+        all: 0.0,
+        strip: 0.0,
+        quarter: 0.0,
+        eighth: 0.0,
+        half: 0.0,
+        nearly: 0.0,
+        nearer: 0,
+        across: 0,
+        apart: 0,
+        apart_times: 0,
+        short: 0,
+        long: 0,
+        rows: 0,
+        tiles: 0,
+        ways: [[0; 2]; 4],
+        back: [0; 4],
+        sides: [[[0; 2]; 2]; 4],
+        order: [[0; 2]; 16],
+    };
+    const DRIVES: Drives = Drives {
+        least: 20,
+        works: 0.2,
+        near: 500.0,
+        stops: 4000.0,
+        of: 6,
+        percent: 50,
+        lays: LAYS,
+    };
 
     #[test]
     fn more_come_with_more_fields() {

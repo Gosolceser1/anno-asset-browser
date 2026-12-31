@@ -1543,13 +1543,14 @@ With a tractor barn beside its fields a farm has its tractors or harvesters, wit
 - **Where they may drive** (`0x140ef89b0`, which paints a map of quarter tiles for the feedback): free is what lies in the `FeedbackBlocker`
   outlines of a field's .ifo (against their name; one without any frees a strip 0.25 tiles wide along its four sides, `0x140caafb0`, and all of
   it with `DisableFeedbackArea`). The tiles of farm, barn and silo are closed. Only what one reaches from the free quarter nearest to
-  `0.7 * middle of the farm + 0.3 * middle of all` stays (`0x140ef9a14`).
+  `0.7 * middle of the farm + 0.3 * middle of all` stays (the two shares: `0x140ef954f`, `0x140ef9547`).
 - **The rows** (`0x140bebe00`, which makes the list of points for each farm): along x when the fields spread at least as far along x as along z,
   without a first or last row that has one field alone (`0x14108a8c0`). A tile counts when one of the 8 quarters in the middle of its sides is
   free. From the end `e` of the last row, begun at `s`, the next one, from `a` to `b`, is the one with the least
-  `1000 v + int(2 (|s.x-a.x| + |s.z-a.z|)) + int(|s.x-b.x| + |s.z-b.z|)`, `v = |a.x-e.x|`, and `10 (rows + 100)` more when it is more than one row
-  off or they do not overlap; either end may come first. Short rows go: the limit rises from 2 while enough rows and 30 tiles stay
+  `1000 (v + w) + int(2 (|s.x-a.x| + |s.z-a.z|)) + int(|s.x-b.x| + |s.z-b.z|)`, `v = |a.x-e.x|`, `w = 10 (rows between them + 100)` when it is more
+  than one row off or they do not overlap, else 0 (`0x140bec9a2`, `0x140beca34`); either end may come first. Short rows go: the limit rises from 2 while enough rows and 30 tiles stay
   (`0x140becd60`). Where a row begins and ends in its tile: the comments of `farm_rows.rs`.
+  Kept as shipped: where a free quarter is looked for, the game's list (`0x140bedd8b`) has `[2, 1]` twice and never `[2, 2]`.
 - **Each its own rows** (`0x14186a710`, which gives a driver its next point): of the `p` points vehicle `i` of `n` has those from
   `2 i int(p / 2 / n)` up to the next one's, the last all that is left, and it drives them up and down.
 - **Stops** (`0x14186ae80`, each 100 ms): with 500 ms or less of its way to go it stops in 1 of 6 cases, for 4000 ms.
@@ -1558,7 +1559,8 @@ With a tractor barn beside its fields a farm has its tractors or harvesters, wit
   read to its end); at which rows it stops is drawn once, then all repeats; where in its round a vehicle is at first.
 - **Not there, by name:** that the crop stands lower where a harvester has cut it (`ShrinksFieldsOnTouch`; the log names it); that a new
   vehicle comes out of the barn at most each 10 s (here all are there already); more fields by the silo's buffs (the shipped ones give none).
-- **What finds it again** after an update: the instruction bytes beside each number in `farm_vehicles.rs`.
+- **What finds it again** after an update: the instruction bytes beside each number in `farm_vehicles.rs` and, for the numbers and tables of
+  the rows and the free ground, in `farm_vehicles/lays.rs`. None of them is typed; without them nobody drives and the log says NOT FOUND.
 
 ### Setting a building down (S24, 2026-12-30)
 
