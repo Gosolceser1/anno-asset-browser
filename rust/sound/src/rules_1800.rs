@@ -435,6 +435,13 @@ impl Rules for Sounds {
         true
     }
 
+    /// 0x144a60810 hands the number on, kept from 0 to 1, when the first byte of the record is set (`test byte [+3Ch],1`);
+    /// 0x144a54070 makes the sample of it: share * milliseconds * samples in a second * 0.001. The milliseconds are those
+    /// of one round when the sound never ends (`w[+2a0]` is 0), else of all its rounds.
+    fn jumps(&self) -> bool {
+        true
+    }
+
     /// `OnImpact` stops the list of the launch at once (0x140d8e553, 0 ms: 0x14401f7f7), then it plays that of the hit.
     fn hit_ends_launch(&self) -> bool {
         true

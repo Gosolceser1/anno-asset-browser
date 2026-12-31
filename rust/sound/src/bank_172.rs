@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use crate::bank::{
-    Bank, By, ByState, Change, Node, Numbered, Object, Prop, Props, Reach, Source, Turns, What,
-    added, attenuation, blend, curves, kinds, place, silence, skip_bus, skip_changed, turns,
+    Bank, By, ByState, Change, Jump, Node, Numbered, Object, Prop, Props, Reach, Source, Turns,
+    What, added, attenuation, blend, curves, kinds, place, silence, skip_bus, skip_changed, turns,
 };
 use crate::bytes::Reader;
 use crate::curves::{Curve, Drives, Filter, Pass};
@@ -109,7 +109,8 @@ pub(crate) fn object(kind: u8, from: &mut Reader) -> Result<Option<Object>, Stri
             let (kind, target) = (from.u16()?, from.u32()?);
             from.skip(1)?;
             let props = Props::read(from, &PROPS)?;
-            Node { props, ..Node::default() }.with(What::Action { kind, target })
+            let jump = Jump::read(kind, from)?;
+            Node { props, ..Node::default() }.with(What::Action { kind, target, jump })
         }
         kinds::EVENT => {
             from.skip(7)?;

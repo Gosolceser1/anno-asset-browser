@@ -123,6 +123,10 @@ struct VoiceTrack {
     /// 0: for ever.
     loops: i64,
     count: i64,
+    /// The share of its length at which it begins.
+    from: f64,
+    /// The seconds of it that are left out by that.
+    gone: f64,
     /// Its seconds and samples, when it has begun.
     sound: Option<(f64, Option<Samples>)>,
 }
@@ -133,6 +137,8 @@ struct RowTrack {
     turn: Turn,
     least_rate: f64,
     next: f64,
+    /// For the next one, `VoiceTrack::from`: only the first has it.
+    from: f64,
     now: Option<(f64, Track)>,
     /// Those that still sound while a later one plays.
     earlier: Vec<Track>,
@@ -141,8 +147,13 @@ struct RowTrack {
 
 impl Track {
     fn new(item: &Item, start: f64, play: &Play) -> Self {
+        Self::from(item, start, 0.0, play)
+    }
+
+    /// *from*: the share of its length at which that begins which sounds first.
+    fn from(item: &Item, start: f64, from: f64, play: &Play) -> Self {
         let many = |own: &[Item], start| {
-            Self::Layer(own.iter().map(|own| Self::new(own, start, play)).collect(), start)
+            Self::Layer(own.iter().map(|own| Self::from(own, start, from, play)).collect(), start)
         };
         match item {
             Item::Voice(voice) => {
@@ -165,6 +176,8 @@ impl Track {
                     cents,
                     loops,
                     count: 0,
+                    from,
+                    gone: 0.0,
                     sound: None,
                 })
             }
@@ -178,6 +191,7 @@ impl Track {
                     turn,
                     least_rate: engine.numbers.least_rate,
                     next,
+                    from,
                     now: None,
                     earlier: Vec::new(),
                     last_end: next,
@@ -187,6 +201,10 @@ impl Track {
             Item::Chance(percent, own) => {
                 let happens = play.engine.as_ref().is_some_and(|own| own.happens(*percent));
                 many(if happens { std::slice::from_ref(own) } else { &[] }, start)
+            }
+            Item::Jumps(to, own) => {
+                let share = (to.base + play.between(to.range)).clamp(0.0, 1.0);
+                Self::from(own, start, share, play)
             }
             Item::Late(range, own) => {
                 many(std::slice::from_ref(own), start + play.whole(*range) as f64 / 1000.0)
@@ -208,7 +226,8 @@ impl Track {
         match self {
             Self::Voice(own) => {
                 let (seconds, _) = own.sound.as_ref().filter(|_| own.loops != 0)?;
-                (own.count >= own.loops).then_some(own.start + own.loops as f64 * seconds)
+                (own.count >= own.loops)
+                    .then_some(own.start - own.gone + own.loops as f64 * seconds)
             }
             Self::Layer(own, start) if own.is_empty() => Some(*start),
             Self::Layer(own, _) => own
@@ -248,17 +267,32 @@ impl VoiceTrack {
             if frames.is_none() {
                 self.loops = 1;
             }
-            self.sound = Some((seconds.max(SHORTEST), frames));
+            let long = seconds.max(SHORTEST);
+            // One that never ends has the length of a round, any other that of all its rounds.
+            self.gone = self.from * long * self.loops.max(1) as f64;
+            let gone = (self.gone / long) as i64;
+            if self.loops == 0 && gone > 0 {
+                self.gone = 0.0; // the end of the round is where it begins
+            } else {
+                self.count = gone;
+            }
+            self.sound = Some((long, frames));
         }
         let Some((seconds, frames)) = &self.sound else { return };
         while self.loops == 0 || self.count < self.loops {
-            let start = self.start + self.count as f64 * seconds;
+            let begins = self.start - self.gone + self.count as f64 * seconds;
+            let start = begins.max(self.start);
             if start >= until {
                 return;
             }
+            let left_out = ((start - begins) * f64::from(crate::clip::RATE)).round() as usize;
+            let rest = |own: &Arc<[Frame]>| match left_out {
+                0 => own.clone(),
+                _ => own[left_out.min(own.len())..].into(),
+            };
             out.extend(frames.clone().map(|(frames, is_mono)| Placed {
                 start,
-                frames,
+                frames: rest(&frames),
                 is_mono,
                 gain: self.gain,
                 drawn: self.drawn,
@@ -283,8 +317,9 @@ impl RowTrack {
         }
         loop {
             if self.now.is_none() && !self.turn.is_over && self.next < until {
-                self.now =
-                    self.turn.next().map(|own| (self.next, Track::new(&own, self.next, play)));
+                let from = std::mem::take(&mut self.from);
+                let track = |own| (self.next, Track::from(&own, self.next, from, play));
+                self.now = self.turn.next().map(track);
             }
             let Some((start, own)) = &mut self.now else { return };
             let start = *start;
@@ -360,6 +395,7 @@ impl Timeline {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::bank::Jump;
     use crate::chance::tests::{numbers, row, voice};
     use crate::clip::RATE;
 
@@ -402,6 +438,35 @@ pub(crate) mod tests {
         assert_eq!(own.end(), Some(3.5));
         assert_eq!(play(Item::Chance(0.0, Box::new(voice(1)))).end(), Some(0.5));
         assert_eq!(own.tracks.len() * RATE as usize, 48_000);
+    }
+
+    /// The start, the length in hundredths of a second, of what begins at that share.
+    fn jumped(item: Item, share: f64) -> (Vec<(f64, usize)>, Option<f64>) {
+        let to = Jump { is_share: true, base: share, range: [0.0; 2] };
+        let mut own = play(Item::Jumps(to, Box::new(item)));
+        let hundredth = RATE as usize / 100;
+        let found = own.pull(3.0).into_iter().map(|own| (own.start, own.frames.len() / hundredth));
+        let rounded = found.map(|own| ((own.0 * 1000.0).round() / 1000.0, own.1)).collect();
+        (rounded, own.end().map(|own| (own * 1000.0).round() / 1000.0))
+    }
+
+    #[test]
+    fn a_jump_leaves_out_the_first_part_once() {
+        let looped = |loops| {
+            let Item::Voice(own) = voice(1) else { unreachable!() };
+            Item::Voice(Arc::new(Voice { loops, ..(*own).clone() }))
+        };
+        // Without an end: a share of one round, and then whole rounds.
+        assert_eq!(
+            jumped(looped(0), 0.75),
+            (vec![(0.5, 25), (0.75, 100), (1.75, 100), (2.75, 100)], None)
+        );
+        assert_eq!(jumped(looped(0), 1.0).0[0], (0.5, 100));
+        // Four rounds: a share of them all.
+        assert_eq!(jumped(looped(4), 0.625), (vec![(0.5, 50), (1.0, 100)], Some(2.0)));
+        // Of a row only what sounds at that moment, not the next one.
+        let own = jumped(Item::Row(Arc::new(row(1, 8, 1, 3))), 0.75).0;
+        assert_eq!(own, [(0.5, 25), (0.75, 100), (1.75, 100)]);
     }
 
     /// One sound that plays beside its object, up to that far from the first point.

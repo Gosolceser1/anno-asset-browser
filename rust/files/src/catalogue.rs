@@ -81,6 +81,15 @@ pub struct Thing {
     said: [String; 2],
 }
 
+/// Anno 117: a quay, a field or a pattern that is laid over an area from pieces.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ground {
+    /// The .cfg files of its folder (`Polygon/Path`), by their names.
+    pub files: Vec<String>,
+    /// They lie along a direction (`Polygon/IsDirected`).
+    pub is_directed: bool,
+}
+
 #[derive(Debug, Default)]
 pub struct Catalogue {
     /// What there is to tell of names in another language than English.
@@ -108,6 +117,8 @@ pub struct Catalogue {
     pub facing: Facing,
     /// How long `plans::LASTS` are at an object, in seconds, by the .cfg.
     lasts: HashMap<String, [Option<f64>; 2]>,
+    /// Anno 117: what is laid from the pieces of a folder, by the first of its files.
+    grounds: HashMap<String, Ground>,
     /// `destroyed` by the .cfg.
     destroyed: HashMap<String, Destroyed>,
     struck: Struck,
@@ -144,6 +155,8 @@ struct Asset {
     /// Anno 117: the folder of the pieces from which its ground is laid (Polygon/Path), without a line at its end. A quay,
     /// a field or a fence of a pasture names no .cfg, only this.
     folder: String,
+    /// Its pieces lie along a direction (Polygon/IsDirected); None: it does not say.
+    is_directed: Option<bool>,
     /// The files of Object/Variations in their order, "" for a look without one that is shipped.
     looks: Vec<String>,
     /// The name of the sequence that it starts with (Mesh/DefaultSequence).
@@ -247,6 +260,10 @@ fn of_node(guid: i64, base: i64, node: &Node, game: &Game) -> Asset {
                 if own.is_empty() { String::new() } else { resolved("", own.trim_end_matches('/')) }
             }
         },
+        is_directed: match at(node, &["values", "polygon", "isdirected"]).trim() {
+            "" => None,
+            own => Some(own == "1"),
+        },
         looks: looks(node, |own| game.has(own)),
         start,
         opens: match game.which {
@@ -307,6 +324,7 @@ impl Asset {
             self.files.clone_from(&from.files);
             self.looks.clone_from(&from.looks);
         }
+        self.is_directed = self.is_directed.or(from.is_directed);
         self.fall = self.fall.or(from.fall);
         self.destroyed.fills(&from.destroyed);
         self.struck.fills(&from.struck);
@@ -343,6 +361,7 @@ fn inherit(assets: &mut [Asset]) {
                 own.files.clone_from(&from.files);
                 own.looks.clone_from(&from.looks);
             }
+            own.is_directed = own.is_directed.or(from.is_directed);
             own.fall = own.fall.or(from.fall);
             own.opens.fill(&from.opens);
             own.destroyed.fills(&from.destroyed);
@@ -946,6 +965,7 @@ impl Catalogue {
                 lasts.entry(file.clone()).or_insert(one.lasts); // the first asset with it
             }
         }
+        let grounds = grounds(&assets);
         let mut things = things(&assets, &shown, &by_template);
         let mut names_told = None;
         match other {
@@ -979,6 +999,7 @@ impl Catalogue {
             on_water,
             walks,
             lasts,
+            grounds,
             things,
             others,
             owner: owner(game.which, &raw),
@@ -1003,6 +1024,11 @@ impl Catalogue {
     /// The .cfg files that assets name, in the order of assets.xml.
     pub fn named(&self) -> impl Iterator<Item = &str> {
         self.named.iter().map(|(file, _)| file.as_str())
+    }
+
+    /// Anno 117: the ground that the .cfg stands for: it is the first of the pieces from which that is laid.
+    pub fn ground(&self, cfg: &str) -> Option<&Ground> {
+        self.grounds.get(cfg)
     }
 
     /// How long the effects of the object with this .cfg last, as far as its asset says it.
@@ -1252,6 +1278,21 @@ fn laid_of(assets: &mut [Asset], game: &Game) {
     }
 }
 
+fn grounds(assets: &[Asset]) -> HashMap<String, Ground> {
+    let lies_there = |own: &Asset| {
+        let within = |file: &String| file.rsplit_once('/').is_some_and(|at| at.0 == own.folder);
+        !own.folder.is_empty() && own.files.iter().all(within)
+    };
+    let mut found = HashMap::new();
+    for own in assets.iter().filter(|own| lies_there(own)) {
+        let Some(first) = own.files.first() else { continue };
+        let is_directed = own.is_directed.unwrap_or(false);
+        let ground = || Ground { files: own.files.clone(), is_directed };
+        found.entry(first.clone()).or_insert_with(ground); // the first asset with it
+    }
+    found
+}
+
 /// The assets that have a shipped .cfg and a template, their own or that of their base. All cores read.
 fn read_assets(text: &[u8], game: &Game) -> Option<Vec<Asset>> {
     let tags: &[u8] = match game.which {
@@ -1374,6 +1415,7 @@ mod tests {
             icon,
             files: vec![file.into()],
             folder: String::new(),
+            is_directed: None,
             looks: Vec::new(),
             start,
             opens: Default::default(),

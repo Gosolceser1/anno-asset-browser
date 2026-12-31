@@ -85,6 +85,8 @@ pub trait Rules: Send + Sync {
     fn known(&self) -> Option<&Known>;
     /// A container that has nothing for the switch that is on plays its usual one.
     fn falls_back(&self) -> bool;
+    /// An action that jumps goes to a share of the length of the sound: proven in the exe of that game.
+    fn jumps(&self) -> bool;
     /// The lists that are played with what an object shows; the others wait for something to happen.
     fn lists(&self) -> &[&'static str];
     fn playing(&self, cfg: &str, own: &Shows) -> Playing;

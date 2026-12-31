@@ -458,6 +458,12 @@ impl Rules for Sounds {
         false
     }
 
+    /// NOT PROVEN: its records are those of Anno 1800, but what carries the jump out was not found in the readable part of
+    /// this exe. Until then its sounds begin at their start, and the action is noted as not played.
+    fn jumps(&self) -> bool {
+        false
+    }
+
     /// UNKNOWN there: its launch is played to its end.
     fn hit_ends_launch(&self) -> bool {
         false

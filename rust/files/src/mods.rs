@@ -202,6 +202,15 @@ impl Mod {
         self.id.clone().filter(|own| !own.is_empty()).unwrap_or_else(|| called(&self.folder))
     }
 
+    /// The mods that it says it cannot do without, by their `ModID`: `ModDependencies` in Anno 1800,
+    /// `Dependencies/Require` in Anno 117.
+    pub fn needs(&self) -> impl Iterator<Item = &str> {
+        let paths: [&[&str]; 2] = [&["ModDependencies"], &["Dependencies", "Require"]];
+        let all = paths.into_iter().filter_map(|own| self.about.as_ref()?.at(own));
+        all.flat_map(|own| if let Json::List(own) = own { &own[..] } else { &[] })
+            .filter_map(Json::text)
+    }
+
     /// As one more archive of the game, which is what the rest of the program knows.
     pub(crate) fn archive(&self) -> Archive {
         let one = |(at, own): (usize, &Own)| {
@@ -630,6 +639,18 @@ pub fn read(wanted: &[PathBuf]) -> Result<Vec<Mod>, String> {
     Ok(found)
 }
 
+/// What the *mods* need and none of them is: the title of the one that says so, and the `ModID`.
+pub fn lacking(mods: &[Mod]) -> Vec<(String, String)> {
+    let is_there = |id: &str| {
+        mods.iter().any(|own| own.id.as_deref().is_some_and(|own| own.eq_ignore_ascii_case(id)))
+    };
+    let of = |own: &Mod| -> Vec<_> {
+        let lacks = own.needs().filter(|id| !is_there(id));
+        lacks.map(|id| (own.title(), id.to_owned())).collect()
+    };
+    mods.iter().flat_map(of).collect()
+}
+
 /// The files that several of *mods* bring, with their titles: the last one counts here.
 pub fn twice(mods: &[Mod]) -> Vec<(String, Vec<String>)> {
     let mut by_name: HashMap<&str, Vec<String>> = HashMap::new();
@@ -646,6 +667,21 @@ pub fn twice(mods: &[Mod]) -> Vec<(String, Vec<String>)> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn what_a_mod_needs_is_told_when_it_is_not_there() {
+        let one = |id: &str, about: &str| Mod {
+            id: Some(id.into()),
+            name: Some(id.into()),
+            about: Json::read(about),
+            ..Mod::default()
+        };
+        let old = one("a", r#"{"ModDependencies": ["B", "c"]}"#);
+        let new = one("b", r#"{"Dependencies": {"Require": ["d"], "Optional": ["e"]}}"#);
+        let none = one("f", r#"{"ModDependencies": null, "Dependencies": []}"#);
+        let told = |from: &str, id: &str| (from.to_owned(), id.to_owned());
+        assert_eq!(lacking(&[old, new, none]), [told("a", "c"), told("b", "d")]);
+    }
 
     /// A folder that goes with the test.
     struct Place(PathBuf);
