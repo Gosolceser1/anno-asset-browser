@@ -560,9 +560,14 @@ impl Town {
         for at in 0..=many {
             let place = [0, 1].map(|axis| {
                 let by = way[0] * sides[0][axis] + way[1] * sides[1][axis];
-                // The middle of one that stands slantwise can lie on a quarter of a tile.
-                (4.0 * (row.place[axis] + f64::from(at) * by)).round() / 4.0
+                row.place[axis] + f64::from(at) * by
             });
+            // Each on the grid like the first. Slantwise the middle of one whose ground is not even
+            // around it lies between the quarters of a tile; straight it cannot.
+            let place = match held.1 % 2 {
+                0 => place.map(|own| (4.0 * own).round() / 4.0),
+                _ => piece.snaps(&self.placement, place, held.1).unwrap_or(place),
+            };
             let rule = self.starts.by_tile.zip(thing.as_ref()).filter(|_| many > 0);
             if let Some((rule, thing)) = rule {
                 let tile = (place[0].floor() as i32, place[1].floor() as i32);
