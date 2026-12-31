@@ -23,6 +23,7 @@ mod artillery;
 mod as_ruin;
 mod before;
 mod blender;
+mod blender_sounds;
 mod bringing;
 mod burn;
 mod burns;
@@ -264,6 +265,8 @@ pub enum Told {
     Hides(std::collections::BTreeSet<usize>),
     /// What the user wants to see: light, edges, grid, camera, wireframe.
     Sees(wishes::Sees),
+    /// What the style check found of its pictures, for `wishes::Sees::Judges`.
+    Judged(std::sync::Arc<anno_files::style_marks::Marks>),
     /// How the object and its names are called has changed: `naming::told`.
     Names,
     /// Save the picture as a PNG file called after that name; the desk is told where.
@@ -355,6 +358,7 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
 }
 
 fn run(checks: bool) -> Result<String, String> {
+    card::driver_store::begins(); // before any other thread
     let (tell, told) = mpsc::channel();
     // The desk is the window with the list beside the picture; a check has none.
     let test = if checks { None } else { test_place::Place::wanted() };

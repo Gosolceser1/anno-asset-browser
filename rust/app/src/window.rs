@@ -25,6 +25,10 @@ const USUAL_DPI: i32 = 96;
 pub struct Place(isize);
 
 impl Place {
+    pub fn of(window: Pointer) -> Self {
+        Self(window as isize)
+    }
+
     pub fn pointer(self) -> Pointer {
         self.0 as Pointer
     }

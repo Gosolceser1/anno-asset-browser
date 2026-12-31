@@ -137,6 +137,7 @@ pub(super) fn text(why: Why) -> String {
     match why {
         Why::Taken(None) => "The building stands there".into(),
         Why::Taken(Some(_)) => "Something stands there".into(),
+        Why::TooTall(_) => "Too high to stand below that gate".into(),
         Why::TooFar => "Too far from the building".into(),
         Why::Loose => "It has to touch the building, or a module that does".into(),
         Why::Full(most) => format!("The game allows {most}"),

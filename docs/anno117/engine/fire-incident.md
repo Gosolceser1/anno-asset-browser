@@ -6,7 +6,7 @@ Nothing here is evidence for Anno 1800; its own is `docs/anno1800/engine/fire-in
 
 **Where the fires stand**
 
-- `CPropertyIncidentInfectable::TryStartInfection` 0x143731050 -> 0x143733860 -> placing 0x143c27560 (object, guid,
+- `CPropertyIncidentInfectable::TryStartInfection` 0x143731050 -> 0x143733860 -> placing 0x143c27560 (object, guid, **[Job 251, WRONG 2026-12-31: installed exe: TryStartInfection `0x1437348d0` (1509 B), helper `0x1437370e0` (996 B, calls ramp `0x143738510` and placing `0x143c2abd0` at `0x1437371ce`/`0x143737337`); old `0x143c27560` lies inside feedback movement tick `0x143c26f80`, not placement; full formulas in `docs/shared/fixes/particles-and-effects.md` Job 251]**
   mode, damage), for each entry of EffectsToSpawn.
 - How many: between the entry's least and most; with ScaleWithObjectSize the least grows with the object's area / 9;
   at least one; no more than the matching dummies x the effects quality (0.3, 0.5, 0.75, 0.85, 1.0).
@@ -23,8 +23,8 @@ Nothing here is evidence for Anno 1800; its own is `docs/anno1800/engine/fire-in
 
 **How large they burn**
 
-- 0x143734c90: the damage rises evenly from 0 to 255 in the 3000 ms after the start and falls to 0 in the 2000 ms
-  after the stop (`StopInfection` 0x143731640). DAMAGE_TRANSFORM of the effect files makes the flames larger with it.
+- 0x143734c90: the damage rises evenly from 0 to 255 in the 3000 ms after the start and falls to 0 in the 2000 ms **[Job 251, WRONG 2026-12-31: installed ramp is `0x143738510` (220 B), rise clamps minimum 1 (`clamp((now-q[+0x78])/3000*255, 1, 255)`), **refute fix:** fall `t=clamp((now-q[+0x80])/2000*255,0,255)` and byte returns `~u8(int(t))` (falls 255→0 over 2000 ms after stop); constants 3000@0x146324610, 2000@0x1463245f4, 255@0x146324540; see particles-and-effects.md Job 251]**
+  after the stop (`StopInfection` 0x143731640). DAMAGE_TRANSFORM of the effect files makes the flames larger with it. **[Job 251, WRONG 2026-12-31: installed StopInfection is `0x143734ec0` (2085 B); stop time `q[+0x80]=now` at `0x143735202`, sound stop at `0x14373521e`, `0x1437383f0(arg1,0)` at `0x143735463` (start path calls 1 at `0x143734c47`; refute fix); shipped IncidentInfection 23870 DamagePerTick 8, timers 1000..5000 ms, CanBeCured 1, MaxInfectionsPerBurst 4, RemovalInterval 720000..960000; see particles-and-effects.md Job 251]**
 
 **Used by the viewer**: the burning hole of the slicing tool (`app/burn_fire.py`) takes the effect files, the choice
 by direction, walls that burn outwards and the growth by damage. A building's own incident is not shown.

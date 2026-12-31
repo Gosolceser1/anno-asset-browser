@@ -126,9 +126,11 @@ fn corners(own: &Mesh, is_held: bool, glb: &mut Glb) -> Vec<(String, Json)> {
             own.normals.iter().map(|&way| long(way, [0.0, 1.0, 0.0])).collect();
         add("NORMAL".into(), glb.floats(&normals, Some(CORNERS), false));
         if own.tangents.len() == count {
+            // The games store it against the picture's u and turn it in their shaders; the third direction, against its
+            // v, is that of glTF: with the other two turned, its side turns too.
             let one = |&[x, y, z, side]: &[f32; 4]| {
-                let [x, y, z] = long([x, y, z], [1.0, 0.0, 0.0]);
-                [x, y, z, if side < 0.0 { -1.0 } else { 1.0 }]
+                let [x, y, z] = long([x, y, z], [-1.0, 0.0, 0.0]);
+                [-x, -y, -z, if side < 0.0 { 1.0 } else { -1.0 }]
             };
             let tangents: Vec<[f32; 4]> = own.tangents.iter().map(one).collect();
             add("TANGENT".into(), glb.floats(&tangents, Some(CORNERS), false));

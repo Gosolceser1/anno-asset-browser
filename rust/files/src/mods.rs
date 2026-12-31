@@ -601,7 +601,7 @@ fn alone_title(file: &Path) -> String {
 }
 
 /// The mods of what is *wanted*, in that order, each once.
-pub(crate) fn read(wanted: &[PathBuf]) -> Result<Vec<Mod>, String> {
+pub fn read(wanted: &[PathBuf]) -> Result<Vec<Mod>, String> {
     let mut found: Vec<Mod> = Vec::new();
     for own in wanted {
         if disk::is_dir(own) {

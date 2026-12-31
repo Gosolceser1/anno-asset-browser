@@ -1133,7 +1133,7 @@ byte **`[[0x1472e72e8]+0x410] != 0`** (`cmp byte [rax+410h],0` at `0x1425f0cd1`)
     `v = asin(-y) * 0.3183 + 0.5`: the top of the picture is the zenith. The numbers are read from `sky.fx` at run time.
   - The cube is 256 wide with 8 levels (`0x1425f08a9`), filtered with 1024 rays and 4096 times the roughness (`0x1425f1c22`). `LightColor`
     is the light on the ground (`0x1425f0013`).
-  - INFERRED: slot 23 at `0x1425f1a3e` makes the smaller levels, each the mean of four (`generate_mips.fx`, `0x14239c600`).
+  - INFERRED: slot 23 at `0x1425f1a3e` makes the smaller levels, each the mean of four (`generate_mips.fx`, `0x14239c600`). **[Job 246, confirmed 2026-12-31: call at `0x1425f1a3e` `FF 90 B8 00 00 00` is virtual slot 23 (`+0xB8`) of the `TmpHDRITarget` texture/render-target object (`manager+0xa0`, loaded `0x1425f1817`; refute fix: `0x1425f1836` is call CreateReflectionMap `0x1422aa8e0`), after 6 face draws and before `ConvolveSpecularCube` `0x1425f1a90`; target function/vtable NOT FOUND (allocator `0x14a686520` protected); mipper/`generate_mips.fx` link stays INFERRED; 1-level `TmpSkyTarget` path makes no `+0xB8` call; see `docs/shared/fixes/rendering-and-materials.md` Job 246.]**
   - 13 of the 47 documents are without `GroundColorAmbient` and 46 without `MoonLight`: neither may be asked for there.
   - `portrait_light_eerie` names no picture (10.7 says all 47 do). What the game shows then: UNKNOWN; the viewer works a sky out and says so.
 
@@ -1170,7 +1170,7 @@ byte **`[[0x1472e72e8]+0x410] != 0`** (`cmp byte [rax+410h],0` at `0x1425f0cd1`)
     semantics (values 3 and 4 only observed in 0x1425f0500 / 0x142564bd0).
   - How pass+0xac (manager+0x2c4 aurora strength) and pass+0xb0 (manager+0x2d5) reach the shaders of the
     "Sky Moon and Stars" pass (`0x142485d40`) and what `0x14aa85090` does with pass+0x10/+0x18; what the
-    vt23 call on TmpHDRITarget at 0x1425f1a3e is (mip generation or barrier; INFERRED) and RHI semantics
+    vt23 call on TmpHDRITarget at 0x1425f1a3e is (mip generation or barrier; INFERRED) and RHI semantics **[Job 246, confirmed 2026-12-31: it is slot `+0xB8` of the texture object's vtable (not the sky manager's table); what the target does remains INFERRED/UNKNOWN]**
     of wrapper vt2/vt47/vt51..; exact behaviour for UseAtmosphere==0 with empty EnvironmentMapPath (none
     shipped; not traced). Sky geometry techniques 0-3 are dispatched from 0x142485d40 as now proven in §10.4A.
   - Whether command 0x11b writes V+0xb38 only (immediate) or also V+0x98 directly (protected body); the

@@ -21,6 +21,7 @@ const FOLDER: &str = "Open a folder from outside the game";
 const KINDS: [(&str, &str); 3] =
     [("Object or packed mod", "*.cfg;*.zip"), ("Object", "*.cfg"), ("Packed mod", "*.zip")];
 /// For a .cfg that was opened alone, some of whose files are nowhere.
+const CLICKS: &str = "Double-click a line to see its building, with colours where they show it";
 const AROUND: &str = "Only what lies beside the .cfg was looked for. If its files are elsewhere in the \
                       mod, open the folder around it: ☰ > Open from outside the game > A folder…";
 /// The line of the card, and the start of what is said below.
@@ -157,6 +158,7 @@ fn chosen(
     }
     let (which, folder, _) = games.get(belongs(&counts)).ok_or("no game was found on this PC")?;
     let (which, folder) = (*which, folder.clone());
+    let opens = opens.or_else(|| crate::modded::opens(&folder, &with));
     let own = Outside {
         which,
         is_alone: is_file && with == from,
@@ -279,11 +281,29 @@ impl State {
         };
         crate::journal::tells(&format!("{FROM}: {said}"));
         let all = mods::wholes(shelf.game.mods());
-        let Some(file) = opens.or_else(|| all.first().cloned()) else {
-            return self.say(format!("{said} · there is no .cfg in it to open"));
+        // Many mods bring no object and only change those of the game.
+        let changed = if all.is_empty() {
+            anno_files::touched::touched(&shelf.game).unwrap_or_else(|why| {
+                self.tells("What it changes cannot be told", &why);
+                Vec::new()
+            })
+        } else {
+            Vec::new()
+        };
+        let said = match changed.len() {
+            0 => said,
+            1 => format!("{said} · it changes 1 entry of the game"),
+            many => format!("{said} · it changes {many} entries of the game"),
+        };
+        let Some(file) = opens else {
+            self.lists_nowhere();
+            return self.say(format!("{said} · nothing in it can be seen: only settings"));
         };
         self.page.set(Page::Assets);
         self.puts(&file, false);
+        if !changed.is_empty() {
+            self.lists_nowhere();
+        }
         self.say(match all.len() {
             0 | 1 => said,
             many => format!("{said} · {many} objects in it"),
@@ -341,17 +361,20 @@ impl State {
         let kept = Arc::clone(&self.style.borrow());
         self.starts("compare with the style of the game", "", None, move |works| {
             works.cannot_stop();
-            let lines =
+            let mut lines =
                 crate::modded::style(&shelf.game, &from, super::caches::folder().as_deref())?;
             *kept.lock().unwrap_or_else(|own| own.into_inner()) = lines.join("\n");
             let has_problems = has_faults(&lines);
+            lines.push(String::new());
+            lines.push(CLICKS.into());
             Ok(End { lines, has_problems, ..End::default() })
         });
     }
 
     /// The files that are nowhere, as the result of a job.
     pub(super) fn lists_nowhere(&self) {
-        let Some((brings, own)) = self.reached() else { return };
+        // Not counted yet: a mod that only changes settings names no file of its own.
+        let (brings, own) = self.reached().unwrap_or_default();
         let said = self.outside.borrow().as_ref().map_or_else(Vec::new, |own| own.said.clone());
         let is_alone = self.outside.borrow().as_ref().is_some_and(|own| own.is_alone);
         let which = self.outside.borrow().as_ref().map(|own| own.which);
@@ -365,9 +388,18 @@ impl State {
             let mods = shelf.iter().flat_map(|own| own.game.mods());
             // Also a path that was refused, or a file that cannot be read: `said` names them.
             let is_broken = mods.into_iter().any(|own| !own.problems.is_empty());
-            let changed = shelf.map_or_else(Vec::new, |own| crate::modded::changed(&own.game));
+            let changed =
+                shelf.as_ref().map_or_else(Vec::new, |own| crate::modded::changed(&own.game));
             let is_bad = |own: &String| own.starts_with("PROBLEM") || own.starts_with("NOT DONE");
             let has_problems = is_broken || !own.nowhere.is_empty() || changed.iter().any(is_bad);
+            let objects = shelf.as_ref().map_or_else(Vec::new, |own| {
+                let all = anno_files::touched::touched(&own.game).unwrap_or_default();
+                crate::modded::objects(&all, Some(&own.catalogue))
+            });
+            if !objects.is_empty() {
+                lines.extend([String::new(), "The entries of the game that it changes:".into()]);
+                lines.extend(objects.into_iter().map(|own| format!("  {own}")));
+            }
             if !changed.is_empty() {
                 lines.extend([String::new(), "What it changes in the game's lists:".into()]);
                 lines.extend(changed.into_iter().map(|own| format!("  {own}")));

@@ -208,19 +208,19 @@ User: "make the flowing lava river work too". Anno 117 only (`lava_scene_117.py`
   works through that constructor in the player's own exe at run time (0.9 s, once) and `lava_numbers_117.py` reads the
   result by the field order of the shipped `constants_inland_water.fxh`. Nothing is typed in; what cannot be read is
   logged as NOT FOUND and the lava is not drawn. MAX_RIVER_FLOW_SPEED, cIWWaveSpeed and the pieces per stretch: same file.
-- PROVEN, mesh and passes: strip builder `0x142512560`; flow picture (strips, ExpandFlow, Dilate) `0x142513c40`; draw
+- PROVEN, mesh and passes: strip builder `0x142512560`; flow picture (strips, ExpandFlow, Dilate) `0x142513c40`; draw **[Job 247, WRONG 2026-12-31 + refute fix: addresses are not function starts: `0x142512560` lies inside `0x142511c30` (3619 B; 0 direct callers); `0x142513c40` lies inside strip builder `0x1425136b0` (5615 B, called at `0x1425123a5`), not `0x142511c30`; `0x1425156c0` lies inside `0x142514d90` (2655 B flow-texture cluster manager, not a draw); flow-texture generation pass not read today; see `docs/shared/fixes/rendering-and-materials.md` Job 247]**
   `0x1425156c0`. The shaders are the shipped `LavaRiverDefault` of `water_inland_water.fx`, translated at run time.
 - When it flows: with "Work Attack 1" (Eruption 144837) the lava breaks out FadeStartTime 3 s into the phase, 5 s before
   the sequence, and spreads on. Under other sequences only the lasting river shows, by the shader's own rule.
 - Models are mirrored along X in the viewer, so the island is too. Measured against the volcano mesh: mirrored, the river
   points lie 0.87 m above it (median, 163 of 228 over the mesh); unmirrored 5.63 m.
-- PROVEN (Anno117.exe): cLavaTimer = max(0, scene time - start) / 1000, negated while the switch is off (0x142565df8 to
+- PROVEN (Anno117.exe): cLavaTimer = max(0, scene time - start) / 1000, negated while the switch is off (0x142565df8 to **[Job 247, shape confirmed, WRONG full formula refute-fixed 2026-12-31: `0x142565e14..e41` gives `max(0, (u32[obj+0x2c] - q[0x1472e72a0][+0x248] + [obj+0x38])/1000)` negated if `byte[0x1472e72a0][+0x324]==0`; obj `[[0x14746f610]+0x3dc8]`; lies in function `0x142564bd0` (6905 B); see rendering-and-materials.md Job 247]**
   0x142565e52). Start and switch are +0x248 and +0x324 of the object at [0x1472e72a0], set only by 0x1422e9cc0, which the
-  queue function 0x142d32fc0 calls for. A volcano's phase (0x142d30cd8 to 0x142d30d51; LavaConfig read at 0x142bcb990):
+  queue function 0x142d32fc0 calls for. A volcano's phase (0x142d30cd8 to 0x142d30d51; LavaConfig read at 0x142bcb990): **[Job 247, 2026-12-31: `0x142d30cd8` is NOT a function start — lies inside `0x142d304a0` (3392 B, StartPhase); LavaConfig reader `0x142bcb990` confirmed via both about; the 300 s rules were not re-read line by line today (INFERRED); see rendering-and-materials.md Job 247]**
   HasLava off: a running lava is stopped, 300 s ago; FadesOutLava: running since 300 s; FadesInLava: stopped since 300 s;
   at FadeStartTime the switch becomes what FadesInLava says, from now on (0x142d2eea9). Shipped: phase 144837 fades in at
   3 s, phase 145212 fades out at 600 s and plays no sequence. In `rust/files/src/lava_117/mod.rs` since 2026-12-26.
-- INFERRED: cIWHeightOffset is 0.
+- INFERRED: cIWHeightOffset is 0. **[Job 247, 2026-12-31 + refute fix: still INFERRED/NOT FOUND — constructor `0x14257e590` (87 B) tail-jumps to protected `0x14ae2aef0` (>=0x1478ed000; body NOT read/UNKNOWN); run stopped outside exe; no value in shipped file; see rendering-and-materials.md Job 247]**
 - VIEWER CHOICE: the River asset shows all rivers of that island fully flowed out, its splash on the lowest inner point of
   the longest river.
 - APPROXIMATE: one flow picture for all rivers instead of one per group; the grain is averaged over the edge smoothing's
@@ -1065,11 +1065,11 @@ gate `0x14a4b6580` and the reset `0x14ab83860` lie at/above `0x1478ed000` and st
 **PROVEN** the distance/size fade lives in **`0x1424c67e0`** (called from `0x1424c65b0` at
 `0x1424c669f`, with the camera view record at `[0x1472e7218]` and particle manager `[0x1472e7288]`):
 
-- **Particle manager (`MT_PARTICLE`, id `0x0e`, ctor `0x14259de60`, global `[0x1472e7288]`)** defaults
+- **Particle manager (`MT_PARTICLE`, id `0x0e`, ctor `0x14259de60`, global `[0x1472e7288]`)** defaults **[Job 250, confirmed 2026-12-31 + refute fix: bytes `0x14259e481..4c4` store +4d0=0.1f, +4d4=0.85f, +4d8=200f, +4dc=0, +4e0=0.98f, +4e4=2.5f, +4e8=0x01010101, +4ec=0, +4f0=0, +4f8=0, `[0x1472e7288]=this` at `0x14259e4d9`; NO later writer of fade fields +4d0..+4ec found below 0x1478ed000 (vtable `0x1455978f8` has 29 slots / 19 distinct non-default targets; `refs 0x1472e7288` 42 sites in 31 functions; slot 22 `0x14259fb00`→`0x1425a5360` writes `+4f8`; shutdown `0x14259e68a` clears global); only ObjectViewDistance `[0x1472e71b0]+0xd0` read live; see Job 250]** defaults
   written by the constructor (`0x14259e481..0x14259e4d8`): `+0x4d0 = 0.1f`, `+0x4d4 = 0.85f`,
   `+0x4d8 = 200.0f`, dword `+0x4e8 = 0x01010101` (so bytes `+4e8..+4eb = 1`), byte `+0x4ec = 0`,
   qword `+0x4f0 = 0`, then `[0x1472e7288] = this` (`0x14259e4d9`).
-- `0x1424c680f`: if byte `[manager+0x4e8] == 0` the function returns **0** (no fade). Otherwise:
+- `0x1424c680f`: if byte `[manager+0x4e8] == 0` the function returns **0** (no fade). Otherwise: **[Job 250, confirmed 2026-12-31 + refute fix: fade formula `0x1424c67e0` matches terms EXCEPT camera angle is `f[row+0x694]` (row = i[view+0x20]<u (q[view+0x48]-q[view+0x40])/5088 ? q[view+0x40]+i[view+0x20]*5088 : 0), not `view+0x694`; caller `0x1424c65b0` uses (1−f2)²; DelayFadeOut ×3, VolumeBlended skip; skips only if M_always!=0 + record flag/AlwaysVisible/WaveParticle 0x142633f90; see Job 250]**
   1. **Outer distance ramp**: only when `VolumeBlended [config+0xfb] == 0` (`0x1424c68f9..0x1424c6915`),
      `clamp((horizontal_dist - 0.6 * 200) / (200 - 0.6 * 200), 0, 1)` using `manager+0x4d8 = 200`
      (`0x1424c6917..0x1424c695d`); `VolumeBlended` skips this ramp.
@@ -4139,3 +4139,529 @@ Shipped shader source rows (all PROVEN, extracted to scratch `data/shaders/...`)
 ## Formulas whole (summary of F1-F6, d.2, d.4, d.6)
 
 All formulas above are in the sections named; numeric checks were given for F1 (t4=0.9 → weights 1/1/1/0.6), F2 (cam 100,50,100 → cell (90,27,90)), F4 (step 0.00024/frame), F5 (48000×0.3=14400), d.4 (cWetness 0.5 puddle 0 vs 0.7 → gloss 1; ripple intensity 1.5), d.6 (strength 1.03, direction (1,0)).
+
+## Job 249 — what happens when a ship is destroyed (both games: proven start paths; ship sink state machines UNKNOWN) (subagent 249; merged 2026-12-31)
+
+Date: 2026-12-31. Time-box 15 min hit before both ship-specific state machines were read. What follows is proven today
+from the exes; the ship-only parts (wreck lifetime, depth/tilt of a sinking hull, effect/sound timeline) are stated as
+NOT FOUND / not read, not guessed.
+
+## Front summary
+
+- **Anno 1800.** `death01` is SequenceID **1005** (properties.xml GlobalBalancing asset 2001270, datasets SequenceType
+  `death01`; exe string 0x1452c9a38, no code references it directly). The code that carries it is the destroy helper
+  `0x140c14650` (called once, from `CGameObject::Destruct 0x140c160f0` at `0x140c16487`): **only when destroy flags
+  bit 3 is set** does it call `0x140c156f0` (`0x140c14abb`). `0x140c156f0` creates the `Dying Object` visual asset
+  **1001521** at the object's position (comp 315 position minus 0.3 m in Y when available), spawns the object's
+  `Dying` effect via `0x141c586b0`, and — only if flags bit **2** is set and component 367 is absent — queues a
+  timed state **type 5, length 3000 ms** via `0x141c59870` (the collapse/sink-ghost record). It then resets the
+  object's mesh-property state (`0x1410661c0`, `0x14106bff0`). Player demolish flags (`0x37ff0`/`0x37fd0`) have bit 3
+  clear and never reach `0x140c156f0` (old note, re-confirmed from the same code today). Which caller passes bit 3
+  for a *ship killed in combat* was not found: **refute fix:** at least three bit-3 Destruct caller sites exist — `0x1402956b0` at `0x140295af1` passes literal `0x33ffc`, plus area-wide `CConstructionArea::DestroyAllBuildings 0x140b11ad0` (`0x37ffc`/`0x33ffc`) and `DestroyAllBlueprintBuildings 0x140b12470` (`0x37ffc`). **`0x37fbc` is NOT an 1800 immediate:** bytes `BC 7F 03 00` at `0x142669016` are displacement bytes of `80 3d ee bc 7f 03 00` (`cmp byte [0x145e64d08],0`); the 0x142668d20/0x37fbc health-destruction lead is removed. 1800 ship/health bit2+3 caller NOT FOUND.
+- **Anno 117.** No `death01` name in 117 settings or exe. The analogous destroy-flag dispatch is `0x14337fdb0`
+  (caller `0x1433814e0`), which today shows: bit 5 → sound event **6** (arg2==1) or **50** (arg2==2), proven from below-boundary call site `0x14337ff16/23/3d`, passed to **protected `0x14f1be8b0`** (>=0x1478ed000; body NOT read/UNKNOWN; refute fix — drop protected byte test/call details); bit 4 → `0x14337fef9` `0x143380230` (BlueprintStateChanged
+  event); bit 12/kind 2 + `b[obj+0xb4]&1` → `0x143703830`/`0x1434efb10` (affordability bookkeeping); bit 7 with
+  comp `q[obj+0x20]` → `0x1429f8cd0` health ruin-state query; bit 3 → `0x143380820` (`0x14337ff9e`), which creates the
+  same `Dying Object` **1001521** via protected `0x14e92ad90`, builds the effect position (component 386 direction,
+  normalised, plus offset; Y − 0.3 m), and sends the state-5 record through `0x1422d43a0` to protected `0x14a27b610` (body NOT read/UNKNOWN). **Refute fix:** state 5 (`r9b=5` at `0x143380bbe`) and 3000 ms (`[rsp+28h]=0xBB8` at `0x143380bac`) are PROVEN at the below-boundary call site, not an old-note guess; gated by `i[r6+0x10]!=-1`, `(arg2>>2)&1`, `0x14337d450(arg1)==0`. The ship sink animation itself
+  (`ship_02_sink.fbx` / `flagship_01_sink.fbx`, 117 `.cfg` Models/Animations, 8+28 references) and the ship's own
+  "Combat 106" sequence were **not read today**; the 117 destroy path shown is the generic object path, not yet proven
+  to be the ship's combat death path.
+- **Old docs:** the 1800 `0x140c156f0` and `0x14106bba0`/type-5 notes in ANNO1800-OBJECT-STATE-MAP.md (lines
+  3773, 3898, 3922) match today's code and are **confirmed 2026-12-31** as far as the code read goes. The 117
+  sink/tilt/alpha formula in ANNO117-OBJECT-CONDITION-BITS.md (`0x1424bb7b0`) was **not re-read today** — still a
+  lead, not confirmed here.
+
+## Evidence table — Anno 1800
+
+| Address / bytes (today's exe) | What the code does in the engine | Viewer use / finds again |
+|---|---|---|
+| `death01` text `0x1452c9a38`; asset 2001270 `GlobalBalancing` → `SequenceIDs/death01 = 1005`; datasets `SequenceType/death01` | Name-to-id mapping only; **no code references the string** (`both about death01`) | our show side reads 1005; finder: string `death01`, assets.xml line 740735, datasets.xml line 2292 |
+| `0x140c160f0` (993 B), `0x140c16487 E8 C4 E1 FF FF` | `CGameObject::Destruct`: logs, calls `0x140c14650(obj, u16 kind, flags, …, u16 look/variant)`, then removes from area/container | not used; bytes at `0x140c16487`; callers `0x140c16b80`/`0x1414ed750`/… (32 direct callers) |
+| `0x140c14650` (2013 B), call at `0x140c14abb`; bit3 test `(arg3>>3)&1` around `0x140c14a99` | Flag dispatch for destruction: bit 5 → `DestroySounds` event 7 (`0x140db8630`, `0x140c14892`); bit 14 + kind 2 → collapse starter `0x14106bba0`; **bit 3 → `0x140c156f0`** (death01/Dying path); bit 4 → ObjectDestroyed events | not used; finder: call at `0x140c14abb`, byte test order in old table |
+| `0x140c156f0` (1480 B), entry reads `b[b[thread+88]+0x1570]`, saves & clears it | **Destroy helper**: guards on `q[0x1462bc260]-8` and `i16(vt2)` vs `w[obj+0x2c]&0x3f`; calls factory `0x14088ae60(…, 1001521, 0, w[obj+0xc], obj+0x40, i[obj+0x4c], 2, 0)` → **Dying Object** asset 1001521 at object position; requires comps 328/338; position from comp 315 (`0x140ceffb0`) with **Y − 0.3** (`0x14550e0ec = -0.3f`), else raw `obj+0x40`; `0x141c586b0(renderMgr, u16(fxId), i[comp338+0x10], &pos)` spawns the Dying effect; if `(arg3>>2)&1` set and comp 367 absent → `0x141c59870(renderMgr, u16(id), len, type 5, payload, 3000, 0, 0xffffffff)`; then `0x14106c340`, clears state bits from `[0x1462da328]+0x80c..0x818`, copies moment transform, `0x1410661c0`/`0x14106bff0` (mesh state reset), writes thread byte back | **not used** (show waits: sinking of a ship). Finder: immediate `0xF4831` (1001521) at `0x140c157c8` region, literal `0xBB8` (3000) at `0x140c159c6`, call at `0x140c14abb` |
+| `0x141c586b0` (called at `0x140c1592c`), `0x141c59870` (called at `0x140c159e0`) | Render-manager queue entries (twice proven call pattern; details in STATE map Job 181/213 notes, not re-read separately today) | render queue |
+| `0x140b11ad0` (1906 B) / `0x140b12470` (2400 B) / `0x1402956b0` | DestroyAllBuildings / DestroyAllBlueprintBuildings and third caller `0x140295b0` at `0x140295af1` passing literal `0x33ffc` (bit 3+2), 3 bit-3 caller sites total (refute fix) | not a ship path |
+| `0x142669016` | **Refute fix (WRONG corrected):** `BC 7F 03 00` here is displacement bytes of `80 3d ee bc 7f 03 00` (`cmp byte [0x145e64d08],0`), NOT `0x37fbc`; 1800 exe has no `0x37fbc` immediate; delete health-destruction caller lead | NOT FOUND: 1800 ship/health bit2+3 Destruct calleres bit 3 |
+
+## Evidence table — Anno 117
+
+| Address / bytes (today's exe) | What the code does in the engine | Viewer use / finds again |
+|---|---|---|
+| `0x14337fdb0` (1151 B), called from `0x1433814e0` at `0x143381569` | Destroy-flag dispatch (mirrors 1800 `0x140c14650`): among others bits 12/4/5/7/3 (also 13->0x1433810a0, 14->0x143759c40, 1->0x14375fa70, 0->0x143760880, 8->0x142d16300, 17->0x14340f9c0, 9->protected 0x14e366410, 11->0x142cde880, 16->0x143801b90; refute fix): bit 12 + kind 2 + `b[obj+0xb4]&1` → `0x143703830`/`0x1434efb10`; bit 4 → `0x143380230` BlueprintStateChanged; **bit 5 → sound event 6 (arg2==1) / 50 (arg2==2)** passed to **protected `0x14f1be8b0`** (body NOT read; below-boundary call site `0x14337ff16/23/3d`; refute fix)(sound helper `0x14f1be8ea test b[arg1+0xb4],0x21`); bit 7 → `0x1429f8cd0(q[obj+0x20])` health ruin state; bit 3 → `0x143380820` at `0x14337ff9e` | not used; finder: call at `0x14337ff9e`, byte tests listed in notes |
+| `0x143380820` (2173 B), `0x14338091e` factory, `0x143380a60..abd` position, `0x143380bcd` protected call | Creates `Dying Object` 1001521 through protected `0x14e92ad90`; position from comp 403 / object `+0x9c/+0xa4`, comp 386 direction normalised (`t4 = x²+z²; if t4>0.01 unit length else 0`) added to comp's offset, **Y − 0.3** (`-0.3f`); comp 400 → `0x14373e740(r7,1)`; state-5 sender into `0x14a27b610` (protected, body ≥ `0x1478ed000`, **not read**; old note: 3000 ms) and events | not used; finder: immediate `0xF4831`, call at `0x14337ff9e` |
+| `0x1432efb60` (196 B) | Small function called from `0x1432e8dc0` (0), `0x1432ef1f0` and `0x1432ef670` — **refute fix:** callers pass `0x17fbc`, not `0x37fbc`; old note calls it health destruction; body NOT read today | keep as lead UNKNOWN |
+| `0x140c156b0` (560 B) | Not the ship path: used 4× in `0x140c15310`; 1800 `0x140c156f0` analog by address only, not to be confused | — |
+| Shipped: `ship_02_sink.fbx`, `flagship_01_sink.fbx` (117 `.cfg` Models>Animations; `flagship_01_sink` 28 refs/14 cfg, `ship_02_sink` 8 refs/7 cfg) | The sink animation clips exist on the ship models; 21 `.cfg` total per show-effects-polish lead (not recounted) | show of rust/effects |
+
+## Formulas proven today
+
+1. **1800 Dying-object placement** (`0x140c156f0`, `0x140c1588d..0x140c158e3`):
+   `pos = (comp315 position x, y − 0.3 m, z)` when comp 315 exists after `0x140ceffb0`, else `(obj.x, obj.y, obj.z)` from
+   `obj+0x40` (double) / `obj+0x48` (dword); **refute fix:** no "type=6 payload" — timed state type is `r9b=5`, payload pointer is `&[rbp-39h]` (`0x140c159ce lea rax,[rbp-39h]`), and the 6.0f at `[rbp-3Dh]` (`0x14550dc2c`) is one dword BELOW the struct start, not inside the passed payload (117 same: payload `[rsp+70h]`, 6.0f at `[rbp-74h]`). Range: one object position. Source: instruction literals `0x14550e0ec` (-0.3f). **Refute fix: timing fields** — `obj+0x50` duration 3000 ms, `obj+0x58` state 5; gate `b[obj+0x108] & 4`.
+2. **117 Dying-object placement** (`0x143380820`, `0x143380a60..0x143380ac2`): `dx,dz` = comp 386 `+0x70/+0x74`;
+   `L2 = dx²+dz²`; if `L2 > 0.01` then `(dx,dz)/sqrt(L2)` else `(0,0)`; `x = comp.x + ux`, `z = comp.z + uz`,
+   `y = comp.y − 0.3 m` (`s_254 + -0.3f`). Same structure as 1800, thresholds differ (`0.01` in 117 vs none in 1800).
+3. **1800 type-5 timed state length** (`0x140c156f0` at `0x140c159c6..0x140c159e0`): literal `3000 ms`, type `5`,
+   delay `0`, colour `0xffffffff`, only when `(flags bit 2)` set and `obj.vt3(367,1) == 0` and effect id lookup gave a
+   u16. **Not** proven today: how depth/tilt over that 3000 ms are computed on the ship model (collapses in old notes
+   are building collapse kinds 11/12; ship wreck lifetime unknown).
+
+## Shipped checks
+
+- 1800 `death01` = 1005: assets.xml line 740735 (asset 2001270 GlobalBalancing > GlobalConfig > SequenceIDs), datasets line
+  2292 (SequenceType). `Dying Object` asset 1001521 at assets.xml line 630094.
+- 1800 `death_01.rdm` named by 30 `.cfg`; `clipper_destruct.rdm` by 5 `.cfg` (example `data/graphics/vehicle/clipper/…`).
+- **Refute fix:** "`0x37fbc` byte pattern `BC 7F 03 00`: 1 occurrence at 0x142669016" is a false positive (displacement bytes of `cmp byte [0x145e64d08],0`, not a flags immediate); 1800 has no `0x37fbc` flag constant.
+- 117 no `death01`; `ship_02_sink` 7 cfg / 8 refs; `flagship_01_sink` 14 cfg / 28 refs (examples: `twitch_drop_01`,
+  `skin_01_caeso` ship_02 / flagship_01 cfgs).
+
+## Old-note marks (for parent to place; do not edit old text)
+
+- `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` line 3773 statement that `0x140c156f0` is only run when
+  destroy flags bit 3 set: **confirmed 2026-12-31** (code `0x140c14a99..abb`, call at `0x140c14abb`; helper reads
+  `shl 2`/bit 2 for the 3000 ms type-5 record).
+- Same doc line 3898 (`0x140c156f0` creates 1001521, `0x141c59870(...,5,...,3000)`): **confirmed 2026-12-31**; add that
+  the 3000 ms record is gated by destroy flags bit 2 and comp 367 absent (`0x140c15939..53`), and Y offset −0.3 m via
+  comp 315.
+- `docs/shared/fixes/sound.md` line 3629 (WRONG for normal demolish): **confirmed 2026-12-31** (player demolish flags in
+  callers `0x14027e880` → `0x37ff0`/`0x37fd0`, no bit 3).
+- `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` lines 4876/4891/4995 (117 collapse sink
+  `−0.1·pow2(min(t/0.05,1))−3t³`, tilt `clamp((t−0.1)/0.9,0,1)·π/2·0.05·0.5`, alpha `1−clamp((t−0.7)/0.3,0,1)`):
+  **not re-read today** — remains an unconfirmed lead for the parent (job 182 source `0x1424bb7b0`).
+- Same doc line 4876/4936 (`0x37fbc` from health destruction `0x1432efb60`): **refute fix:** `0x1432efb60` exists (196 B,
+  3 callers) and its callers pass `0x17fbc`, not `0x37fbc`; body unread; mark placed at line 4936 too.
+- `show-effects-polish.md` lines 950/967 are file/asset leads only, unitemised; their exact counts not recounted here.
+
+## Counts
+
+**Refute fix counts:** PROVEN (today): 9 facts/groups (1800 death01→1005; Destruct→0x140c14650; bit3→0x140c156f0; helper creates 1001521, −0.3 Y; bit2+comp367 gate for 3000 ms type 5; reset/cleanup; 117 dispatch call-site events 6/50 and other bits; 117 Dying-object placement; 117 factory call/state-5 3000 ms at call site/protected sender existence). Protected `0x14f1be8b0` body, 0x37fbc/0x142668d20 lead removed, and type-6 payload removed are NOT counted.
+INFERRED: 3 (117 destroy path is the one a sinking ship uses; 117 ship combat death path generic; wreck stays from ship `death_01.rdm`/`ship_02_sink` clip length).
+UNKNOWN / NOT READ: wreck lifetime; depth-over-time and tilt formulas for a sinking ship (both games); full effect and
+sound timeline of the sink; **refute fix:** 0x142668d20/0x37fbc lead removed (false positive — RIP displacement bytes); 117 `0x1432efb60` body and protected `0x14a27b610`/`0x14f1be8b0` bodies; 117 ship state machine ("Combat 106") and who starts it; 1800 `0x141c586b0`/`0x141c59870` internals (not re-read today).
+NOT FOUND: 117 `death01`; **refute fix:** 1800 ship/health bit-2+3 Destruct caller (0x37fbc not an 1800 immediate; three bit-3 callers are `0x1402956b0`@`0x140295af1` with `0x33ffc`, `0x140b11ad0`, `0x140b12470`).
+
+
+## Job 251 — Both games, each on its own: the course of a fire (subagent 251; merged 2026-12-31)
+
+Time-boxed extraction (~15 min): only what is below was re-read today with `anno_research.exe` (installed exes,
+`short/code/bytes/about`); everything else in the two old docs is marked as **not re-read today** (AGENTS §3 lead).
+No repo file edited; scratch only. All Anno 117 addresses cited are below 0x1478ed000.
+
+---
+
+## Front summary
+
+### Anno 1800
+- Fire = incident kind 0 (`FireIncident` asset 2001025, `IIncident` object `SEM` 0x200 B). Effects stand at the
+  building's `FireDummy` dummies (art asset cfg lists from old doc, not re-read today). Burn damage grows/flames
+  through intensity 0..100 → effect damage byte `int(intensity/100*255)`.
+- **One step of `TickInfectedBuildings` 0x140abf3d0** (per infected building, next time `q[comp+0x1e8]`):
+  - skipped while `now < q[comp+0x1e8]` (protected) or kind config missing;
+  - if debuff timer `f[comp+0x1d8] > 0`: `intensity -= f[comp+0x1d8]` (no roll this tick);
+  - else roll `r = U[0,100)` (0x141fa9690):
+    - grow term `G = (1 - A/100) * f[cfg+0x4c] * f[region + idx*48 + 0xd0]` where `A = f[comp+0x18+kind*88]`
+      (NOT intensity); factor `F = 0x140ac2b20(inc)` = `entry+0x70 chance / max(1, i[inc+0x15c])` (0 if no area
+      manager); if `F < 1` then `G += f[cfg+0x4c] / F`; zero while `i[comp+0x1dc] <= i[cfg+0x54]`;
+    - heal/bonus term `H = (A + f[cfg+0x50] - intensity) * f[region + idx*48 + 0xd4]`; if `F < 1` then `H *= F`;
+      clamp `H = max(H,0)`; clamp `H = min(H, 100 - G)`;
+    - `if G > r` → **action 3**; else `if G + H > r` → **action 1**; else **action 2** (tick counter++);
+      action stored in `b[comp+0x214]` (if active incident matches).
+    - next tick: `next = now + int((q[cfg+0x28] - q[cfg+0x20]) * U[0,1)) + q[cfg+0x20])` (0x140ac2a50, ms).
+    - **action 1**: `intensity = max(min(f[cfg+0x30], intensity + f[comp+0x1d4]), 0)` (this is the growth);
+    - **action 3**: `f[comp+0x1d8] = f[cfg+0x38]`, `b[comp+0x1e0] |= 2` (self-heal block timer; old doc called this "grow" — WRONG);
+    - update effects/proximity (`0x140ac2700`, `0x140ac28c0`), remove if intensity ≤ 0 (`0x140abb310`); if the
+      list becomes empty the manager stops the incident next tick.
+- **Burn damage**: `0x140cea3b0` applies `DamagePerFireTick` (asset 2001025: 20) through `0x140cec030` when the
+  building passes comp347 bit2 + obj+0x58 bit0 and is not debuffed/off; caller `0x14150d880`; `FireTickRateMs` (3000)
+  is at config `+0x2c`, timing consumer NOT traced today (UNKNOWN).
+- **Openings burn** (PROVEN today, code 0x141ca637e..0x141ca63d1): only models with `RenderPropertyFlags` bit 16
+  (`0x10000`, switch 0x141cc6176, `bt eax,0x10`) and a `.bfg`: in the MODEL draw `0x141ca61d0` each frame:
+  `m = ((min(N,4)+1)*B) >> 8`; `s = ((obj_addr>>6)&31) % N` (addr = state-0x50); mask = N-bit rotation of
+  `(1<<m)-1` left by `s`; debug bit 24 of renderer `[0x1462D7748]+0x310` forces `0xFF`; stored in `state+0x3C`
+  bits 1..8. (`debug bit24` wording from plan job 53, code at 0x141ca6363-77 re-read today.) B = state damage byte.
+- **Brigade**: shipped: building `institution_02 (Fire Department)` asset 1010463 has `IncidentResolver`:
+  `ResolverUnit 100579`, `SpecialUnit 100580`, `ResolvableIncidents Fire` (both about IncidentResolver today).
+  Story cfg list `ci_fire_story_01..03.cfg` (asset 2001025, old doc). When the brigade starts / travel / water
+  rate is in `CAreaIncidentManager` resolver code (0x14079e4d0, 0x1407a04b0) **NOT decoded** (UNKNOWN, out of box).
+  The only mechanical extinguish in the incident model re-read today is the debuff `f[comp+0x1d8]` subtraction above;
+  writer of that field besides action 3/reset was not found today (UNKNOWN).
+- **Ruin**: when HP reaches 0 (from repeated 20-damage fires), 1800 Job 239 / sound.md (confirmed 2026-12-30, not
+  re-read today): `HasRuinState` (Attackable+0x50) → `DeactivateToRuinState 0x140cf0090`, event 22 `BuildingRuined`
+  at 0x140cf075a, same cfg under Ruin condition bit 0x02000000, collapse 0x141caaf31; without `HasRuinState` →
+  Destruct 0x140c164e0 (`DestroySounds`, event 7).
+- **Sounds**: `IIncident` event mapping 0x140ac1770: kind 0 → event 19 `IncidentSounds/InfectedFire` (+0x250),
+  told in AddBuilding 0x140aba9c6, stopped RemoveBuilding 0x140abb9ed (sound.md, not re-read today); Murmur
+  `IncidentFire` → MurmurEvent 239956 Priority 10 WeightFactor 3 (SessionSoundConfig 9899004, `both about` today);
+  ruin sound see above.
+
+### Anno 117
+- Fire = infection kind (`IncidentInfection` asset 23870 "Infection Fire"): `DamagePerTick 8` (Percental 0),
+  `MinDamagerTimerMS 1000`, `MaxDamageTimerMS 5000`, `CanBeCured 1`, `MaximumInfectionsPerBurst 4`,
+  `RemovalInterval Min 720000 Max 960000` (ms), `IncidentMurmur IncidentFire`, `IncidentSoundEmitter BLDIncidentFire`,
+  `BurstEffects` (both about IncidentInfection today: assets.xml lines 14792-14808).
+- **Start** `CPropertyIncidentInfectable::TryStartInfection 0x1437348d0` (installed exe, bytes `48 8b c4 48 89 58 10 44 89 40 18 55 56 57 41 54`):
+  gates: host flag `b32 at [obj+0xb4]>>5` clear, `q[+0x68]==0`, check 0x143735f50 unless force; stores target asset
+  guid `q[+0x68]=arg2`, kind/guid `i[+0x70]=arg3`; start time `q[+0x78]=now` (session clock via
+  `[thread+88]+0x1c0` or `[0x1472e6600]+0x98+0x64`); stop time `q[+0x80]=0x7fffffffffffffff`; **refute fix:** clears bit 2 of `b[+0x108]` at `0x1437349fd & 0xfb` then ORs 4 (`0x143734a04`) when force arg4 or `b[asset+0x6e]!=0`; calls 0x1437370e0 (placing at 0x1437371ce/0x143737337), 0x1437374d0, 0x143737c30, starts incident
+  sound `0x143737f70(arg1,1)` at 0x143734b82.
+- **Effect placement** helper 0x1437370e0 (996 B; installed equivalent of old 0x143733860): computes damage byte
+  `r3 = 0x143738510(infection)` then calls placing `0x143c2abd0(obj, i[+0x70] guid, 0, u8(damage), &out, ...)` at
+  0x1437371ce (and 0x143737337 for spread target). 0x143c2abd0 is the dummy-placing function (position/direction;
+  vertical test 0.707 per its notes).
+- **Burn size curve** `0x143738510` (220 B; bytes `65 48 8b 04 25 58 00 00 00 ...`; called from 0x1437370e0 at
+  0x143737191, 0x143736230, 0x143041c30):
+  - before stop (`q[+0x80] == 0x7fffffffffffffff`): `t = clamp((now - q[+0x78]) / 3000 * 255, 1, 255)` (PROVEN; returns eax=int(t))
+    (clamp min is 1, not 0; 3000 ms at 0x146324610, 255 at 0x146324540);
+  - **refute fix:** after stop: `t = clamp((now - q[+0x80]) / 2000 * 255, 0, 255)` (`0x143738589 sub rax,rcx` = now−stop; 2000 at 0x1463245f4); returns `al = ~u8(int(t))` while xmm0 = un-inverted t (byte starts 255 at stop, falls 0 by stop+2000 ms). `now` = session clock (same as above, at 0x143738533-567).
+- **Stop** `StopInfection 0x143734ec0` (2085 B; bytes `40 55 53 56 57 41 54 41 55 41 56 41 57`): logs, sets
+  stop time `q[+0x80] = now` (0x1437351f7/0x14373529b→0x143735202), clears active `q[+0x68]=0, i[+0x70]=0`
+  (0x14373530b/0x143735301), ends incident sound `0x143737f70(arg1,0)` at 0x14373521e, calls **refute fix:** `0x1437383f0(arg1,0)`
+  at 0x143735463, sends area-incident resolution notifications 0x143784160/0x1437841a0 at 0x143735294/0x1437352ba.
+- **Sound**: `IncidentSoundEmitter BLDIncidentFire` (+0x4a, reader 0x142969ad0; sound.md Job 78: type 16
+  `IncidentSounds/BLD_IncidentFire` +0x4e8, loop; starts/stops through 0x143737f70→0x143783cc0, which also sets
+  SessionSoundConfig switch `ObjectInfectedSwitch`). Today's short confirms start at 0x143734b82 and stop at
+  0x14373521e. Asset 24161 "Infection Inferno" also uses `BLDIncidentFire` (both about today).
+- **Damage / cure / spread / removal**: shipped values above; the code that consumes DamagePerTick every
+  1000..5000 ms, MaximumInfectionsPerBurst, RemovalInterval, CanBeCured and the resolver that sends firefighters
+  (`CPropertyIncidentResolver::SendResolverToTarget 0x143768470`; `DistributeResolvers 0x143046890/0x143095db0`)
+  were NOT decoded today (UNKNOWN). Reader `0x142969ad0` stores DamagePerTick at struct +0x18, CanBeCured +0x28,
+  MaximumInfectionsPerBurst +0x2c (both about today); RemovalInterval sub-reader 0x14233f7a0 stores Min/Max.
+- **Ruin**: HP 0 → 117 `RuinStateHelper::EnterRuinState 0x1437b09a0`; sounds OBJ_RuinedByCombat 51 / OBJ_RuinedOwned
+  19 / OBJ_RuinedNotOwned 63 (sound.md, confirmed 2026-12-30, not re-read today); ruin cfgs given by asset
+  (`RuinStateConfig`/`RuinCfgs`; show-effects-polish.md, not re-read today).
+- **Openings**: Anno 117 has no burnt-hole mask (burnt_1800.rs `Burnt::read` returns None for 117; plan job 53/239).
+
+---
+
+## Evidence tables (what was read today, 2026-12-31)
+
+### Anno 1800 (installed Anno1800.exe)
+
+| Address | Bytes (first) / constants | What the code does in the engine | Viewer use / finder |
+|---|---|---|---|
+| `0x140abf3d0` TickInfectedBuildings (2455 B) | `48 8b c4 48 89 48 08 55 53 56 57 41 54` | One tick of all infected buildings of an incident: debuff subtraction, grow/heal chance roll, intensity change, effect/proximity update, remove at ≤0. Called from base tick 0x140ab9120 at 0x140ab9136. | Not used (viewer has no incident manager; old doc 22.7). Finder: bytes. |
+| `0x140abf6e8` (inside) | code: `call 0x140ac2b20; comiss xmm12,xmm0; jbe; movss xmm1,[r14+4Ch]; divss xmm1,xmm0; addss xmm6,xmm1` | Grow chance: if `0x140ac2b20` result < 1, adds `f[kindCfg+0x4c]/result` to `(1-A/100)*f[cfg+0x4c]*f[region+idx*48+0xd0]`. | Not used. Finder: bytes around 0x140abf6ed. |
+| `0x140abf7a2..7d6` (inside) | code: `mulss xmm7,[rdx+rcx*8+0D4h]; call 0x140ac2b20; comiss xmm12,xmm0; jbe; mulss xmm7,xmm0` | Heal/bonus chance: `(A + f[cfg+0x50] - intensity) * f[region+idx*48+0xd4]`, multiplied by factor only when factor < 1, clamps ≥0 and ≤100-G. | Not used. Finder: bytes. |
+| `0x140abf84e..8a8` (inside) | short: action 3 writes `f[comp+0x1d8]=f[cfg+0x38]`, `b[comp+0x1e0]|=u8(v35-1)` (=2); action 1 writes `f[comp+0x1d0]=max(min(f[cfg+0x30], comp+0x1d4 + old),0)` | Action 1 = intensity growth by `comp+0x1d4` up to `cfg+0x30`; action 3 = set self-heal block timer (`cfg+0x38`) and flag bit 2. | Not used. Finder: bytes at 0x140abf850 (`f[r6+1d8]`), 0x140abf858 (`or`). |
+| `0x140ac2a50` (208 B) | `48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 20` | Schedules next tick: `next = now + int((q[cfg+0x28]-q[cfg+0x20])*U[0,1)) + q[cfg+0x20])` (U = 0x141fa9690(rng,0,1)); stores `q[comp+0x1e8]` if comp active IID matches incident. | Not used. Finder: bytes; called at 0x140aba9d1 and 0x140abf826. |
+| `0x140ac2b20` (233 B) | `48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 40` | Area chance factor for incident kind: `0x1407a0190(areaMgr entry, kind) / max(1, i[incident+0x15c])`; returns 0 when `[thread+88]+0x15a8`/`+0xb0` missing; refreshes thread cache from 0x14025fd30. | Not used. Finder: bytes; called 0x140abf6e8/72a/7b1. |
+| `0x140ac1bc0` (89 B) | `r1 = [0x1462da330].vt3(asset 2001023); r4 = 0x14202c290(2001025 for kind)` | Kind config getter: general asset 2001023 → kind GUID (kind 0 = 2001025) → `0x14202c290` property struct (`+0x20/+0x28` qword next-tick min/max ms, `+0x30` limit, `+0x38` block time, `+0x4c/+0x50` chance terms, `+0x54` int tick threshold). | Not used. Finder: bytes. |
+| `0x14089f230` (83 B) | `48 83 ec 28 48 8b 0d f5 b0 a3 05 ba 7f 88 1e 00` | Getter for the FireIncident property struct: general 2001023 → kind 0 asset (2001025) → `0x14202c890`; returns `+0x28` = DamagePerFireTick (old reader 0x14227d2f0: +0x28 DamagePerFireTick, +0x2c FireTickRateMs). Referenced at 0x140cea445/0x140cee02a/0x140cf3922. | Not used. Finder: bytes `ba 7f 88 1e 00`. |
+| `0x140cea3b0` (338 B) | `40 56 48 83 ec 40 48 8b f1 ba 5b 01 00 00` | Applies fire tick damage: requires comp347 `b[+0x10]&4`, obj `b[+0x58]&1`, incident exists (`b[inc+0x23]==0`) unless debuff branch; `v2 = i[r5+0x28]` (DamagePerFireTick 20); if `v6>0` calls damage `0x140cec030(healthComp, float(v6), pos, owner, 0)`. Called from 0x14150d880 at 0x14150da52. | Not used. Finder: bytes; getter call at 0x140cea445. |
+| `0x141cc6176` | `41 8b 44 24 38 0f ba e0 10 0f 83 46 07 00 00` | `bt eax,0x10` on RenderPropertyFlags: gates burnt-hole path (`.bfg`, voxel, damage effect) when bit 16 (0x10000) clear. | Used: `rust/files/src/burnt_1800.rs` SWITCH pattern; test asserts bit 0x10000. Finder: bytes `418b4424380fbae0??`. |
+| `0x141ca61d0` MODEL draw (1389 B, 5 parts) → `0x141ca637e..0x141ca63d1` | `0f b6 44 24 60 b9 04 00 00 00 44 3b d9 41 b9 01 00 00 00...`; `c1 e9 08`; `83 e0 1f`; `41 f7 f3` (div N) | Computes burnt-hole mask each frame: `m=((min(N,4)+1)*B)>>8`; `s=((state-0x50)>>6 & 0x1F) % N`; `mask = (((1<<m)-1)<<s | >>N) & ((1<<N)-1)`; stored `state+0x3C` bits 1..8 (`& 0xFFFFFE01`, `mask<<1`). Debug bit 24 of `[0x1462D7748]+0x310` (`shr 0x18; test 1`) → 0xFF; N=0 → 0. | Used: `burnt_1800.rs` `Opening::open` (formula identical; constant extraction most=4, shift=8, starts=32) and `rust/render` shader path. Finder: bytes `0fb6442460b9??...`. |
+| `0x140ed2b10` placement, `0x140ac2de0` AddEffect, `0x140ac28c0` damage message, `0x140ac2700`/`0x140ac1c20` proximity, `0x140ed32f0` damage byte `int(intensity/100*255)`, `0x140ac1770` sound event map | (not re-read today) | Old doc 1800 fire-incident.md 22.x: placement at FireDummy, direction select, damage byte, effect damage update, sounds. | Leads only today. |
+
+### Anno 117 (installed Anno117.exe; all < 0x1478ed000)
+
+| Address | Bytes (first) / constants | What the code does | Viewer use / finder |
+|---|---|---|---|
+| `0x1437348d0` `CPropertyIncidentInfectable::TryStartInfection` (1509 B) | `48 8b c4 48 89 58 10 44 89 40 18 55 56 57 41 54` | Starts an infection on a game object: gates, sets `q[+0x68]=arg2`, `i[+0x70]=arg3`, start time `q[+0x78]=now`, stop time `q[+0x80]=0x7fffffffffffffff`, clears flag bit2, calls effects helper 0x1437370e0 at 0x143734a36, starts incident sound `0x143737f70(arg1,1)` at 0x143734b82, logs "Started incident infection {} on object {}". | Not used (no incident code in rust). Finder: name in NAMES-FUNCTIONS, bytes. |
+| `0x143734ec0` `StopInfection` (2085 B) | `40 55 53 56 57 41 54 41 55 41 56 41 57` | Ends infection: logs, sets stop time `q[+0x80]=now`, clears `q[+0x68]/i[+0x70]`, ends sound `0x143737f70(arg1,0)` at 0x14373521e, **refute fix:** calls `0x1437383f0(arg1,0)` at `0x143735463` (start path calls it with 1 at `0x143734c47`), area resolution 0x143784160/0x1437841a0. | Not used. Finder: bytes; name. |
+| `0x143738510` damage ramp (220 B) | `65 48 8b 04 25 58 00 00 00 4c 8b c9`; constants 3000 @0x146324610, 2000 @0x1463245f4, 255 @0x146324540, 1 @0x146323cb0 | Burn size 0..255: rise `clamp((now-q[+0x78])/3000*255, 1,255)`; after stop `clamp((q[+0x80]-now)/2000*255, 0,255)`, return low byte `~u8(int(v))` on stop branch. | Not used (old viewer burn_fire not read this job). Finder: constants/bytes. |
+| `0x1437370e0` effects helper (996 B) | `48 89 4c 24 08 55 53 56 57 41 54 41 55 41 56 41 57` | Called from TryStartInfection 0x143734a36; gets damage r3 = 0x143738510(arg1) at 0x143737191; places first effect `0x143c2abd0(obj, i[+0x70], 0, u8(r3), &out, ...)` at 0x1437371ce; **refute fix:** no −128 sentinel test exists; `q[q[arg1+8]+0x80]` is a lookup key passed to `0x140bdbb20(r4+0x48,&key)`; related-building loop via `0x142d16f90` runs when session area/manager lookup returns non-null and places second `0x143c2abd0` at `0x143737337`; also called from `0x14ff8cc50` at `0x14ff8cc60`. | Not used. Finder: call sites in TryStartInfection. |
+| `0x143c2abd0` effect placement (1430 B) | `48 8b c4 48 89 58 10 44 89 40 18 55 56 57 41 54` | Places one infection effect on an object: looks up asset guid (arg2) → 0x142a1f3d0, reads its effects; mode arg3 0; damage arg4; orientation 0.707 vertical test (notes); called at 0x1437371ce/0x143737337. | Not used. Finder: calls from 0x1437370e0. |
+| `0x142969ad0` IncidentInfection reader | (from `both about DamagePerTick/CanBeCured/...` today) | Reads IncidentInfection tags: DamagePerTick → struct +0x18 (0x1427a00d0 Value/Percental), IncidentSoundEmitter → +0x4a (sound.md), CanBeCured → +0x28, MaximumInfectionsPerBurst → +0x2c, RemovalInterval by 0x14042b7a0 (Min/Max sub-reader 0x14233f7a0). | Not used. Finder: tag names. |
+| `0x143768470` `CPropertyIncidentResolver::SendResolverToTarget` (1149 B) | (not read beyond `about`) | Name only: resolver unit sent to target; called from 0x14373aae0 at 0x14373ab7e/0x14373aef2. Body NOT read today (UNKNOWN). | Not used. |
+
+`0x143c26f80` (1578 B) = movement tick of session/area feedback units (calls the session getter); old doc's
+`0x143c27560` lies inside it, not a placement function today.
+
+---
+
+## Old-note marks (for parent to place; quote + correction, 2026-12-31)
+
+### `docs/anno1800/engine/fire-incident.md`
+- Doc has **no `confirmed` dates anywhere**; all of it is unconfirmed in today's exe unless re-read above. Only
+  these were re-read today PROVEN: 0x140abf3d0 TickInfectedBuildings (partial formula corrections below),
+  0x140ac2a50, 0x140ac2b20, 0x140ac1bc0, 0x14089f230, 0x140cea3b0 (first part), 0x141cc6176, 0x141ca637e.
+  Every other address/claim in the doc (0x140ed2b10 placement, 0x140ac2de0 AddEffect, 0x140ac33d0 RemoveEffect,
+  0x140ac28c0, 0x140ac2700/0x140ac1c20, readers 0x142274390/0x142276430/0x14227d2f0, manager/area manager
+  tables, start path 0x14089f980/0x14089fd30/0x1408a3340, Riot/Illness/Explosion code, shipped counts) is
+  **not re-read today** (lead).
+- **WRONG (2026-12-31)** line 459: "`t6 = (1 - intensity/100) * f[config+0x4c] * f[regionAsset2002450 + stage*48 + 0xd0]`"
+  — intensity is not in `t6`; code reads `t4 = f[comp + 0x18 + kind*88]` and uses `(1 - t4/100)`. Also old text
+  omits the `+ f[cfg+0x4c] / F` addition when factor `F = 0x140ac2b20` < 1 and the skip while
+  `i[comp+0x1dc] <= i[cfg+0x54]`.
+- **WRONG (2026-12-31)** line 463-464: "if grow > roll action 3 (grow); else if sum+bonus > roll action 1 (heal)"
+  — code: action 1 (`v35=1`) raises intensity `f[comp+0x1d0] = max(min(f[cfg+0x30], old + f[comp+0x1d4]),0)`;
+  action 3 (`v35=3`) writes `f[comp+0x1d8] = f[cfg+0x38]` and sets flag. Labels are swapped.
+- **WRONG (2026-12-31)** line 469: "sets `comp+0x1e0 |= 1` (`v35-1`)" — `v35-1` for v35=3 is **2** (mask 0x2),
+  proven at 0x140abf858.
+- **REFINED (2026-12-31)** line 460-461: self-heal term is `(t4 + f[cfg+0x50] - intensity) * f[region+idx*48+0xd4]`,
+  multiplied by `0x140ac2b20` result only when that result < 1 (i.e. × min(1, F)), then clamped ≥0 and
+  ≤ 100 - grow (0x140abf7a2..7d6). `F` itself = `0x1407a0190(entry, kind) / max(1, i[incident+0x15c])`, 0 if no
+  area manager.
+- **CONFIRMED (2026-12-31)** line 466-468 schedule formula in 0x140ac2a50: `next = now + int((q[r1+0x28]-q[r1+0x20])*U[0,1)) + q[r1+0x20])`; `r1` is
+  kind config from 0x140ac1bc0 (qwords at +0x20/+0x28), U = 0x141fa9690(rng,0,1), now at `[0x1462bc248]+0x78+0x64`
+  or session+0x1580+0x518.
+- **CONFIRMED (2026-12-31)** line 366-368 debuff branch: if `f[comp+0x1d8] > 0`, `comp+0x1d0 -= f[comp+0x1d8]`
+  (and ticks skip the roll).
+- **CONFIRMED (2026-12-31)** line 452-478: TickInfectedBuildings entry/exit structure, logs, RemoveBuilding at ≤0,
+  effect/proximity updates 0x140ac2700/0x140ac28c0.
+
+### `docs/anno117/engine/fire-incident.md`
+- Whole doc decoded 2026-12-24 in an older build; no `confirmed` mark in installed exe. Re-read today:
+  0x1437348d0 (TryStartInfection), 0x143734ec0 (StopInfection), 0x1437370e0 (old 0x143733860),
+  0x143738510 (damage ramp; old 0x143734c90), 0x143c2abd0 (placement).
+- **WRONG (2026-12-31)** line 9 "`TryStartInfection` 0x143731050": installed exe `CPropertyIncidentInfectable::TryStartInfection`
+  is **0x1437348d0** (1509 B; NAMES-FUNCTIONS and `about`), bytes `48 8b c4 48 89 58 10 44 89 40 18...`.
+- **STALE (2026-12-31)** line 9 "-> 0x143733860": installed equivalent is **0x1437370e0** (996 B), called by
+  0x143734a36; calls damage ramp 0x143738510 and placement 0x143c2abd0.
+- **WRONG (2026-12-31)** line 9 "placing 0x143c27560 (object, guid, mode, damage)": in installed exe 0x143c27560
+  lies inside 0x143c26f80 (1578 B, movement tick of session/area feedback units, called from 0x143da8f80 and
+  0x143db5410), not placement. The placing call is to **0x143c2abd0** (1430 B) with args (object, guid `i[+0x70]`,
+  mode 0, `u8(damage)` from 0x143738510, &out, ...) at 0x1437371ce and 0x143737337.
+- **WRONG/REFINED (2026-12-31)** line 26: "`0x143734c90`: the damage rises evenly from 0 to 255 in the 3000 ms
+  after the start and falls to 0 in the 2000 ms after the stop" — installed function **0x143738510** (220 B);
+  rise formula clamps **minimum 1** (`clamp((now-q[+0x78])/3000*255, 1, 255)`), fall `clamp((q[+0x80]-now)/2000*255,
+  0, 255)`; start time `q[+0x78]=now` set in TryStartInfection 0x1437349d7, stop sentinel 0x7fffffffffffffff at
+  0x1437349e5 and stop time now at StopInfection 0x143735202. Constants 3000@0x146324610, 2000@0x1463245f4,
+  255@0x146324540.
+- **STALE (2026-12-31)** line 27 "`StopInfection` 0x143731640": installed **0x143734ec0** (2085 B).
+- **NOT RE-READ TODAY** lines 10-22 (EffectsToSpawn counting 0.3/0.5/0.75/0.85/1.0, dummy functions
+  0x143c27b00/0x143c28130, reader 0x142965320, enum 0x145653ac8, 0.707 test address, MinDummyHeight, PickRandomCFG
+  0x143c28a60, shipped dummy counts, asset 23870 list) — leads only. Today's shipped check `both about EffectsToSpawn`
+  confirms asset 23870 lines 14723+ (CFGs fire_roof_damage_01/fire_mid_damage_01, PickRandomCFG 1, Amount Min 2
+  Max 8 ScaleWithObjectSize 1, DummyData FireDummy ScaleWithDummySize 1).
+- **ADDED today (shipped, not code)**: IncidentInfection asset 23870 values: DamagePerTick 8 (Percental 0),
+  MinDamagerTimerMS 1000, MaxDamageTimerMS 5000, CanBeCured 1, MaximumInfectionsPerBurst 4, RemovalInterval
+  720000..960000, IncidentMurmur IncidentFire, IncidentSoundEmitter BLDIncidentFire, BurstEffects; asset 24161
+  "Infection Inferno" also IncidentSoundEmitter BLDIncidentFire.
+
+---
+
+## Formulas (whole, as proven today)
+
+### Anno 1800 fire tick (`0x140abf3d0`, `0x140ac2a50`, `0x140ac2b20`)
+Units: times in ms of session clock (`now`); intensity 0..100 (`f[comp+0x1d0]`); chances in percent (0..100).
+```
+now      = session clock; **refute fix:** if t1!=0 and mode not in {4,5} → q[t1+0x518] else q[[0x1462bc248]+0x78]+0x64 (mode 7 uses t1 path)
+skip tick if now < q[comp+0x1e8]  (protection deadline)  or kind config missing
+if intensity(active kind) and f[comp+0x1d8] > 0:
+    f[comp+0x1d0] = intensity - f[comp+0x1d8]      (clamped only at the removal check <= 0)
+else:
+    A   = f[comp + 0x18 + kind*88]
+    idx = i16(w[q[regionObj+0x38] + 0x1a])         (region/stage index)
+    reg = 0x142019d90(asset 2002450)               (DifficultySettings-ish block)
+    G   = 0                                     if i[comp+0x1dc] <= i[cfg+0x54] or cfg missing
+        = (1 - A/100) * f[cfg+0x4c] * f[reg + idx*48 + 0xd0]   otherwise
+    F   = 0x140ac2b20(incident) = 0x1407a0190(areaEntry, kind) / max(1, i[incident+0x15c])   (0 if no area mgr)
+    if F < 1: G = G + f[cfg+0x4c] / F
+    H   = (A + f[cfg+0x50] - intensity) * f[reg + idx*48 + 0xd4]
+    if F < 1: H = H * F
+    H   = max(H, 0)
+    H   = min(H, 100 - G)
+    r   = U[0,100)   (0x141fa9690(rng,0,100))
+    action = 3 if G > r else (1 if G + H > r else 2)
+    if action == 2: i[comp+0x1dc] += 1
+    store action b[comp+0x214], r f[comp+0x218], G f[comp+0x21c], H f[comp+0x220] (if active IID matches)
+    (0x140ac2a50) next = now + int((q[cfg+0x28] - q[cfg+0x20]) * U[0,1)) + q[cfg+0x20]   -> q[comp+0x1e8]
+    if action == 1: f[comp+0x1d0] = max(min(f[cfg+0x30], intensity + f[comp+0x1d4]), 0)
+    if action == 3: f[comp+0x1d8] = f[cfg+0x38]; b[comp+0x1e0] |= 2
+    update proximity 0x140ac2700(inc, obj, old, new) and effect damage 0x140ac28c0(inc, oid, old, new)
+    if active kind matches and new intensity <= 0: RemoveBuilding 0x140abb310(inc, &tmp, building, 0)
+```
+Shipped values (properties.xml defaults + asset 2001025, old doc; values not re-read today): IntensityBaseInterval
+5000..15000 ms default, asset 2001025 InfectionBaseIntervalMax 40000; IntensityLimit 100; IntensityIncreaseRate 5;
+DefaultIntensity 25; IntensityIncreaseBaseChance 50; IntensitySelfHealBaseChance 5 (+10 additional); IntensitySelfHealRate
+0.025; ProtectedTime 60000; IntensitySelfHealBlockingTicks 5. DamagePerFireTick 20 / FireTickRateMs 3000.
+
+### Anno 1800 burnt-hole mask (`0x141ca637e..0x141ca63d1`, MODEL draw `0x141ca61d0`)
+Units: N = number of DamageImpacts (byte[cfg+0x138], 0..8); B = damage byte 0..255 of the object's state;
+addr = state pointer - 0x50 (object address in memory, usize).
+```
+if N == 0: mask = 0
+else:
+  m    = ((min(N,4) + 1) * B) >> 8          ; 0..min(N,4) (refute fix; not 0..N)
+  s    = ((addr >> 6) & 0x1F) % N           ; which hole is first
+  row  = ((1 << m) - 1) << s                ; opens m consecutive holes from s
+  mask = (row | (row >> N)) & ((1 << N) - 1) ; wraps around N bits
+if debug bit 24 of renderer [0x1462d7748]+0x310 set: mask = 0xFF
+store mask at state+0x3C bits 1..8 (word: (old & 0xFFFFFE01) | (mask << 1))
+```
+When bit 16 of RenderPropertyFlags is 0, or no `.bfg`/NumDamageImpacts 0, nothing is opened. Geometry of each hole:
+.bfg `Config/DamageImpacts` N×16 bytes float4 (centre xyz, radius) object-space metres mapped into each MODEL by
+reversing `ORIENTATION_TRANSFORM` chain `p' = R(q_conj)(p - pos)/scale`, `r' = r/scale` (burnt_1800.rs in_model,
+exe 0x141cb1770 per old doc; not re-read today); solidity per MODEL from `.bfg` VoxelVolume gated by MODEL slot 8
+0x141cb0540 (old doc).
+
+### Anno 117 burn size (`0x143738510`)
+Units: ms session clock `now`; result 0..255 (effect damage byte).
+```
+start = q[arg1+0x78] (set to now in TryStartInfection 0x1437349d7)
+stop  = q[arg1+0x80] (0x7fffffffffffffff until StopInfection sets now at 0x143735202)
+if stop == 0x7fffffffffffffff:
+    t = clamp((now - start) / 3000 * 255, 1, 255)     ; rise, lower bound 1
+else:
+    t = clamp((now - stop) / 2000 * 255, 0, 255)      ; fall (refute fix; byte returns ~u8(t), starts 255 at stop, 0 by stop+2000 ms)
+    return byte ~u8(int(t)) and xmm0 = t
+```
+Constants: 3000 @0x146324610, 2000 @0x1463245f4, 255 @0x146324540, 1 @0x146323cb0.
+
+---
+
+## Shipped checks (today, `both about` / `both index` style queries)
+- 1800 `FireIncident` 2001025 (assets.xml 699275 etc), template line 40186; `IncidentFire` property holds
+  BombardmentFireChance (HP 50..90→10, 30..50→25, 20..30→50, <=20→75), DamagePerFireTick, FireTickRateMs;
+  Murmur `IncidentFire` → MurmurEvent 239956 Priority 10 WeightFactor 3 (SessionSoundConfig 9899004).
+- 1800 `IncidentResolver`: asset 1010463 `institution_02 (Fire Department)`: ResolverUnit 100579, SpecialUnit
+  100580, ResolvableIncidents Fire; asset 1010462 Police: 100581/100582 Riot.
+- 1800 `FireDummy`: 685 `.fc` files name a `FireDummy`; `FireDummy_1` 665 `.fc` / 71 `.ifo`.
+- 117 `IncidentInfection` 23870 "Infection Fire" values listed above; `IncidentSoundEmitter` default OBJActive,
+  3 assets use BLDIncidentFire (23870, 24161 Infection Inferno, 145114 Infection Mines); `DamagePerTick` 8 assets
+  (Value 8 only in 23870); `CanBeCured` 1 in 3; `MaximumInfectionsPerBurst` 4 in 23870; `RemovalInterval`
+  720000..960000 in 3 (23870, 24200, 24207); `EffectsToSpawn` 38 assets; `IncidentFire` property in 117 only
+  holds `TriggersWildfire` (asset 145233 Fire RockImpact, 2 assets set 1).
+- 117 `both about BLDIncidentFire`: datasets SoundEmitterTypes BLDIncidentFire; used by 3 assets.
+
+---
+
+## What in the two docs is NOT confirmed (today)
+- **1800 fire-incident.md**: the entire document lacks `confirmed <date>` marks. Unconfirmed today: lines 8-35
+  (placing 0x140ed2b10, intensity/damage steps & RemoveBuilding, shipped fire dummy counts 86 ifo/200, asset
+  2001025 list, viewer use), all of §22.1-22.8 except what was re-read above: manager vtables/tables, structs,
+  shipped tables, lifecycle start/spread/stop 0x14089f980/0x14089fd30/0x1408a3340/0x1408a41e0/0x14089b10,
+  AddBuilding 0x140aba110, AddEffect 0x140ac2de0/0x140ed2b10, RemoveEffect 0x140ac33d0, TickInfectedBuildings
+  old details (see corrections), proximity 0x140ac2700/0x140ac1c20, RemoveBuilding 0x140abb310, OnStop
+  0x140ab9890, Explosion/Riot/Illness sections, icons/communications, counts.
+- **117 fire-incident.md**: entire doc from older exe build; only DoT was looked for before. Confirmed today:
+  TryStartInfection 0x1437348d0, StopInfection 0x143734ec0, helper 0x1437370e0, ramp 0x143738510, placing
+  0x143c2abd0 call sites + sound calls. Unconfirmed today: EffectsToSpawn counts / quality factor 0.3..1.0,
+  dummy placement functions and 0.707 address, MinDummyHeight/Max, ScaleWithDummySize, PickRandomCFG 0x143c28a60,
+  shipped dummy counts (867 ifo ~4400, turned 0.73 vs upright 0.61, 1142 out/305 in), asset 23870 fire/smoke
+  file list, DAMAGE_TRANSFORM claim, viewer use.
+
+---
+
+## UNKNOWN / INFERRED / NOT FOUND (this box)
+- **UNKNOWN (1800)**: resolver/brigade trigger and travel/water application (`TickResolverDistribution` 0x14079e4d0,
+  `CalculatePossibleNewFighters` 0x1407a04b0, story cfgs ci_fire_story_*); writer of `f[comp+0x1d8]` besides
+  action 3/reset; where `FireTickRateMs 3000` schedules the 0x140cea3b0 calls (caller 0x14150d880 not read);
+  meaning/tag of `f[comp+0x18+kind*88]`; exact tag->offset map of kind config +0x20/+0x28/+0x30/+0x38/+0x4c/+0x50/+0x54;
+  whether fire spreads house to house via area incident manager and how; who triggers ruin vs destroyed sound for
+  fire specifically (Job 239 general path is a 2026-12-30 lead, not re-read today); all effects/sounds details not
+  re-read today.
+- **UNKNOWN (117)**: consumer of DamagePerTick 8 / MinDamagerTimerMS 1000 / MaxDamageTimerMS 5000; cure path
+  (CanBeCured 1); burst/spread path (MaximumInfectionsPerBurst 4, BurstEffects); RemovalInterval 720000..960000
+  consumer; resolver/firefighters (`SendResolverToTarget` 0x143768470, `DistributeResolvers` 0x143046890 — names
+  only); `Inferno` crisis (asset 24161) mechanics; EffectsToSpawn count formula and dummy placement details
+  (not re-read today); exact sound emitter type id 16/17 discrepancy (sound.md says 16 in one line, "Id 17" in
+  table line 3919 — not checked today).
+- **INFERRED**: `f[comp+0x18+kind*88]` is a per-kind config value (not named tag); region block `+0xd0/+0xd4`
+  are grow/heal schedule factors (old doc names region asset 2002450); F<1 branch arithmetic read from `short` +
+  raw code at 0x140abf6e8..701/0x140abf7b1..c0; `0x1437348d0 → 0x1437370e0 → 0x143c2abd0` place/spread chain
+  matches old doc roles by call graph (not every line read); 117 `u8(~u8(int(t)))` return byte meaning.
+- **NOT FOUND**: in installed exe at old 117 addresses: TryStartInfection 0x143731050, 0x143733860, 0x143734c90,
+  StopInfection 0x143731640, placing 0x14327560? no — 0x143c27560 is not a function start (inside 0x143c26f80
+  feedback movement tick) → equivalent code found at new addresses above (so "moved", not missing). No fire
+  brigade trigger code found in the 1800 incident tick read today.
+
+## Counts (this answer)
+**Refute fix counts:** PROVEN today: 20 items in the enumeration (1800 13 + 117 7; the old "14" was arithmetically wrong); old-note marks placed 3 in 1800 fire-incident (lines 459,464,469) and 3 in 117 fire-incident (9,26,27) (old "7/4" wrong). **Refute fix:** `0x140cea3b0` also has comp359 fallback path (`f[r2+0x1d8]>0 && (b[r2+0x1e0]&2)==0`, or incident lookup fails → comp359 `obj.vt3(359)`, v6 from `i[r7+0x18]`); action 1/3 stores guarded by active IID match; ramp call sites `0x143737191`/`0x14373661c`/`0x143041d5e`; helper second caller `0x14ff8cc50`.
+- INFERRED: 4.
+- UNKNOWN: 12.
+- NOT FOUND: 5 old 117 addresses (code found moved/renamed; 1800 no brigade trigger found today).
+
+## Not read (time-box)
+- 1800: 0x140ed2b10, 0x140ac2de0, 0x140ac33d0, 0x140ac2700/0x140ac1c20 bodies, 0x140ac1770 sound map,
+  0x14150d880 caller, 0x14079e4d0 resolver distribution, 0x14089f980 start roll, readers 0x142274390/0x14227d2f0;
+  cfg files fire_vert_01/fire_01/fire_smoke_01 not opened today; ruin code not re-read.
+- 117: 0x143c2abd0 body beyond notes, dummy functions 0x143c27b00/0x143c28130, 0x142965320 DummyData reader,
+  0x143c28a60 PickRandomCFG, 0x143c2cec0; DamagePerTick/RemovalInterval/burst consumers; resolver bodies
+  0x143768470 / 0x143046890 / 0x143095db0; Inferno asset 24161; ruin code not re-read.
+
+
+## Job 250 — Anno 117 fade numbers after ctor, material creation order/numbering, Anno 1800 war-flag yaw (subagent 250; merged 2026-12-31)
+
+## Front summary
+
+**(a) Anno 117, numbers that thin effects out with distance (`[0x1472e7288]+0x4d0/+0x4d4/+0x4d8/+0x4e8..+0x4ec`).**
+Read today (`short 0x14259de60`, `bytes 0x14259e481`, `short 0x1424c67e0`, `slots 0x1455978f8`, `refs 0x1472e7288`, `field 0x4d0 0x4f8`): the constructor `0x14259de60` writes `+4d0=0.1f`, `+4d4=0.85f`, `+4d8=200f`, `+4dc=0`, `+4e0=0.98f`, `+4e4=2.5f`, `+4e8=0x01010101` (bytes `+4e8..+4eb=1`), `+4ec=0`, `+4f0=0`, `+4f8=0`, then `[0x1472e7288]=this` at `0x14259e4d9`. **No later writer of `+4d0..+4ec` was found** in the installed 117 exe below `0x1478ed000`: **refute fix:** vtable `0x1455978f8` has 29 slots / 19 distinct non-default targets; `refs 0x1472e7288` = 42 sites in 31 functions; slot 22 `0x14259fb00` calls `0x1425a5360` which writes `+4f8` (`0x1425a53da`=0, `0x1425a5934`=r7; slot 3 calls same at `0x14259f207`) — so "no later writer" is restricted to fade fields **+4d0..+4ec** (no writer found; field scan 0 hits for +4d4..+4ec, +4d0 hits unrelated); `+4f0` written/zeroed by `0x14259f228`/`0x14259f3bd`; shutdown `0x14259e68a` in `0x14259e610` clears `q[0x1472e7288]=0` (they read `+4d0/+4d4/+4d8/+4e8/+4e9/+4ea/+4eb/+4ec`, `+4dc`, `+4f0`, `+4f8`). A whole-exe `field` scan finds writes to the same numeric offsets in unrelated objects (e.g. `0x144a223d0`, vtable `0x145878670`, writes byte `+4e9=0`), but no writer through the particle manager; `+4ea/+4eb` have no writer in range. **So the manager's own numbers/switches stay at their constructor values after construction (PROVEN for code read below the threshold).** What still changes with settings is only `ObjectViewDistance` (`[0x1472e71b0]+0xd0`), read fresh on each call of `0x1424c67e0` (shipped values 375/425/450/525/600 in `default.xml`, 450/525/650/800/1000 in `extended.xml`; `about ObjectViewDistance`). Caveat: code at/above `0x1478ed000` was not read per rule; no runtime watch was made.
+
+**(b) Both games, order/numbering of `.cfg` materials.**
+- **117 (PROVEN today from `short`):** one material is created inside the reader of its own `MATERIAL` entry `0x14ab326b0` (`0x14ab327bc` checks cfg flag `[arg2+0x91]!=0`, calls `0x1424b1460` at `0x14ab327c1`; `0x1424b1460` calls `0x14258f630` at `0x1424b1514` and stores the material at `arg1+0x60`). Thus creation follows the `.cfg` entry/document order. Materials are taken from a pool of **64 records × 0x98 B** (`0x142692fb0`, called from `0x14258f630` at `0x14258f7a8` when the free vector `[manager+0x210..0x218]` is empty): one `alloc(9736)` = 8-byte header + 64×0x98, pointers pushed in **ascending address order** (`i=0..63`, `v3+=0x98`, at `0x142693060..0x14269313b`), and the **last** pointer is popped (`q[+0x218]-8` at `0x14258f7b8`) — so the first material made on a fresh block gets the **highest address** of that block (2nd next lower, … 64th the lowest). After pop it is inserted into live vector `manager+0x228` (`0x1403f38e0`) and **numbered** `material+0x90 = ((end-begin)>>3)-1` (`0x14258f7df`): creation order 0,1,2,…, independent of address. Same-block/one-fresh-block order is PROVEN; ordering of addresses **between** different 64-blocks after refills was not traced (INFERRED/UNKNOWN).
+- **1800 (PROVEN today for pool, numbering and creator link — refute fix):** pool API in `CMaterialManager` slot 24 (DX12 `0x141d57740`, DX11 `0x141d2d780`, base stub `0x1443d7da0`). On empty free vector `[manager+0x90..0x98]`, DX12 calls pool object `ZET.vt1` = `0x141d72a20`: `alloc(0x3608)` = 8 + **64×0xD8 (216 B)** material records, constructs 64 with `0x141d7c940`, pushes pointers in ascending order (`v1 += 0xD8`, loop `0x141d577d3`); pop takes last (`q[+0x98]-8`, `0x141d577f4`, highest address first). Then pushes live vector `[manager+0xA8..0xB0]` and writes **live index** `material+0xD0 = ((end-begin)>>3)-1` (`0x141d5783e`) (DX11: 64×0x98, index `+0x90`). So first material made on a fresh block has highest address and number 0, in creation order 0,1,2…
+  `MATERIAL` entry reader `0x141ca8e70` calls `0x141ca86b0` at `0x141ca8f18` (when cfg flag `ctx+0x91 != 0`); `0x141ca86b0` maps ShaderID to an effect path and calls `0x141e7ba20` at `0x141ca8733`. **Refute fix:** `0x141e7ba20` DOES show `0x141e7bc27 r2 = t1.vt24(t1, v77, v79, v80, v5)` today (short) — old doc `ANNO1800-MATERIALS-SHADERS-MAP.md:1541` confirmed 2026-12-31 (no longer INFERRED).
+
+**(c) Anno 1800 war flag standing alone — wind or building?**
+From today's `short 0x140cf1bb0` (no wind call in this function at all): the flag's placement **yaw** is:
+1. if dummy `"warflag"` exists on the building (`0x140cf1d04..d19`): start with dummy's yaw `s_8c`; if no dummy (`0x140cf1d26..d71`): building/anchor position, yaw `0` (`v5=0`).
+2. `r6 = arg1.vt22(arg1)` at `0x140cf1d7c` (slot 22 of component vtable `0x145123e70` = `0x14022f0c0`); if `r6==0` goto spawn with the dummy/building yaw (`0x140cf1d88`).
+3. `r7 = 0x140c1d550(q[arg1+8],0)` (owner/participant id; mode 0 returns `w[obj+0xc]`, per old note and function's switch; branch itself not raw-read today); switch = `b[table[0x1462da320] + 0x1112 + (u16(r7) <= 168 ? u16(r7) : 8)]` (`0x140cf1dbd`; refute fix: owner>168 uses slot 8, not 168); if switch != 0 goto spawn with dummy yaw.
+4. **refute fix:** otherwise `theta = atan2(z_flag - z_centre, x_flag - x_centre)`; `yaw = wrap(floorf((theta + 0.785398185)/1.57079637) * 1.57079637, 6.28318548)` (`0x140cf1e33` calls `0x144c0af48` = floorf; NOT frac; ties at 45° round up to next quarter) — direction from box centre `((i[r6+0x7c]+i[r6+0x74])/2, (i[r6+0x78]+i[r6+0x70])/2)` to flag snapped to nearest quarter turn mod 2π, spawn call `0x14088ae60(..., yaw, ...)` at `0x140cf1eba`.
+So the flag has **no wind term** in the spawn/yaw function: it uses dummy yaw, else 45°-quantised box-centre→flag direction when `vt22` returns a non-null box and the per-owner switch byte is 0, else dummy yaw. **What `vt22` (`0x14022f0c0`) returns is NOT read today** (old note says "the island's box" — still INFERRED); therefore whether a flag "standing alone" (no island box) keeps the building's dummy yaw stays **INFERRED**, not newly proven. What the switch byte at `[0x1462da320]+0x1112+id` means is **UNKNOWN** (not traced).
+
+---
+
+## Evidence table (what the code does, bytes/addresses, viewer use/finder)
+
+| # | Address / bytes | What the code does in the engine | Viewer use / finder |
+|---|---|---|---|
+| A1 | `0x14259e481` `C7 86 D0 04 00 00 CD CC CC 3D`; `0x14259e48b` `C7 86 D4 04 00 00 9A 99 59 3F`; `0x14259e495` `C7 86 D8 04 00 00 00 00 48 43`; `0x14259e49f` `C6 86 DC 04 00 00 00`; `0x14259e4a6` `C7 86 E0 04 00 00 48 E1 7A 3F`; `0x14259e4b0` `C7 86 E4 04 00 00 00 00 20 40`; `0x14259e4ba` `C7 86 E8 04 00 00 01 01 01 01`; `0x14259e4c4` `C6 86 EC 04 00 00 00`; `0x14259e4d9` `mov qword ptr [1472E7288h],rsi` | `CParticleManager` constructor `0x14259de60` (called once from factory `0x1422b5600` case 7 at `0x1422b5a07`) sets fade defaults +4d0=0.1, +4d4=0.85, +4d8=200, +4dc=0, +4e0=0.98, +4e4=2.5, +4e8 dword `0x01010101`, +4ec=0, +4f0=0, +4f8=0, publishes itself at global `[0x1472e7288]` | `rust/files/src/effect_afar_117.rs`/`app/src/smoke.rs` currently hard-code fade; finder: bytes at `0x14259e481` or `mov qword [1472E7288h]` at `0x14259e4d9` |
+| A2 | global `0x1472e7288` refs: **refute fix:** 42 sites in 31 functions; vtable `0x1455978f8` 29 slots / 19 distinct non-default targets; fade fields `+4d0..+4ec` no later writer; `+4f8` written by manager slot 22 via `0x1425a5360`; shutdown `0x14259e68a` clears global | Every manager vtable method and every function that reads global `0x1472e7288` was read in `short`: only `0x14259de60` writes `+4d0..+4ec`; `0x1424c67e0` reads them; `0x1424c65b0` reads `+4ea`; `0x1425a2c10` reads `+4e9`; `0x142564bd0` reads `+4dc`; `+4f0` written/zeroed by `0x14259f228`/`0x14259f3bd`; `+4f8` read by `0x1424ff0d9`, `0x14263471e`, `0x1426349b6`. Whole-exe field scan: only unrelated same-offset writers (e.g. `0x144a2242c`? no: `0x144a22544` writes `+4e9` in `0x144a223d0`, vtable `0x145878670`); writer above `0x1478ed000` not read | no viewer use for the fields themselves; finder: scan for `[r??+4D0h]` writes and intersect with manager users; keep `0x14259e481` bytes |
+| A3 | `0x1424c67e0` (806 B, 5 parts) and caller `0x1424c65b0` (`0x1424c669f`, `0x1424c66c9..f7`) | Computes distance/size fade factor `f2` (formula below); caller uses `f2<=1e-6` none, `f2==1` drop, else alpha byte `record+0x2c>>24` multiplied by `(1-f2)^2`; skipped if `AlwaysVisible [config+0x100]` and `b[manager+0x4ea]!=0`, or record flags `+0x44 & 0x2000000` | `effar` / `effect_afar_117.rs`; finder: call at `0x1424c669f`, constants `0x146323b40` (0.6f), `0x146324018` (2), `0x14632417c` (3) |
+| A4 | `0x1422f72d0` (`about`: takes `ObjectViewDistance` -> `[arg1+0x8]` by `0x14042e8e0`); `0x1424c6a00..a15` | Fade reads `f[q[0x1472e71b0]+0xd0]` live as `OVD`; quality files ship 375/425/450/525/600 (default.xml) and 450/525/650/800/1000 (extended.xml) | `files/src/quality/mod.rs` reads it; finder: `about ObjectViewDistance`, caller `0x14042e8e0` |
+| A5 | `0x1424c67e0` `0x1424c69ab` reads `Alpha [config+0xe8]`, `0x1424c69ce` `vmulss xmm6,xmm6,[0x14632417c];3` | `DelayFadeOut [config+0xff]` triples size only if `b[manager+0x4eb]!=0` (default 1); byte `[manager+0x4ec]` squares size (default 0); `b[arg3+0x10]` halves size | same as A3; finder: `0x14632417c` 3.0f at `0x1424c69ce` |
+| B1 | 117 `0x142692fb0` `0x142692fdb r1=0x144f1cbf0(9736)`; `0x142693037` pushes pointers; `0x14258f7b8` `home_8 = q[q[t1+0x218]-8]`; `0x14258f7df` `i[home_8+0x90]=((q[t1+0x230]-q[t1+0x228])>>3)-1` | 117 material pool: 64×0x98 records per block; pushed ascending; popped last (highest address first); numbered by creation order at +0x90 | `rust/files/src/material.rs` (`Turn`/material order); finder: `mov qword [t1+218h]` pop at `0x14258f7b8`, index store at `0x14258f7df` |
+| B2 | 117 `0x14ab327c1` call `0x1424b1460`; `0x1424b1514` call `0x14258f630`; `0x1424b1519` store `q[arg1+0x60]=r3` | Each `MATERIAL` entry reader (`0x14ab326b0`, Name/ShaderID/ShaderIndex/VertexFormat/NumBonesPerVertex) calls material creation during parsing, so creation order follows `.cfg` order | finder: `49 8B ...`? use caller `0x14ab326b0 -> 0x1424b1460 -> 0x14258f630` addresses |
+| B3 | 1800 `0x141d72a20` `q[arg1+0x10]` push loop; `0x141d57740` `0x141d577d3` `v1=v1+0xD8`; `0x141d577f4` pop `q[q[arg1+0x98]-8]`; `0x141d5783e` `i[v3+0xD0]=((q[arg1+0xb0]-q[arg1+0xa8])>>3)-1` | 1800 DX12 material pool: 64×0xD8 per block (DX11 64×0x98, index +0x90); push ascending, pop last (highest address first); live index at +0xD0 assigned in creation order | `files/src/material.rs`; finder: `mov qword [arg1+98h]` pop `0x141d577f4`, index store `0x141d5783e` |
+| B4 | 1800 `0x141ca8e70` vtable slot `0x1451ee568`; `0x141ca8f18` call `0x141ca86b0`; `0x141ca8733` call `0x141e7ba20`; **refute fix:** `0x141e7bc27` `t1.vt24` seen in today's short | `MATERIAL` reader `0x141ca8e70` reads Name/ShaderID/VertexFormat/NumBones and (cfg flag `ctx+0x91`) calls `0x141ca86b0`; `0x141ca86b0` gets effect path by ShaderID and calls shader/material lookup `0x141e7ba20` (which calls manager vt24) | finder: `0x141ca8f18`, `0x141ca8733`; old doc line 1541 confirmed 2026-12-31 (refute fix) |
+| C1 | 1800 `0x140cf1bb0` short: `0x140cf1cb2` `if i[v3+0x4c]==0`; `0x140cf1ced` dummy lookup `"warflag"`; `0x140cf1d26..d71` fallback; `0x140cf1d88` `if r6==0`; `0x140cf1dbd` switch; `0x140cf1df6..e5a` yaw; `0x140cf1eba` spawn | War-flag component: guard `IslandWarFlag !=0`, dummy `"warflag"` pos+yaw else building pos + yaw 0; yaw overwritten only if `vt22` returns non-null AND owner switch byte==0, by quarter-snapped direction box centre→flag; no wind call | `rust/files/src/war_flag_1800.rs`; finder: dummy string `"warflag"` at `0x14511bfb0`, spawn call `0x140cf1eba` |
+| C2 | vtable `0x145123e70` slot 22 `+0xb0` = `0x14022f0c0` | Slot 22 candidate box getter — **not read today** | keep as UNKNOWN lead; finder slot table `0x145123e70+0xb0` |
+
+---
+
+## Formulas (whole, with units/sources/range)
+
+### (a) Fade of Anno 117 (`0x1424c67e0`, called from `0x1424c65b0` at `0x1424c669f`)
+Inputs: `mgr=[0x1472e7288]`, `view=[0x1472e7218]`, `settings=[0x1472e71b0]`, `config=[particle+0x10]`, `arg2` = effect transform record, `arg3` = optional object/box record (else 0).
+Constants (constructor only, unchanged): `M_on = b[mgr+0x4e8]=1`, `M_sorted = b[mgr+0x4e9]=1`, `M_always = b[mgr+0x4ea]=1`, `M_delay = b[mgr+0x4eb]=1`, `M_square = b[mgr+0x4ec]=0`, `K_near = f[mgr+0x4d0]=0.1`, `K_ratio = f[mgr+0x4d4]=0.85`, `D_outer = f[mgr+0x4d8]=200 m`.
+1. If `M_on==0`: result factor `f2=0`.
+2. Outer ground ramp (unit: factor 0..1): only if `VolumeBlended [config+0xfb]==0`, else `outer=0`.
+   `dx = f[view+0x40/+0x48 row +8] - f[arg2]`, `dz = f[view+...] - f[arg2+8]` (metres); `d_h = sqrt(dx² + dz²)`; `outer = clamp((d_h - 0.6·D_outer)/(D_outer - 0.6·D_outer), 0, 1)` = 0 until 120 m, 1 from 200 m horizontally (0.6 = constant `0x146323b40`, 200 m fixed). `VolumeBlended` skips the ramp (`outer=0`).
+3. Size term (metres): `t10 = max(f[arg2+0x1c], f[arg2+0x20], f[arg2+0x24]) · v17`, where `v17 = 2` if `arg3==0`, else `2·max(f[arg3+0x24], f[arg3+0x28], f[arg3+0x2c]) + f[arg3+0x14]`; `t11 = t10 · f[config+0xe8]` (`Alpha`, unitless); `v18 = M_square ? t11·t10 : t11`; if `DelayFadeOut [config+0xff]!=0 && M_delay!=0`: `v18 *= 3` (constant `0x14632417c`); if `arg3!=0 && b[arg3+0x10]!=0`: `v18 *= 0.5`.
+4. Inner ramp: `OVD = f[settings+0xd0]` (metres, live per quality); `near = K_near·OVD·K_ratio = 0.085·OVD`, `far = K_near·OVD = 0.1·OVD` (note code passes `v23=far`, `v24=near` and divides `(X - near)/(far - near) = (X - 0.085·OVD)/(0.015·OVD)`); `d = sqrt((f[particle/effect+0xc?]... ) )` — exact short: `t12 = f[v8.y] - f[arg2+4]`, `t13 = t12² + v5² + v6²`, `d = sqrt(t13)` (metres, 3-D distance from camera to effect); **refute fix:** `view=[0x1472e7218]`; `row = (i[view+0x20] <u (q[view+0x48]-q[view+0x40])/5088) ? q[view+0x40] + i[view+0x20]*5088 : 0` (`0x1424c68ad`); camera position/angle come from row: `f[row+8]`, `f[row+0x10]`, `f[row+0xc]` and `angle = f[row+0x694]` (`vmovss [rbx+694h]` at `0x1424c6a59`; NOT `view+0x694`; old §97.5 same wrong base); `inner = clamp((max(1, d - 0.5·t10)·(angle / v18) - near)/(far - near), 0, 1)` (unitless factor).
+5. `f2 = min( max(0, min(max(0, inner), 1) + outer), 1 )` ∈ [0,1].
+6. Caller `0x1424c65b0`: if `f2 <= 1e-6` no fade; if `f2 == 1` particle dropped (returns false); else output alpha byte = round(255-level `(record+0x2c>>24) · (1 - f2)²`), rounded to 8 bits. **refute fix:** skips only when `M_always [mgr+0x4ea] != 0` and any of: record flags `+0x44 & 0x2000000` (`0x1424c6679`), `AlwaysVisible [config+0x100]!=0` (`0x1424c6683`), or `0x142633f90(effect)!=0` (WaveParticle, `0x1424c668d`).
+
+### (b) Material order/number
+For each game: creation index `n = ((live_end - live_begin) >> 3) - 1` after append, stored at 117 `+0x90` / 1800 DX12 `+0xD0` (DX11 `+0x90`); first material created gets `n=0`, next `n=1`. Within each fresh block of 64 (`B=64`, stride `S_117=0x98=152 B`, `S_1800DX12=0xD8=216 B`, `S_1800DX11=0x98=152 B`), pointer pushed for entry `i` in order `i=0..63` at address `base + 8 + i·S`; pop takes `i=63` first, then `i=62`, …, `i=0`: on one fresh block, creation order `k` (`0-based`) has address `base + 8 + (63-k)·S`, i.e. **highest address for k=0**. Across refill blocks, address order between blocks is not read (dependent on allocator; INFERRED).
+
+### (c) War-flag yaw (`0x140cf1bb0`, 1800)
+`yaw_dummy = dummy("warflag").yaw` if dummy found, else `0`; pos = dummy pos else object component 338 position else building `(d[+0x40], i[+0x48])`. If `r6 = vt22(arg1)` is non-null and `switch = b[table[0x1462da320] + 0x1112 + (u16(owner) <= 168 ? u16(owner) : 8)] == 0` (owner from `0x140c1d550(q[arg1+8],0)`):
+`c = ((i[r6+0x7c]+i[r6+0x74])/2, (i[r6+0x78]+i[r6+0x70])/2)` (centre), `theta = atan2(z_flag - c_z, x_flag - c_x)` wrapped to [0,2π) (`0x144999608`, `0x144b9bb0c` with 6.28318548); `yaw = wrap(floorf((theta + 0.785398185)/1.57079637) · 1.57079637, 2π)` (`0x144c0af48` floorf; refute fix not frac) = nearest multiple of π/2 in [0,2π); otherwise `yaw = yaw_dummy`. No wind term in `0x140cf1bb0`.
+
+---
+
+## Shipped checks
+
+- `ObjectViewDistance` (117 `default.xml`/`extended.xml`): 375, 425, 450, 525, 600 / 450, 525, 650, 800, 1000 (`about ObjectViewDistance`, 5 uses each).
+- `DelayFadeOut` (117): 12,723 occurrences in 1,545 `.cfg`: 11,145 = 0, 1,578 = 1 (`about DelayFadeOut`; reader `0x1424c7070` -> `[+0xff]`). 1800: 5,783 in 1,358 files: 5,128 = 0, 655 = 1 (reader `0x141cb6070` -> `[rbx+0xd7]`).
+- `IslandWarFlag` (1800): 74 times in assets.xml (102303×49, 102307×24, 102308×1), 60 in assetspc (47/12/1); 117: none (`about IslandWarFlag`). War-flag `.ifo` dummy/count values are old 2026-12-27 counts in assets-and-packages lines 1990-1994 — **not re-counted today**.
+- Material `.cfg` counts from old docs (27,591 materials in 7,927 1800 `.cfg`; 117 counts around 4,311 decals/65,306 materials) — not re-counted today.
+- `0x14259de60` bytes re-read today at `0x14259e481..0x14259e4c4`; no data files were re-opened for particles.
+
+## Old-note marks (for parent to place)
+
+- **particles-and-effects.md line 1068-1071** ("Particle manager ... defaults written by constructor (`0x14259e481..0x14259e4d8`): `+0x4d0=0.1f`, ... `[0x1472e7288]=this`") — **confirmed 2026-12-31 + refute fix** (`short 0x14259de60`, `bytes 0x14259e481`, including `+4d0/+4d4/+4d8/+4dc/+4e0/+4e4/+4e8/+4ec/+4f0/+4f8`; note +4f8 is written later by manager vtable slot 22 `0x14259fb00`→`0x1425a5360`; shutdown `0x14259e68a` clears global).
+- **particles-and-effects.md line 1072-1095** (fade formula two ramps, `DelayFadeOut` ×3, `VolumeBlended` skip, `(1-f2)^2`, `AlwaysVisible`, manager switches) — **confirmed 2026-12-31 with one correction (refute fix):** `short 0x1424c67e0` matches terms EXCEPT camera angle is `f[row+0x694]` (row = `i[view+0x20] <u (q[view+0x48]-q[view+0x40])/5088 ? q[view+0x40]+i[view+0x20]*5088 : 0`), not `view+0x694`; caller record-flag/AlwaysVisible skip is gated by `M_always!=0` and also skips WaveParticle `0x142633f90`.
+- **particles-and-effects.md** did not say whether manager fields are changed later; **new: 2026-12-31 no later writer of fade fields `+4d0..+4ec` found below `0x1478ed000`** (vtable `0x1455978f8` 29 slots/19 distinct non-default targets, `refs 0x1472e7288` 42 sites/31 functions, field scan; `+4f8` written via slot 22 as above). Not a WRONG.
+- **ANNO117-OPTIMIZATION-MAP.md lines 596-601** ("stack of 64, each 98h ... put on in rising order (0x142692fb0), last taken (0x14258f7b8) ... material made inside reader of its own MATERIAL entry (0x14ab326b0 ...)" ) — **confirmed 2026-12-31** for 64×0x98, ascending push, last pop, index `+0x90 = count-1`, and reader call chain `0x14ab327c1 -> 0x1424b1460 -> 0x14258f630`. Nuance: "first made highest address" is proven **within one fresh 64-block**; block-to-block address order after refills is **INFERRED/UNKNOWN** (not WRONG).
+- **ANNO1800-DECAL-MAP.md lines 122-128** ("block of 64, each D8h ... rising order (0x141d72a20, 0x141d577d3), last taken (0x141d577f4) ... reader 0x141ca8e70 ... 0x141ca86b0") — **confirmed 2026-12-31** for pool 64×0xD8 (DX12; DX11 64×0x98), ascending push, last pop, live index `+0xD0`/`+0x90`, and `MATERIAL` reader -> `0x141ca86b0` at `0x141ca8f18`. **Refute fix:** link `0x141e7ba20 -> manager.vt24` (`0x141e7bc27`) IS shown by `short 0x141e7ba20` today — confirmed 2026-12-31, no longer lead.
+- **ANNO1800-MATERIALS-SHADERS-MAP.md line 1541** (`0x141e7ba20` calls `t1.vt24` at `0x141e7bc27`) — **confirmed 2026-12-31** (`short 0x141e7ba20` shows `0x141e7bc27 r2 = t1.vt24(...)`; refute fix).
+- **assets-and-packages.md lines 1961-1963 / 1969-1982** (`0x140cf1bb0`: guard `IslandWarFlag`, dummy `"warflag"`, fallback, yaw from dummy; when `vt22` non-null and switch not set, box-centre→flag direction in quarters) — **confirmed 2026-12-31** by `short 0x140cf1bb0` (all branch addresses constants `0.785398185`/`1.57079637`/`6.28318548` present). **Line 1963 "That the box is the island ... INFERRED" stays INFERRED**; slot 22 function `0x14022f0c0` not read today. No WRONG found in old notes.
+
+## UNKNOWN / INFERRED / NOT FOUND
+
+- **PROVEN (today, code read):** 11 table rows (A1–A5, B1–B4, C1–C2; refute fix counts/rows); A2 corrected: fade fields +4d0..+4ec no later writer, +4f8 written via slot 22; C2 yaw formula uses floorf; C1 switch index `(owner<=168?owner:8)`; B4 vt24 link confirmed today.
+- **Refute fix INFERRED 4→3** (drop vt24 link: confirmed today by `short 0x141e7ba20` at `0x141e7bc27`).
+- **INFERRED:** 3 (117 first-made-highest across multiple pool blocks; box returned by vt22 is island box per old note; "flag standing alone keeps dummy yaw" follows only if vt22 returns null without island).
+- **UNKNOWN:** 5 (writer of `+4d0..+4ec` if any in code at/above `0x1478ed000` or via untraced pointer; what `0x14022f0c0` vt22 returns; meaning/writer of switch `[0x1462da320]+0x1112+owner`; 117 material cache-hit semantics at `0x14258f728..0x14258f810`; whether flag model itself animates in wind outside component yaw).
+- **NOT FOUND:** 2 (any writer after constructor for particle manager `+4d0/+4d4/+4d8/+4e8/+4e9/+4ea/+4eb/+4ec` below `0x1478ed000`; any writer for `+4ea/+4eb` anywhere in scanned field output).
+- **Not read:** raw `code` for all key branches (today used `short` and `bytes`; raw `code` only for `0x1424c67e0` excerpt regex), bytes for B/C instructions (addresses from `short`), Anno 117 code at/above `0x1478ed000` (explicitly skipped), `0x14022f0c0` body, `0x141e7ba20` body, runtime writes (no debugger/watch), shipped `.cfg` material counts not re-counted.
+
+## Scratch
+All work in `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job250\` (`answer.md`, temp `w4*.txt`, `funcs_shorts.txt`, `mgr_shorts.txt`). No repo files edited.
+

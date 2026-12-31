@@ -39,6 +39,7 @@ mod images;
 pub mod in_hand;
 mod inventory;
 mod job;
+mod judging;
 pub mod leads;
 mod lighting;
 mod list;
@@ -70,6 +71,7 @@ mod report;
 mod rests;
 mod rich;
 mod ring;
+mod said_files;
 mod scenes;
 mod script;
 mod seen;
@@ -110,6 +112,8 @@ use std::time::Instant;
 pub use asked::runs as asks;
 pub use command::runs as extracts;
 pub use export::as_exported;
+#[cfg(test)]
+pub use export::{object_exported, scene_exported};
 
 use anno_crowd::opening::spread::Direction;
 use anno_files::game::Which;
@@ -338,6 +342,8 @@ enum News {
     BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
     Chains(Arc<Shelf>, Result<Arc<anno_files::whole_chain::Chains>, String>),
     ChainStands(chain::Stands),
+    /// What the style check found of the pictures of those.
+    Judged(judging::Which, Box<judging::Judged>),
     /// How large what is in the picture is, and its triangles.
     Measures([String; 2]),
     /// Which part was clicked, and whether some are hidden.
@@ -636,6 +642,7 @@ struct State {
     arrange: Arrange,
     laying: plot::Laying,
     building: building::Building,
+    judging: judging::Judging,
     /// The scene that was opened last of those saved in Blender.
     project: RefCell<Option<Project>>,
     lighting: Lighting,
@@ -853,6 +860,7 @@ impl Desk {
             saves_model: false,
             has_mesh: false,
             has_time: false,
+            can_judge: false,
             is_favorite: false,
             trail: [false; 2],
             which: None,
@@ -980,6 +988,7 @@ impl Desk {
             arrange: Arrange::default(),
             laying: plot::Laying::default(),
             building: building::Building::default(),
+            judging: judging::Judging::default(),
             project: RefCell::new(None),
             lighting: Lighting::default(),
             graphics: GraphicsPanel::default(),
@@ -1013,6 +1022,12 @@ impl Desk {
         let state = &self.state;
         if message.kind == MOUSE_MOVE && message.window != self.window {
             state.nears_field(message.window);
+        }
+        if message.kind == DOUBLE_CLICK
+            && message.window == state.entries.window(Field::Messages)
+            && state.opens_said()
+        {
+            return true;
         }
         if message.kind != KEY_DOWN && message.kind != SYSTEM_KEY_DOWN {
             return false;
@@ -1382,6 +1397,7 @@ impl State {
             saves_model,
             has_mesh,
             has_time,
+            can_judge: self.can_judge(),
             is_favorite,
             trail,
             which,
@@ -3132,6 +3148,7 @@ impl State {
                     self.arranged();
                     self.lay_out();
                 }
+                News::Judged(which, own) => self.hears_judged(which, *own),
                 News::Measures(own) => {
                     self.measures.replace(Some(own));
                     self.is_drawn();
@@ -3538,6 +3555,7 @@ impl State {
                     self.sounds.tell(Order::Rests(true)); // it holds their new ones too
                 }
                 self.sees_building(!self.plays.borrow().is_same);
+                self.judges();
                 self.finds.set(false);
                 let mut now = self.now.get();
                 now.watches = false;
@@ -4366,6 +4384,7 @@ impl State {
                         self.reads_as(self.plays.borrow().picks, true);
                     }
                     Sees::Modules(_) | Sees::Area(_) | Sees::Laid(_) => self.stands_anew(),
+                    Sees::Judges(_) => self.judges(),
                     Sees::Surprise(own) => self.keeps(SURPRISE, if own { "on" } else { "off" }),
                     _ => {}
                 }
@@ -4693,6 +4712,7 @@ impl State {
                 self.flashes(&ifo_lines::told(&self.plays.borrow().markers));
             }
             Sees::Signs(true) => self.flashes(&self.plays.borrow().signs.told()),
+            Sees::Judges(None) => self.flashes(""),
             Sees::Sides(_)
             | Sees::Inside(_)
             | Sees::Bones(_)
@@ -5491,7 +5511,10 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         TIMER if word == SETTLED => {
             KillTimer(window, SETTLED);
-            state.opens_first();
+            // While one builds, what was found goes into the hand by a click or Enter only.
+            if !state.building.is_on() {
+                state.opens_first();
+            }
         }
         TIMER if word == REST => {
             if state.bar_rests.looks(state.picture.get()) {

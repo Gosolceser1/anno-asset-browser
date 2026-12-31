@@ -1,4 +1,6 @@
 //! A GLB file while it is made: one block of bytes and the lists of glTF 2.0 that point into it.
+use std::collections::HashMap;
+
 use anno_files::json::Json;
 
 use crate::shines;
@@ -60,6 +62,26 @@ impl Node {
     }
 }
 
+/// One animation.
+#[derive(Default)]
+struct Motion {
+    name: String,
+    channels: Vec<Json>,
+    samplers: Vec<Json>,
+    /// The samplers by their times and values.
+    known: HashMap<(usize, usize), usize>,
+}
+
+impl Motion {
+    fn json(self) -> Json {
+        object([
+            ("name", Json::Text(self.name)),
+            ("channels", Json::List(self.channels)),
+            ("samplers", Json::List(self.samplers)),
+        ])
+    }
+}
+
 #[derive(Default)]
 pub struct Glb {
     bytes: Vec<u8>,
@@ -71,9 +93,10 @@ pub struct Glb {
     pub skins: Vec<Json>,
     pub nodes: Vec<Node>,
     lamps: Vec<Json>,
-    /// Of its one animation.
-    channels: Vec<Json>,
-    samplers: Vec<Json>,
+    /// The first is what the file opens with; the others only have what moves otherwise in them.
+    motions: Vec<Motion>,
+    /// What `sampler` and `moves` write to.
+    motion: usize,
     /// The extensions of glTF that it uses.
     pub further: Vec<&'static str>,
 }
@@ -152,17 +175,51 @@ impl Glb {
         self.images.len() - 1
     }
 
-    /// A sampler: how the values go from one of the *times* to the next.
-    pub fn sampler(&mut self, times: usize, values: usize) -> usize {
-        let own = [("input", times.into()), ("output", values.into())];
-        self.samplers.push(object(own));
-        self.samplers.len() - 1
+    fn motion(&mut self) -> &mut Motion {
+        if self.motions.len() <= self.motion {
+            self.motions.resize_with(self.motion + 1, Motion::default);
+        }
+        &mut self.motions[self.motion]
     }
 
-    /// The *sampler* moves the *node*. *path*: "rotation" or "translation".
-    pub fn moves(&mut self, sampler: usize, node: usize, path: &str) {
+    /// From here on what moves belongs to the animation of that *name*; it is a new one if there is none.
+    pub fn begins(&mut self, name: &str) {
+        self.motion(); // the first keeps its place, also when nothing moves in it
+        let known = self.motions.iter().skip(1).position(|own| own.name == name);
+        self.motion = known.map_or(self.motions.len(), |own| own + 1);
+        self.motion().name = name.to_owned();
+    }
+
+    /// From here on what moves belongs to the first one again.
+    pub fn ends(&mut self) {
+        self.motion = 0;
+    }
+
+    /// How many animations something moves in beside the first.
+    pub fn others(&self) -> usize {
+        self.motions.iter().skip(1).filter(|own| !own.channels.is_empty()).count()
+    }
+
+    /// A sampler: how the values go from one of the *times* to the next.
+    fn sampler(&mut self, times: usize, values: usize) -> usize {
+        let own = self.motion();
+        *own.known.entry((times, values)).or_insert_with(|| {
+            own.samplers.push(object([("input", times.into()), ("output", values.into())]));
+            own.samplers.len() - 1
+        })
+    }
+
+    /// The *values* at the *times* move the *node*. *path*: "rotation" or "translation".
+    pub fn moves(&mut self, (times, values): (usize, usize), node: usize, path: &str) {
+        let sampler = self.sampler(times, values);
         let target = object([("node", node.into()), ("path", path.into())]);
-        self.channels.push(object([("sampler", sampler.into()), ("target", target)]));
+        self.motion().channels.push(object([("sampler", sampler.into()), ("target", target)]));
+    }
+
+    /// When the *node* and what hangs on it is there.
+    pub fn comes(&mut self, node: usize, when: Json) {
+        let said = object([("node", node.into()), ("comes", when)]);
+        self.nodes[node].extras.push(("annoRda".into(), said));
     }
 
     /// Its number; those that are alike are one.
@@ -177,18 +234,30 @@ impl Glb {
     }
 
     pub fn is_moved(&self) -> bool {
-        !self.channels.is_empty()
+        self.motions.iter().any(|own| !own.channels.is_empty())
     }
 
-    /// The whole file. *roots*: the nodes that stand on no other. *motion*: the name of its
+    /// The whole file. *roots*: the nodes that stand on no other. *nights*: what is there beside them in a second scene, that
+    /// of the night; programs open the first one. *motion*: the name of its first
     /// animation. Err: it is larger than such a file can be.
-    pub fn file(self, roots: &[usize], motion: &str, about: Json) -> Result<Vec<u8>, String> {
+    pub fn file(
+        mut self,
+        roots: &[usize],
+        nights: &[usize],
+        motion: &str,
+        about: Json,
+    ) -> Result<Vec<u8>, String> {
         let mut bytes = self.bytes;
         bytes.resize(bytes.len().next_multiple_of(STEP), 0);
+        let mut scenes = vec![object([("nodes", list(roots))])];
+        if !nights.is_empty() {
+            let all = [roots, nights].concat();
+            scenes.push(object([("name", "By night".into()), ("nodes", list(&all))]));
+        }
         let mut own = vec![
             ("asset".to_owned(), about),
             ("scene".to_owned(), 0_usize.into()),
-            ("scenes".to_owned(), Json::List(vec![object([("nodes", list(roots))])])),
+            ("scenes".to_owned(), Json::List(scenes)),
         ];
         if !self.lamps.is_empty() {
             let lamps = object([("lights", Json::List(self.lamps))]);
@@ -211,16 +280,12 @@ impl Glb {
         }
         add("images", self.images);
         add("skins", self.skins);
-        if !self.channels.is_empty() {
-            add(
-                "animations",
-                vec![object([
-                    ("name", motion.into()),
-                    ("channels", Json::List(self.channels)),
-                    ("samplers", Json::List(self.samplers)),
-                ])],
-            );
+        if let Some(first) = self.motions.first_mut() {
+            first.name = motion.to_owned();
         }
+        // One that moves nothing is none for glTF.
+        let motions = self.motions.into_iter().filter(|own| !own.channels.is_empty());
+        add("animations", motions.map(Motion::json).collect());
         add("accessors", self.accessors);
         add("bufferViews", self.views);
         add("buffers", vec![object([("byteLength", bytes.len().into())])]);
@@ -255,7 +320,7 @@ mod tests {
         let mut own = Glb::default();
         own.floats(&[[1.0, 2.0, 3.0], [-1.0, 5.0, 0.0]], Some(CORNERS), true);
         own.nodes.push(Node { name: "a \"b\"".into(), ..Node::default() });
-        let file = own.file(&[0], "", object([("version", "2.0".into())])).unwrap();
+        let file = own.file(&[0], &[], "", object([("version", "2.0".into())])).unwrap();
         assert_eq!(file.len() % STEP, 0);
         assert_eq!(file[8..12], (file.len() as u32).to_le_bytes());
         let long = u32::from_le_bytes(file[12..16].try_into().unwrap()) as usize;

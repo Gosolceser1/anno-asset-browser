@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use anno_files::game::Game;
 use anno_files::png;
+use anno_render::dds::Dds;
 use anno_render::unpacked::Pixels;
 
 use crate::any;
@@ -174,6 +175,20 @@ impl<'a> Pictures<'a> {
         own
     }
 
+    /// How wide and how high that picture is in the file.
+    pub fn size(&mut self, name: &str) -> Option<[f64; 2]> {
+        self.pixels(name).map(|own| [own.across as f64, own.down as f64])
+    }
+
+    /// How many times that picture is halved in the file, against that of the game.
+    pub fn less(&mut self, name: &str) -> u32 {
+        let bytes = self.game.bytes(name).ok();
+        let first = bytes.and_then(|own| Dds::read(&own)?.levels.first().map(|own| own.0));
+        let own = self.pixels(name).map(|own| own.across as u32);
+        let halved = |(first, own): (u32, u32)| (first / own.max(1)).max(1).ilog2();
+        first.zip(own).map_or(0, halved)
+    }
+
     /// How many variations a *palette* has; None: it cannot be read.
     pub fn variations(&mut self, palette: &str) -> Option<usize> {
         self.pixels(palette).map(|own| own.across.max(1))
@@ -262,8 +277,10 @@ impl<'a> Pictures<'a> {
             Wanted::Normal { normal } => {
                 let own = self.pixels(normal)?;
                 let heights = heights();
-                let whole =
-                    |[x, y, ..]: [u8; 4]| [x, y, heights[usize::from(x) << 8 | usize::from(y)]];
+                // The green of the games counts down the picture, that of glTF up.
+                let whole = |[x, y, ..]: [u8; 4]| {
+                    [x, u8::MAX - y, heights[usize::from(x) << 8 | usize::from(y)]]
+                };
                 (normal, "normal", written(&own, whole))
             }
             Wanted::Rough { normal, metal, gloss, is_red } => {

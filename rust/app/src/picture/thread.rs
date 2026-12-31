@@ -455,6 +455,10 @@ fn shows(
                         (scene.rests, scene.lived) = (true, second.max(living::FIRST));
                         true
                     }
+                    Told::Judged(own) => {
+                        scene.is_judged(own);
+                        true
+                    }
                     Told::Names => true,
                     Told::Sees(own) => {
                         let before = scene.model.at_home();
