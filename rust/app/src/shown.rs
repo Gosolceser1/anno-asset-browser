@@ -342,6 +342,11 @@ impl Shown {
         self.renderer.collapses(&all)
     }
 
+    /// `Renderer::is_body`.
+    pub fn is_body(&self, block: usize) -> bool {
+        self.renderer.is_body(block)
+    }
+
     #[cfg(test)]
     pub fn has_lava(&self) -> bool {
         self.lava.is_some()

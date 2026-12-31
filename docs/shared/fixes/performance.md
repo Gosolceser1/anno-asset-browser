@@ -1545,6 +1545,8 @@ said "the full store is not the cause" had a copy of 1,020 MiB, which was not ye
 **Against it (`checks`, 2026-12-31):** a store that v0.0.19 had filled itself to its limit (1,024 and 1,025 MB) lost nothing: 64 to 164 ms of shaders in the first start, 59 to 132 in the second. And the program with the mend built the 30 programs of
 `agriculture_colony01_06` once more after 52 s, 2,681 ms, with 14 MB in its store. So WHY the driver finds nothing again in some sessions is UNKNOWN, and whether the mend cures the user's case is not proven. What it does for sure: our
 shaders no longer share a store with other programs.
+**Four rounds more (`checks`, 2026-12-31):** two objects by turns, six openings, an empty store each time. With the mend 1,988 to 2,625 ms for the first and then 50 to 113; without it 3,332 to 4,308 (always the second program of a round) and then 48 to
+146, once 554. So within one start the shaders are found again with and without the mend, and nobody could bring back the session of 20:56.
 
 **The mend** (`rust/app/src/card/driver_store.rs`): the driver looks for its store in `AppData/Local/NVIDIA` below USERPROFILE when the first context of a program is made. For that moment USERPROFILE leads to `AppData/Local/anno-rda-extract/driver`,
 then it is what it was. That first context is made at the very start, in a window never shown, before the program has a second thread: otherwise the window could ask for the folder of the user in that moment and get ours (found by `checks`). With it (2026-12-31, the usual store closed to the driver, tour `kept`): first start 2,985 ms of shaders for the first object of Anno 117

@@ -384,6 +384,12 @@ impl Pieces {
         })
     }
 
+    /// The pieces of which something is drawn by a block that is one of those.
+    pub fn drawn_by(&self, is_one: impl Fn(usize) -> bool) -> BTreeSet<usize> {
+        let blocks = self.shares.iter().enumerate().filter(|own| is_one(own.0));
+        blocks.flat_map(|own| own.1.iter().map(|own| own.0)).collect()
+    }
+
     /// How far the middle of each block that is drawn is from its place, when its pieces went
     /// those *ways*.
     pub fn moved(&self, ways: impl Fn(usize) -> Way) -> Vec<Way> {

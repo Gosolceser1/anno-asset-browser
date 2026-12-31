@@ -80,10 +80,11 @@ impl Scene {
         let texts = collapse::Texts::read(game)?;
         let is_shadowed = texts.casts();
         self.model.has_collapse(texts, &GhostNoise::read(game)?)?;
-        let own = |piece: &usize| {
-            !self.pieces.split.ground[*piece] && !self.pieces.bodies.contains(piece)
-        };
-        let all: Vec<usize> = (0..self.pieces.blocks.len()).filter(own).collect();
+        // Only the picture on the ground stays: a floor or a landing stage that lies there is of the model and goes, too.
+        let falling = self.pieces.drawn_by(|block| self.model.is_body(block));
+        let many = self.pieces.blocks.len();
+        let own = |piece: &usize| *piece < many && !self.pieces.bodies.contains(piece);
+        let all: Vec<usize> = falling.into_iter().filter(own).collect();
         // Anno 117 draws the building besides, and it fades meanwhile: here evenly.
         let faded = if is_shadowed { 1.0 } else { (time / 1.5).clamp(0.0, 1.0) };
         let mut poses = vec![HOME; self.pieces.blocks.len()];
