@@ -602,15 +602,18 @@ pub mod tests {
             assert!(own.all.len() > 20 && own.over.is_empty() != is_1800);
             let menu = anno_files::build_menu::Menu::read(&game).unwrap();
             let rows = menu.regions.iter().flat_map(super::super::build_menu::rows);
-            let none = |own: &super::super::build_menu::Branch| {
-                own.file.is_none() && own.is == super::super::build_menu::What::Building
+            let is_row = |own: &super::super::build_menu::Branch| {
+                own.is == super::super::build_menu::What::Building
             };
-            let mut rows: Vec<_> = rows.filter(none).map(|own| (own.guid, own.name)).collect();
+            let rows = rows.filter(is_row).map(|own| (own.guid, own.name, own.file));
+            let mut rows: Vec<_> = rows.collect();
             rows.sort();
             rows.dedup();
             let (streets, others): (Vec<_>, Vec<_>) =
                 rows.into_iter().partition(|row| own.of(row.0).is_some());
-            println!("  streets of the menu: {streets:?}\n  without a file, no street: {others:?}");
+            let others: Vec<_> = others.iter().filter(|own| own.2.is_none()).collect();
+            println!("  {} streets of the menu: {streets:?}", streets.len());
+            println!("  without a file, no street: {others:?}");
             assert!(!streets.is_empty());
         }
     }

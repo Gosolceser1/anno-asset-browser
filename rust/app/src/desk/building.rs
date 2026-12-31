@@ -27,11 +27,9 @@ use super::whole;
 use super::{News, State, leads, output, piece};
 use crate::Told;
 use crate::journal;
-use crate::naming::words::headline;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
 use crate::system::{KillTimer, Rect, rings};
-use crate::titles;
 use crate::wishes::Sees;
 
 pub const PAUSE: usize = 94; // the timer
@@ -223,9 +221,14 @@ impl Book {
     }
 }
 
+fn no_ground(name: &str) -> String {
+    format!("{name}: put a building down first, the ground is laid out by it")
+}
+
 /// What a thread read.
 pub enum Read {
-    Holds(Vec<Arc<Thing>>),
+    /// With the file of the first look, when nothing stands there yet: it is the first then.
+    Holds(Vec<Arc<Thing>>, Option<String>),
     /// Picked up from the ground, with where it stood; whether it is moved.
     Stood(Vec<Arc<Thing>>, Stand, bool),
     Ground(Box<Town>),
@@ -390,15 +393,19 @@ impl State {
         if !is_on || !own.file.ends_with(".cfg") {
             return false;
         }
-        if self.stands().is_empty() {
-            self.first_building(own.file.clone());
-        }
         let Some(shelf) = self.shelf() else { return false };
-        let own = own.clone();
+        let (own, is_first) = (own.clone(), self.stands().is_empty());
         self.say(format!("Taking {} in hand…", own.lead.name));
         self.reads_building(0, shelf, move |shelf, book| {
-            let read = book.things(shelf, &own).map(Read::Holds);
-            read.map_err(|why| format!("{} cannot be built here: {why}", own.lead.name))
+            let name = &own.lead.name;
+            // A street of Anno 117 names a file too: that of one single tile.
+            let street = own.lead.guid.map(|guid| book.street(shelf, guid, name));
+            if let Some(Ok(Some(street))) = street {
+                return if is_first { Err(no_ground(name)) } else { Ok(Read::Street(street)) };
+            }
+            let things = book.things(shelf, &own);
+            let things = things.map_err(|why| format!("{name} cannot be built here: {why}"))?;
+            Ok(Read::Holds(things, is_first.then(|| own.file.clone())))
         });
         true
     }
@@ -410,7 +417,7 @@ impl State {
         let is_on = self.building.on.get().is_some_and(|own| self.which.get() == Some(own));
         let Some(shelf) = self.shelf().filter(|_| is_on) else { return false };
         if self.stands().is_empty() {
-            self.say(format!("{name}: put a building down first, the ground is laid out by it"));
+            self.say(no_ground(&name));
             return true;
         }
         self.say(format!("Taking {name} in hand…"));
@@ -473,11 +480,13 @@ impl State {
                     self.holds_building();
                 }
             }
-            Read::Holds(things) => {
+            Read::Holds(things, first) => {
                 self.say(String::new());
                 own.street.take();
                 own.things.replace(things);
-                if own.is_there.get() {
+                if let Some(file) = first.filter(|_| self.stands().is_empty()) {
+                    self.first_building(file);
+                } else if own.is_there.get() {
                     self.holds_building();
                 }
             }
@@ -589,10 +598,7 @@ impl State {
     pub(super) fn card_of_building(&self) -> Option<piece::Shown> {
         let own = self.building.clicked.borrow().clone()?;
         let shelf = self.shelf()?;
-        let file = own.cfg.rsplit('/').next().unwrap_or(&own.cfg);
-        let stem = file.rsplit_once('.').map_or(file, |own| own.0);
-        let name = shelf.name_of(&own.cfg).map(str::to_owned);
-        let name = name.unwrap_or_else(|| headline(&titles::words(stem)));
+        let name = leads::of(&shelf, &own.cfg).name;
         output::card(&name, &self.building.stands.borrow(), &own)
     }
 

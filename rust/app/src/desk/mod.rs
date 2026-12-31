@@ -3602,8 +3602,8 @@ impl State {
     fn called_now(&self, mut all: Vec<Marked>) -> Vec<Marked> {
         let Some(shelf) = self.shelf() else { return all };
         for (file, name) in &mut all {
-            if let Some(now) = shelf.name_of(file) {
-                *name = now.into();
+            if shelf.name_of(file).is_some() {
+                *name = leads::of(&shelf, file).name;
             }
         }
         all
