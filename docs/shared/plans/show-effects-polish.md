@@ -1390,7 +1390,8 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    - **Only on streets (S36, first part, 2026-12-30; user: "that cart guy needs to carry on the road not on the empty space like a game").** Anno 1800 enters no tile whose kind of street has not bit 0
      at +0x34 (`IsLogicRoad`; 0x140c8570a `test byte [rax+34h],1`, read 2026-12-30; found again by the four sides at 0x1452a4708 that the same loop reads). `chain_ways.rs` now lays the tiles of
      each way as street, and a tile without one costs a cart 1 more (OURS), so that carts share theirs: `Laid::roads`, 8,319 tiles in the 115 chains of Anno 1800, 5,066 in the 128 of Anno 117.
-     Measured each half second of every cart's round: Anno 1800 0 of 1,874,238 places beside a street or its building's tiles; Anno 117 141 of 73,634, by 0.10 of a tile at the most, where it turns.
+     Measured each half second of every cart's round: Anno 1800 0 of 1,874,238 places beside a street or its building's tiles; Anno 117 no cart either, but the wagon behind an ox or a
+     donkey swings out where the animal turns on the spot, by 0.55 of a tile at the most (14 draws of all carts, as each run draws them anew: 115 to 325 places of about 80,000; the test allows 0.6).
      OPEN: the streets are NOT DRAWN (the pieces are job F64), nor laid by the tool's rule (W37, not on main); no warehouse; trains and rails (refinery 101331, transporter 120025); Anno 117's own
      rule of what is a street for a cart (job 228B) is not read again.
    - Size: Anno 1800 draws all who go about between the buildings at `UnitScaleFactor` (0.5) of their models: the instruction at 0x140c0546d takes it when the drawn object is made, 0x140ee29eb

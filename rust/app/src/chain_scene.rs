@@ -482,8 +482,9 @@ mod tests {
     use super::*;
     use crate::chain_ways::driven;
 
-    /// Tiles: so far a cart may be past the edge of its street where it turns.
-    const SWING: f64 = 0.2;
+    /// Tiles: so far a wagon may be past the edge of the street where what pulls it turns. In 14
+    /// draws of all carts of Anno 117 it was 0.55 at the most.
+    const SWING: f64 = 0.6;
     const TILE: Ground = Ground { x: [-1.0, 3.0], z: [-2.0, 2.0] };
 
     fn kind(steps: usize, many: usize) -> Kind {
@@ -687,6 +688,21 @@ mod tests {
                 let on: Vec<Ground> =
                     roads.iter().map(|own| tile(*own)).chain(all.iter().copied()).collect();
                 road_tiles += roads.len();
+                let sends = |own: &Trip| {
+                    chains.carts.of(own.maker, region, anno_files::carts::To::Consumer, false)
+                };
+                let files: Vec<&str> = trips
+                    .iter()
+                    .filter_map(sends)
+                    .flat_map(|own| own.looks.iter().map(|own| own.file.as_str()))
+                    .collect();
+                let is_cart = |own: &&(Actor, Place)| {
+                    own.0.cfg.as_ref().is_some_and(|own| files.contains(&own.as_str()))
+                };
+                // Who sends one and whose good finds a way: each of them drives.
+                let send = trips.iter().filter(|own| sends(own).is_some()).count();
+                let drive = sent.goes.iter().filter(is_cart).count();
+                assert_eq!(drive, send, "{}: {:?}", own.name, sent.said);
                 for (cart, _) in &sent.goes {
                     let half_seconds = cart.timeline.length / 500;
                     for part in 0..=half_seconds {
@@ -695,6 +711,9 @@ mod tests {
                         let far = far.fold(f64::INFINITY, f64::min);
                         steps_of_carts += 1;
                         if far > 0.0 {
+                            let cfg = cart.cfg.clone().unwrap_or_default();
+                            let drives = files.contains(&cfg.as_str());
+                            assert!(!drives, "{}: {cfg} at {x} {z}: {far}", own.name);
                             beside.push((far, own.name.clone(), [-x, z]));
                         }
                     }
@@ -755,7 +774,7 @@ mod tests {
                 beside.len(),
                 &beside[..beside.len().min(12)]
             );
-            // Where it turns, a cart swings out a little.
+            // Only what a cart pulls swings out, where the animal turns on the spot.
             assert!(beside.first().is_none_or(|own| own.0 < SWING), "{:?}", beside[0]);
             println!("LAND {:?}: before {:?}, now {:?}", shelf.game.which, land[0], land[1]);
             println!("LAND {:?}: at most {slowest:.3} s for a chain", shelf.game.which);
