@@ -133,6 +133,28 @@ impl Plot {
         }
     }
 
+    /// The mouse is at that point of the picture.
+    pub fn is_at(&mut self, at: [i32; 2]) {
+        if let Self::Town(own) = self {
+            own.at = Some(at);
+        }
+    }
+
+    /// The point of the picture where it matters which building is drawn; None: it does not.
+    pub fn looks_at(&self) -> Option<[i32; 2]> {
+        match self {
+            Self::Town(own) if own.is_empty_hand() => own.at,
+            _ => None,
+        }
+    }
+
+    /// That one is drawn there.
+    pub fn sees_stand(&mut self, own: Option<Stand>) {
+        if let Self::Town(town) = self {
+            town.seen = own;
+        }
+    }
+
     /// Put down what is held.
     pub fn lays(&mut self) {
         match self {

@@ -252,6 +252,9 @@ pub struct Town {
     fresh: Option<[f64; 2]>,
     /// Where the mouse was then.
     clicked: Option<[f64; 2]>,
+    /// The mouse, in the picture, and the building that is drawn there.
+    pub at: Option<[i32; 2]>,
+    pub seen: Option<Stand>,
     pub is_laying: bool,
     row: Option<Row>,
     /// On the mouse in the picture; of a pulled row it is told all when that ends.
@@ -308,6 +311,8 @@ impl Town {
             waits: None,
             fresh: None,
             clicked: None,
+            at: None,
+            seen: None,
             is_laying: false,
             row: None,
             carried: Carried::default(),
@@ -404,8 +409,15 @@ impl Town {
 
     /// What the mouse is over.
     fn under(&self) -> Option<usize> {
+        if let Some(own) = self.seen.as_ref().and_then(|own| self.place_of(own)) {
+            return Some(own);
+        }
         let there = quarter(self.over?);
         self.all.iter().rposition(|own| self.tiles_of(own).contains(&there))
+    }
+
+    pub fn is_empty_hand(&self) -> bool {
+        self.things.is_empty() && self.streets.hand.is_none()
     }
 
     fn picks(&mut self, moves: bool) {
@@ -813,7 +825,7 @@ impl Town {
     /// The mouse is over that place of the map; whether the picture changes.
     pub fn goes(&mut self, to: Option<[f64; 2]>) -> bool {
         self.over = to.map(|own| [0, 1].map(|axis| own[axis] + self.off[axis]));
-        self.note = None;
+        (self.note, self.seen) = (None, None);
         if self.streets.hand.is_some() {
             return self.goes_with_street();
         }
@@ -897,7 +909,7 @@ impl Town {
             self.is_new = true;
             return None;
         }
-        if self.over.is_some_and(|own| self.streets.takes(own)) {
+        if self.seen.is_none() && self.over.is_some_and(|own| self.streets.takes(own)) {
             self.is_new = true;
             return None;
         }

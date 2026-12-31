@@ -190,8 +190,8 @@ in the way, as in the game; in Anno 117 you see the game's blueprint, with a red
 place), and you may build it anyway. With nothing in your hand, a click on a building opens its card: goods a minute, productivity and
 what holds it back; these numbers are not counted yet, and the card says so.
 **Streets, rails, quays and canals** are pulled tile by tile: choose one in the build menu while something stands on the ground.
-A click begins it and the next click lays it; `Shift`+drag does both in one. `Shift`+click sets a point that it goes through. In Anno 1800 it goes around buildings by the game's own
-rule. A right-click goes back by one point or ends it, or takes a laid tile away; `Ctrl+Z` undoes. They are seen as lines on the ground only while you
+A click begins it and the next click lays it; `Shift`+drag does both in one. `Shift`+click sets a point that it goes through. It goes around buildings by the own rule of each game;
+in Anno 117 by the one for right angles, slanted streets cannot be laid yet. A right-click goes back by one point or ends it, or takes a laid tile away; `Ctrl+Z` undoes. They are seen as lines on the ground only while you
 build, and a saved scene does not keep them yet. Single trees cannot be planted by hand yet.
 
 ---

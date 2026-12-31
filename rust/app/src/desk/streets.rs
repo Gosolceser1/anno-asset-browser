@@ -14,8 +14,7 @@
 //! sound the same, each right-click has a sound of its own (0x140b42c40: events 26 and 25). NOT
 //! here: right-click on nothing, which closes the tool there.
 //! OURS: right-click takes one tile away; with Shift held one can pull as well, and letting go then
-//! lays it, where the game would set a point; and all of Anno 117, which picks its way by rules that
-//! are not all read (jobs 169 and 228).
+//! lays it, where the game would set a point; and in Anno 117 all of these clicks.
 //!
 //! What one sees of a laid street is `shape`, until the pictures of its tiles are laid as the game
 //! does it (`DecalMapping`, as under the quays).
@@ -31,7 +30,7 @@ use crate::ifo_lines::Colored;
 /// Not by the tiles of the map: which those are goes by the first building of the scene.
 pub type Laid = BTreeMap<[i64; 2], i64>;
 
-const FOLLOWS: &str = "How Anno 117 pulls it is not known yet: it goes where the mouse goes";
+const FOLLOWS: &str = "How the game pulls it is not readable: it goes where the mouse goes";
 const LEFT_OUT: &str = "Something stands on the way: those tiles are left out";
 const NO_TILE: &str = "Something stands there";
 
@@ -50,8 +49,8 @@ pub struct Streets {
     all: BTreeMap<Tile, i64>,
     /// Where the pulled one begins.
     from: Option<Tile>,
-    /// The stretches up to there, each up to its point.
-    points: Vec<Vec<Tile>>,
+    /// The stretches up to there: where each begins, and its tiles without the point it leads to.
+    points: Vec<(Tile, Vec<Tile>)>,
     over: Option<Tile>,
     way: Way,
     /// What would be laid, and what of that way is left out.
@@ -138,7 +137,11 @@ impl Streets {
     /// The mouse is there; whether the picture changes. *taken*: the tiles of the buildings.
     pub fn goes(&mut self, to: Option<[f64; 2]>, taken: &HashSet<Tile>) -> bool {
         let over = to.map(|own| self.tile(own, taken));
+        let right = self.hand.as_ref().and_then(|own| own.kinds.right);
+        let from = self.from.zip(to);
+        let turns = from.is_some_and(|(from, to)| self.way.points(right.as_ref(), from, to));
         if over == self.over
+            && !turns
             && (over.is_none() || !self.waits.is_empty() || !self.refused.is_empty())
         {
             return false;
@@ -156,9 +159,10 @@ impl Streets {
         let from = self.from.unwrap_or(to);
         let mut way = std::mem::take(&mut self.way);
         let ground = |own| self.ground(taken, own);
-        let on = way.goes(hold.kinds.smart.as_ref(), &hold.kind, (from, to), ground);
+        let on = way.runs(&hold.kinds, &hold.kind, (from, to), ground);
         self.way = way;
-        let mut all: Vec<Tile> = self.points.iter().flatten().copied().chain(on).collect();
+        let mut all: Vec<Tile> =
+            self.points.iter().flat_map(|own| &own.1).copied().chain(on).collect();
         let mut seen = HashSet::new();
         all.retain(|own| seen.insert(*own));
         let may = |own: &Tile| {
@@ -186,9 +190,9 @@ impl Streets {
         }
         let (hold, mut way) = (self.hand.clone()?, std::mem::take(&mut self.way));
         let ground = |own| self.ground(taken, own);
-        let mut own = way.goes(hold.kinds.smart.as_ref(), &hold.kind, (from, to), ground);
-        own.pop();
-        self.points.push(own);
+        let mut own = way.runs(&hold.kinds, &hold.kind, (from, to), ground);
+        own.retain(|own| *own != to);
+        self.points.push((from, own));
         self.begins(to, taken);
         Some(Act::Point)
     }
@@ -201,7 +205,7 @@ impl Streets {
 
     /// Right-click on a pulled one. *with_shift*: it ends, whatever points it has.
     pub fn goes_back(&mut self, taken: &HashSet<Tile>, with_shift: bool) {
-        let last = self.points.pop().and_then(|own| own.first().copied());
+        let last = self.points.pop().map(|own| own.0);
         match last.filter(|_| !with_shift) {
             Some(at) => self.begins(at, taken),
             None => self.ends(),
@@ -235,7 +239,7 @@ impl Streets {
         match self.refused.is_empty() {
             _ if self.is_refused() => NO_TILE,
             false => LEFT_OUT,
-            _ if hold.kinds.smart.is_none() => FOLLOWS,
+            _ if hold.kinds.smart.is_none() && hold.kinds.right.is_none() => FOLLOWS,
             _ => "",
         }
     }
@@ -361,6 +365,26 @@ mod tests {
         assert_eq!((own.from, own.points.len()), (Some([0, 0]), 0));
         own.goes_back(&none, false);
         assert!(!own.is_pulled() && own.all.is_empty());
+    }
+
+    #[test]
+    fn a_point_loses_no_tile_of_a_quay_and_no_start_of_a_rail() {
+        let none = HashSet::new();
+        let [mut quay, mut rail] = [Kind::default(), Kind::default()];
+        (quay.is_area, rail.is_rail) = (true, true);
+        // The rail has no way: its end is taken.
+        let wall: HashSet<Tile> = (-4..5).flat_map(|x| (-4..5).map(move |z| [x, z])).collect();
+        for (kind, taken, many) in [(quay, &none, 36), (rail, &wall, 1)] {
+            let mut own = Streets::default();
+            own.holds(Some(Hold { kind: Arc::new(kind), ..held(1).unwrap() }));
+            own.goes(Some([5.5, 5.5]), taken);
+            own.clicks(taken, true);
+            own.goes(Some([0.5, 0.5]), taken);
+            own.clicks(taken, true);
+            assert!(own.waits.contains(&[5, 5]) && own.waits.len() == many, "{:?}", own.waits);
+            own.goes_back(taken, false);
+            assert_eq!((own.from, own.points.len()), (Some([5, 5]), 0));
+        }
     }
 
     #[test]

@@ -21,8 +21,8 @@
 //! What may be laid over which street: `StreetFeature/OverbuildableBy` (0x140c83830), by the
 //! `OverbuildRule` of both. NOT asked here: crossings with rails and canals, which the game makes by
 //! itself, and a street of a better `Quality` over one that the table does not name (0x140b3cde0).
-//! Anno 117: which way its streets take is not read (job 228); `Smart` is None there, and the street
-//! goes where the mouse goes.
+//! Anno 117 has another tool: `street_way_117`. Where neither is readable the street goes where the
+//! mouse goes.
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::sync::Arc;
@@ -32,6 +32,8 @@ use anno_files::catalogue::sources;
 use anno_files::cfg::Node;
 use anno_files::game::{Game, Which};
 use anno_files::program::Program;
+
+use super::street_way_117::Right;
 
 /// On the map, x and z.
 pub type Tile = [i32; 2];
@@ -78,12 +80,14 @@ pub struct Kinds {
     over: HashSet<(String, String)>,
     /// None: not read, or this game has another tool.
     pub smart: Option<Smart>,
+    /// The same of Anno 117.
+    pub right: Option<Right>,
 }
 
 /// Loads how far off the tile may be, for the question at 0x140b3d191 (Anno 1800, `vt33` of the
 /// tool, which follows the mouse).
 const REACH: (u64, &str) =
-    (0x1_40B3_D00C, "f3 0f 10 05 ?? ?? ?? ?? c7 45 ?? ?? ?? ?? ?? f3 0f 10 7d");
+    (0x1_40B3_D00C, "f3 0f 10 05 ?? ?? ?? ?? 89 45 af f3 0f 10 7d af f3 0f 11 45");
 /// Takes the margin off the smaller x (Anno 1800, the box of the route finder).
 const MARGIN: (u64, &str) = (0x1_40B3_EE15, "41 83 c1 ?? 45 8b 5f 04 49 8b cf");
 /// Writes the first of the four large weights (Anno 1800, the route finder).
@@ -95,11 +99,16 @@ fn below<'a>(node: &'a Node, path: &[&str]) -> Option<&'a Node> {
     path.iter().try_fold(node, |own, name| own.child(name))
 }
 
-/// The element that the defaults of a game give for *name*.
+/// The elements that the defaults of a game give for *name*: for the asset itself, and for what is
+/// put into a new container of it.
 fn usual<'a>(node: &'a Node, name: &str) -> Option<&'a Node> {
-    let is_it = |own: &&Node| own.name == "defaultvalues";
+    usual_in(node, "defaultvalues", name)
+}
+
+fn usual_in<'a>(node: &'a Node, group: &str, name: &str) -> Option<&'a Node> {
+    let is_it = |own: &&Node| own.name == group;
     let own = || node.children.iter().filter(is_it).find_map(|own| own.child(name));
-    own().or_else(|| node.children.iter().find_map(|own| usual(own, name)))
+    own().or_else(|| node.children.iter().find_map(|own| usual_in(own, group, name)))
 }
 
 impl Smart {
@@ -187,11 +196,19 @@ impl Kinds {
             };
             found.all.insert(guid, Arc::new(kind));
         }
-        if game.which == Which::Anno117 {
-            return Ok(found); // its tool is not read
-        }
         let usuals = game.bytes(from.properties)?;
         let usuals = Node::read(&String::from_utf8_lossy(&usuals));
+        if game.which == Which::Anno117 {
+            let tool = usual(&usuals, "meshgraphstyle").and_then(|own| own.child("connectiontool"));
+            let program = Program::open(&game.exe()).ok();
+            found.right = program.zip(tool).and_then(|(exe, tool)| Right::read(&exe, tool));
+            if found.right.is_none() {
+                crate::journal::tells(
+                    "NOT FOUND: how a pulled street finds its way (ConnectionTool)",
+                );
+            }
+            return Ok(found);
+        }
         let over = usual(&usuals, "streetfeature").and_then(|own| own.child("overbuildableby"));
         for own in over.into_iter().flat_map(|own| &own.children) {
             let may = own.children.iter().filter(|new| new.text.trim() != "0");
@@ -199,7 +216,8 @@ impl Kinds {
         }
         let of_it = all.iter().filter(|own| own.tags & 2 != 0).map(node).collect::<Vec<_>>();
         let own = of_it.iter().filter_map(|own| below(own, &["values", "guiconfig"]));
-        let own: Vec<&Node> = own.chain(usual(&usuals, "guiconfig")).collect();
+        let inside = usual_in(&usuals, "defaultcontainervalues", "guiconfig");
+        let own: Vec<&Node> = own.chain(usual(&usuals, "guiconfig")).chain(inside).collect();
         found.smart = Smart::read(game, &own);
         if found.smart.is_none() {
             crate::journal::tells("NOT FOUND: how a pulled street finds its way (GUIConfig, exe)");
@@ -241,7 +259,7 @@ fn area(from: Tile, to: Tile) -> Vec<Tile> {
 }
 
 /// The line with one bend, along z first or along x.
-fn bent(from: Tile, to: Tile, is_z_first: bool) -> Vec<Tile> {
+pub fn bent(from: Tile, to: Tile, is_z_first: bool) -> Vec<Tile> {
     let (mut at, mut all) = (from, vec![from]);
     let order = if is_z_first { [1, 0] } else { [0, 1] };
     while let Some(axis) = order.into_iter().find(|&axis| at[axis] != to[axis]) {
@@ -252,7 +270,7 @@ fn bent(from: Tile, to: Tile, is_z_first: bool) -> Vec<Tile> {
 }
 
 /// Steps along +x, -x, +z and -z, as 0x1451e3230 has them.
-const STEPS: [Tile; 4] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+pub const STEPS: [Tile; 4] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /// The way of the route finder from the one to the other, both with it. None: there is none.
 fn route(
@@ -326,6 +344,27 @@ impl Way {
     /// Another one begins.
     pub fn begins(&mut self) {
         *self = Self::default();
+    }
+
+    /// The mouse is at that place of the map; whether the street begins another way for that.
+    pub fn points(&mut self, right: Option<&Right>, from: Tile, to: [f64; 2]) -> bool {
+        let Some(own) = right.and_then(|own| own.begins_along_z(from, to)) else { return false };
+        std::mem::replace(&mut self.is_z_first, own) != own
+    }
+
+    /// The same as `goes`, by the rule of the game that was read.
+    pub fn runs(
+        &mut self,
+        kinds: &Kinds,
+        kind: &Kind,
+        (from, to): (Tile, Tile),
+        ground: impl Fn(Tile) -> Ground,
+    ) -> Vec<Tile> {
+        let Some(right) = &kinds.right else {
+            return self.goes(kinds.smart.as_ref(), kind, (from, to), ground);
+        };
+        let to = [0, 1].map(|axis| to[axis].clamp(from[axis] - FAR, from[axis] + FAR));
+        right.goes((from, to), self.is_z_first, ground)
     }
 
     /// The tiles from the one to the other. *smart*: None, where the game's way is not known: it
@@ -459,7 +498,7 @@ pub mod tests {
 
     pub fn kinds(smart: Option<Smart>) -> Kinds {
         let all = [(1, kind(1, "badstreet")), (2, kind(2, "goodstreet"))].into();
-        Kinds { all, over: [("badstreet".into(), "goodstreet".into())].into(), smart }
+        Kinds { all, over: [("badstreet".into(), "goodstreet".into())].into(), smart, right: None }
     }
 
     fn is_whole(all: &[Tile]) -> bool {
@@ -556,6 +595,8 @@ pub mod tests {
             );
             println!("  over: {:?}", own.over);
             assert_eq!(own.smart, is_1800.then_some(SMART));
+            let right = super::super::street_way_117::tests::RIGHT;
+            assert_eq!(own.right, (!is_1800).then_some(right));
             let many = |is: fn(&Kind) -> bool| own.all.values().filter(|own| is(own)).count();
             println!("  {} areas, {} rails", many(|own| own.is_area), many(|own| own.is_rail));
             assert!(own.all.len() > 20 && own.over.is_empty() != is_1800);

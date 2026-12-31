@@ -78,6 +78,7 @@ mod sounds;
 mod speeds;
 mod status;
 mod street_way;
+mod street_way_117;
 mod streets;
 mod strip;
 mod tagged;
@@ -5073,6 +5074,9 @@ impl State {
             }
             let chosen = self.list.press(y, &place, line, is_twice);
             if chosen.is_none() {
+                if self.lays_street() {
+                    return self.lay_out();
+                }
                 if let Some(why) = self.list.why_not() {
                     self.say(why);
                 }
