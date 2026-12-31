@@ -48,6 +48,11 @@ impl Scene {
     /// The building in the hand is placed there, at this moment: it stays there until the next scene
     /// comes, and one goes on holding it.
     pub fn sets_down(&mut self, own: &Stand) {
+        self.sets_down_as(own, What::Built);
+    }
+
+    /// The same, heard as *what*: one that was moved has another sound.
+    pub fn sets_down_as(&mut self, own: &Stand, what: What) {
         let (now, level) = (self.last.unwrap_or(0.0), self.ground);
         // One clicked before it was there: it comes now.
         self.hand_is_there();
@@ -60,13 +65,14 @@ impl Scene {
         let noise = heard::Noise {
             number: 0,
             whose: Some(Whose::File(own.cfg.replace('\\', "/"))),
-            what: What::Built,
+            what,
             place: [own.x, level + 0.5 * (hand.ends[0][1] + hand.ends[1][1]), own.z],
             loud: 1.0,
             lasts: 0.0,
             at: Instant::now(),
         };
         if is_first {
+            crate::journal::tells(&format!("the sound of setting down: {what:?} of {}", own.cfg));
             heard::happens(noise);
         }
         let lasts = hand.model.builds_for();

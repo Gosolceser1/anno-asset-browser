@@ -30,7 +30,8 @@
 //! (0x14351ba9f), and who gathers the buildings nearby leaves them out (0x143528d60 to 0x143528ead;
 //! found by job 223, read again on 2026-12-30). NOT known: whether the colour in hand before the
 //! click asks so there. NOT asked there: a building that names another one to be copied in its
-//! place (0x142fd576c). Modules are not taken along.
+//! place (0x142fd576c). Modules are not taken along by one; several at once, with their modules and
+//! streets: `group`.
 //! Right-click leaves a moved one where it was, as in Anno 1800 (0x140872800); OURS: Escape too, and
 //! both in Anno 117.
 //! What hangs on the mouse is the building itself (`picture/in_hand.rs`), as soon as it was read.
@@ -48,9 +49,12 @@ use anno_files::placement::Placement;
 use anno_files::plot::{Piece, Quarter, Why, eighths};
 use anno_files::program::Program;
 use anno_files::scene::{self, Stand};
-use anno_sound::happens::Whose;
+use anno_sound::happens::{What, Whose};
 
-use super::acts::{Act, Cue};
+use super::acts::{self, Act, Cue};
+use super::field::{self, Many, Rect};
+use super::group::{self, Group, Member};
+use super::homes::{self, Home, Near};
 use super::in_hand::Carried;
 use super::plot::{ABOVE, HOUSE, LAID, MAY, MAY_NOT, outline, raised, text};
 use super::street_way::Tile;
@@ -71,6 +75,8 @@ pub struct Thing {
     pub built: Built,
     /// The look that the user took from the list.
     pub asked: Option<usize>,
+    /// A module: the buildings on the ground that it can belong to.
+    pub homes: Vec<Arc<Home>>,
 }
 
 /// What the window wants of it.
@@ -96,6 +102,8 @@ pub enum Order {
 
 const NONE_THERE: &str = "Nothing stands under the mouse";
 const GONE: &str = "It does not stand there any more";
+const NO_FRAMES: &str = "How large a frame may be was not found in the game's data";
+const EMPTY: &str = "Nothing stands in the frame";
 const LAST: &str = "The last building stays: Done, then Scene > Clear takes it away too";
 
 impl Thing {
@@ -145,6 +153,8 @@ pub struct Starts {
     pub lasts: Option<Duration>,
     /// Anno 117: the numbers of a tile (0x143501b08 has the same one as the fields).
     pub by_tile: Option<FieldLooks>,
+    /// For several at once.
+    pub many: Option<Many>,
 }
 
 impl Starts {
@@ -154,9 +164,10 @@ impl Starts {
             let own = code.get(LASTS_AT..LASTS_AT + 4)?.try_into().ok()?;
             Some(Duration::from_millis(u32::from_le_bytes(own).into()))
         };
+        let many = field::many(game);
         match game.which {
-            Which::Anno1800 => Self { lasts: lasts(), by_tile: None },
-            Which::Anno117 => Self { lasts: None, by_tile: FieldLooks::read(game) },
+            Which::Anno1800 => Self { lasts: lasts(), by_tile: None, many },
+            Which::Anno117 => Self { lasts: None, by_tile: FieldLooks::read(game), many },
         }
     }
 }
@@ -192,6 +203,13 @@ struct Row {
     steps: Option<[i32; 2]>,
 }
 
+/// While a frame is pulled: where the mouse was pressed, and the tiles.
+#[derive(Clone, Copy, Debug)]
+struct Pulled {
+    from: [f64; 2],
+    frame: Rect,
+}
+
 /// What the window is told.
 #[derive(Clone, Debug)]
 pub struct Shown {
@@ -223,6 +241,7 @@ pub struct Held {
     /// It stands somewhere until it is put down.
     pub is_moved: bool,
     pub is_street: bool,
+    pub is_group: bool,
 }
 
 pub struct Town {
@@ -235,6 +254,8 @@ pub struct Town {
     streets: Streets,
     /// What was done and is to be heard.
     cues: Vec<Cue>,
+    /// What the picture sets down next was moved.
+    is_put_back: bool,
     /// The building in hand, and those that the game goes on to after its last look.
     things: Vec<Arc<Thing>>,
     held: usize,
@@ -261,6 +282,11 @@ pub struct Town {
     pub carried: Carried,
     /// Where the one in hand stands until it is put down, when it is moved.
     moved: Option<Stand>,
+    pulled: Option<Pulled>,
+    /// What the last frame had in it, buildings and tiles of streets.
+    chosen: (Vec<Stand>, Vec<(Tile, i64)>),
+    /// Several in the hand.
+    group: Option<Group>,
     /// For `Shown`.
     picks: Option<(Stand, bool)>,
     is_dropped: bool,
@@ -268,6 +294,10 @@ pub struct Town {
     asks: Option<Option<Stand>>,
     pub(super) is_new: bool,
     is_grid_new: bool,
+    /// Those that the module in hand can belong to, and what stood there when they were looked up.
+    near: (Vec<Stand>, Vec<Near>),
+    /// What a click with a group in the hand was answered.
+    asks_group: String,
     said: String,
     /// Said until the mouse goes on.
     note: Option<&'static str>,
@@ -300,6 +330,7 @@ impl Town {
             all,
             streets: Streets::new(laid, off),
             cues: Vec::new(),
+            is_put_back: false,
             things: Vec::new(),
             held: 0,
             look: 0,
@@ -322,6 +353,11 @@ impl Town {
             asks: None,
             is_new: true,
             is_grid_new: true,
+            pulled: None,
+            near: Default::default(),
+            chosen: Default::default(),
+            group: None,
+            asks_group: String::new(),
             said: String::new(),
             note: None,
         }
@@ -348,6 +384,7 @@ impl Town {
             Order::Picks { moves } => self.picks(moves),
             Order::Brings { things, stand, moves } => self.takes_up(things, stand, moves),
             Order::Street(own) => {
+                self.forgets();
                 self.drops();
                 self.is_dropped = false;
                 self.streets.holds(Some(own));
@@ -355,6 +392,13 @@ impl Town {
             }
             Order::Drops => self.gives_up(),
             Order::Turns(by) => {
+                // By a quarter in Anno 1800 and an eighth in Anno 117, as one building.
+                let step = if self.is_1800() { 2 * by } else { by };
+                if let Some(own) = &mut self.group {
+                    own.turns(step, &group::asks(self.placement));
+                    self.is_new = true;
+                    return;
+                }
                 self.turns(by);
                 self.cues(Act::Turned);
                 // Anno 1800 keeps it at each turn (0x14f4e822a).
@@ -391,6 +435,7 @@ impl Town {
 
     /// Take it in hand. *things*: it first, then what the game goes on to.
     fn holds(&mut self, things: Vec<Arc<Thing>>) {
+        self.forgets();
         let is_same = things.len() == self.things.len()
             && things.iter().zip(&self.things).all(|(own, its)| Arc::ptr_eq(own, its));
         (self.fresh, self.is_new) = (None, true);
@@ -416,13 +461,176 @@ impl Town {
         self.all.iter().rposition(|own| self.tiles_of(own).contains(&there))
     }
 
+    #[cfg(test)]
+    pub fn all_stands(&self) -> Vec<Stand> {
+        self.all.iter().map(|own| own.own.clone()).collect()
+    }
+
     pub fn is_empty_hand(&self) -> bool {
-        self.things.is_empty() && self.streets.hand.is_none()
+        self.things.is_empty() && self.streets.hand.is_none() && self.group.is_none()
+    }
+
+    /// Nothing is chosen by a frame, and no group is in the hand.
+    fn forgets(&mut self) {
+        (self.pulled, self.group) = (None, None);
+        self.chosen = Default::default();
+    }
+
+    fn has_chosen(&self) -> bool {
+        !self.chosen.0.is_empty() || !self.chosen.1.is_empty()
+    }
+
+    /// The frame goes to where the mouse is; whether that is another one.
+    fn frames(&mut self) -> bool {
+        let known = self.pulled.zip(self.over).zip(self.starts.many);
+        let Some(((own, over), many)) = known else { return false };
+        let frame = group::frame(self.which, own.from, over, many.most);
+        if frame == own.frame && self.has_chosen() {
+            return false;
+        }
+        self.pulled = Some(Pulled { frame, ..own });
+        let is_in =
+            |own: &&Standing| self.tiles_of(own).iter().any(|own| group::is_in(&frame, own.0));
+        let all = self.all.iter().filter(is_in).map(|own| own.own.clone()).collect();
+        self.chosen = (all, self.streets.within(&frame));
+        true
+    }
+
+    /// What stands there besides those that are in the hand to be moved.
+    fn beside_group(&self, moves: bool, its: &[Stand]) -> HashSet<Quarter> {
+        let all = self.all.iter().filter(|own| !moves || !its.contains(&own.own));
+        all.flat_map(|own| self.tiles_of(own)).collect()
+    }
+
+    /// What the frame had in it goes into the hand.
+    fn takes_group(&mut self, moves: bool) {
+        let (stands, streets) = std::mem::take(&mut self.chosen);
+        let taken = self.beside_group(moves, &stands);
+        let members = self.all.iter().filter(|own| stands.contains(&own.own)).map(|own| Member {
+            own: own.own.clone(),
+            piece: own.piece.clone(),
+            place: self.map(own),
+            turn: turn_of(&own.own).rem_euclid(8),
+        });
+        let mut group = Group::new(members.collect(), streets, moves, taken);
+        group.goes(self.over, &group::asks(self.placement));
+        self.group = Some(group);
+        (self.note, self.is_new) = (None, true);
+        self.cues(if moves { Act::MoveBegun } else { Act::Copied });
+    }
+
+    /// The group is put down where the mouse is; whether that was done.
+    fn lays_group(&mut self) -> bool {
+        let (which, many) = (self.which, self.starts.many);
+        let Some((mut own, many)) = self.group.take().zip(many) else { return false };
+        self.is_new = true;
+        if own.is_fresh {
+            own.is_fresh = false; // a second click there says why not
+            own.stands_beside(self.beside_group(false, &[]));
+            own.turns(0, &group::asks(self.placement));
+        }
+        let has_room = own.tiles.iter().any(Option::is_some);
+        if own.moves && has_room && own.refused() == self.all.len() {
+            // Only its streets have room: all buildings would be torn down.
+            (self.asks_group, self.group) = (LAST.into(), Some(own));
+            return false;
+        }
+        if let Err(why) = own.clicks(which, many) {
+            (self.asks_group, self.group) = (why, Some(own));
+            return false;
+        }
+        self.asks_group.clear();
+        let last = self.all.iter().map(|own| own.own.farm).max().unwrap_or(0);
+        let mut farms: Vec<u32> = Vec::new();
+        let mut downs = Vec::new();
+        // By their places in the list, looked up before anything goes: with a building that goes
+        // its modules get another farm, and would not be found again.
+        let mut gone = Vec::new();
+        for (its, lies) in own.all.iter().zip(&own.lies) {
+            let turn = f64::from(lies.turn as f32 * FRAC_PI_4).to_degrees().round();
+            let [x, z] = lies.place;
+            let mut stand =
+                Stand { x: self.off[0] - x, z: z - self.off[1], turn, ..its.own.clone() };
+            let before = self.all.iter().position(|own| own.own == its.own);
+            if own.moves {
+                match before.filter(|_| lies.may()) {
+                    Some(at) => {
+                        downs.push(stand.clone());
+                        self.all[at].own = stand;
+                    }
+                    None => gone.extend(before),
+                }
+                continue;
+            }
+            // Copied with its building a module belongs to that copy, else to none.
+            if stand.farm > 0 {
+                let mut earlier = self.all[..before.unwrap_or(0)].iter();
+                let is_house = earlier.all(|own| own.own.farm != stand.farm);
+                if is_house && lies.may() {
+                    farms.push(stand.farm);
+                }
+                let at = farms.iter().position(|own| *own == stand.farm);
+                stand.farm = at.map_or(0, |at| last + 1 + at as u32);
+            }
+            if lies.may() {
+                downs.push(stand.clone());
+                self.all.push(Standing { own: stand, piece: its.piece.clone() });
+            }
+        }
+        // A module that has room moves also when its building is torn down: Anno 1800 destroys
+        // the list of those without room one by one (0x140b48061, by 0x140c16b80 with the flags
+        // 0x37ff0; it would go through the modules of each only with bit 15, 0x140c16b92).
+        gone.sort_unstable();
+        gone.into_iter().rev().for_each(|at| self.goes_from(at));
+        self.is_put_back = own.moves;
+        self.carried.puts(downs); // the picture sets each down, with its weight and its sound
+        if own.moves {
+            self.streets.leaves(own.streets.iter().map(|own| &own.0));
+        }
+        for (tile, street) in own.tiles.iter().zip(&own.streets) {
+            tile.iter().for_each(|tile| self.streets.puts(*tile, street.1));
+        }
+        self.is_grid_new = true;
+        if own.moves {
+            self.is_dropped = true; // the hand is empty, as after one (`lays`)
+        } else {
+            own.is_fresh = true;
+            self.group = Some(own);
+        }
+        true
+    }
+
+    /// That one is gone. The modules of a building that goes are objects of their own then.
+    fn goes_from(&mut self, at: usize) {
+        let gone = self.all.remove(at).own;
+        if gone.farm > 0 && self.all[..at].iter().all(|own| own.own.farm != gone.farm) {
+            let its = self.all.iter_mut().filter(|own| own.own.farm == gone.farm);
+            its.for_each(|own| own.own.farm = 0);
+        }
+    }
+
+    /// All that the frame had in it is taken away; the last building stays.
+    fn takes_chosen(&mut self) -> Vec<Stand> {
+        let (mut stands, streets) = std::mem::take(&mut self.chosen);
+        if !stands.is_empty() && stands.len() == self.all.len() {
+            stands.remove(0);
+            self.note = Some(LAST);
+        }
+        for own in &stands {
+            self.carried.takes_back(own);
+            self.place_of(own).into_iter().for_each(|at| self.goes_from(at));
+        }
+        self.streets.leaves(streets.iter().map(|own| &own.0));
+        self.changed();
+        stands
     }
 
     fn picks(&mut self, moves: bool) {
-        if self.moved.is_some() {
+        if self.moved.is_some() || self.group.as_ref().is_some_and(|own| own.moves) {
             return self.gives_up();
+        }
+        if self.is_empty_hand() && self.has_chosen() {
+            return self.takes_group(moves);
         }
         self.picks = self.under().map(|own| (self.all[own].own.clone(), moves));
         self.note = self.picks.is_none().then_some(NONE_THERE);
@@ -435,6 +643,7 @@ impl Town {
             self.note = Some(GONE);
             return;
         }
+        self.forgets();
         let is_it =
             |own: &Option<(String, Arc<Piece>)>| own.as_ref().is_some_and(|own| own.0 == stand.cfg);
         let look = things.first().and_then(|own| own.looks.iter().position(is_it));
@@ -451,9 +660,16 @@ impl Town {
     fn cues(&mut self, act: Act) {
         let street = self.streets.hand.as_ref().map(|own| Whose::Asset(own.kind.guid));
         let house = self.piece().map(|own| Whose::File(own.0.replace('\\', "/")));
-        let Some((whose, over)) = street.or(house).zip(self.over) else { return };
+        let first = self.group.as_ref().and_then(|own| own.all.first());
+        let first = first.map(|own| Whose::File(own.own.cfg.replace('\\', "/")));
+        let Some((whose, over)) = street.or(house).or(first).zip(self.over) else { return };
         let place = [self.off[0] - over[0], over[1] - self.off[1]];
-        self.cues.push(Cue { act, whose, place });
+        self.cues.push(Cue { act, which: self.which, whose, place });
+    }
+
+    /// What is heard of the buildings that the picture sets down now.
+    pub fn set_down(&mut self) -> What {
+        acts::set_down(self.which, std::mem::take(&mut self.is_put_back))
     }
 
     /// What was done since the last call.
@@ -463,7 +679,7 @@ impl Town {
 
     /// The user puts away what is in the hand.
     fn gives_up(&mut self) {
-        if self.moved.is_some() {
+        if self.moved.is_some() || self.group.as_ref().is_some_and(|own| own.moves) {
             self.cues(Act::GivenBack);
         }
         self.cues(Act::Left);
@@ -473,6 +689,7 @@ impl Town {
     /// The hand is empty.
     fn drops(&mut self) {
         self.things.clear();
+        self.forgets();
         self.streets.holds(None);
         (self.held, self.look, self.moved, self.is_dropped) = (0, 0, None, true);
         self.fresh = None;
@@ -582,6 +799,11 @@ impl Town {
     /// Whether all on the way of the mouse is laid; a row keeps its direction to its end.
     pub fn lays_on(&mut self, is_on: bool) {
         self.is_laying = is_on;
+        if !is_on && self.pulled.take().is_some() {
+            self.note = (!self.has_chosen()).then_some(EMPTY);
+            self.is_new = true;
+            return;
+        }
         if self.streets.hand.is_some() {
             let taken = self.taken();
             if !is_on && self.streets.lets_go(&taken) {
@@ -674,14 +896,15 @@ impl Town {
     /// Put one down there, unless something is in the way.
     fn puts(&mut self, place: [f64; 2]) -> bool {
         let Some((cfg, piece)) = self.piece().cloned() else { return false };
+        self.looks_for_homes(); // in a row each stands beside the one before
         // What is not known does not hold the user back.
         if !matches!(self.refuses(&piece, place), None | Some(Why::Unknown(_))) {
             return false;
         }
         let turn = f64::from(self.turn as f32 * FRAC_PI_4).to_degrees().round();
-        let [x, z] = place;
+        let ([x, z], farm) = (place, self.farm(place));
         self.all.push(Standing {
-            own: Stand { cfg, x: self.off[0] - x, z: z - self.off[1], turn, farm: 0 },
+            own: Stand { cfg, x: self.off[0] - x, z: z - self.off[1], turn, farm },
             piece: Some(piece),
         });
         true
@@ -750,7 +973,50 @@ impl Town {
             Err(why) => return Some(why),
         };
         let is_on = |own: &Standing| self.tiles_of(own).iter().any(|own| takes.contains(own));
-        self.others().position(is_on).map(|own| Why::Taken(Some(own)))
+        let taken = self.others().position(is_on).map(|own| Why::Taken(Some(own)));
+        taken.or_else(|| self.home(place).and_then(Result::err))
+    }
+
+    /// The building that the module in hand belongs to there, or why none takes it. None: it is no
+    /// module of any that stands there.
+    fn home(&self, place: [f64; 2]) -> Option<Result<&Near, Why>> {
+        let thing = self.thing().filter(|own| !own.homes.is_empty())?;
+        Some(homes::of(&self.near.1, (thing.guid, self.look), (place, self.turn)))
+    }
+
+    /// Look up again what the module in hand can belong to, if something else stands there now.
+    fn looks_for_homes(&mut self) {
+        let Some(thing) = self.thing().filter(|own| !own.homes.is_empty()) else {
+            self.near = Default::default();
+            return;
+        };
+        // One that is moved is not in its own way, and does not count.
+        if self.near.0.iter().eq(self.others().map(|own| &own.own)) {
+            return;
+        }
+        let lies = |own: &Standing| (self.map(own), turn_of(&own.own));
+        let near = self.others().filter_map(|own| {
+            let home = thing.homes.iter().find(|home| home.cfg == own.own.cfg)?;
+            let farm = own.own.farm;
+            let its = self.others().filter(|its| farm > 0 && its.own.farm == farm);
+            let its = its.map(|own| (own.own.cfg.as_str(), lies(own)));
+            Some(Near::new(home, (&own.own, lies(own)), its))
+        });
+        let near = near.collect();
+        self.near = (self.others().map(|own| own.own.clone()).collect(), near);
+    }
+
+    /// The number of the farm that what is put down there belongs to; 0: to none. The building
+    /// gets one with its first module.
+    fn farm(&mut self, place: [f64; 2]) -> u32 {
+        let Some(Ok(near)) = self.home(place) else { return 0 };
+        if near.stand.farm > 0 {
+            return near.stand.farm;
+        }
+        let Some(at) = self.place_of(&near.stand) else { return 0 };
+        let last = self.all.iter().map(|own| own.own.farm).max().unwrap_or(0);
+        self.all[at].own.farm = last + 1;
+        last + 1
     }
 
     /// The nearest free place, when what stands at *place* is in the way there. As the games
@@ -799,6 +1065,7 @@ impl Town {
                     .1
                     .takes(&self.placement, *to, self.turn)
                     .is_ok_and(|its| its.iter().all(|own| !taken.contains(own)))
+                && !matches!(self.home(*to), Some(Err(_)))
         };
         all.into_iter().map(|own| own.2).find(is_free)
     }
@@ -806,6 +1073,7 @@ impl Town {
     /// Look again where it would stand; whether that is another place than before.
     fn asks(&mut self, is_same_else: bool) -> bool {
         let before = self.waits;
+        self.looks_for_homes();
         let place = self.piece().zip(self.over);
         let place = place.and_then(|(own, at)| own.1.snaps(&self.placement, at, self.turn));
         let why = |place| self.piece().and_then(|own| self.refuses(&own.1, place));
@@ -826,6 +1094,16 @@ impl Town {
     pub fn goes(&mut self, to: Option<[f64; 2]>) -> bool {
         self.over = to.map(|own| [0, 1].map(|axis| own[axis] + self.off[axis]));
         (self.note, self.seen) = (None, None);
+        if let Some(own) = &mut self.group {
+            let is_other = own.goes(self.over, &group::asks(self.placement));
+            if is_other {
+                self.asks_group.clear();
+            }
+            return is_other;
+        }
+        if self.pulled.is_some() {
+            return self.frames();
+        }
         if self.streets.hand.is_some() {
             return self.goes_with_street();
         }
@@ -843,11 +1121,27 @@ impl Town {
             act.into_iter().for_each(|own| self.cues(own));
             return is_laid;
         }
+        if self.group.is_some() {
+            let is_laid = self.lays_group();
+            if !is_laid {
+                self.cues(Act::Refused);
+            }
+            return is_laid;
+        }
+        if self.thing().is_none() && self.is_laying {
+            self.forgets();
+            (self.is_new, self.note) = (true, self.starts.many.is_none().then_some(NO_FRAMES));
+            let from = self.over.filter(|_| self.starts.many.is_some());
+            self.pulled = from.map(|from| Pulled { from, frame: [[0; 2]; 2] });
+            return self.frames();
+        }
         if self.thing().is_none() {
+            self.forgets();
             let own = self.under().map(|own| self.all[own].own.clone());
             if let Some(own) = &own {
                 let whose = Whose::File(own.cfg.replace('\\', "/"));
-                self.cues.push(Cue { act: Act::Selected, whose, place: [own.x, own.z] });
+                let (act, place) = (Act::Selected, [own.x, own.z]);
+                self.cues.push(Cue { act, which: self.which, whose, place });
             }
             self.asks = Some(own);
             self.is_new = true;
@@ -865,10 +1159,13 @@ impl Town {
             self.cues(Act::Refused);
             return false;
         }
-        // It still belongs to its farm; one that is a copy belongs to none.
-        if let (Some(before), Some(own)) = (&self.moved, self.all.last_mut()) {
+        // It still belongs to its farm; one that is a copy belongs to none. For a module `puts`
+        // has said it.
+        let is_module = self.thing().is_some_and(|own| !own.homes.is_empty());
+        if let (Some(before), Some(own), false) = (&self.moved, self.all.last_mut(), is_module) {
             own.own.farm = before.farm;
         }
+        self.is_put_back = self.moved.is_some();
         self.carried.puts(self.all.last().map(|own| own.own.clone()));
         if let Some(before) = self.moved.take() {
             // It takes the place in the list too: the first one gives the scene its region.
@@ -894,9 +1191,30 @@ impl Town {
         self.all.iter().map(|own| is_at(&own.own)).eq(stands.iter().map(is_at))
     }
 
-    /// Take away what stands under the mouse; what that was.
+    /// Take away what stands under the mouse, or all that a frame chose; what that was.
     /// *with_shift*: a street in hand ends at once.
-    pub fn takes(&mut self, with_shift: bool) -> Option<Stand> {
+    pub fn takes(&mut self, with_shift: bool) -> Vec<Stand> {
+        if self.group.is_some() {
+            self.gives_up();
+            return Vec::new();
+        }
+        if self.has_chosen() {
+            let own = self.under().map(|own| &self.all[own].own);
+            let tile = self.over.map(|own| own.map(|own| own.floor() as i32));
+            let is_street = |own: &(Tile, i64)| Some(own.0) == tile;
+            let is_on = own.is_some_and(|own| self.chosen.0.contains(own))
+                || self.chosen.1.iter().any(is_street);
+            if is_on {
+                return self.takes_chosen();
+            }
+            self.forgets();
+            self.is_new = true;
+            return Vec::new();
+        }
+        self.takes_one(with_shift).into_iter().collect()
+    }
+
+    fn takes_one(&mut self, with_shift: bool) -> Option<Stand> {
         if self.moved.is_some() {
             self.gives_up();
             return None;
@@ -918,12 +1236,8 @@ impl Town {
             self.note = Some(LAST);
             return None;
         }
-        let gone = self.all.remove(own).own;
-        // The modules of a building that goes are objects of their own from now on.
-        if gone.farm > 0 && self.all[..own].iter().all(|own| own.own.farm != gone.farm) {
-            let its = self.all.iter_mut().filter(|own| own.own.farm == gone.farm);
-            its.for_each(|own| own.own.farm = 0);
-        }
+        let gone = self.all[own].own.clone();
+        self.goes_from(own);
         self.carried.takes_back(&gone);
         self.fresh = None;
         self.changed();
@@ -946,6 +1260,9 @@ impl Town {
         if says.is_empty() {
             says = self.streets.says().into();
         }
+        if says.is_empty() {
+            says = self.says_group();
+        }
         let is_new = std::mem::take(&mut self.is_new) || says != self.said;
         self.said.clone_from(&says);
         let held = self.thing().map(|own| Held {
@@ -956,6 +1273,7 @@ impl Town {
             needs: own.needs.clone(),
             is_moved: self.moved.is_some(),
             is_street: false,
+            is_group: false,
         });
         let street = self.streets.hand.as_ref().map(|own| Held {
             name: own.name.clone(),
@@ -965,10 +1283,21 @@ impl Town {
             needs: String::new(),
             is_moved: false,
             is_street: true,
+            is_group: false,
         });
-        let held = held.or(street);
+        let many = self.group.as_ref().map(|own| Held {
+            name: own.name(),
+            look: 0,
+            looks: 1,
+            is_picked: false,
+            needs: String::new(),
+            is_moved: own.moves,
+            is_street: false,
+            is_group: true,
+        });
+        let held = held.or(street).or(many);
         let stands = || self.all.iter().map(|own| own.own.clone()).collect();
-        let is_pulled = self.row.is_some();
+        let is_pulled = self.row.is_some() || self.pulled.is_some();
         if !is_new {
             return None;
         }
@@ -976,6 +1305,26 @@ impl Town {
         let (picks, is_dropped) = (self.picks.take(), std::mem::take(&mut self.is_dropped));
         let (clicked, streets) = (self.asks.take(), self.streets.laid(self.off));
         Some(Shown { stands, streets, is_pulled, says, held, wants, picks, is_dropped, clicked })
+    }
+
+    /// What is said of a frame or a group. "": nothing.
+    fn says_group(&self) -> String {
+        let Some(own) = &self.group else {
+            let (all, tiles) = (self.chosen.0.len(), self.chosen.1.len());
+            return match self.has_chosen() {
+                true => format!(
+                    "Chosen: {all} of the buildings, {tiles} tiles of streets · C copies, M moves, \
+                     right-click on them takes them away"
+                ),
+                false => String::new(),
+            };
+        };
+        let refused = own.refused();
+        match () {
+            () if !self.asks_group.is_empty() => self.asks_group.clone(),
+            () if refused == 0 || own.is_fresh => String::new(),
+            () => format!("{refused} of {} cannot stand there", own.lies.len()),
+        }
     }
 
     /// The file of what is in hand.
@@ -1038,6 +1387,42 @@ impl Town {
         })
     }
 
+    /// The frame, what it chose, and the group in the hand.
+    fn lines_of_many(&self, side: f64, all: &mut Vec<Colored>) {
+        let off = self.off;
+        let here = |border: Vec<Vec<[f64; 2]>>| {
+            let at = |own: &[f64; 2]| [own[0] - off[0], own[1] - off[1]];
+            let border: Vec<Vec<_>> =
+                border.iter().map(|own| own.iter().map(at).collect()).collect();
+            raised(&outline(&border, side))
+        };
+        let tile = |[x, z]: Tile, by: i32| {
+            let [x, z, by] = [x, z, by].map(f64::from);
+            vec![vec![[x, z], [x + by, z], [x + by, z + by], [x, z + by]]]
+        };
+        if let Some(own) = &self.pulled {
+            let [least, behind] = own.frame.map(|own| own.map(|own| own as f64));
+            let corners = [least, [behind[0], least[1]], behind, [least[0], behind[1]]];
+            all.push((HOUSE, here(vec![corners.to_vec()])));
+        }
+        let mut chosen = Vec::new();
+        for own in self.all.iter().filter(|own| self.chosen.0.contains(&own.own)) {
+            let border = |piece: &Arc<Piece>| piece.border(self.map(own), turn_of(&own.own));
+            chosen.extend(own.piece.as_ref().map_or_else(Vec::new, |own| here(border(own))));
+        }
+        chosen.extend(self.chosen.1.iter().flat_map(|own| here(tile(own.0, 1))));
+        all.push((HOUSE, chosen));
+        let Some(group) = self.group.as_ref().filter(|own| !own.is_fresh) else { return };
+        let (mut may, mut may_not) = (Vec::new(), Vec::new());
+        for (own, lies) in group.all.iter().zip(&group.lies) {
+            let Some(piece) = &own.piece else { continue };
+            let its = if lies.may() { &mut may } else { &mut may_not };
+            its.extend(here(piece.border(lies.place, lies.turn)));
+        }
+        may.extend(group.tiles.iter().flatten().flat_map(|own| here(tile(*own, 1))));
+        all.extend([(MAY, may), (MAY_NOT, may_not)]);
+    }
+
     /// The borders of all that stands there and of what is in hand, on ground so high.
     pub fn lines(&self, side: f64, level: f64) -> Vec<Colored> {
         let off = self.off;
@@ -1071,6 +1456,7 @@ impl Town {
             }
             all.push((if is_free { MAY } else { MAY_NOT }, lines));
         }
+        self.lines_of_many(side, &mut all);
         all.retain(|own| !own.1.is_empty());
         all.extend(self.streets.lines(side, off));
         all.iter_mut().flat_map(|own| &mut own.1).for_each(|own| own[1] += level as f32);
