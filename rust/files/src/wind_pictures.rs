@@ -21,25 +21,34 @@ const NOISE_1800: Taken = (0x1_41E6_679A, "488d15????????488d4d00e8????????9048c
 const NOISE_117: Taken = (0x1_4256_36FA, "41b82b000000488d15????????488d4d2fe8", 13);
 const GUST_117: Taken = (0x1_4256_3BBA, "41b830000000488d15????????488d4d2fe8", 13);
 
+/// Their names in the archives: the noise and, in Anno 117, the gusts. Err: what was NOT FOUND.
+pub fn names(game: &Game) -> Result<(String, Option<String>), String> {
+    let program = Program::open(&game.exe())?;
+    let name = |(address, code, end): Taken| {
+        let (at, code) =
+            program.located(address, code).ok_or("the path of a wind picture in the exe")?;
+        let path = place(at, &code, end, end).and_then(|own| program.wide_text(own));
+        let path = path.ok_or("the path of a wind picture")?;
+        game.pick(&path).ok_or(path)
+    };
+    Ok(match game.which {
+        Which::Anno1800 => (name(NOISE_1800)?, None),
+        Which::Anno117 => {
+            let gust = name(GUST_117)?;
+            (name(NOISE_117)?, Some(gust))
+        }
+    })
+}
+
 impl WindPictures {
     /// Err: what was NOT FOUND.
     pub fn read(game: &Game) -> Result<Self, String> {
-        let program = Program::open(&game.exe())?;
-        let picture = |(address, code, end): Taken| {
-            let (at, code) =
-                program.located(address, code).ok_or("the path of a wind picture in the exe")?;
-            let path = place(at, &code, end, end).and_then(|own| program.wide_text(own));
-            let path = path.ok_or("the path of a wind picture")?;
-            game.bytes(&game.pick(&path).ok_or_else(|| path.clone())?)
+        let (noise, gust_name) = names(game)?;
+        let gust = |name: String| {
+            bytes_of(&game.bytes(&name)?).ok_or("the form of the picture of gusts".to_string())
         };
-        Ok(match game.which {
-            Which::Anno1800 => Self { noise: picture(NOISE_1800)?, gust: None },
-            Which::Anno117 => {
-                let gust =
-                    bytes_of(&picture(GUST_117)?).ok_or("the form of the picture of gusts")?;
-                Self { noise: picture(NOISE_117)?, gust: Some(gust) }
-            }
-        })
+        let gust = gust_name.map(gust).transpose()?;
+        Ok(Self { noise: game.bytes(&noise)?, gust })
     }
 }
 

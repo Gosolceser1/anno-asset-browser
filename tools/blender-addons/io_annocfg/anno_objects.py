@@ -115,7 +115,18 @@ def convert_to_glb_if_required(data_path: Union[str, Path], output_dir=None):
         return convert_to_glb(fullpath, Path(output_dir))
     return None
 
+# Which model file an object shows: a prop names only its .prp. blender_wind.py of the app asks for it.
+MODEL_KEY = "anno_model"
+
+
 def import_model_to_scene(data_path: Union[str, Path, None]) -> BlenderObject:
+    obj = _import_model_to_scene(data_path)
+    if obj is not None and data_path and obj.type == "MESH":
+        obj[MODEL_KEY] = str(data_path)
+    return obj
+
+
+def _import_model_to_scene(data_path: Union[str, Path, None]) -> BlenderObject:
     print(data_path)
     if not data_path:
         print("invalid data path")

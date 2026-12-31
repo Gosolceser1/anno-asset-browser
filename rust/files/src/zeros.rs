@@ -89,6 +89,7 @@ impl Zeros {
 mod tests {
     use super::*;
     use crate::cfg::Node;
+    use crate::templates::Asked;
 
     #[test]
     fn both_installed_games_draw_zeros_for_what_is_not_there() {
@@ -136,7 +137,7 @@ mod tests {
             };
             let all = [("normal_enabled", "1"), ("metallic_tex_enabled", "1"), (named, "a.psd")];
             let node = Node { children: all.map(field).to_vec(), ..Node::default() };
-            let fields = Fields { node: &node, templates: Vec::new(), declared: None };
+            let fields = Fields { node: &node, templates: Vec::new(), asked: Asked::All };
             Zeros::of(&fields, Which::Anno1800, [&None; 3], &Layers::default())
         };
         let none = Zeros::default();
@@ -157,7 +158,7 @@ mod tests {
                 ["diffuse_enabled", "normal_enabled", "metallic_tex_enabled"].map(|own| (own, "1"));
             let all = on.into_iter().chain([("height_map_enabled", "0"), ("cmodeldifftex", named)]);
             let node = Node { children: all.map(field).collect(), ..Node::default() };
-            let fields = Fields { node: &node, templates: Vec::new(), declared: None };
+            let fields = Fields { node: &node, templates: Vec::new(), asked: Asked::All };
             let metal = metal.map(str::to_owned);
             Zeros::of(&fields, which, [&None, &None, &metal], &Layers::default())
         };

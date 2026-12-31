@@ -93,6 +93,7 @@ impl Cycle {
 mod tests {
     use super::*;
     use crate::cfg::Node;
+    use crate::templates::Asked;
 
     fn read(which: Which, all: &[(&str, &str)]) -> Option<Cycle> {
         let field = |&(name, text): &(&str, &str)| Node {
@@ -101,7 +102,7 @@ mod tests {
             ..Node::default()
         };
         let node = Node { children: all.iter().map(field).collect(), ..Node::default() };
-        let fields = Fields { node: &node, templates: Vec::new(), declared: None };
+        let fields = Fields { node: &node, templates: Vec::new(), asked: Asked::All };
         Cycle::of(&fields, which, Some(0.5), &mut |name| Some(name.into()))
     }
 

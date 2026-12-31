@@ -12,11 +12,12 @@ _OUTPUTS = (("albedo", COLOR, "NodeSocketColor"), ("normalWS", NORMAL, "NodeSock
             ("gloss", GLOSS, "NodeSocketFloat"))
 _MATH = {"add": "ADD", "sub": "SUBTRACT", "mul": "MULTIPLY", "div": "DIVIDE", "pow": "POWER",
          "min": "MINIMUM", "max": "MAXIMUM", "abs": "ABSOLUTE", "sign": "SIGN",
-         "greater": "GREATER_THAN", "sqrt": "SQRT", "saturate": "ADD"}
+         "greater": "GREATER_THAN", "sqrt": "SQRT", "saturate": "ADD",
+         "sin": "SINE", "cos": "COSINE", "frac": "FRACT", "fmod": "MODULO"}
 _VECTOR = {"vadd": "ADD", "vsub": "SUBTRACT", "vmul": "MULTIPLY", "vdiv": "DIVIDE",
            "vmin": "MINIMUM", "vmax": "MAXIMUM", "vabs": "ABSOLUTE", "vsign": "SIGN",
            "cross": "CROSS_PRODUCT", "dot": "DOT_PRODUCT", "normalize": "NORMALIZE",
-           "scale": "SCALE"}
+           "scale": "SCALE", "vsin": "SINE", "vfrac": "FRACTION", "length": "LENGTH"}
 # What a material without this texture has instead: a flat surface.
 _FLAT = (0.5, 0.5, 1.0, 1.0)
 
@@ -44,6 +45,8 @@ def raw_image(image):
 
 def smaller_image(image, level):
     """*image* halved *level* times: Blender cannot ask for one mip level."""
+    if level == 0:
+        return image
     import numpy
 
     name = f"{image.name} (level {level})"
@@ -143,7 +146,7 @@ class _Builder:
             return node.outputs[0],
         if operation in _VECTOR:
             node = self._node("ShaderNodeVectorMath", *values, operation=_VECTOR[operation])
-            return node.outputs[1 if operation == "dot" else 0],
+            return node.outputs[1 if operation in ("dot", "length") else 0],
         if operation == "vpow":
             return self._node("ShaderNodeGamma", *values).outputs[0],
         if operation in ("mix", "vmix"):
