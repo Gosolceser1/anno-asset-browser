@@ -95,6 +95,8 @@ impl Scene {
         }
         if behind.iter().any(|own| !own.1.is_empty()) {
             let (gl, mut into) = (self.model.gl(), 0);
+            // SAFETY: the functions are those of the context that is current in this thread; it
+            // answers with one number, for which there is room.
             unsafe { (gl.glGetIntegerv)(FRAMEBUFFER_BINDING, &mut into) };
             let depth = match self.wishes.is_plain() {
                 true => self.plain.depth_after(gl, into as u32)?,

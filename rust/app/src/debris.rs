@@ -170,6 +170,8 @@ impl Drop for Half {
 fn made(own: &Rubble) -> Result<Ready, String> {
     let find = |name: &str| address(name).map_or(std::ptr::null(), |own| own.cast());
     // The context stays current in this thread as long as there is a Card.
+    // SAFETY: its context stays current in this thread as long as there is a Card, and `find` gives
+    // the functions of that context.
     let renderer = timed("its renderer", || unsafe { Renderer::beside(&find) })?;
     let mut looks = Looks::new(renderer.gl(), None).ok_or("no texture")?;
     looks.textures.fetches = true;

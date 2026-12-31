@@ -93,6 +93,7 @@ impl Scene {
         if std::mem::take(&mut self.has_placed) && is_second {
             return true;
         }
+        // SAFETY: asks Windows for the state of a key and takes a plain number.
         let with_ctrl = unsafe { GetAsyncKeyState(CONTROL) } < 0;
         if !self.slice.takes_click(with_ctrl) {
             return false;
@@ -104,6 +105,7 @@ impl Scene {
         self.has_placed = true;
         self.slice.opens_at(place);
         self.archers.dismiss();
+        // SAFETY: asks Windows for the state of a key and takes a plain number.
         if unsafe { GetAsyncKeyState(SHIFT) } < 0 {
             self.calls_archers();
         }
@@ -386,6 +388,7 @@ impl Scene {
         let is_open = self.points_at_things();
         let names = &self.names;
         let named = |at| {
+            // SAFETY: asks Windows for the state of a key and takes a plain number.
             let is_held = BUTTONS.iter().any(|&own| unsafe { GetAsyncKeyState(own) } < 0);
             let whole = |(part, unit)| Alone { part, unit, piece: None, thing: None };
             (is_open && !is_held).then(|| names.at(at).map(whole))

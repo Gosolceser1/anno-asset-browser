@@ -77,6 +77,9 @@ impl Collider {
     pub fn begin(&mut self, job: Job) {
         self.stop();
         let (gl, mut buffers) = (&self.gl, [0; 7]);
+        // SAFETY: a Collider lives in the thread of its Card, whose context is current there. There
+        // is room for as many names as are asked for, and each list is read with its own length
+        // during the call.
         unsafe {
             (gl.glGenBuffers)(buffers.len() as i32, buffers.as_mut_ptr());
             for (&buffer, own) in buffers.iter().zip(job.buffers()) {
@@ -125,11 +128,16 @@ impl Collider {
         let Some(bake) = self.bake.as_mut().filter(|own| own.fence.is_none()) else { return };
         let (gl, job) = (&self.gl, &bake.job);
         let until = job.pictures().min(bake.picture.saturating_add(pictures));
+        // SAFETY: as in `begin`; the name ends with a 0 and lives through the call.
         let place = |name: &CStr| unsafe { (gl.glGetUniformLocation)(self.program, name.as_ptr()) };
         let (whole, number) = (
+            // SAFETY: as in `begin`; only a number is handed over.
             |name: &CStr, value: usize| unsafe { (gl.glUniform1i)(place(name), value as i32) },
+            // SAFETY: as in `begin`; only a number is handed over.
             |name: &CStr, value: f64| unsafe { (gl.glUniform1f)(place(name), value as f32) },
         );
+        // SAFETY: as in `begin`; only numbers are handed over, and the buffers are those that
+        // `begin` made.
         unsafe {
             (gl.glUseProgram)(self.program);
             for (binding, &buffer) in (0..).zip(&bake.buffers) {
@@ -169,10 +177,13 @@ impl Collider {
     fn read(&mut self, waits: u64) -> Option<Vec<f32>> {
         let (gl, bake) = (&self.gl, self.bake.as_ref()?);
         let fence = bake.fence?;
+        // SAFETY: as in `begin`; the fence was made in `some` and is taken away only by `stop`.
         if !SIGNALED.contains(&unsafe { (gl.glClientWaitSync)(fence, FLUSH, waits) }) {
             return None;
         }
         let mut film = vec![0.0_f32; bake.job.film_numbers()];
+        // SAFETY: as in `begin`; `film` has as many bytes as are asked for, and the buffer was made
+        // with that many (`Job::film_numbers`).
         unsafe {
             (gl.glBindBuffer)(STORAGE, bake.buffers[FILM]);
             let bytes = size_of_val(film.as_slice()) as isize;
@@ -186,6 +197,8 @@ impl Collider {
     /// Work on nothing any more.
     pub fn stop(&mut self) {
         let Some(bake) = self.bake.take() else { return };
+        // SAFETY: as in `begin`; the bake was taken out, so its buffers and its fence are deleted
+        // once.
         unsafe {
             (self.gl.glDeleteBuffers)(bake.buffers.len() as i32, bake.buffers.as_ptr());
             if let Some(fence) = bake.fence {

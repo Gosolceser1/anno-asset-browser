@@ -129,6 +129,8 @@ impl Card {
             ask(&mut own);
             own as u32
         };
+        // SAFETY: the functions are those of the context that is current in this thread; each
+        // question asked here is answered with one number, for which there is room.
         unsafe {
             for (place, own) in (0..).zip(&mut found.buffers) {
                 *own = one(&|to| (gl.glGetIntegeri_v)(UNIFORM_BUFFER_BINDING, place, to));
@@ -146,6 +148,8 @@ impl Card {
     pub fn middle(&self) -> Middle {
         let one = |asks: u32| {
             let mut own = 0;
+            // SAFETY: the functions are those of the context that is current in this thread; each
+            // of these questions is answered with one number, for which there is room.
             unsafe { (self.0.glGetIntegerv)(asks, &mut own) };
             own
         };
@@ -162,6 +166,8 @@ impl Card {
     pub fn goes_on(&self, own: &Middle) {
         let gl = &self.0;
         self.draws_into(&own.into);
+        // SAFETY: the functions are those of the context that is current in this thread; only
+        // numbers are handed over, as the card gave them in `middle`.
         unsafe {
             (gl.glActiveTexture)(own.unit as u32);
             (gl.glUseProgram)(own.program as u32);
@@ -177,6 +183,8 @@ impl Card {
 
     pub fn target(&self) -> Target {
         let mut own = Target { buffers: [0; 2], view: [0; 4] };
+        // SAFETY: the functions are those of the context that is current in this thread; a frame
+        // buffer is one number, and the view four, for which `view` has room.
         unsafe {
             for (found, [_, asks]) in own.buffers.iter_mut().zip(FRAMEBUFFERS) {
                 (self.0.glGetIntegerv)(asks, found);
@@ -187,6 +195,8 @@ impl Card {
     }
 
     pub fn draws_into(&self, own: &Target) {
+        // SAFETY: the functions are those of the context that is current in this thread; only
+        // numbers are handed over.
         unsafe {
             for (&buffer, [kind, _]) in own.buffers.iter().zip(FRAMEBUFFERS) {
                 (self.0.glBindFramebuffer)(kind, buffer as u32);
@@ -199,6 +209,8 @@ impl Card {
     /// Bind *own* again; what was bound before.
     pub fn change(&self, own: &Bound) -> Bound {
         let (before, gl) = (self.now(), &self.0);
+        // SAFETY: the functions are those of the context that is current in this thread; only
+        // numbers are handed over.
         unsafe {
             for (place, &buffer) in (0..).zip(&own.buffers) {
                 (gl.glBindBufferBase)(UNIFORM_BUFFER, place, buffer);
