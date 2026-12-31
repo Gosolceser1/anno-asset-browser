@@ -1,0 +1,439 @@
+//! The streets of a scene, as each game draws them. Which piece lies where says `anno_files`; here it becomes something to
+//! draw.
+//!
+//! Anno 1800: each tile is a square of one metre on the ground with one cell of the street's picture. 0x141dca5b0 writes its
+//! four corners. With dx and dz 0 or 1 from the corner of the tile with the lowest x and z, and r the rim of a cell:
+//! - turn 0: (a, b) = (dx, 1 - dz); 1: (dz, dx); 2: (1 - dx, dz); 3: (1 - dz, 1 - dx);
+//! - u = column / columns + r + a (1 / columns - 2 r), and v the same with b and the rows.
+//!
+//! It is found again by the switch over `(node + 0xC >> 25) & 3`. The picture is that of the first DECAL of the street's .cfg,
+//! and its props stand on it.
+//! Anno 117: all pieces are .cfg files, and stand there as they are.
+//!
+//! CLOSE: a street of Anno 1800 is drawn as a decal of its material. Its own shader is street.fx, which adds only the light
+//! that runs over a street while it is built.
+//! OURS: a scene has no map. So the first tile says how the raster lies, and the variation of the pictures, which goes by the
+//! number of the tile on the map, is that of a street beside the middle of one.
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use anno_files::catalogue::sources;
+use anno_files::cfg::{Node, Place};
+use anno_files::game::{Game, Which};
+use anno_files::material::{self, Material};
+use anno_files::mounts::Mount;
+use anno_files::quay_1800::streets as streets_1800;
+use anno_files::rdm::{self, Mesh};
+use anno_files::streets_117::{self, Link};
+
+/// The middle of each tile in the picture, x and z in quarters of a metre, and which street lies there
+/// (`anno_files::scene::Kept::streets`).
+pub type Tiles = BTreeMap<[i64; 2], i64>;
+
+/// All streets of a game.
+pub enum Streets {
+    Anno1800(streets_1800::Streets),
+    Anno117(streets_117::Streets),
+}
+
+/// All tiles of one street with their picture, in Anno 1800.
+#[derive(Clone)]
+pub struct Flat {
+    pub materials: Vec<Material>,
+    pub mesh: rdm::Model,
+    /// The size of the whole picture, which the relief of the material goes by.
+    pub scale: [f64; 3],
+}
+
+#[derive(Default)]
+pub struct Laid {
+    pub flats: Vec<Flat>,
+    /// What stands there, from the middle of the scene.
+    pub stands: Vec<Mount>,
+    pub notes: Vec<String>,
+}
+
+/// One tile on the ground: its lowest x and z, and u and v of each corner.
+type Square = ([f64; 2], [[f64; 2]; 4]);
+
+/// How the corners of a tile go round.
+const ROUND: [[f64; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+
+fn seen([left, top, right, bottom]: [f64; 4], turn: u32) -> [[f64; 2]; 4] {
+    ROUND.map(|[x, z]| {
+        let [a, b] = match turn % 4 {
+            0 => [x, 1.0 - z],
+            1 => [z, x],
+            2 => [1.0 - x, z],
+            _ => [1.0 - z, 1.0 - x],
+        };
+        [left + a * (right - left), top + b * (bottom - top)]
+    })
+}
+
+fn mesh(squares: &[Square], scale: [f64; 3]) -> rdm::Model {
+    let (mut positions, mut uvs, mut indices) = (Vec::new(), Vec::new(), Vec::new());
+    for ([x, z], uv) in squares {
+        let first = positions.len() as u32;
+        let place =
+            |[dx, dz]: [f64; 2]| [((x + dx) / scale[0]) as f32, 0.0, ((z + dz) / scale[2]) as f32];
+        positions.extend(ROUND.map(place));
+        uvs.extend(uv.map(|own| own.map(|own| own as f32)));
+        indices.extend([0, 2, 1, 0, 3, 2].map(|own| first + own));
+    }
+    let mesh = Mesh {
+        normals: vec![[0.0, 1.0, 0.0]; positions.len()],
+        groups: vec![rdm::Group { material: 0, first: 0, count: indices.len() as u32 }],
+        positions,
+        uvs,
+        indices,
+        ..Mesh::default()
+    };
+    rdm::Model {
+        meshes: vec![mesh],
+        materials: Vec::new(),
+        skeleton: Vec::new(),
+        is_skinned: false,
+    }
+}
+
+/// The material of the first decal of that .cfg, and half its size.
+fn look(cfg: &str, game: &Game) -> Option<(Material, [f64; 3])> {
+    let root = Node::read(&String::from_utf8_lossy(&game.bytes(cfg).ok()?));
+    let entry = root.entries("decals", "DECAL").next()?;
+    let mut own = material::of_decal(entry, cfg, game)?;
+    own.origin.is_ground = true;
+    let half = |axis: &str| entry.number(&format!("extents.{axis}")).map(f64::abs);
+    let (wide, deep) = (half("x")?, half("z")?);
+    (wide > 0.0 && deep > 0.0).then_some((own, [wide, 1.0, deep]))
+}
+
+/// The ways between *tiles* that touch: a side or, where no side leads there, a corner. Straight on it is one way, as long as
+/// the street stays the same. A tile alone is a way to itself.
+fn links(tiles: &BTreeMap<[i64; 2], i64>) -> Vec<Link> {
+    let is_there = |own: [i64; 2]| tiles.contains_key(&own);
+    let goes = |[x, z]: [i64; 2], [a, b]: [i64; 2]| {
+        let to = [x + a, z + b];
+        let same = tiles.get(&to).is_some_and(|own| tiles.get(&[x, z]) == Some(own));
+        (is_there([x, z]) && is_there(to))
+            .then_some(same)
+            .filter(|_| a == 0 || b == 0 || !is_there([x + a, z]) && !is_there([x, z + b]))
+    };
+    let middle = |own: [i64; 2]| own.map(|own| own as f64 + 0.5);
+    let mut found = Vec::new();
+    let mut linked = BTreeSet::new();
+    for way in [[1, 0], [0, 1], [1, 1], [1, -1]] {
+        for (&at, &street) in tiles {
+            let step = |many: i64| [at[0] + many * way[0], at[1] + many * way[1]];
+            let Some(is_same) = goes(at, way) else { continue };
+            linked.extend([at, step(1)]);
+            // One that goes on from the tile before is in the way of that one.
+            if is_same && goes(step(-1), way) == Some(true) {
+                continue;
+            }
+            let mut last = 1;
+            while is_same && goes(step(last), way) == Some(true) {
+                last += 1;
+            }
+            found.push(Link { from: middle(at), to: middle(step(last)), street });
+        }
+    }
+    let alone = tiles.iter().filter(|own| !linked.contains(own.0));
+    found.extend(alone.map(|(&own, &street)| Link { from: middle(own), to: middle(own), street }));
+    found
+}
+
+fn mount(cfg: &str, mut place: Place, [x, z]: [f64; 2]) -> Mount {
+    place.position[0] += x;
+    place.position[2] += z;
+    Mount { cfg: cfg.into(), place, joint: None, label: "a street".into() }
+}
+
+impl Streets {
+    /// Err: what was NOT FOUND.
+    pub fn read(game: &Game) -> Result<Self, String> {
+        let text = game.bytes(sources(game.which).assets).map_err(|why| why.to_string())?;
+        let own = match game.which {
+            Which::Anno1800 => streets_1800::Streets::read(&text, game).map(Self::Anno1800),
+            Which::Anno117 => streets_117::Streets::read(&text, game).map(Self::Anno117),
+        };
+        own.ok_or_else(|| "the streets of the game".into())
+    }
+
+    pub fn lay(&self, tiles: &Tiles, game: &Game) -> Laid {
+        let Some(first) = tiles.keys().next() else { return Laid::default() };
+        // From the picture, which has x the other way round, to the game: tile + 0.5 + off.
+        let there = |[x, z]: [i64; 2]| [-x as f64 / 4.0, z as f64 / 4.0];
+        let off = there(*first).map(|own| (own - 0.5).rem_euclid(1.0));
+        let tile = |own: &[i64; 2]| {
+            let [x, z] = there(*own);
+            [x - 0.5 - off[0], z - 0.5 - off[1]].map(|own| own.round() as i64)
+        };
+        let tiles = tiles.iter().map(|(own, street)| (tile(own), *street));
+        match self {
+            Self::Anno1800(own) => {
+                let tiles = tiles.map(|(own, street)| (own.map(|own| own as i32), street));
+                flat(own.lay(&tiles.collect(), game), off, game)
+            }
+            Self::Anno117(own) => {
+                let way = own.lay(&links(&tiles.collect()));
+                let one = |own: &streets_117::Piece| mount(&own.cfg, own.place, off);
+                let stands = way.pieces.iter().map(one).collect();
+                Laid { stands, notes: way.notes, ..Laid::default() }
+            }
+        }
+    }
+}
+
+fn flat(way: streets_1800::Way, off: [f64; 2], game: &Game) -> Laid {
+    let mut found = Laid { notes: way.notes, ..Laid::default() };
+    let mut squares: HashMap<i64, Vec<Square>> = HashMap::new();
+    for own in &way.pieces {
+        if let Some((file, place)) = &own.stands {
+            found.stands.push(mount(file, *place, off));
+        }
+        if let Some(cell) = own.cell {
+            let at = [0, 1].map(|axis| f64::from(own.tile[axis]) + off[axis]);
+            squares.entry(own.street).or_default().push((at, seen(cell, own.turn)));
+        }
+    }
+    let mut squares: Vec<_> = squares.into_iter().collect();
+    squares.sort_by_key(|own| own.0);
+    for (street, squares) in squares {
+        let Some((material, scale)) = way.looks.get(&street).and_then(|own| look(own, game)) else {
+            found.notes.push(format!("the picture of the street {street} is NOT FOUND"));
+            continue;
+        };
+        let mesh = mesh(&squares, scale);
+        found.flats.push(Flat { materials: vec![material], mesh, scale });
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tile turned by quarters is the unturned one turned against the clock from above, x to the right and z up.
+    #[test]
+    fn a_turned_tile_is_the_same_tile_turned() {
+        let cell = [0.25, 0.5, 0.5, 0.75];
+        let first = seen(cell, 0);
+        // Its picture is upright: its left edge at the low x, its top at the high z.
+        assert_eq!(first, [[0.25, 0.75], [0.5, 0.75], [0.5, 0.5], [0.25, 0.5]]);
+        for turn in 1..4 {
+            let own = seen(cell, turn);
+            (0..4).for_each(|at| assert_eq!(own[(at + turn as usize) % 4], first[at], "{turn}"));
+        }
+    }
+
+    #[test]
+    fn straight_on_is_one_way() {
+        let lay = |own: &[[i64; 2]]| links(&own.iter().map(|own| (*own, 7)).collect());
+        let ends = |own: &[Link]| own.iter().map(|own| (own.from, own.to)).collect::<Vec<_>>();
+        assert_eq!(ends(&lay(&[[0, 0]])), [([0.5, 0.5], [0.5, 0.5])]);
+        assert_eq!(ends(&lay(&[[0, 0], [1, 0], [2, 0]])), [([0.5, 0.5], [2.5, 0.5])]);
+        let bend = lay(&[[0, 0], [1, 0], [1, 1], [1, 2]]);
+        assert_eq!(ends(&bend), [([0.5, 0.5], [1.5, 0.5]), ([1.5, 0.5], [1.5, 2.5])]);
+        assert_eq!(ends(&lay(&[[0, 0], [1, 1], [2, 2]])), [([0.5, 0.5], [2.5, 2.5])]);
+        assert_eq!(ends(&lay(&[[0, 1], [1, 0]])), [([0.5, 1.5], [1.5, 0.5])]);
+        // Another street begins where the first one ends.
+        let two = links(&BTreeMap::from([([0, 0], 7), ([1, 0], 7), ([2, 0], 8), ([3, 0], 8)]));
+        assert_eq!(two.iter().map(|own| own.street).collect::<Vec<_>>(), [7, 7, 8]);
+    }
+
+    /// Both games: each tile of a street lies where the scene says, with the cell of its picture worked out by hand.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_1800, ANNO_117"]
+    fn a_street_lies_where_the_scene_has_it() {
+        let game = Game::open(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
+        let own = Streets::read(&game).unwrap();
+        let way: Tiles = (0..5).map(|own| ([4 * own + 2, 2], 1000178)).collect();
+        let laid = own.lay(&way, &game);
+        assert_eq!((laid.flats.len(), laid.notes.len()), (1, 0), "{:?}", laid.notes);
+        let Flat { mesh, scale, .. } = &laid.flats[0];
+        let mesh = &mesh.meshes[0];
+        assert_eq!((mesh.positions.len(), *scale), (20, [2.0, 1.0, 4.5]));
+        let xs = mesh.positions.iter().map(|own| f64::from(own[0]) * scale[0]);
+        let ends = xs.fold([9.0_f64, -9.0], |own, x| [own[0].min(x), own[1].max(x)]);
+        assert_eq!(ends, [-5.0, 0.0]); // the picture has x the other way round
+        // Each corner is 2.5 texels inside of its cell, 4 by 9 cells of 256 texels.
+        for uv in &mesh.uvs {
+            for (own, cells) in [(uv[0], 4.0_f64), (uv[1], 9.0)] {
+                let texels = f64::from(own) * cells * 256.0;
+                let far = (texels - (texels / 256.0).round() * 256.0).abs();
+                assert!((far - 2.5).abs() < 0.01, "{own}: {far}");
+            }
+        }
+
+        let game = Game::open(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
+        let Streets::Anno117(all) = Streets::read(&game).unwrap() else { panic!() };
+        let street = all.all()[0];
+        let way: Tiles = (0..5).map(|own| ([4 * own + 2, 2], street)).collect();
+        let laid = Streets::Anno117(all).lay(&way, &game);
+        println!("{street}: {:?} {:?}", laid.stands, laid.notes);
+        assert!(!laid.stands.is_empty());
+        assert!(laid.stands.iter().all(|own| (-5.0..=0.0).contains(&own.place.position[0])));
+    }
+
+    /// Anno 1800, a picture straight from above (ANNO_PICTURE, a .tga of the scene ANNO_SCENE): each tile looks like the
+    /// cell of its street's picture, in the turn it was given, more than like any other cell or turn.
+    #[test]
+    #[ignore = "needs the installed game and a picture: ANNO_1800, ANNO_SCENE, ANNO_PICTURE"]
+    fn each_tile_of_the_picture_is_its_cell() {
+        const SIDE: usize = 24; // so many places across a tile are looked at
+        const BEHIND: [f64; 2] = [30.0, 0.0]; // the bare floor of the view, through the holes of a cell
+        const SHIFTS: i32 = 3; // dots: the view leans by a degree
+        let asked = |name: &str| std::env::var(name).unwrap();
+        let game = Game::open(asked("ANNO_1800").as_ref()).unwrap();
+        let text = std::fs::read_to_string(asked("ANNO_SCENE")).unwrap();
+        let kept = anno_files::scene::Kept::read(&text).unwrap();
+        let Streets::Anno1800(all) = Streets::read(&game).unwrap() else { panic!() };
+        // As `lay` has it; the middles of this scene are halves of a tile.
+        let tile = |own: &[i64; 2]| [(-own[0] - 2) / 4, (own[1] - 2).div_euclid(4)];
+        let tiles =
+            kept.streets.iter().map(|(own, street)| (tile(own).map(|own| own as i32), *street));
+        let way = all.lay(&tiles.collect(), &game);
+
+        let tga = std::fs::read(asked("ANNO_PICTURE")).unwrap();
+        let size = |at: usize| usize::from(u16::from_le_bytes([tga[at], tga[at + 1]]));
+        let (across, down, bytes) = (size(12), size(14), usize::from(tga[16] / 8));
+        let is_upright = tga[17] & 0x20 != 0;
+        // How bright it is, and whether it is earth or grass.
+        let parts = |b: u8, g: u8, r: u8| {
+            let [b, g, r] = [b, g, r].map(f64::from);
+            [0.3 * r + 0.6 * g + 0.1 * b, r - g]
+        };
+        let shown = |x: f64, y: f64| {
+            let (x, y) = (x as usize, y as usize);
+            let y = if is_upright { y } else { down - 1 - y };
+            let at = 18 + (y * across + x) * bytes;
+            parts(tga[at], tga[at + 1], tga[at + 2])
+        };
+        // How a cell looks in a turn, at the same places as the tile.
+        let places: Vec<[f64; 2]> = (0..SIDE * SIDE)
+            .map(|own| [own % SIDE, own / SIDE].map(|own| (own as f64 + 0.5) / SIDE as f64))
+            .collect();
+        let mut pictures = HashMap::new();
+        for (street, cfg) in &way.looks {
+            let (material, _) = look(cfg, &game).unwrap();
+            let file = game.bytes(material.diffuse.as_ref().unwrap()).unwrap();
+            pictures.insert(*street, anno_render::unpacked::Pixels::read(&file, u32::MAX).unwrap());
+        }
+        // First all that is bright, then all that is earth or grass.
+        let apart = |all: Vec<[f64; 2]>| -> Vec<f64> {
+            (0..2).flat_map(|at| all.iter().map(move |own| own[at])).collect()
+        };
+        let looks = |street: i64, cell: [f64; 4], turn: u32| -> Vec<f64> {
+            let own = &pictures[&street];
+            let [a, b, _, d] = seen(cell, turn);
+            let one = |[x, z]: &[f64; 2]| {
+                let uv =
+                    [0, 1].map(|axis| a[axis] + x * (b[axis] - a[axis]) + z * (d[axis] - a[axis]));
+                // The mean of what one place covers.
+                let mut sum = [0.0; 2];
+                for step in 0..64 {
+                    let off = [step % 8, step / 8].map(|own| f64::from(own - 4) * 1.3);
+                    let at = |axis: usize, size: usize| {
+                        (uv[axis] * size as f64 + off[axis]).clamp(0.0, size as f64 - 1.0) as usize
+                    };
+                    let [r, g, b, a] = own.own[at(1, own.down) * own.across + at(0, own.across)];
+                    let a = f64::from(a) / 255.0;
+                    let own = parts(b, g, r);
+                    (0..2).for_each(|at| sum[at] += a * own[at] + (1.0 - a) * BEHIND[at]);
+                }
+                sum
+            };
+            apart(places.iter().map(one).collect())
+        };
+        let alike = |a: &[f64], b: &[f64]| {
+            let mean = |own: &[f64]| own.iter().sum::<f64>() / own.len() as f64;
+            let (mut both, mut one, mut other) = (0.0, 0.0, 0.0);
+            for (a, b) in a.chunks(SIDE * SIDE).zip(b.chunks(SIDE * SIDE)) {
+                let (first, second) = (mean(a), mean(b));
+                for (a, b) in a.iter().zip(b) {
+                    both += (a - first) * (b - second);
+                    one += (a - first).powi(2);
+                    other += (b - second).powi(2);
+                }
+            }
+            both / (one * other).sqrt().max(1e-9)
+        };
+        let drawn: Vec<_> = way.pieces.iter().filter_map(|own| Some((own, own.cell?))).collect();
+        let wanted: Vec<_> =
+            drawn.iter().map(|(own, cell)| looks(own.street, *cell, own.turn)).collect();
+        // A tile in the picture, which has x the other way round and z downwards; [middle x, middle y, size].
+        let tile = |at: [i32; 2], [x, y, size]: [f64; 3], blur: i32| -> Vec<f64> {
+            let one = |[a, b]: &[f64; 2]| {
+                let (x, y) = (x - size * (f64::from(at[0]) + a), y + size * (f64::from(at[1]) + b));
+                let mut sum = [0.0; 2];
+                for step in 0..blur * blur {
+                    let off = [step % blur, step / blur].map(|own| f64::from(own - blur / 2));
+                    let own = shown(x + off[0], y + off[1]);
+                    (0..2).for_each(|at| sum[at] += own[at]);
+                }
+                sum
+            };
+            apart(places.iter().map(one).collect())
+        };
+        let score = |from: [f64; 3]| {
+            let one = |((own, _), wanted): (&(&streets_1800::Piece, [f64; 4]), &Vec<f64>)| {
+                alike(&tile(own.tile, from, 1), wanted)
+            };
+            drawn.iter().zip(&wanted).map(one).sum::<f64>() / drawn.len() as f64
+        };
+        // Where the middle of the scene is in the picture and how large a tile: what fits best.
+        let first = asked("ANNO_FROM");
+        let first: Vec<f64> = first.split(',').map(|own| own.parse().unwrap()).collect();
+        let mut best = ([first[0], first[1], first[2]], -1.0);
+        for steps in [[8.0, 8.0, 0.8], [2.0, 2.0, 0.2], [0.5, 0.5, 0.05]] {
+            let from = best.0;
+            for step in 0..9 * 9 * 9 {
+                let off = [step % 9 - 4, step / 9 % 9 - 4, step / 81 - 4];
+                let own = [0, 1, 2].map(|at| from[at] + f64::from(off[at]) * steps[at]);
+                let now = score(own);
+                if now > best.1 {
+                    best = (own, now);
+                }
+            }
+        }
+        println!("{:?}: {:.3} alike, {} tiles", best.0, best.1, drawn.len());
+        let mut cells: HashMap<i64, Vec<[f64; 4]>> = HashMap::new();
+        for (own, cell) in &drawn {
+            let cells = cells.entry(own.street).or_default();
+            if !cells.contains(cell) {
+                cells.push(*cell);
+            }
+        }
+        let (mut wrong, mut kinds) = (0, BTreeSet::new());
+        for ((own, cell), wanted) in drawn.iter().zip(&wanted) {
+            let wide = 2 * SHIFTS + 1;
+            let shift = |step: i32| {
+                let off = [step % wide, step / wide].map(|own| f64::from(own - SHIFTS));
+                tile(own.tile, [best.0[0] + off[0], best.0[1] + off[1], best.0[2]], 3)
+            };
+            let seen: Vec<_> = (0..wide * wide).map(shift).collect();
+            let alike =
+                |wanted: &[f64]| seen.iter().map(|own| alike(own, wanted)).fold(-1.0, f64::max);
+            let mine = alike(wanted);
+            let mut other = (-1.0, [0.0; 4], 0);
+            for own_cell in &cells[&own.street] {
+                for turn in 0..4 {
+                    if (own_cell, turn) != (cell, own.turn) {
+                        let now = alike(&looks(own.street, *own_cell, turn));
+                        if now > other.0 {
+                            other = (now, *own_cell, turn);
+                        }
+                    }
+                }
+            }
+            kinds.insert(format!("{} {cell:.3?} {}", own.street, own.turn));
+            wrong += usize::from(mine <= other.0);
+            println!(
+                "{:?} {cell:.2?} turn {}: {mine:.3}, the next {:.3} {:.2?} turn {}",
+                own.tile, own.turn, other.0, other.1, other.2
+            );
+        }
+        println!("{} kinds of cell and turn, {wrong} of {} wrong", kinds.len(), drawn.len());
+        assert_eq!(wrong, 0);
+    }
+}

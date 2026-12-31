@@ -229,6 +229,10 @@ User: "make the flowing lava river work too". Anno 117 only (`lava_scene_117.py`
   the terrain hides them; splashes thrown up at random along the rivers (SpawnPercentage, TickTime); the lava fading out
   after 600 s of Winter (145212), which names no sequence; volcanoes that stand turned (none ships; logged).
 - TESTS: `test_lava_rivers_117` (22).
+- CHECKED 2026-12-31 (`checks` saw two short lumps with hard ends across a gully, `volcano_main_performance_01.cfg`): the rivers lie where the island has them. All points of the seven rivers were set against the triangles of the volcano
+  below them: rivers 3, 4 and 6 lie mostly within a metre of the surface, mirrored along x they are mostly 5 to 18 off. While no phase plays only rivers marked as lasting show: that is river 6 alone (9 points, about 30 metres long, offset -9999), and
+  what one sees are its parts above our surface (from 3.0 over it to 0.8 below). In the game the island's own ground lies there and not this mesh, whose heights differ from it in places by up to 10 metres (rivers 2 and 5).
+  UNKNOWN: how that river looks in the game; the ground of the island is not drawn here.
 
 ## Broken pieces that fly apart, Anno 117 (2026-12-24)
 
@@ -4142,6 +4146,10 @@ All formulas above are in the sections named; numeric checks were given for F1 (
 
 ## Job 249 — what happens when a ship is destroyed (both games: proven start paths; ship sink state machines UNKNOWN) (subagent 249; merged 2026-12-31)
 
+**Read again by `checks`, confirmed 2026-12-31:** Anno 1800: bit 3 of the flags leads to 0x140c156f0 (0x140c14a99, 0x140c14abb), but only when the object also has component 338 (0x140c14aaf); there object 1001521, 0.3 m lower (0x140c158d9), and with bit 2 and
+without component 367 the state 5 for 3000 ms (0x140c159e0). Anno 117: the same with component 403 (0x14337ff81, 0x14337ff97, 0x14338091e, 0x143380abd, 0x143380bac to 0x143380bcd). **Still open, as the answer says itself:** how deep and how tilted a ship sinks, how long the wreck
+stays, and who starts it for a ship. Nothing about sinking ships can be built from this answer.
+
 Date: 2026-12-31. Time-box 15 min hit before both ship-specific state machines were read. What follows is proven today
 from the exes; the ship-only parts (wreck lifetime, depth/tilt of a sinking hull, effect/sound timeline) are stated as
 NOT FOUND / not read, not guessed.
@@ -4243,6 +4251,15 @@ NOT FOUND: 117 `death01`; **refute fix:** 1800 ship/health bit-2+3 Destruct call
 
 
 ## Job 251 — Both games, each on its own: the course of a fire (subagent 251; merged 2026-12-31)
+
+**Read again by `checks`, 2026-12-31. WRONG for Anno 1800: growing and healing are swapped, here and in the names of the formulas.** The settings of the fire begin at +0x20 of `cfg` (0x142276793 hands `t9 + 0x20` to the reader 0x142274390), so
+`cfg+0x30` = IntensityLimit, `+0x34` = IntensityIncreaseRate, `+0x38` = IntensitySelfHealRate, `+0x48` = DefaultIntensity, `+0x4c` = IntensitySelfHealBaseChance, `+0x50` = IntensityIncreaseBaseChance, `+0x54` = IntensitySelfHealBlockingTicks. Therefore:
+- **G is the chance to HEAL**: `(1 - A / 100) * IntensitySelfHealBaseChance * factor(+0xd0)`, plus `IntensitySelfHealBaseChance / F` where F < 1, and 0 until more than IntensitySelfHealBlockingTicks steps passed without anything (0x140abf675, 0x140abf6e8).
+- **H is the chance to GROW**: `(A + IntensityIncreaseBaseChance - intensity) * factor(+0xd4)`, times F where F < 1, kept in 0 to 100 - G (0x140abf7b1).
+- **Action 3 (roll below G): the fire begins to heal.** `f[comp+0x1d8] = IntensitySelfHealRate` (0x140abf850), and from then on each step takes that off the intensity without a roll (0x140abf5dc, 0x140abf60a). It is no timer and blocks nothing.
+- **Action 1 (roll below G + H): the fire grows** by `f[comp+0x1d4]` = IntensityIncreaseRate up to IntensityLimit (0x140abf8a8); a new fire begins with DefaultIntensity (0x140aba7fc, 0x14103f8a6, 0x14103f8ae). Action 2: nothing, the step is counted.
+**confirmed 2026-12-31:** the time of the next step (0x140ac2b09); Anno 117's size of a fire, 0x143738510: up in 3000 ms from 1 to 255, down in 2000 ms after the stop. (The row in the evidence table that still says `stop - now` is WRONG; it is `now - stop`.)
+Not read again: the damage, the openings (built and tested already in `burnt_1800.rs`), sounds, ruin and the start and stop functions of Anno 117.
 
 Time-boxed extraction (~15 min): only what is below was re-read today with `anno_research.exe` (installed exes,
 `short/code/bytes/about`); everything else in the two old docs is marked as **not re-read today** (AGENTS §3 lead).
@@ -4574,6 +4591,11 @@ Constants: 3000 @0x146324610, 2000 @0x1463245f4, 255 @0x146324540, 1 @0x146323cb
 
 
 ## Job 250 — Anno 117 fade numbers after ctor, material creation order/numbering, Anno 1800 war-flag yaw (subagent 250; merged 2026-12-31)
+
+**Read again by `checks`, 2026-12-31.** (a) **confirmed:** the numbers in the constructor (0x14259e481 and following) and the fade in 0x1424c67e0, with the angle of the camera at +0x694 of its record. That nobody writes the numbers later was not
+searched again. (b) **confirmed:** Anno 1800's DX12 pool (0x141d577d3 fills upwards by 0xd8, 0x141d577f4 takes the last, 0x141d5783e numbers in the order of creation) and Anno 117's (0x14258f7b8, 0x14258f7df). Who calls them for a `MATERIAL` was not read again.
+(c) **confirmed:** no wind in 0x140cf1bb0; quarter turns from the middle of the box to the flag (0x140cf1df6 to 0x140cf1e43). **The open point is answered:** 0x14022f0c0 (slot 22) gives the island on which the building stands, found by the building's island number
+among the islands of the session (0x14022f0f1, 0x14022f0fe). So the box is the island's, and without an island the flag keeps the turn of its dummy (0x140cf1d88). A building opened alone in our program has no island: the dummy's turn is the engine's own answer there.
 
 ## Front summary
 

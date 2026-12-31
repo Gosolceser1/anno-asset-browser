@@ -1972,6 +1972,11 @@ Order of steps:
 
 ## Job 247 — Anno 117: where a lava river lies and how it moves (subagent 247; merged 2026-12-31)
 
+**Read again by `checks`, confirmed 2026-12-31 (rows 1 to 3 of the geometry and row 9 only):** 0x1425136b0, which makes the strip of a river: 0x1425137a2 asks for bit 4 (lava) and then room is made for `5 * (n - 1) + 1` points
+(0x1425137ac); 0x142513880 to 0x14251391a sets each piece at `v + (next - v) * piece / 5` for place, width and speeds; the corners are `point ± 0.5 * width * side` (0x142513ea7, 0x142514322). The time of the lava: 0x142565df8 to
+0x142565e39 as in formula 3, also that it is turned round when the switch at +0x324 is off. The rest of this answer was not read again. **The lumps that `checks` saw beside the gully are settled:** the river lies where the island has
+it (drawing's measurement in `particles-and-effects.md`); what one sees is the one lasting river where it stands out of the volcano's mesh, because the ground of the island is not drawn. No mend in `lava_117` is needed for its place.
+
 ## Short front summary
 
 - **Path**: there is no lava mesh, decal or separate spline file. The river is a **River object (asset GUID 1001608)** inside the island's **`gamedata.data`** (inside `*.a7m`): a `BezierPath` / `Path` / `BezierCurve` whose points carry `p` (3D place), `w` (width) and `u0` (three flow speeds). `River.RenderFlags` bit `IWF_LAVA = 4` marks it lava; `River.LavaFlowOffset` and `River.RenderOrder` complete it. The island's ground heights are in **`rd3d.data`** (`Terrain/CoarseHeightMap`, int16, 1/256 m; old lead). The running game builds the strip at runtime with **`0x142511c30`** (wrapper/culler) calling **`0x1425136b0`** (strip builder).
@@ -2124,6 +2129,14 @@ uv = frac(rotate(texCoord, rotateCosSin) + scroll)
 
 
 ## Job 248 — Anno 1800: how grass and small ground plants come onto terrain (subagent 248; merged 2026-12-31)
+
+**Read again by `checks`, 2026-12-31, in today's exe. WRONG in one point that one sees:** the front summary (S), the evidence row of 0x141ddf610 and F3 say that `Coverages/255` is an alpha or coverage and that the scale is (1, 1, 1).
+It is the HEIGHT of the plant: the instance has its turn at +0x4c to +0x58 and its scale at +0x5c (x), +0x60 (y), +0x64 (z). 0x141f037c4 and 0x141f037ca, for scattered grass, write (1, the drawn scale factor, 1) there;
+0x141ddfb4e to 0x141ddfb5f, for the grass that the island's file holds, write (1, `Coverages[i] / 255`, 1) into the same three fields. So `scale = (1, Coverages[i] / 255, 1)`. What the renderer does with these fields further on was not read.
+**confirmed 2026-12-31:** F2: at most 383 records (0x141f03099); a ground of type 1 is left out (0x141f03171); the hash of (int(z), int(x)) in four rounds with those constants; room for at least 0.33 of the cells (0x141f0365d);
+`t = (hash % 65535) / 65535`, height `(1 - t) * Min + t * Max` (0x141f036e2), turned by half the angle `t * 2 pi` (0x141f036ff), row of colours `hash & 0xf` (0x141f03826). F1: the radius, the spacing and the four thresholds / 255 (0x141e95553,
+0x141e955fe to 0x141e95631). F3: the place, the half angle `byte / 255 * pi` (0x141ddfa18) and the three grids that hide a plant (0x141ddf8c6, 0x141ddf920, 0x141ddf97a). `prop_sets.xml`: 222 active props, 25 of them with `Vegetate` 1.
+Not read again: the choice of the prop by its probability, the shader, the other functions and the old notes at the end.
 
 Date: 2026-12-31. Time-boxed read: today's installed `Anno1800.exe` (`short`/`bytes`/`about`/`text`) + shipped archive files extracted to `job248/ship/` (`data25.rda` prop_sets.xml; `data1.rda` prop_generate.fx + includes). No game run. No Anno 117 code read or cited (the 117 Job 205 doc was read only as a lead for question shape). No repo files edited.
 
