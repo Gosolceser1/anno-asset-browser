@@ -24,7 +24,9 @@ pub(crate) struct Assets<'a> {
 /// The files of the items of a *list* in their order; "" for one without a file.
 fn items(list: Option<&Node>) -> Vec<String> {
     let items = list.into_iter().flat_map(|own| &own.children).filter(|own| own.name == "item");
-    let file = |own: &Node| Some(own.value("filename")).filter(|own| !own.is_empty()).map(|own| resolved("", own));
+    let file = |own: &Node| {
+        Some(own.value("filename")).filter(|own| !own.is_empty()).map(|own| resolved("", own))
+    };
     items.map(|own| file(own).unwrap_or_default()).collect()
 }
 
@@ -58,7 +60,11 @@ impl<'a> Assets<'a> {
     }
 
     /// Count among the ones with the tag those for which their template *speaks* by what it says there: *usual*.
-    pub fn with_templates(&mut self, usual: &HashMap<String, Node>, speaks: impl Fn(&Node) -> bool) {
+    pub fn with_templates(
+        &mut self,
+        usual: &HashMap<String, Node>,
+        speaks: impl Fn(&Node) -> bool,
+    ) {
         let templates = usual.iter().filter(|own| speaks(own.1)).map(|own| &own.0[..]);
         let templates: HashSet<&str> = templates.collect();
         let is_of = |own: &Entry| {
@@ -101,7 +107,12 @@ impl<'a> Assets<'a> {
 
     /// What the assets of that *line* and their template say at *path*, below their values. *usual*: `usual` of that
     /// *path*. None: none of them says anything there.
-    pub fn whole(&mut self, line: &[i64], path: &[&str], usual: &HashMap<String, Node>) -> Option<Node> {
+    pub fn whole(
+        &mut self,
+        line: &[i64],
+        path: &[&str],
+        usual: &HashMap<String, Node>,
+    ) -> Option<Node> {
         let template = |own: &Node| {
             Vec::from_iter(Some(own.value("template").to_owned()).filter(|own| !own.is_empty()))
         };
@@ -124,7 +135,8 @@ pub(crate) fn defaults(game: &Game) -> Option<Node> {
 /// What `defaults` say of *name* where nobody says anything. *group*: "defaultvalues", or "defaultcontainervalues" for
 /// what an entry of a list has.
 pub(crate) fn default<'a>(node: &'a Node, group: &str, name: &str) -> Option<&'a Node> {
-    let own = || node.children.iter().filter(|own| own.name == group).find_map(|own| own.child(name));
+    let own =
+        || node.children.iter().filter(|own| own.name == group).find_map(|own| own.child(name));
     own().or_else(|| node.children.iter().find_map(|own| default(own, group, name)))
 }
 
@@ -159,7 +171,9 @@ mod tests {
     #[test]
     fn an_asset_has_what_its_base_has() {
         let one = |guid: i64, base: &str, inside: &str| {
-            format!("<Asset>{base}<Values><Standard><GUID>{guid}</GUID></Standard>{inside}</Values></Asset>")
+            format!(
+                "<Asset>{base}<Values><Standard><GUID>{guid}</GUID></Standard>{inside}</Values></Asset>"
+            )
         };
         let base = |own: i64| format!("<BaseAssetGUID>{own}</BaseAssetGUID>");
         let all = [
@@ -175,6 +189,9 @@ mod tests {
         let lines = own.with_tag();
         assert_eq!(lines, [vec![1], vec![2, 1], vec![3, 2, 1]]);
         let gun = |own: &Node| own.find("gun").map(|own| own.text.clone()).into_iter().collect();
-        assert_eq!(lines.iter().map(|line| own.first(line, gun)).collect::<Vec<_>>(), [["a"], ["a"], ["b"]]);
+        assert_eq!(
+            lines.iter().map(|line| own.first(line, gun)).collect::<Vec<_>>(),
+            [["a"], ["a"], ["b"]]
+        );
     }
 }

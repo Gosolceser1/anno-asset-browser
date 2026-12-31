@@ -161,8 +161,7 @@ pub(crate) fn regions<'a>(
 /// How often a unit of a class comes where nothing is said.
 pub(crate) fn usual_weight(game: &Game) -> Option<f64> {
     let defaults = inherited::defaults(game)?;
-    let class =
-        inherited::default(&defaults, "defaultcontainervalues", "trafficfeedbackclass")?;
+    let class = inherited::default(&defaults, "defaultcontainervalues", "trafficfeedbackclass")?;
     class.child("unitassets")?.value("relativeprobability").trim().parse().ok()
 }
 

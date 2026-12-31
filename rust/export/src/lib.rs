@@ -209,6 +209,9 @@ struct Standing {
     place: Matrix,
 }
 
+/// A mesh by its name, the numbers of its materials and whether joints hold it.
+type MeshKey = (String, Vec<Option<usize>>, bool);
+
 struct Maker<'a> {
     game: &'a Game,
     animations: Option<Animations>,
@@ -227,8 +230,8 @@ struct Maker<'a> {
     corners: HashMap<(String, bool, Vec<usize>), Rc<Vec<shapes::Piece>>>,
     /// What chooses the colours of the part that is written now.
     roll: u32,
-    /// Meshes in the file by their name, the numbers of their materials and whether joints hold them.
-    meshes: HashMap<(String, Vec<Option<usize>>, bool), Option<usize>>,
+    /// Meshes in the file.
+    meshes: HashMap<MeshKey, Option<usize>>,
     random: &'a dyn Fn() -> u32,
     report: Report,
 }

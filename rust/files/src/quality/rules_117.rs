@@ -22,13 +22,20 @@ const MOST_STEPS: usize = 16;
 /// 0x143213b70, which reads the player's own levels: names, largest levels, and which of them it asks for.
 pub(super) fn settings(program: &Program) -> Option<Vec<Setting>> {
     let find = |at, code: &str| program.located(at, code);
-    let (at, code) = find(0x1_4321_3ba1, "48 8d 35 ?? ?? ?? ?? 48 89 7c 24 ?? 48 8d bd d4 00 00 00")?;
+    let (at, code) =
+        find(0x1_4321_3ba1, "48 8d 35 ?? ?? ?? ?? 48 89 7c 24 ?? 48 8d bd d4 00 00 00")?;
     let largest = target(at, &code, 7)?; // lea rsi
-    let (at, code) = find(0x1_4321_3bb9, "4c 8d 35 ?? ?? ?? ?? 8d 43 ?? 83 f8 05 76 28 f7 c3 f0 ff ff ff 75 20 83 fb ?? 74")?;
+    let (at, code) = find(
+        0x1_4321_3bb9,
+        "4c 8d 35 ?? ?? ?? ?? 8d 43 ?? 83 f8 05 76 28 f7 c3 f0 ff ff ff 75 20 83 fb ?? 74",
+    )?;
     let count = usize::from((code[9] as i8).unsigned_abs()); // lea eax, [rbx - 10]
     let without = usize::from(code[25]); // cmp ebx, 6
     // The value of the file or the largest, whichever is less.
-    find(0x1_4321_3be3, "0f b6 0e 0f b6 07 3a c8 0f 42 c1 88 07 ff c3 48 ff c7 49 83 c6 08 48 83 c6 04")?;
+    find(
+        0x1_4321_3be3,
+        "0f b6 0e 0f b6 07 3a c8 0f 42 c1 88 07 ff c3 48 ff c7 49 83 c6 08 48 83 c6 04",
+    )?;
     let names = names(program, target(at, &code, 7)?, count)?;
     let all = names.into_iter().enumerate().map(|(index, name)| {
         let largest = u32::from_le_bytes(program.exactly(largest + 4 * index as u64)?);
@@ -89,7 +96,8 @@ pub(super) fn presets(program: &Program, count: usize) -> Option<(Vec<Levels>, u
 
 /// Their names, from the code that looks for the one in engine.ini.
 pub(super) fn preset_names(program: &Program) -> Option<Vec<String>> {
-    let (at, code) = program.located(0x1_4321_2eb7, "48 8d 3d ?? ?? ?? ?? 83 f8 ?? 77 06 48 8b 14 c7")?;
+    let (at, code) =
+        program.located(0x1_4321_2eb7, "48 8d 3d ?? ?? ?? ?? 83 f8 ?? 77 06 48 8b 14 c7")?;
     names(program, target(at, &code, 7)?, usize::from(code[9]) + 1)
 }
 
@@ -99,8 +107,11 @@ pub(super) fn file(program: &Program) -> Option<PathBuf> {
         let (at, code) = program.located(at, code)?;
         target(at, &code, 13)
     };
-    let folder = program.text(place(0x1_42e1_13bc, "41 b8 15 00 00 00 48 8d 15 ?? ?? ?? ?? 48 8b cf")?)?;
-    let config = program.wide_text(place(0x1_4ecd_0f15, "41 b8 06 00 00 00 48 8d 15 ?? ?? ?? ?? 48 8d 4d ef")?)?;
-    let name = program.wide_text(place(0x1_4ecd_0eed, "41 b8 0a 00 00 00 48 8d 15 ?? ?? ?? ?? 48 8d 4d 0f")?)?;
+    let folder =
+        program.text(place(0x1_42e1_13bc, "41 b8 15 00 00 00 48 8d 15 ?? ?? ?? ?? 48 8b cf")?)?;
+    let config = program
+        .wide_text(place(0x1_4ecd_0f15, "41 b8 06 00 00 00 48 8d 15 ?? ?? ?? ?? 48 8d 4d ef")?)?;
+    let name = program
+        .wide_text(place(0x1_4ecd_0eed, "41 b8 0a 00 00 00 48 8d 15 ?? ?? ?? ?? 48 8d 4d 0f")?)?;
     Some([folder, config, name].iter().collect())
 }

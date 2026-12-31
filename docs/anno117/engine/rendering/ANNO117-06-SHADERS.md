@@ -951,7 +951,7 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
   21 BluePrintLinesConstruction, 22 Upgradeable, 23 MovingHighlight, 24 Overlay.
 - **Kind of a ghost object** (+0x6C) -> techniques (0x14257adb0): 0 solid and lines, 1 construction and its shadow, 2 none,
   0xB and 0xC collapse, 0xD holographic and lines, 0xE upgrade and its shadow, 0xF BluePrintBody and lines,
-  0x10 BluePrintConstruction and its lines, 0x11 upgradeable, 0x12 moving, 0x13 overlay.
+  0x10 BluePrintConstruction and its lines, 0x11 upgradeable, 0x12 moving, 0x13 overlay. **[Job 223, confirmed 2026-12-30: 0x14257adb0 case 18: mov r9d,23 at 0x14257aeff, append call 0x14257af10 (technique 23 GhostMovingHighlight); preview state 10 writes kind 18 at 0x1424bbd1f; see "Job 223".]**
 - **Which kind**: 0x1424bbd80 without a running state (flags = record +0x38: bit 19 -> 0xF, the model itself is not drawn),
   0x1424bb7b0 with one (2 being built: a plan 0x10, else 1 in 0xFFFFFFFF; 3: a plan 0xF that fades; 7: 0xE).
 - **Lamps of a plan** (PROVEN, 2026-12-29): `0x14232f890` is the update of a LIGHT entry of a `.cfg`, called for each picture with the record of

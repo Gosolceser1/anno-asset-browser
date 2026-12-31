@@ -47,7 +47,7 @@ fn entries(cache: &[u8]) -> impl Iterator<Item = (&[u8], &[u8])> {
 fn records(value: &[u8]) -> Vec<[u64; 3]> {
     let all = piece(value).unwrap_or_default();
     let one = |own: &[u8], at| number(own, at).map_or(0, u64::from_le_bytes);
-    all.chunks_exact(RECORD).map(|own| [one(own, 0), one(own, 8), one(own, 16)]).collect()
+    all.as_chunks::<RECORD>().0.iter().map(|own| [one(own, 0), one(own, 8), one(own, 16)]).collect()
 }
 
 /// Whether the bytes of the instruction at *from* show *target* the way the search for
@@ -246,6 +246,7 @@ mod tests {
         let uses = [(0x1_4600_0010, first.0, first.1), (0x1_4600_0010, second.0, second.1)];
         let text = written(&[uses[0], (0x1_4600_0018, 5, 6), uses[1]].into_iter().collect());
         assert_eq!(found(&text, 0x1_4600_0010), [first, second]);
-        assert_eq!(found(&text, 0x1_4600_001), []);
+        // The first digits of an address are another address.
+        assert_eq!(found(&text, 0x1_4600_0010 >> 4), []);
     }
 }

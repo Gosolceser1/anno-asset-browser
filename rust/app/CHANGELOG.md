@@ -18,6 +18,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - By the word `--land` a building opened alone, or a whole scene, stands on the ground of its region, in both games (the switch in View follows).
 - Beside a mod's building now stand the game's buildings of its own kind: beside a winery the Vintner first.
 - The style report says beside each remark how many of the game's own buildings get the same one: "(2 of 287 of the game's own get this too.)".
+- "Add to scene" takes a farm with its fields and modules, as the game ships them or as you laid them out. In the scene the farm is one thing: one line in "Arrange scene", moved and turned around its building, removed and saved whole.
+- Anno 117: 69 rows that were missing in the list, with their names: 39 ground patterns (the quay, mosaics, marble tiles), 15 landscaping patterns (gardens, forests, flowers) and 15 drawn fields (wheat, vines, olive grove).
+- A mod that only changes the game's settings is read: what it adds stands in the list by name (a mod with 37 quay patterns shows all 37).
 
 ### Changed
 - The style report makes far fewer remarks on buildings that are the game's own: large surfaces are compared with large ones of the same kind of building, and scraps such as ropes no longer count like walls.
@@ -27,6 +30,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Fixed
 - A mod that names a file outside its own folder ends with "Ended with problems" and names the file.
 - A style report asked for after a new version was installed no longer takes the old version's measurements.
+- A building of Anno 117 that stands at 45 degrees no longer turns straight when you pull it in the picture.
+- A mod whose settings file holds a remark written `<!--> ... -->` is no longer refused (one flagship mod made 12 of its 101 changes).
 
 ### Faster
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
@@ -37,6 +42,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report does not judge pictures that cover less than 2 of 100 of a building strictly, so the winery's dark grapes are not found.
 - The style report still makes a remark on about one in six of the games' own buildings.
 - In Anno 117, a second building clicked while the first is still landing can leave its place empty for some seconds.
+- A farm in a scene has no people on its fields yet. In "Build on one ground" a building still moves alone and its fields stay.
+- A ground pattern or quay opens as a single piece, not as an area yet. A mod that changes which trees a woodcutter plants is read but not shown yet.
 
 ## v0.0.19, 2026-12-30, about 17:30
 

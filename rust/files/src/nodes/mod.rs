@@ -181,7 +181,8 @@ impl Program {
             own => own,
         };
         let needed = self.steps.into_iter().zip(&places).filter(|own| own.1.is_some());
-        let steps = needed.map(|((name, inputs), _)| (name, inputs.into_iter().map(moved).collect()));
+        let steps =
+            needed.map(|((name, inputs), _)| (name, inputs.into_iter().map(moved).collect()));
         Finished {
             steps: steps.collect(),
             outputs: outputs.into_iter().map(|(name, own)| (name, moved(own))).collect(),
@@ -193,9 +194,14 @@ impl Finished {
     /// `steps` and `outputs`, as app/node_program.py reads them.
     fn json(&self) -> [(String, Json); 2] {
         let step = |(operation, inputs): &Step| {
-            Json::from_iter(std::iter::once((*operation).into()).chain(inputs.iter().map(Input::json)))
+            Json::from_iter(
+                std::iter::once((*operation).into()).chain(inputs.iter().map(Input::json)),
+            )
         };
         let outputs = self.outputs.iter().map(|(name, own)| ((*name).into(), own.json())).collect();
-        [("steps".into(), Json::from_iter(self.steps.iter().map(step))), ("outputs".into(), Json::Object(outputs))]
+        [
+            ("steps".into(), Json::from_iter(self.steps.iter().map(step))),
+            ("outputs".into(), Json::Object(outputs)),
+        ]
     }
 }

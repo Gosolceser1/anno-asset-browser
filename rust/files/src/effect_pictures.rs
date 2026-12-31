@@ -31,32 +31,45 @@ pub struct Found {
 /// The pictures of an effect, as `Rdp::read` has it.
 pub fn pictures(effect: &Rdp, game: &Game) -> Found {
     let mut missing = Vec::new();
-    let materials = effect.materials.iter().map(|own| of_material(effect, own, game, &mut missing)).collect();
+    let materials =
+        effect.materials.iter().map(|own| of_material(effect, own, game, &mut missing)).collect();
     Found { materials, missing }
 }
 
-fn of_material(effect: &Rdp, own: &Material, game: &Game, missing: &mut Vec<String>) -> Option<Pictures> {
+fn of_material(
+    effect: &Rdp,
+    own: &Material,
+    game: &Game,
+    missing: &mut Vec<String>,
+) -> Option<Pictures> {
     // The rest are waves, which go into the water. No shipped effect has a line that bends the picture behind it.
     if !(own.draws_colour() || own.bends_scene()) || own.line_type != 0 && own.bends_scene() {
         return None;
     }
     let mut shipped = |named: &str| {
         let target = named.replace('\\', "/").trim().to_lowercase();
-        let found = Some(&target).filter(|target| !target.is_empty()).and_then(|target| game.pick(target));
+        let found =
+            Some(&target).filter(|target| !target.is_empty()).and_then(|target| game.pick(target));
         if found.is_none() && !target.is_empty() {
             missing.push(target);
         }
         found
     };
     let is_film = !own.movie_tex_path.is_empty();
-    let color = shipped(if is_film && !own.bends_scene() { &own.movie_tex_path } else { &effect.texture_path })?;
+    let color = shipped(if is_film && !own.bends_scene() {
+        &own.movie_tex_path
+    } else {
+        &effect.texture_path
+    })?;
     let normal = shipped(normal(effect, own));
     if game.which != Which::Anno117 {
         return Some(Pictures { color, normal, ..Pictures::default() });
     }
     let light = if is_film && is_lit_from_six_sides(own) {
         // One without the other is no use.
-        shipped(&own.lightmap_rtbk_path).zip(shipped(&own.lightmap_lbtf_path)).map(|(one, other)| [one, other])
+        shipped(&own.lightmap_rtbk_path)
+            .zip(shipped(&own.lightmap_lbtf_path))
+            .map(|(one, other)| [one, other])
     } else {
         None
     };

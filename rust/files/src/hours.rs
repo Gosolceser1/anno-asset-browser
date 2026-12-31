@@ -139,8 +139,9 @@ mod tests {
     #[test]
     fn the_light_never_jumps() {
         let (clock, own) = (clock(), RULE.way(&clock(), [13.0, 0.0], [None; 2]));
-        let all: Vec<f64> =
-            (0..own.steps * 100).map(|at| own.at(&clock, f64::from(at) * own.step / 100.0).unwrap().1).collect();
+        let all: Vec<f64> = (0..own.steps * 100)
+            .map(|at| own.at(&clock, f64::from(at) * own.step / 100.0).unwrap().1)
+            .collect();
         for two in all.windows(2) {
             let far = (two[1] - two[0]).abs();
             assert!(far.min(1.0 - far) < 0.002, "{two:?}");

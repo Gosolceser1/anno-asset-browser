@@ -19,7 +19,12 @@ pub(crate) fn written<const N: usize>(
 
 /// The numbers that loads in *code* take, by where each of their distances ends. None: also when one of these places
 /// does not end four bytes that may be anything, so that a miscounted place is never a number.
-pub(crate) fn loads<const N: usize>(program: &Program, address: u64, code: &str, ends: [usize; N]) -> Option<[f64; N]> {
+pub(crate) fn loads<const N: usize>(
+    program: &Program,
+    address: u64,
+    code: &str,
+    ends: [usize; N],
+) -> Option<[f64; N]> {
     ends.iter().all(|end| is_distance(code, *end)).then_some(())?;
     let (at, code) = program.located(address, code)?;
     let found = ends.map(|end| pointed(program, at, &code, end, end).map(float));
@@ -62,7 +67,10 @@ mod tests {
     #[test]
     fn a_distance_ends_where_its_bytes_do() {
         let code = "f30f590d????????f30f58f1";
-        assert_eq!([4, 7, 8, 9, 12, 40].map(|end| is_distance(code, end)), [false, false, true, false, false, false]);
+        assert_eq!(
+            [4, 7, 8, 9, 12, 40].map(|end| is_distance(code, end)),
+            [false, false, true, false, false, false]
+        );
         assert!(is_distance("f3 0f 59 0d ?? ?? ?? ??", 8) && !is_distance(code, 3));
     }
 }

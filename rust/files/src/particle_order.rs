@@ -44,7 +44,12 @@ pub fn straight(rdp: &Rdp, material: usize) -> Option<Vec<Straight>> {
         let last = own.life - 1;
         let at = |frame: usize| rdp.ticks[own.first_tick + frame].place;
         let share = |frame: usize| (frame % rdp.frame_count) as f64 / frames;
-        Straight { from: at(0), to: at(last), start: share(own.starts), end: share(own.starts + last) }
+        Straight {
+            from: at(0),
+            to: at(last),
+            start: share(own.starts),
+            end: share(own.starts + last),
+        }
     };
     Some(rdp.particles.iter().filter(|own| own.material == material).map(one).collect())
 }
@@ -62,7 +67,8 @@ impl Straight {
         let share = if share.is_nan() { 0.0 } else { share.clamp(0.0, 1.0) };
         let blown = share * share * frames * sight.carried;
         let along = |at: usize| {
-            let place = (1.0 - share) * self.from[at] + share * self.to[at] + blown * sight.wind[at];
+            let place =
+                (1.0 - share) * self.from[at] + share * self.to[at] + blown * sight.wind[at];
             (place - sight.eye[at]) * sight.ahead[at]
         };
         along(0) + along(1) + along(2)
@@ -83,7 +89,8 @@ mod tests {
     use crate::game::{Game, Which};
     use crate::rdp::Units;
 
-    const SIGHT: Sight = Sight { eye: [0.0; 3], ahead: [0.0, 0.0, 1.0], wind: [0.0, 0.0, 1.0], carried: 0.0 };
+    const SIGHT: Sight =
+        Sight { eye: [0.0; 3], ahead: [0.0, 0.0, 1.0], wind: [0.0, 0.0, 1.0], carried: 0.0 };
 
     fn along(from: f64, to: f64, start: f64, end: f64) -> Straight {
         Straight { from: [0.0, 0.0, from], to: [0.0, 0.0, to], start, end }
@@ -119,10 +126,13 @@ mod tests {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let game = Game::open(folder.as_ref()).unwrap();
             let units = Units::read(&game).unwrap();
-            let names: Vec<String> = game.names().filter(|own| own.ends_with(".rdp")).map(str::to_owned).collect();
+            let names: Vec<String> =
+                game.names().filter(|own| own.ends_with(".rdp")).map(str::to_owned).collect();
             let mut sorted = 0;
             for name in names {
-                let Ok(rdp) = Rdp::read(&game.bytes(&name).unwrap(), units.clone()) else { continue };
+                let Ok(rdp) = Rdp::read(&game.bytes(&name).unwrap(), units) else {
+                    continue;
+                };
                 let parts = (0..rdp.materials.len()).filter_map(|own| straight(&rdp, own));
                 sorted += usize::from(parts.filter(|own| !own.is_empty()).count() > 0);
             }

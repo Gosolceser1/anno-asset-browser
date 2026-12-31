@@ -35,7 +35,12 @@ impl Turning {
     /// Anno 1800: from the WeatherFeature asset of assets.xml.
     pub fn of_1800(asset: &str) -> Option<Self> {
         let own = inside(inside(asset, "Default")?, "Wind")?;
-        let tags = ["ChangeInterval", "ChangeIntervalRandomDeviation", "BlendInterval", "MaxDirectionChange"];
+        let tags = [
+            "ChangeInterval",
+            "ChangeIntervalRandomDeviation",
+            "BlendInterval",
+            "MaxDirectionChange",
+        ];
         let [every, more, blend, most] = numbers(own, tags)?;
         let waits = [every - more, every + more].map(|own| own as i64);
         Some(Self { first: None, waits, blend: blend as i64, most })
@@ -57,7 +62,16 @@ impl Turning {
 #[derive(Clone, Copy, Debug)]
 enum Gust {
     /// 0x141e73e00; the strength 0x141e73f10.
-    Anno1800 { clock: f64, around: f64, sine: f64, cosine: f64, slow: f64, gust: f64, least: f64, most: f64 },
+    Anno1800 {
+        clock: f64,
+        around: f64,
+        sine: f64,
+        cosine: f64,
+        slow: f64,
+        gust: f64,
+        least: f64,
+        most: f64,
+    },
     /// 0x142570df0; the strength 0x142572300.
     Anno117 { clock: f64, around: f64, pace: f64, half: f64, reach: f64, one: f64, most: f64 },
 }
@@ -87,7 +101,8 @@ impl WindRules {
         match self.gust {
             Gust::Anno1800 { clock, around, sine, cosine, slow, gust, least, most } => {
                 let t = ms / clock % around;
-                let own = (t * sine).sin() * (t * cosine).cos() - ((t * slow).cos() * (t * slow)).sin();
+                let own =
+                    (t * sine).sin() * (t * cosine).cos() - ((t * slow).cos() * (t * slow)).sin();
                 (ambient + own * gust).max(least).min(most)
             }
             Gust::Anno117 { clock, around, pace, half, reach, one, most } => {
@@ -127,7 +142,8 @@ fn rules_117(program: &Program) -> Option<WindRules> {
          c4c17a59c8c5ca5cc1e8{ANY}c5fa597b44c5fa1005{ANY}e8{ANY}c4c17a59f0c5fa1005{ANY}e8{ANY}c5ca59c8c4c17258d0c5c259da\
          c5fa115b3c"
     );
-    let [around, clock, speed, half, first, second] = loads(program, 0x1_4257_1FEF, &wave, [8, 60, 73, 81, 155, 173])?;
+    let [around, clock, speed, half, first, second] =
+        loads(program, 0x1_4257_1FEF, &wave, [8, 60, 73, 81, 155, 173])?;
     let limits = format!(
         "c5fa104f3cc5f2580d{ANY}c5fa117f54c5fa114758c5f25993{ANY}c5ea585f40c5d857e4c5f82fe3c5f828e87606c5e057dbeb13\
          c5fa100d{ANY}"
@@ -170,7 +186,16 @@ const STEP: f64 = 1.0;
 impl Wind {
     /// *seed*: what its headings are drawn from. *turning*: None: it keeps its first heading.
     pub fn new(rules: WindRules, turning: Option<Turning>, ambient: f64, seed: u64) -> Self {
-        let mut own = Self { rules, turning, ambient, first: 0.0, next: None, turns: Vec::new(), seed, blown: vec![[0.0; 2]] };
+        let mut own = Self {
+            rules,
+            turning,
+            ambient,
+            first: 0.0,
+            next: None,
+            turns: Vec::new(),
+            seed,
+            blown: vec![[0.0; 2]],
+        };
         own.first = own.draw() * rules.circle;
         own.next = own.after(0.0, true);
         own
@@ -249,7 +274,15 @@ mod tests {
     use super::*;
 
     const RULES: WindRules = WindRules {
-        gust: Gust::Anno117 { clock: 1.0, around: 100.0, pace: 0.0, half: 0.5, reach: 1.0, one: 1.0, most: 1.5 },
+        gust: Gust::Anno117 {
+            clock: 1.0,
+            around: 100.0,
+            pace: 0.0,
+            half: 0.5,
+            reach: 1.0,
+            one: 1.0,
+            most: 1.5,
+        },
         circle: 6.0,
         degree: 0.01,
         limit: 2.0,

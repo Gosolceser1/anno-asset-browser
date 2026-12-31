@@ -312,14 +312,16 @@ impl Sounds {
         let sides = sides.map_err(|why| told("from which side sounds come", why)).ok();
         let cones = cone::Numbers::read(&code);
         let cones = cones.map_err(|why| told("where sounds go to", why)).ok();
-        let unsaid = unsaid(&code).map_err(|why| told("what counts where the banks say nothing", why)).ok();
+        let unsaid =
+            unsaid(&code).map_err(|why| told("what counts where the banks say nothing", why)).ok();
         let known = known(&code, &metas, &sessions, &index.audio);
         let known =
             known.map_err(|why| told("how sounds learn of the place and the time", why)).ok();
         let buses = buses
             .ok_or_else(|| format!("{list} has none"))
             .and_then(|name| Bank::read(game.bytes(&format!("{ROOT}{name}"))?, &name));
-        let buses = buses.map(|own| hushed(own, unsaid)).map_err(|why| told("the mixing buses", why));
+        let buses =
+            buses.map(|own| hushed(own, unsaid)).map_err(|why| told("the mixing buses", why));
         let (emitter, numbers, buses) = (emitter.ok(), numbers.ok(), buses.ok().map(Arc::new));
         let sequences = sequence_ids(&raw);
         let banks = Mutex::default();
@@ -350,7 +352,7 @@ impl Sounds {
             None => {
                 let own = Bank::read(self.game.bytes(&format!("{ROOT}{name}"))?, name)?;
                 Arc::new(hushed(own, self.unsaid))
-            },
+            }
         };
         banks.push((name.to_owned(), own.clone()));
         if banks.len() > KEPT {
@@ -454,9 +456,12 @@ impl Rules for Sounds {
             What::Pulls => StandsIn::These(PULLS, None),
             What::Shakes => StandsIn::These(SHAKES, None),
             What::Implodes => StandsIn::These(&[], Some(What::Explodes)),
-            What::Launch | What::Impact | What::Volley | What::Erupts | What::Moves | What::Plays => {
-                StandsIn::Silence
-            }
+            What::Launch
+            | What::Impact
+            | What::Volley
+            | What::Erupts
+            | What::Moves
+            | What::Plays => StandsIn::Silence,
             _ => StandsIn::Usual,
         }
     }

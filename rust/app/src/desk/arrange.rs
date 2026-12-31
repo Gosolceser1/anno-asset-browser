@@ -145,7 +145,7 @@ impl Arrange {
 impl State {
     /// Open the panel, or bring it to the front.
     pub(super) fn arranges(&self) {
-        let stands = self.stands();
+        let stands = scene::heads(&self.stands());
         if stands.is_empty() {
             return;
         }
@@ -245,11 +245,15 @@ impl State {
         if own.is_free.get() {
             return all;
         }
-        let Some(shelf) = self.shelf() else { return all };
+        self.on_tiles(&own.applied.borrow(), &all)
+    }
+
+    /// *all* on the tiles on which the scene stands *now*.
+    pub(super) fn on_tiles(&self, now: &[Stand], all: &[Stand]) -> Vec<Stand> {
+        let Some(shelf) = self.shelf() else { return all.to_vec() };
         let Ok((_, placement)) = shelf.standing() else {
             return all.iter().map(Stand::snapped).collect();
         };
-        let now = own.applied.borrow();
         let its: Vec<Option<Piece>> = now.iter().map(|own| self.piece_of(own)).collect();
         let its: Vec<_> = now.iter().zip(its.iter().map(Option::as_ref)).collect();
         let off = scene::offset(&its, placement);
@@ -262,7 +266,7 @@ impl State {
 
     /// The scene was changed elsewhere, or not at all.
     pub(super) fn arranges_anew(&self) {
-        let (own, stands) = (&self.arrange, self.stands());
+        let (own, stands) = (&self.arrange, scene::heads(&self.stands()));
         if !own.is_open() {
             return;
         }
@@ -336,7 +340,7 @@ impl State {
         own.says.set(FOLLOWS);
         own.applied.replace(stands.clone());
         let is_empty = stands.is_empty();
-        self.sets_scene(stands);
+        self.sets_scene(scene::with_farms(&stands, &self.stands()));
         if is_empty {
             self.shuts_arrange();
         } else {
@@ -744,7 +748,7 @@ mod tests {
 
     #[test]
     fn a_field_that_is_no_number_keeps_what_was() {
-        let mut row = Row::new(Stand { cfg: "a".into(), x: 2.25, z: -0.0001, turn: 90.0 });
+        let mut row = Row::new(Stand { cfg: "a".into(), x: 2.25, z: -0.0001, turn: 90.0, farm: 0 });
         assert_eq!(row.texts, ["2.25", "0"]);
         row.texts = ["x".into(), "3.6".into()];
         assert_eq!((row.stand().x, row.stand().z), (2.25, 3.6));

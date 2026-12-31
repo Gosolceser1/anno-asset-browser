@@ -558,7 +558,7 @@ fn in_hand(scene: &mut Scene) -> Result<(), String> {
         crate::window::say(&format!("in the hand: held by {held}"));
     }
     crate::window::say(&format!("the building in hand held the picture for {took:.1} ms"));
-    let own = Stand { cfg: name.clone(), x: number(x)?, z: number(z)?, turn: number(turn)? };
+    let own = Stand { cfg: name.clone(), x: number(x)?, z: number(z)?, turn: number(turn)?, farm: 0 };
     scene.moves_hand(&own, hold);
     if is_timed {
         crate::window::say(&format!("in the hand: its pictures {}", pictures(scene, 6)?));
@@ -587,7 +587,7 @@ fn sets_down(scene: &mut Scene, name: &str) -> Result<(), String> {
         crate::told("--set-down").map_while(|own| own.parse::<f64>().ok()).collect();
     let Some((seconds, places)) = words.split_last() else { return Ok(()) };
     for own in places.as_chunks::<3>().0 {
-        let own = Stand { cfg: name.into(), x: own[0], z: own[1], turn: own[2] };
+        let own = Stand { cfg: name.into(), x: own[0], z: own[1], turn: own[2], farm: 0 };
         scene.sets_down(&own);
     }
     let from = scene.second();

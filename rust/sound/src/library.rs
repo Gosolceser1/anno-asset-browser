@@ -243,7 +243,9 @@ impl Library {
         let banks = banks.map_err(|why| notes.push(format!("{name}: {why}"))).ok()?;
         let all: Vec<&Bank> = banks.iter().map(|own| &**own).collect();
         let Some(unsaid) = self.rules.unsaid() else {
-            notes.push(format!("{name}: what the banks leave open is NOT FOUND in the exe, not played"));
+            notes.push(format!(
+                "{name}: what the banks leave open is NOT FOUND in the exe, not played"
+            ));
             return None;
         };
         let rule = Rule { live: &self.live, falls_back: self.rules.falls_back(), unsaid };
@@ -300,7 +302,8 @@ impl Library {
 
     /// The sounds of an asset for something that happens, ready to be played in time.
     pub fn happens(&self, whose: &Whose, what: What, around: &Around) -> Vec<Event> {
-        let plain = |own: Vec<i64>| own.into_iter().map(|own| Picked::new(own, 0.0)).collect::<Vec<_>>();
+        let plain =
+            |own: Vec<i64>| own.into_iter().map(|own| Picked::new(own, 0.0)).collect::<Vec<_>>();
         let (mut sounds, mut values, mut other) = (Vec::new(), Values::default(), None);
         let mut states = None;
         match (whose, self.list_for(whose, what)) {
@@ -397,7 +400,8 @@ impl Library {
             pitch_ranges,
             ..first
         };
-        let playback = tree::Playback { items: vec![(0.0, Item::Voice(own.into()))], notes: vec![] };
+        let playback =
+            tree::Playback { items: vec![(0.0, Item::Voice(own.into()))], notes: vec![] };
         let (name, hearing) = (String::new(), self.hearing.clone());
         let owner = Owner { name, place: place.into(), hearing, loud };
         Some(Arc::new(move |start| {
@@ -663,7 +667,9 @@ mod tests {
             let asked = std::fs::read_to_string(to.join(format!("python_{game}.txt"))).unwrap();
             let (around, mut lines) = (Around::default(), Vec::new());
             for line in asked.lines().filter_map(|own| own.strip_prefix("OBJECT ")) {
-                let [cfg, sequence, files] = line.splitn(3, " | ").collect::<Vec<_>>()[..] else { panic!("{line}") };
+                let [cfg, sequence, files] = line.splitn(3, " | ").collect::<Vec<_>>()[..] else {
+                    panic!("{line}")
+                };
                 let play = Play { sequence: sequence.parse().ok(), ..Play::default() };
                 let handed = own.shows(cfg, &play).0.sequence;
                 let files = files.split(';').filter(|own| !own.is_empty());
@@ -702,7 +708,8 @@ mod tests {
                 }
             }
             std::fs::write(to.join(format!("rust_{game}.txt")), lines.join("\n") + "\n").unwrap();
-            let (mut all, mut lines) = (own.rules().index().audio.keys().copied().collect::<Vec<_>>(), Vec::new());
+            let (mut all, mut lines) =
+                (own.rules().index().audio.keys().copied().collect::<Vec<_>>(), Vec::new());
             all.sort_unstable();
             for guid in all {
                 let (told, mut notes) = (own.told(&Values::default(), &around), Vec::new());
@@ -724,8 +731,7 @@ mod tests {
             let asks: &[(Whose, What)] = &if is_old {
                 let file = |own: &str| Whose::File(own.into());
                 let bomb = "data/graphics/effects/military/projectiles/projectile_bomb_01.cfg";
-                let ship =
-                    "data/dlc11/graphics/vehicle/airships/airship_agile_medium/airship_agile_medium_attack.cfg";
+                let ship = "data/dlc11/graphics/vehicle/airships/airship_agile_medium/airship_agile_medium_attack.cfg";
                 vec![
                     (Whose::Asset(101955), What::Launch),
                     (Whose::Asset(101955), What::Impact),
@@ -748,26 +754,41 @@ mod tests {
             };
             for (whose, what) in asks {
                 let found = own.happens(whose, *what, &Around::default());
-                let names: Vec<_> = found.iter().map(|own| (&own.name, own.is_looped, own.voices)).collect();
+                let names: Vec<_> =
+                    found.iter().map(|own| (&own.name, own.is_looped, own.voices)).collect();
                 eprintln!("{what:?} of {whose:?}: {names:?}");
-                assert_eq!(names.is_empty(), (whose, what) == (&Whose::Asset(26295), &What::Launch));
+                assert_eq!(
+                    names.is_empty(),
+                    (whose, what) == (&Whose::Asset(26295), &What::Launch)
+                );
             }
             // How many of the objects have a sound for it, and from which list.
             let index = own.rules().index();
-            let all: Vec<&String> = index.shown.keys().filter(|own| own.contains("/buildings/")).collect();
+            let all: Vec<&String> =
+                index.shown.keys().filter(|own| own.contains("/buildings/")).collect();
             let mut has_all = true;
             // What is played by an object that has none of its own.
             let nobody = Whose::Asset(0);
             // Only one of the two games has a volcano.
             let erupts = own.happens(&nobody, What::Erupts, &Around::default());
-            eprintln!("Erupts: {:?}", erupts.iter().map(|own| (&own.name, own.is_looped, own.voices)).collect::<Vec<_>>());
+            eprintln!(
+                "Erupts: {:?}",
+                erupts.iter().map(|own| (&own.name, own.is_looped, own.voices)).collect::<Vec<_>>()
+            );
             assert_eq!(erupts.iter().any(|own| own.voices > 0), !is_old);
-            use What::{Blows, Built, Burns, Explodes, Knocks, Lands, Pulls, Ruined, Shakes, Shot, Upgraded};
-            for what in [Built, Upgraded, Ruined, Shot, Explodes, Burns, Shakes, Lands, Knocks, Blows, Pulls] {
+            use What::{
+                Blows, Built, Burns, Explodes, Knocks, Lands, Pulls, Ruined, Shakes, Shot, Upgraded,
+            };
+            for what in [
+                Built, Upgraded, Ruined, Shot, Explodes, Burns, Shakes, Lands, Knocks, Blows, Pulls,
+            ] {
                 let begins = std::time::Instant::now();
                 let found = own.happens(&nobody, what, &Around::default());
                 let took = begins.elapsed().as_millis();
-                let names: Vec<_> = found.iter().map(|own| (&own.name, own.is_looped, own.voices, own.louder)).collect();
+                let names: Vec<_> = found
+                    .iter()
+                    .map(|own| (&own.name, own.is_looped, own.voices, own.louder))
+                    .collect();
                 eprintln!("{what:?} without a list: {names:?}, found in {took} ms");
                 assert!(found.iter().any(|own| own.voices > 0), "{what:?} is silent");
             }
@@ -844,7 +865,8 @@ mod tests {
                 speech.sort_unstable_by_key(|own| own.media);
                 let file = |source: &Source| own.rules().file(source).unwrap();
                 let lost = speech.iter().filter(|source| !own.game.has(&file(source))).count();
-                let some: Vec<_> = speech.iter().filter(|source| own.game.has(&file(source))).collect();
+                let some: Vec<_> =
+                    speech.iter().filter(|source| own.game.has(&file(source))).collect();
                 assert!(some.len() > 100, "{name}: {} of {}", some.len(), speech.len());
                 let mut seconds = 0.0;
                 for source in some.iter().step_by(some.len() / 5).take(5) {
@@ -887,10 +909,16 @@ mod tests {
             let cones = own.rules().cones();
             let far = cones.map(|own| own.furthest(&crate::cone::tests::numbers()));
             let is_1800 = own.game.which == Which::Anno1800;
-            assert_eq!(far.map(|own| own < 1e-6), is_1800.then_some(true), "{far:?} {:?}", own.problems());
+            assert_eq!(
+                far.map(|own| own < 1e-6),
+                is_1800.then_some(true),
+                "{far:?} {:?}",
+                own.problems()
+            );
             let (hearing, index) = (own.hearing.clone().unwrap(), own.rules().index());
             let told = own.told(&Values::new(), &Around::default());
-            let mut count: std::collections::BTreeMap<String, (usize, HashSet<i64>, String)> = Default::default();
+            let mut count: std::collections::BTreeMap<String, (usize, HashSet<i64>, String)> =
+                Default::default();
             let mut all = 0;
             for (&guid, audio) in &index.audio {
                 let Some(event) = own.event(guid, &told, &mut Vec::new()) else { continue };
@@ -937,9 +965,11 @@ mod tests {
                     });
                 }
             }
-            let mut count: std::collections::BTreeMap<String, (usize, HashSet<i64>, String)> = Default::default();
-            for (&guid, _) in &lists {
-                let own_event = own.event(guid, &own.told(&Values::new(), &Around::default()), &mut Vec::new());
+            let mut count: std::collections::BTreeMap<String, (usize, HashSet<i64>, String)> =
+                Default::default();
+            for &guid in lists.keys() {
+                let own_event =
+                    own.event(guid, &own.told(&Values::new(), &Around::default()), &mut Vec::new());
                 let Some(event) = own_event else { continue };
                 for voice in event.playback.voices() {
                     let side = &voice.side;
@@ -956,9 +986,17 @@ mod tests {
                     let path = side.placing.path.as_ref().map(|own| (own.points.clone(), own.mode));
                     let name = format!(
                         "{:?} by {} pan {} fades {} across {} share {:?} width {} focus {} path {}",
-                        side.placing.around, side.placing.by_place, side.placing.panning, side.placing.fades,
-                        side.across, side.share, side.width.is_some(), side.focus.is_some(),
-                        path.map_or("none".into(), |own| format!("{own:?}")[..90.min(format!("{own:?}").len())].to_owned()),
+                        side.placing.around,
+                        side.placing.by_place,
+                        side.placing.panning,
+                        side.placing.fades,
+                        side.across,
+                        side.share,
+                        side.width.is_some(),
+                        side.focus.is_some(),
+                        path.map_or("none".into(), |own| format!("{own:?}")
+                            [..90.min(format!("{own:?}").len())]
+                            .to_owned()),
                     );
                     let entry = count.entry(name).or_default();
                     entry.0 += 1;
@@ -981,7 +1019,8 @@ mod tests {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let own = Library::open(Path::new(folder)).unwrap();
             // Without the rules nobody works, and all of them rest.
-            let lost: Vec<_> = own.problems().into_iter().filter(|own| own.contains("NOT FOUND")).collect();
+            let lost: Vec<_> =
+                own.problems().into_iter().filter(|own| own.contains("NOT FOUND")).collect();
             assert!(lost.is_empty(), "{folder}: {lost:?}");
             let index = own.rules().index();
             let mut found: HashMap<i64, (usize, Values)> = HashMap::new();
@@ -1005,20 +1044,28 @@ mod tests {
                 let work = |own: (&u32, &f64)| (*own.0, if *own.1 == 0.0 { 100.0 } else { *own.1 });
                 let works: Values = rests.iter().map(work).collect();
                 let mut notes = Vec::new();
-                let [rest, work] = [&rests, &works]
-                    .map(|values| own.event(guid, &own.told(values, &Around::default()), &mut notes));
+                let [rest, work] = [&rests, &works].map(|values| {
+                    own.event(guid, &own.told(values, &Around::default()), &mut notes)
+                });
                 works_of.push((guid, works));
                 let count = |own: &Option<Event>| own.as_ref().map_or(0, |own| own.voices);
                 let name = index.audio.get(&guid).map_or("", |own| &own.name[..]);
                 let voices = work.as_ref().map_or(vec![], |own| own.playback.voices());
                 let hears = HEIGHTS.map(|high| {
                     let values = hearing.values(&view(high, high), [0.0; 3]);
-                    voices.iter().any(|own| own.volume + crate::curves::sum(&own.live, Drives::Volume, &values) + crate::curves::sum(&own.live, Drives::Fade, &values) > own_silence / 2.0)
+                    voices.iter().any(|own| {
+                        own.volume
+                            + crate::curves::sum(&own.live, Drives::Volume, &values)
+                            + crate::curves::sum(&own.live, Drives::Fade, &values)
+                            > own_silence / 2.0
+                    })
                 });
                 heard.iter_mut().zip(hears).for_each(|(sum, own)| *sum += usize::from(own));
                 let (rest, work) = (count(&rest), count(&work));
                 if rest == 0 || work == 0 {
-                    println!("SILENT {guid} {name}: {objects} objects, {rest} at rest, {work} at work {notes:?}");
+                    println!(
+                        "SILENT {guid} {name}: {objects} objects, {rest} at rest, {work} at work {notes:?}"
+                    );
                 } else if !hears.contains(&true) {
                     println!("NOWHERE {guid} {name}: {objects} objects, {work} at work {notes:?}");
                     for curve in voices.iter().flat_map(|own| &own.live) {
@@ -1041,7 +1088,8 @@ mod tests {
     fn by_place_and_time(own: &Library, all: &[(i64, Values)]) {
         let silent = |around: &Around| -> HashSet<i64> {
             let plays = |guid: i64, values: &Values| {
-                own.event(guid, &own.told(values, around), &mut Vec::new()).is_some_and(|own| own.voices > 0)
+                own.event(guid, &own.told(values, around), &mut Vec::new())
+                    .is_some_and(|own| own.voices > 0)
             };
             all.iter().filter(|own| !plays(own.0, &own.1)).map(|own| own.0).collect()
         };
@@ -1053,7 +1101,11 @@ mod tests {
                 let mut only: Vec<_> = there.difference(&always).copied().collect();
                 only.sort_unstable();
                 let more = always.difference(&there).count();
-                println!("SILENT {region} {:?}: {}, {more} of the others play, {only:?}", period.part, there.len());
+                println!(
+                    "SILENT {region} {:?}: {}, {more} of the others play, {only:?}",
+                    period.part,
+                    there.len()
+                );
             }
         }
     }
@@ -1067,7 +1119,13 @@ mod tests {
             // 127 times what doubling is in decibels, as the exe has it.
             let is_1800 = own.game.which == Which::Anno1800;
             let silent = if is_1800 { -4096.0 } else { -f64::from(127.0 * 6.020_600_3_f32) };
-            let wanted = crate::bank::Unsaid { chance: 100.0, loops: 1, silent, share: is_1800.then_some(100.0), stretch: (!is_1800).then_some(1.0) };
+            let wanted = crate::bank::Unsaid {
+                chance: 100.0,
+                loops: 1,
+                silent,
+                share: is_1800.then_some(100.0),
+                stretch: (!is_1800).then_some(1.0),
+            };
             assert_eq!(own.rules().unsaid(), Some(wanted), "{folder}: {:?}", own.problems());
         }
     }
@@ -1135,7 +1193,10 @@ mod tests {
                     own.looks(view);
                     let ([was, high_was], [now, high]) = (heard(None), heard(Some(found)));
                     let more = [now - was, high - high_was];
-                    told.push(format!("{was:6.1} {:+6.1}, high {high_was:6.1} {:+6.1}", more[0], more[1]));
+                    told.push(format!(
+                        "{was:6.1} {:+6.1}, high {high_was:6.1} {:+6.1}",
+                        more[0], more[1]
+                    ));
                 }
                 println!("HIGH {} {cfg}", told.join(" | "));
             }
@@ -1155,7 +1216,9 @@ mod tests {
             let own = Library::open(Path::new(folder)).unwrap();
             let mut told = Vec::new();
             for (guid, audio) in &own.rules().index().audio {
-                let Some(event) = own.event(*guid, &Situation::default(), &mut Vec::new()) else { continue };
+                let Some(event) = own.event(*guid, &Situation::default(), &mut Vec::new()) else {
+                    continue;
+                };
                 let banks: Vec<&Bank> = event.banks.iter().map(|own| &**own).collect();
                 let voices = event.playback.voices();
                 let mut found: Vec<_> = voices
@@ -1173,7 +1236,11 @@ mod tests {
                 found.sort_by(f64::total_cmp);
                 found.dedup();
                 if !found.is_empty() {
-                    told.push(format!("{guid} {}: {count} of {} voices, {found:?}", audio.name, voices.len()));
+                    told.push(format!(
+                        "{guid} {}: {count} of {} voices, {found:?}",
+                        audio.name,
+                        voices.len()
+                    ));
                 }
             }
             told.sort_unstable();
@@ -1227,10 +1294,13 @@ mod tests {
                 let Some(event) = own.event(*guid, &told, &mut Vec::new()) else { continue };
                 let voices = event.playback.voices();
                 let called = voices.iter().filter_map(|own| recordings.get(&own.source.media));
-                let mut called: Vec<_> = called.map(|own| own.trim_end_matches(|own: char| own.is_ascii_digit())).collect();
+                let mut called: Vec<_> = called
+                    .map(|own| own.trim_end_matches(|own: char| own.is_ascii_digit()))
+                    .collect();
                 called.sort_unstable();
                 called.dedup();
-                let is_wanted = |name: &str| made_of.split('|').any(|own| name.to_lowercase().contains(own));
+                let is_wanted =
+                    |name: &str| made_of.split('|').any(|own| name.to_lowercase().contains(own));
                 called.retain(|name| is_wanted(name));
                 if !made_of.is_empty() && called.is_empty() {
                     continue;
@@ -1247,14 +1317,18 @@ mod tests {
                         let (media, volume) = (voice.source.media, voice.volume);
                         let called = recordings.get(&media).map_or("no name", String::as_str);
                         let made = shape(&clip).map(|own| (own * 100.0).round() / 100.0);
-                        println!("  voice {number}: {media} {called}, {volume:.0} dB, shape {made:?}");
+                        println!(
+                            "  voice {number}: {media} {called}, {volume:.0} dB, shape {made:?}"
+                        );
                     }
                 }
-                let first = voices.iter().take(12).filter_map(|voice| Some((clip(voice)?, voice.volume)));
+                let first =
+                    voices.iter().take(12).filter_map(|voice| Some((clip(voice)?, voice.volume)));
                 let first: Vec<_> = first.collect();
                 if let Some((folder, (clip, volume))) = draws.as_ref().zip(first.first()) {
                     let (wide, all) = drawn(clip, *volume, 12.0);
-                    let file = format!("{folder}/{guid}_{}.png", &name[name.len().saturating_sub(40)..]);
+                    let file =
+                        format!("{folder}/{guid}_{}.png", &name[name.len().saturating_sub(40)..]);
                     std::fs::write(file, anno_files::png::packed(&all, wide, 1).unwrap()).unwrap();
                 }
                 let mut made: [Vec<f64>; 6] = Default::default();
@@ -1270,7 +1344,10 @@ mod tests {
                 let below = format!("below 120/500/2000 Hz {low:.2} {middle:.2} {high:.2}");
                 let when = format!("loudest at {at:.2} s, over at {until:.2} s, {loud:.0} dB");
                 called.truncate(8);
-                println!("CALL {guid} {name}: {goes}, {many}; {below}; {when}; made of {}", called.join(", "));
+                println!(
+                    "CALL {guid} {name}: {goes}, {many}; {below}; {when}; made of {}",
+                    called.join(", ")
+                );
             }
         }
     }
@@ -1302,7 +1379,8 @@ mod tests {
             }
             for (sound, only) in &asked {
                 let found = own.event(*sound, &Situation::default(), &mut Vec::new());
-                let found = found.and_then(|own| only.map_or(Some(own.clone()), |only| own.only(only)));
+                let found =
+                    found.and_then(|own| only.map_or(Some(own.clone()), |only| own.only(only)));
                 all.extend(found.map(|own| (sound.to_string(), vec![own])));
             }
             for (what, found) in all {
@@ -1354,7 +1432,8 @@ mod tests {
                             sum += own * own;
                         }
                     }
-                    let level = |own: f64| 20.0 * (own / QUIET / f64::from(i16::MAX)).max(1e-6).log10();
+                    let level =
+                        |own: f64| 20.0 * (own / QUIET / f64::from(i16::MAX)).max(1e-6).log10();
                     let middle = (sum / (2 * SECONDS * crate::clip::RATE as usize) as f64).sqrt();
                     format!("{loops}: {:6.1} {:6.1}", level(most), level(middle))
                 });

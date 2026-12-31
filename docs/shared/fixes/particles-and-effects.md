@@ -2874,3 +2874,1268 @@ are present in `rust/files` and `rust/render`; this section records the proofs a
   (scale 2), the lamps that flash 0.27, 5.86, 8.38 and 17.73. **[Job 188, confirmed values 2026-12-29 as four FILE light entries Position.y 0.273941/5.858204/8.381182/17.732878 scales 4/12/10/10; CORRECTION: they are light files (`street_lamp_02.cfg` ×3, `ship_lamp_small_blue_01.cfg`), not particles; 0.273941 one has AdaptTerrainHeight 1, other three 0; see "Job 188".]** The platform itself is 0.65 units high and 1.2 wide (MeshExtent of
   `firework_platform_01_no_effects.cfg`), so the letters stand about 15 times as high as it does. **[Job 188, confirmed 2026-12-29: mesh spans y −0.006885..0.652405 = 0.65929 high, 1.154122 wide; MeshExtent is half-size (0.577061,0.329645,0.372217), center y 0.322760; 10/0.65929=15.17; nothing of ours in between; see "Job 188".]** Nothing of ours is in between.
 - Not checked: the running game beside it.
+
+## Weather: what both games ship (game data, read by main on 2026-12-30)
+
+The user, 2026-12-30: "we have weather and all this good things in the game. possible to decode?", then "go to the gamedata files and
+find it all". Read in the shipped files of the installed games (Steam) with `anno_research <game> about` and `files`. **PROVEN (data)**
+is what stands in a shipped file. The addresses are what the tool names as readers: **leads, not read in `code` yet** (DeepSeek's
+jobs 224 and 225 read them). Nothing of this is drawn by the viewer today (`rust`: no reader of any of these tags; only the wind's
+turning of asset 140832 is read, `files/src/wind.rs`).
+
+### Anno 1800
+
+**1. How strong the weather is and when it changes: asset 140832 `WeatherFeature`** (assets.xml line 737776; Template `WeatherFeature`).
+- `WeatherPresets`: `Default`, `Storm`, `Apocalyptic` (and more), each with `WeatherConfigs` for the three `WeatherEffectType`s `Snow`,
+  `Rain`, `SnowRain`, and with `Wind`. Each config: `MinDensity`, `MaxDensity`, `MinDensityChange`, `MaxDensityChange`, **[Job 224, WRONG 2026-12-30: 6 presets; only Default and ChristmasModerate_ForceAllowSnow have a `<Wind>` block (2 of 6), not each; see "Job 224" below.]**
+  `MinTimeUntilNextDensityUpdate`, `MaxTimeUntilNextDensityUpdate` (ms). Default: Rain change 0.03 to 0.07, at most 0.3, next update in
+  150,000 to 300,000 ms; Snow 0.9 to 0.9, next in 10,000 to 15,000 ms. Storm: Rain change 0.06 to 0.09, 0.3 to 0.5, next in 50,000 to
+  70,000 ms; Snow change -0.05 to 0.05, 0.3 to 0.5.
+- `RainFadeInDenominator` 35 (line 737926), `RainFadeOutDenominator`, `WindIndicatorDecalCfg`
+  `data/graphics/effects/feedback/wind_direction_decal.cfg` (line 737927; the arrow on the water that shows the wind).
+- Readers named by the tool: `0x142129050` (takes `WindIndicatorDecalCfg`, `RainFadeInDenominator`), `0x1421285c0` (takes the six
+  density tags into `[rbx+0x0..0x10]`). **[Job 224, WRONG/imprecise 2026-12-30: `0x1421285c0` writes `MinDensityChange` +0x00, `MaxDensityChange` +0x04, `MinDensity` +0x08, `MaxDensity` +0x0C (float32) and `MinTimeUntilNextDensityUpdate` +0x10, `MaxTimeUntilNextDensityUpdate` +0x18 (int64), not +0x0..+0x10; `0x142129050` also reads `RainFadeOutDenominator` +0x310 (int32, 35) and 6 presets x 0x80 (table `0x145075148`); see "Job 224" below.]**
+**2. Where it may rain:** `Region/AllowedWeather` (Flags of `WeatherEffectType`): `Rain` for asset 5000000 "Region Moderate" and
+  5000001 "Region South America"; no other region names one. Reader: `0x142364fd0`.
+**3. Who switches it on:** the action `ActionSetWeather` (`WeatherTypes`, `ChangeMirageEffect`, `SetMirageEffect`): items 105796 "QI
+  Weather Snow", 105803 "QI Weather Rain", 105802 "QI Weather Stop" (empty: stops it); quest 138575 "Event18_AcidRain" (Rain), 138581
+  "Event19_Heatwave" (mirage). Readers: `0x14153e1e0`, `0x141bd0f50` (`WeatherTypes` into `[rcx+0x40]`), `0x14205a5c0`.
+**4. What a region's light file says** (`data/config/engine/ambientsettings/**.xml`, `AmbientArea > Info > Atmosphere`): `Debris`,
+  `Wetness`, `Rain`, `RainGust`, and `Snow`; 80 and more files have them, nearly all 0. Not 0: `moderate_01_uncle_rain.xml` and
+  `moderate_01_uncle_rain_heavy.xml` (heavy: `Wetness` 1, `Rain` 1, `RainGust` 1, `WindStrength` 3, `SkyCloudDensity` 0),
+  `fpp_storm_test.xml`, `south_america_amazon_gc_2018.xml`, `south_america_amazon_campaign_fishing.xml`; snow in the `dlc03_*` files
+  (the Arctic). Reader: `0x141c6e030` (`Debris` -> `[r14+0x3b4]`, `Wetness` -> `+0x3b8`, `Rain` -> `+0x3bc`, `RainGust` -> `+0x3c0`).
+**5. What draws it:** `data/shaders/fx/environment.fx` (1,999 lines): snow as points in a cell around the camera (`vsSnow`, `gsSnow`,
+  `psSnow`; `SNOW_CELL_SIZE`, `SNOW_CELL_EXTENDS`, `cSnowTimer`, `cSnowTex`, `cWeatherCellPosition`); rain as particles that the card
+  itself moves, kept in two textures (`cRainPositions`, `cRainVelocities`; `vsRainParticle`/`psRainParticle` move them,
+  `vsRain`/`gsRain`/`psRain` draw them; `cRainParticleCount`, `cRainDensity`, `cRainGustIntensity`, `GetRainWindDir`), with splashes
+  where a drop meets a collider (`RAIN_SPLASHES_ENABLED`); `cDebrisTex` for blown debris. Snow lying on things: material `mSnow` in
+  `include/functions_snow.fxh` (`SNOW_ENABLED`, `cSnowScale`, `cSnowDensity`, `cRooftopSnow`, `cSnowRoughness`, `cSnowMaskTex`).
+  Drifting snow over the ground: post effect `data/config/engine/posteffects/post/snowdrift.pfx` with `posteffect_snowdrift.fx`,
+  `data/graphics/effects/environment/snowdrift.dds` and `noise/noise01.png`. Cloud pictures `data/graphics/effects/clouds/weather_0.dds`
+  and `weather1..4_0.dds` (4 MB each). Snow decals `data/graphics/landscape/terrain/decals/snow/`.
+
+### Anno 117
+
+Anno 117 **has weather**; the word `weather` only does not stand in its settings (first guess of main on 2026-12-30 was wrong). **[Job 225, WRONG for the settings, 2026-12-30: `WeatherMap` stands in 100 ambient XML files (81 non-empty), `WeatherFeature` asset 140832/template and `EnableWeatherEffects` AccountSetting 21334 exist; see "Job 225" below.]**
+**1. Seasons:** assets of the kind `Season` in a `SeasonPool`: 150490 "DrySeason" (`SeasonDuration` 10,800,000 ms), 150491
+  "FloodSeason" (`SeasonType FloodSeason`, 7,200,000 ms), four in all; `SeasonType` is `DrySeason` or `FloodSeason`. Each has **[Job 225, imprecise 2026-12-30: 2 Season assets (150490, 150491), 1 SeasonPool 150492 and 1 SeasonFeature 150493 — four related assets, not four Seasons; see "Job 225" below.]**
+  `SeasonEffects` and a `VisualEffectConfiguration`: an array by `EnvironmentEffectType` (`SnowDensity`, `RainDensity`, `RainGusts`, **[Job 225, WRONG for shipped values, 2026-12-30: 0 shipped Season assets set `VisualEffectConfiguration`; only the template default `SnowDensity` empty item exists; schema in properties-meta lines 19355/19418; see "Job 225" below.]**
+  `AirQuality`, `SoilQuality`, `WaterQuality`, `Wetness`) with `ActivateVisualEffect`, `EffectStrengthSeasonEnter`,
+  `EffectStrengthSeasonExit`, `AdditionalEffectStrengths`. Readers named by the tool: `0x1427f94e0`, `0x1427fa170`.
+**2. The volcano's phases** (DLC 1): `VolcanoPhase > EnvironmentSettings > EnvironmentEffect`, by `EnvironmentEffectType2`
+  (`FoliageDensity`, `AshDensity`, `RainDensity`) with `IsActive`, `FadeStartEffectStrength`, `FadeEndEffectStrength`, `MaximumValue` **[Job 225, WRONG reader, 2026-12-30: `0x1439b9ad0` is only the Lua enum registrar; the real asset reader is `0x142bcbc10` called from `0x142bcc300` at `0x142bcc9e3`/`ad1`/`bd4` with offsets +0x48/+0x70/+0x98 and from `0x142bcd090` at `0x142bcd4c2`; see "Job 225" below.]**
+  and points in time (`AdditionalStrengthPoints`: `Strength`, `AtPhaseTime` ms): 144837 "Phase 2 - Eruption" (ash to 0.4), 145212
+  "Phase 3 - Winter", 145213 "Phase 4 - Bloom". Reader: `0x1439b9ad0`. **[Job 225, 2026-12-30: the reader is `0x142bcbc10`, not `0x1439b9ad0` (Lua enum registrar); see "Job 225" below.]**
+**3. What a region's light file says** (`data/base/config/engine/ambientsettings/amb_*.xml`): `RainParticles`, `RainWetness`,
+  `RainGust`, `Snow`, `SnowInfo` (`Speed` and more), `SnowDrift` (`Color` and more), `UseAsh`, `AshGlowBrightness`, `AshGlowChance`,
+  `MinWetness`, `MaxTerrainGrassGlossiness`, `MaxTerrainNonGrassGlossiness`, `WindStrength`. About 70 files; `Snow` is 0 in nearly
+  all, 0.999 in `amb_roman_dlc01_01` and the three `volcanicwinter` files (with `UseAsh` 1: the snow is ash), 0.936 in the two
+  `eruption` files, 0.118 in `portrait_light_rain`. Reader: `0x1422f5d20` (`RainGust` -> `[arg1+0x200]`, `Snow` -> `+0x204`,
+  `RainParticles` -> `+0x37c`, `RainWetness` -> `+0x37d`, `MinWetness` -> `+0xa50`); `UseAsh` by `0x1422f4720` (`+0x2c`).
+**4. For the whole game** (`data/base/config/engine/globals.xml`): `Rain` (`StrengthNear` 0.005, `StrengthFar` 0.01, `FarDist` 90,
+  `FadeDist` 50, `FallSpeed` 0.02, `Brightness` 0.5; reader `0x142578210` into `[arg1+0x380..]`), `Fog` (`FadeInStart` 0.13,
+  `FadeInEnd` 0.19, `FadeOutStart` 0.21, `FadeOutEnd` 0.3), `Snowdrift` (three reductions for Egypt), and before them the wetness of
+  surfaces (`BaseColorDarkening` 0.75, of trees 0.95, of grass 0.72, of water 0.75, `WetGlossiness`, `GlossFadeStart` 15,
+  `GlossFadeRange` 50, `DistantGloss` 0.5, `StreakStrength`).
+**5. What draws it:** `data/shaders/fx/environment.fx` (5,814 lines): the same rain particles as Anno 1800 grown on
+  (`cRainParticleCount`, `cRainGustIntensity`, `cRainAddDensity`, `RAIN_SPLASHES_ENABLED`, `RAIN_WIND_FACTOR 20`), rainbows
+  (`SCATTER_RAINBOWS`, `RAIN_RAINBOW_STRENGTH 0.3`, `RAINBOW_MAX_DISTANCE 1000`), and switches `EF_ASH_SNOW`,
+  `EF_DISABLE_WEATHER_FX` (fog, snow and rain off for accessibility), `EF_DISABLE_RAIN_WETNESS`, `EF_DISABLE_WEATHER_RAIN` ("rain
+  particles from weather map": so a map says where it rains). Files: `data/base/graphics/engine/environment/snow_0.dds`,
+  `snowdrift.dds`; `data/base/graphics/library/effects/water/snow.cfg` with `rdp/snow_flakes_slow_fall.rdp`. A manager of its own
+  is named in the game's scripts: `rdgs.CWeatherManager` (`data/script/types/generated/rdgs/cweathermanagerluabindings.lua`).
+**NOT FOUND in the files of either game:** lightning or thunder as weather (Anno 117: 0 files named `thunder`; `lightning` only a
+  menu picture and a statue's mesh; Anno 1800 not searched for these two yet). **[Job 224, partly WRONG/refined 2026-12-30: Anno 1800 has a lightning state machine `0x141e74d10` driven by rain density and `W+0xd0..+0xe0` (ctor defaults 15/300/6000/3000/-1) with flash `W+0x1c4`; no shipped WeatherFeature tag read for it, whether normal play raises it UNKNOWN; Anno 1800 was not searched for thunder. See "Job 224" below.]** **[Job 225, WRONG for Anno 117, 2026-12-30: 97 ambient XMLs carry `LightningStrength` (1 nonzero), `LightningTimeOfDay` 96, and the exe has a lightning ramp `0x1425735f0` called from `0x142571f40` at `0x142572427`; see "Job 225" below.]** **[WRONG, 2026-12-30, `checks`: the lightning needs no script; it runs by itself as soon as the rain density is 1 (`0x141e74d2c`), see the mark under "Job 224"]**
+
+
+## Job 225 — Anno 117: is there weather, and what moves the sky (2026-12-30; 225A + parent own piece; installed `Anno117.exe` build 390 only below `0x1478ed000` + shipped files)
+
+
+**[`checks`, 2026-12-30: job 225, the readers and formulas read again in today's `Anno117.exe` (below `0x1478ed000`) and the shipped ambient files.]**
+
+- **confirmed 2026-12-30:** the clouds' three scrolls (`0x142571f40`, at `0x1425722b7`-`0x142572410`); the gust (`0x14257202b`-`0x1425720ae`);
+  the wind `0x142573450` (angle, strength, turn by the archive's period); the lightning `0x1425735f0` (runs while `V+0xb2c` is above 0
+  or a flash is still there; up ms * 0.08, down ms * 0.008; 6 patterns of 8; an event only when `+0x198` is not -1); the change from one
+  ambient to the next `0x142518d90` (old * (1 - v) + new * v: weights in `0x1422f4ec0`, sum in `0x1422f5480`, 2720 bytes), and that RainGust, Snow
+  and `+0xa94` really are weighted and summed there; the tags WindStrength, RainParticles, RainWetness, RainGust, Snow,
+  MinWetness, LightningStrength, LightningTimeOfDay, WeatherMap in the ambient reader `0x1422f5d20`.
+- **Counted again in 101 files whose name has `ambientsettings` in its path:** RainGust above 0 in 6 (amb_celtic_01, _02, _03, _05,
+  _06_test, amb_roman_02); Snow above 0 in 11; LightningStrength above 0 in **one** (amb_roman_02: 0.15); LightningTimeOfDay in all 97 that have it;
+  RainParticles in 25 of 30; MinWetness in 2; WeatherMap in 81 of 100. So lightning can show in one shipped ambient only.
+- **Not in the short answer below and needed by who builds the snow:** `0x142571f40` weights it in four layers: density = clamp(`V+0x29c` +
+  `[+0x30]`, 0, 1), four weights with steps of 0.25 (each * 4) at `+0x298`..`+0x2a4` (`0x142572149`-`0x142572192`), timer `+0x2a8` +=
+  seconds * strength * 0.01, only its fraction kept (`0x142572111`).
+- **Doubtful, not settled:** the notes call `[+0x40c] = [+0x550]` (`0x142577df0`) a "wetness copy", and say elsewhere that `+0x550` is the word
+  of flags that switch weather off. The copy is there; what the value means is UNKNOWN until its writer is read.
+- **Not read again, so still leads:** the fade of the weather map `0x142506be0` / `0x142506f30`, the wind's scheduler `0x143bfc830` /
+  `0x143bfca00`, areas, the globals' offsets in `0x142578210` (its texts are there), seasons, the volcano's phases.
+
+**Short answer.** **Yes, Anno 117 has weather data** (not a `WeatherPreset`/`Storm` system like Anno 1800): 101 ambient light files carry `RainGust`, `Snow`, `SnowInfo`, `SnowDrift`, `RainParticles`, `RainWetness`, `WeatherMap`, `LightningStrength`, `LightningTimeOfDay`, `MinWetness`, cloud fields; one `globals.xml` carries `Wetness`, `Rain`, `Fog`, `Snowdrift`; two `Season` assets (150490 DrySeason 10,800,000 ms / 150491 FloodSeason 7,200,000 ms) in SeasonPool 150492 + SeasonFeature 150493 are used by Region Egyptian 149678 (switch ambient files/river height and gameplay effects; 0 shipped Season assets set `VisualEffectConfiguration`); 3 of 5 `VolcanoPhase` assets drive `EnvironmentEffectType2` (`FoliageDensity` 0, `AshDensity` 1, `RainDensity` 2; real asset reader `0x142bcbc10` from `0x142bcc300` at offsets +0x48/+0x70/+0x98 — the lead "reader `0x1439b9ad0`" is WRONG, that is the Lua enum registrar). `Col Ensure Weather Root` (50774) is a dormant narrative Colosseum governor decision ("Ensure Weather", three buff options, 20 min) that switches nothing in weather (its StoryLine 50768 is DEPRECATED with 0 inbound references; `about 50774`'s exe hit is a call-displacement false positive). **What moves the sky/clouds/fog in a running session:** per-frame environment update `0x142571f40` scrolls cloud noise/curl offsets and normalized weather map scroll from `dt = V+0x40 clock` and live wind (`0x142573450`: theta = V+0x40c + env+0x4c, strength = clamp((gust+1)·WindStrength + delta, 0, 4), speeds env+0x128/+0x12c = 2·(cos,sin)·strength), computes gust (sin, period `fmod(i[V+0x2c]/50000, 40π)`), and calls lightning ramp `0x1425735f0` (+0.08·dt / −0.008·dt, clamp 0..1, forces sky rebuild `V+0x3cdd=1`); weather map switch `0x142504a70` sets P+0x130 start / P+0x138 end (duration ms) and fade `0x142506be0` gives `clamp((now−start)/(end−start),0,1)`, with blend `0x142577fa0` rebuilding sky `V+0x3cdd=1`; wetness compute `0x142577df0` copies `[0x1472e72e8]+0x550` into `[0x1472e72e8]+0x40c` (same env renderer object; `0x142577e94/9a`); fog fades with `cTimeOfDay.x` by shipped `environment.fx` `ComputeFogTimeOfDayMultiplier` using globals `Fog` FadeInStart/End/FadeOutStart/End (0.13/0.19/0.21/0.3, reader `0x142578210` → env+0x344..+0x350; cbuffer copy INFERRED). Ambient document fields (WeatherMap, CloudAlbedo, CloudShadowIntensity(+Ngt), PlanarCloudsDir, rain/snow/wetness/lightning flags, physical atmosphere) stay fixed per ambient sample; no per-frame writer read for them (ambient-area switches only). **Our viewer today:** only wind turning (`rust/files/src/wind.rs`) and 117 clouds from the static `WeatherMap` texture (`daylight_117.rs:303-309` reads weathermap; `clouds_117.rs:313-339` loads static WeatherMap, 360-386 density); no seasons, rain/snow/fog density, weather-map fade or lightning are read/drawn (`atmosphere_117.rs` has 0 weather hits; `clouds_117.rs` drops the blue rain channel). **Not read:** protected `>= 0x1478ed000` runtime consumers of ambient/volcano/season structures and `EnableWeatherEffects`; cbEnvironment fog writer; season effect wiring; wind consumer check in protected code → UNKNOWN/INFERRED as listed below.
+
+### Job 225A — Anno 117: weather data (a) and `Col Ensure Weather Root` (b), viewer-today
+
+Scope: letters (a), (b), and the viewer-today reading for those two letters. No repo file touched; scratch only
+(`C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job225a`). Only `tools\dev\anno_research.exe` used; Binary Ninja never
+opened. No Anno 117 code at/above `0x1478ed000` read or cited (protected callers named as UNKNOWN only).
+
+## (a) Is there weather? YES — present in the shipped files; what sets what, and `EnvironmentEffectType2`
+
+**Short answer.** Anno 117 ships weather/environment data: ambient light files carry rain/snow/ash/lightning/wind/wetness
+fields, `globals.xml` carries global Rain/Fog/Snowdrift/Wetness numbers, two `Season` assets run in the Egyptian region
+(switching ambient files and river height), `VolcanoPhase` assets drive `EnvironmentEffectType2`
+(`FoliageDensity`, `AshDensity`, `RainDensity`), and the shaders implement rain/snow/fog/ash. What is **not present**
+as a weather system: `WeatherPreset`/`WeatherTypes`/`AllowedWeather`/`WeatherFeature` weather data, a `Storm` weather
+state, thunder, and any `ActionSetWeather` used by a shipped asset (schema only).
+
+### Counts (commands and results)
+
+Game folder `$g = "C:\Program Files (x86)\Steam\steamapps\common\Anno 117 - Pax Romana\maindata"`, scratch `$s`.
+
+| Search | Command | Count |
+|---|---|---|
+| All archive entries | `anno_research 117 index "$g" "$s\index.tsv"` | **496,123** entries (496,124 lines with header) |
+| All text files / tags | `anno_research 117 census "$g" "$s\tags.tsv"` | **34,483** text files, 0 not read, **12,581** tags |
+| Ambient settings files | `anno_research 117 files "$g" ambientsettings --out "$s\amb_all"` | **101** `.xml` files (all under `data/base/config/engine/ambientsettings/`) |
+| `about` name searches | `anno_research 117 about <name>` | counts below per name |
+
+Ambient fields over the 101 files (parsed with a PowerShell regex over every file; `<tag>value</>`):
+
+| Tag (ambient `<Info>`) | Files present | Non-zero | Examples |
+|---|---:|---:|---|
+| `RainGust` | 101 | **6** | `amb_celtic_01` 0.176471, `celtic_02` 0.178733, `celtic_03` 0.194570, `celtic_05` 0.176471, `celtic_06_test` 0.176471, `amb_roman_02` 0.147059 |
+| `Snow` | 100 | **11** | `amb_roman_dlc01_01` 0.999, `dlc01_eruption_01` 0.936, `dlc01_eruption_int_01` 0.342, `dlc01_eruption_pre_01` 0.936, `dlc01_volcanicwinter_01/02`, `dlc01_volcwinter_01` 0.999, 4 portraits 0.118134 |
+| `SnowInfo` (subtree) | 37 | — | fields `Speed, Length, Thickness, Alpha, Downwards, WobbleAmplitude, WobbleSpeed, DistanceFade, Color, UseAsh, AshGlowBrightness, AshGlowChance` |
+| `SnowDrift` (subtree) | 30 | — | fields `Color, Intensity, ShadowIntensity, Stretch, Speed, Scale, SwitchSpeed` |
+| `RainParticles` | 30 | **25 = 1** | `amb_egypt_01`, `amb_egypt_02`, `amb_roman_01`, 21 more egypt/roman + bob/portrait |
+| `RainWetness` | 30 | **25 = 1** | same 25 files as `RainParticles` |
+| `WeatherMap` | 100 | **81 non-empty** (19 empty) | `amb_celtic_01` -> `data\base\graphics\library\ambient\clouds\cloud_unique\celtic\celtic_01.png` |
+| `UseAsh` (inside SnowInfo) | 37 | **12 = 1** | e.g. `amb_roman_dlc01_volcanicwinter_01` (snow = ash) |
+| `LightningStrength` | 97 | **1** | `amb_roman_02` 0.150000 (all other 96 = 0) |
+| `LightningTimeOfDay` | 97 | 71x `1`, 25x `1.000000`, **`amb_roman_02.xml:107` = `0.999000`** (not all 1/1.000000) | `amb_celtic_01` 1 |
+| `MinWetness` | 99 | **2** | `amb_celtic_06_test` 0.08860762, `portrait_light_artificial_fallback` 0.11039 |
+| `MaxTerrainGrassGlossiness` / `MaxTerrainNonGrassGlossiness` | 99 / 99 | — | e.g. 0.4 / 0.8 in `amb_celtic_01` |
+| `CloudShadowIntensity` / `CloudShadowIntensityNgt` / `CloudAlbedo` | 99 / 95 / 37 | 34 non-zero CloudShadowIntensity | `amb_celtic_01` 0.8 |
+| legacy `<Rain>` | **1** (`bob_sreenshots_back.xml` line 58 = 0.000000) | — | **not read** by ambient reader `0x1422f5d20` (it has no `"Rain"` tag string; it reads `RainParticles`, `RainWetness`, `RainGust`, `Snow`, `SnowInfo`, `SnowDrift`, `LightningStrength`, `LightningTimeOfDay`, `WeatherMap`, `MinWetness` among other fields: `WindStrength` +0x378, `CloudShadowIntensity`/`CloudShadowIntensityNgt`, `CloudAlbedo` +0x264, `MaxTerrainGrassGlossiness`, `MaxTerrainNonGrassGlossiness`, `PuddleColor`/`PuddleAlpha`, `Undiscovered*`, `TempVignette*`, `LUTTexture*`, `SkyBoxPathNight`, `EnvironmentMapPath`, `PlanarCloudsDir` etc.) |
+| `WindStrength` | 101 | 99 | (letter (d), not analysed here) |
+
+`globals.xml` (`data/base/config/engine/globals.xml`, 2,347 B, **the only file** with `<Rain>`, `<Fog>`, `<Snowdrift>`,
+`<Wetness>` as globals; `about Fog`/`Snowdrift`/`StrengthNear`/`MaxPuddleness`):
+
+- `Wetness` (line 68): `MaxPuddleness 0.2`, `PuddleFadeRange 0.2`, `BaseColorDarkening 0.75`,
+  `BaseColorDarkeningTree 0.95`, `BaseColorDarkeningGrassPlant 0.72`, `BaseColorDarkeningWater 0.75`,
+  `WetGlossiness 0`, `GlossFadeStart 15`, `GlossFadeRange 50`, `DistantGloss 0.5`, `StreakStrength 0`.
+- `Rain` (line 80): `StrengthNear 0.005`, `StrengthFar 0.01`, `FarDist 90`, `FadeDist 50`, `FallSpeed 0.02`,
+  `Brightness 0.5`.
+- `Fog` (line 87): `FadeInStart 0.13`, `FadeInEnd 0.19`, `FadeOutStart 0.21`, `FadeOutEnd 0.3`.
+- `Snowdrift` (line 92): `EgyptShadowReduction 0.7`, `EgyptVegetateReduction 0.7`, `EgyptCityReduction 0.7`.
+- Reader **`0x142578210`** (1,372 B; in data table `0x145598b98`): `MaxPuddleness` -> `+0x318`
+  (`0x14257825c/26b`, bytes seen), `StrengthNear` -> `+0x380` (`0x142578465/474`), `FadeInStart` -> `+0x344`
+  (`0x1425785a4/5b3`), `EgyptShadowReduction` -> `+0x354` (`0x1425786a3/6b2`); tool-named offsets: Rain `+0x380..+0x394`
+  (6 floats), Fog `+0x344..+0x350` (4 floats), Snowdrift `+0x354..+0x35c` (3 floats).
+
+Ambient tag → field reader **`0x1422f5d20`** (5,081 B; called from protected `0x14a3ca0a4` in `0x14a3ca060`, above
+boundary, UNKNOWN). Bytes read in `code`:
+`RainGust` -> `+0x200` (`0x1422f6381 lea r8,[rsi+200h]`, call `0x14042e8e0` at `0x1422f6390`);
+`Snow` -> `+0x204` (`0x1422f63aa`);
+`RainParticles` -> `+0x37c` (`0x1422f613f`, bool reader `0x140400350` at `0x1422f6151`);
+`RainWetness` -> `+0x37d` (`0x1422f616b`, call `0x1422f617d`);
+`LightningStrength` -> `+0xa94` (`0x1422f685f`, call `0x1422f686e`);
+`LightningTimeOfDay` -> `+0xa98` (`0x1422f6888`, call `0x1422f6897`);
+`WeatherMap` -> stack via `0x1404004d0` at `0x1422f6b6e`, copied to `+0x844` at `0x1422f6b9b` (short form).
+Sub-readers: `SnowInfo` -> `+0x208` via `0x1422f4720` (about names `Speed..AshGlowChance` fields), `SnowDrift` ->
+`+0x240` via `0x1422f48f0` (about names `Color, Intensity, ShadowIntensity, Stretch, Speed, Scale, SwitchSpeed`).
+Tool-named: `MinWetness` -> `+0xa50`, `CloudAlbedo` -> `+0x264`.
+
+### `EnvironmentEffectType2` (the exact question)
+
+- `datasets.xml` lines 4245–4261: `DataSet EnvironmentEffectType2`, **Id 2658**, items:
+  `FoliageDensity` **Id 0**, `AshDensity` **Id 1**, `RainDensity` **Id 2**; Description: *"This is a dataset for DLC01 and
+  is only used until Johannes and Jan Gihr implement the new weather/season/environment manager structure."*
+- Generated Lua (shipped, `data/script/types/generated/datasets/environment_effect_type2.lua`, 480 B): `Invalid = -1`,
+  `FoliageDensity = 0`, `AshDensity = 1`, `RainDensity = 2`, `Count = 3` (same numbering as the dataset Ids).
+- **Who reads the dataset name:** `properties-meta.xml` line 69708: property `VolcanoPhase` >
+  `EnvironmentSettings` > `EnvironmentEffect` (array) has `<DataSet>EnvironmentEffectType2</DataSet>`; and the exe
+  function **`0x1439b9ad0`** (1,890 B), called **once**, from the big Lua registration function `0x143acd230`
+  (4,835 B) at `0x143acd509`. `0x1439b9ad0` looks up Lua `"datasets"` (`0x1439b9b28`) then
+  `"EnvironmentEffectType2"` (`0x1439b9b54/5f`), and calls `0x144b8c690` with the hard-coded names `"Invalid"`
+  (`0x1439b9bea`), `"FoliageDensity"` (`0x1439b9ccf`), `"AshDensity"` (`0x1439b9dc4`), `"RainDensity"`
+  (`0x1439b9eb2`), `"Count"` (`0x1439b9fa2`) to fill the Lua enum table. It reads **no asset** and sets no weather.
+  **The lead "reader 0x1439b9ad0" for the volcano `EnvironmentEffect` is therefore WRONG as an asset reader.**
+- **Actual reader of the assets' `EnvironmentEffect` items:** **`0x142bcbc10`** (1,542 B; strings `IsActive`,
+  `FadeStartEffectStrength`, `FadeEndEffectStrength`, `MaximumValue`, `AdditionalStrengthPoints`; sub-reader
+  `0x142bcbac0` for `Strength`, `AtPhasePercentage` -> `+0x4`, `UseAbsoluteTime` -> `+0x8`, `AtPhaseTime` -> `+0x10`;
+  item fields: `IsActive` -> `+0x0` bool, `FadeStartEffectStrength` -> `+0x4`, `FadeEndEffectStrength` -> `+0x8`,
+  `MaximumValue` -> `+0xc`, `AdditionalStrengthPoints` vector). Called from **`0x142bcc300`** (2,580 B, the
+  `EnvironmentSettings` reader: strings `PhaseFadeInAmbient`, `Ambients`, `LavaConfig`, `EnvironmentEffect`,
+  `FadeInNextPhaseWhenTimeLeft`) at three sites, one per dataset item:
+  - `0x142bcc9e3` -> `0x142bcbc10(arg1+0x48, ...)` for `"FoliageDensity"` (name pointer table `0x145659a28` -> `0x14564fc30`);
+  - `0x142bccad1` -> `0x142bcbc10(arg1+0x70, ...)` for `"AshDensity"` (`0x145659a30` -> `0x14564fc40`);
+  - `0x142bccbd4` -> `0x142bcbc10(arg1+0x98, ...)` for `"RainDensity"` (`0x145659a38` -> `0x14564fc80`);
+  and from **`0x142bcd090`** (1,267 B in 4 parts, reads `ContainerValues` and `EnvironmentEffect` at `0x142bcd383`) at
+  `0x142bcd4c2`.
+- **Shipped values** (3 of 5 `VolcanoPhase` assets use `EnvironmentEffect`; 144837, 145212, 145213):
+  - 145352 "Phase 0 - Inactive": none; 144831 "Phase 1 - Prelude": none.
+  - 144837 "Phase 2 - Eruption" (line 1555267): `EnvironmentEffect > AshDensity` (line 1555334) `IsActive 1`,
+    `FadeEndEffectStrength 0.4`, `MaximumValue 1`, points `UseAbsoluteTime 1` at `AtPhaseTime 330000` (no Strength ->
+    default 0) and `Strength 0.4` at `480000`.
+  - 145212 "Phase 3 - Winter" (line 1555494): `FoliageDensity` (1, to Strength 1 at 720000), `AshDensity` (0.4 -> 1
+    at 420000), `RainDensity` (to 1 by phase percentage 0.995; points 0.96/0.98/0.995), lines 1555543–1555589.
+  - 145213 "Phase 4 - Bloom" (line 1555693): `FoliageDensity`, `AshDensity`, `RainDensity` (fade out by percentage
+    0.08), lines 1555736–1555774.
+  - Totals: `EnvironmentEffect` blocks 3; named items `AshDensity` 3, `FoliageDensity` 2, `RainDensity` 2 (7 rows);
+    `AdditionalStrengthPoints` 7 vector blocks / `UseAbsoluteTime 1` 8, `AtPhaseTime` 8.
+
+### The other dataset, `EnvironmentEffectType` (not `...Type2`) — two numberings
+
+`datasets.xml` lines 355–384: `EnvironmentEffectType` **Id 2069**, 7 items: `SnowDensity` **Id 4**,
+`RainDensity` **0**, `RainGusts` **5**, `AirQuality` **1**, `SoilQuality` **2**, `WaterQuality` **3**,
+`Wetness` **7**. Its generated Lua (`environment_effect_type.lua`, 557 B) is *not* the same numbering:
+`SnowDensity = 0, RainDensity = 1, RainGusts = 2, AirQuality = 3, SoilQuality = 4, WaterQuality = 5, Wetness = 6,
+Count = 7` (and `Invalid = -1`). **Row where they differ:** `SnowDensity` dataset Id 4 vs Lua enum 0;
+`RainDensity` Id 0 vs Lua enum 1. Lua registrar: `0x143993820` (2,419 B, called at `0x143acd2c9` in `0x143acd230`).
+Schema use: `properties-meta.xml` lines 19355 (`SeasonConfig.EnvironmentEffectConfiguration`) and 19418
+(`Season.VisualEffectConfiguration`); fields `ActivateVisualEffect`, `EffectStrengthSeasonEnter`,
+`EffectStrengthSeasonExit`, `AdditionalEffectStrengths{TimeInSeason, EffectStrength}`; reader
+`0x1427f7ad0` for the item fields and `0x1427f94e0` / `0x1427fa170` for the structs. **Shipped assets set
+`VisualEffectConfiguration`/`EnvironmentEffectConfiguration`: 0** (`Select-String assets.xml` = 0 each);
+
+### Seasons shipped in Anno 117
+
+- 2 `Season` assets: **150490 DrySeason** (Asset line 1766645, Template line 1766646, GUID line 1766649, Name line 1766650; `SeasonDuration 10800000` ms = 10,800,000 / 1000 = 10,800 s =
+  3 h) and **150491 FloodSeason** (Asset line 1766699, Template line 1766700, GUID line 1766703, Name 1766704; `SeasonType FloodSeason`, `SeasonDuration 7200000` ms = 2 h);
+  1 `SeasonPool` **150492 FloodingSeasonPool** (Asset 1766760, Template 1766761, GUID 1766764, Name 1766765): `Seasons [150490,150491]`, `LoopAfterLastSeason 1`,
+  `StartSeason 150490`, `StartSeasonDuration 7200000`; 1 `SeasonFeature` **150493 FloodingConfig** (Asset 1766782, Template 1766783, GUID 1766790, Name 1766791):
+  `DefaultSeasonPool 150492`, `IsAdjustingRiverHeights 1`.
+- Used by **Region Egyptian (asset 149678)**, line 1674131 `<SeasonConfig>150493</SeasonConfig>` (only consumer; the
+  second `<SeasonConfig>` at 1766785 is the asset's own definition).
+- Each Season also switches ambient files: both list `Ambients` `amb_egypt_02` (BlendDuration 60000 ms = 60 s) and
+  `amb_egypt_01` (60 s, `StartOffset 481000`); `RiverHeight 0.01` (Dry) vs `0.5` (Flood), `RiverChangeDuration
+  480000` ms (8 min); `GlobalIncidentType EgyptDrySeason` / `EgyptFloodSeason`; notifications 180726/180727.
+- `SeasonEffects` point to 3 gameplay Effect assets, not weather: 155616 "Effect Positive Harvest Season Productivity"
+  (line 1759991), 155627 "Effect Negative Flood Season Productivity" (1760024), 182638 "Effect Mixed Flood Season
+  Attributes" (1760087), each with `AffectedProfiles 41, 600069, 600070, 42`.
+- Template default: `templates.xml` lines 15884–15897: Template `Season` contains
+  `VisualEffectConfiguration > SnowDensity > AdditionalEffectStrengths > Item` (empty item) — a **default**, not set by
+  the two shipped Season assets; `templates.xml` line 15903 SeasonFeature default `FadeInNextSeasonWhenTimeLeft 10000`.
+  Readers: Season `0x1427fa170` (4,637 B; in table `0x14566af70`; `SeasonDuration` -> `+0x20`, `SeasonType` stack),
+  Season/VisualEffect struct `0x1427f94e0` (940 B, called at `0x1429d4e14` in `0x1429d2ba0`), SeasonPool `0x1427fc400`
+  (`StartSeason` -> `+0x2c`, `StartSeasonDuration` -> `+0x30`, `LoopAfterLastSeason` -> `+0x28`), Lua enum SeasonType
+  `0x1439a26e0` (called at `0x143acd3a1`; dataset line 1225; generated `season_type.lua` `DrySeason 0, FloodSeason 1`).
+
+### Actions/conditions, WeatherFeature, Account setting, shaders, files
+
+- `ActionSetWeather`: exists in schema only — `properties-meta.xml` lines 6537–6546 holds only
+  `ChangeMirageEffect` (Boolean) and `SetMirageEffect` (Boolean); `templates.xml` lines 1090–1093 (empty property);
+  `properties.xml` lines 1465, 1815 (empty defaults); **0 lines in assets.xml** (`ActionSetWeather: 0 lines`).
+  Property-name registrar `0x143ad9d00` (33,497 B; takes `ActionSetWeather`) is a property registrar, not a weather
+  reader. `ConditionSeason`, `ActionOverwriteSeason`, `ActionSetNewSeasonPool`: 0 lines in assets.xml (schema/templates
+  only); `ActionEnableSeasonCycle` 4 lines and `ConditionVolcanoPhaseActive` 68 lines in assets.xml (conditions/actions
+  used by quests/production).
+- `WeatherTypes`, `AllowedWeather`, `WeatherPreset`: `about` says "not in the settings files; in all others: in no
+  text file; exe: no …". `WeatherConfigs`, `WeatherStates`: 0 lines in the five XMLs, 0 rows in census tags, 0 index
+  names (`Select-String`/`index.tsv`). `WeatherTypes`/`AllowedWeather`/`WeatherPreset` census tags 0, index names 0.
+  `WeatherFeature` **asset 140832** (lines 233658–233667) contains only `<Standard>` and one empty `<WindFeature />`
+  (no weather presets/configs); `about WeatherFeature`: "exe: no WeatherFeature". Template `WeatherFeature` =
+  `templates.xml` lines 16206–16209 (only `WindFeature />`). Wind defaults live in `properties.xml` 4623–4629
+  (`WindIndicatorDecalCfg`, `ChangeAfter_Min 600000`, `ChangeAfter_Max 1200000`, `BlendDuration 120000`,
+  `MaxAngleChange 90`) — wind is letter (d), not analysed further.
+- `EnableWeatherEffects`: AccountSettings asset **21334** line 1484045 (`ValueBool 1`); `datasets.xml` line 24183
+  (`AccountSetting` item); `properties.xml` lines 10278–10285 (default); generated `account_setting.lua`:
+  `EnableWeatherEffects = 83`, `BuildGrid = 14`. Exe **`0x143abc180`** (4,850 B; called at `0x143ace419` in
+  `0x143acd230`) is the AccountSetting Lua enum registrar; it loads the string `"EnableWeatherEffects"` at
+  `0x143abd1a2` (`48 8D 15 4F 99 BE 01`). It does not read or apply a renderer setting.
+- Shaders/files: `data/shaders/fx/environment.fx` (196,293 B) shipped: defines `EF_ASH_SNOW` (bit 5, line 132),
+  `EF_DISABLE_WEATHER_FX` (bit 6, line 133, "Disable fog/snow/rain for accessibility"), `EF_DISABLE_RAIN_WETNESS`
+  (bit 7), `EF_DISABLE_WEATHER_RAIN` (bit 8, line 135, "Disable rain particles from weather map");
+  `WeathermapProjection` lines 439–452; rain sample lines 1099–1108 (`SampleWeathermapInterpolated(...).xyz`;
+  `rainStrength *= (weatherSample.z * ((weatherSample.x > 0.0) ? 1.0f : 0.0f))`); cloud shadow weather map lines
+  3015–3026. `sky.fx` (49,232 B) and `include/functions_clouds.fxh` (30,438 B) present; `functions_weather.fxh`
+  **ABSENT** (0 index entries). `data/base/config/engine/posteffects/snowdrift.pfx` is a **tombstone** in
+  `zz_patchfiles_150.rda` (flags=8, size=0); `datasets/weather_effect_type.lua` and `datasets/weather_preset.lua`
+  tombstones too (flags=8). Present: `data/base/graphics/engine/environment/snow_0.dds` (5,636 B),
+  `snowdrift.dds` (21,632 B), `rainsplash.dds` (16,512 B), `rainstreak.dds` (11,365 B),
+  `library/effects/water/snow.cfg` (1,720 B), `library/effects/air/fog_cloud_01/02` cfg/bfg/ifo.
+  `rdgs.CWeatherManager` Lua stub (`script.rda`, 318 B) exposes only `isValid()`; `rdgs.CEnvironmentManager` has
+  `SetWeatherMap(pFileName)`, `SetMirageEffect(mirageValue)`, `SetGlobalAmbient`, `SetSunDirection`, etc.;
+  `rdgs.CSeasonManager` has season controls (`ForceSeason`, `PauseSeasonCycle`, ...).
+- Storm/thunder/lightning: `thunder` — index **0** entries, census tags 0, exe no, but `about thunder` reports texts_english.xml said 7 times by Text (7) (e.g. lines 19769, 93166, 97193); `storm` — index **17**
+  entries: `data/base/config/online/storm.ini` & `storm_debug.ini` (2), `stone_of_storm(s)_01` bfg/cfg/ifo (6),
+  `bg_worldcard_storm_0.dds` (1), `dlc03/.../sand_storm_0[12]` bfg/cfg/ifo/rdp (8). No `Storm` weather tag/element
+  exists. `lightning` — index **2** (`image_graphics_lightning_540x320_0.dds`, `zeus_lightning_01.rdm`) besides the
+  ambient `LightningStrength`/`LightningTimeOfDay` fields above.
+- Fog: `globals.xml` `Fog` 4 values (above); `NoFog` in LIGHT config 1,073 `.cfg` files / 6,683 occurrences (all 0,
+  e.g. `chemical_lye.cfg` line 2293), reader `0x1423311c0` -> light config `+0xEC` (tool-named);
+  `FogBank` template (`templates.xml` line 15435) and defaults (`properties.xml` 3035/3060) and 2 assets with an empty
+  `<FogBank />` in assets.xml; **0** `<Fog>`/fog density/color tags in the 101 ambient files. Other `Fog` hits are
+  audio/environment-theme references (`SessionSoundConfig` 9899004 lines 73092/73793, `ENVFog`; theme 38790).
+  Volumetric fog lives in the shaders (`cFogDensity`, `cFogFadeInStart` in `cbEnvironment`, environment.fx after
+  line 152) and is not a shipped weather setting here.
+- **Verdict (a):** weather data **is present** in Anno 117 shipped files, but there is no `WeatherPreset`/`Storm`
+  system; the shipped weather is ambient-file based + `globals.xml` + weather-map texture + DLC01 volcano
+  `EnvironmentEffectType2` + DLC03 Egyptian seasons (which set ambients/gameplay effects; their
+  `VisualEffectConfiguration` weather fields are never set by the shipped Season assets).
+
+## (b) `Col Ensure Weather Root` (asset 50774, DecisionRoot) — what it decides and switches
+
+- `assets.xml` lines 821271–821300: asset **50774**, Template `DecisionRoot`, Name `Col Ensure Weather Root`
+  (line 821276). `DecisionRootOutput`: three empty `<Item />` (821279–821283). `DecisionRootStartComponent`
+  **50769** (line 821284). `DecisionGovernorRequest`: `RequestDescription -6910393134940645540` (texts_english:
+  `"Something is going on at the Amphitheatre..."`), `RequestIcon 68769`, `RequestParticipantOrIcon Value 27075`.
+- Start component **50769** "Colosseum Decision" (`Decision`, lines 820959–821078):
+  Headline -6906210280568568772 = **"Ensure Weather"** (texts_english line 114718); Text -6900020073646709481 =
+  `"Superstitious patrons are worried about bad weather ruining the event because ... PHILIP'S NOTES: Naumachia in the
+  Colosseum would be sheltered from bad weather..."`. Options (all `Infotip 0`):
+  1. -6914935102757012445 `"Perform rituals and sacrifices for the gods"` — cost product 1010017 x 20000;
+     SuccessOutput `Component 50770` (821057).
+  2. -6903353164313228993 `"Construct temporary shelters"` — cost product 2176 x 40; SuccessOutput `50771` (821064).
+  3. -6914165604001755343 `"Don't do anything"` — no cost; SuccessOutput `50772` (821071).
+- Outcome Decisions (lines 821079–821210): 50770 "Option 1 Outcome" -> `ActionEffect` `EffectAsset 50707`
+  "Colosseum Effect Increase Belief" (buffs 50706 "Colosseum - Area Belief Buff"); 50771 "Option 2 Outcome" ->
+  `EffectAsset 50776` "Colosseum Effect Increase Health" (buff 50775 "Colosseum - Area Health Buff"); 50772
+  "Option 3 Outcome" -> `EffectAsset 50778` "Colosseum Effect Reduce Health" (buff 50777 "Colosseum - Area Health
+  Debuff"). Effect assets 50707/50776/50778 carry EffectScope `Area`, SourceCategory `Wonder`, Buffs, TimedEffect `EffectDuration 1200000` ms = 1200 s = **20 min** (blocks lines 382738-382787, 382959-382983); the outcome Decision ActionEffect wrappers 50770/50771/50772 carry `StartEffect 1`, `AffectProcessingParticipant 1`, `ReadTaggedLocation PlayerIslandColosseumEventN3` (lines 821111-821116, 821156-821161, 821198-821203); 0 hits of these tags inside the three Effect asset blocks.
+- **Chain / how it is entered:** only references in all extracted XMLs (`(?<![0-9])50774(?![0-9])` etc.):
+  - 50774: line 821275 (own GUID) and 821264 (`<Component>50774</Component>` in asset 50773 "Tag Player Island",
+    Sequence, lines 821215–821270; its `ActionTagLocation` writes `WriteTag PlayerIslandColosseumEventN3`).
+  - 50773: line 821219 (own GUID) and 822688 (`<Component>50773</Component>` = StartConnector of StoryLine **50768**
+    "Colosseum Decision Naumachia N3 **DEPRECATED**", lines 822677–822713, System `GovernorDecisions`).
+  - 50768: **only line 822681 (its own GUID) — 0 inbound references in assets.xml**. Downstream DecisionRootOutput is
+    empty (three empty Items).
+- **What it decides/switches:** a narrative Colosseum governor decision ("Ensure Weather") with three options that
+  would grant one of three 20-minute Colosseum area buffs (Belief +, Health +, Health -); it contains **no weather,
+  climate, ambient, sky or environment-effect element**, and switches nothing in the weather system. As shipped it is
+  dormant: its StoryLine is marked DEPRECATED and has no inbound reference in `assets.xml`.
+- **Exe hit in `about 50774` is a FALSE POSITIVE:** `about 50774` says "used at 0x141bb61f5 in 0x141bb61a0". Bytes at
+  `0x141bb61f5`: `E8 56 C6 00 00` = `call rel32` with `0x0000C656 = 50774` decimal; target =
+  `0x141bb61f5 + 5 + 0xC656 = 0x141bb61fa + 0xC656 = 0x141bc2850`. Function `0x141bb61a0` (314 B) is the Lua binding
+  **`RemoveElementAt`** registered at `0x141b829d0` in `0x141b82640` (`0x144b8c820(v8, 0x141bb61a0, "RemoveElementAt",
+  1, 0)`); it calls weak-reference decoder `0x141bc2850` (strings "Weak reference to {} was null.",
+  "halo::CPhoenixArray"); nothing to do with assets, quests or weather.
+
+## Viewer today (only for what (a)/(b) show)
+
+Read `rust/files/src/atmosphere_117.rs` and `rust/files/src/clouds_117.rs`:
+
+- `atmosphere_117.rs`: search for `rain|snow|fog|season|volcano|environmenteffect|weather` (case-insensitive) = **0
+  hits**. It reads only the `<physicalatmosphere>` block: `Air::read` lines **205–245** (line 206
+  `document.find("physicalatmosphere")`; scale 207; sun/mie/rayleigh/ozone lines 218–223; sunirradiance/groundalbedo
+  227–228; mie/rayleigh/ozone/custom lines 229–243); defaults from the exe constructor lines 186–201. So no
+  `RainGust`, `Snow`, `SnowInfo`, `SnowDrift`, `RainParticles`, `RainWetness`, `LightningStrength/TimeOfDay`, globals
+  `Rain`/`Fog`/`Snowdrift`/`Wetness`, season or volcano `EnvironmentEffect` is read by the atmosphere module.
+- `clouds_117.rs` (line numbers re-read 2026-12-30): the only use of weather data is the **weather map** for static
+  clouds. `Clouds::read` takes the weather path as argument line **316**, builds the shipped path `shipped(weather)`
+  line **338** and calls `Picture::weather` at line **339**; `Picture::weather` lines **217–239** reads BC7
+  red+green of the fine level and red of a coarse level — line **238**
+  `Some([of(&fine, 0), of(&fine, 1), of(&coarse, 0)])` (no blue channel, which is the rain strength in
+  environment.fx line 1105); `density` lines **360–381** uses `cover`, `kind`, `any` for cloud density only.
+  Header lines **4–6** state the cloud pass ignores movement (`GetCloudScrollFactor of sky.fx is 0`) and there are no
+  flat clouds (`positions.txt` absent). No weather effects, no rain/snow/fog, no season/volcano EnvironmentEffect,
+  nothing of DecisionRoot 50774.
+- Therefore today the viewer has none of (a)'s weather elements except the static weather-map cloud texture (cloud
+  density only), and nothing of (b).
+
+## Twelve checks (result)
+
+1. Comparison direction: N/A (no arithmetic branch claimed).
+2. Address is what claimed: every function cited by start (`about 0x…` gives size) and every call by call address:
+   `0x1439b9ad0` (1890 B) called at `0x143acd509`; `0x142bcbc10` (1542 B) called at `0x142bcc9e3/ad1/bd4` and
+   `0x142bcd4c2`; `0x142bcc300` (2580 B) called at `0x142bcd57e` & `0x142bcfec5`; `0x142bcd090` (1267 B) calls it;
+   `0x141bb61a0` (314 B) call at `0x141bb61f5`; `0x1422f5d20` (5081 B); `0x142578210` (1372 B); `0x1427f94e0`
+   (940 B), `0x1427fa170` (4637 B), `0x1427fc400`; `0x143abc180` (4850 B) called at `0x143ace419`; `0x143ad9d00`
+   (33497 B).
+3. Two numberings: `EnvironmentEffectType2` dataset Ids 0/1/2 == Lua enum 0/1/2; `EnvironmentEffectType` dataset Ids
+   (SnowDensity 4, RainDensity 0, Wetness 7) != Lua enum 0/1/6; shown by row.
+4. Numbers computed: call displacement `0x0000C656 = 49152+1536+80+6 = 50774`; field stride `0x70-0x48 = 0x28`,
+   `0x98-0x70 = 0x28`; counts scripted and quoted; `1200000 ms = 1200 s = 20 min`; `10800000 ms = 3 h`,
+   `7200000 ms = 2 h`, `60000 ms = 60 s`, `480000 ms = 8 min`.
+5. Write width: bool reader `0x140400350` (`RainParticles`, `RainWetness`; byte at `+0x37c/+0x37d`), float reader
+   `0x14042e8e0` (`RainGust`, `Snow`, `LightningStrength/TimeOfDay`, …), time reader `0x14042ead0` (`AtPhaseTime`),
+   vector reader `0x14042c1b0`; types also stated in properties-meta (Boolean/Float/Time/Vector).
+6. "There is none" counts: `thunder` index 0; `WeatherTypes/AllowedWeather/WeatherPreset/WeatherConfigs/WeatherStates`
+   `about` "in no text file" + census 0 tags + index 0 names; `ActionSetWeather` assets.xml 0 lines; `SnowDensity`
+   assets.xml 0 lines, `VisualEffectConfiguration` assets.xml 0 lines; `ActionSetWeather` etc. shown in 5 XMLs only
+   as schema/template defaults; `Storm` weather element 0; 17 storm-named paths listed.
+7. Value source: 50774 not passed as asset id anywhere; 0xC656 is rel32 displacement in `E8 56 C6 00 00`; dataset
+   enum names loaded from hard-coded strings in `0x1439b9ad0`; ambient counts/value examples from shipped XML.
+8. Two lists side by side: `EnvironmentEffectType` (7) vs `EnvironmentEffectType2` (3); `VisualEffectConfig`
+   (16 assets, volcano VFX) vs `VisualEffectConfiguration` (property, 0 assets); `CWeatherManager` stub (only
+   `isValid`) vs `CEnvironmentManager`/`CSeasonManager`.
+9. All ways in/out: 50774 chain traced up (StoryLine 50768 DEPRECATED, 0 inbound) and down (Decision 50769 -> 3
+   outcomes 50770/71/72 -> Effect 50707/76/78; DecisionRootOutput empty); reader 0x1439b9ad0 one caller only; readers
+   0x142bcc300 two callers, 0x142bcbc10 4 call sites; `about 50774` exe hit refuted by bytes.
+10. Default vs data: Season template default `VisualEffectConfiguration > SnowDensity` (templates.xml 15889–15895)
+    vs 0 shipped Season assets setting it; `ActionSetWeather`/`ConditionSeason`/`ActionOverwriteSeason`/
+    `ActionSetNewSeasonPool` properties/templates defaults vs 0 assets; `WeatherFeature` template default
+    `WindFeature` vs asset 140832 empty; ambient record defaults in protected initializer not read.
+11. Function behavior not name: `0x1422aca10` matched "Rain" via "Terrain" pass names (it is the render-pass registry,
+    not an ambient reader); `0x141bb61a0` is Lua `RemoveElementAt`; `0x1439b9ad0` is enum registrar not asset reader;
+    `0x143abc180` is AccountSetting enum registrar not renderer; `0x143ad9d00` is property registrar.
+12. Our own code read: `atmosphere_117.rs` lines 205–245 (`Air::read`; defaults 186–201), 0 search hits for weather terms; `clouds_117.rs` lines 4–6 header, 217–239 `Picture::weather` (line 238 `Some(...)`), 313–348 `Clouds::read` (weather param 316, `shipped` 338, call 339), 360–386 `density`; cited above.
+
+## Before DONE
+
+### (1) Formula with numbers from a shipped file
+
+- **EnvironmentEffect item offset:** `offset(id) = 0x48 + 0x28 * id` relative to the `EnvironmentSettings` struct.
+  Check with the three dataset items and the shipped asset 145212 "Phase 3 - Winter": id 0 `FoliageDensity` ->
+  `0x48 + 0 = 0x48` (call `0x142bcc9e3`), id 1 `AshDensity` -> `0x48 + 0x28 = 0x70` (call `0x142bccad1`), id 2
+  `RainDensity` -> `0x48 + 0x50 = 0x98` (call `0x142bccbd4`); asset 145212 has all three blocks at lines
+  1555543/1555559/1555572.
+- **Asset-id false positive:** `target = call_addr + 5 + rel32` = `0x141bb61f5 + 5 + 0x0000C656` =
+  `0x141bb61fa + 50774` = `0x141bc2850`; the bytes `56 C6 00 00` are `rel32`, not an asset id.
+- **Timed effect:** `EffectDuration 1200000 ms / 1000 = 1200 s / 60 = 20 min` (effect 50707 line 382755, 50776
+  line 382780, 50778 line 382976).
+
+### (2) Lines I could not break after a second read (addresses/bytes; refuter pass)
+
+- `0x141bb61f5` bytes `E8 56 C6 00 00` -> target `0x141bc2850`; `0x141bb61a0` = `RemoveElementAt` (second read
+  `bytes`, `short 0x141bb61a0`, `short 0x141b82640`, `short 0x141bc2850`).
+- `0x142bcc9e3` `E8 28 F2 FF FF`, `0x142bccad1` `E8 3A F1 FF FF`, `0x142bccbd4` `E8 37 F0 FF FF`,
+  `0x142bcd4c2` `E8 49 E7 FF FF` all -> `0x142bcbc10`; argument registers/offsets `+0x48/+0x70/+0x98` re-read in
+  `code 0x142bcc300` (`0x142bcc9df lea rcx,[r14+48h]`, short labels at `ad1/bd4`).
+- `0x142bcc912` `48 8D 05 DF 88 AD 02` "EnvironmentEffect"; `0x142bcc9a8` `48 8B 15 79 D0 A8 02` table `0x145659a28`
+  -> `"FoliageDensity"` (`0x14564fc30`); `0x142bcd383` `4C 8D 25 6E 7E AD 02` "EnvironmentEffect".
+- `0x1439b9ad0`: `0x1439b9b54` `48 8D 15 95 EE CC 01`, `0x1439b9bea`..`0x1439b9fa2` five calls `0x144b8c690`;
+  bytes `E8 C2 C5 EE FF` at `0x143acd509` -> `0x1439b9ad0`; `callers` = 1.
+- `0x1422f5d20`: `0x1422f6381` `lea r8,[rsi+200h]`; `0x1422f63aa` `+204h`; `0x1422f613f` `+37Ch`;
+  `0x1422f616b` `+37Dh`; `0x1422f685f` `+0A94h`; `0x1422f6888` `+0A98h`; `0x1422f6b4d/6b6e` `WeatherMap`.
+- `0x142578210`: `0x14257825c/26b` `+318h`; `0x142578465/474` `+380h`; `0x1425785a4/5b3` `+344h`;
+  `0x1425786a3/6b2` `+354h`.
+- XML lines re-read: assets 50774 block 821271–821300; 50769 820959–821078; 50773 821215–821270; 50768 822677–822713;
+  datasets 4245–4261, 355–384; properties-meta 6537–6546, 69708; templates 15889–15895; globals 68/80/87/92.
+
+### (3) Findings count
+
+**PROVEN 18; INFERRED 2; UNKNOWN 1** (claims 1–21 in section (a)/(b)/viewer above: PROVEN = 1–12, 14–17, 19–20;
+INFERRED = 13, 21; UNKNOWN = 18; tool-named offsets from `about` not re-read as instruction bytes are marked
+"tool-named"). Exact list:
+PROVEN: 1 ambient fields/counts; 2 legacy Rain unread; 3 globals values/reader; 4 EnvironmentEffectType2 dataset+Lua
+registrar; 5 volcano values/real reader; 6 EnvironmentEffectType numbering/schema; 7 seasons; 8 ActionSetWeather
+schema/0 assets + absent weather presets; 9 EnableWeatherEffects; 10 storm/thunder/lightning; 11 fog elements;
+12 shader/file presence/tombstones; 14 50774 asset fields; 15 Decision 50769 options/outcomes; 16 reference chain;
+17 exe false positive; 19 atmosphere viewer; 20 clouds viewer.
+INFERRED: 13 EnableWeatherEffects -> EF_DISABLE_WEATHER_FX link; 21 viewer conclusion from read code.
+UNKNOWN: 18 no runtime trigger of StoryLine 50768 outside XML.
+
+### (4) Exact address/byte table (what the code does in the engine / our viewer use / finds it again)
+
+| Address / bytes | What it does in the engine | Viewer use | Finds it again |
+|---|---|---|---|
+| `0x141bb61f5` `E8 56 C6 00 00` (in `0x141bb61a0`, 314 B) | Lua binding `RemoveElementAt`: decodes weak ref via `0x141bc2850`; call's rel32 `0xC656` = 50774 only a coincidence | not used | bytes `e856c60000`; strings "Weak reference to {} was null.", "halo::CPhoenixArray"; registration at `0x141b829d0` |
+| `0x141b829d0` in `0x141b82640` | registers method `RemoveElementAt` for Lua array class (`0x144b8c820(v8, 0x141bb61a0, "RemoveElementAt", 1, 0)`) | not used | string `RemoveElementAt` `0x1455140a0` |
+| `0x1439b9ad0` (1890 B), call site `0x143acd509` | fills Lua enum `datasets.EnvironmentEffectType2` from dataset table + hard-coded names Invalid/FoliageDensity/AshDensity/RainDensity/Count; reads no assets | not used | text `EnvironmentEffectType2` `0x1456889f0`, `FoliageDensity` `0x14564fc30`, `AshDensity` `0x14564fc40`, `RainDensity` `0x14564fc80`, `Invalid` `0x1454d0bc0`; single caller `0x143acd230` |
+| `0x143acd230` (4835 B), `0x143acd509` | startup Lua enum/property registration block (~400 calls) | not used | call `0x143acd509` |
+| `0x142bcbc10` (1542 B) | reads one `EnvironmentEffect` item (`IsActive +0x0`, `FadeStartEffectStrength +0x4`, `FadeEndEffectStrength +0x8`, `MaximumValue +0xc`, `AdditionalStrengthPoints`); sub `0x142bcbac0` reads points | not used | strings `IsActive` `0x1455294a0`, `FadeStartEffectStrength` `0x1456a5680`, `FadeEndEffectStrength` `0x1456a5638`, `MaximumValue` `0x14555bcf8`, `AdditionalStrengthPoints` `0x1456a5650` |
+| `0x142bcc300` (2580 B), calls `0x142bcc9e3/ad1/bd4`, `0x142bcd57e` | reads `EnvironmentSettings` (`PhaseFadeInAmbient`, `Ambients`, `LavaConfig`, `EnvironmentEffect` FoliageDensity/AshDensity/RainDensity at `+0x48/+0x70/+0x98`, `FadeInNextPhaseWhenTimeLeft`) | not used | strings `PhaseFadeInAmbient` `0x1456a5230`, `EnvironmentEffect` `0x1456a51f8`, name-pointer table `0x145659a28/a30/a38` |
+| `0x142bcd090` (1267 B, 4 parts), call `0x142bcd4c2` | same reader for `ContainerValues` / `EnvironmentEffect` | not used | strings `ContainerValues` `0x14563ef18`, `EnvironmentEffect` `0x1456a51f8` |
+| `0x1427fa170` (4637 B, table `0x14566af70`) | Season asset reader (`SeasonDuration +0x20`, `SeasonType`, `VisualEffectConfiguration`, `SeasonEffects`, `Ambients`, ...) | not used | strings `SeasonDuration` `0x14565c790`, `VisualEffectConfiguration` `0x14565c6f0` |
+| `0x1427f94e0` (940 B, call from `0x1429d4e14`) | reads Season-like struct incl. `VisualEffectConfiguration`, `AdditionalEffectStrengths`, `ActivateVisualEffect`, `SeasonEffects`, `Ambients` | not used | strings `ActivateVisualEffect`, `EffectStrengthSeasonEnter` |
+| `0x1427fc400` | SeasonPool reader (`Seasons`, `LoopAfterLastSeason +0x28`, `StartSeason +0x2c`, `StartSeasonDuration +0x30`) | not used | strings `LoopAfterLastSeason`, `StartSeason` |
+| `0x1422f5d20` (5081 B) | ambient light file reader; fields in section (a); caller `0x14a3ca0a4` protected UNKNOWN | not used | tag strings `RainGust` `0x145568220`, `Snow` `0x145568214`, `RainParticles` `0x1455682f8`, `RainWetness` `0x1455682e8`, `WeatherMap` `0x145568ab8`, `LightningStrength` `0x145568b70` |
+| `0x142578210` (1372 B, table `0x145598b98`) | globals.xml reader (`Wetness/Rain/Fog/Snowdrift`; offsets above) | not used | strings `StrengthNear` `0x14559bb70`, `FadeInStart` `0x145534438`, `EgyptShadowReduction` `0x14559bbe8`, `MaxPuddleness` `0x14559bb40` |
+| `0x143abc180` (4850 B), `0x143abd1a2` | AccountSetting Lua enum registrar; loads `"EnableWeatherEffects"` name | not used | text `EnableWeatherEffects` `0x1456a6af8`; caller `0x143ace419` |
+| `0x143ad9d00` (33497 B) | property registrar; takes `ActionSetWeather` property name | not used | property table entry `ActionSetWeather` |
+| `0x1423311c0` | LIGHT config reader; `NoFog -> +0xEC` (tool-named) | not used | tag `NoFog` |
+| `0x1422aca10` (6206 B) | render-pass registry (registers G-buffer/forward/water passes); matched `about Rain` only through "Terrain" in pass names | not used | pass-name strings "Terrain (G-Buffer)" etc. |
+
+### (5) What I could not read, and why
+
+- Protected code at/above `0x1478ed000` (not read per rule): caller `0x14a3ca060` of ambient reader `0x1422f5d20`;
+  runtime consumers of the ambient record fields (RainGust/Snow/…), weather-map transitions
+  (`UpdateWeatherMapInterpolated` etc.), season manager runtime, volcano phase runtime, `CEnvironmentManager` /
+  `CSeasonManager` implementations — UNKNOWN.
+- Runtime consumer of the structures filled by `0x142bcc300` / `0x142bcbc10` (how FoliageDensity/AshDensity/RainDensity
+  reach renderer/shader constants; formulas from phase to shader) — not traced in 225A (other piece/225B; likely
+  partly protected) — UNKNOWN.
+- `EnableWeatherEffects` value consumer: only its enum registration found; no below-boundary renderer read found in
+  225A; link to `EF_DISABLE_WEATHER_FX` is INFERRED.
+- Whether any Lua script references StoryLine 50768 / DecisionRoot 50774 by GUID (we searched the extracted XMLs and
+  `about 50774` only; scripts not searched) — UNKNOWN.
+- Wind (letter d) and cloud/fog animation over time (letter c) not analysed here; wind docs not re-read.
+- No repo file edited, so the required old-place marks (`shared/fixes/particles-and-effects.md` lines 2923, 2927;
+  plan line 1331; `ANNO117-OCEAN.md` etc. if applicable) must be placed by the parent chat.
+
+### Leads: confirmed / WRONG (2026-12-30)
+
+- `shared/fixes/particles-and-effects.md:2927` "Reader: `0x1439b9ad0`" (volcano EnvironmentEffect): **WRONG** —
+  `0x1439b9ad0` is the Lua enum registrar for `datasets.EnvironmentEffectType2`; the element reader is `0x142bcbc10`
+  called from `0x142bcc300` at `0x142bcc9e3/ad1/bd4` and from `0x142bcd090` at `0x142bcd4c2` (confirmed 2026-12-30).
+- `shared/fixes/particles-and-effects.md:2923` "Each [Season] has `SeasonEffects` and a `VisualEffectConfiguration`":
+  **WRONG for shipped values** — 0 shipped Season assets set `VisualEffectConfiguration` (only template default
+  `SnowDensity` empty item); schema exists in properties-meta lines 19355/19418 (confirmed 2026-12-30).
+- Plan job 225 lead "the word weather stands in no settings element of Anno 117": **WRONG** — `WeatherMap` in 100
+  ambient XML files (81 non-empty), `WeatherFeature` asset 140832/template, `EnableWeatherEffects` account setting
+  (confirmed 2026-12-30).
+- `particles-and-effects.md:2937` reader `0x142578210` offsets: **confirmed** for `MaxPuddleness +0x318`,
+  `StrengthNear +0x380`, `FadeInStart +0x344`, `EgyptShadowReduction +0x354`; remaining offsets tool-named.
+- `particles-and-effects.md:2930` ambient tags and `0x1422f5d20`: **confirmed** (RainGust +0x200, Snow +0x204,
+  RainParticles +0x37c, RainWetness +0x37d, LightningStrength +0xa94, LightningTimeOfDay +0xa98, WeatherMap +0x844,
+  SnowInfo +0x208, SnowDrift +0x240); `Rain` legacy tag in `bob_sreenshots_back.xml` not read (confirmed).
+- `cloth-and-plants.md:127` EnvironmentEffectType order 0 SnowDensity … 7 Wetness: matches generated Lua enum, not
+  dataset.xml Ids (4,0,5,1,2,3,7) — confirmed.
+- `about 50774` exe use `0x141bb61f5`: **WRONG** (call displacement `0xC656=50774`) (confirmed 2026-12-30).
+- `ANNO117-06-ATMOSPHERE.md:431` "bob_sreenshots_back.xml sole legacy-shaped file": consistent with our search
+  (only file with legacy `<Rain>`; `about` shows `Info > Atmosphere`); not re-read fully.
+
+### Target doc recommendation
+
+Create **`docs/anno117/engine/rendering/ANNO117-WEATHER.md`** (new, genuinely new subject: seasons, volcano
+`EnvironmentEffectType2`, ambient weather fields, globals weather, weather map/rain in shaders, `EnableWeatherEffects`,
+`Col Ensure Weather Root`), and add cross-references from `docs/anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md`
+(§10.3 reader table) and `docs/shared/fixes/particles-and-effects.md` ("Weather: what both games ship", with the WRONG
+marks above placed in place). `ANNO117-06-ATMOSPHERE.md` remains the sky/LUT record doc; weather does not fit there
+wholesale.
+
+
+### Job 225 (Anno 117, parent own piece) — (c) dead-time clouds/fog/lightning and (d) wind animation (2026-12-30; installed `Anno117.exe` build 390 below `0x1478ed000` + shipped `environment.fx`/`globals.xml`/`properties.xml`; raw `about`/`short`/`code`/`bytes`)
+
+#### (c) What moves the clouds and the fog over time in Anno 117 (PROVEN below 0x1478ed000, raw `short`/`code`/`bytes` today 2026-12-30; INFERRED/UNKNOWN marked)
+
+- **Cloud scrolls in the environment renderer `0x142571f40`** (vtable slot 10 `0x145598b18`, global `[0x1472e72e8]`, gate `b[[0x14746f0c8]+0x3c0]!=0`, clock `t = f[V+0x40]`, `V = [[0x14746f610]+0x3dc8]`). Constructor `0x142570cd0` initialises: `+0x164 = 1250.0` (`0x449c4000` at `0x142570dd7`), `+0x170 = 0.75` (`0x142570d50`), `+0x174 = 0.1` (`0x142570d5a`), and state `+0x128/+0x130/+0x138/+0x140/+0x148` = 0 (`0x142570d9f..dbb`). Per frame (before the scroll block `0x142571f40` calls `0x142573320` at `0x142571f6c`, which builds the weather-disable flags word `env+0x550` from session flags `[0x14746f0c8]+0x220` bits 0x800000000000/0x8000000000000/0x21c and `V+0x2cc/+0x414/+0x415` and env bytes `+0x7d4/+0x7d6/+0x7d7`: bits 0x10/0x20/0x40/0x80/0x100/0x200/0x1/0x2/0x4):
+  - `dt = f[V+0x40] − f[env+0x168]`, stored to `+0x168` (`0x1425722b7..bf`); `P = f[env+0x164]`; `a = dt·f[env+0x128]`, `b = dt·f[env+0x12c]`; `wind = (cos θ, sin θ)` in `env+0x54/+0x58` (written by `0x142573450`, see (d)).
+  - Normalized weather scroll: `f[env+0x130] = fmod(P·f[env+0x130] + a, P)/P`, `f[env+0x134] = fmod(P·f[env+0x134] + b, P)/P` (raw `0x142572265..0x142572339`, `fmodf 0x1451e0328`; `xmm15 = 0` at `0x1425720fe`). These are cbClouds `cWeatherScroll.x/.y` (field map SKY-CUBE §9.3; old lead).
+  - Noise scroll (`+0x138/+0x13c/+0x140` = `cCloudNoiseScroll.xy/.z`): `x += a + 0.1·dt·wind.x`, `y += 0.1·dt`, `z += b + 0.1·dt·wind.y` (`0x142572341..0x142572399`, `+0x172`→ `xmm8 = f[env+0x174] = 0.1` at `0x14257227b`).
+  - Curl scroll (`+0x144/+0x148/+0x14c` = `cCloudCurlScroll.xy/.z`): same with `0.75` (`xmm11 = f[env+0x170]` at `0x14257229d`; `0x1425723a1..0x142572410`).
+  - Numeric check: `dt=0.016 s`, `strength=1`, `θ=0` → `env+0x128 = 2·1·1 = 2`, `env+0x12c = 0`; with old `+0x130=0`, `P=1250`: new `+0x130 = fmod(0 + 0.016·2, 1250)/1250 = 0.0000256`; noise `x += 0.032 + 0.1·0.016·1 = 0.0336`, `y += 0.0016`, `z += 0`.
+- **Wind that drives those scrolls — `0x142573450`** (called from slot 15 `0x142572b80` at `0x142572b8d`, and from protected `0x14a399640` at `0x14a39976c`, body UNKNOWN): `θ = f[V+0x40c] + f[env+0x4c]` (`0x14257348d`); `cosf 0x1451dcec0`, `sinf 0x1451dd3c0` → `env+0x54 = cos θ`, `env+0x58 = sin θ` (`0x1425734ac/b1`); `strength = clamp((f[env+0x3c]+1)·f[V+0x410] + f[env+0x40], 0, 4)` stored `env+0x50` (`0x1425734cf..0x1425734ea`); `env+0x128 = 2·cos θ·strength`, `env+0x12c = 2·sin θ·strength` (`0x1425734f7/507`); copies to `+0x5c..+0x70` only when stored tick `i[env+0x74] == 0` (first pass; `0x142573557` `85 D2 75 28` test edx,edx; stores `0x14257355b..57e`, sets `+0x74` = current tick); afterwards the archive shifts only when `float(current) >= float(stored) + period` (`0x14257359f` `72 28 jb` return; period = 1000/f[V+0x2f8] if >0 else 5000; shift `0x1425735a1..5c4`) — not on every tick change. `f[V+0x410]` is the ambient sample's `WindStrength` (`V+0x98` record `+0x378`; reader `0x1422f5d20`); `f[V+0x40c]` is the sample record `+0x374` with no tag writer read here → source UNKNOWN (protected initialiser). `env+0x40` is the runtime strength add (gameplay `WindStrengthDelta`; old OCEAN doc lead not re-read today). `env+0x3c` is the gust (below).
+- **Gust `0x142571f40` at `0x14257202b..0x1425720ae`** (re-read today): `t = fmod(float(u32(i[V+0x2c]))/50000, 125.663712 = 40π)`; `u = t·100·f[env+0x48]`; `gust = sin(u − 0.5·sin u)·f[env+0x44]·(0.5·sin(0.37)·sin(0.079) + 0.5)` stored `env+0x3c`; skipped when `(q[[0x14746f0c8]+0x220] & 0x4000000000) != 0` (line 0x14257205f). Clock: `i[V+0x2c]` (game time ms, 32-bit).
+- **Weather-map switch loader `0x142504a70(P, src, dst, duration_ms)`** (short today): sets `P+0x130 = i[V+0x2c]` (fade start) and `P+0x138 = start + arg4` (end) at `0x142504bbd..bc8`; copies current Q1 texture set (`P+0x40`) into Q2 (`P+0xb8`) via `0x142504be6`; releases old planar-cloud texture `P+0x140` at `0x142504eb6` and creates the new one at `0x142504f6a`; the pending texture arrives at `P+0x248` and is moved to `P+0x158` by `0x142506be0` (`0x142506c6f`). Command 0x11c (`0x1422ec810`) calls it; weather map switch does not touch LUT fields (old Job 199 lead; not re-read today).
+- **Weather-map switch/fade `0x142506be0`** (weather object `P = [[0x1472e7260]+0x20]+0x90`): `now = i[V+0x2c]`; `v = clamp((now − P+0x130)/(P+0x138 − P+0x130), 0, 1)`; `P+0xac = v`, `P+0x124 = 1 − v`; if `P+0x138 == P+0x130` → `P+0xac = 1`, `P+0x124 = 0` (`0x142506cf3..0x142506d34`). `0x142506f30` calls the map blend `0x142577fa0` with share `v = clamp((now − P+0x230)/(P+0x238 − P+0x230), 0, 1)` at `0x14250703c`, or with 1 when the interval has ended (`0x142507007`); `0x142577fa0` binds source/target textures, writes share `f[t1+0x400]=share` and `i[t1+0x408]=0`, and sets `b[V+0x3cdd]=1` at `0x142578143` (sky/SH rebuild). `0x142577df0` ("UpdateWetness") copies `i[[0x1472e72e8]+0x550]` into `i[[0x1472e72e8]+0x40c]` (`0x142577e13` loads rbx global, `0x142577e94/9a` bytes `8B 8B 50 05 00 00` / `89 8B 0C 04 00 00`; source is env renderer+0x550, not weather P) and dispatches compute effect 18 at `0x142577e8c`.
+- **Lightning `0x1425735f0`** (called from `0x142571f40` at `0x142572427`): runs when baseline `f[V+0xb2c] > 0` or flash `f[env+0x27c] != 0`; if baseline <= 0 and flash == 0: `0x142573644 jbe 0x142573b8f` returns only when `i[env+0x26c]==0`, otherwise `0x14257365e` jumps to `0x142562560` (thunk onward to protected target, body not read); schedule times in `i[V+0x2c]`; ramp direction `f[+0x278]` flips to −1 when strike older than `+0x18c`, to +1 when next sub-strike time `+0x270` is passed; flash `f[+0x27c] += dt·0.08` (`dt = i[V+0x34]`) if dir > 0 else `-= dt·0.008`, clamped `[0,1]`, flips dir −1 at >=1 (`0x142573a8d..0x142573b6d`); sets `b[V+0x3cdd]=1` at `0x142573b78` while flash changes; event call id `i[env+0x198]` at `0x142573a6a` is gated by `b[env+0x274] != 0` (`0x142573a3c je skip`), `i[env+0x198] != -1` (`0x142573a4b/4f`), and `q[session+0x88] != 0`; afterwards `b[env+0x274] = 0` at `0x142573a7a`. Numeric check: `dt=16 ms`, flash=0.5, dir +1 → +1.28 → clamp 1, dir flips −1; next 16 ms → 1 − 0.128 = 0.872.
+- **Fog time of day** (shipped `data/shaders/fx/environment.fx` lines 1676-1689, read today): `fadeFac = LinearStep(cFogFadeInStart, cFogFadeInEnd, cTimeOfDay.x) · LinearStep(cFogFadeOutEnd, cFogFadeOutStart, cTimeOfDay.x)`; `ComputeFogTimeOfDayMultiplier(fogType) = lerp(1 − fogType, 1, fadeFac)` (fogType 0 normal all-day fog, 1 morning-only fog). `cTimeOfDay.x` = time of day 0..1 (0.5 noon). The four fade constants come from `globals.xml` `Fog` through reader `0x142578210` (`FadeInStart` → env+0x344, `FadeInEnd` → +0x348, `FadeOutStart` → +0x34c, `FadeOutEnd` → +0x350; `0x1425785ab..0x142578637`); ctor defaults are 0.13/0.19/0.21/0.3 (`0x142570f2b..f49`), equal to the shipped globals.xml values. Mapping of renderer +0x344..+0x350 to cbEnvironment `cFogFade*` (environment.fx cbuffer lines 155-163) is INFERRED (names/values match; cbEnvironment writer not read today). `ComputeFogDensity*` returns 0 when `EF_DISABLE_WEATHER_FX` is set (line 1698). `cFogMapTexture` readers `0x1424ff9b0`/`0x142573da0` (names index); fog-map sampling code not read today → UNKNOWN.
+- **Ambient record fields and how they change:** the ambient sample record at `V+0x98` (2720 bytes = `0xAA0`; reader `0x1422f5d20`/`0x1422f4720`) holds `WeatherMap`, `CloudAlbedo`, `CloudShadowIntensity(+Ngt)`, `PlanarCloudsDir`, `PhysicalAtmosphere` coefficients, rain/snow/wetness/lightning strengths and flags. No clock-driven writer of their own was found in the read code (universal absence across protected code not searched -> UNKNOWN); the per-frame change found is the ambient evaluator `0x142518d90(V+0x50)` (called from `0x142474a60` at `0x142474a99`; clock `i[V+0x2c]`; re-read today with raw `short`):
+  - **Transition:** `v1 = (now − q[V+0x2078]) / (q[V+0x2080] − q[V+0x2078])` (`arg1+0x2028/+0x2030` with `arg1 = V+0x50`; start/end are **qword 64-bit** fields cleared at `0x142518ed2/d9` and read/subtracted as qwords; `now = i[V+0x2c]` is 32-bit). If `v1 >= 1`: copies the new sample `V+0x15d8` (`arg1+0x1588`) into baseline and output (`0x1451e6510(..., 2720)` at `0x142518e84`/`0x142518e9d`) and clears start/end (`0x142518ed2..d9`). If `0 < v1 < 1`: calls `0x142519a50` twice at `0x142518fe2` (weight v1) and `0x142518fcb` (weight 1-v1) (separate helper; its role beyond call sites not analysed -> UNKNOWN, U3); then weighted copies `0x1422f4ec0` at `0x142518ff9` (new sample `arg1+0x1588`, v1) and `0x142519013` (old baseline `V+0xb38` = `arg1+0xae8`, 1-v1), sum by `0x1422f5480` (`0x142519022`), output to `V+0x98` (`0x142519034` via `0x1451e6510`). If `v1 <= 0`: copies baseline `V+0xb38` and `0x142519a50` weight 1 (`0x142519055..0x142519069`).
+  - **Spatial areas:** for each area record in vector `V+0x80` (`arg1+0x30`; position/radii at record `+0xaa0..+0xaac`): `d = horizontal distance to the view position`; `w = 1` if `d <= RadiusInner` (`+0xaa8`), else `w = 1 − clamp((d − RadiusInner)/(RadiusOuter − RadiusInner), 0, 1)` while `d < RadiusOuter` (`+0xaac`), else `0` (`0x142519153..0x1425191d4`); sum `S = Σw`; leftover weight `1 − S` blends the remainder (`0x1425192c1..0x1425192f3`); per-record weights go to vector `V+0x35d0` (`arg1+0x3580`, resized by `0x1404179e0` at `0x142519132`).
+  - **Weighted copy / sum:** `0x1422f4ec0(sample, out, weight)` copies 2720 bytes and scales numeric fields by `weight` (e.g. `+0x200`, `+0x204`, `+0x208`, `+0x240`); `0x1422f5480(a, out, b)` copies `a` then adds `b`'s scalar fields: `+0x200 RainGust` (`0x1422f5902`), `+0x204 Snow` (`0x1422f593a`), `+0x208 SnowInfo` (`0x1422f59c3..9fd`), `+0x240 SnowDrift` (`0x1422f5abe`), `+0xa94 LightningStrength` (`0x1422f5cc6`), `+0xa98 LightningTimeOfDay` (`0x1422f5cde`). Numeric check: now=60000, start=0, end=240000 → `v1 = 0.25`; old Snow=0.4, new Snow=0.8 (only new weighted by v1 via `0x1422f4ec0`) → `0.25·0.8 + 0.75·0.4 = 0.5`. So the active ambient weather values are blended during ambient transitions and across ambient areas; the `WeatherMap` texture switches/fades separately through `0x142504a70`/`0x142506be0`/`0x142577fa0` (above). Our viewer uses none of these functions (no ambient evaluator in `rust/`).
+  - **UNKNOWN:** the direct writer of the fog constants' cbEnvironment copy and of `cFogDensity/cFogHeight/cFogColorFactor` in the same cbuffer (field names environment.fx lines 155-163; values source not read today); whether any season change writes these ambient fields (CSeasonManager `0x142cd2fe0`/`0x142cd37e0` exists, effects wiring not traced).
+- **Seasons/wind scheduler:** `CSeasonManager` functions named in the exe: `SwitchToNextSeason 0x142cd2fe0` (fires `OnSeasonChanged` string `0x1456d61e0` at `0x142cd3107`; calls `StartNextSeason 0x142cd37e0` at `0x142cd32e6`), `StartNextSeason 0x142cd37e0`, `StartStartSeason 0x142cd65c0`, `ForceSeason 0x142cd3420`, `UpdateSeasonalRiverHeight 0x142cd4c10`; tag/offset serializer `0x142cd0150` with tags `SeasonStartTime +0x50`, `SeasonEndTime +0x58`, `ActiveSeasonPool +0x60`, `SeasonEffectCycle +0x6c`, `CurrentSeason +0x80`, `NextSeason +0x98`, `UsedSeasons`, `ActiveSeasonEffects` (`0x142cd0150` short today; tag/offset names checked, read/write direction not independently proven). How season VisualEffectConfiguration/Snow/Rain densities reach the ambient sample was not traced → UNKNOWN (225A handles shipped Season assets).
+- **Wind heading scheduler (WeatherFeature asset 140832 WindFeature block from `0x142a01b50`):** `0x143bfc830` computes clock `now` from session state (`TLS thread+0x1c0` state +0x2c; states 5/6 fallback, state 8 uses `q[+0x618]`), returns if `now < obj+0x30`; wait `r4 = 0x1482f3710(q[rng+0x48], i[block+0x18], i[block+0x20])` at `0x143bfc957` (protected helper >= 0x1478ed000, body NOT read; label randomEven and r4 semantics UNKNOWN/INFERRED); `maxrad = f[block+0x30]·0.0174532924`; `delta = uniform(-maxrad, +maxrad)` via `0x140458ad0`; sets `b[+0x28]=1`, `f[+0x20]=f[+0x38]` (start), `q[+0x10]=now`, `q[+0x18]=now + q[block+0x28]` (blend end), `f[+0x24]=wrap(f[+0x38]+delta, 2π)`, `q[+0x30]=now + r4` (next change). `0x143bfca00`: if blend flag, `share = clamp((now−start)/(end−start), 0, 1)`; shortest arc `d = wrap(target−start, 2π)`, if `d >= π` subtract `2π`; `cur = wrap(start + d·share, 2π)`; if `now >= end`, `cur = target` (`0x143bfca99..0x143bfcb81`). Shipped defaults: 225A's check of properties.xml WindFeature.
+
+#### (d) Wind in Anno 117 and whether weather changes it
+- **Direction and strength (re-read today):** `0x142573450` (see (c)) sets live direction `(cos θ, sin θ)` with `θ = V+0x40c + env+0x4c` (raw `0x14257348d`), strength `clamp((gust+1)·V+0x410 + env+0x40, 0, 4)` (raw `0x1425734cf..4ea`). `V+0x410` is the current ambient sample's `WindStrength` (sample record +0x378, reader `0x1422f5d20`; confirmed 2026-12-30); `V+0x40c` = sample record +0x374, ambient base wind angle whose source/writer was not found (**UNKNOWN**; old OCEAN doc re-read today: no tag in `0x1422f5d20`); `env+0x40` runtime strength add (`WindStrengthDelta`; old cloth doc lead, writer not re-read today -> INFERRED/UNKNOWN); `env+0x4c` live heading: constructor `0x142570cd0` also writes it — `0x14257124b` bytes `48 89 77 4C` zeroes qword `+0x4c..+0x53` (heading `+0x4c` + strength `+0x50`), `0x14257124f` sets qword `+0x54 = 1.0` (`+0x58=0`); protected `0x14a399640` at `0x14a399767` may overwrite it later (body UNKNOWN), so it is not the only writer. `gust` is the sin formula above. Heading over time comes only from the WeatherFeature WindFeature scheduler `0x143bfc830`/`0x143bfca00` (wait/delta/blend; old Job 69 lead re-read today by short).
+- **Wind to the shader (re-read today):** cbPerFrame fill `0x142564bd0` (called from `0x142564460` at `0x14256447b`; `cbPerFrame = arg1+0x80`; raw `0x1425656c6..714`) reads `env+0x50/+0x54/+0x58` and `dt = f[V+0x34]·0.001`: `cAccumulatedWind.xy += (env+0x54, env+0x58)·env+0x50·dt` at `cbPerFrame+0x80/+0x84` (`0x1425656fc/714`), `cLastWindDirection` = previous `cCurrWindDirection` (`0x1425656c6`), `cCurrWindDirection = (env+0x54, env+0x58)` at `+0x88/+0x8c` (`0x1425656ce/6de`), `cCurrWindStrength = env+0x50` at `+0x98` (`0x1425656d6`), previous strength `+0x9c` (`0x1425656e6`). Numeric check: dt=16 ms (`V+0x34=16`), strength=2, θ=0 → cAccumulatedWind.x += 1·2·0.016 = 0.032. Our viewer does not use this fill (own wind constants in `rust/render`).
+- **Do rain/snow/season/weather-map fields change wind?** In the read code paths no: cloud/weather scroll uses wind, not the reverse (`0x142571f40`), weather map blend `0x142577fa0`/wetness `0x142577df0`/lightning `0x1425735f0` do not write `env+0x54/+0x58/+0x50` or `+0x128/+0x12c`; ambient `RainGust`/`Snow`/`RainWetness` readers are separate fields (`0x1422f5d20`: `+0x200/+0x204/+0x37c/+0x37d`). **NOT PRESENT in read paths**; protected initialisers (`0x14a399640`, `0x14d6b31a0`) and season-effect wiring not read → **UNKNOWN** whether anything else touches the wind.
+- **Our viewer today (re-read 2026-12-30):** `rust/files/src/wind.rs` reads the wind's turning/gust for both games (`Turning::of_117` lines 50-59, `Gust::Anno117` line 76, header lines 1-2); `rust/files/src/clouds_117.rs`/`daylight_117.rs` render clouds from the ambient `weathermap` (`daylight_117.rs:303` reads `own.path("weathermap")`; `clouds_117.rs:313-348` `Clouds::read` takes `weather: &str` at line 316, `shipped(weather)` at 338, `Picture::weather` at 339; `clouds_117.rs:360-386` `density` samples `[cover, kind, any]` (line 369)); no season, rain/snow density or weather-map blend animation is read/rendered in rust (grep: no `SeasonPool`/`RainParticles`/`RainWetness`/`SnowInfo`/`UseAsh`/`EnvironmentEffect` in `rust/`). Not re-read in `rust/render` beyond grep.
+
+#### Address / byte table (what code does in Anno 117 · our viewer · finds again)
+| Address · bytes | What code does (Anno 117, below 0x1478ed000) | Our viewer | Finds again |
+|---|---|---|---|
+| `0x142571f40` (slot 10 `0x145598b18`; cloud scroll raw `0x142572265..0x142572410`, call `0x1425735f0` at `0x142572427`) | Environment renderer per-frame update: weather-disable flags word, gust, cloud scroll/noise/curl accumulators, lightning update call | not used | vtable slot 10; global `[0x1472e72e8]`; clock `V+0x40` |
+| `0x142573450` (405 B; `0x14257348d..0x142573507`) | Live wind: direction `(cos,sin)(V+0x40c+env+0x4c)` → env+0x54/+0x58, strength `clamp((gust+1)*WindStrength+delta,0,4)` → env+0x50, speeds env+0x128/+0x12c | not used | callers `0x142572b8d` (slot 15), protected `0x14a39976c`; constants 0.1/4 |
+| `0x142573320` (302 B) | Builds weather-disable flags word env+0x550 from session flags `[0x14746f0c8]+0x220` bits and V+0x2cc/+0x414/+0x415, env bytes +0x7d4/+0x7d6/+0x7d7 | not used | called `0x142571f6c`; bytes `0x142573327..44d` |
+| `0x1425735f0` (1457 B; `0x142573b11..b78`) | Lightning scheduler/ramp: flash += dt·0.08 or −= dt·0.008, clamp [0,1], flips at ≥1, sets V+0x3cdd=1, plays event env+0x198 | not used | called `0x142572427`; defaults from ctor fields |
+| `0x142506be0` (835 B; `0x142506cf3..d34`, `0x142506c6f`) | Weather-map fade: clamp((now−P+0x130)/(P+0x138−P+0x130),0,1) → P+0xac and 1−v → P+0x124; moves pending texture P+0x248→P+0x158 | not used | weather object P=`[[0x1472e7260]+0x20]+0x90`; callers `0x1424799bf` |
+| `0x142506f30` (525 B; `0x142506fad..0x14250703c`) | Calls `0x142577fa0` blend with clamp share; weather map update trigger | not used | called `0x1425d8852`; `UpdateWeatherMapInterpolated` string `0x14559ba78` |
+| `0x142577fa0` (466 B; `0x142578143`) | Binds weather map blend textures and writes share, sets V+0x3cdd=1 sky rebuild | not used | callers `0x142507007`/`0x14250703c`; string `0x14559ba78` |
+| `0x142577df0` (422 B; `0x142577e94/9a`) | UpdateWetness: copies `[0x1472e72e8]+0x550` to `[0x1472e72e8]+0x40c` (env renderer fields) and dispatches compute effect 18 | not used | caller `0x142506f80`; string `0x14559ba58` |
+| `0x142504a70` (weather map loader; `0x142504bbd..bf9`, `0x142504eb6`, `0x142504f6a`) | Weather-map switch loader: sets P+0x130=start, P+0x138=start+duration_ms; copies Q1→Q2 texture set, releases old P+0x140 planar texture, creates new | not used | command 0x11c caller `0x1422ec810` (call `0x1422ec9b3`); string `data/base/graphics/library/ambient/planar_clouds/{}` `0x14558c500` (WeatherMap/PlanarCloudsDir tags belong to ambient reader 0x1422f5d20) |
+| `0x142578210` (1372 B; table `0x145598b98`) | globals.xml reader: Wetness +0x318..+0x340, Rain +0x380..+0x394, Fog +0x344..+0x350, Snowdrift +0x354..+0x35c | not used | tag strings `StrengthNear` `0x14559bb70`, `FadeInStart` `0x145534438`, `MaxPuddleness` `0x14559bb40` |
+| `0x142570cd0` (env renderer ctor; defaults `0x142570d50/d5a/dd7`, `0x142570f2b..f49`) | Constructor defaults: cloud period +0x164=1250.0, speeds +0x170=0.75/+0x174=0.1, fog fade +0x344..+0x350 = 0.13/0.19/0.21/0.3 | not used | global `[0x1472e72e8]`; vtable `0x145598ac8` |
+| `0x143bfc830` (459 B) / `0x143bfca00` (417 B) | WeatherFeature wind scheduler: Wait/angle-delta schedule (`0x143bfc830`) and shortest-arc blend (`0x143bfca00`) using session clock ms | viewer `wind.rs` reads the frozen numbers but not scheduler runtime | manager tick `0x142d388e0` slots 51; `WindFeature` block `0x142a01b50` |
+| `0x1422f5d20` (5081 B) | Ambient light XML reader: RainGust +0x200, Snow +0x204, RainParticles +0x37c, RainWetness +0x37d, LightningStrength +0xa94, LightningTimeOfDay +0xa98, WeatherMap +0x844 | not used (only static weather map texture via clouds_117) | caller protected `0x14a3ca0a4`; tag strings listed in 225A |
+| `0x142cd2fe0` (891 B) / `0x142cd37e0` (1516 B) / `0x142cd0150` (1426 B) | CSeasonManager switch/start/serialize: OnSeasonChanged event `0x1456d61e0`; SeasonStartTime +0x50, SeasonEndTime +0x58, pools, effects, current/next season | not used | names `rdgs::CSeasonManager::SwitchToNextSeason`/`StartNextSeason`; serializer tags |
+
+## Job 224 — Anno 1800: the weather, from its data to what one sees (2026-12-30; 224A data side + 224B draw/effects + parent own ambient checks; installed `Anno1800.exe` + shipped files)
+
+
+**[`checks`, 2026-12-30: job 224, the readers and formulas read again in today's `Anno1800.exe` and in the shipped `environment.fx` / `functions_wetness.fxh`.]**
+
+- **confirmed 2026-12-30:** the reader of one WeatherConfig `0x1421285c0` (fields at `+0/+4/+8/+0xC/+0x10/+0x18`); the choice of the
+  preset `0x14028e470` (override, else 3 with the Christmas flag `0x1468c7710`, else 0) and that it starts in phase 2; the region bits
+  at `0x14028efb8`; the tick `0x14028c950` (approach 0.004 for each tick); the density `0x14028ebe0`, all three phases; the blend
+  of light, fog, sun and cloud `0x141e74050` with all its numbers; the four snow weights and their timer `0x141d8ba60`; the gates and
+  draws of rain `0x141e33e60` and snow `0x141e33860`; in the shader `vsSnow`, `GetNewPosition`, `GetRainWindDir` and the culling in `gsRain`.
+- **WRONG, 2026-12-30: "lightning only if a script raises `W+0x1c4`; activation in normal play UNKNOWN".** `0x141e74d10` (the storm step,
+  each frame) raises it itself: `0x141e74d2c` compares the rain density (region's Rain + weather, kept in 0..1) with 1. At 1 the storm
+  runs; below 1 it is put back (`0x141e74d38`-`0x141e74d55`) and nothing flashes. No script is needed.
+  - Formula: next strike = now + 3000 + random(0..1) * (9000 - 3000) ms (`+0xdc` = 3000, `+0xd8` = 6000); one of 6 patterns with up to 8
+    times each (`+0xe4 + pattern * 32`); a time counts for 300 ms (`+0xd4`); flash = clamp(flash + ms * 0.08, 0, 1) while it rises, and
+    clamp(flash - ms * 0.008, 0, 1) while it falls, turning at 1 (`0x141e75215`-`0x141e752a1`). A sound event only when `+0xe0` is not -1;
+    its start value is -1, so none.
+  - What one sees: with the maximum densities given below (Default rain 0.3, Storm 0.5) **neither flashes**; only the presets that reach 1
+    do (Apocalyptic, FirstPersonNonsense_Rain), or a region whose own Rain is 1.
+- **Not said below and needed by who builds it:** a preset whose MinDensity is above 0 (Storm, Apocalyptic, FirstPersonNonsense_Rain)
+  never leaves its fade-out: the counter is set to 0 each time (`0x14028ed77`) and the density is held at MinDensity, so that rain never
+  stops. Only with MinDensity 0 (Default rain) does it stop, wait and begin again.
+- **A lead for the UNKNOWN "exact rain RT sizes":** `vsRain` reads 16000 x 3 texels (x = id % 16000, y = id / 16000; 48000 points).
+- **Not read again, so still leads:** the numbers of the shipped presets and the region table, ActionSetWeather, how the density reaches
+  `W`, the wind's scheduler `0x1468c6cf0`, puddles, scattering `0x141da2ef0`, WindIndicatorDecalCfg, the fog bank, the cloud layer, the debris.
+
+**Short answer.**
+- **(a) `WeatherFeature` asset 140832** (assets.xml 737776; 6 presets in table `0x145075148`: Default, Storm, Apocalyptic, ChristmasModerate_ForceAllowSnow, FirstPersonNonsense_Rain, FirstPersonNonsense_Snow; `<WeatherStates>/Orkan/WeatherOfDoom` have 0 rows in all 24,433 text files, old note WRONG) is read by parser **`0x142129050`** (table `0x1452c0140`; PROVEN 500 B): presets at record+0x10+pr·0x80, per preset `0x14fcf4860` reads 3 `WeatherConfigs` at slot+0..+2·0x20 (table `0x145075178`: Snow 0, Rain 1, SnowRain 2; fields `MinDensityChange` +0, `MaxDensityChange` +4, `MinDensity` +8, `MaxDensity` +0xC floats; `MinTimeUntilNextDensityUpdate` +0x10, `MaxTimeUntilNextDensityUpdate` +0x18 int64 via `0x1421285c0`), `Wind` at slot+0x60 (`ChangeInterval` +0x60, `ChangeIntervalRandomDeviation` +0x68, `BlendInterval` +0x70 int64; `MaxDirectionChange` +0x78 float; only Default and Christmas have Wind blocks = 2, not one); `RainFadeOutDenominator` record+0x310 int32 = 35, `RainFadeInDenominator` +0x314 int32 = 35, `WindIndicatorDecalCfg` +0x318 heap string (`wind_direction_decal.cfg`). Session **WeatherManager** (factory `0x1402a4d80` case 142 at `0x1402a5de7`, "WeatherManager", vtable `0x145074fa8`, reached via `0x14028c100` = q[session+0x4a8]) selects preset index `pr` (word `mgr+0x68`) only when override byte `mgr+0x6a` != 0; else `pr = 3` (Christmas) when `0x1468c7710()` true (game-setup flag bit + region index 1 Moderate), else `0` Default; reload on first tick (`0x14028c950`), `ActionSetWeather 0x14153e2c0` (`0x14028f8b0`), command handlers `0x1413ffef0`/`0x141532d70`. Region parser `0x142364fd0`: `RegionID` → word region+0x18 index in `0x14519ced0` (0 Meta,1 Moderate,...), `AllowedWeather` → dword region+0x48 3-bit mask (bit 0 Snow,1 Rain,2 SnowRain); shipped only 5000000 Region Moderate and 5000001 South America have `Rain` (mask 2). `ActionSetWeather` `OnExecute 0x14153e2c0` reads 3-bit `WeatherTypes` (+0x40 via `0x14153e1e0`/`0x141bd0f50`; properties reader `0x14205a5c0` mask +0x10) and `0x14028f8b0(mgr, type or 0xffffffff)` enables entries/clears densities; mirage `0x14028fbf0` sets mgr+0xa5 and env flag 0x4000.
+- **(b) Density update formula (PROVEN, 224A §4):** three entries (0 Snow,1 Rain,2 SnowRain) at mgr vector `+0x38` stride 0x48; densities live mgr+0x50 Rain, +0x54 Snow, +0x58 SnowRain. Timer `period = draw_int(RNG, MinTimeUntilNextDensityUpdate, MaxTimeUntilNextDensityUpdate)` via `0x141fa95d0` = `floor((w·(hi−lo+1))>>32)+lo` ms; when due, `step = draw_float(RNG, MinDensityChange, MaxDensityChange)` via `0x141fa9690` = `(floor((w·1000001)>>32)/1000000)·(b−a)+a`; update `0x14028ebe0`: types 0/1: count>10 → phase=(T>MinDensity); phase 1 fade-out `T -= step`, `period /= int32[record+0x310]` (RainFadeOutDenominator 35), if T<=0 phase=2; phase 0 fade-in `T += step`, `period /= int32[record+0x314]` (RainFadeInDenominator 35); type 2: phase 2→1, after 10 updates phase 1→0 with T=uniform(MinDensity,MaxDensity), phase 0 after 3 updates → phase 1 T=MinDensity; clamp T to [MinDensity,MaxDensity]. Tick `0x14028c950` moves current D toward T by at most 0.004 per tick (`0x14028cac1..cb02`), copies to mgr+0x50/+0x54/+0x58, and sends densities to env: rain op 0x105 `0x141c68540` writes `A+0x4d18 = clamp(rain,0,1)`; snow op 0x104 `0x14f8fc990` writes `A+0x4d14`; activation copies to live weather W (`q[0x1462bc7c8]`) `W+8 = clamp(A+0x4d14,0,1)` snow, `W+0xc = clamp(A+0x4d18,0,1)` rain (`0x141e965f0`/`0x141e65f90`). Numeric check from shipped Default Rain (Min 0, Max 0.3, change 0.03..0.07, times 150000..300000): step range, phase 2 wait period 150000..300000 ms; every phase 0/1 update divides period by 35 -> 150000/35=4285..300000/35=8571 ms; Default Snow starts phase 2 (first 10 timer fires undivided 10000..15000 ms, then phase 0 285..428 ms), density constant 0.9. Christmas forced snow: when 0x1468c7710 true and clock−mgr+0x60 > 0x83d600 (8,640,000 ms), entry target/current=0.5, mgr+0x54=0.5, period 11000.
+- **(c) What draws rain and snow (PROVEN, 224B):** shipped `data/shaders/fx/environment.fx` (60,100 B, 1,999 lines; loaded by `0x141d8a4d0` at `0x141d8a844`, defines SNOW_CELL_SIZE 10/EXTENDS 30, RAIN_CELL_SIZE 8/EXTENDS 30, DEBRIS_CELL_SIZE 4/EXTENDS 60) with techniques way 0 `Snow` (`vsSnow/gsSnow/psSnow`, 1000 points, snow.png, `cSnowTex`), way 1 `RainParticle` (`vsRainParticle/psRainParticle`, two-MRT position/velocity textures `cRainPositions`/`cRainVelocities`, double-buffer parity `0x141d8bb90` (`+0x58=(+0x58−1)&1`)), way 2 `Rain` (`vsRain/gsRain/psRain`, 48000 points, `cRainTex` rainstreak.dds, `cSplashTex` rainsplash.dds, gust `cRainGustIntensity`, `cRainDensity`), way 3 `Debris` (64 points, debris.psd), way 4 `CloudLayer` (cloud_layer.png), way 5 `FogBank` (fog.png). Pass `RegisterPasses 0x141c389b0` registers "Transparent Environment" (`0x141c390c8` → `0x141c39780` → `0x141e32790`→`0x141e34c10` fog bank) and "CloudLayer, Rain & Snow etc." (`0x141c391f1` → `0x141c39830`: Snow `0x141e33860`, RainParticle+Rain `0x141e33e60`, Debris `0x141e34290`, CloudLayer `0x141e34820`), both passId 6/subId 21. `cbEnvironment` 108 B written by `0x141f12590` from `arg2+0x78 = state+0x88` (arg2 = state+0x10): cWeatherCellPosition, cWeatherVisibilities (snow weights `clamp((t4−k·0.25)·4,0,1)`, t4=clamp(A+0xbac+W+8)), cCloudTexCoord0/1/2 (`0x141e34820` scrolls at factors 0.01/0.008/0.006 from W+0x2c/+0x30/+0x28 and clock step `float(u32(i[A+0x3c]))/1000`), cCloudParameters, cSnowTimer, cRainGustIntensity=clamp(A+0xba8+W+0x10,0,1), cRainParticleCount=48000. Textures loaded by `0x141e739e0`: snow.png, rainstreak.dds, rainsplash.dds, cloud_layer.png, fog.png, debris.psd (rainsplash2_bump.dds is water ripple map `0x141ec3510`, not weather). cWetness=clamp(B+0xb00+W+0x14,0,1), cRainDensity=clamp(B+0xb04+W+0xc,0,1), cSkyCloudDensity, cWind* written by cbPerFrame fill `0x141e678a0`.
+- **(d) What else density changes (PROVEN, 224B):** weather blend `0x141e74050(W, B=A+0xa0)` when rain/snow >0: `t2 = max(clamp(B+0xb04+W+0xc), clamp(B+0xb0c+W+8))·B+0xb10` (WeatherFogDensity); ambient/diffuse colors scale by 0.9/luma and 0.55, HorizonColor lerp toward 0.15·old + 0.85·t12·WeatherFogColor; ZenithColor toward 0.15·old + 0.68·t12·WeatherFogColor (0.80·0.85); three atmosphere scalars lerp to 0.01/3.5/0.1; SunColor rgb lerp to 0.2 and alpha to 1.0 by t2², CloudParams[0] *= 1−0.6·t2, CloudParams[1] += 0.2·t2; lightning state machine `0x141e74d10` driven by rain density and W+0xd4..+0xe0 (defaults 300/6000/3000/−1; W+0xd0=15 read by caller 0x141e74050 for flash strength; only if script raises W+0x1c4 — no shipped WeatherFeature tag; normal-play activation UNKNOWN). Wetness: `ApplyPuddles` (functions_wetness.fxh 10-41) mudFactor/accumulatedWater thresholds 1−cWetness ±0.2, albedo ×0.8, gloss→1, metallic→0, normal up; `ApplyRainRipples` (functions_water.fxh 247-280) intensity `3·strength·cRainDensity^0.33·(1−saturate(|pos−cam|/180))^3` (shader exponent 0.33, not 1/3). Sound: no direct sound/RTPC call in weather manager (vt48/vt49 on 0x1462d5ba0 unproven, I4); SessionSoundConfig reader `0x1420baa60` reads `RainRtpc` +0xc64, `SnowRtpc` +0xc68; `0x14076adb0` (120 B) resolves asset 9899004, reads `i[r2+0xc64]` (RainRtpc id), resolves parameter via `0x142024490` -> `i[+0x10]`, calls `0x144020180(q[0x1462fa080], v2, farg2)`; who passes rain density is still UNKNOWN; Wwise events UNKNOWN. Wind: WeatherFeature `<Wind>`+gust+ambient `WindStrength` via `0x141e73f10` (heading = A+0xbc8+W+0x24; strength clamp(A+0xbcc+W+0x1c+W+0x20,0.1,4)); rain/snow density does not change wind; wind feeds snow/rain/debris/clouds/water; cloud shadows use wind. Ambient `<Atmosphere>` reader `0x141c6e030` fields: SkyCloudDensity +0x3b0, Debris +0x3b4, Wetness +0x3b8, Rain +0x3bc, RainGust +0x3c0, Snow +0x3c4, WeatherFogDensity +0x3c8, WeatherFogColor +0x3cc (block offsets +0xaf8..+0xb14). **[WRONG, 2026-12-30, `checks`: the lightning needs no script; it runs by itself as soon as the rain density is 1 (`0x141e74d2c`), see the mark under "Job 224"]**
+- **(e) `WindIndicatorDecalCfg`:** tag parsed by `0x142129050` into WeatherFeature+0x318 heap string (`0x1421291f6`/`0x142129234`) = `data/graphics/effects/feedback/wind_direction_decal.cfg`, a standard single-particle decal config with `wind_direction_decal.rdp` (1 particle, 28 frames, frame time 33.333 ms looped, `icon_wind_direction.psd`, Scale 3.4, Alpha 0.59, Color 0.667). **Consumer found (2026-12-30):** `0x1408ed370` (area/site effect logic, called from table entry `0x1408e4840` at `0x1408e4865`) resolves WeatherFeature 140832 and reads `q[r24+0x318]` at `0x1408ed9ef/v97`; when non-null it scans the wide-string length and passes that path (arg5) to `0x141c587d0(q[0x1462d6d58], u16(effectId), 4, arg, path, &s_b8, ...)` at `0x1408edbfb` (effect start helper: copies the string into effect object property via `vt7(..., (len+1)*2+2, arg5)` at `0x141c58886`); when WeatherFeature is absent/type 0 it uses fallback string `q[q[0x1462da328]+0x10a8]`. Exact play state/when the effect starts is still UNKNOWN (not runtime-traced); old "arrow on water" remains INFERRED.
+- **Our viewer today:** no weather drawing at all in `rust/render`/`rust/files` (no rain/snow/wetness/weather fog/lightning pass; grep hits are comments/117 strings/const names only, not an 1800 weather pass); `daylight_1800.rs` reads ambient light/day curves but no weather tags (wind fields `windstrength`/`winddirection` at lines 438-439); `cloud_shadow_1800.rs` drifts cloud shadows with wind; `wind.rs` reads only Default `<Wind>` tags statically for cloth/clouds (lines 36-47); `regions.rs:172` treats WeatherFeature as a non-piece asset class; density state, AllowedWeather, ActionSetWeather, RainFade denominators, WindIndicatorDecalCfg are NOT PRESENT.
+- **Not read/UNKNOWN:** command-handler packet sources writing override block (`0x1413ffef0`, `0x141532d70`) and writer of mgr+0x6a; tick cadence of slot 48 (0.004 per tick not per second); sound RTPC consumers/Wwise rain/snow events; when the `WindIndicatorDecalCfg` effect starts (consumer `0x1408ed370` known, play state not); `cbMaterialSnow.cSnowDensity` writer; exact rain RT sizes/parity semantics; `RegisterPass` body ordering; lightning activation in normal play; Arctic env parameter command semantics (call args 128/-1 known); second preset reader `0x142128b70`/`0x14fcf5470` consumer; protected 117 not involved. Old docs marked at places: water map shipped check (WRONG), cloth "Only Default has Wind" (WRONG), particles §1 offsets (WRONG/imprecise), particles lightning (partly WRONG/refined). **[WRONG, 2026-12-30, `checks`: the lightning needs no script; it runs by itself as soon as the rain density is 1 (`0x141e74d2c`), see the mark under "Job 224"]**
+
+### Job 224A — Anno 1800 weather, data side (letter (a) and part of (d))
+
+Date: 2026-12-30. Game: **Anno 1800 only** (installed `Anno1800.exe`, read with `tools\dev\anno_research.exe 1800 ...`; shipped files from the installed `maindata`). No Anno 117 value was used or compared. No repo file was edited; this file is scratch only.
+
+Scope: the `WeatherFeature` reader and every tag with its field offset; which preset a session/region takes and when it changes; `ActionSetWeather`; region `WeatherTypes` / `AllowedWeather`; and the data-side part of (d): what the density/settings change through data (ambient fields, sound RTPC ids, wind fields). The drawing pass is NOT in this piece (224B). Densities' own update formulas are included because the field behaviour cannot be stated without them.
+
+---
+
+## 0. Answer in short (wanted letter by letter)
+
+**(a) Reader and every tag with its field offset.**
+- `WeatherFeature` (asset 140832, `assets.xml` line 737776) is read by parser **`0x142129050`** (500 B; in table `0x1452c0140`; PROVEN, §3 rows 1–9). Record base `r2` = result of `0x142015e90(assetMgr.vt3(140832))` (asset-values object).
+  - `WeatherPresets`: 6 fixed child names, table `0x145075148` = `Default` (0), `Storm` (1), `Apocalyptic` (2), `ChristmasModerate_ForceAllowSnow` (3), `FirstPersonNonsense_Rain` (4), `FirstPersonNonsense_Snow` (5); each goes to **`record+0x10 + pr*0x80`** (slot 0x80 B). Missing child = copy of template slot (`0x14fcf62a0`) or zeroed default (`0x142128d70`/`0x142128760`).
+  - per preset `WeatherConfigs` (`0x14fcf4860`): 3 fixed names, table `0x145075178` = `Snow` (0), `Rain` (1), `SnowRain` (2); each at **`slot+0x00 + ty*0x20`**; parsed by `0x1421285c0`:
+    - `MinDensityChange` **+0x00** float (`0x140090960`→`0x14008bb90`), `MaxDensityChange` **+0x04** float, `MinDensity` **+0x08** float, `MaxDensity` **+0x0c** float, `MinTimeUntilNextDensityUpdate` **+0x10** int64 (reader `0x140090ab0`→`0x14008b9f0`), `MaxTimeUntilNextDensityUpdate` **+0x18** int64 (same int64 reader). (Old doc wrote "+0x0..0x10": WRONG/imprecise, see §6.)
+  - per preset `Wind` (`0x14fcf4860`): at **`slot+0x60`**: `ChangeInterval` **+0x60** int64 (`0x140090ab0`), `ChangeIntervalRandomDeviation` **+0x68** int64, `BlendInterval` **+0x70** int64, `MaxDirectionChange` **+0x78** float (`0x140090960`). Record-relative offsets seen in scheduler `0x1468c6cf0`: `r2+pr*0x80+0x70/+0x78/+0x80/+0x88` (numbering trap: slot = record+0x10; §7, §5.6).
+  - after `WeatherPresets`: `RainFadeOutDenominator` **record+0x310** int32 (`0x140090840`→`0x14008b900`, integer text formatter; `short` said float — WRONG, see §7), `RainFadeInDenominator` **+0x314** int32, `WindIndicatorDecalCfg` **+0x318** qword heap string pointer (presence `0x14008cbc0`, old freed `0x1443d6500`, string read `0x1420a1800`).
+  - second path `0x142128b70`/`0x14fcf5470` reads a preset block under `ContainerValues` (`WeatherConfigs`, `Wind`) with the same field layout (called from `0x142128df0` and `0x1573982b2`; consumer not followed, P10).
+- **Which preset a session takes and when it changes.** Session weather manager is class **"WeatherManager"** (constructed in factory `0x1402a4d80` case type 142 at `0x1402a5de7`, 0xC0 B, vtable `0x145074fa8`, reached via `0x14028c100` = `q[session+0x4a8]`, session `q[q:thread[0x88]+0x1580]`). Preset index `pr` (word `mgr+0x68`) is only used when override byte `mgr+0x6a` != 0; otherwise `pr = 3 (ChristmasModerate_ForceAllowSnow)` if `0x1468c7710()` is true, else `pr = 0 (Default)` (`0x14028e470`, `0x1468c6cf0`). `0x1468c7710()` = game-setup flag `b[q[q[0x1462d5b88]-8]+0x30 +0xfc] & 1` **and** current region record word `[+0x18] == 1` (= `Moderate`, index 1 in table `0x14519ced0`). Reload happens: first tick after construction (`+0xa4=1` cleared at `0x14028c9d9..0x14028c9ed` calls `0x14028e470`+`0x14028ee00`), on `ActionSetWeather` (`0x14028f8b0`→`0x14028e470`), on the session command handler `0x141532d70` (`0x141532fc8/0x141532fd0`, writes whole override block `+0x68..+0x8f`) and on the command handler `0x1413ffef0` (`0x141400313/0x14140031b`). No writer of byte `+0x6a` itself was found inside the weather manager code (only reads; writers of the block are the command handlers above; see §8).
+- **Region tags:** `RegionID` string → word **region+0x18** = index in table `0x14519ced0` (0 Meta, 1 Moderate, 2 Colony01, 3 Arctic, 4 Africa, 5 Mod1, 6 Mod2, 7 Mod3), reader `0x142364fd0` (`0x14236518e 66 45 89 6E 18`); absent inherits `properties.xml` `DefaultValues/Region/RegionID=Moderate` (line 10896) → index 1 for asset 5000000. `AllowedWeather` (Flags) → dword **region+0x48** bit mask, bit = name index of `0x145075178` (0 Snow, 1 Rain, 2 SnowRain); cleared `0x142365712 41 89 7E 48`, set `0x14236587a 43 09 54 86 48` (`or [r14+r8*4+48h], 1<<idx`). `WeatherTypes` on `ActionSetWeather` = the same 3-bit meaning (bit0 Snow, bit1 Rain, bit2 SnowRain): parser `0x14153e1e0`/`0x141bd0f50` (`WeatherTypes`→**+0x40** 0x1402393f0, `ChangeMirageEffect`→**+0x44** bool, `SetMirageEffect`→**+0x45** bool); properties/export reader `0x14205a5c0` builds the 3-bit mask at **arg1+0x10**, bools +0x14/+0x15.
+- **ActionSetWeather** `OnExecute` **`0x14153e2c0`** (1093 B; its own log string "rdgs::CActionSetWeather::OnExecute" @0x1451789a0): gets weather manager (`0x14028c100`); gets action record via vt slot 8 (+0x40) → pointer to the 32-bit WeatherTypes word; if `i[rax]==0` calls `0x14028f8b0(mgr, 0xffffffff)` (clears densities + rebuilds entries, nothing enabled); else for bit bx=0..2 set calls `0x14028f8b0(mgr, bx)` (clears densities `+0x50..+0x5b`, rebuilds entries via `0x14028e470`, clears env rain/snow for region to 0, enables entry with `entry+0x42==bx`: `entry+0x40=1, entry+0x28=10, entry+0x30=0`). Then if ChangeMirageEffect (vt slot 0x50) true, reads SetMirageEffect (vt slot 0x60) → `0x14028fbf0(mgr, bool)`: sets `mgr+0xa5` and adds/removes env parameter `0x4000` (mirage) for local region.
+
+**(d) data side — what the density/settings change through data.**
+- Density state of the three weather types: `mgr+0x50` = **Rain** current density, `mgr+0x54` = **Snow**, `mgr+0x58` = **SnowRain** (init 0; PROVEN, §3 rows 14–17). Each tick `0x14028c950` moves each enabled entry's current (`entry+0x14`) toward target (`entry+0x10`) by at most **0.004** (`0x14550d488`) and copies it to `+0x50/+0x54/+0x58` (type 1→+0x50, 0→+0x54, 2→+0x58).
+- **Ambient/environment:** weather manager calls `0x141c5b0d0` (rain density → env opcode **0x105** → `0x141c68540` writes `A+0x4d18 = clamp(arg,0,1)`; bytes `0x141c685a3 F3 0F 11 80 18 4D 00 00`) and `0x14f8ef2d0` (snow density → env opcode **0x104** → `0x14f8fc990` writes `A+0x4d14`, store at `0x14f8fc9f3` `F3 0F 11 80 14 4D 00 00`). A = scene-settings object `[0x1462bc7d0]+0x28` or a per-region object; both fields are copied to live weather `W=q[0x1462bc7c8]` at session activation: **W+8 = clamp(A+0x4d14,0,1) (snow)** and **W+0xc = clamp(A+0x4d18,0,1) (rain)** at `0x141e965f0` (`0x141e96644..94`) and `0x141e65f90` (`0x141e66126..64`, `0x141e66282..c0`). Ambient document fields that feed the same blend: `<SkyCloudDensity>` +0x3b0, `<Debris>` +0x3b4 (bool), `<Wetness>` +0x3b8, `<Rain>` +0x3bc, `<RainGust>` +0x3c0, `<Snow>` +0x3c4, `<WeatherFogDensity>` +0x3c8, `<WeatherFogColor>` +0x3cc (float4) read by `0x141c6e030` (arg1 = block+0x748, so block offsets +0xaf8 SkyCloudDensity, +0xafc Debris, +0xb00 Wetness, +0xb04 Rain, +0xb08 RainGust, +0xb0c Snow, +0xb10 WeatherFogDensity, +0xb14 WeatherFogColor; PROVEN, §3 rows 43–45). Drawing blend `0x141e74050` (not read again here; drawing side 224B).
+- **Sound:** no direct sound/RTPC call in the weather manager functions (vt48/vt49 on `0x1462d5ba0` unproven, I4). In data, `SessionSoundConfig` parser `0x1420baa60` reads **`RainRtpc` → +0xc64** (int32) and **`SnowRtpc` → +0xc68** (int32) (`0x1420bbb02 lea r8,[r14+0C64h]`, `0x1420bbb09 lea rdx,"RainRtpc"`, `0x1420bbb18 lea r8,[r14+0C68h]`); candidate consumers I saw in the field search were `0x14076adb0` / `0x140dcb0c0`, NOT read in this job → UNKNOWN (sound side is outside this piece, see §8).
+- **Wind:** preset `Wind` tags feed scheduler `0x1468c6cf0` (init from `0x14028e470` at `0x14028e639` with arg2=1; next turn from tick `0x14028c950` at `0x14028cb25` with arg2=0). Fields: `mgr+0x98` next deadline, `+0xa0` current angle offset (rad), `+0xa8/+0xb0` blend start/end clock, `+0xb8/+0xbc` start/target angle; outputs go through `0x14028f750` → `0x141c5b150` (opcode 0x109) → `0x141c68670`, which writes **`W+0x24`** (`0x141c6875d F3 0F 11 41 24`) and calls `0x141e73f10` (live wind `W+0x28` strength, `+0x2c/+0x30` cos/sin; base from ambient `<WindStrength>` `S+0xbcc` and `<WindDirection>` `S+0xbc8`). Default and Christmas preset carry the 4 Wind tags; the other 4 presets inherit zeros (`0x1421286d0`) — with `ChangeInterval=0`, deviation 0, BlendInterval 0, MaxDirectionChange 0.
+- **Christmas forced snow:** when `0x1468c7710()` true (Moderate + feature flag), in `0x14028ee00` when type 0 allowed and `clock(0x1443f3c94) - mgr+0x60 > 0x83d600` (8,640,000 = 2 h 24 min if ms): entry current & target = 0.5, `mgr+0x54=0.5`, `entry+0x38=clock`, `entry+0x30=11000` (0x2af8), `entry+0x28=9`, `entry+0x44=2`, `mgr+0x60=clock` (`0x14028efee..0x14028f007`).
+- **Mirage:** `0x14028fbf0` sets `mgr+0xa5` and calls `0x14f8f2440(env, region, -1, 0x4000)` when on / `0x14f8f40e0(env, region, -1, 0x4000)` when off (region id from local player `0x1400ea2a0`→`0x1408949c0`/`0x1402a84a0`); region-change slots `0x14028c680`→`0x1468c6420` and `0x14028c790`→`0x1468c6a00` branch on region word `[+0x18]`: type 4 (Africa) calls `0x14028fbf0` on/off, type 3 (Arctic) calls `0x14f8f2440(..., 0x4c000009^0xb3fffff6, 494666.25f^0x48f189c8)` (exact id/param not decoded, U4).
+
+---
+
+## 1. Evidence counts
+
+**PROVEN = 52** (45 address/behaviour entries in the §3 table, rows 1–47 minus duplicate row 38 and empty row 48, plus 7 formula/numeric checks in §4); **INFERRED = 5** (I1–I5, §8); **UNKNOWN = 9** (U1–U9, §7).
+
+---
+
+## 2. Shipped-data counts (with the commands that found them)
+
+Commands used (from repo root, scratch `$s=C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job224a`):
+- `anno_research.exe 1800 files "<steam>\Anno 1800\maindata" assets.xml --out $s\data` → 5 `assets.xml` files (main `data33.rda` 289,292,488 B + `dlc10`, `dlc11`, `dlc12`, `eoy21` scenario copies).
+- `anno_research.exe 1800 files ... templates.xml properties.xml --out $s\data2`.
+- `anno_research.exe 1800 census "<steam>\Anno 1800\maindata" $s\census.tsv` → **24,433 text files, 0 not read, 11,879 tags**.
+- Direct scans of the extracted main `assets.xml` (single `Select-String` pass) for the exact lines below.
+
+**Main `assets.xml` (asset 140832, lines 737773–737936; PROVEN, §2 commands above):**
+- `WeatherPresets` **1** element (line 737784) with **6** child presets in this exact order:
+  `Default` (line 737785), `Storm` (737815), `Apocalyptic` (737843), `ChristmasModerate_ForceAllowSnow` (737871), `FirstPersonNonsense_Rain` (737888), `FirstPersonNonsense_Snow` (737912).
+  Code table `0x145075148` names, read byte-by-byte: 0 `Default` @0x14506b408, 1 `Storm` @0x14504e728, 2 `Apocalyptic` @0x145076668, 3 `ChristmasModerate_ForceAllowSnow` @0x145076698, 4 `FirstPersonNonsense_Rain` @0x145076678, 5 `FirstPersonNonsense_Snow` @0x145076608 — identical order (check #8, both lists side by side; my first read of pointer 0x145075170 as 0x145066608 was a transcription slip, actual bytes `08 66 07 45` = 0x145076608 = FirstPersonNonsense_Snow).
+- `WeatherConfigs` **6** elements (lines 737786, 737816, 737844, 737872, 737889, 737913) holding **14** type configs: `Snow` 6, `Rain` 4 (absent in ChristmasModerate_ForceAllowSnow and FirstPersonNonsense_Snow), `SnowRain` 4 (absent in those two).
+- tag occurrences inside asset 140832: `MinDensity` 10, `MaxDensity` 13, `MinDensityChange` 12, `MaxDensityChange` 12, `MinTimeUntilNextDensityUpdate` 14, `MaxTimeUntilNextDensityUpdate` 14; `Wind` blocks **2** (Default lines 737808–737813; ChristmasModerate_ForceAllowSnow lines 737882–737887) with `ChangeInterval` 2×900000, `ChangeIntervalRandomDeviation` 2×300000, `BlendInterval` 2×120000, `MaxDirectionChange` 2×90.
+- `RainFadeOutDenominator` **35** (line 737925), `RainFadeInDenominator` **35** (line 737926), `WindIndicatorDecalCfg` `data/graphics/effects/feedback/wind_direction_decal.cfg` (line 737927).
+- Example numbers of the presets (from the XML read): Default: Snow 0.9/0.9 (no change tags), 10000/15000; Rain change 0.03/0.07, MaxDensity 0.3 (no MinDensity), 150000/300000; SnowRain change 0.05/0.1 MaxDensity 0.3, 45000/75000. Storm: Snow change −0.05/0.05, 0.3/0.5, 10000/15000; Rain 0.06/0.09, 0.3/0.5, 50000/70000; SnowRain 0.06/0.125, 0.15/0.5, 45000/75000. Apocalyptic: Snow −0.05/0.05, 0.8/1, 10000/15000; Rain 0.03/0.07, 0.8/1, 50000/70000; SnowRain 0.1/0.2, 0.4/0.85, 45000/75000. ChristmasModerate_ForceAllowSnow: only Snow change 0.03/0.07, MaxDensity 0.3, 150000/300000 + Wind 900000/300000/120000/90. FirstPersonNonsense_Rain: Snow only times 60000/60000; Rain 0.2/0.2, 0.6/1, 20000/20000; SnowRain 0.1/0.2, 0.4/0.85, 60000/60000. FirstPersonNonsense_Snow: Snow 0.2/0.2, 0.6/1, 20000/20000.
+
+**Regions (main `assets.xml`; PROVEN, §3 row 27):** 5 assets with `<Template>Region</Template>`:
+| asset | line | Name | RegionID (tag) | word +0x18 | AllowedWeather |
+|---|---|---|---|---|---|
+| 5000000 | 1256237 | Region Moderate | absent → default Moderate (properties.xml line 10896) | 1 | `Rain` (line 1256250) = bit 1, mask 2 |
+| 5000001 | 1258404 | Region South America | Colony01 | 2 | `Rain` (line 1258419) = bit 1, mask 2 |
+| 5000005 | 1259952 | Meta | Meta | 0 | absent (0) |
+| 160001 | 3098311 | Arctic Region | Arctic | 3 | absent (0) |
+| 114327 | 3889007 | Region Colony02 | Africa | 4 | absent (0) |
+
+`AllowedWeather` occurs **2** times in main `assets.xml` (both `Rain`). No other region names one (census: 2 files, 4 occurrences = assets.xml 2 + assetspc.xml 2).
+
+**Actions / WeatherTypes (main `assets.xml`; PROVEN, §3 rows 24–26):**
+- `<WeatherTypes>` **4** occurrences: `Snow` 1 (line 4821788, asset 105796 "QI Weather Snow"), `Rain` 3 (4821908 asset 105803 "QI Weather Rain"; 5036550 and 5036781 asset 138575 "Event18_AcidRain").
+- `<ActionSetWeather>` **7** occurrences: line 4821787 (`WeatherTypes Snow`), 4821848 (`<ActionSetWeather />`, asset 105802 "QI Weather Stop"), 4821907 (`Rain`), 5036549 (`Rain`), 5036780 (`Rain`), 5037027 (`ChangeMirageEffect 1`, `SetMirageEffect 1`), 5037247 (`ChangeMirageEffect 1`, `SetMirageEffect 1`).
+
+**Other shipped files:** the 4 scenario/DLC `assets.xml` have **0** `WeatherPresets` (counted each file). Census across all 24,433 text files (tag rows; `files` includes assets.xml + assetspc.xml + properties/templates copies):
+`WeatherPresets` files 5 / occ 5; `WeatherConfigs` 2 / 12; `AllowedWeather` 2 / 4; `WeatherTypes` 2 / 6; `ActionSetWeather` 5 / 14; `WindIndicatorDecalCfg` 2 / 2; `RainFadeOutDenominator` 2 / 2; `RainFadeInDenominator` 2 / 2; `MinDensity` 2 / 20; `MaxDensity` 2 / 26; `MinDensityChange` 2 / 24; `MaxDensityChange` 2 / 24; `MinTimeUntilNextDensityUpdate` 2 / 28; `MaxTimeUntilNextDensityUpdate` 2 / 28; `ChangeInterval` 2 / 4; `ChangeIntervalRandomDeviation` 2 / 4; `BlendInterval` 2 / 4; `MaxDirectionChange` 2 / 4. **`WeatherStates` 0 rows, `Orkan` 0 rows, `WeatherOfDoom` 0 rows** (NOT PRESENT in all shipped text files, census count).
+`properties.xml`: `DefaultContainerValues/WeatherFeature/WeatherPresets` empty (`<WeatherConfigs /> <Wind />`), `DefaultValues/WeatherFeature/WeatherPresets` empty; `Region` DefaultValues `RegionID` = `Moderate` (line 10896). `templates.xml` line 9231 Template `WeatherFeature` has empty `<WeatherFeature />`; Template `Region` line 20103. So every missing weather sub-tag keeps the zero default (`0x142128650`/`0x1421286d0` zeroed struct) and missing region `RegionID` inherits `Moderate`.
+
+---
+
+## 3. Address / byte table (what the code does, viewer use, finds again)
+
+Legend for "viewer": our Rust (see §6). Every address also has the text/bytes that find it after a game update.
+
+| # | Address | Bytes / text | What it does | Viewer | Finds again |
+|---|---|---|---|---|---|
+| 1 | `0x142129050` | 500 B; `0x142129075 48 8D 15 DC 2F 19 03 lea rdx,[0x1452bc058]` "WeatherPresets"; `0x142129082 E8 C9 31 F6 FD call 0x14008c250` | WeatherFeature parser: 6 preset slots `record+0x10+i*0x80`; calls `0x142128a80` (copy default) + `0x14fcf4860`; then `RainFadeOut/In` and `WindIndicatorDecalCfg`. Called from table `0x1452c0140` (asset property parser table). | no | text "WeatherPresets" @0x1452bc058; six table 0x145075148; calls 0x14008c250 |
+| 2 | `0x142129250` → `0x14fcf62a0` | 136 B; `0x14fcf62cc` call `0x142015e90` | gets template/base asset values (`q[arg1+8]`, `+0x40`); used as default preset source | no | call 0x142015e90; reads q[arg1+8] |
+| 3 | `0x142128a80` | 228 B; copies 3×0x60+0x20 bytes | copies a 0x80-byte preset slot (3 configs + wind) | no | call in 0x142129050 @0x1421290e5 |
+| 4 | `0x142128d70` / `0x142128760` / `0x142128650` / `0x1421286d0` | zero-init 0x80/0x20/0x60 defaults | zeroed default preset/config/wind structs (thread-local at 0x146424b70/b90/bc0) | no | tables/copy loops |
+| 5 | `0x14fcf4860` | 589 B; `0x14fcf4913 call 0x14008c250` "WeatherConfigs"; `0x14fcf4922 call 0x1421285c0`; `0x14fcf4a5c call 0x140090960` "MaxDirectionChange" | per-preset parser: 3 config slots `slot+0x00+ty*0x20` (table `0x145075178` Snow/Rain/SnowRain), Wind at `slot+0x60` (ChangeInterval +0x60, Deviation +0x68, BlendInterval +0x70 int64 via `0x140090ab0`; MaxDirectionChange +0x78 float) | no | text "WeatherConfigs" @0x1452bc070, "Wind" @0x1452bc068, "ChangeInterval" @0x1452bbfa0 |
+| 6 | `0x1421285c0` | 139 B; `0x1421285dd call 0x140090960` "MinDensityChange" @0x1452bc028; ... `0x142128629 call 0x140090ab0` "MinTimeUntilNextDensityUpdate" @0x1452bbfd0 | one WeatherConfig: MinDensityChange +0, MaxDensityChange +4, MinDensity +8, MaxDensity +0xC (float); MinTimeUpdate +0x10, MaxTimeUpdate +0x18 (int64) | no | six tag strings @0x1452bc028/010/000/ff0/fd0/fb0 |
+| 7 | `0x142128b70` / `0x14fcf5470` | `0x142128b91` "ContainerValues" @0x1452b20e0; `0x142128bae` "WeatherConfigs"; `0x142128c1a` "Wind"; callers 0x142128df0, 0x1573982b2 | second preset reader under ContainerValues (same 0x80 layout; config defaults `0x142128650`, wind `0x1421286d0`) | no | text "ContainerValues" |
+| 8 | `0x140090840` / `0x140090960` / `0x140090ab0` | 284 B each; call `0x14008b900` (int32 text), `0x14008bb90` (float text), `0x14008b9f0` (int64 text) | generic XML number readers: int32 / float32 / int64; absent tag leaves target unchanged (tail @0x140090a40 returns without writing) | no | call targets 0x14008b900/0x14008bb90/0x14008b9f0 |
+| 9 | `0x1420a1800` | 284 B; `0x14008cbc0` presence test 149 B | reads string tag into `record+0x318` (heap string; old pointer freed by `0x1443d6500`) | no | call in 0x142129050 @0x142129234; text "WindIndicatorDecalCfg" @0x1452bc120 |
+| 10 | `0x142128b70` config copy path: `0x142128c5e..0x142128c94` and `0x14fcf4a23..0x14fcf4a5c` | same strings | (see row 5/7) | no | — |
+| 11 | `0x1402a4d80` (case 142 @ `0x1402a5de7`) | `0x1402a5e0f lea rax,[0x1450765f8]` "WeatherManager"; `0x1402a5e3c lea rax,[0x145074fa8]`; `0x1402a5e43 mov [rbx],rax`; alloc 0xC0 via `0x1443d5968` | session manager factory; builds WeatherManager: fields `+0x38/+0x40/+0x48` vector, `+0x50/+0x54/+0x58=0`, `+0x60=0`, `+0x6a=0`, `+0x6d/0x6f/0x71=0`, `+0x78/0x80/0x88=0`, `+0x8c=0`, `+0x90=0`, `+0x98=0`, `+0xa4=1`, `+0xa5=0`, `+0xa8/+0xb0=0x7fffffffffffffff`, registers callbacks `0x14028e8d0`/`0x14028e900` | no | string "WeatherManager" @0x1450765f8; vtable 0x145074fa8; case 142 in switch 0x1402a4d80 |
+| 12 | `0x145074fa8` slots 45/46/48; `0x14028c100` | `0x14028c148 mov rax,[rbx+4A8h]` | vtable of WeatherManager; slot 45 `0x14028c790`→`0x1468c6a00`, 46 `0x14028c680`→`0x1468c6420` (region changed: Africa toggles mirage via `0x14028fbf0`, Arctic env param via `0x14f8f2440`), 48 `0x14028c950` tick. `0x14028c100` returns `q[session+0x4a8]` from `q[q:thread[0x88]+0x1580]`. | no | vtable 0x145074fa8; `+0x4A8` accessor |
+| 13 | `0x14028c160` | 92 B; `0x14028c17b mov qword [arg1],0x145074fa8` | WeatherManager destructor (resets vtable, frees vector `+0x38`) | no | vtable use at 0x145074fa8 |
+| 14 | `0x14028c950` | 831 B; `0x14028c985 i[arg1+0x90] bit0`; `0x14028c9e5 call 0x14028e470`; `0x14028c9ed call 0x14028ee00`; `0x14028ca87 call 0x141fa95d0`; `0x14028caab movss xmm3,[0x14550d488]` (0.004); `0x14028cae9/caf5/cb02` store `+0x50/+0x54/+0x58`; `0x14028cb07 cmp rbx,[rdi+98h]`; `0x14028cb25 call 0x1468c6cf0`; `0x14028cc66 call 0x14028f750` | WeatherManager tick: reload on `+0xa4`, density timer + update call `0x14028ebe0`, smooth step 0.004 to target, write current density to `+0x50/+0x54/+0x58`, wind deadline/blend/send; early return if bitset `+0x90` bit0 set. | no | slot 48 of 0x145074fa8; table entry 0x145075128 |
+| 15 | `0x14028e470` | 506 B; `0x14028e4a6 FF 50 18` vt3(140832); `0x14028e4bd call 0x142015e90`; `0x14028e4ee 44 38 63 6A cmp [rbx+6ah],r12b`; `0x14028e4f4 0F B7 4B 68 movzx ecx,word [rbx+68h]`; `0x14028e4fa call 0x14028f4b0` (→0x1468c7710); `0x14028e501 BA 03 00 00 00`; `0x14028e509 66 0F 45 CA cmovne cx,dx`; `0x14028e527 48 89 43 40` (clear vector end); `0x14028e554..0x14028e581` load config fields; `0x14028e5bf..0x14028e5d9` optional clamp of `+0x74+8ty`; `0x14028e639 call 0x14028e670`→0x1468c6cf0 | rebuilds the 3 density entries from preset `pr` of WeatherFeature 140832; each entry 0x48 B with target from config (or clamp override), current from `+0x50/+0x54/+0x58`, period 1 ms, last 0, type, phase 2, disabled; calls wind init. | no | refs string 140832 immediate `0x22620`; call 0x142015e90 |
+| 16 | `0x1468c6cf0` | 613 B; `0x1468c6d80 call 0x142015e90`; `0x1468c6dda 45 8B 44 37 78 mov r8d,dword [r15+rsi+78h]`; `0x1468c6df0 49 8B 54 37 70 mov rdx,qword [r15+rsi+70h]`; `0x1468c6deb call 0x141fa95d0`; `0x1468c6e05 48 89 AF 98 00 00 00`; `0x1468c6e27 call 0x141fa9690` (init 0..2π); `0x1468c6e51 movss [rdi+0A0h],xmm0`; `0x1468c6e65 F3 41 0F 10 8C 37 88 00 00 00 movss xmm1,[r15+rsi+88h]`; `0x1468c6e6f 49 8B 9C 37 80 00 00 00 mov rbx,[r15+rsi+80h]`; `0x1468c6e81 mulss xmm1,[0x14550d4dc]` (0.0174532924); `0x1468c6e91 call 0x141fa9690`; `0x1468c6f18 mov [rdi+0B0h],rcx`; `0x1468c6f1f movss [rdi+0BCh],xmm0`; `0x1468c6f3e mov [rdi+0A8h],rax` | wind scheduler: deadline = now + max(0, ChangeInterval + uniform_int(-dev,dev)); arg2=1 init: angle = wrap(uniform_float(0,2π)); arg2=0 next turn: delta = uniform_float(±MaxDirectionChange·π/180), target = wrap(a0+delta,2π), blend start/end/target stored. Record-relative offsets +0x70/+0x78/+0x80/+0x88 (slot-relative +0x60/+0x68/+0x70/+0x78). | `rust/files/src/wind.rs` reads the 4 tags statically (Turning::of_1800), not these offsets | immediate 0x22620; tags ChangeInterval etc; constants 0x14550d4dc |
+| 17 | `0x14028ebe0` | 533 B; `0x14028ec3b call 0x141fa9690` (f4 uniform min/max change); `0x14028ec40 cmp byte [rsi+8Ch],0`; `0x14028ec70 mulss xmm6,[0x14550e1b0]` (−1); `0x14028ecac..0x14028ecba` type 0/1 vs 2; `0x14028eca8..` type 2; `0x14028ed40 FF 47 28`; `0x14028ed45 83 7F 28 0A`; `0x14028ed4b..ed59` phase = T>MinDensity; `0x14028ed6f 48 8B 47 30 mov rax,[rdi+30h]`; `0x14028ed7a 48 99 cqo`; `0x14028ed81 48 63 8B 10 03 00 00 movsxd rcx,dword [rbx+310h]`; `0x14028ed88 48 F7 F9 idiv rcx`; `0x14028ed8e 48 89 47 30`; `0x14028ed94 C7 47 44 02`; `0x14028eda5 addss xmm6,[rdi+10h]`; `0x14028edb1 48 63 8B 14 03 00 00 movsxd rcx,dword [rbx+314h]`; `0x14028edb8 48 F7 F9 idiv rcx`; `0x14028eddb F3 0F 11 47 10` clamp | density update on timer: see §4 formula; uses RainFadeOut/In denominators as int32 divisors on period. | no (formula not in viewer) | constants −1 @0x14550e1b0; offsets +310h/+314h; type switch +0x42 |
+| 18 | `0x14028ee00` | 1706 B; `0x14028ee77 41 80 7C 7C 6D 00` (per-type flag +0x6d+2ty); `0x14028efbe..` region bit test +0x48; `0x14028effe 41 C7 44 24 54 00 00 00 3F` (+0x54=0.5); `0x14028f0c7 call 0x141c5b0d0`; `0x14028f1cd call 0x141c5b050`→0x14f8ef2d0; `0x14028f35a call 0x141c5b0d0`; `0x14028f445/0x14028f486` | applies allowed weather per entry (override pair, preset 3/Christmas, else region `AllowedWeather` bit), enables/disables entry, Christmas forced 0.5 snow, sends densities per type (Snow: rain 0 + snow; Rain: snow 0 + rain; SnowRain: both same). | no | calls 0x141c5b0d0 / 0x141c5b050; region check 0x142026190 |
+| 19 | `0x14028f8b0` | 828 B; `0x14028f8d6 4C 89 61 50` (clear +0x50..+0x57); `0x14028f8da 44 89 61 58`; `0x14028f8de call 0x14028e470`; `0x14028f9a5 call 0x141c5b0d0`; `0x14028fbb0 66 44 39 78 42 cmp [rax+42h],r15w`; `0x14028fbb7 C6 40 40 01`; `0x14028fbbb C7 40 28 0A 00 00 00`; `0x14028fbc2 4C 89 60 30` | weather-type switch: clears all three densities, rebuilds entries, clears env densities for region, then enables entries of type `arg2` with counter 10 and period 0 (next update immediate). arg2=0xffff matches no entry (stop). | no | callers 0x14153e2c0, 0x141603d50 |
+| 20 | `0x14028f750` | 350 B; `0x14028f881 call 0x141c5b150` | sender: packs current wind sample (clock ±100) into env opcode 0x109 for local region (or direct `0x141c68670`) | no | call 0x141c5b150 |
+| 21 | `0x141c5b0d0` / `0x141c5b150` / `0x14f8ef2d0` | 123/172/123 B; `0x141c5b0fd t1.vt6(t1,261)`; `0x141c5b17a t1.vt6(t1,265)`; `0x14f8ef2fd t1.vt6(t1,260)`; fallbacks `0x141c68540` (writes A+0x4d18 clamp), `0x141c68670` (writes W+0x24 @0x141c6875d), `0x14f8fc990` (writes A+0x4d14 @0x14f8fc9f3) | environment-effect senders: opcodes 261 rain density, 260 snow density, 265 wind sample; per-region object if present (`q[env+0x70]+region*8`), else direct write. | viewer reads W+0x28/+0x2c/+0x30 elsewhere (cloud_shadow); not these funcs | immediate 261/265/260 in vt6 calls; fallback targets |
+| 22 | `0x141c68540` | 108 B; `0x141c685a3 F3 0F 11 80 18 4D 00 00 movss [rax+4D18h],xmm0`; clamp min/max 0..1 | opcode 0x105 handler: `A+0x4d18 = clamp(rainDensity,0,1)` | no | store bytes; constant 1 @0x14550d868 |
+| 23 | `0x141c68670` | 274 B; writes `W+0x24` @0x141c6875d, calls `0x141e73f10` @0x141c68762 | opcode 0x109 handler: blends wind angle samples by session clock and writes angle offset `W+0x24`, then updates live wind (cos/sin, strength). | no (viewer uses W fields for cloud shadow) | W global 0x1462bc7c8; call 0x141e73f10 |
+| 24 | `0x14153e2c0` | 1093 B; `0x14153e5e0 call 0x14028c100`; `0x14153e5f7 41 FF 50 40 call [r8+0x40]`; `0x14153e600 83 3C 88 00 cmp dword [rax+rcx*4],0`; `0x14153e614 call 0x14028f8b0`; `0x14153e649 0F A3 D0 bt eax,edx`; `0x14153e654 call 0x14028f8b0`; `0x14153e668 41 FF 50 50 call [r8+0x50]`; `0x14153e675 41 FF 50 60 call [r8+0x60]`; `0x14153e67e call 0x14028fbf0` | ActionSetWeather OnExecute (see §0). Log call `0x14153e524` uses source path `D:\Projects\Anno7\Source\Components\GameSession\Actions\ActionSetWeather.cpp` and "rdgs::CActionSetWeather::OnExecute". | no | strings @0x145178950/0x1451789a0; table 0x1451afac0 |
+| 25 | `0x14153e1e0` / `0x141bd0f50` | 112/100 B; `0x14153e1fe call 0x1402393f0` "WeatherTypes" @0x1451db4a8 → arg1+0x40; `0x14153e214 call 0x140099a40` "ChangeMirageEffect" @0x1451db4b8 → +0x44; `0x14153e22a` "SetMirageEffect" @0x1451db4d0 → +0x45 | ActionSetWeather readers (asset/template record layout); 0x141bd0f50 same without +0x48 tail; both call `0x140a92670(arg1,arg2)` base action parser (not read further). | no | tag strings @0x1451db4a8/b8/d0 |
+| 26 | `0x14205a5c0` | 930 B; `0x14205a612 call 0x14008cbc0` "WeatherTypes"; `0x14205a62d call 0x140077b40`; `0x14205a632 i[arg1+0x10]=0`; loops table 0x145075178 (`0x14205a6b0 q[v6*8+0x145075178]`); bools `0x14205a7...` to +0x14/+0x15 | properties/export default-values reader: splits `WeatherTypes` string, builds 3-bit mask at +0x10 (bits 0..2), ChangeMirageEffect +0x14 bool, SetMirageEffect +0x15 bool. | no | immediate 0x145075178; tag string; table 0x1452aa470 |
+| 27 | `0x142364fd0` | 11884 B; `0x142365075 call 0x140077b40` "RegionID" @0x1452f7ce0; `0x1423650e3 mov r14,[rcx+rax*8+0x519CED0h]`; `0x14236518e 66 45 89 6E 18 mov word [r14+18h],r13w`; `0x142365712 41 89 7E 48` (clear flags); `0x142365703 call 0x140077b40` "AllowedWeather" @0x1452f7da0; `0x14236587a 43 09 54 86 48 or [r14+r8*4+48h],edx` | Region parser (large asset Region record): RegionID string → index 0..7 word `+0x18` (default inherits); AllowedWeather Flags → bit mask `+0x48` (bit = index in 0x145075178, 0..2). Other region tags read in same function (Amberte, Trees, etc.; not this piece). | no | tag strings @0x1452f7ce0 / 0x1452f7da0; table 0x14519ced0; table 0x145075178 |
+| 28 | `0x142026290` / `0x142026190` | 253 B each; call `0x14209ef50(arg1+8,&s_58,&home_8)` with size 704 / 703 respectively | accessors returning record pointers: 0x142026290 → object with GUID `+0x10` (region asset); 0x142026190 → region record. Used by 0x14028ee00 and 0x1468c7710. | no | size immediates 704/703; call 0x14209ef50 |
+| 29 | `0x1400ea2a0` / `0x1408949c0` / `0x1402a84a0` | call chain in 0x14028ee00 @0x14028ef60..0x14028efa6 | local player → current region entity / region id; exact rules not decoded here (used only as routed by 0x14028ee00). | no | call addresses in 0x14028ee00 |
+| 30 | `0x1413ffef0` (via `0x14152ab30`) | `0x141400281..0x141400313`: compares packet `u8(v23>>16)` with `b[r6+0x6a]` and `s_98` with `w[r6+0x68]`; `0x1414002f4 v[r6+0x68]`, `0x1414002fd v[r6+0x78]`, `0x141400307 d[r6+0x88]`; `0x141400313 call 0x14028e470`; `0x14140031b call 0x14028ee00`; caller `0x14152ab30` 646 B | session command handler: for packet u16(arg2)<=15, i16(arg3)=6 (branch 0x141400101) copies preset + per-type override block into WeatherManager `+0x68..+0x8f`, then reloads entries and applies. Exact packet source/caller not traced. | no | compares +0x6a/+0x68; calls 0x14028e470/0x14028ee00 |
+| 31 | `0x141532d70` | 777 B; `0x141532eec call 0x14028c100`; `0x141532f68 cmp w[t7],5`; `0x141532f9f w[&s_a8+ty*2+0x4c]=257`; `0x141532faa v[r4+0x68]`, `0x141532fb3 v[r4+0x78]`, `0x141532fbd d[r4+0x88]`; `0x141532fc8 call 0x14028e470`; `0x141532fd0 call 0x14028ee00` | session command handler (same family, from `0x1402aa9b0`): builds override block from two packet words (preset 0..5 and type 0..2; pair set to 0x0101 = bytes flag 1, value 1), writes `+0x68..+0x8f`, reloads/applies. Exact meaning of pair/fields inferred only from layout (I1). | no | calls 0x14028c100/0x14028e470/0x14028ee00; immediates 257/0x4c |
+| 32 | `0x14028cc90` | 6078 B; `0x14028d228` displays preset name (table 0x145075148, "WeatherPreset: " @0x145076818); reads `+0x68/+0x6a/+0xa5/+0x90`; calls 0x1468c7710; strings `SetChangeWind()`, `ToggleWindRender()`, `Toggle Mirage Effect`, `Rain & Snow` | debug panel of WeatherManager (read-only display + debug toggles in this function; no direct write to `+0x68/+0x6a` found here). Not called in normal play unless debug UI opened. | no | strings @0x145076818 / 0x145076718 / 0x145076740 |
+| 33 | `0x141603d50` | 45 B; `0x141603d58 call 0x14028c100`; `0x141603d72 call 0x14028f8b0(r2,u16(arg1))` | thin wrapper: callers 0x140361240 / 0x1415ec380 "use" it as callback; sets a weather type by u16 arg. | no | call chain 0x14028c100→0x14028f8b0 |
+| 34 | `0x14028fbf0` | 192 B; `0x14028fc0e b[arg1+0xa5]=arg2`; `0x14028fc62 call 0x14f8f2440(...,0x4000)`; `0x14028fca0 call 0x14f8f40e0(...,0x4000)` | mirage on/off: stored at `mgr+0xa5`; sends/removes env flag 0x4000 for local region. | no | immediate 0x4000; byte +0xa5 |
+| 35 | `0x14028c680`→`0x1468c6420`, `0x14028c790`→`0x1468c6a00` | 298/295 B; `0x1468c64a6 call 0x142026190`; region type `w[r4+0x18]`: 3→`0x14f8f2440`, 4→`0x14028fbf0(1)`; 0x1468c6a00 type 4→`0x14028fbf0(0)` | vtable slots 46/45: region-type change side effects (Africa mirage on/off; Arctic env parameter). Exact Arctic parameter expression `0x4c000009^0xb3fffff6`, `494666.25f^0x48f189c8` not simplified/decoded (U4). | no | vtable slots 45/46; call 0x142026190 |
+| 36 | `0x14028f4b0` | 34 B; tail-call `0x1468c7710` | wrapper called from 0x14028e470, 0x14028ee00, 0x1468c6cf0, 0x14028cc90. | no | call 0x1468c7710 |
+| 37 | `0x1468c7710` | 174 B; reads `q[0x1462d5b88]`, `0x1462da330`; `(b[q[v1+0x30]+0xfc]&1)`; region lookup `0x142026290`/`0x142026190`; `w[r5+0x18]==1` | returns true when game-setup flag bit set AND current region is index 1 (Moderate); selects Christmas preset 3 and snow allowance. Flag name at +0xfc not read (U3). | no | q[0x1462d5b88]; region word +0x18 vs 1 |
+| 38 | `0x14028ebe0` (already row 17) | — | — | — | — |
+| 39 | `0x141fa95d0` | 93 B; body `((i[arg1 + i[arg1]*4 + 8] * (arg3 - arg2 + 1)) >> 32) + arg2`; calls `0x141fa9710` | integer uniform RNG draw in [arg2,arg3] inclusive from 32-bit state word (state struct from `0x1402667e0()+0x38`). | no | call 0x141fa95d0; formula line |
+| 40 | `0x141fa9690` | 118 B; `*1000001 (0xf4241) >>32 /1000000 *(b-a)+a`; 1000000 @0x14550e004 | float uniform draw [a,b] from 32-bit state word (two constants 1000001 and 1000000). | no | constants 0xf4241 / 0x14550e004 |
+| 41 | `0x141fa9710` | 35 B | advances the RNG state word (LCG-looking; exact seed formula not decoded here, state update proven by call sites; state layout 0x38 in object 0x1402667e0). | no | call 0x141fa9710 |
+| 42 | `0x1420baa60` | 4718 B; `0x1420bbb02 4D 8D 86 64 0C 00 00 lea r8,[r14+0C64h]`; `0x1420bbb09 48 8D 15 50 A8 1F 03 lea rdx,[0x1452b6360]` "RainRtpc"; `0x1420bbb13 call 0x140090840`; `0x1420bbb18 lea r8,[r14+0C68h]`; `0x1420bbb29 call 0x140090840` "SnowRtpc" | SessionSoundConfig parser (asset 9899004 per sound.md, not re-read): `RainRtpc` +0xc64 int32, `SnowRtpc` +0xc68 int32. Consumers not read: field hits `0x14076adb0`, `0x140dcb0c0` (U2). | no | strings "RainRtpc" @0x1452b6360 / "SnowRtpc" @0x1452b6350; offsets +0xC64/+0xC68 |
+| 43 | `0x141c6e030` | 1503 B; `0x141c6e175 call 0x140090960` "Wetness" @0x1450e0638 → arg1+0x3b8; `0x141c6e18b` "Rain" @0x14507658c → +0x3bc; `0x141c6e1a1` "RainGust" @0x1451e8bc0 → +0x3c0; `0x141c6e1b7` "Snow" @0x145075d00 → +0x3c4; `0x141c6e1cd` "WeatherFogDensity" @0x1451e8be8 → +0x3c8; `0x141c6e1e3 call 0x141ceeed0` "WeatherFogColor" @0x1451e8bd8 → +0x3cc; Debris +0x3b4; SkyCloudDensity +0x3b0 | ambient `<Atmosphere>` reader (arg1 = ambient block+0x748; so block fields +0xb00/+0xb04/+0xb08/+0xb0c/+0xb10/+0xb14); called from `0x141c70b20` @0x141c71346. These are the ambient document's weather numbers that the env/weather blend reads (drawing side 224B). | ambient docs read in `daylight_1800.rs` (other fields; wind lines 421-422) | tag strings 0x1450e0638 etc. |
+| 44 | `0x141c70b20` | 3783 B; calls 0x141c6e030 @0x141c71346; uses `RainTintEnabled` @0x141c70cc3 | CAmbientSettings reader (61 tags; old map §J). RainTintEnabled is one ambient tag (block+0x89) | daylight_1800 reads ambient doc fields it knows | tags @0x1451e89c0 |
+| 45 | `0x141e965f0` / `0x141e65f90` | `0x141e965f0` 173 B reads A+0x4d14/4d18 (`0x141e96644`, `0x141e9665c` maxss), writes W+8/W+0xc; `0x141e65f90` 1104 B reads `0x141e66126..64`, `0x141e66282..c0` | activation paths copying ambient env snow/rain base into live weather W (W+8 snow, W+0xc rain). Field search of 0x4d14/0x4d18: only these two functions (plus unrelated stack hits and the writer `0x141dbb0c6`). | no | globals 0x1462bc7c8 / 0x1462bc7d0; offsets 4D14h/4D18h |
+| 46 | `0x1413ffef0` / `0x141532d70` (rows 30–31) | — | override-block command writers | no | — |
+| 47 | `0x14028cc90` (row 32) | — | debug panel | no | — |
+| 48 | `0x14028d70`? (none) | — | — | — | — |
+
+Instruction-byte citations needed for old leads (copied from `code` dumps):
+- `0x142129050`: `0x142129075 48 8D 15 DC 2F 19 03`, `0x142129082 E8 C9 31 F6 FD`, `0x1421291be 4D 8D 84 24 10 03 00 00`, `0x1421291c9 48 8D 15 70 2E 19 03`, `0x1421291e0 E8 54 76 F6 FD`, `0x142129204 49 8B 8C 24 18 03 00 00`, `0x14212920c 49 C7 84 24 18 03 00 00 00 00 00 00`.
+- `0x1421285c0`: `0x1421285d3 48 8D 15 4E 3A 19 03`, `0x1421285dd E8 7E 83 F6 FD`, `0x1421285e2 4C 8D 43 04`, `0x142128608 4C 8D 43 0C`, `0x14212861b 4C 8D 43 10`, `0x142128622 48 8D 15 A7 39 19 03`, `0x142128629 E8 82 84 F6 FD`.
+- `0x14fcf4860`: `0x14fcf48d6 41 89 06` (copy config), `0x14fcf4913 E8 38 79 39 F0`, `0x14fcf4922 E8 99 3C 43 F2`, `0x14fcf492d 48 8D 15 44 08 38 F5` (config names table), `0x14fcf4a23` call `0x140090ab0`.
+- `0x14028e470`: `0x14028e4a6 FF 50 18`, `0x14028e4bd E8 CE 79 D8 01`, `0x14028e4ee 44 38 63 6A`, `0x14028e4f4 0F B7 4B 68`, `0x14028e4fa E8 B1 0F 00 00`, `0x14028e509 66 0F 45 CA`, `0x14028e554 F3 0F 10 49 04`, `0x14028e55d F3 0F 10 01`, `0x14028e561 F3 0F 10 51 08`, `0x14028e5d6 0F 28 D1` (clamp max), `0x14028e639 E8 32 00 00 00`.
+- `0x14028ee00`: `0x14028ee77 41 80 7C 7C 6D 00`, `0x14028ee7f 41 0F B6 44 7C 6C`, `0x14028efae 0F 84 E1 04 00 00`, `0x14028effe 41 C7 44 24 54 00 00 00 3F`, `0x14028f0c7 E8 04 C0 9C 01`, `0x14028f1cd E8 7E BE 9C 01`.
+- `0x14028f8b0`: `0x14028f8d6 4C 89 61 50`, `0x14028f8da 44 89 61 58`, `0x14028f8de E8 8D EB FF FF`, `0x14028f9a5 E8 26 B7 9C 01`, `0x14028fbb0 66 44 39 78 42`, `0x14028fbb7 C6 40 40 01`, `0x14028fbbb C7 40 28 0A 00 00 00`, `0x14028fbc2 4C 89 60 30`.
+- `0x14153e2c0`: `0x14153e5e0 E8 1B DB D4 FE`, `0x14153e5f7 41 FF 50 40`, `0x14153e600 83 3C 88 00`, `0x14153e614 E8 97 12 D5 FE`, `0x14153e649 0F A3 D0`, `0x14153e654 E8 57 12 D5 FE`, `0x14153e668 41 FF 50 50`, `0x14153e675 41 FF 50 60`, `0x14153e67e E8 6D 15 D5 FE`.
+- `0x142364fd0`: `0x14236518e 66 45 89 6E 18`, `0x142365712 41 89 7E 48`, `0x142365703 48 8D 15 96 26 F9 02`, `0x14236587a 43 09 54 86 48`.
+
+---
+
+## 4. Formulas whole, with units and numeric checks from the shipped file
+
+All formulas are copied from `short`/`code` at the addresses given. Variables: `D` = density in 0..1 (unitless fraction; clamped to the config's MinDensity..MaxDensity); `T` = target density; `period` = time until next density update in **milliseconds** (int64); `clock` = session clock in ms (session kind 7 q[session+0x518], else `q[0x1462bc248]+0x78+0x64`).
+
+### 4.1 Uniform integer draw (timer) — `0x141fa95d0` (PROVEN, §3 row 39)
+```
+draw_int(w, lo, hi) = floor( (w * (hi - lo + 1)) >> 32 ) + lo        // w = 32-bit RNG state word, lo/hi signed int32
+```
+Check with Default Rain `lo=150000, hi=300000` (lo/hi are int32 from record +0x18/+0x20 on entry):
+- w=0 → 0 + 150000 = **150000 ms**
+- w=0x80000000 → floor(2147483648·150001 / 2^32) + 150000 = 75000 + 150000 = **225000 ms**
+- w=0xFFFFFFFF → floor(4294967295·150001 / 2^32) + 150000 = 150000 + 150000 = **300000 ms**
+So result is in [MinTime, MaxTime] inclusive; with Default Rain 150000..300000 ms. Window 150000..300000 is the max deviation 150000 ms around the midpoint 225000 ms.
+
+### 4.2 Uniform float draw (density change / wind angle) — `0x141fa9690` (PROVEN, §3 row 40)
+```
+u = floor( (w * 1000001) >> 32 ) / 1000000          // = floor((w*0xf4241)/2^32)/1e6 in [0,1]
+draw_float(w, a, b) = u * (b - a) + a
+```
+Constants: 1000001 = 0xf4241, 1000000 @0x14550e004, formula `... float(...)/1000000 * (farg3-farg2) + farg2`.
+Check Default Rain delta `a=0.03, b=0.07`:
+- w=0 → u=0 → **0.03**
+- w=0x80000000 → (0x80000000·0xf4241)>>32 = 500000 → u=0.500000 → 0.5·0.04+0.03 = **0.05**
+- w=0xFFFFFFFF → 1000000/1000000 = 1.0 → **0.07**
+MaxDirectionChange uses the same draw with `a = -90·0.0174532924 = -1.5707963 rad`, `b = +1.5707963 rad` (90° = 1.5707963 rad; constant 0.0174532924 at 0x14550d4dc).
+
+### 4.3 Density update when the timer fires — `0x14028ebe0` (PROVEN, §3 row 17)
+Called from tick `0x14028c950` at `0x14028ca99` when `clock - entry+0x38 > entry+0x30`; before that tick set `entry+0x38 = clock` and `entry+0x30 = draw_int(RNG, MinTime, MaxTime)`.
+
+**Common first step** (all types, 0x14028ec3b):
+```
+step = draw_float(RNG, entry+0x00 MinDensityChange, entry+0x04 MaxDensityChange)     // may be negative
+```
+Then if `b[mgr+0x8c] != 0` (debug branch, default 0; no writer found, `0x14028ec40..0x14028eca3`):
+```
+if ((w*2)>>32) == 1: step = -step          // 50% sign flip (0x14028ec5e..0x14028ec70, mulss by -1 @0x14550e1b0)
+T += step; clamp T to [MinDensity, MaxDensity]; count++
+phase = 2
+```
+**Normal branch `b[mgr+0x8c]==0`:** switch on `entry+0x42` weather type (0 Snow, 1 Rain, 2 SnowRain):
+- **type 0 or 1 (Snow, Rain)** (`0x14028eca8 cmp ax,1; jbe 0x14028ed40`):
+```
+count = count + 1
+if count > 10:                       // cmp [rdi+28h],0Ah; jbe skip  (0x14028ed45)
+    phase = (T > MinDensity) ? 1 : 0 // 0x14028ed4b..0x14028ed59 (seta al; cmp T, [rdi+8])
+    count = 0
+if phase == 1:                       // fade-out
+    T = T - step
+    period = period / (int32)[record+0x310 RainFadeOutDenominator]   // 64-bit idiv, 0x14028ed81..0x14028ed8e
+    if T <= 0: phase = 2             // comiss 0,T; jb stay; else phase=2 (0x14028ed8b..0x14028ed94)
+else if phase == 0:                  // fade-in
+    T = T + step
+    period = period / (int32)[record+0x314 RainFadeInDenominator]    // 0x14028edb1..0x14028edbb
+// phase 2: nothing
+clamp T into [MinDensity, MaxDensity]  // 0x14028edbf..0x14028eddb: if MinDensity > T: T=MinDensity; if T > MaxDensity: T=MaxDensity
+```
+- **type 2 (SnowRain)** (`0x14028eca8..0x14028ed3e`): no division of period.
+```
+count = count + 1
+if phase == 2: phase = 1
+else if phase == 1:
+    if count >= 10: count = 0; phase = 0; T = draw_float(RNG, MinDensity, MaxDensity)  // 0x14028ed02 call 0x141fa9690
+else if phase == 0:
+    T = T + step
+    if count >= 3: count = 0; phase = 1; T = MinDensity (raw i[rdi+10h]=i[rdi+08h], 0x14028ed2c..0x14028ed3b)
+clamp T into [MinDensity, MaxDensity]
+```
+Numeric checks from asset 140832:
+- **Default Rain**: MinDensityChange 0.03, MaxDensityChange 0.07, MaxDensity 0.3, MinDensity tag absent → 0 (defaults 0); times 150000/300000; denominators 35/35.
+  - start T=0 (clamped), current in mgr+0x50=0. First update: count 1 (<=10), phase 2 → nothing; repeats 10 updates. Update 11: count=11 >10 → `phase = (T(0) > MinDensity(0)) = 0`, count=0; phase 0 → T=0+step (0.03..0.07); period = draw_int(150000,300000)/35 = **4285..8571 ms** (e.g. 300000/35 = 8571 int; 150000/35 = 4285). This repeats every drawn/35 ms with T clamped at MaxDensity 0.3 (≈5 steps: 0.3/0.07 = 4.29 → 5..10 steps); then 11 updates at T=0.3, each phase-0 update divides the drawn period by 35 (`0x14028edbb`) -> 4285..8571 ms each (11 updates ≈47–94 s, not 150–300 s each); then count>10 gives phase=1, T drops by step and period /35 on every fade update until T ≤ 0 → phase=2 and clamp T=0; phase 1 resets count=0 (`0x14028ed77`) every fade-out update. Range T = [0, 0.3]; phase 2 wait period 150000..300000 ms; phase 0/1 update periods 4285..8571 ms each. Density change per fade step 0.03..0.07.
+- **Default Snow**: MinDensity 0.9, MaxDensity 0.9, change tags absent → 0; times 10000/15000; entries start phase=2 (`0x14028e58b C7 45 EC 02 00 00 00`, count 0) so the first 10 timer fires take the phase-2 path with undivided period draw_int(10000,15000) = 10000..15000 ms; update 11 count>10 sets phase=(0.9>0.9)=0, count=0; from then phase-0 updates divide period by 35 -> **285..428 ms** each (10000/35=285; 15000/35=428); step=0, density constant 0.9.
+- **Storm Rain**: Min 0.3, Max 0.5, step 0.06..0.09, times 50000..70000 -> phase-2 initial waits 50000..70000 ms, every phase-0/1 update divides drawn period by 35 -> 1428..2000 ms each; from T=0.3: phase 0 adds step; 0.3→0.36..0.39→0.42..0.48→0.5 (3 steps, or 4 if steps small: 0.3+3·0.06=0.48 <0.5 so up to 4 steps); T stays 0.5 for 11 updates at 1428..2000 ms each (≈15.7–22.0 s, not 9–13 min), then phase 1 subtracts to 0.3 in ≤4 fade steps (each period 1428..2000 ms).
+- **Default SnowRain**: change 0.05..0.1, Min 0 (absent), Max 0.3, times 45000/75000 ms → phase 2→1 on first update, waits 10 updates at normal 45-75 s, then phase 0 with T = uniform(0,0.3); then phase 0 adds step and after 3 updates resets phase 1 and T=0; period never divided by 35 for type 2.
+
+### 4.4 Smooth approach and distribution to `mgr+0x50/+0x54/+0x58` — tick `0x14028c950` (PROVEN, §3 row 14)
+```
+// after 0x14028ebe0 may have moved T (entry+0x10), every tick for each enabled entry:
+diff = |T - D|                                   // f[v8+0x10] - f[v8+0x14], abs via andps [0x14550f880]
+if diff < 0.004:      D = T                      // comiss 0.004, diff; ja skip; snap (0x14028cac1..0x14028cada)
+else if D > T:        D = D - 0.004              // 0x14028cac3..0x14028cacc
+else if T > D:        D = D + 0.004              // 0x14028cace..0x14028cad7
+entry+0x14 = D                                   // 0x14028cade
+if entry+0x42 == 1: mgr+0x50 = D                 // 0x14028cae9 F3 0F 11 57 50   Rain
+if entry+0x42 == 0: mgr+0x54 = D                 // 0x14028caf5 F3 0F 11 57 54   Snow
+if entry+0x42 == 2: mgr+0x58 = D                 // 0x14028cb02 F3 0F 11 57 58   SnowRain
+```
+Check: Default Rain T=0.05, D=0 → after 1 tick 0.004, 12 ticks 0.048, 13th tick |0.05-0.048|=0.002 < 0.004 → D=0.05. Unit: density fraction per tick; tick frequency is the session update cadence (the tick is vtable slot 48; its caller cadence not read here, U5) — do not read 0.004 as per second.
+
+### 4.5 Wind turn — `0x1468c6cf0` + tick (PROVEN, §3 row 16)
+Init (`arg2=1`, called from `0x14028e470` via `0x14028e670` at `0x14028e639`):
+```
+period = ChangeInterval + draw_int(RNG, -ChangeIntervalRandomDeviation, +ChangeIntervalRandomDeviation)  // [r15+rsi+70h] + draw, 0x1468c6df0..0x1468c6df8
+deadline(mgr+0x98) = clock + max(0, period)                    // 0x1468c6dfe cmovns rbp,rdx; 0x1468c6e02 add rbp,rbx; 0x1468c6e05
+angle(mgr+0xa0) = wrap_to_2pi(draw_float(RNG, 0, 6.28318548))   // 0x1468c6e27..0x1468c6e51
+mgr+0xb0 = 0x7fffffffffffffff (no blend)
+```
+Next turn (`arg2=0`, when `clock >= mgr+0x98` at tick `0x14028cb07..0x14028cb25`): same deadline; then
+```
+delta = draw_float(RNG, -MaxDirectionChange_rad, +MaxDirectionChange_rad)   // MaxDirectionChange_rad = float[rsi+r15+88h] * 0.0174532924 (0x1468c6e65..0x1468c6e89)
+target(mgr+0xbc) = wrap_to_2pi(angle_old + delta)                          // 0x1468c6e91..0x1468c6ece
+start(mgr+0xb8) = angle_old                                                // 0x1468c6f10
+blendStart(mgr+0xa8) = clock                                               // 0x1468c6f3e
+blendEnd(mgr+0xb0) = clock + BlendInterval                                 // 0x1468c6f18
+```
+Tick blend while `mgr+0xa8 != 0x7fffffffffffffff`:
+```
+if clock >= mgr+0xb0: angle = target; mgr+0xa8=mgr+0xb0=0x7fffffffffffffff   // 0x14028cb8c..0x14028cb9d
+else:
+    f = float(clock - mgr+0xa8) / float(mgr+0xb0 - mgr+0xa8)                 // 0x14028cbf7
+    d = wrap_to_2pi(target - start)                                          // 0x14028cbf7 call fmod
+    if d >= 3.14159274: d = d - 6.28318548                                   // into (-π, π] (0x14028cc19..0x14028cc1f)
+    angle = wrap_to_2pi(start + d * f)                                       // 0x14028cc2f..0x14028cc57
+mgr+0xa0 = angle; send 0x14028f750(mgr, angle)                               // 0x14028cc66
+```
+`wrap_to_2pi(x) = fmodf(x, 6.28318548); if (result < 0) result += 6.28318548; if (result == 6.28318548) result = 0` (0x144b9bb0c; constants 6.28318548 @0x14550dc44, π @0x14550db50).
+Check with Default Wind values 900000 / 300000 / 120000 / 90:
+- deadline draws: w=0 → 900000 + (−300000) = **600000 ms (10 min)**; w=0x80000000 → 900000 + 0 = **900000 ms (15 min)**; w=0xFFFFFFFF → 900000 + 300000 = **1200000 ms (20 min)**.
+- `MaxDirectionChange = 90` → 90·0.0174532924 = **1.5707963 rad** (90°); delta draw uniform in [−1.5707963, +1.5707963] rad = [−90°, +90°].
+- example: start 350° = 6.10865 rad, delta +20° = 0.34907 rad → target wrap = 10° = 0.17453 rad; target−start = −5.93412 rad; wrap → +0.34907 rad (< π); f=0.5 → angle = wrap(6.10865 + 0.17453) = 6.28318 → ~2π → wraps to ~0. Good.
+- Non-Default presets: Wind tags absent → all four 0: deadline = clock + 0, target = wrap(angle+0) unchanged, BlendInterval 0. (Wind tags only in Default and ChristmasModerate_ForceAllowSnow.)
+
+### 4.6 Christmas snow — `0x14028ee00` (PROVEN, §3 row 18)
+```
+if type==0 (Snow) and allow-by-Christmas (0x1468c7710() true):
+    if t(0x1443f3c94()) - mgr+0x60 > 0x83d600 (8,640,000):
+        entry+0x14 = 0.5; entry+0x10 = 0.5; entry+0x38 = t; entry+0x30 = 0x2af8 (11000); entry+0x28 = 9; entry+0x44 = 2
+        mgr+0x54 = 0.5; mgr+0x60 = t
+```
+Check: 0x83d600 = 8·16^5? computed = 8,640,000 = 2 h 24 min = 144 min if the unit is ms. 0x2af8 = 11000 (11 s). `entry+0x28=9` then next update increments to 10 (not >10) so behaves as "wait".
+
+### 4.7 Mirage / environment values
+- Mirage: `mgr+0xa5 = arg2` (bool), env parameter 0x4000 added (`0x14f8f2440`) or removed (`0x14f8f40e0`) for local region (`0x14028fbf0`). No numeric formula beyond bool.
+- Density to environment: rain `A+0x4d18 = clamp(rain,0,1)`; snow `A+0x4d14` (store in scrambled helper 0x14f8fc990; 0..1 range because copy to W clamps via maxss/min? Old lighting doc says clamp inferred 0..1; in 0x141e96644/4d14 read is maxss and later min with 1 per old map — mark INFERRED I2 for exact clamp inside scrambled helper). W+8 = clamp(A+0x4d14,0,1) snow; W+0xc = clamp(A+0x4d18,0,1) rain.
+
+---
+
+## 5. Viewer today (read of the Rust files)
+
+- `rust/files/src/wind.rs` lines 36-47: `Turning::of_1800(asset)` parses **only** `<Default>` → `<Wind>` tags `ChangeInterval`, `ChangeIntervalRandomDeviation`, `BlendInterval`, `MaxDirectionChange` (test starts line 291, expected Turning line 296 uses 60/120/12/45). No other preset, no WeatherConfigs, no density, no timers, no denominators, no AllowedWeather, no ActionSetWeather.
+- `rust/files/src/daylight_1800.rs` lines 438-439: ambient document reads `wind_strength: own.number("windstrength")`, `wind: own.numbers("winddirection", ["x","y"])` (base ambient wind only).
+- `rust/files/src/cloud_shadow_1800.rs` lines 7–8, 39, 64-67: cloud shadows drift using the wind (strength `+28`, x `+2c`, z `+30`) and four exe numbers; line 64 comment names `Wind::blown`.
+- `rust/files/src/regions.rs` line 172: only treats `template == "WeatherFeature"` as a non-piece asset class (no fields read).
+- Search over `rust/files/src/*.rs` for `WeatherFeature|WeatherPreset|RainFade|AllowedWeather|ActionSetWeather|WeatherTypes|MinDensity|MaxDensity|WeatherConfig|WindIndicator` returned only `regions.rs:172` and `wind.rs:35` → **NOT PRESENT** in our viewer: WeatherConfigs/density state, density update formula, RainFade denominators, AllowedWeather, ActionSetWeather/WeatherTypes, WindIndicatorDecalCfg, sound/ambient weather fields. (The viewer has only the scheduled wind turn for Default and the ambient base wind; no rain/snow density.)
+
+---
+
+## 6. Old docs to mark (each old fact read again today)
+
+1. `ANNO1800-WATER-ENGINE-MAP.md` §10.3 scheduler facts (asset 140832, sub_142129050 WeatherPresets, sub_14fcf4860 Wind, sub_1468c6cf0 offsets raw +0x70/+0x78/+0x80/+0x88, values 900000/300000/120000/90, shortest arc, sender 0x14028f750, 0x14028c950 tick / 0x14028e470 init): **confirmed 2026-12-30** with `code` (rows 16, 37, 20, 14, 15). The old line 2361 note "Raw reads ChangeIntervalRandomDeviation int32 preset +0x78 (`0x1468c6dda 45 8B 44 37 78`)" confirmed; offsets are **record-relative** (`rsi`=record base) because presets start at record+0x10, while slot-relative tags are +0x60/+0x68/+0x70/+0x78. Old line 2301–2304 wording "preset+0x60/+0x68" is WRONG as record offset (already has a mark; confirm).
+2. `ANNO1800-WATER-ENGINE-MAP.md` §10.3 "Shipped-data check (2026-12-05)" ("base documents spell `<WeatherFeature><WeatherStates><Default|Storm|Orkan|Apocalyptic|WeatherOfDoom>`; DLC carry `<WeatherPresets>`; both contain exactly one `<Wind>` block"): **WRONG, 2026-12-30**: shipped main `assets.xml` (data33.rda) uses `<WeatherPresets>` (line 737784) with 6 children Default, Storm, Apocalyptic, ChristmasModerate_ForceAllowSnow, FirstPersonNonsense_Rain, FirstPersonNonsense_Snow; `<WeatherStates>`, `Orkan`, `WeatherOfDoom` have 0 rows in `census.tsv` (24,433 files); there are **2** Wind blocks (Default and ChristmasModerate_ForceAllowSnow), not one; the 4 scenario/DLC `assets.xml` have 0 WeatherPresets.
+3. `ANNO1800-WATER-ENGINE-MAP.md` line 252 / line 2321: "DLC spelling is the one that reader matches; a reader for the base `<WeatherStates>` spelling is NOT FOUND": **WRONG today** — no `<WeatherStates>` exists in shipped files; reader 0x1452bc058 matches the only spelling `<WeatherPresets>` in main assets.xml.
+4. `docs/shared/fixes/cloth-and-plants.md` line 96 ("Only its Default weather has a `<Wind>`"): **WRONG, 2026-12-30** — Default and ChristmasModerate_ForceAllowSnow have `<Wind>` (2 blocks, `ChangeInterval` count 2 in main assets.xml; census 4 occurrences both files). Scheduler facts confirmed.
+5. `docs/shared/fixes/particles-and-effects.md` lines 2889–2903:
+   - "0x1421285c0 takes the six density tags into `[rbx+0x0..0x10]`": **WRONG/imprecise** — fields are +0x00, +0x04, +0x08, +0x0C (float) and +0x10, +0x18 (int64) (bytes in §3 row 6).
+   - Readers 0x142129050 (WindIndicatorDecalCfg, RainFadeInDenominator; also RainFadeOutDenominator and WeatherPresets), 0x1421285c0, 0x14153e1e0/0x141bd0f50 ([rcx+0x40] WeatherTypes; also +0x44/+0x45 bools), 0x14205a5c0, 0x142364fd0: **confirmed 2026-12-30** (0x14205a5c0 is the properties/export default-values reader: mask +0x10, bools +0x14/+0x15).
+   - "Region/AllowedWeather Rain for 5000000 and 5000001; no other region names one; Reader 0x142364fd0": **confirmed 2026-12-30** (5 Region assets; 2 AllowedWeather lines; reader stores bit mask at region record +0x48).
+   - "RainFadeInDenominator 35 line 737926, WindIndicatorDecalCfg line 737927": **confirmed** (RainFadeOutDenominator 35 line 737925, RainFadeInDenominator 35 line 737926, WindIndicatorDecalCfg line 737927).
+6. `docs/shared/fixes/particles-and-effects.md` §4 (ambient `Wetness/Rain/RainGust/Snow` reader 0x141c6e030 fields +0x3b8..+0x3c0): **confirmed 2026-12-30** and extended: `Debris` +0x3b4, `SkyCloudDensity` +0x3b0, `Snow` +0x3c4, `WeatherFogDensity` +0x3c8, `WeatherFogColor` +0x3cc (arg1 = ambient block+0x748; block offsets +0xaf8..+0xb14).
+7. `docs/shared/fixes/cloth-and-plants.md` line 96 gust/strength old facts (0x141e73f10 etc): not re-read in this job (other piece); only the WeatherFeature tags and scheduler were re-read.
+8. `docs/anno1800/engine/rendering/ANNO1800-LIGHTING-MAP.md` lines 805/832 (A+0x4d14 snow, A+0x4d18 rain, W+8/W+0xc copy via 0x141e965f0/0x141e65f90): **confirmed 2026-12-30** by field search (writers 0x141c685a3, 0x14f8fc9f3; readers only 0x141e65f90/0x141e965f0) — old doc's "W+8 = clamp(A+0x4d14) snow, W+0xc rain" not re-read line-by-line but consistent with heap names and old §J.5; mark the clamp-inside-helper detail I2.
+
+---
+
+## 7. What was NOT read / UNKNOWN
+
+- **U1** Exact packet layout and source of the two session command handlers writing the WeatherManager override block (`0x1413ffef0` via `0x14152ab30`; `0x141532d70` via `0x1402aa9b0`): only the manager writes (`+0x68..+0x8f`), the reload calls (`0x14028e470`, `0x14028ee00`) and the input checks (`u16(arg2)<=15`, `i16(arg3)=6`; `w[t7]<=5`, `w[t8]<=2`, pair 0x0101) were read. Whether the pair `+0x6c/+0x6d` and float/flag `+0x74/+0x78` are "forced density" from those commands is INFERRED (I1) from layout only. No writer of byte `+0x6a` found inside the weather manager functions (only reads at 0x14028d228, 0x14028e4ee, 0x14028ee87, 0x1468c6da5); the block writers above are the only writers found.
+- **U2** Sound consumers of `SessionSoundConfig` `RainRtpc` +0xc64 / `SnowRtpc` +0xc68: `0x14076adb0` read 2026-12-30 (120 B; used at table `0x1450d9668`): resolves asset 9899004 via `0x142023990`, reads `i[r2+0xc64]` (RainRtpc asset id), resolves its parameter via `0x142024490` -> `i[r4+0x10]`, calls `0x144020180(q[0x1462fa080], v2, farg2)`; who calls it with the weather density value is NOT traced -> UNKNOWN. `0x140dcb0c0` reads `i[i16(r10)*32+r8+0xc64]` from another per-item asset record (`0x142026a90`), not SessionSoundConfig. Wwise rain/snow events UNKNOWN.
+- **U3** The name/meaning of the game-setup bit `b[q[q[0x1462d5b88]-8]+0x30 +0xfc] & 1` in `0x1468c7710` (flag object `q[0x1462d5b88]` known as CGameSetup from docs; +0xfc bit0 not named).
+- **U4** The Arctic environment parameter expression in `0x1468c6420` (raw re-read 2026-12-30): region type 3 calls `0x14f8f2440(env, u16(region_index), -1, 128)` with obfuscated immediates: `0x4c000009 ^ 0xb3fffff6 = 0xffffffff` (-1); `494666.25f` bits `0x48F18948 ^ 0x48f189c8 = 0x80` (128); type 4 calls `0x14028fbf0(arg1, 1)` (mirage on) and `0x1468c6a00` type 4 calls `0x14028fbf0(arg1, 0)` (off). Meaning of command 128 vs mirage 0x4000 (and 0x1468c6a00 expressions) still UNKNOWN.
+- **U5** Tick frequency / caller of WeatherManager vtable slot 48 `0x14028c950`: vtable entry read, callers via table not traced; therefore "0.004 per tick" is not converted to per-second.
+- **U6** Consumers downstream of `A+0x4d14`/`A+0x4d18` (weather blend `0x141e74050`, cbPerFrame, sound) — drawing piece 224B; only writers/readers of the fields listed.
+- **U7** `0x142128b70`/`0x14fcf5470` second preset reader's consumer (`0x142128df0` ← `0x141ff4d70`, `0x1573982b2`) — only tag strings read.
+- **U8** Exact clamp inside scrambled snow helper `0x14f8fc990` (only final store `0x14f8fc9f3` seen by old map; not re-read beyond store address) and mirage/Arctic env effect meanings.
+- **U9** Reader of `record+0x318 WindIndicatorDecalCfg` FOUND 2026-12-30: `0x1408ed370` reads `q[r24+0x318]` at `0x1408ed9ef` and passes the path to `0x141c587d0` at `0x1408edbfb` (see §(e)); when the effect is started in play remains UNKNOWN.
+- Not read: `0x141e73f10`/`0x141e73e00` formulas (job 69/62 already; only cited as downstream), `0x141c70b20` all 61 ambient tags, drawing shaders/pass, DLC scenarios content beyond tag count 0, weather-related sounds in audio banks (`Weather_Rain`, `RainSeason`, `SW_rain`, `gp_sfx_env_weather_rain` — only string hits/old sound.md).
+
+---
+
+## 8. INFERRED list (I1–I5)
+
+- **I1**: The per-type override fields `mgr+0x6c+2ty` (byte value) / `+0x6d+2ty` (flag) and `mgr+0x74+8ty` (float) / `+0x78+8ty` (flag) are forced-density/forced-allow overrides set by the session command handlers `0x1413ffef0` / `0x141532d70` (layout + read sites `0x14028ee77..0x14028ee85`, `0x14028e554..0x14028e5d9`); no direct setter function was traced.
+- **I2**: `A+0x4d14` snow helper clamp 0..1 (helper scrambled; copied into W+8 with max/min clamp in 0x141e965f0/0x141e65f90).
+- **I3**: `0x1413ffef0` / `0x141532d70` are the way a preset override (`+0x68/+0x6a`) changes during a session (command packets); caller command ids not decoded.
+- **I4**: `0x14028ee00`'s `q[0x1462d5ba0]-8` virtual calls (`vt48/vt49` around `0x14028f18b`, `0x14028f2b7..0x14028f318`, `0x14028f3f4..0x14028f403`) are the sound manager (0x1462d5ba0 is used as sound manager in sound.md line 1875/3298) receiving the density value; not followed.
+- **I5**: `0x1413ffef0` command case 6 writes preset/per-type block from packet and compares old values (`0x141400281..0x141400313`); exact field mapping of the 0x28-byte block to the three types follows the manager layout.
+
+---
+
+## 9. Twelve checks (how each was applied here)
+
+1. **Comparison direction:** clamp code read with operands named: `0x14028ed4b comiss xmm0(T), xmm1(MinDensity)` before `seta` → phase=1 iff T > MinDensity; `0x141e96644 maxss` etc; `0x14028e5c5 comiss xmm2(MinDensity), xmm0(value); ja` → if MinDensity > value result stays MinDensity, else `comiss xmm0(value), xmm1(MaxDensity); jbe` keeps value else Max. Example Min=0.3 Max=0.5 value=0.4 → 0.4; value=0.6 → 0.5; value=0.2 → 0.3.
+2. **Address is the function/call claimed:** function starts cited (`0x142129050`, `0x1421285c0`, `0x14fcf4860`, `0x14028e470`, `0x14028c950`, `0x14028ebe0`, `0x14028ee00`, `0x14028f8b0`, `0x1468c6cf0`, `0x14153e2c0`, `0x142364fd0`, `0x14028fbf0`, `0x14028cc90`); calls cited by their call-instruction addresses (`0x142129082`, `0x1421285dd`, `0x14028c9e5`, `0x14153e654`, …).
+3. **Two numberings:** record-relative vs slot-relative preset offsets shown (§0, §3 rows 5/16); region word `+0x18` = index in table `0x14519ced0` vs name; WeatherTypes bit index = index in table `0x145075178` (0 Snow, 1 Rain, 2 SnowRain) shown with asset values (`Snow`=1<<0, `Rain`=1<<1=2); preset order table vs assets.xml shown side by side (§2; index 3 Christmas vs index 4 FirstPersonNonsense_Rain differ between list orders? actually order identical; example of two numberings: table order vs "Id"/asset GUID 105796 etc).
+4. **Numbers computed:** 0x145076608 string pointer correction; 0x83d600 = 8,640,000; 0/0x80000000/0xFFFFFFFF RNG checks computed by PowerShell and displayed; 0x14550e310 constant bytes `01 00 00 00...` read as 1 (initial period).
+5. **Write width:** float vs int width read from instructions (`movss`, `movsxd rcx, dword [rbx+310h]`, `mov qword [rbx+98h]`, `mov word [rbx+68h]`, `mov dword [r14+48h]`).
+6. **"There is none" with count:** DLC WeatherPresets 0 (5 assets.xml files counted); WeatherStates/Orkan/WeatherOfDoom 0 rows (census 24,433 files); AllowedWeather 2 in main assets.xml; no writer of +0x6a inside weather manager functions (field search); 0 viewer matches for weather tags (Select-String over rust/files/src).
+7. **Value source:** preset index read from `mgr+0x68` only if `mgr+0x6a` else `0x1468c7710()?3:0`; `0x1468c7710` reads `q[0x1400ea2a0]` chain for region and `q[0x1462d5b88]` for setup flag; read `0x142015e90` result traced back to `assetMgr.vt3(140832)` in 0x14028e470 and 0x1468c6cf0.
+8. **Two lists side by side:** preset names table 0x145075148 (byte-verified strings) beside assets.xml 6 child names; config names table 0x145075178 (Snow/Rain/SnowRain) beside asset children; region index table 0x14519ced0 beside RegionID strings; manager +0x50/+0x54/+0x58 identified by type branches in 0x14028e596..0x14028e5ba and 0x14028cae3..0x14028cb02 (not by neighbour).
+9. **Every way in/out:** `0x14028ebe0` all paths listed (B+0x8c !=0, types 0/1 branch, type 2 branch, phase 2, clamp, ret); `0x14028e470` caller list (0x14028c9e5, 0x14028f8de, 0x141400313, 0x141532fc8); `0x14153e2c0` both branches (dword==0 → -1; else bits loop 0..2) and mirage branch.
+10. **Default vs data:** missing tags leave 0 (default structs 0x142128650/0x1421286d0/0x142128760 zero; parser 0x140090960 absent path returns without write at 0x140090a40); `+0xa4=1` is only a reload flag overwritten by the tick; Default Rain MinDensity absent = 0 computed from defaults, not typed.
+11. **Function behavior not name:** `0x14153e2c0` verified by its own strings/log source path, not named from docs; `0x1420baa60` identified as SessionSoundConfig reader by its tags (`RainRtpc`/`SnowRtpc` etc); `0x1413ffef0`/`0x141532d70` named by what they write, not by assumption.
+12. **Our own code read:** `wind.rs` lines 36–47 show only Default Wind tags read; `daylight_1800.rs` 438–439 ambient wind; `cloud_shadow_1800.rs` 7–8/39/64–67; `regions.rs` 172 classification.
+
+### Job 224B — Anno 1800 weather: (c) what draws rain and snow, (d) what else density changes, (e) WindIndicatorDecalCfg
+
+Date: 2026-12-30. Scope: installed Anno 1800 exe only (`tools/dev/anno_research.exe 1800`, never Binary Ninja) and shipped 1800 files (extracted to `...\Temp\opencode\ds\data\job224b\data\`). Anno 117 never read in this piece. Reader of `WeatherFeature` tags, preset choice, `ActionSetWeather` and region data are 224A and are not repeated here; only the runtime fields they feed are named where this piece reads them.
+
+Counts of tagged claims in this file (counted from the tags): **PROVEN 16, INFERRED 10, UNKNOWN 9** ("not read" is neither; several rows carry a tag once for several facts).
+
+---
+
+## (c) What draws rain and snow — the pass and the shader
+
+### c.1 When it runs in the frame (PROVEN)
+
+- **Pass registration:** `RegisterPasses` `0x141c389b0`. Two records, both with **subId 21 (`0x15`)** and **passId 6** (`0x141c38bd5 mov edi,4`; `0x141c38be1 mov esi,edi`; `0x141c38cbf sub rsi,1` → rsi=3; `0x141c390de` / `0x141c39207 lea edx,[rsi+3]` = 6; this is the transparent pass, "Pass 3 Transparent" in `ANNO1800-FRAME-PASS-MAP.md:86`):
+  - `0x141c390c8` name `"Transparent Environment"` (`0x1451e3c50`), callback **`0x141c39780`** → `0x141e32790` → fog-bank technique (`0x141e34c10`, way 5) and later sky draws.
+  - `0x141c391f1` name **`"CloudLayer, Rain & Snow etc."`** (`0x1451e3ce8`), callback **`0x141c39830`**.
+  - Both records carry the same passId/subId pair in the shipped table; the registration order is: … "Light Lens-Flares", **"CloudLayer, Rain & Snow etc."**, "Post Effects" (`0x141c391d0..0x141c39212`). Whether both callbacks run in registration order or one list entry replaces the other is not read (`RegisterPass` `0x141c3d9f0` body not read) — INFERRED they are two steps of the same transparent-environment block.
+- **Callback `0x141c39830`** (bytes `0x141c39836 80 79 10 00 cmp byte ptr [rcx+10h],0`; `0x141c39846 48 83 B8 88 03 00 00 00 cmp qword ptr [rax+388h],0` with `[0x1462d7748]` render context):
+  1. gate: `b[state+0x10] != 0` and `q[[0x1462d7748]+0x388] == 0` (no bound RT override);
+  2. `0x141e33860(state)` — **Snow** (technique way 0);
+  3. `0x141e33E60(state)` — **RainParticle** simulation (way 1) then **Rain** draw (way 2);
+  4. `0x141e34290(state)` — **Debris** (way 3);
+  5. `0x141e34820(state)` — **CloudLayer** (way 4).
+  `state` = the 0x61b8-byte weather-render state object created by `0x141d8bc10` (vtable `0x145209230`, 25,016 bytes), whose cbuffer/texture parameter slots are resolved by `0x141e32a60`. (The 0xa0-byte object `[0x1462bc6b8]`, vtable `0x1451fd010`, is the weather renderer manager: slot 2 `0x141d8a4d0` loads `data/shaders/fx/environment.fx`; slot 18 `0x141d8bc10` makes the state object; slot 9 `0x141d8ba60` updates the snow timer/visibilities; slot 12 `0x141d8bb90` flips the rain double-buffer parity `[+0x58]=( [+0x58]-1)&1`.)
+- **Shader file:** `data/shaders/fx/environment.fx` (shipped 60,100 bytes, 1,999 lines; extracted), loaded by `0x141d8a4d0` at `0x141d8a844` via effect loader `0x141e9b9b0` into `[0x1462bc728]` (slot `+0x20` of the manager). No separate `.fxo` was extracted; the shipped source is the reference (the exe compiles it into `data/shaders/cache/*.fxo`, unnamed cache hashes).
+- **`0x141d8a4d0` define constants** (read via `0x141e09f60/0x141e09ea0/0x141e08c10`): `SNOW_CELL_SIZE` 10 (`0x141d8a533`), `SNOW_CELL_EXTENDS` 30.0 (`0x141d8a558`), `RAIN_CELL_SIZE` 8 (`0x141d8a5a8`), `RAIN_CELL_EXTENDS` 30.0 (`0x141d8a5e9`), `DEBRIS_CELL_SIZE` 4 (`0x141d8a634`), `DEBRIS_CELL_EXTENDS` 60.0 (`0x141d8a67d`), `NUM_FOG_CONSTANTS` 512, `NUM_SCATTERING_VOLUME_CONSTANTS` 1024. (Same values confirm the shader's cell sizes: snow vertices = 10³ = 1000, debris = 4³ = 64.)
+
+### c.2 Techniques, shaders, state blocks, targets, geometry (PROVEN from shipped `environment.fx`)
+
+| Technique (order = way index) | VS / GS / PS | RenderTarget | Topology / VertexLayout | StateBlock |
+|---|---|---|---|---|
+| `Snow` (line 1850) | `vsSnow()`, `gsSnow()`, `psSnow()` | `RTT_DEFAULT` | `PointList` / `None` | `sbWeather` |
+| `RainParticle` (1866) | `vsRainParticle()`, `psRainParticle()` | `R32G32B32A32F, R16G16B16A16F` (MRT position+velocity) | `TriStrip` / `QuadVertex` | `sbParticle` |
+| `Rain` (1881) | `vsRain()`, `gsRain()`, `psRain()` | `RTT_DEFAULT` | `PointList` / `None` | `sbWeather` |
+| `Debris` (1897) | `vsDebris()`, `gsDebris()`, `psDebris()` | `RTT_DEFAULT` | `PointList` / `None` | `sbWeather` |
+| `CloudLayer` (1913) | `vsCloudLayer()`, `psCloudLayer()` | `RTT_DEFAULT` | `TriStrip` / `QuadVertex` | `sbCloudLayer` |
+| `FogBank` (1928) | `vsFogBank()`, `psFogBank()` | `RTT_DEFAULT` | `TriStrip` / `QuadVertex` | `sbFogBank` |
+
+Way-index ↔ technique match (PROVEN by bound textures/constants; way index passed to `0x141cdd150(obj, way)` and `0x141cdd240(ctx, idx, ...)` in each function):
+- way 0 = **Snow**: binds `W+0x50` = `snow.png` to `cSnowTex` (`0x141e33978`), checks snow density `A+0xbac + W+8` (`0x141e338b6`), copies four visibility weights `[envMgr+0x30..0x3c]` to `cWeatherVisibilities` (`0x141e3396a`), draws `vt19(..., 1000, 0)` at `0x141e33d12`.
+- way 1 = **RainParticle**: draws 4 vertices `vt19(..., 4, 0)` at `0x141e340ab` (fullscreen QuadVertex) into render-target bundle slot 7 (`0x141db3080(bundle, 7, ...)`, `0x141e33fb2`), binds `cRainPositions`/`cRainVelocities` (`+0x48/+0x50`) to the previous-parity pair (`t4+8`, `t4+0x10`), depth/stencil buffers (`+0x60/+0x68`) for the splash test.
+- way 2 = **Rain**: sets `cRainGustIntensity` (`+0xec`) = `clamp(A+0xba8 + W+0x10, 0, 1)` and `cRainParticleCount` (`+0xf0`) = **48000** (`0x141e341a4/0x141e341b7`), draws `vt19(..., 48000, 0)` at `0x141e3420c`; binds `W+0x58` (`rainstreak.dds`) to `cRainTex` at `0x141e34152` (`q[arg1+0x28].vt2(..., q[W+0x58])`), `W+0x60` (`rainsplash.dds`) to `cSplashTex` at `0x141e34177` (`q[arg1+0x30].vt2(..., q[W+0x60])`); `0x141e33fda/0x141e33ff8` are the way-1 RainParticle binds: `q[arg1+0x48]` (cRainPositions) and `q[arg1+0x50]` (cRainVelocities) to the previous-parity RT textures.
+- way 3 = **Debris**: gate `b[[0x1462bc6b8]+0x40] != 0` (written from `A+0x4d24` in `0x141e965f0` `0x141e96691..94`), binds `W+0x70` (`debris.psd`) to `cDebrisTex` (`0x141e34345`), draws `vt19(..., 64, 0)` at `0x141e346cd`.
+- way 4 = **CloudLayer**: binds `W+0x68` (`cloud_layer.png`) to `cCloudLayerTex` (`0x141e34949`), writes the three cloud UV scroll float4s, draws 4 vertices `vt19(..., 4, 0)` at `0x141e34bba` (fullscreen quad).
+- way 5 = **FogBank** (called by `0x141e32790` from "Transparent Environment" `0x141c39780`): gate on `W+0xb0..+0xb8` fog-bank list and stencil bit 15; binds `W+0xc8` (`fog.png`) to `cFogTexture` (`arg1+0x108`, `0x141e34cf9`), draws technique way 5 (`0x141e34d0f`); its per-instance cbuffer `cbFogBank` (`cFogInstanceData[512]`, `cFogColor`, `cFogAlphaPower`) is filled from the fog nodes (not densitity-driven, see (d)).
+
+`renderstateblock`s (lines 1765-1844): `sbWeather` = `CullMode CCW; ZEnable TRUE; ZWriteEnable FALSE; STANDARD_ALPHA_BLEND_STATES`; `sbParticle` = `ZEnable FALSE; ZWriteEnable FALSE`; `sbCloudLayer`/`sbFogBank` = CCW, ZEnable TRUE, ZWrite FALSE, standard alpha; `sbDepthWrite` = Cull NONE, ZWrite TRUE, ZEnable TRUE, ZFunc ALWAYS (used by DownsampleDepth, not weather); `sbScatteringVolume*` = PREMULT alpha.
+
+Geometry/buffers: Snow/Rain/Debris/CloudLayer/FogBank `VertexLayout=None` or `QuadVertex`, **no vertex buffer** — snow/rain/debris are `PointList` expanded in the geometry shader from `SV_VertexID`; counts 1000 / 48000 / 64; cloud layer & fog bank & RainParticle are `QuadVertex` TriStrip full-screen quads (4 vertices). Rain particle state textures `cRainPositions`/`cRainVelocities` live in the two-MRT target of technique `RainParticle` (bundle slot 7, double-buffered by `0x141d8bb90` parity `+0x58`; exact texture size not read — UNKNOWN). Rain textures are not touched by the CPU after creation (`0x141e739e0` loads snow/rainstreak/rainsplash/cloud_layer/fog/debris, no rain position texture in code; the two RTs are created engine-side).
+
+### c.3 Shader behaviour (shipped `environment.fx`, line numbers cited)
+
+- **Snow**: `vsSnow` (109-199): per-vertex ID: `rand = Rand(id*0.1, id*0.5)`; `uvw = (id % 10, (id/10) % 10, id/100)` / 10 + (0.25+0.5*rand)/10; `velocity = float3(cWindDirection.x, -0.6, cWindDirection.y)`; `progress = frac(1+rand + cSnowTimer)`; `worldPos = frac(uvw + normalize(velocity)*progress*SNOW_CELL_EXTENDS) * SNOW_CELL_EXTENDS + cWeatherCellPosition.xyz`; adds sine/cosine drift orthogonal to velocity with `cTimer.x*rand`; `VelocityWS = normalize(velocity - randVel*0.2)`; visibility index: `id%30==0 → 0 else id%8==0 → 1 else id%3==0 → 2 else 3`; `Visibility.x = cWeatherVisibilities[visIndex]`, `Visibility.y = Visibility.x > 0`.
+  `gsSnow` (211-291): culls `visible==0`; `eyeFac = AbsPow(abs(dot(camToParticle, VelocityWS)), 100)`; rectangle from `center ± velocity*(0.03 + cWindStrength*0.1)`, thickness `(0.08 + eyeFac*0.04)*visible`, lerps velocity-stretched rect and camera-facing quad by `eyeFac`; `o.Position.z -= 0.1`.
+  `psSnow` (295-312): `color = cSnowTex(UV)`; `AlphaTest(a, 0.05)`; luma clamp `lightDiffuseColor = cLgtDiffuse * min(8, luma)/luma`; `rgb *= 1.5 * (0.2 + cDayNight.x*0.8) * lerp(lightDiffuseColor, 1, 0.5)`; `a *= Visibility`; `CompressLDR`.
+- **Rain particles** (`vsRainParticle` 431-437, `psRainParticle` 441-539, `InitRainParticle` 396-427, `GetRainWindDir` 389-392, `GetNewPosition` 381-385): `GetRainWindDir() = float3(cWindDirection.x*cWindStrength, -4.0, cWindDirection.y*cWindStrength)*0.12`; `GetNewPosition = p + v * cTimer.y * 25.0`; init: `randFac = cTimer.x*0.02*uv`, seeds ×79.948/165.34/243.432, `start = (Rand(seed1),Rand(seed2),Rand(seed3))`, xy→[-1,1], ×30 (radius), `MUL(cMtxViewInv)`, `startWS.y = abs(startWS.y)`; type in `.a`=0, age in `.a`=0. Each frame: simulate move; gust: `veloTexCoord = pos*0.02 - cTimer.x*windDir*(1,0,1)`, noise 3D `cNoiseTex3D` at three offsets → `veloChange.x/z = (n*2-1)*cRainGustIntensity*2.5`, plus `windDir*100*cRainGustIntensity*LinearStep(0.4,1,speedUp)`; `Velocity += veloChange*cTimer.y`; respawn if moved >10 in view space, outside NDC/depth, or below depth; with `RAIN_SPLASHES_ENABLED` (when `SHADER_QUALITY > 1`, line 14): if next position within 1.0 of depth-map world hit and stencil bit `WATER_STENCIL_REF` clear → type=1 splash, position pulled 0.05 back along motion; splash age `+= cTimer.y*5`, respawn at age >1.
+- **Rain draw** (`vsRain` 569-584, `gsRain` 591-662, `psRain` 666-700): vertex ID → `x = id % 16000`, `y = id / 16000`; texel-fetch `cRainPositions(x,y)` and `cRainVelocities(x,y)`. `gsRain`: **cull `VertexID > uint(cRainParticleCount * cRainDensity)`** (line 593); drop quad 0.005×0.01 (splash 0.025×0.01, velocity (0,-0.15,0)); cull within 2.0 of camera; stretch `center ± velocity*(0.03 + cWindStrength*0.1)`; transforms by `cMtxViewProj`. `psRain`: type 0 samples `cRainTex` ×1.5; type 1 samples `cSplashTex`, `lerp(tex, circleColor, Age)` (`circleColor = 1 - distance(uv,(0.5,0.5)) - 0.5`) × `0.3*(1 - AbsPow(Age,6))`; `clip(r - 0.01)`; `a = r`; `rgb = lerp((6,3,0),(1,1,1), TintRain()?GetAirQuality():1)` (air-quality acid tint); `rgb *= 0.3 + cDayNight.x*0.7`; `*= lerp(lightDiffuseColor,1,0.75)`; `CompressLDR`.
+- **Debris** (`vsDebris/gsDebris/psDebris` 704-870): cell `DEBRIS_CELL_SIZE=4`, extent 60, same pattern; `psDebris` samples `cDebrisTex`, `AlphaTest(a,0.02)`, `rgb *= lerp(cLgtDiffuse,1,0.5) * (0.2 + Random*0.8)`, `a *= Visibility`.
+- **Cloud layer** (`vsCloudLayer/psCloudLayer`): uses `cCloudLayerTex`, `cCloudTexCoord0/1/2` and `cCloudParameters` (`cbEnvironment`).
+- **Snow lying on surfaces** is a *material* feature, not the weather pass: material `mSnow` + `ApplySnow` in `data/shaders/include/functions_snow.fxh` (SnowEnabled/`cSnowScale`/`cSnowDensity`/`cRooftopSnow`/`cSnowRoughness`/`cSnowMaskTex` in `cbMaterialSnow`, defaults 1/0/0/6/off) — parallax volume noise (`cNoiseTex3D`) decides snow mask, `Gloss → 0.2`, `Albedo → 0.8`, `ReflectColorMask *= 1-snow`. `cSnowDensity` here is a per-material constant (0..1 default 0), **not** the weather density; no writer from the weather fields to `cbMaterialSnow` was found (`readers`/`writers` not traced — UNKNOWN).
+
+### c.4 Constant buffers and their CPU writers (PROVEN)
+
+`cbEnvironment` (environment.fx lines 20-31; written as **one 108-byte = 0x6c struct** by `0x141f12590` `0x141f125fe vt9(...,108)` at `0x141f12608`; then VT vt7(108) at `0x141f1261e` locking GPU memory; uploads from `arg2+0x78` (`0x141f125fe vt9(arg1, arg2+0x78, 108)`); callers pass arg2 = state+0x10, so source = state+0x88 = cbuffer+0, i.e. offsets below are state-relative minus 0x88 (or arg2-relative minus 0x78):
+
+| cbEnvironment field (offset) | state field | writer (address) | value/formula |
+|---|---|---|---|
+| `cWeatherCellPosition` float4 (0x00) | state+0x88 = src+0x78 | `0x141e33ccb`/`0x141e33cbf` (snow, `v[arg1+0x88]=t14`, then `f[arg1+0x8c]=v23-3`), `0x141e34689` (debris) | snow: cell corner + y-3; debris: 60-unit cell corner; see formula F3 |
+| `cWeatherVisibilities` float4 (0x10) | state+0x98 = src+0x88 | `0x141e3396a` (snow) `v[arg1+0x98] = v[envMgr+0x30]`; envMgr+0x30..0x3c written by `0x141d8ba60` | 4-phase snow density weights, formula F1 |
+| `cCloudTexCoord0` float4 (0x20) | state+0xa8 = src+0x98 | `0x141e34ae3` (`v[arg1+0xa8]=t14`) | (tile 0.014, 0.014, frac scrollX, frac scrollY), factor 0.01, formula F4 |
+| `cCloudTexCoord1` float4 (0x30) | state+0xb8 = src+0xa8 | `0x141e34b0e` | tile 0.018, 0.018, frac scroll, factor 0.008 |
+| `cCloudTexCoord2` float4 (0x40) | state+0xc8 = src+0xb8 | `0x141e34b37` | tile 0.032, 0.032, frac scroll, factor 0.006 |
+| `cCloudParameters` float4 (0x50) | state+0xd8 = src+0xc8 | `0x141e3493b` `v[arg1+0xd8] = v[A+0x888]` | ambient atmosphere block +0x888 (cloud params; A = `[0x1462bc7d0]+0x4d60`) |
+| `cSnowTimer` float (0x60) | state+0xe8 = src+0xd8 | `0x141e3395c` `i[arg1+0xe8] = i[envMgr+0x44]`; envMgr+0x44 updated by `0x141d8ba60` | fraction accumulator, formula F2 |
+| `cRainGustIntensity` float (0x64) | state+0xec = src+0xdc | `0x141e341b7` `min(max(0, f[A+0xba8]+f[W+0x10]),1)` | RainGust tag + runtime (`A+0x4d1c`→`W+0x10`) |
+| `cRainParticleCount` int (0x68) | state+0xf0 = src+0xe0 | `0x141e341a4` `i[arg1+0xf0]=48000` (`0xbb80`) | constant 48000 (draw count matches `0x141e3420c`) |
+
+`W` = `q[0x1462bc7c8]` (weather object, vtable `0x145208150`, ctor `0x141e73650`); `A` = active CAmbientSettings object `q[0x1462bc7d0]+0x4d60`; `B = A+0xa0` (working ambient block).
+
+Global cbuffer fields used by weather shaders (constants.fxh lines 117-120; written by cbPerFrame fill `0x141e678a0`):
+- `cRainDensity` (cbPerFrame+0x114): `0x141e68067..0x141e68091`: `clamp(B+0xb04 + W+0xc, 0, 1)` (code `movss [rax+0BA4h]` A+0xba4 = B+0xb04; `addss [rdx+0Ch]` = W+0xc; `maxss 0`, `minss 1`; store `[rdi+114h]`).
+- `cWetness` (cbPerFrame+0x110): `0x141e6801a..0x141e68045`: `clamp(B+0xb00 + W+0x14, 0, 1)` (A+0xba0 = B+0xb00; W+0x14; clamp; store `[rdi+110h]`).
+- `cSkyCloudDensity` (cbPerFrame+0xc0): `0x141e67d26` from `[0x1462bc7d0]+0x4e08` (copied from B+0xaf8 in `0x141e95bc0`).
+- `cWindDirection`/`cWindStrength` (cbPerFrame+0xf8/+0x100): `0x141e67fe1..0x141e68003` from `W+0x2c` (cos), `W+0x30` (sin), `W+0x28` (strength).
+- `cAirQuality` (cbPerFrame+0x2cc) = `A+0x4d28/100` with sign flipped by `RainTintEnabled` (B+0x89), used by `psRain`'s `TintRain()`.
+- cbuffer upload of cbEnvironment: `0x141f12590` (above); per-shader binding of the named cbuffer/textures is resolved once by `0x141e32a60` (`cbEnvironment` → `q[arg1+0x18]`, `cSnowTex`→+0x20, `cRainTex`→+0x28, `cSplashTex`→+0x30, `cDebrisTex`→+0x38, `cCloudLayerTex`→+0x40, `cRainPositions`→+0x48, `cRainVelocities`→+0x50, shared depth/normals/stencil → +0x58..+0x68, `cFogTexture`→+0x108, `cbFogBank`→+0x100).
+
+### c.5 Textures/files the weather pass loads (PROVEN)
+
+Loaded by weather renderer slot 3 `0x141e739e0` (vtable `0x145208150+0x18`) through texture manager `[0x1462bc750]` → `0x141ebca50` (format flags 7, mip 1, etc.):
+
+| path in exe | string addr | stored at | shader name |
+|---|---|---|---|
+| `data/graphics/effects/environment/snow.png` | `0x14520aea0` | `W+0x50` (`0x141e73a57`) | `cSnowTex` |
+| `data/graphics/effects/environment/rainstreak.dds` | `0x14520af00` | `W+0x58` (`0x141e73ac1`) | `cRainTex` |
+| `data/graphics/effects/environment/rainsplash.dds` | `0x14520af70` | `W+0x60` (`0x141e73b2b`) | `cSplashTex` |
+| `data/graphics/effects/environment/cloud_layer.png` | `0x14520b0e0` | `W+0x68` (`0x141e73b95`) | `cCloudLayerTex` |
+| `data/graphics/effects/environment/fog.png` | `0x14520b150` | `W+0xc8` (`0x141e73bff`) | `cFogTexture` |
+| `data/graphics/effects/environment/debris.psd` | `0x14520b1b0` | `W+0x70` (`0x141e73c...`, tail of `0x141e739e0`) | `cDebrisTex` |
+
+Shipped extracted files exist for all: snow `snow_0..4.dds`, rainstreak.dds 11,365 B, rainsplash.dds 16,512 B, cloud_layer_0..4.dds (extract shows cloud_layer_*.dds), fog_*.dds, debris_*.dds, snowdrift.dds, environment/rainsplash2_bump.dds. `rainsplash2_bump.dds` is **not** a weather-pass texture: it is loaded by the water texture setup `0x141ec3510` (`0x141ec377a`) for `cWaterRippleBumpMap` (3D ripple map used by `ApplyRainRipples`), confirmed. `snowdrift.dds` belongs to post effect `snowdrift.pfx`/`posteffect_snowdrift.fx` (cSnowDrift), not to environment.fx; `weather_0.dds`/`weather1..4_0.dds` are cloud pictures (not read further).
+
+### c.6 Pass functions and their formulas (PROVEN; formulas written whole)
+
+**F1 — snow visibilities and timer (`0x141d8ba60`, slot 9 of `0x1451fd010`; called each frame before the pass; reads `W+8`, `W+0x28`, `A+0x3c`):**
+```
+t4 = clamp( f[A+0xbac] + f[W+8], 0, 1 )              // Snow tag + weather snow density
+w0 = clamp( t4 * 4.0, 0, 1 )                        // envMgr+0x30 -> cWeatherVisibilities[0]
+w1 = clamp( (t4 - 0.25) * 4.0, 0, 1 )               // envMgr+0x34 -> [1]
+w2 = clamp( (t4 - 0.50) * 4.0, 0, 1 )               // envMgr+0x38 -> [2]
+w3 = clamp( (t4 - 0.75) * 4.0, 0, 1 )               // envMgr+0x3c -> [3]
+acc = f[envMgr+0x44] + ( float(u32(i[A+0x3c])) / 1000.0 ) * f[W+0x28] * 0.01
+f[envMgr+0x44] = acc - floorf(acc)                  // cSnowTimer fraction
+```
+*Numeric check from shipped file:* asset 140832 `WeatherFeature` Default > `WeatherConfigs` > `Snow`: `MinDensity 0.9` (`assets.xml:737788`) gives `t4 = 0.9` only when `W+8 = 0.9` (Default Snow target, via A+0x4d14→W+8) or ambient Snow tag 0.9; with `W+8 = 0` and ambient Snow tag 0, `t4 = clamp(0)=0` -> `w0=w1=w2=w3=0` (no snow). At `t4=0.9`: `w0=clamp(3.6)=1`, `w1=clamp(2.6)=1`, `w2=clamp(1.6)=1`, `w3=clamp(0.6)=0.6`. With wind strength `0.1` and a 16 ms value in `i[A+0x3c]`: step = `0.016 * 0.1 * 0.01 = 0.000016` (0.001/s). Unit of `i[A+0x3c]` is not re-proven (divided by 1000, so seconds if ms) — INFERRED ms.
+
+**F2 — snow cell position (`0x141e33860`; 30-unit grid):**
+`f1=floorf(cam.x/30)`, `f2=floorf(cam.y/30)`, `f3=floorf(cam.z/30)` (`0x141e33995..0x141e339ca`, camera `[0x1462bc808]+0x10/+0x14/+0x18`); loops i,j,k start at −3 (`0xFFFFFFFD`; `0x141e33a55/33aa9/33af5`) and run while <=3 (`0x141e33d31 inc ebx; cmp ebx,3; jle`; same for r15/r13 at `0x141e33d59/33d70`): **7 values −3..3, 343 candidate cells**; cell corners `((idx+f)*30)`; each candidate is tested with camera plane/distance helper `0x141fb4b90(&s108,&s_fc, cam+0x680)` (frustum) and non-oriented `dot(dir, cam+0x3c/0x38/0x40) > -0.1` (`0x141e33c5d`); each passing cell min corner `(v25,v23,t8)` is stored `v[arg1+0x88]=(v25,v23,t8,0); f[arg1+0x8c]=v23-3`, cbuffer uploaded at `0x141e33cd3` and 1000 points drawn at `0x141e33d12`; there is **no break after a passing cell** (store `0x141e33cbf`, y−3 `0x141e33ccb`, loop increments at `0x141e33d18/33d31`, continues), so every passing cell updates cWeatherCellPosition and draws 1000 points. Debris `0x141e34290` uses the same −3..3 loop and per-cell draw (`0x141e346cd`). *Numeric:* cam (100,50,100) -> f1=3,f2=1,f3=3; first candidate `((3−3)*30, (1−3)*30, (3−3)*30) = (0,−60,0)`; 343 candidates total.
+
+**F3 — debris cell (`0x141e34290`; 60-unit grid):** same loop with `/60`, writes `v[arg1+0x88]` = `(v24,v22,t8,0)` (no y-3). Gate `b[[0x1462bc6b8]+0x40]` = `A+0x4d24`.
+
+**F4 — cloud layer scroll (`0x141e34820`):**
+```
+step = float(u32(i[A+0x3c])) / 1000.0
+h0 = f[state+0x6178] + W+0x2c * 0.01   * W+0x28 * step ;  f[state+0x6178]=h0
+v0 = f[state+0x617c] + W+0x30 * 0.01   * W+0x28 * step ;  f[state+0x617c]=v0
+cCloudTexCoord0 = (f[state+0x6170], f[state+0x6174], h0-floorf(h0), v0-floorf(v0))
+h1 = f[state+0x6188] + W+0x2c * 0.008 * W+0x28 * step ; ... factor 0.008 → Coord1
+h2 = f[state+0x6198] + W+0x2c * 0.006 * W+0x28 * step ; ... factor 0.006 → Coord2
+```
+init (`0x141d8bcb0..0x141d8bccc`): `(0.014,0.014,0,0)` at +0x6170, `(0.018,0.018,0,0)` at +0x6180, `(0.032,0.032,0,0)` at +0x6190. *Numeric:* W+0x2c=1, W+0x28=1.5, step=0.016 s: h0 advances `1*0.01*1.5*0.016 = 0.00024` per frame (tile stays 0.014).
+Also `f[arg1+0xd8] = v[A+0x888]` → `cCloudParameters` (`0x141e3493b`), and gate: engine hint bit 18 (`(i[[0x1462d7748]+0x310] >> 18) & 1`) returns; bounds `A+0x88c` / `A+0x890` plane check (`0x141e34897..0x141e348b0`: `0 >= f[A+0x88c]` or `f[A+0x890] > f[cam+0x14]` skips).
+
+**F5 — rain draw count & gust:** `cRainParticleCount = 48000` (`0x141e341a4`); `cRainGustIntensity = clamp(A+0xba8 + W+0x10, 0, 1)` (`0x141e341a4/0x141e341b7`); shader `environment.fx:593` culls `if (input[0].VertexID > uint(cRainParticleCount * cRainDensity)) return;` so IDs <= bound are kept; at density 0.3 bound 48000*0.3=14400, IDs 0..14400 inclusive = **14401 points** pass (cull strict >). *Numeric from shipped file:* Default Rain has no MinDensity tag (missing -> 0) and MaxDensity 0.3 (`assets.xml:737796`); line 737828 is Storm > Rain MinDensity 0.3. Splash sim runs 4-vertex fullscreen quad each frame with step `cTimer.y` (seconds) ×25 world units.
+
+**F6 — rain check and density:** rain pass runs when `clamp(A+0xba4 + W+0xc, 0, 1) >= 1e-6` (code skips when `1e-6 > clamp`, `0x141e33ebc`); note this is the same expression as cbPerFrame `cRainDensity` (F_c.4). Snow pass runs when `clamp(A+0xbac + W+8, 0, 1) >= 1e-6` (skips when `1e-6 > clamp`, `0x141e338b6`).
+
+---
+
+## (d) What else the weather density changes
+
+### d.1 Chain from data to runtime fields (PROVEN for the code; data tags are 224A's part, confirmed here where read)
+
+1. **Data fields:** `WeatherFeature` asset 140832: `WeatherPresets` → 6 presets × 0x80 bytes in the parsed object (parser `0x142129050`: `arg1+0x10` presets; `0x142128d70` fills 6 × 128), each preset `WeatherConfigs` (Snow/Rain/SnowRain): 6 tags `MinDensity +0x10?`… parsed by `0x1421285c0` (`MinDensity` etc. read at `0x142129...`); `RainFadeOutDenominator`→feature+0x310, `RainFadeInDenominator`→feature+0x314 (both shipped 35, `assets.xml:737925/737926`), `WindIndicatorDecalCfg`→feature+0x318 (string ptr, `0x142129234`, formula in (e)). The game's weather scheduler **`0x14028e470`** (called from tick `0x14028c950` at `0x14028cb25` and init `0x14028e639`) takes asset 140832 (`0x14028e4a6`), gets its data `0x142015e90`, picks a preset index `v3` (`3` if `[arg1+0x6a]==0` and `0x1468c7710()!=0`, else `0`) and reads `r2 + v3*128 + 32*configIndex` fields at record `+0x10/+0x14/+0x18/+0x1c` = config `+0x00 MinDensityChange`, `+0x04 MaxDensityChange`, `+0x08 MinDensity`, `+0x0C MaxDensity` (raw `0x14028e566..0x14028e586`) and qwords `+0x20/+0x28` = config `MinTimeUntilNextDensityUpdate`/`MaxTimeUntilNextDensityUpdate` (int64) into a 0x48-byte update record (`mgr+0x38` vector); second scheduler branch `0x14028ebe0` does the random walk using session RNG `0x1402667e0` (`0x141fa9690(rng, f[arg2], f[arg2+4])`) and clamps `f[arg2+0x10]` between `f[arg2+8]` and `f[arg2+0xc]`. (Density update formula itself = 224A, not duplicated.)
+2. **Runtime fields** in active CAmbientSettings `A` (`q[0x1462bc7d0]+0x4d60`, ctor default 0 `0x141dbb0c6..d4`; `ANNO1800-LIGHTING-MAP.md` J.3 re-read):
+   - `A+0x4d14` **snow base** ← opcode `0x104` `ENVIRONMENT_SET_SNOW_DENSITY` (`0x141c684d0` → scrambled writer `0x14f8fc9f3 f3 0f 11 80 14 4d 00 00 movss [rax+4d14h],xmm0`; clamp seen on read `0x141e96644 maxss/minss`).
+   - `A+0x4d18` **rain base** ← opcode `0x105` `ENVIRONMENT_SET_RAIN_DENSITY` (`0x141c68540`, `clamp(arg,0,1)` at `0x141c685a3`).
+   - `A+0x4d1c` **rain gust** ← opcode `0x106` `ENVIRONMENT_SET_RAIN_GUSTS` (`0x141c685b0`, store `0x141c68604`).
+   - `A+0x4d20` **wetness** ← opcode `0x107` `ENVIRONMENT_SET_WETNESS` (`0x141c68610`, store `0x141c68664`).
+   - `A+0x4d24` **byte (debris on/off)** ← set from session env (`0x141e96691`) and copied to weather renderer `+0x40`.
+   - Lua/console bindings `environmentSetSnowDensity` / `environmentSetRainDensity` exist (`0x14033cfa0`/`0x1415ec380` string uses) — they post the same opcodes; not traced further.
+3. **Activation copy** `0x141e965f0` (`0x141e96644..0x141e96694`) and second path `0x141e65f90` (`0x141e66126..`): `W+8 = clamp(A+0x4d14,0,1)` (weather **snow density**); `W+0xc = clamp(A+0x4d18,0,1)` (**rain density**); `W+0x10 = i[A+0x4d1c]` (**rain gust**, float bits copied with `i`); `W+0x14 = i[A+0x4d20]` (**wetness**); `W+0x18 = b[A+0x4d24]`; `[0x1462bc6b8]+0x40 = b[A+0x4d24]`. (Old doc line 832 says live opcodes do not write W themselves; whether a live copy exists before next activation is UNKNOWN — not read further.)
+4. **Ambient-area (data) fields** in working block `B=A+0xa0` (tags in region ambient XML, reader `0x141c70b20`: `Wetness B+0xb00`, `Rain B+0xb04`, `RainGust B+0xb08`, `Snow B+0xb0c`, `WeatherFogDensity B+0xb10`, `WeatherFogColor B+0xb14..b20`, `Debris B+0xafc`). So each consumer combines a **data-driven** area tag (`B+…`) with the **runtime** weather field (`W+…`).
+
+### d.2 Light (PROVEN; `0x141e74050(W, B)` called from `0x141e43a90` step 12, re-read today)
+
+If `clamp(B+0xb0c+W+8,0,1) > 0` or `clamp(B+0xb04+W+0xc,0,1) > 0`:
+```
+t2 = max( clamp(B+0xb04 + W+0xc, 0, 1), clamp(B+0xb0c + W+8, 0, 1) ) * B+0xb10     // weather fog density multiplies!
+t3 = 1 - t2
+luma(c) = 0.299 c.r + 0.587 c.g + 0.114 c.b
+B+0x90..0x9c (ambient, 4 ch) = lerp(old, 0.9 * old / luma(old.rgb), t2)             // 0x141e74216
+B+0xb0..0xbc (diffuse)       = lerp(old, 0.55 * old (rgb), old.a, t2)              // 0x141e742b9
+B+0x76c..778 (HorizonColor)  = lerp(old, 0.15*old + 0.85*t12*B+0xb14..b20, t2)     // t12=A+0x4d04*0.5+0.5; 0x141e743ef
+B+0x78c..798 (ZenithColor)   = lerp(old, 0.15*old + 0.68*t12*B+0xb14..b20, t2)     // 0.80*0.85=0.68; 0x141e7450b
+B+0x754 (Atmosphere scalar)  = lerp(old, 0.01, t2)                                   // 0x141e74527
+B+0x75c (Atmosphere scalar)  = lerp(old, 3.5,  t2)
+B+0x764 (Atmosphere scalar)  = lerp(old, 0.1,  t2)
+B+0x7b8..7c4 (SunColor)      = lerp(old, 0.2 (rgb), t2*t2); alpha +0x7c4 lerps to 1.0 // pow(t2,2); 0x141e745e2
+B+0x7e8 (CloudParams[0])     *= (1 - 0.6*t2)                                          // 0x141e74621: old*0.4*t2 + old*t3
+B+0x7ec (CloudParams[1])     += 0.2 * t2                                              // 0x141e74642: (old+0.2)*t2 + old*t3
+```
+(Lightning/storm stage `0x141e74d10` runs after, driven by rain density `t21 = clamp(B+0xb04+W+0xc,0,1)` and `W+0xd4..+0xe0` (`W+0xd4=300, +0xd8=6000, +0xdc=3000, +0xe0=-1`; `W+0xd0=15` ctor default is read by caller `0x141e74050` at `0x141e747e1` for flash strength, not by `0x141e74d10`; defaults from ctor `0x141e736ba..e2`; `W+0x1c4` flash intensity >0 then ambient lerp to `0.1*old/luma`, diffuse toward `(1-0.5k)*W+0xd0`, light dir = `W+0x1a4..` quaternion, bloom brightness, zenith lerp; not weather-preset-driven — only if a script/quest raises `W+0x1c4`, which no shipped setting was found to do here).) **[WRONG, 2026-12-30, `checks`: the lightning needs no script; it runs by itself as soon as the rain density is 1 (`0x141e74d2c`), see the mark under "Job 224"]**
+These blocks feed cbPerFrame (`0x141e678a0`: `cLgtAmbient`, `cLgtDiffuse`, `cSkyCloudDensity`, `cWind*`, `cWetness`, `cRainDensity`, `cAirQuality`) and cbScattering (`0x141da2ef0` loads A = q[q[0x1462bc7d0]+0x4d60] (not B) and reads A+0x7f0 (=B+0x750), A+0xba4 (=B+0xb04 rain), A+0xbac (=B+0xb0c snow); at `0x141da3339` `t10 = float(int(float(int((1 - max(min(max(0,A+0xba4+W+0xc),1), min(max(0,A+0xbac+W+8),1))) * 50)) * A+0x7f0)) + f[cam+0x140]` (inner int before multiply by A+0x7f0, plus camera term); row 4049/4054 has A+0xba4/A+0xbac).
+
+### d.3 Fog (PROVEN)
+
+- **Weather fog density** `B+0xb10` (`WeatherFogDensity` tag) scales `t2` above; **WeatherFogColor** `B+0xb14..b20` blends into horizon and zenith colours (formula in d.2) and ambient colour is darkened ×0.55.
+- **Scattering/fog shader side:** `cbScattering` fill `0x141da2ef0` reads `A+0xba4/A+0xbac (=B+0xb04/B+0xb0c) + W+0xc/W+8` (`0x141da3339`) and the scattering/fog scalars changed in d.2; see `ANNO1800-LIGHTING-MAP.md` J.5-J.6 and water map §10.2.
+- **`FogBank` technique** (`0x141e34c10`, way 5, texture `fog.png`) draws fog-bank instances from `W+0xb0..+0xb8` vector — it does **not** read snow/rain density in `0x141e34c10` / `0x141e32790`; so the weather density changes fog through the ambient/scattering blend, not through the fog-bank instances.
+
+### d.4 Wetness / gloss of surfaces (PROVEN for CPU and shader formulas)
+
+- CPU: `cWetness = clamp(B+0xb00 + W+0x14, 0, 1)` (`0x141e6801a..0x141e68045`, cbPerFrame+0x110) where `B+0xb00` = region ambient `Wetness` tag and `W+0x14` = runtime wetness from `A+0x4d20` (opcode 0x107). `cRainDensity = clamp(B+0xb04 + W+0xc, 0, 1)` (`0x141e68091`, cbPerFrame+0x114) from ambient `Rain` + runtime rain.
+- Shader `data/shaders/include/functions_wetness.fxh` `ApplyPuddles` (lines 10-41), called from `terrain.fxh:1551` (included at `terrain.fxh:110`):
+  ```
+  if (cWetness > 0):
+    noise1 = cNoiseTex2(pos.xz*0.24).a; noise2 = cNoiseTex2(pos.xz*0.60).b; noise3 = cNoiseTex2(pos.xz*0.05).b
+    puddleFactor = (noise1+noise2)*0.5 - noise3
+    puddleThreshold = 1 - cWetness
+    planarFactor = 1 - LinearStep(0, 0.2, GetTerrainHeightDiff(pos));  puddleFactor *= planarFactor
+    mudFactor = LinearStep(puddleThreshold-0.2, puddleThreshold, puddleFactor)
+    accumulatedWater = LinearStep(puddleThreshold, puddleThreshold+0.2, puddleFactor)
+    Albedo = lerp(Albedo, Albedo*0.8, mudFactor)
+    gloss = lerp(gloss, 1.0, accumulatedWater); metallic = lerp(metallic, 0.0, accumulatedWater)
+    NormalWS = lerp(NormalWS, (0,1,0), accumulatedWater);  ApplyRainRipples(NormalWS, pos, 1.0)
+  ```
+- Shader `functions_water.fxh` `ApplyRainRipples` (lines 247-280), called also from water shaders (`water_ocean.fx:335`, `water_inland_water.fx:372/679`):
+  ```
+  if (cRainDensity > 0):
+    distFac = (1 - saturate(|pos - cCamPosition| / 180))^3
+    bump = cWaterRippleBumpMap(pos.xz*0.6, cTimer.x*0.8).r; bumpPosX/Y = neighbors by 1 texel
+    intensity = 3.0 * strength * |cRainDensity|^0.33 * distFac
+    normal.x += (bumpPosX-bump)*intensity; normal.z += (bumpPosY-bump)*intensity; normalize
+  ```
+  *Numeric check:* cWetness = 0.5 (`puddleThreshold=0.5`), noise gives `puddleFactor=0.5` on flat terrain → `accumulatedWater = LinearStep(0.5,0.7,0.5)=0`, `mudFactor = LinearStep(0.3,0.5,0.5)=1` → albedo ×0.8, no puddle; `puddleFactor=0.7` → `accumulatedWater=1` → gloss 1.0, metallic 0, normal up. `cRainDensity=0.125`, strength 1, distFac 1 -> `intensity = 3 * 0.125^0.33 = 3 * 0.5034778 = 1.510433` (exponent 0.33 in shader line 271).
+- Snow lying on models: material `mSnow` (`functions_snow.fxh` lines 5-79, 110-179) with per-material `cSnowDensity` (default 0); independent of the weather density (no writer found — UNKNOWN). Arctic terrain snow/ice is `GetArcticTerrainGloss` (functions_terrain.fxh:671) from terrain arctic defines, not weather density.
+
+### d.5 Sound (partly proven)
+
+- A global settings/sound-name table parser `0x1420baa60` reads named audio control fields including `"RainRtpc"` → `arg1+0xc64` and `"SnowRtpc"` → `arg1+0xc68` (`0x1420bbb13`, `0x1420bbb29`; both strings exist at `0x1452b6360`/`0x1452b6350`). `0x14076adb0` reads `i[r2+0xc64]` (RainRtpc) from settings asset 9899004, resolves it through asset manager (`0x1462da330`), then calls `0x144020180([0x1462fa080], v2, farg2)` — INFERRED this is the Wwise RTPC setter path; the value `farg2` source was not traced (not read further).
+- Data strings `"Weather_Rain"` (`0x1452ceb48`), `"Weather_Snow"` (`0x1452cea60`), `"RainSeason"` (`0x1452c95f0`) exist only in data tables (`0x1452d1da8`, `0x1452d1db0`, `0x1452c4410`), no code uses their strings directly.
+- Lua/console `environmentSetRainDensity`/`environmentSetSnowDensity` set the same runtime density opcodes (see d.1).
+- **UNKNOWN:** the Wwise event/state that plays rain/snow ambience and whether it reads `W+0xc`/`W+8` (audio engine not opened).
+
+### d.6 Wind (PROVEN; data-driven via WeatherFeature `<Wind>`, not density)
+
+- **Data-driven:** weather wind preset fields (`<Wind>` in asset 140832; `ChangeInterval` 900000, `RandomDeviation` 300000, `BlendInterval` 120000, `MaxDirectionChange` 90 — from cloth-and-plants.md job 69, not re-read here; scheduler tick `0x14028c950` → `0x1468c6cf0` verified as caller of WeatherFeature in this piece `0x14028e470`, `0x14028ebe0`). **Heading** `W+0x24`: render command 0x109 calls `0x141c68670` → `0x141e73f10`; **gust** `W+0x1c` from `0x141e73e00` (slot 8); **strength delta** `W+0x20` from ambient `WindStrengthDelta`.
+- **Live wind** `0x141e73f10` (re-read today):
+  ```
+  t2 = f[A+0xbc8] + f[W+0x24]                         // heading angle = ambient heading (A+0xbc8) + W heading
+  W+0x2c = cosf(t2);  W+0x30 = sinf(t2)
+  W+0x28 = clamp( f[A+0xbcc] + f[W+0x1c] + f[W+0x20], 0.1, 4.0 )     // ambient WindStrength + gust + add
+  // time-stamped blend records W+0x34..+0x48 for snowdrift post effect (cSnowDrift), every 2000 ms (0x7d0)
+  ```
+  *Numeric:* ambient WindStrength 1.0, gust 0.03, add 0 → `W+0x28 = 1.03`; heading 0 rad → `W+0x2c = 1`, `W+0x30 = 0`.
+- **Where the wind is read:** `cWindDirection = (W+0x2c, W+0x30)`, `cWindStrength = W+0x28` in cbPerFrame (`0x141e67fe1..0x141e68003`); `vsSnow` (drift velocity); `GetRainWindDir()` and `psRainParticle` gust (`cWindStrength`, `cWindDirection`); `gsSnow`/`gsRain` stretch; snow timer rate (`0x141d8ba60` F1 uses `W+0x28`); cloud scroll (`0x141e34820` F4 uses `W+0x2c/+0x30/+0x28`); cloud shadows (`0x141e9e3a0` — `rust/files/src/cloud_shadow_1800.rs` says the shader's wind is strength +28, x +2c, z +30); water/wave readers (`0x141d17630`, `0x141d16a40` — job 62, not re-read). **Rain/snow density does not change wind** in the read functions; the wind fields are WeatherFeature `<Wind>` data + gust/add, and the snow/rain passes read wind as above.
+
+### d.7 Data-driven vs runtime summary (PROVEN)
+
+| Effect | Data-driven field (shipped file) | Runtime field (weather) | Consumer |
+|---|---|---|---|
+| Snow draw | ambient `Snow` B+0xb0c; WeatherFeature snow Min/Max density (via A+0x4d14 → W+8) | `W+8` (A+0x4d14) | F1/F2, `0x141e33860`, `vsSnow/gsSnow/psSnow` |
+| Rain draw | ambient `Rain` B+0xb04; WeatherFeature rain density (A+0x4d18 → W+0xc) | `W+0xc` | F5/F6, `0x141e33e60` (48000×cRainDensity in `gsRain`); `cRainDensity` (cbPerFrame+0x114) |
+| Rain gust | ambient `RainGust` B+0xb08 | `W+0x10` (A+0x4d1c) | `cRainGustIntensity` (`cRainGustIntensity` in `psRainParticle`), cast on water |
+| Light / clouds | ambient light graphs, B+0xb10 fog density, B+0xb14..b20 fog colour, CloudParams B+0x7e8/7ec | `W+8`, `W+0xc` (and `W+0xd4..+0xe0` lightning only if raised; `W+0xd0` flash strength read by caller) | `0x141e74050` → B+0x90/b0/76c/78c/754/75c/764/7b8/7e8/7ec → cbPerFrame/cbScattering |
+| Fog | ambient `WeatherFogDensity` B+0xb10, `WeatherFogColor` B+0xb14..b20 | (same t2 from W+8/W+0xc) | same blend; FogBank instances not density-driven |
+| Wetness/gloss | ambient `Wetness` B+0xb00, `Rain` B+0xb04 | `W+0x14` (A+0x4d20), `W+0xc` | `cWetness`, `cRainDensity` → `ApplyPuddles`, `ApplyRainRipples` |
+| Sound | audio table `RainRtpc`/`SnowRtpc`; data states `Weather_Rain`/`Weather_Snow` | INFERRED reads `W+0xc` (not traced) | not traced (UNKNOWN) |
+| Wind | WeatherFeature `<Wind>` (ChangeInterval etc.), ambient `WindStrength` A+0xbcc | `W+0x1c` gust, `W+0x20` add, `W+0x24` heading → `W+0x28/+0x2c/+0x30` | cbPerFrame wind, snow/rain/debris/clouds/water; **not** density-driven |
+
+---
+
+## (e) WindIndicatorDecalCfg — what it is and when it is shown
+
+- **Tag & reader (PROVEN):** `WeatherFeature/WindIndicatorDecalCfg: FileName` = `data/graphics/effects/feedback/wind_direction_decal.cfg` (`assets.xml:737927`, asset 140832). Reader `0x142129050`: presence test `0x14008cbc0(arg2,"WindIndicatorDecalCfg")` at `0x1421291f6`; if present, destroys old string at `feature+0x318` (`0x142129204..0x14212921d`), then `0x1420a1800(arg2,"WindIndicatorDecalCfg", &feature+0x318)` at `0x142129234` — stores the **path string** at `feature+0x318` (shipped `.cfg` extracted, 1,727 bytes).
+- **What the file is (PROVEN, shipped data):** `wind_direction_decal.cfg` is a standard effect config (`<ConfigType>MAIN`): one particle config (`PARTICLE`) with `Transformer ORIENTATION_TRANSFORM`, `Position (-1.184551, 0.075567, 0)`, `Scale 3.4`, `FileName data\graphics\effects\particles\special\decals\wind_direction_decal.rdp`, `WindImpact 0`, `ReceiveShadows 0`, `SoftParticlesEnabled 0`, `UseDepthBias 1`, `AdaptTerrainHeight 0`, `DarkenAtNight 1`, `Color (0.667,0.667,0.667)`, `Alpha 0.59`, `IsEmitterBound 1`. The `.rdp` (extracted, 1,261 B; also 184 B `.bfg` and 797 B `.ifo`) has 1 particle, 28 frames, frame time 33.333 ms looped, `Lighting 0`, `ViewAligned 0`, `Additive 0`, texture `data\graphics\effects\feedback\icon_wind_direction.psd` (the wind-direction arrow icon). So the "decal" is a **single-particle effect / decal arrow** drawn with `icon_wind_direction`.
+- **Consumer found (2026-12-30), when it is shown still UNKNOWN.** `0x1408ed370` (area/site effect logic, 3395 B; called from table entry `0x1408e4840` at `0x1408e4865`; `0x1408e4840` used at table `0x1450e9348`) resolves WeatherFeature asset 140832 at `0x1408ed9dc` via `0x142015e90`, reads `v97 = q[r24+0x318]` at `0x1408ed9ef` (or fallback string `q[q[0x1462da328]+0x10a8]` for type 0 at `0x1408ed9fa`), scans its UTF-16 length (`0x1408eda20..2c`) and calls `0x141c587d0(q[0x1462d6d58], u16(effectId), 4, arg, v91 path, &s_b8, v104)` at `0x1408edbfb`; `0x141c587d0` (307 B) resolves effect object `q[q[arg1+0x70]+arg2*8]` and sets the path string on it via `t1.vt7(t1, (v1+1)*2+2, arg5)` at `0x141c58886` (or starts `0x141c5f6a0` when absent). Also the same path participates in `0x1413b5930(&s_188, ...)` setup at `0x1408edaa9`. Whether the effect is spawned on water around ships/cursor or only in certain play states was not runtime-traced; no string `wind_direction_decal.cfg`/`wind_direction_decal` in exe (only tag `WindIndicatorDecalCfg` at `0x1452bc120`). Old note "the arrow on the water that shows the wind" (`particles-and-effects.md:2895`) remains **INFERRED**.
+
+---
+
+## Address / byte table (what it does; viewer use; what finds it again)
+
+Our viewer uses none of these (see next section): every row says **not used**. "Finds again" = instruction bytes/string.
+
+| Address | Bytes (key) | What the code does | Finds again |
+|---|---|---|---|
+| `0x141c390c8` / `0x141c391f1` | `48 8D 05 ...` names `0x1451e3c50` "Transparent Environment" / `0x1451e3ce8` "CloudLayer, Rain & Snow etc."; `41 B0 15` subId 21; `r9=0x141c39780` / `0x141c39830`; passId 6 | Register the two transparent-environment callbacks in `RegisterPasses 0x141c389b0` | strings `Transparent Environment`, `CloudLayer, Rain & Snow etc.` |
+| `0x141c39830` | `80 79 10 00`; calls `0x141e33860/33e60/34290/34820` | weather pass callback: Snow, RainParticle+Rain, Debris, CloudLayer | bytes + call list; name string |
+| `0x141d8a4d0` | path lea at `0x141d8a836` | loads `data/shaders/fx/environment.fx`; reads SNOW/RAIN/DEBRIS_CELL_SIZE/EXTENDS defines | path string `data/shaders/fx/environment.fx` |
+| `0x141d8bc10` | alloc 0x61b8; vtable `0x145209230`; init cloud phases (0.014/0.018/0.032) | creates weather render state object (cbuffer/texture slots, cloud scroll accumulators) | vtable `0x145209230`, sizes |
+| `0x141d8ba60` | reads `W+8`, `W+0x28`, `A+0x3c`; writes `envMgr+0x30..0x44` | snow visibility weights F1 + snow timer | `[0x1462bc7c8]` load; constants 0.25/0.5/0.75/4 |
+| `0x141e32a60` | string uses `cSnowTex cRainTex cSplashTex cDebrisTex cCloudLayerTex cRainPositions cRainVelocities cbEnvironment cbFogBank cFogTexture` | resolves shader parameter/cbuffer/texture slots for environment.fx | those strings |
+| `0x141f12590` | `FF 50 48` vt9, `movups` 6×16 + movsd + movd; `0x141f125fe vt9(arg1, arg2+0x78, 108)` | copies 108 B cbEnvironment from `arg2+0x78` = state+0x88 (arg2 = state+0x10) to GPU cbuffer | bytes; called from 5 sites (arg2 = state+0x10) |
+| `0x141e33860` | `0x141e338b6` density gate; `0x141e33d12 vt19(...,1000,0)` | Snow technique (way 0): snow cell + visibilities + draw 1000 points | constants 1000, 3/15/30, texture W+0x50 |
+| `0x141e33e60` | `0x141e33ebc` rain gate; `0x141e341a4` gust + 48000; `0x141e3420c vt19(...,48000,0)` | RainParticle sim (way 1, 4 verts) + Rain draw (way 2, 48000 points), ping-pong RTs | 48000 (`0xbb80`), `0x141db3080(...,7,...)` |
+| `0x141e34290` | `0x141e342aa` gate `[0x1462bc6b8]+0x40`; `0x141e346cd vt19(...,64,0)` | Debris technique (way 3): 60-unit cell, 64 points, `debris.psd` | constant 64, W+0x70 |
+| `0x141e34820` | reads `A+0x888`, `W+0x28/2c/30`, `A+0x3c`; `0x141e34bba vt19(...,4,0)` | CloudLayer technique (way 4): cloud UV scroll F4, 4 verts | constants 0.01/0.008/0.006, phases |
+| `0x141e32790`→`0x141e34c10` | calls `0x141e34d0f` way 5 | Transparent Environment callback → FogBank way 5 (`fog.png`, `W+0xb0` list) | `0x141c39780`, W+0xc8 |
+| `0x141e739e0` | lea strings `0x14520aea0/0x14520af00/0x14520af70/0x14520b0e0/0x14520b150/0x14520b1b0` | weather renderer slot 3: loads snow.png/rainstreak/rainsplash/cloud_layer/fog/debris textures into W+0x50/0x58/0x60/0x68/0xc8/0x70 | those path strings |
+| `0x141e73650` | defaults W+0xd0=15,+d4=300,+d8=6000,+dc=3000,+e0=-1; store `[0x1462bc7c8]` at `0x141e7374f` | weather object ctor (ZJS, vtable `0x145208150`) | global store address |
+| `0x141e73f10` | cosf/sinf; `clamp(sum,0.1,4)`; 2000 ms blend records | live wind → `W+0x28/+0x2c/+0x30`, snowdrift blend W+0x34..+0x48 | constants 0x14550d580 (0.1), 0x14550dbec (4) |
+| `0x141d8ba60` (last) / `0x141e74050` | `0x141e741b5 t2=...`; `0x141e74216..` | weather blend of ambient/diffuse/horizon/zenith/sun/cloud/fog (§d.2) | constants 0.9/0.55/0.85/0.8/0.01/3.5/0.1/0.2 |
+| `0x141e74d10` | uses `W+0xd4..+0x1c4` (not W+0xd0), RNG `0x1443f7aac` | lightning state machine (storm stage) | defaults 300/6000/3000/-1; `W+0x1c4` **[WRONG, 2026-12-30, `checks`: the lightning needs no script; it runs by itself as soon as the rain density is 1 (`0x141e74d2c`), see the mark under "Job 224"]** |
+| `0x141e965f0` | `0x141e96644..94`: copies A+0x4d14→W+8, +4d18→W+0xc, +4d1c→W+0x10, +4d20→W+0x14, +4d24→W+0x18 and `[0x1462bc6b8]+0x40` | activation copy ambient weather runtime fields into weather object | reads `[0x1462bc7c8]`, `+0x4d60` |
+| `0x141e678a0` | `0x141e6801a..45` cWetness; `0x141e68067..91` cRainDensity; `0x141e67fe1..0x141e68003` wind | cbPerFrame fill: `cWetness`, `cRainDensity`, `cWind*`, `cSkyCloudDensity`, `cLgtAmbient/Diffuse`, `cAirQuality` | offsets `[rdi+110h/114h]`, `[rax+0BA0h/0BA4h]` |
+| `0x141da2ef0` | `0x141da3339` reads `A+0xba4/w+0xc` and `A+0xbac/w+8` | cbScattering fill (weather part of fog/scattering) | `mov rax,[r8+4D60h]` |
+| `0x1420baa60` | strings `RainRtpc` at `0x1420bbb13`, `SnowRtpc` at `0x1420bbb29` | parses audio name table into `+0xc64/+0xc68` | strings |
+| `0x14076adb0` | reads `i[r2+0xc64]`, calls `0x144020180` | INFERRED Wwise RTPC setter using RainRtpc id | asset 9899004, +0xc64 |
+| `0x142129050` | `0x1421291d0/1e7` fade denominators → +0x310/+0x314; `0x142129234` path → +0x318 | WeatherFeature parser (fade + wind decal path); confirms old lead | tag strings `RainFadeOut/InDenominator`, `WindIndicatorDecalCfg` |
+| `0x14028e470`, `0x14028ebe0` | asset 140832 via `0x1462da330`; `0x142015e90`; `tick 0x14028c950` | weather scheduler: reads preset/config fields, random walk update (224A's formula) | GUID 140832, RNG `0x1402667e0` |
+| `0x141e739e0` vs `0x141ec3510` | `0x141ec377a` lea `rainsplash2_bump.dds` | water texture setup loads `rainsplash2_bump.dds` (cWaterRippleBumpMap), not weather pass | path string `data/graphics/effects/environment/rainsplash2_bump.dds` |
+| `0x1408ed370` | uses asset 140832 + `0x142015e90`; `0x1408ed9ef` reads `q[r24+0x318]` WindIndicatorDecalCfg, passes path to `0x141c587d0` at `0x1408edbfb` | area/site effect logic: resolves WeatherFeature 140832 and feeds the decal cfg path to effect start (consumer in (e)); called from table entry `0x1408e4840` at `0x1408e4865` | GUID 140832; `0x1408ed9ef/0x1408edbfb`; table `0x1450e9348` |
+
+Shipped shader source rows (all PROVEN, extracted to scratch `data/shaders/...`): `environment.fx` lines 14 (RAIN_SPLASHES_ENABLED), 20-79 (cbuffers/textures), 109-312 (Snow), 381-700 (RainParticle/Rain), 704-870 (Debris), 1765-1844 (state blocks), 1850-1999 (techniques); `constants.fxh` 117-120 (`cWetness`, `cRainDensity`, comment "used for size of water puddles"), 323 (`cWaterRippleBumpMap : register(t16)`); `functions_snow.fxh` 5-179 (`mSnow`, `ApplySnow`); `functions_wetness.fxh` 10-41 (`ApplyPuddles`); `functions_water.fxh` 247-280 (`ApplyRainRipples`); `functions_environment.fxh` 10-22 (`GetAirQuality`, `TintRain`).
+
+---
+
+## Viewer today (read-only, lines cited)
+
+- **No weather drawing at all in `rust/render` or `rust/files`**: search for `rainstreak|rainsplash|snow.png|cloud_layer|environment.fx|cWeather|vsRain|gsSnow|psSnow|cSnowTex` matches include non-comment code (`rust/render/src/wind_text.rs:143` loads `functions_environment.fxh`; `rust/files/src/surface_shader.rs:11` `const AIR: &str = "functions_environment.fxh"`; `rust/files/src/clouds_117.rs:115` string `cWeathermapScale`, Anno 117 only; comments at `atmosphere_117.rs:13`, `wind_text.rs:3`), but none is an Anno 1800 weather pass; no rain, snow, wetness, weather fog or lightning drawing exists. So for job 224 (c), (d) viewer status is **MISSING**; (e) **MISSING** and target unknown.
+- `rust/files/src/daylight_1800.rs` (559 lines): reads local/global ambient documents and day curves (`0x141e77c20` clock, `0x141c719f0` sun, `0x141e79570`), no weather tags (0 matches for `rain|snow|weather|cloud|SkyCloud|Wetness|fog`); it reads `wind_strength: own.number("windstrength")`, `wind: own.numbers("winddirection", ["x","y"])` at lines 438-439 (base ambient wind only). So the `Wetness/Rain/RainGust/Snow` ambient tags and `WeatherFogDensity/Color` are not read by it.
+- `rust/files/src/cloud_shadow_1800.rs` (148 lines): lines 5-9 comment that each frame `0x141e9e5c6..` adds `seconds * speed * wind(strength +28, x +2c, z +30) * four exe numbers` to `cCloudShadowsDeltas`; lines 39-79 read the per-strength pictures (`drift` line 39, `moved` lines 64-68, `of_frame` line 72, `picture` line 79) and `0x141e9e554` numbers. So the viewer's cloud shadows already use the wind fields, not weather density.
+- `rust/files/src/regions.rs:172`: `WeatherFeature` asset only feeds the wind turning (`Turning::of_1800(text)`), consistent with `particles-and-effects.md:2883`.
+- `rust/files/src/wind.rs`: lines 36-47 parse only `Default > Wind` of the WeatherFeature asset; lines 65-76 define the `Gust::Anno1800` / `Gust::Anno117` exe numbers (gust `0x141e73e00`, strength `0x141e73f10`, clock/circle addresses in `rules_1800` lines 116-135), used for cloth/plants/clouds; no density field read.
+
+---
+
+## Leads: old facts re-read or marked
+
+- `0x141e32a60 "rain/snow constants"`: **confirmed 2026-12-30** — it is the environment.fx shader-parameter resolver (binds named textures + cbEnvironment/cbFogBank slots; called from `0x14f979b70` → `0x141d8bd40` table `0x1451fcff8`), not a value table; writes state `+0x18..+0x108`, `+0x2130`.
+- `0x141e32a60 called by 0x14004f950` lead: **confirmed** (string init `0x14004f950(&s, "cSnowTex")` then lookup `0x141e676e0`).
+- `0x141de8470` / `0x141d9f4c0` (terrain snow readers): **not read** in this piece.
+- files read at `0x141e739e0` / `0x141ec3510`: **confirmed with correction** — `0x141e739e0` loads `snow.png`, `rainstreak.dds`, `rainsplash.dds`, `cloud_layer.png`, `fog.png`, `debris.psd`; `0x141ec3510` loads `rainsplash2_bump.dds` (water `cWaterRippleBumpMap`), **not** `snow.png`.
+- `ANNO1800-LIGHTING-MAP.md` J.5/J.6 (weather blend, cWetness/cRainDensity, storm stage): **confirmed 2026-12-30** by re-reading `0x141e74050`, `0x141e965f0`, `0x141e678a0`, `0x141e74d10`, `0x141e73f10` (`0x141e74621` cloud param is `old*(1-0.6*t2)`, matches "× 1−0.6 t2").
+- `particles-and-effects.md:2908-2912` (environment.fx descriptions): **confirmed 2026-12-30** (lines and technique names); `particles-and-effects.md:2894-2895` "RainFadeIn/Out 35, WindIndicatorDecalCfg arrow on water": values **confirmed** (both 35, `assets.xml:737925/737926`), "arrow on the water that shows the wind" is **INFERRED** (the cfg is a particle decal with `icon_wind_direction.psd`; when shown not found).
+- `particles-and-effects.md:2948` "lightning not found as weather": **partly WRONG/refined** — 1800 has a lightning state machine `0x141e74d10` driven by `W+0xd4..+0xe0` (defaults 300/6000/3000/-1; `W+0xd0=15` read by caller `0x141e74050` at `0x141e747e1` for flash strength) and rain density; no shipped WeatherFeature tag read for it in `0x142129050`, so whether normal play raises it was not found (UNKNOWN). **[WRONG, 2026-12-30, `checks`: the lightning needs no script; it runs by itself as soon as the rain density is 1 (`0x141e74d2c`), see the mark under "Job 224"]**
+- `ANNO1800-WATER-ENGINE-MAP.md` §10.3 / job 69 wind: heading `W+0x24`, strength/gust formulas **confirmed 2026-12-30** in `0x141e73f10`; the wind scheduler's asset lookup confirmed in `0x14028e470`; the full preset-selection formula is 224A's.
+
+## What was not read
+
+- `RegisterPass` `0x141c3d9f0` body (why two records share pass 6/sub 21; their order in the frame).
+- Rain simulation target texture formats/sizes beyond technique declarations; `0x141db3080` body; parity/SRV rebinding semantics of `cRainPositions`/`cRainVelocities` (previous vs current frame).
+- `0x141e34820` full cell/gate details (only the scroll/gust formulas read); `0x141e33860`/`0x141e34290` exact loop step/signs beyond `short` formulas (marked INFERRED).
+- `0x141d8bc10`/`0x141d8a4d0` scattering/fog-bank parts other than defines/rain targets; `0x141e34c10` fog-bank cbuffer fill (fog-bank instance data writer not read).
+- Sound: Wwise engine calls behind `0x144020180`, RTPC values, weather ambient events; `0x1420baa60` field readers in audio code.
+- `0x1408ed370` (third 140832 user) read 2026-12-30: reads +0x318 WindIndicatorDecalCfg and passes it to `0x141c587d0` (consumer in (e)); exact play state of that effect not traced. `0x14028e470`/`0x14028ebe0` density-update formula belongs to 224A.
+- When the `WindIndicatorDecalCfg` effect starts (consumer `0x1408ed370` known); lightning activation in normal play; writers of `cbMaterialSnow.cSnowDensity`. **[WRONG, 2026-12-30, `checks`: the lightning needs no script; it runs by itself as soon as the rain density is 1 (`0x141e74d2c`), see the mark under "Job 224"]**
+- Anno 117 entirely.
+
+## Formulas whole (summary of F1-F6, d.2, d.4, d.6)
+
+All formulas above are in the sections named; numeric checks were given for F1 (t4=0.9 → weights 1/1/1/0.6), F2 (cam 100,50,100 → cell (90,27,90)), F4 (step 0.00024/frame), F5 (48000×0.3=14400), d.4 (cWetness 0.5 puddle 0 vs 0.7 → gloss 1; ripple intensity 1.5), d.6 (strength 1.03, direction (1,0)).

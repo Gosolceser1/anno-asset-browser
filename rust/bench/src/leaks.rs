@@ -98,6 +98,11 @@ fn mean(own: impl Iterator<Item = f64> + Clone) -> f64 {
     own.clone().sum::<f64>() / own.count() as f64
 }
 
+/// The mean of what Windows told; no number only where it told nothing at all.
+fn mean_of_told(own: impl Iterator<Item = f64> + Clone) -> f64 {
+    mean(own.filter(|own| !own.is_nan()))
+}
+
 /// How much is added from one to the next, all of them taken together.
 fn slope(all: &[f64]) -> f64 {
     let half = (all.len() as f64 - 1.0) / 2.0;
@@ -160,7 +165,8 @@ fn told(
     text += "round | memory MB | card MB | handles | threads | middle opening ms\n";
     let mut means = Vec::new();
     for (number, own) in rounds.iter().enumerate() {
-        let level = [0, 1, 2, 3].map(|kind| mean(own.iter().map(|own| holds(&own.0)[kind])));
+        let level =
+            [0, 1, 2, 3].map(|kind| mean_of_told(own.iter().map(|own| holds(&own.0)[kind])));
         let took = middle(own.iter().map(|own| own.1).filter(|own| !own.is_nan()));
         let [memory, card, handles, threads] = level;
         _ = writeln!(
@@ -169,6 +175,13 @@ fn told(
             number + 1
         );
         means.push((level, took));
+    }
+    let missing = rounds.iter().flatten().filter(|own| own.0.card.is_nan()).count();
+    if missing > 0 {
+        _ = writeln!(
+            text,
+            "The card's memory was not told for {missing} objects: they are not in the means."
+        );
     }
     if means.len() < LEAST {
         faults.push(format!("only {} whole rounds, {LEAST} are needed", means.len()));
@@ -181,13 +194,13 @@ fn told(
     for ((name, own), most) in HOLDS.iter().zip(grows).zip(limits) {
         _ = write!(text, " {name} {own:+.2} ({most});");
         // No number at all is a fault too.
-        if !(own <= most) {
+        if own.is_nan() || own > most {
             faults.push(format!("{name} grow by {own:.2} with each opening, {most} are allowed"));
         }
     }
     text.push('\n');
     let (first, last) = (means[1].1, means[means.len() - 1].1);
-    if !(last <= first * SLOWER) {
+    if first.is_nan() || last.is_nan() || last > first * SLOWER {
         faults.push(format!(
             "the middle opening took {first:.0} ms in round 2 and {last:.0} in the last"
         ));
@@ -383,6 +396,25 @@ mod tests {
             })
             .collect();
         told(&all, &samples, 2, 7.0, LIMITS)
+    }
+
+    #[test]
+    fn a_sample_without_the_card_does_not_take_its_round_away() {
+        let at = |own: usize| 10.0 * own as f64;
+        let all: Vec<_> = (0..8)
+            .map(|own| Opened { name: "a".into(), asked: at(own), shown: Some(at(own) + 0.3) })
+            .collect();
+        let samples = |is_gone: fn(usize) -> bool| -> Vec<_> {
+            let card = |own| if is_gone(own) { f64::NAN } else { 500.0 };
+            (0..8)
+                .map(|own| Sample { at: at(own) + 5.0, card: card(own), ..Sample::default() })
+                .collect()
+        };
+        let (text, faults) = told(&all, &samples(|own| own == 2), 2, 7.0, LIMITS);
+        assert!(faults.is_empty() && text.contains("not told for 1 objects"), "{text}{faults:?}");
+        // A whole round without it is still no "nothing grows".
+        let (_, faults) = told(&all, &samples(|own| own / 2 == 1), 2, 7.0, LIMITS);
+        assert!(faults.iter().any(|own| own.contains("card")), "{faults:?}");
     }
 
     #[test]

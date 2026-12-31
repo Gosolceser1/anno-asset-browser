@@ -47,9 +47,9 @@ impl Side {
         for (place, mesh) in &saved.pieces {
             let corner = |corner: u32| moved(place, mesh.positions[corner as usize].map(f64::from));
             for group in &mesh.groups {
-                let three = mesh.indices.chunks_exact(3).take(group.count as usize / 3);
+                let three = mesh.indices.as_chunks::<3>().0.iter().take(group.count as usize / 3);
                 own.all.extend(three.map(|three| {
-                    let [a, b, c] = [three[0], three[1], three[2]].map(corner);
+                    let [a, b, c] = three.map(corner);
                     let middle = std::array::from_fn(|axis| {
                         ((a[axis] + b[axis] + c[axis]) / 3.0 * STEPS).round() as i64
                     });

@@ -95,13 +95,23 @@ fn economy(entry: &Entry) -> Vec<Line> {
         makes.text += &format!(" every {} s", entry::shown(entry.number("factorybase/cycletime")));
     }
     let fertility = entry.name_of(&entry.value("factory7/neededfertility"));
-    vec![line("Build cost"), line("Upkeep"), line("Needs"), makes, Line::new("Fertility", fertility)]
+    vec![
+        line("Build cost"),
+        line("Upkeep"),
+        line("Needs"),
+        makes,
+        Line::new("Fertility", fertility),
+    ]
 }
 
 fn modules(entry: &Entry) -> Line {
     let most = entry.number("moduleowner/modulelimits/main/limit");
     let all = entry.names("moduleowner/constructionoptions", "moduleguid");
-    let text = if most != 0.0 && !all.is_empty() { format!("up to {}: {all}", entry::shown(most)) } else { all };
+    let text = if most != 0.0 && !all.is_empty() {
+        format!("up to {}: {all}", entry::shown(most))
+    } else {
+        all
+    };
     Line::new("Modules", text)
 }
 
@@ -158,7 +168,11 @@ impl Book {
                 works.insert(one.guid, own);
             }
             let listed = entry.items(SKINS);
-            skins.extend(listed.iter().filter_map(|item| Some((item.get("skinassetguid")?.parse().ok()?, one.guid))));
+            skins.extend(
+                listed
+                    .iter()
+                    .filter_map(|item| Some((item.get("skinassetguid")?.parse().ok()?, one.guid))),
+            );
             all.insert(one.guid, facts);
         }
         let offered = links::offered(&raw, &entries);
@@ -178,13 +192,22 @@ impl Book {
 
     /// What the game says of the object *cfg*: of the asset that gives it its name in the list, the first with that .cfg
     /// that says something, else the first. A file that no asset names has the lines of an object that places it.
-    pub fn of(&self, cfg: &str, catalogue: &Catalogue, hosts: impl FnOnce() -> Hosts) -> Option<Facts> {
+    pub fn of(
+        &self,
+        cfg: &str,
+        catalogue: &Catalogue,
+        hosts: impl FnOnce() -> Hosts,
+    ) -> Option<Facts> {
         let cfg = source(cfg, self.which);
         self.of_assets(&cfg, catalogue).or_else(|| {
             let hosts = hosts();
-            let named = hosts.of(&cfg).iter().filter_map(|host| Some((host, self.of_assets(host, catalogue)?)));
+            let named = hosts
+                .of(&cfg)
+                .iter()
+                .filter_map(|host| Some((host, self.of_assets(host, catalogue)?)));
             let told: Vec<(&String, Facts)> = named.collect();
-            let (host, facts) = told.iter().find(|(_, facts)| !facts.lines.is_empty()).or(told.first())?;
+            let (host, facts) =
+                told.iter().find(|(_, facts)| !facts.lines.is_empty()).or(told.first())?;
             let mut lines = hosts::lines(host, &facts.name, told.len() - 1);
             lines.extend(facts.lines.iter().cloned());
             // They are not its own: a crane is not the monument that it helps to build.
@@ -193,13 +216,15 @@ impl Book {
     }
 
     fn of_assets(&self, cfg: &str, catalogue: &Catalogue) -> Option<Facts> {
-        let known = catalogue.assets_of(cfg).iter().filter_map(|guid| Some((*guid, self.all.get(guid)?)));
+        let known =
+            catalogue.assets_of(cfg).iter().filter_map(|guid| Some((*guid, self.all.get(guid)?)));
         let known: Vec<(i64, &Facts)> = known.collect();
         let says = |facts: &Facts| !facts.lines.is_empty() || !facts.description.is_empty();
         let (guid, facts) = *known.iter().find(|(_, facts)| says(facts)).or(known.first())?;
         let mut found = facts.clone();
         found.entry.extend(variation(guid, &found.variations, cfg));
-        let others: Vec<String> = known.iter().filter(|one| one.0 != guid).map(|one| one.0.to_string()).collect();
+        let others: Vec<String> =
+            known.iter().filter(|one| one.0 != guid).map(|one| one.0.to_string()).collect();
         if !others.is_empty() {
             let mut text = others[..others.len().min(MOST_GUIDS)].join(", ");
             if others.len() > MOST_GUIDS {
@@ -218,7 +243,9 @@ fn dress(all: &mut HashMap<i64, Facts>, skins: &[(i64, i64)]) {
         let Some(own) = all.get(skin).filter(|own| own.lines.is_empty()) else { continue };
         dressed.entry(*skin).or_insert_with(|| {
             let from = &all[building];
-            let or = |own: &String, from: &String| if own.is_empty() { from.clone() } else { own.clone() };
+            let or = |own: &String, from: &String| {
+                if own.is_empty() { from.clone() } else { own.clone() }
+            };
             let mut lines = said(vec![Line::new("Skin of", &*from.name)]);
             lines.extend(from.lines.iter().cloned());
             Facts {
@@ -244,7 +271,11 @@ fn variation(guid: i64, all: &[String], cfg: &str) -> Option<Line> {
          <Filename>{}</Filename>\n</ModOp>",
         all[at]
     );
-    Some(Line { label: "Variation", text: format!("{number} of {}", all.len()), copies: Some(patch) })
+    Some(Line {
+        label: "Variation",
+        text: format!("{number} of {}", all.len()),
+        copies: Some(patch),
+    })
 }
 
 fn has(text: &[u8], wanted: &[u8]) -> bool {
@@ -283,7 +314,12 @@ mod tests {
         let all = ["", "data\\A\\b.cfg"].map(str::to_string);
         let found = variation(7, &all, "data/a/b.cfg").unwrap();
         assert_eq!(found.text, "2 of 2");
-        assert!(found.copies.unwrap().contains("Item[2]/Filename\">\n  <Filename>data\\A\\b.cfg</Filename>\n</ModOp>"));
+        assert!(
+            found
+                .copies
+                .unwrap()
+                .contains("Item[2]/Filename\">\n  <Filename>data\\A\\b.cfg</Filename>\n</ModOp>")
+        );
         assert_eq!(variation(7, &all, "data/c.cfg"), None);
     }
 }

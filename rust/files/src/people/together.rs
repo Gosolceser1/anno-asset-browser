@@ -24,8 +24,9 @@ type Meeting = (i64, Vec<(usize, usize, (usize, usize))>);
 pub(super) fn perform<'a>(tracks: &mut [Track<'a>], dice: &Dice<'a>) {
     let mut groups: Vec<(Vec<i64>, Vec<usize>)> = Vec::new();
     for (place, track) in tracks.iter().enumerate() {
-        let (joined, others): (Vec<_>, Vec<_>) =
-            groups.into_iter().partition(|(ids, _)| ids.iter().any(|id| track.registered.contains(id)));
+        let (joined, others): (Vec<_>, Vec<_>) = groups
+            .into_iter()
+            .partition(|(ids, _)| ids.iter().any(|id| track.registered.contains(id)));
         groups = others;
         let mut own = (track.registered.clone(), Vec::new());
         for (ids, members) in joined {
@@ -40,6 +41,9 @@ pub(super) fn perform<'a>(tracks: &mut [Track<'a>], dice: &Dice<'a>) {
     }
 }
 
+/// For how many releases and players a meeting was looked for, and the one that was found.
+type Met = ([usize; 2], Option<(i64, i64)>);
+
 struct Performance<'t, 'a> {
     tracks: &'t mut [Track<'a>],
     dice: &'t Dice<'a>,
@@ -50,8 +54,8 @@ struct Performance<'t, 'a> {
     /// In the order in which they came.
     waiting: Vec<(usize, Arrival)>,
     releases: Vec<(i64, Meeting)>,
-    /// What `meeting` found, and for how many releases and players.
-    met: Cell<Option<([usize; 2], Option<(i64, i64)>)>>,
+    /// What `meeting` found the last time.
+    met: Cell<Option<Met>>,
 }
 
 impl<'t, 'a> Performance<'t, 'a> {
@@ -61,8 +65,17 @@ impl<'t, 'a> Performance<'t, 'a> {
         for barrier in members.iter().flat_map(|&member| &tracks[member].registered) {
             *expected.entry(*barrier).or_default() += 1;
         }
-        let playing = members.iter().copied().filter(|&member| tracks[member].problem.is_none()).collect();
-        Self { tracks, dice, expected, playing, waiting: Vec::new(), releases: Vec::new(), met: Cell::new(None) }
+        let playing =
+            members.iter().copied().filter(|&member| tracks[member].problem.is_none()).collect();
+        Self {
+            tracks,
+            dice,
+            expected,
+            playing,
+            waiting: Vec::new(),
+            releases: Vec::new(),
+            met: Cell::new(None),
+        }
     }
 
     fn play(&mut self) {
@@ -84,7 +97,10 @@ impl<'t, 'a> Performance<'t, 'a> {
 
     /// Those who wait for nobody.
     fn free(&self) -> impl Iterator<Item = usize> {
-        self.playing.iter().copied().filter(|&member| !self.waiting.iter().any(|(who, _)| *who == member))
+        self.playing
+            .iter()
+            .copied()
+            .filter(|&member| !self.waiting.iter().any(|(who, _)| *who == member))
     }
 
     fn advance(&mut self, member: usize, release: Option<i64>) {
@@ -100,8 +116,12 @@ impl<'t, 'a> Performance<'t, 'a> {
 
     /// The last to come sets everyone going.
     fn release(&mut self, barrier: i64) {
-        let there: Vec<(usize, Arrival)> =
-            self.waiting.iter().copied().filter(|(_, arrival)| arrival.barrier == barrier).collect();
+        let there: Vec<(usize, Arrival)> = self
+            .waiting
+            .iter()
+            .copied()
+            .filter(|(_, arrival)| arrival.barrier == barrier)
+            .collect();
         if there.len() < self.expected.get(&barrier).copied().unwrap_or(0) {
             return;
         }
@@ -126,7 +146,8 @@ impl<'t, 'a> Performance<'t, 'a> {
         let can_come = |member: usize| {
             let track = &self.tracks[member];
             let ahead = track.ahead();
-            track.rounds.len() <= MOST_ROUNDS && self.waiting.iter().any(|(_, own)| ahead.contains(&own.barrier))
+            track.rounds.len() <= MOST_ROUNDS
+                && self.waiting.iter().any(|(_, own)| ahead.contains(&own.barrier))
         };
         !self.free().any(can_come)
     }
@@ -149,9 +170,11 @@ impl<'t, 'a> Performance<'t, 'a> {
         if is_settled && (!self.has_barriers() || self.meeting().is_some()) {
             return true;
         }
-        let enough = if self.is_together() && self.meeting().is_none() { MEETING_MS } else { PREVIEW_MS };
+        let enough =
+            if self.is_together() && self.meeting().is_none() { MEETING_MS } else { PREVIEW_MS };
         let lasts = |ms: i64, most: usize| {
-            self.playing.iter().all(|&member| self.tracks[member].now >= ms) || rounds().any(|own| own.len() > most)
+            self.playing.iter().all(|&member| self.tracks[member].now >= ms)
+                || rounds().any(|own| own.len() > most)
         };
         lasts(enough, MOST_ROUNDS) && (!self.would_jump() || lasts(LONG_MS, LONG_ROUNDS))
     }
@@ -191,13 +214,19 @@ impl<'t, 'a> Performance<'t, 'a> {
                 who.1.iter().any(|own| (own.0, own.1) == (track.number, track.index))
             };
             let is_playing = |own: &(usize, usize, (usize, usize))| {
-                let same = |&member: &usize| (self.tracks[member].number, self.tracks[member].index) == (own.0, own.1);
+                let same = |&member: &usize| {
+                    (self.tracks[member].number, self.tracks[member].index) == (own.0, own.1)
+                };
                 self.playing.iter().any(same) && own.2.0 == 1
             };
             self.playing.iter().all(has) && who.1.iter().all(is_playing)
         };
-        let marks: Vec<(i64, &Meeting)> =
-            self.releases.iter().filter(|(_, who)| is_there(who)).map(|(ms, who)| (*ms, who)).collect();
+        let marks: Vec<(i64, &Meeting)> = self
+            .releases
+            .iter()
+            .filter(|(_, who)| is_there(who))
+            .map(|(ms, who)| (*ms, who))
+            .collect();
         stretch(&marks).filter(|(_, _, jumps)| !jumps).map(|(lead, length, _)| (lead, length))
     }
 
@@ -213,7 +242,9 @@ impl<'t, 'a> Performance<'t, 'a> {
         for &member in &self.playing {
             let track = &mut self.tracks[member];
             match shared.filter(|(lead, length)| length > lead) {
-                Some((lead, length)) => (track.lead, track.length, track.jumps) = (lead, length, jumps),
+                Some((lead, length)) => {
+                    (track.lead, track.length, track.jumps) = (lead, length, jumps)
+                }
                 None => track.close(),
             }
         }
@@ -235,15 +266,22 @@ mod tests {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let game = Game::open(std::path::Path::new(folder)).unwrap();
             let people = People::read(&game, 1).unwrap();
-            let own = game.names().filter(|own| own.starts_with("data/")).filter_map(|own| own.strip_suffix(".fc"));
-            let cfgs: Vec<String> = own.map(|own| format!("{own}.cfg")).filter(|own| game.has(own)).collect();
+            let own = game
+                .names()
+                .filter(|own| own.starts_with("data/"))
+                .filter_map(|own| own.strip_suffix(".fc"));
+            let cfgs: Vec<String> =
+                own.map(|own| format!("{own}.cfg")).filter(|own| game.has(own)).collect();
             let (mut all, mut long, mut waiting, mut marks, mut leaps) = (0, 0, 0, 0, Vec::new());
             let mut took: Vec<(f64, usize, &str)> = Vec::new();
             for cfg in &cfgs {
                 let begun = Instant::now();
-                let Some(found) = people.on(cfg, &Asked { state: None, ground: 0.0 }, &game) else { continue };
+                let Some(found) = people.on(cfg, &Asked { state: None, ground: 0.0 }, &game) else {
+                    continue;
+                };
                 took.push((begun.elapsed().as_secs_f64(), found.actors.len(), cfg));
-                (all, long, waiting) = (all + found.actors.len(), long + found.jumps, waiting + found.waiting);
+                (all, long, waiting) =
+                    (all + found.actors.len(), long + found.jumps, waiting + found.waiting);
                 for own in found.actors.iter().map(|own| &own.timeline) {
                     marks += own.motion.len() + own.clips.len() + own.opacity.len();
                     let [before, after] = [-0.001, 0.0].map(|at| own.length as f64 / 1e3 + at);
@@ -260,7 +298,11 @@ mod tests {
             println!("LEAPS {long} with a long record, {waiting} wait for ever");
             let ours = leaps.iter().filter(|own| own.2 > 0).count();
             println!("LEAPS {ours} of them beside a long record");
-            println!("LEAPS {} in sight; {marks} marks; {sum:.2} s for all, the longest {:?}", leaps.len(), &took[..took.len().min(4)]);
+            println!(
+                "LEAPS {} in sight; {marks} marks; {sum:.2} s for all, the longest {:?}",
+                leaps.len(),
+                &took[..took.len().min(4)]
+            );
             leaps.sort_by(|a, b| b.0.total_cmp(&a.0));
             println!("LEAPS {:?}", &leaps[..leaps.len().min(24)]);
         }

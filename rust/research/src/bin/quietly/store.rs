@@ -39,7 +39,9 @@ fn real_home() -> Option<PathBuf> {
 /// Give that *command*, and all it starts, the store of the tests. Who has set a USERPROFILE of its own keeps that one.
 pub fn gives(command: &mut Command) {
     let Some(real) = real_home() else {
-        return eprintln!("quietly: Windows does not name the user's folder: it draws with the user's store of shaders");
+        return eprintln!(
+            "quietly: Windows does not name the user's folder: it draws with the user's store of shaders"
+        );
     };
     let all = std::env::temp_dir().join(FOLDER);
     if let Err(why) = leads(command, std::env::var_os(HOME).as_deref(), &real, &all) {
@@ -47,7 +49,12 @@ pub fn gives(command: &mut Command) {
     }
 }
 
-fn leads(command: &mut Command, now: Option<&OsStr>, real: &Path, all: &Path) -> std::io::Result<()> {
+fn leads(
+    command: &mut Command,
+    now: Option<&OsStr>,
+    real: &Path,
+    all: &Path,
+) -> std::io::Result<()> {
     if now.is_some_and(|own| !own.eq_ignore_ascii_case(real)) {
         return Ok(());
     }
@@ -84,7 +91,9 @@ mod tests {
         assert_eq!(home_of(&own), Some(all));
         for (name, folder) in TOOLS {
             let told = own.get_envs().find(|own| own.0 == name).and_then(|own| own.1);
-            assert!(std::env::var_os(name).is_some() || told == Some(real.join(folder).as_os_str()));
+            assert!(
+                std::env::var_os(name).is_some() || told == Some(real.join(folder).as_os_str())
+            );
         }
     }
 

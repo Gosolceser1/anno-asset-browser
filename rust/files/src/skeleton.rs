@@ -105,12 +105,21 @@ impl Skeleton {
     /// None: the model has no joints.
     pub fn of(model: &Model) -> Option<Self> {
         let mut bones: Vec<Bone> = Vec::with_capacity(model.skeleton.len());
-        for (place, Joint { name, parent, rotation, translation, .. }) in model.skeleton.iter().enumerate() {
+        for (place, Joint { name, parent, rotation, translation, .. }) in
+            model.skeleton.iter().enumerate()
+        {
             let parent = (*parent != NO_PARENT).then_some(usize::from(*parent));
             let way = (*rotation, translation.map(f64::from));
             let back = standing(way.0, way.1);
             let root = parent.map_or(place, |parent| bones[parent].root);
-            bones.push(Bone { name: name.trim_end_matches('\0').into(), parent, root, back, bind: undone(&back), way });
+            bones.push(Bone {
+                name: name.trim_end_matches('\0').into(),
+                parent,
+                root,
+                back,
+                bind: undone(&back),
+                way,
+            });
         }
         (!bones.is_empty()).then_some(Self { bones })
     }
@@ -125,9 +134,17 @@ impl Skeleton {
             }
         }
         let mut taken = HashSet::new();
-        let of_one = |bone: &Bone| tracks.get(bone.name.as_str()).copied().filter(|&track| taken.insert((bone.root, track)));
+        let of_one = |bone: &Bone| {
+            tracks
+                .get(bone.name.as_str())
+                .copied()
+                .filter(|&track| taken.insert((bone.root, track)))
+        };
         let bound: Vec<Option<usize>> = self.bones.iter().map(of_one).collect();
-        bound.iter().any(Option::is_some).then(|| Bound(Arc::new(Tied { tracks: bound, poses: OnceLock::new() })))
+        bound
+            .iter()
+            .any(Option::is_some)
+            .then(|| Bound(Arc::new(Tied { tracks: bound, poses: OnceLock::new() })))
     }
 
     /// What moves the vertices of each joint, from where the mesh has them to where the clips put them, in the space of
@@ -162,8 +179,9 @@ impl Skeleton {
     fn poses(&self, clip: &Clip, bound: &Bound, step: f64) -> Poses {
         let long = clip.seconds();
         let last = (long / step).ceil().max(0.0) as usize;
-        let mut joints: Vec<Option<Vec<Rows>>> =
-            (0..self.bones.len()).map(|joint| bound.track(joint).map(|_| Vec::with_capacity(last + 1))).collect();
+        let mut joints: Vec<Option<Vec<Rows>>> = (0..self.bones.len())
+            .map(|joint| bound.track(joint).map(|_| Vec::with_capacity(last + 1)))
+            .collect();
         for number in 0..=last {
             let seconds = if last > 0 { number as f64 * long / last as f64 } else { 0.0 };
             let alone = [Layer { clip, bound, seconds, share: 1.0 }];
@@ -185,9 +203,14 @@ impl Skeleton {
         }
         let mut found = vec![[0.0; 16]; self.bones.len()];
         for layer in layers.iter().filter(|own| own.share > 0.0) {
-            let poses = layer.bound.0.poses.get_or_init(|| self.poses(layer.clip, layer.bound, step));
+            let poses =
+                layer.bound.0.poses.get_or_init(|| self.poses(layer.clip, layer.bound, step));
             let long = layer.clip.seconds();
-            let place = if long > 0.0 { poses.last as f64 * (layer.seconds / long).clamp(0.0, 1.0) } else { 0.0 };
+            let place = if long > 0.0 {
+                poses.last as f64 * (layer.seconds / long).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             let first = (place as usize).min(poses.last);
             let (next, over) = ((first + 1).min(poses.last), place - place.floor());
             let share = layer.share / whole;
@@ -268,15 +291,31 @@ fn mixed(layers: &[Layer], place: usize, rule: Rule) -> Option<Matrix> {
         sum += layer.share;
     }
     let is_nothing = sum <= 0.0;
-    Some(if is_nothing { standing(first.0, first.1) } else { standing(unit(turned), moved.map(|one| one / sum)) })
+    Some(if is_nothing {
+        standing(first.0, first.1)
+    } else {
+        standing(unit(turned), moved.map(|one| one / sum))
+    })
 }
 
 const fn standing([x, y, z, w]: Turn, [across, up, along]: [f64; 3]) -> Matrix {
     [
-        1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y + z * w), 2.0 * (x * z - y * w), 0.0,
-        2.0 * (x * y - z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z + x * w), 0.0,
-        2.0 * (x * z + y * w), 2.0 * (y * z - x * w), 1.0 - 2.0 * (x * x + y * y), 0.0,
-        across, up, along, 1.0,
+        1.0 - 2.0 * (y * y + z * z),
+        2.0 * (x * y + z * w),
+        2.0 * (x * z - y * w),
+        0.0,
+        2.0 * (x * y - z * w),
+        1.0 - 2.0 * (x * x + z * z),
+        2.0 * (y * z + x * w),
+        0.0,
+        2.0 * (x * z + y * w),
+        2.0 * (y * z - x * w),
+        1.0 - 2.0 * (x * x + y * y),
+        0.0,
+        across,
+        up,
+        along,
+        1.0,
     ]
 }
 
@@ -314,14 +353,26 @@ mod tests {
             translation: [0.0, -(place as f32), 0.0],
         };
         let skeleton = ["arm", "elbow", "hand"].into_iter().enumerate().map(joint).collect();
-        Skeleton::of(&Model { meshes: Vec::new(), materials: Vec::new(), skeleton, is_skinned: true }).unwrap()
+        Skeleton::of(&Model {
+            meshes: Vec::new(),
+            materials: Vec::new(),
+            skeleton,
+            is_skinned: true,
+        })
+        .unwrap()
     }
 
     fn clip(joints: &[(&str, f64)]) -> Clip {
-        let track = |&(joint, up): &(&str, f64)| {
-            Track { joint: joint.into(), keys: vec![Key { turn: STILL, place: [0.0, up, 0.0], time: 0.0 }] }
+        let track = |&(joint, up): &(&str, f64)| Track {
+            joint: joint.into(),
+            keys: vec![Key { turn: STILL, place: [0.0, up, 0.0], time: 0.0 }],
         };
-        Clip { name: String::new(), rate: 0, length: 1.0, tracks: joints.iter().map(track).collect() }
+        Clip {
+            name: String::new(),
+            rate: 0,
+            length: 1.0,
+            tracks: joints.iter().map(track).collect(),
+        }
     }
 
     fn heights(own: &Skeleton, layers: &[Layer], rule: Rule) -> Vec<f64> {
@@ -361,7 +412,12 @@ mod tests {
         assert!((pose(0.5, 0.5)[0] - half).abs() < 1e-6 && (pose(1.0, 0.3)[0]).abs() < 1e-6);
         // Four steps of 0.25 s, not three of 0.3 and a rest.
         let quarter = own.pose(
-            &[Layer { clip: &turning, bound: &own.bind(&turning).unwrap(), seconds: 0.25, share: 1.0 }],
+            &[Layer {
+                clip: &turning,
+                bound: &own.bind(&turning).unwrap(),
+                seconds: 0.25,
+                share: 1.0,
+            }],
             Rule::LIVE_1800,
         );
         assert!((pose(0.25, 0.3)[0] - quarter[0][0]).abs() < 1e-6);
@@ -439,16 +495,28 @@ mod tests {
                 assert!((step - 0.1).abs() < 1e-6 && game.which == Which::Anno1800);
                 for (number, model) in root.entries("models", "MODEL").enumerate() {
                     let mesh = cfg::resolved(cfg, model.value("filename"));
-                    let Some(mesh) = game.bytes(&mesh).ok().and_then(|own| crate::rdm::read(&own, false).ok()) else { continue };
-                    let Some(own) = Skeleton::of(&mesh).filter(|_| mesh.is_skinned) else { continue };
-                    for file in animations.of(&game, cfg, &root, number).into_iter().flatten().map(|own| own.file) {
+                    let Some(mesh) =
+                        game.bytes(&mesh).ok().and_then(|own| crate::rdm::read(&own, false).ok())
+                    else {
+                        continue;
+                    };
+                    let Some(own) = Skeleton::of(&mesh).filter(|_| mesh.is_skinned) else {
+                        continue;
+                    };
+                    for file in animations
+                        .of(&game, cfg, &root, number)
+                        .into_iter()
+                        .flatten()
+                        .map(|own| own.file)
+                    {
                         let Ok(clip) = animations.clip(&game, &file) else { continue };
                         let Some(bound) = own.bind(&clip) else { continue };
                         all += 1;
                         let mut most = 0.0_f64;
                         for look in 0..12 {
                             let seconds = clip.seconds() * (f64::from(look) + 0.37) / 12.0;
-                            let layers = [Layer { clip: &clip, bound: &bound, seconds, share: 1.0 }];
+                            let layers =
+                                [Layer { clip: &clip, bound: &bound, seconds, share: 1.0 }];
                             let begins = std::time::Instant::now();
                             let kept = own.pose(&layers, rule);
                             let between = std::time::Instant::now();
@@ -457,9 +525,16 @@ mod tests {
                             took[2] += between.elapsed().as_secs_f64();
                             poses += 1;
                             for joint in 0..own.joints() {
-                                let at = |pose: &[Matrix]| own.stand(pose, joint).map(|own| [own[12], own[13], own[14]]);
+                                let at = |pose: &[Matrix]| {
+                                    own.stand(pose, joint).map(|own| [own[12], own[13], own[14]])
+                                };
                                 let (a, b) = (at(&kept).unwrap(), at(&exact).unwrap());
-                                most = most.max((0..3).map(|axis| (a[axis] - b[axis]).powi(2)).sum::<f64>().sqrt());
+                                most = most.max(
+                                    (0..3)
+                                        .map(|axis| (a[axis] - b[axis]).powi(2))
+                                        .sum::<f64>()
+                                        .sqrt(),
+                                );
                             }
                         }
                         far.push((most, file));
@@ -468,9 +543,17 @@ mod tests {
             }
             far.sort_by(|a, b| b.0.total_cmp(&a.0));
             let over = |least: f64| far.iter().filter(|own| own.0 > least).count();
-            println!("KEPT {:?}: {all} clips, {poses} poses; over 1 cm {}, over 5 cm {}", game.which, over(0.01), over(0.05));
+            println!(
+                "KEPT {:?}: {all} clips, {poses} poses; over 1 cm {}, over 5 cm {}",
+                game.which,
+                over(0.01),
+                over(0.05)
+            );
             println!("KEPT the farthest: {:?}", far.iter().take(5).collect::<Vec<_>>());
-            println!("KEPT seconds: the first time {:.2}, then {:.3}, from the clip itself {:.3}", took[0], took[1], took[2]);
+            println!(
+                "KEPT seconds: the first time {:.2}, then {:.3}, from the clip itself {:.3}",
+                took[0], took[1], took[2]
+            );
         }
     }
 }

@@ -28,7 +28,13 @@ pub(super) struct Works {
 
 impl Works {
     pub fn of(entry: &Entry, name: &str) -> Self {
-        let products = |list| entry.items(list).iter().map(|one| one.get("product").cloned().unwrap_or_default()).collect();
+        let products = |list| {
+            entry
+                .items(list)
+                .iter()
+                .map(|one| one.get("product").cloned().unwrap_or_default())
+                .collect()
+        };
         let looks = entry.items(LOOKS);
         Self {
             name: name.into(),
@@ -46,18 +52,30 @@ impl Works {
 
 /// The buildings that a list of the game names.
 pub(super) fn offered(raw: &[u8], entries: &[assets::Entry]) -> BTreeSet<i64> {
-    let own = entries.iter().filter(|one| LISTS.contains(&&raw[one.template_start as usize..one.template_end as usize]));
-    let texts = own.map(|one| String::from_utf8_lossy(&raw[one.start as usize..one.end as usize]).into_owned());
+    let own = entries.iter().filter(|one| {
+        LISTS.contains(&&raw[one.template_start as usize..one.template_end as usize])
+    });
+    let texts = own.map(|one| {
+        String::from_utf8_lossy(&raw[one.start as usize..one.end as usize]).into_owned()
+    });
     let numbers = |text: String| {
-        let all = text.split("<Building>").skip(1).filter_map(|rest| rest.split_once("</Building>")?.0.parse().ok());
+        let all = text
+            .split("<Building>")
+            .skip(1)
+            .filter_map(|rest| rest.split_once("</Building>")?.0.parse().ok());
         all.collect::<Vec<i64>>()
     };
     texts.flat_map(numbers).collect()
 }
 
-pub(super) fn of(guid: i64, known: &HashMap<i64, Works>, offered: &BTreeSet<i64>) -> Vec<(&'static str, Vec<Link>)> {
+pub(super) fn of(
+    guid: i64,
+    known: &HashMap<i64, Works>,
+    offered: &BTreeSet<i64>,
+) -> Vec<(&'static str, Vec<Link>)> {
     let own = &known[&guid];
-    let others = || offered.iter().filter(|&&other| other != guid).filter_map(|other| known.get(other));
+    let others =
+        || offered.iter().filter(|&&other| other != guid).filter_map(|other| known.get(other));
     let from = others().filter(|other| !other.makes.is_disjoint(&own.needs)).collect();
     let to = others().filter(|other| !other.needs.is_disjoint(&own.makes)).collect();
     let found = [("Gets goods from", near(own, from)), ("Sends goods to", near(own, to))];

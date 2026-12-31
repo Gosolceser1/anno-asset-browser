@@ -57,14 +57,17 @@ impl Lava {
         let islands = islands.as_ref().map_err(String::clone)?;
         if let Some(volcano) = volcano {
             let own = islands.iter().find_map(|own| Some((own, own.places.get(volcano)?)));
-            let (island, (origin, turned)) = own.ok_or("no island has the lava rivers of this volcano")?;
+            let (island, (origin, turned)) =
+                own.ok_or("no island has the lava rivers of this volcano")?;
             if turned[..3].iter().any(|&own| own != 0.0) {
                 return Err(format!("the volcano of {} stands turned: {turned:?}", island.path));
             }
             let phase = sequence.and_then(|own| phases.playing(own));
             let runs = phase.and_then(|own| Some((&own.name, own.start - own.lava?)));
             let told = match runs {
-                Some((phase, started)) => format!("in the phase {phase}, {started:.1} s after it broke out"),
+                Some((phase, started)) => {
+                    format!("in the phase {phase}, {started:.1} s after it broke out")
+                }
                 None => "not running: lasting rivers only".into(),
             };
             let started = match runs {
@@ -74,7 +77,8 @@ impl Lava {
             return Ok(Some(Self::new(island, flags, numbers, *origin, started, &told)));
         }
         let island = islands.first().ok_or("no island has lava rivers")?;
-        let speed = numbers.of("cLavaSpreadSpeed").filter(|&own| own > 0.0).ok_or("cLavaSpreadSpeed")?;
+        let speed =
+            numbers.of("cLavaSpreadSpeed").filter(|&own| own > 0.0).ok_or("cLavaSpreadSpeed")?;
         let reach = island.rivers.iter().map(|own| own.length() + own.offset).fold(0.0, f64::max);
         // Twice the time that the last front needs: all of it has long arrived.
         let started = 2.0 * reach / speed;
@@ -82,20 +86,44 @@ impl Lava {
         let points = &longest.ok_or("no lava rivers")?.points;
         // The asset's splash plays at the 0 of the scene: on the lava, near the sea.
         let inner = points.get(1..points.len() - 1).unwrap_or_default().iter();
-        let shore = inner.min_by(|a, b| a.place[1].total_cmp(&b.place[1])).unwrap_or(&points[0]).place;
-        Ok(Some(Self::new(island, flags, numbers, shore, started, "a River asset, when all has flowed out")))
+        let shore =
+            inner.min_by(|a, b| a.place[1].total_cmp(&b.place[1])).unwrap_or(&points[0]).place;
+        Ok(Some(Self::new(
+            island,
+            flags,
+            numbers,
+            shore,
+            started,
+            "a River asset, when all has flowed out",
+        )))
     }
 
-    fn new(own: &Island, flags: Flags, numbers: Numbers, origin: [f64; 3], started: f64, told: &str) -> Self {
+    fn new(
+        own: &Island,
+        flags: Flags,
+        numbers: Numbers,
+        origin: [f64; 3],
+        started: f64,
+        told: &str,
+    ) -> Self {
         let told = format!("{} lava rivers of {}: {told}", own.rivers.len(), own.path);
-        Self { rivers: own.rivers.clone(), terrain: own.terrain.clone(), flags, numbers, origin, started, told }
+        Self {
+            rivers: own.rivers.clone(),
+            terrain: own.terrain.clone(),
+            flags,
+            numbers,
+            origin,
+            started,
+            told,
+        }
     }
 
     /// The lowest and the highest corner around its rivers, in the scene.
     pub fn bounds(&self) -> [[f64; 3]; 2] {
         let mut found = [[f64::MAX; 3], [f64::MIN; 3]];
         for own in self.rivers.iter().flat_map(|own| &own.points) {
-            let [x, y, z]: [f64; 3] = std::array::from_fn(|axis| own.place[axis] - self.origin[axis]);
+            let [x, y, z]: [f64; 3] =
+                std::array::from_fn(|axis| own.place[axis] - self.origin[axis]);
             for (axis, at) in [-x, y, z].into_iter().enumerate() {
                 found[0][axis] = found[0][axis].min(at);
                 found[1][axis] = found[1][axis].max(at);

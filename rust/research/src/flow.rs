@@ -305,9 +305,9 @@ impl State {
             match (code.opcode, code.reg & 7) {
                 (0xE8, _) | (0xFF, 2) => {
                     self.forget(&[0, 1, 2, 8, 9, 10, 11], address);
-                    for one in 0..6 {
-                        let vector = Value::unknown(VECTORS + one as u8, address);
-                        self.vectors[one] = (vector, vector);
+                    for (register, own) in (VECTORS..).zip(&mut self.vectors[..6]) {
+                        let vector = Value::unknown(register, address);
+                        *own = (vector, vector);
                     }
                     return Next::On;
                 }
@@ -329,7 +329,7 @@ impl State {
         let value = value
             .and_then(|value| match value {
                 Value::Number(value) if !code.is_wide => Some(Value::Number(value & 0xFFFF_FFFF)),
-                _ => Some(value).filter(|_| code.is_wide),
+                _ => code.is_wide.then_some(value),
             })
             .filter(|_| code.prefix != 0x66);
         self.registers[usize::from(register)] = value.unwrap_or(Value::unknown(register, address));

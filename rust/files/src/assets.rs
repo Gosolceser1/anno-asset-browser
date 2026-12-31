@@ -103,10 +103,15 @@ fn continues(byte: u8) -> bool {
 }
 
 /// The tags that begin in `from..to`, places counted from there, and how many units it has.
-fn tags_in(text: &[u8], from: usize, to: usize, table: &[Vec<(&[u8], u8)>],
-           characters: bool) -> (Vec<Tag>, usize) {
+fn tags_in(
+    text: &[u8],
+    from: usize,
+    to: usize,
+    table: &[Vec<(&[u8], u8)>],
+    characters: bool,
+) -> (Vec<Tag>, usize) {
     let mut found = Vec::new();
-    let mut inner = 0;          // bytes that are not a character of their own
+    let mut inner = 0; // bytes that are not a character of their own
     for (at, &byte) in text[from..to].iter().enumerate() {
         if byte == b'<' {
             let rest = &text[from + at..];
@@ -128,11 +133,14 @@ fn all_tags(text: &[u8], wanted: &Wanted, characters: bool, part: usize) -> Vec<
     let cores = thread::available_parallelism().map_or(1, |cores| cores.get());
     let size = text.len().div_ceil(cores).max(part).max(1);
     let parts: Vec<(Vec<Tag>, usize)> = thread::scope(|scope| {
-        let running: Vec<_> = (0..text.len()).step_by(size).map(|from| {
-            let table = &table;
-            let to = (from + size).min(text.len());
-            scope.spawn(move || tags_in(text, from, to, table, characters))
-        }).collect();
+        let running: Vec<_> = (0..text.len())
+            .step_by(size)
+            .map(|from| {
+                let table = &table;
+                let to = (from + size).min(text.len());
+                scope.spawn(move || tags_in(text, from, to, table, characters))
+            })
+            .collect();
         running.into_iter().map(|one| one.join().expect("a part of the text")).collect()
     });
     let mut all = Vec::with_capacity(parts.iter().map(|(tags, _)| tags.len()).sum());
@@ -149,8 +157,12 @@ pub fn entries(text: &[u8], wanted: &Wanted, reading: Reading) -> Option<Vec<Ent
     entries_by_part(text, wanted, reading, PART)
 }
 
-fn entries_by_part(text: &[u8], wanted: &Wanted, reading: Reading,
-                   part: usize) -> Option<Vec<Entry>> {
+fn entries_by_part(
+    text: &[u8],
+    wanted: &Wanted,
+    reading: Reading,
+    part: usize,
+) -> Option<Vec<Entry>> {
     let characters = reading != Reading::Bytes;
     let counted = reading == Reading::Characters;
     let mut found = Vec::new();
@@ -205,8 +217,11 @@ fn units(text: &[u8], characters: bool) -> usize {
 
 /// How many bytes the first HEAD units of *text* have.
 fn head_length(text: &[u8], characters: bool) -> usize {
-    text.iter().enumerate().filter(|&(_, &byte)| !(characters && continues(byte)))
-        .nth(HEAD).map_or(text.len(), |(at, _)| at)
+    text.iter()
+        .enumerate()
+        .filter(|&(_, &byte)| !(characters && continues(byte)))
+        .nth(HEAD)
+        .map_or(text.len(), |(at, _)| at)
 }
 
 fn find(text: &[u8], marker: &[u8]) -> Option<usize> {
@@ -242,8 +257,7 @@ fn number(digits: &[u8]) -> Option<i64> {
 }
 
 /// The GUID in the first Standard that has one: `Some(None)` without one.
-fn own_guid(text: &[u8], standards: &[usize], end: usize,
-            characters: bool) -> Option<Option<i64>> {
+fn own_guid(text: &[u8], standards: &[usize], end: usize, characters: bool) -> Option<Option<i64>> {
     for &from in standards {
         let inside = &text[from..end];
         let inside = &inside[..find(inside, b"</Standard>").unwrap_or(inside.len())];
@@ -251,8 +265,9 @@ fn own_guid(text: &[u8], standards: &[usize], end: usize,
             let rest = past_spaces(rest, characters)?;
             let sign = usize::from(rest.first() == Some(&b'-'));
             let digits = run(&rest[sign..], characters, |byte| byte.is_ascii_digit())?;
-            if digits > 0 && past_spaces(&rest[sign + digits..], characters)?
-                .starts_with(b"</GUID>") {
+            if digits > 0
+                && past_spaces(&rest[sign + digits..], characters)?.starts_with(b"</GUID>")
+            {
                 return Some(Some(number(&rest[..sign + digits])?));
             }
         }
@@ -306,7 +321,8 @@ mod tests {
     fn positions_count_characters_whatever_the_size_of_a_part() {
         let text = TEXT.replace("Häuser", "House");
         let letters: Vec<char> = text.chars().collect();
-        let cut = |from: i64, to: i64| letters[from as usize..to as usize].iter().collect::<String>();
+        let cut =
+            |from: i64, to: i64| letters[from as usize..to as usize].iter().collect::<String>();
         for part in [1, 7, 64, PART] {
             let all = found(&text, part).unwrap();
             assert_eq!(all.iter().map(|one| one.guid).collect::<Vec<_>>(), [1, -2]);

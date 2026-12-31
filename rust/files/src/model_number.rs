@@ -7,7 +7,8 @@ use crate::game::{Game, Which};
 use crate::program::Program;
 
 /// `mov eax, factor; mul r11d`: a remainder of a division, compiled as a multiplication (model_base.fxh, GetRandomValue).
-const OF_1800: (u64, &str) = (0x1_41CA_B21A, "b8 ?? ?? ?? ?? 41 f7 e3 03 c9 41 c1 e3 05 41 0b ca d1 ea");
+const OF_1800: (u64, &str) =
+    (0x1_41CA_B21A, "b8 ?? ?? ?? ?? 41 f7 e3 03 c9 41 c1 e3 05 41 0b ca d1 ea");
 /// `and ecx, mask`: the bits that are kept (functions_model.fxh, GetRandomValue, shifts them down again).
 const OF_117: (u64, &str) = (0x1_424B_59C3, "41 c1 e1 04 41 03 c9 83 e1 ?? 09 4b 14");
 

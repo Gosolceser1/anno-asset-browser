@@ -57,7 +57,11 @@ pub fn extra(game: &Game, folder: &Path, choice: &Choice) -> Result<Vec<String>,
 }
 
 /// The same for a game that *has* some files.
-fn added(folder: &Path, choice: &Choice, has: impl Fn(&str) -> bool) -> Result<Vec<String>, String> {
+fn added(
+    folder: &Path,
+    choice: &Choice,
+    has: impl Fn(&str) -> bool,
+) -> Result<Vec<String>, String> {
     let choice = Choice { files: None, ..choice.clone() };
     let front = choice.drops.trim_matches(['/', '\\']).replace('\\', "/").to_lowercase();
     let whole =
@@ -174,7 +178,8 @@ mod tests {
         let own = own.unwrap();
         assert_eq!((own.same, own.is_clean()), (1, false));
         assert_eq!([&own.new[0], &own.gone[0]], ["new.x", "gone.x"]);
-        let changed: Vec<_> = own.changed.iter().map(|own| (own.name.as_str(), own.sizes)).collect();
+        let changed: Vec<_> =
+            own.changed.iter().map(|own| (own.name.as_str(), own.sizes)).collect();
         assert_eq!(changed, [("d/changed.x", [2, 2]), ("longer.x", [3, 1])]);
     }
 

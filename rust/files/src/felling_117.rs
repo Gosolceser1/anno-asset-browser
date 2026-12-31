@@ -70,7 +70,8 @@ impl Felling {
             fades: i32::from_le_bytes(fades).into(),
             stump: i32::from_le_bytes(stump).into(),
         };
-        (speed > 0.0 && parts > 1.0 && tilts.iter().all(|own| *own > 0.0) && own.fades > 0.0).then_some(own)
+        (speed > 0.0 && parts > 1.0 && tilts.iter().all(|own| *own > 0.0) && own.fades > 0.0)
+            .then_some(own)
     }
 
     /// How long they go to a tree, for the radius of the asset, in numbers as short as those of the exe.

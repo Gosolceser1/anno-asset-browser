@@ -382,7 +382,8 @@ pub(crate) mod tests {
 
     /// How loud a tone of that frequency is behind the filters, after they have settled.
     fn loudness(hertz: f64, takes: &[f64], numbers: &Numbers) -> f64 {
-        let tone = |own: usize| (std::f64::consts::TAU * hertz * own as f64 / f64::from(RATE)).sin();
+        let tone =
+            |own: usize| (std::f64::consts::TAU * hertz * own as f64 / f64::from(RATE)).sin();
         let mut samples: Vec<Both> = (0..RATE as usize).map(|own| [tone(own); 2]).collect();
         Chain::default().run(&mut samples, takes, numbers);
         let own = samples[samples.len() / 2..].iter().map(|own| own[0].abs()).fold(0.0, f64::max);
@@ -415,7 +416,8 @@ pub(crate) mod tests {
             let mut number = 0;
             for own in [0.0, 60.0, 60.0, 20.0, 0.0, 0.0, 0.05, 90.0, 0.0, 0.0] {
                 let tone = |own| f64::sin(steepest * own as f64);
-                let mut samples: Vec<Both> = (number..number + 2400).map(|own| [tone(own); 2]).collect();
+                let mut samples: Vec<Both> =
+                    (number..number + 2400).map(|own| [tone(own); 2]).collect();
                 number += samples.len();
                 chain.run(&mut samples, &[own, 0.0], &numbers);
                 for own in samples {
@@ -458,7 +460,8 @@ pub(crate) mod tests {
         let curve = |parameter, own| Curve {
             parameter,
             drives: Drives::Other,
-            scaling: 0, silent: -99.0,
+            scaling: 0,
+            silent: -99.0,
             points: vec![(0.0, 0.0, 4), (100.0, own, 4)],
         };
         let own = Take { fixed: 10.0, live: vec![curve(1, 40.0)], ..Take::default() };

@@ -47,7 +47,8 @@ fn hooks(which: Which) -> [&'static str; 2] {
 pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Trailer>> {
     let usual = inherited::usual(game, &["trailer"])?;
     let defaults = inherited::defaults(game)?;
-    let kind = inherited::default(&defaults, "defaultvalues", "trailer").map(|own| own.value("trailertype"));
+    let kind = inherited::default(&defaults, "defaultvalues", "trailer")
+        .map(|own| own.value("trailertype"));
     let weights = inherited::default(&defaults, "defaultcontainervalues", "trailer");
     let of = |own: &Node| trailer(own, kind.unwrap_or_default(), weights);
     let tags = b"<TrailerEndPartCfgVariations\n<TrailerMiddlePartCfgVariations\n<TrailerCount";
@@ -56,7 +57,9 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Trailer>> {
     let mut found = HashMap::new();
     for line in assets.with_tag() {
         let own = assets.whole(&line, &["trailer"], &usual).as_ref().map(of);
-        let Some(own) = own.filter(|own| own.count > 0 && !(own.middle.is_empty() && own.end.is_empty())) else {
+        let Some(own) =
+            own.filter(|own| own.count > 0 && !(own.middle.is_empty() && own.end.is_empty()))
+        else {
             continue;
         };
         for file in assets.first(&line, |own| vehicles(own, game)) {
@@ -69,7 +72,8 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Trailer>> {
 /// The files of a vehicle: one of the streets has a tag of its own for it.
 fn vehicles(asset: &Node, game: &Game) -> Vec<String> {
     let own = down(asset, &["values", "trafficfeedbackunit"]).map(|own| own.value("cfgpath"));
-    let own = own.filter(|own| !own.is_empty()).map(|own| resolved("", own)).filter(|own| game.has(own));
+    let own =
+        own.filter(|own| !own.is_empty()).map(|own| resolved("", own)).filter(|own| game.has(own));
     let mut all = inherited::files(asset, game);
     all.extend(own);
     all
@@ -77,10 +81,12 @@ fn vehicles(asset: &Node, game: &Game) -> Vec<String> {
 
 fn trailer(own: &Node, kind: &str, weights: Option<&Node>) -> Trailer {
     let list = |name: &str| {
-        let usual = weights.and_then(|own| own.child(name)).map(|own| own.value("relativeprobability"));
+        let usual =
+            weights.and_then(|own| own.child(name)).map(|own| own.value("relativeprobability"));
         let one = |own: &Node| {
             let file = Some(own.value("cfgvariation")).filter(|own| !own.is_empty())?;
-            let weight = Some(own.value("relativeprobability")).filter(|own| !own.is_empty()).or(usual);
+            let weight =
+                Some(own.value("relativeprobability")).filter(|own| !own.is_empty()).or(usual);
             Some((resolved("", file), weight?.trim().parse().ok()?))
         };
         let items = own.child(name).into_iter().flat_map(|own| &own.children);
@@ -115,7 +121,9 @@ fn sides(game: &Game) -> Option<[f64; 2]> {
     let program = Program::open(&game.exe()).ok()?;
     let number = |at, form| {
         let (at, code) = program.located(at, form)?;
-        let way = code.windows(4).position(|own| own[..2] == [0x0F, 0x10] || own[..2] == [0x0F, 0x5D])? + 3;
+        let way =
+            code.windows(4).position(|own| own[..2] == [0x0F, 0x10] || own[..2] == [0x0F, 0x5D])?
+                + 3;
         let step = i32::from_le_bytes(code.get(way..way + 4)?.try_into().ok()?);
         let place = (at + way as u64 + 4).checked_add_signed(step.into())?;
         Some(f64::from(f32::from_le_bytes(program.exactly(place)?)))
@@ -128,7 +136,10 @@ fn sides(game: &Game) -> Option<[f64; 2]> {
 
 /// The x of the *back* and of the *front* as they count: on the right *sides* of what they belong to.
 fn mended([back, front]: [f64; 2], [least, most]: [f64; 2]) -> [f64; 2] {
-    [if back >= 0.0 { most.min(-back) } else { back }, if front <= 0.0 { least.max(-front) } else { front }]
+    [
+        if back >= 0.0 { most.min(-back) } else { back },
+        if front <= 0.0 { least.max(-front) } else { front },
+    ]
 }
 
 /// Where a part stands whose front has the x *front* behind something at *before* whose back is at *back*, x and z each.
@@ -146,7 +157,10 @@ pub fn hang(cfg: &str, own: &Trailer, game: &Game, found: &mut Mounted) {
     let hooks = hooks(game.which);
     let hook = |cfg: &str, number: usize| {
         let all = dummies(cfg, game);
-        let own = all.iter().find(|own| own.0.eq_ignore_ascii_case(hooks[number])).map(|own| own.1.position);
+        let own = all
+            .iter()
+            .find(|own| own.0.eq_ignore_ascii_case(hooks[number]))
+            .map(|own| own.1.position);
         // Without the dummy it is as far off as the vehicle is large: 1, as nothing makes it larger here.
         let side = if number == 0 { -1.0 } else { 1.0 };
         own.map_or([side, 0.0], |own| [own[0], own[2]])
@@ -161,7 +175,9 @@ pub fn hang(cfg: &str, own: &Trailer, game: &Game, found: &mut Mounted) {
         let (mut back, mut front) = (hook(&before, 0), hook(file, 1));
         if game.which == Which::Anno1800 && (back[0] >= 0.0 || front[0] <= 0.0) {
             let Some(sides) = sides(game) else {
-                found.notes.push(format!("{file}: hooks on the wrong side, what the game does then is NOT FOUND"));
+                found.notes.push(format!(
+                    "{file}: hooks on the wrong side, what the game does then is NOT FOUND"
+                ));
                 return;
             };
             [back[0], front[0]] = mended([back[0], front[0]], sides);
@@ -200,12 +216,18 @@ mod tests {
              <TrailerEndPartCfgVariations>{weight}</TrailerEndPartCfgVariations>"
         ));
         let of = |lists: &[(&str, &[&str])]| {
-            let own = trailer(&node("<TrailerCount>3</TrailerCount>", lists), "Coach", Some(&usual));
+            let own =
+                trailer(&node("<TrailerCount>3</TrailerCount>", lists), "Coach", Some(&usual));
             assert_eq!(own.kind, "Coach");
-            (0..own.count).map(|at| likeliest(own.choices(at)).map(String::from)).collect::<Vec<_>>()
+            (0..own.count)
+                .map(|at| likeliest(own.choices(at)).map(String::from))
+                .collect::<Vec<_>>()
         };
         let file = |own: &str| Some(format!("data/{own}"));
-        assert_eq!(of(&[("Middle", &["m"]), ("End", &["e", "f"])]), [file("m"), file("m"), file("e")]);
+        assert_eq!(
+            of(&[("Middle", &["m"]), ("End", &["e", "f"])]),
+            [file("m"), file("m"), file("e")]
+        );
         assert_eq!(of(&[("End", &["e"])]), [file("e"), file("e"), file("e")]);
         assert_eq!(of(&[("Middle", &["m"])]), [file("m"), file("m"), file("m")]);
         // Nobody says how many: none.
@@ -235,7 +257,8 @@ mod tests {
     fn the_wagons_of_the_games() {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let game = Game::open(folder.as_ref()).unwrap();
-            let all = read(&game.bytes(catalogue::sources(game.which).assets).unwrap(), &game).unwrap();
+            let all =
+                read(&game.bytes(catalogue::sources(game.which).assets).unwrap(), &game).unwrap();
             let begun = std::time::Instant::now();
             let mounts = Mounts::read(&game).unwrap();
             println!("READ {:?}: all that is mounted in {:?}", game.which, begun.elapsed());
@@ -244,12 +267,21 @@ mod tests {
             let mut none = 0;
             for (file, own) in files {
                 let found = mounts.on(file, None, &game);
-                let at: Vec<_> = found.all.iter().map(|own| (own.cfg.rsplit('/').next(), own.place.position)).collect();
+                let at: Vec<_> = found
+                    .all
+                    .iter()
+                    .map(|own| (own.cfg.rsplit('/').next(), own.place.position))
+                    .collect();
                 let has = |cfg: &str, hook: usize| {
-                    dummies(cfg, &game).iter().any(|own| own.0.eq_ignore_ascii_case(hooks(game.which)[hook]))
+                    dummies(cfg, &game)
+                        .iter()
+                        .any(|own| own.0.eq_ignore_ascii_case(hooks(game.which)[hook]))
                 };
                 let hooked = (has(file, 0), found.all.iter().all(|own| has(&own.cfg, 1)));
-                println!("PULLS {file}: {} {at:?}, dummies {hooked:?}, {:?} {:?}", own.kind, found.told, found.notes);
+                println!(
+                    "PULLS {file}: {} {at:?}, dummies {hooked:?}, {:?} {:?}",
+                    own.kind, found.told, found.notes
+                );
                 none += usize::from(found.all.is_empty());
             }
             if game.which == Which::Anno1800 {

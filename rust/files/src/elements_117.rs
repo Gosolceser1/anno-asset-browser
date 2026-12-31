@@ -30,7 +30,9 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Crew>> {
     let mut found = HashMap::new();
     for line in assets.with_tag() {
         let actor = assets.whole(&line, &ACTOR, &usual);
-        let Some(crew) = actor.as_ref().map(crew).filter(|own| !own.all.is_empty()) else { continue };
+        let Some(crew) = actor.as_ref().map(crew).filter(|own| !own.all.is_empty()) else {
+            continue;
+        };
         // The gate of a wall says itself which file they stand on. Else the first is the building; others are its
         // ruins and its smoke.
         let mut shown = assets.first(&line, stood_on);
@@ -46,7 +48,8 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Crew>> {
 fn stood_on(asset: &Node) -> Vec<String> {
     let list = down(asset, &["values", "meshgraphstyle", "additionalconfigs"]);
     let items = list.into_iter().flat_map(|own| &own.children);
-    let files = items.filter(|own| is_on(own, "useforunitplacement")).map(|own| own.value("configfile"));
+    let files =
+        items.filter(|own| is_on(own, "useforunitplacement")).map(|own| own.value("configfile"));
     files.filter(|own| !own.is_empty()).map(|own| resolved("", own)).collect()
 }
 
@@ -57,7 +60,8 @@ pub fn gates(text: &[u8], game: &Game) -> Option<HashMap<String, String>> {
     let mut assets = Assets::read(text, b"<AdditionalConfigs")?;
     let gate = |own: &Node| {
         let list = down(own, &["values", "meshgraphstyle", "additionalconfigs"]);
-        let files = list.into_iter().flat_map(|own| &own.children).map(|own| own.value("configfile"));
+        let files =
+            list.into_iter().flat_map(|own| &own.children).map(|own| own.value("configfile"));
         files.filter(|own| !own.is_empty()).map(|own| resolved("", own)).collect::<Vec<_>>()
     };
     let mut found = HashMap::new();
@@ -73,8 +77,12 @@ pub fn gates(text: &[u8], game: &Game) -> Option<HashMap<String, String>> {
 fn crew(actor: &Node) -> Crew {
     let list = actor.child("preconfiguredelements").into_iter().flat_map(|own| &own.children);
     let shown = list.filter(|own| own.name == "item" && !is_on(own, "alwayshide"));
-    let one = |own: &Node| Some((own.value("elementasset").parse().ok()?, own.value("dummyname").into()));
-    Crew { all: shown.filter_map(one).collect(), hides: is_on(actor, "hideselementswhenoutofcombat") }
+    let one =
+        |own: &Node| Some((own.value("elementasset").parse().ok()?, own.value("dummyname").into()));
+    Crew {
+        all: shown.filter_map(one).collect(),
+        hides: is_on(actor, "hideselementswhenoutofcombat"),
+    }
 }
 
 #[cfg(test)]
@@ -87,9 +95,15 @@ mod tests {
     #[test]
     fn who_is_always_hidden_is_not_there() {
         let item = |id: i64, more: &str| {
-            format!("<Item><ElementAsset>{id}</ElementAsset><DummyName>element0{id}</DummyName>{more}</Item>")
+            format!(
+                "<Item><ElementAsset>{id}</ElementAsset><DummyName>element0{id}</DummyName>{more}</Item>"
+            )
         };
-        let list = [item(1, "<AlwaysHide>1</AlwaysHide>"), item(2, ""), item(3, "<AlwaysHide>0</AlwaysHide>")];
+        let list = [
+            item(1, "<AlwaysHide>1</AlwaysHide>"),
+            item(2, ""),
+            item(3, "<AlwaysHide>0</AlwaysHide>"),
+        ];
         let text = format!("<PreConfiguredElements>{}</PreConfiguredElements>", list.concat());
         let own = crew(&Node::read(&text));
         assert_eq!(own.all, [(2, "element02".to_owned()), (3, "element03".to_owned())]);
@@ -101,7 +115,9 @@ mod tests {
     #[test]
     fn a_gate_says_on_which_file_its_archers_stand() {
         let item = |file: &str, on: u8| {
-            format!("<Item><ConfigFile>data/{file}.cfg</ConfigFile><UseForUnitPlacement>{on}</UseForUnitPlacement></Item>")
+            format!(
+                "<Item><ConfigFile>data/{file}.cfg</ConfigFile><UseForUnitPlacement>{on}</UseForUnitPlacement></Item>"
+            )
         };
         let text = [item("door", 0), item("gate", 1)].concat();
         let text = format!(
@@ -118,17 +134,25 @@ mod tests {
         let games = std::env::var("ANNO_GAMES").unwrap();
         let mut games = games.split(';').map(|own| Game::open(own.as_ref()).unwrap());
         let game = games.find(|own| own.which == Which::Anno117).unwrap();
-        let gates = gates(&game.bytes(catalogue::sources(game.which).assets).unwrap(), &game).unwrap();
+        let gates =
+            gates(&game.bytes(catalogue::sources(game.which).assets).unwrap(), &game).unwrap();
         let mounts = Mounts::read(&game).unwrap();
         let mut files: Vec<_> = gates.iter().collect();
         files.sort_unstable();
         for (file, gate) in files {
-            let models = crate::cfg::Node::read(&String::from_utf8_lossy(&game.bytes(file).unwrap()));
+            let models =
+                crate::cfg::Node::read(&String::from_utf8_lossy(&game.bytes(file).unwrap()));
             let mut own = Vec::new();
             crate::parts::gather(&models, "model", &mut own);
             let found = mounts.on(file, None, &game);
-            let shown: Vec<_> = found.all.iter().filter_map(|own| own.cfg.rsplit('/').next()).collect();
-            println!("GATE {file}: {} models of its own, {gate}, {shown:?}, {:?} {:?}", own.len(), found.told, found.notes);
+            let shown: Vec<_> =
+                found.all.iter().filter_map(|own| own.cfg.rsplit('/').next()).collect();
+            println!(
+                "GATE {file}: {} models of its own, {gate}, {shown:?}, {:?} {:?}",
+                own.len(),
+                found.told,
+                found.notes
+            );
             assert!(game.has(gate), "{gate}");
         }
         assert!(!gates.is_empty());
@@ -148,25 +172,43 @@ mod tests {
         files.sort_unstable_by_key(|own| own.0);
         for (file, crew) in files {
             let found = mounts.on(file, None, &game);
-            let shown: Vec<_> = found.all.iter().filter_map(|own| own.cfg.rsplit('/').next()).collect();
-            println!("CREW {file}: {} listed, {:?}, {shown:?}, {:?}", crew.all.len(), found.told, found.notes);
+            let shown: Vec<_> =
+                found.all.iter().filter_map(|own| own.cfg.rsplit('/').next()).collect();
+            println!(
+                "CREW {file}: {} listed, {:?}, {shown:?}, {:?}",
+                crew.all.len(),
+                found.told,
+                found.notes
+            );
             assert_eq!(shown.len(), crew.all.len(), "{file}");
-            assert_eq!((found.notes.len(), found.told.len()), (0, usize::from(crew.hides)), "{file}");
+            assert_eq!(
+                (found.notes.len(), found.told.len()),
+                (0, usize::from(crew.hides)),
+                "{file}"
+            );
             found.all.iter().for_each(|own| assert!(game.has(&own.cfg), "{}", own.cfg));
         }
         let harbour = "data/base/graphics/roman/buildings/harbor/kontor_01/kontor_01.cfg";
         let gun = "data/base/graphics/roman/units/army/onager/onager.cfg";
         assert!(mounts.on(harbour, None, &game).all.iter().any(|own| own.cfg == gun));
         // The ships have theirs as modules; what is missing on one is told.
-        let mut hulls: Vec<_> = game.names().filter(|own| !mounts.ships.of(own).is_empty()).collect();
+        let mut hulls: Vec<_> =
+            game.names().filter(|own| !mounts.ships.of(own).is_empty()).collect();
         hulls.sort_unstable();
         for hull in hulls {
             for &ship in mounts.ships.of(hull) {
                 let found = mounts.on(hull, Some(ship), &game);
-                let is_gun = |own: &&crate::mounts::Mount| ["scorpion", "catapult", "onager", "ballista"].iter()
-                    .any(|word| own.cfg.rsplit('/').next().is_some_and(|own| own.contains(word)));
+                let is_gun = |own: &&crate::mounts::Mount| {
+                    ["scorpion", "catapult", "onager", "ballista"].iter().any(|word| {
+                        own.cfg.rsplit('/').next().is_some_and(|own| own.contains(word))
+                    })
+                };
                 let guns = found.all.iter().filter(is_gun).count();
-                println!("SHIP {ship} on {hull}: {} parts, {guns} guns, {:?}", found.all.len(), found.notes);
+                println!(
+                    "SHIP {ship} on {hull}: {} parts, {guns} guns, {:?}",
+                    found.all.len(),
+                    found.notes
+                );
             }
         }
     }

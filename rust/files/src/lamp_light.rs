@@ -82,11 +82,15 @@ impl Rules {
         }
         let tint = tint(lamp, now);
         let (reach, color, falloff) = match self {
-            Self::Anno1800(rules) => {
-                (rules.reach(lamp, now.scale), rules.color(lamp, tint, now.seconds), rules.falloff(lamp))
-            }
+            Self::Anno1800(rules) => (
+                rules.reach(lamp, now.scale),
+                rules.color(lamp, tint, now.seconds),
+                rules.falloff(lamp),
+            ),
             // Its shader has a falloff of its own.
-            Self::Anno117(rules) => (rules.reach(lamp, now.scale), rules.color(lamp, tint, now.seconds), 0.0),
+            Self::Anno117(rules) => {
+                (rules.reach(lamp, now.scale), rules.color(lamp, tint, now.seconds), 0.0)
+            }
         };
         if reach <= 0.0 {
             return None;
@@ -121,12 +125,18 @@ impl Rules {
         let tint = tint(lamp, now);
         // The colour that surfaces get, without what only that is multiplied by.
         let (reach, color, factor, falloff) = match self {
-            Self::Anno1800(rules) => {
-                (rules.reach(lamp, now.scale), rules.color(lamp, tint, now.seconds), rules.surface, rules.falloff(lamp))
-            }
-            Self::Anno117(rules) => {
-                (rules.reach(lamp, now.scale), rules.color(lamp, tint, now.seconds), rules.upload, lamp.falloff)
-            }
+            Self::Anno1800(rules) => (
+                rules.reach(lamp, now.scale),
+                rules.color(lamp, tint, now.seconds),
+                rules.surface,
+                rules.falloff(lamp),
+            ),
+            Self::Anno117(rules) => (
+                rules.reach(lamp, now.scale),
+                rules.color(lamp, tint, now.seconds),
+                rules.upload,
+                lamp.falloff,
+            ),
         };
         if reach <= 0.0 || factor <= 0.0 || color.iter().all(|&own| own <= 0.0) {
             return None;
@@ -144,7 +154,9 @@ fn tint(lamp: &Lamp, now: &Now) -> [f64; 4] {
 pub fn cells(game: &Game) -> Option<[usize; 3]> {
     let bytes = game.bytes(CLUSTERS).ok()?;
     let words = words(&String::from_utf8_lossy(&bytes));
-    let count = |axis: &str| find(&words, &format!("NUM_LIGHT_CLUSTERS_{axis} #")).map(|own| own[0] as usize);
+    let count = |axis: &str| {
+        find(&words, &format!("NUM_LIGHT_CLUSTERS_{axis} #")).map(|own| own[0] as usize)
+    };
     Some([count("X")?, count("Y")?, count("Z")?])
 }
 
@@ -160,7 +172,8 @@ pub(crate) fn graph(lamp: &Lamp, seconds: f64) -> Option<[f64; 3]> {
         return Some(of(last)); // the exe leaves what it had: the last one
     }
     let pair = lamp.graph.windows(2).find(|pair| pair[0].0 <= at && at < pair[1].0)?;
-    let (from, to, share) = (of(&pair[0]), of(&pair[1]), (at - pair[0].0) / (pair[1].0 - pair[0].0));
+    let (from, to, share) =
+        (of(&pair[0]), of(&pair[1]), (at - pair[0].0) / (pair[1].0 - pair[0].0));
     Some(std::array::from_fn(|own| from[own] + (to[own] - from[own]) * share))
 }
 
@@ -200,7 +213,8 @@ mod tests {
     fn a_graph_goes_from_key_to_key_and_begins_again() {
         let mut own = lamp();
         assert_eq!(graph(&own, 0.0), None);
-        own.graph = vec![(0.0, [0.0, 0.0, 0.0, 1.0]), (0.5, [1.0, 2.0, 4.0, 1.0]), (0.75, [8.0; 4])];
+        own.graph =
+            vec![(0.0, [0.0, 0.0, 0.0, 1.0]), (0.5, [1.0, 2.0, 4.0, 1.0]), (0.75, [8.0; 4])];
         assert_eq!(graph(&own, 0.5), Some([0.5, 1.0, 2.0]));
         assert_eq!(graph(&own, 2.5), Some([0.5, 1.0, 2.0]));
         assert_eq!(graph(&own, 1.8), Some([8.0; 3]));

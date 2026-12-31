@@ -41,7 +41,10 @@ impl Volume {
             && number(112)? & HAS_DEPTH != 0;
         let size = [number(16)?, number(12)?, number(24)?];
         let count = number(28)?.max(1);
-        if !has_form || count > MOST_LEVELS || size.iter().any(|&own| own == 0 || own >= 1 << MOST_LEVELS) {
+        if !has_form
+            || count > MOST_LEVELS
+            || size.iter().any(|&own| own == 0 || own >= 1 << MOST_LEVELS)
+        {
             return None;
         }
         let mut at = HEADER;
@@ -75,12 +78,16 @@ pub fn read(game: &Game) -> Result<Shimmer, String> {
     let [steepest] = steepest.ok_or("from how steep a view on it is left out, in the exe")?;
     let (address, code, end) = NOISE;
     let (at, code) = program.located(address, code).ok_or("the path of its noise in the exe")?;
-    let path = place(at, &code, end, end).and_then(|own| program.wide_text(own)).ok_or("the path of its noise")?;
+    let path = place(at, &code, end, end)
+        .and_then(|own| program.wide_text(own))
+        .ok_or("the path of its noise")?;
     let noise = Volume::read(&game.bytes(&game.pick(&path).ok_or_else(|| path.clone())?)?);
     let share = ShaderText::read(game, SEQUENCE)?.define(SHARE)?;
     let share = share.split_whitespace().last().and_then(|own| own.parse().ok());
     Ok(Shimmer {
-        share: share.filter(|own| (0.01..=1.0).contains(own)).ok_or_else(|| format!("{SHARE} in {SEQUENCE}"))?,
+        share: share
+            .filter(|own| (0.01..=1.0).contains(own))
+            .ok_or_else(|| format!("{SHARE} in {SEQUENCE}"))?,
         steepest,
         noise: noise.ok_or_else(|| format!("the form of {path}"))?,
     })
@@ -95,7 +102,9 @@ mod tests {
         own[..4].copy_from_slice(b"DDS ");
         let [across, down, deep] = size;
         let form = [(80, HAS_BRIGHTNESS), (88, 8), (112, HAS_DEPTH)];
-        for (at, value) in [(12, down), (16, across), (24, deep), (28, levels)].into_iter().chain(form) {
+        for (at, value) in
+            [(12, down), (16, across), (24, deep), (28, levels)].into_iter().chain(form)
+        {
             own[at..at + 4].copy_from_slice(&value.to_le_bytes());
         }
         own.extend((0..bytes).map(|own| own as u8));

@@ -88,6 +88,8 @@ fn behind(line: &str, many: usize) -> &str {
 /// This program once more, on a new desktop, with the rest of its own line behind *word*; the
 /// answer is its exit code.
 pub fn runs(word: &str) -> io::Result<u32> {
+    // SAFETY: Windows keeps the line until the program ends and does not change it; it ends with a
+    // 0, so all letters before that may be read.
     let line = unsafe {
         let own = GetCommandLineW();
         let long = (0..).take_while(|&at| *own.add(at) != 0).count();
@@ -97,6 +99,9 @@ pub fn runs(word: &str) -> io::Result<u32> {
     let line = format!("quietly {word} {}", behind(&line, 2));
     let (program, mut line) = (wide(env::current_exe()?.as_os_str()), wide(line.as_ref()));
     let name = wide(format!("AnnoUnseen{}", std::process::id()).as_ref());
+    // SAFETY: every text ends with a 0 and outlives the calls; `line` may be written to, as Windows asks for; `Start`
+    // and `Started` have the layout and the size of Windows' own (a test holds the size); null stands only where
+    // Windows allows it. The handle of the process stays open, so it is valid for the calls below.
     unsafe {
         // Windows takes it away when nobody is on it and this program has ended.
         if CreateDesktopW(name.as_ptr(), null(), null(), 0, ALL, null()).is_null() {

@@ -161,6 +161,8 @@ unsafe extern "system" fn stopped(own: *const Stopped) -> i32 {
     const GOES_ON: i32 = 0;
     const FAULTS: [u32; 6] =
         [0xC000_0005, 0xC000_001D, 0xC000_0094, 0xC000_0096, 0x8000_0003, 0xC000_00FD];
+    // SAFETY: Windows hands a handler a valid EXCEPTION_POINTERS with its record, for as long as it
+    // runs.
     let record = unsafe { &*(*own).record };
     let (Some(asked), true) = (ASKED.get(), FAULTS.contains(&record.code)) else { return GOES_ON };
     let named = |address: u64| match address.wrapping_sub(asked.base) {
@@ -193,6 +195,8 @@ unsafe fn call(
     more: &[u64; MORE],
 ) -> (u64, __m128) {
     let (own, back): (u64, __m128);
+    // SAFETY: the stack is put back from r12, which a function of Windows leaves as it was; all else that it
+    // may change is named to the compiler (clobber_abi); *more* has the eight numbers that are read.
     unsafe {
         asm!(
             "mov r12, rsp",
@@ -250,7 +254,9 @@ fn shown(bytes: [u8; 4]) -> String {
 
 /// What came back in xmm0: as one float, as four when the others are there too, and as a double.
 fn floats(own: __m128) -> String {
+    // SAFETY: both are 16 bytes, and any bits are a float.
     let four: [f32; 4] = unsafe { std::mem::transmute(own) };
+    // SAFETY: both are 16 bytes, and any bits are a double.
     let two: [f64; 2] = unsafe { std::mem::transmute(own) };
     let mut told = match four {
         [one, 0.0, 0.0, 0.0] => format!("xmm0 {one:?}"),
@@ -273,6 +279,7 @@ pub fn told(exe: &Exe, path: &Path, address: u64, all: &[String]) -> Result<Stri
     }
     let absolute = std::path::absolute(path).map_err(|why| format!("{}: {why}", path.display()))?;
     let name: Vec<u16> = OsStr::new(&absolute).encode_wide().chain([0]).collect();
+    // SAFETY: the name ends with 0 and outlives the call; no code of the exe runs by this.
     let module = unsafe { LoadLibraryExW(name.as_ptr(), std::ptr::null_mut(), AS_IT_LIES) };
     if module.is_null() {
         return Err(format!("{}: {}", path.display(), std::io::Error::last_os_error()));
@@ -281,6 +288,7 @@ pub fn told(exe: &Exe, path: &Path, address: u64, all: &[String]) -> Result<Stri
     let last = exe.sections.iter().map(|own| own.start + own.size as u64).max();
     let size = last.unwrap_or(exe.base) - exe.base;
     let _ = ASKED.set(Asked { base, size, preferred: exe.base });
+    // SAFETY: the handler is a function of this program, with the type that Windows calls.
     unsafe { AddVectoredExceptionHandler(1, stopped) };
     std::thread::spawn(|| {
         std::thread::sleep(LONGEST);
@@ -303,7 +311,7 @@ pub fn told(exe: &Exe, path: &Path, address: u64, all: &[String]) -> Result<Stri
             rooms.entry(name).or_insert_with(|| vec![0; ROOM / 8]);
         }
         let begins: BTreeMap<char, u64> =
-            rooms.iter().map(|(name, own)| (*name, own.as_ptr() as u64)).collect();
+            rooms.iter_mut().map(|(name, own)| (*name, own.as_mut_ptr() as u64)).collect();
         let (mut whole, mut four, mut more) = ([0; 4], [[0_u8; 16]; 4], [0; MORE]);
         let mut line = String::new();
         for (to, values) in &given {
@@ -330,22 +338,30 @@ pub fn told(exe: &Exe, path: &Path, address: u64, all: &[String]) -> Result<Stri
                     continue;
                 }
                 Place::Room(name, at) => {
-                    if *at as usize + bytes.len() > ROOM {
+                    let ends = at.checked_add(bytes.len() as u64);
+                    if ends.is_none_or(|ends| ends > ROOM as u64) {
                         return Err(format!("{at:#x}: a room has {ROOM:#x} bytes"));
                     }
                     begins[name] + at
                 }
                 Place::Own(at) => {
-                    if !exe.section(*at).is_some_and(|own| own.is_writable) {
+                    let last = at.saturating_add(bytes.len().max(1) as u64 - 1);
+                    let is_ours = |at| exe.section(at).is_some_and(|own| own.is_writable);
+                    if !is_ours(*at) || !is_ours(last) {
                         return Err(format!("{at:#x}: nothing that a game writes to"));
                     }
                     at - exe.base + base
                 }
             };
+            // SAFETY: *there* was checked just now: inside a room of ours, or in a part of the exe
+            // that is written to; *bytes* is a copy of its own.
             unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), there as *mut u8, bytes.len()) };
         }
         let before = rooms.clone();
+        // SAFETY: both are 16 bytes, and any bits are a __m128.
         let four = four.map(|own| unsafe { std::mem::transmute::<[u8; 16], __m128>(own) });
+        // SAFETY: only the one who asks can know that this is a function for such numbers; what
+        // faults ends in `stopped`, and the program with it.
         let (own, back) = unsafe { call(address - exe.base + base, whole, four, &more) };
         let _ = write!(told, "{line}{}, rax {own:#x}", floats(back));
         let mut many = 0;
@@ -354,6 +370,8 @@ pub fn told(exe: &Exe, path: &Path, address: u64, all: &[String]) -> Result<Stri
             let is = begins[name] as *const u32;
             for word in 0..ROOM / 4 {
                 let old = (was[word / 2] >> (32 * (word % 2))) as u32;
+                // SAFETY: *word* counts inside the room, which `rooms` keeps alive and where
+                // nothing moves.
                 let new = unsafe { is.add(word).read_volatile() };
                 if new != old {
                     many += 1;
@@ -377,6 +395,7 @@ mod tests {
     use super::*;
 
     extern "win64" fn adds(a: f32, room: *mut f32, c: f32, d: u64, e: u64) -> f32 {
+        // SAFETY: the test hands over the address of four floats.
         unsafe { *room.add(2) = a * c };
         a + c + d as f32 + e as f32
     }
@@ -384,13 +403,16 @@ mod tests {
     #[test]
     fn numbers_get_where_windows_puts_them() {
         let mut room = [0.0_f32; 4];
+        // SAFETY: both are 16 bytes, and any bits are a __m128.
         let four =
             |own: f32| unsafe { std::mem::transmute::<[f32; 4], __m128>([own, 0.0, 0.0, 0.0]) };
         let floats = [four(2.0), four(0.0), four(3.5), four(0.0)];
         let whole = [0, room.as_mut_ptr() as u64, 0, 10];
         let more = [100, 0, 0, 0, 0, 0, 0, 0];
         let function = adds as extern "win64" fn(f32, *mut f32, f32, u64, u64) -> f32;
+        // SAFETY: `adds` takes these numbers.
         let (_, back) = unsafe { call(function as usize as u64, whole, floats, &more) };
+        // SAFETY: both are 16 bytes, and any bits are a float.
         let back: [f32; 4] = unsafe { std::mem::transmute(back) };
         assert_eq!((back[0], room), (115.5, [0.0, 0.0, 7.0, 0.0]));
     }

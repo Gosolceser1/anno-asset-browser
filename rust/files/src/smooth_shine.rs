@@ -43,14 +43,17 @@ impl SmoothShine {
         let places = places(&text(PLACES)?, count);
         let spread = find(&text(SPREAD)?, "roughness = AbsPow ( roughness , # )");
         Ok(Self {
-            places: places.ok_or_else(|| format!("where {count} normals of a pixel lie, in {PLACES}"))?,
-            exponent: spread.ok_or_else(|| format!("what the spread of normals does, in {SPREAD}"))?[0],
+            places: places
+                .ok_or_else(|| format!("where {count} normals of a pixel lie, in {PLACES}"))?,
+            exponent: spread
+                .ok_or_else(|| format!("what the spread of normals does, in {SPREAD}"))?[0],
         })
     }
 }
 
 fn count_1800(program: &Program) -> Option<u32> {
-    let [most, first] = written(program, COUNT_1800.0, COUNT_1800.1, [1, 11])?.map(u32::from_le_bytes);
+    let [most, first] =
+        written(program, COUNT_1800.0, COUNT_1800.1, [1, 11])?.map(u32::from_le_bytes);
     let level = quality::level(Which::Anno1800, "Shader").and_then(|own| u32::try_from(own).ok());
     first.checked_shl(level.unwrap_or(most).min(most))
 }
@@ -103,14 +106,20 @@ mod tests {
             let game = Game::open(folder.as_ref()).unwrap();
             let is_117 = game.which == Which::Anno117;
             let at = |levels: &[(&str, usize)]| {
-                quality::takes(game.which, levels.iter().map(|own| (own.0.to_string(), own.1)).collect());
+                quality::takes(
+                    game.which,
+                    levels.iter().map(|own| (own.0.to_string(), own.1)).collect(),
+                );
                 SmoothShine::read(&game).unwrap()
             };
             let name = if is_117 { "Lighting" } else { "Shader" };
             let own = [0, 1, 2, 3].map(|level| at(&[(name, level), ("AA", 2)]).places.len());
             assert_eq!(own, [1, 2, 4, 4]);
             let best = at(&[]);
-            assert_eq!((best.places[0], best.places.len(), best.exponent), ([-0.125, -0.375], 4, 0.4));
+            assert_eq!(
+                (best.places[0], best.places.len(), best.exponent),
+                ([-0.125, -0.375], 4, 0.4)
+            );
             assert_eq!(at(&[("AA", 0)]).places.len(), if is_117 { 1 } else { 4 });
             quality::takes(game.which, Vec::new());
         }

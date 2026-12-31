@@ -51,8 +51,14 @@ impl Question<'_> {
 
     fn compared(&mut self) -> Option<i64> {
         type Compares = fn(&i64, &i64) -> bool;
-        let signs: [(&str, Compares); 6] =
-            [("==", i64::eq), ("!=", i64::ne), (">=", i64::ge), ("<=", i64::le), (">", i64::gt), ("<", i64::lt)];
+        let signs: [(&str, Compares); 6] = [
+            ("==", i64::eq),
+            ("!=", i64::ne),
+            (">=", i64::ge),
+            ("<=", i64::le),
+            (">", i64::gt),
+            ("<", i64::lt),
+        ];
         let mut own = self.one()?;
         while let Some((_, is_so)) = signs.iter().find(|(sign, _)| self.has(sign)) {
             own = i64::from(is_so(&own, &self.one()?));
@@ -87,7 +93,8 @@ impl Question<'_> {
 /// The lines of *code*, a source without its remarks, that are left when *switches* are set. What it includes is not
 /// followed.
 pub fn preprocessed(code: &str, switches: &[&str]) -> String {
-    let mut defined: HashMap<String, String> = switches.iter().map(|&own| (own.into(), "1".into())).collect();
+    let mut defined: HashMap<String, String> =
+        switches.iter().map(|&own| (own.into(), "1".into())).collect();
     let code = code.replace('\r', "").replace("\\\n", "");
     let (mut found, mut depth) = (String::new(), Vec::<(bool, bool)>::new());
     for line in code.lines() {
@@ -102,7 +109,9 @@ pub fn preprocessed(code: &str, switches: &[&str]) -> String {
         let rest = rest.trim_start();
         let word = first_word(rest);
         let rest = rest[word.len()..].trim();
-        let is_so = |defined: &HashMap<_, _>| Question { left: rest, defined }.any().is_some_and(|own| own != 0);
+        let is_so = |defined: &HashMap<_, _>| {
+            Question { left: rest, defined }.any().is_some_and(|own| own != 0)
+        };
         match word {
             "ifdef" | "ifndef" => {
                 let is_so = defined.contains_key(first_word(rest)) == (word == "ifdef");
@@ -158,7 +167,10 @@ pub(crate) fn function_giving(code: &str, name: &str, gives: &[&str]) -> Result<
         let rest = &code[at + name.len()..];
         let is_so = before.ends_with(char::is_whitespace) && gives.contains(&before.trim());
         let closes = rest.find(')').filter(|_| is_so && rest.trim_start().starts_with('('))?;
-        let opens = closes + rest[closes..].find(['{', ';']).filter(|&own| rest[closes + own..].starts_with('{'))?;
+        let opens = closes
+            + rest[closes..]
+                .find(['{', ';'])
+                .filter(|&own| rest[closes + own..].starts_with('{'))?;
         block(code, begins, at + name.len() + opens + 1)
     };
     let all: Vec<&str> = code.match_indices(name).filter_map(one).collect();
@@ -190,7 +202,9 @@ pub fn default(code: &str, name: &str) -> Option<String> {
         });
         // The parts behind its brace belong to others.
         let ends = body.find('}')?;
-        let own = parts.find_map(|own| own.trim_start().strip_prefix("default")?.trim_start().strip_prefix('='))?;
+        let own = parts.find_map(|own| {
+            own.trim_start().strip_prefix("default")?.trim_start().strip_prefix('=')
+        })?;
         let is_inside = (own.as_ptr() as usize - body.as_ptr() as usize) < ends;
         is_inside.then(|| own.trim().trim_matches('"').to_string())
     })
@@ -215,6 +229,9 @@ mod tests {
         assert_eq!(function(code, "Two").unwrap(), "float Two(float x) { if (x) { } return x; }");
         assert!(function(code, "size").is_err());
         assert_eq!(fields(code, "Pair").unwrap()[1], ("two".to_string(), "float".to_string()));
-        assert_eq!(default("X size { name = \"b, c\", default = 4.0 }", "size").as_deref(), Some("4.0"));
+        assert_eq!(
+            default("X size { name = \"b, c\", default = 4.0 }", "size").as_deref(),
+            Some("4.0")
+        );
     }
 }

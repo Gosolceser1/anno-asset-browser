@@ -23,18 +23,18 @@ mod working_1800;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-pub use assets::{Event, SequenceNames, events};
-pub use numbers::idle_event;
-pub(crate) use assets::{events_called, sequence_117};
 use assets::Assets;
+pub use assets::{Event, SequenceNames, events};
+pub(crate) use assets::{events_called, sequence_117};
 use cast::{Cast, Table};
 use dice::{Dice, Twister};
 use document::{Config, Document, Dummy, Places};
 use floor::Floor;
-pub use movement::{Kind, Piece};
 use movement::Planner;
+pub use movement::{Kind, Piece};
 pub use night::Night;
 use numbers::Numbers;
+pub use numbers::idle_event;
 pub use reach::Reach;
 use script::{Compiler, Player};
 pub use steps::Step;
@@ -154,12 +154,22 @@ impl People {
     ///
     /// The twin of `scripted_sequence` in app/sequence_models.py, which names the code of the games. The first loop runs
     /// once and the second for ever, so the last order of the two stays.
-    pub fn orders(&self, cfg: &str, state: Option<i64>, game: &Game, has: impl Fn(i64) -> bool) -> Option<i64> {
+    pub fn orders(
+        &self,
+        cfg: &str,
+        state: Option<i64>,
+        game: &Game,
+        has: impl Fn(i64) -> bool,
+    ) -> Option<i64> {
         let cfg = cfg.to_lowercase();
         let document = self.document(&cfg, game)?;
-        let state = state.unwrap_or_else(|| self.assets.state(self.assets.of(&cfg), &document.states, &self.numbers));
+        let state = state.unwrap_or_else(|| {
+            self.assets.state(self.assets.of(&cfg), &document.states, &self.numbers)
+        });
         let own = document.configs.iter().filter(|config| config.is_main_object);
-        let loops = own.filter_map(|config| config.definitions.get(usize::try_from(*config.loops.get(&state)?).ok()?));
+        let loops = own.filter_map(|config| {
+            config.definitions.get(usize::try_from(*config.loops.get(&state)?).ok()?)
+        });
         let lasting = loops.flat_map(|loops| loops[..2].iter().flatten());
         lasting.flat_map(document::Loop::ordered).filter(|&sequence| has(sequence)).last()
     }
@@ -169,7 +179,9 @@ impl People {
         let cfg = cfg.to_lowercase();
         let document = self.document(&cfg, game)?;
         let guids = self.assets.of(&cfg);
-        let state = asked.state.unwrap_or_else(|| self.assets.state(guids, &document.states, &self.numbers));
+        let state = asked
+            .state
+            .unwrap_or_else(|| self.assets.state(guids, &document.states, &self.numbers));
         let mut source = self.source(&cfg);
         let mut found = self.plan(&cfg, &document, state, asked.ground, &mut source, game);
         if let Some(twister) = self.first_draws(&cfg, source) {
@@ -189,7 +201,8 @@ impl People {
 
     /// The states that the loops of a .fc are for.
     fn states_of(&self, document: &Document) -> Vec<i64> {
-        let mut states: Vec<i64> = document.configs.iter().flat_map(|own| own.loops.keys().copied()).collect();
+        let mut states: Vec<i64> =
+            document.configs.iter().flat_map(|own| own.loops.keys().copied()).collect();
         states.retain(|state| (0..self.assets.states.len() as i64).contains(state));
         states.sort_unstable();
         states.dedup();
@@ -235,7 +248,11 @@ impl People {
     }
 
     fn source(&self, cfg: &str) -> Twister {
-        self.starts.borrow().get(Self::key(cfg)).cloned().unwrap_or_else(|| self.twister.borrow().clone())
+        self.starts
+            .borrow()
+            .get(Self::key(cfg))
+            .cloned()
+            .unwrap_or_else(|| self.twister.borrow().clone())
     }
 
     /// After an object has drawn for the first time, the others go on from there: the generator *after* it.
@@ -261,9 +278,11 @@ impl People {
         let numbers = &self.numbers;
         let cast = Cast { assets: &self.assets, numbers, game, owner: cfg, tables: &self.tables };
         let (dice, planner) = (Dice::new(source, numbers), Planner { numbers });
-        let forced = if game.which == Which::Anno1800 { self.assets.forced(self.assets.of(cfg)) } else { 0 };
+        let forced =
+            if game.which == Which::Anno1800 { self.assets.forced(self.assets.of(cfg)) } else { 0 };
         let no_floor = numbers.own_117.as_ref().map(|own| own.no_floor);
-        let text = document.places.has_mode(&[ON_FLOOR]).then(|| assets::beside(cfg, game)).flatten();
+        let text =
+            document.places.has_mode(&[ON_FLOOR]).then(|| assets::beside(cfg, game)).flatten();
         let floor = text.and_then(|text| Floor::read(&text, no_floor));
         let grounded = document.places.changed(|dummy| standing(dummy, floor.as_ref(), ground));
         let mut tracks = Vec::new();
@@ -281,9 +300,11 @@ impl People {
                 let (guid, variation) = chosen.unwrap_or_default();
                 let is_plain = config.render_flags & PLAIN_HEIGHT != 0;
                 let places: &Places = if is_plain { &document.places } else { &grounded };
-                let player = Player { cast: &cast, guid, variation, scales_speed: config.scales_speed };
+                let player =
+                    Player { cast: &cast, guid, variation, scales_speed: config.scales_speed };
                 let compiler = Compiler::new(places, player, &planner, &dice);
-                let mut track = Track::new(places, config, [number, index], state, compiler, numbers);
+                let mut track =
+                    Track::new(places, config, [number, index], state, compiler, numbers);
                 if chosen.is_none() {
                     // Its barriers count all the same.
                     track.problem = Some("no actor to choose");
@@ -303,7 +324,11 @@ impl People {
         let (config, index, track_config) = (track.number, track.index, track.config);
         let Some(guid) = track.compiler.player.guid.filter(|_| track.problem.is_none()) else {
             let is_own = track.config.is_main_object;
-            let why = if is_own { "MainObject: the building animates itself" } else { track.problem.unwrap_or("") };
+            let why = if is_own {
+                "MainObject: the building animates itself"
+            } else {
+                track.problem.unwrap_or("")
+            };
             return found.skipped.push((config, why));
         };
         let (variation, dummy) = (track.compiler.player.variation, track.dummy.clone());
@@ -334,10 +359,12 @@ fn standing(dummy: &Dummy, floor: Option<&Floor>, ground: f64) -> Dummy {
     let (height, on_ground) = match dummy.height_mode {
         ABOVE_GROUND => (ground.max(y), ground > y),
         ON_GROUND | ON_GROUND_TOO => (ground + y, true),
-        ON_FLOOR => match floor.and_then(|floor| floor.height(x, z)).filter(|&inside| ground <= inside) {
-            Some(inside) => (inside + y, false),
-            None => (ground + y, true),
-        },
+        ON_FLOOR => {
+            match floor.and_then(|floor| floor.height(x, z)).filter(|&inside| ground <= inside) {
+                Some(inside) => (inside + y, false),
+                None => (ground + y, true),
+            }
+        }
         _ => return dummy.clone(),
     };
     Dummy { position: [x, height, z], on_ground, ..dummy.clone() }
@@ -436,9 +463,13 @@ mod counted {
                 said += 1;
                 without += usize::from(beside(file, &game).is_none());
             }
-            println!("{:?}: {said} objects whose asset says something, {without} of them have no .fc", game.which);
+            println!(
+                "{:?}: {said} objects whose asset says something, {without} of them have no .fc",
+                game.which
+            );
             let own = game.names().filter(|own| own.starts_with("data/") && own.ends_with(".fc"));
-            let own = own.map(|own| format!("{}cfg", &own[..own.len() - 2])).filter(|own| game.has(own));
+            let own =
+                own.map(|own| format!("{}cfg", &own[..own.len() - 2])).filter(|own| game.has(own));
             // The dice go on from one to the next.
             let mut own: Vec<String> = own.collect();
             own.sort_unstable();
@@ -454,12 +485,15 @@ mod counted {
                     shown += 1;
                     continue;
                 }
-                let asked = |&state: &i64| people.on(&cfg, &Asked { state: Some(state), ground: 0.0 }, &game);
-                let elsewhere = found.states.iter().filter_map(asked).any(|own| !own.actors.is_empty());
+                let asked = |&state: &i64| {
+                    people.on(&cfg, &Asked { state: Some(state), ground: 0.0 }, &game)
+                };
+                let elsewhere =
+                    found.states.iter().filter_map(asked).any(|own| !own.actors.is_empty());
                 later += usize::from(elsewhere);
-                let configs = people.document(&cfg, &game).map_or(0, |own| {
-                    own.configs.iter().filter(|own| !own.is_main_object).count()
-                });
+                let configs = people
+                    .document(&cfg, &game)
+                    .map_or(0, |own| own.configs.iter().filter(|own| !own.is_main_object).count());
                 let mut reasons: Vec<&str> = found.skipped.iter().map(|own| own.1).collect();
                 reasons.sort_unstable();
                 reasons.dedup();
@@ -471,7 +505,10 @@ mod counted {
                 let own = why.entry(reason).or_insert((0, cfg.clone()));
                 own.0 += 1;
             }
-            println!("{:?}: {all} with a .fc, {shown} show somebody, {later} only in another state", game.which);
+            println!(
+                "{:?}: {all} with a .fc, {shown} show somebody, {later} only in another state",
+                game.which
+            );
             println!("{:?}: {damaged} .fc cannot be read", game.which);
             why.iter().for_each(|(why, (many, cfg))| println!("NOBODY {many}: {why}, e.g. {cfg}"));
             assert!(shown > 0);

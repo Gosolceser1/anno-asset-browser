@@ -38,6 +38,7 @@ impl Turns {
     pub fn new(name: &str) -> Self {
         let lock = |own: &str| {
             let name: Vec<u16> = format!("Local\\{name}.{own}\0").encode_utf16().collect();
+            // SAFETY: the name ends with a 0 and outlives the call; null means the usual rights.
             unsafe { CreateMutexW(null(), 0, name.as_ptr()) }
         };
         let places = std::array::from_fn(|own| lock(&own.to_string()));
@@ -92,10 +93,7 @@ impl Turns {
 
     /// A picture keeps this build waiting: no other picture comes before it. With more than `HELD` of them one may.
     pub fn is_held(&self) -> Option<Held> {
-        let own = self
-            .held
-            .into_iter()
-            .find(|&own| takes(&[own], true, 0).is_ok());
+        let own = self.held.into_iter().find(|&own| takes(&[own], true, 0).is_ok());
         own.map(Held)
     }
 
@@ -106,6 +104,8 @@ impl Turns {
 
     /// It has begun, or cannot begin yet: those behind it come forward.
     pub fn steps_aside(&self) {
+        // SAFETY: a lock of ours, never closed; Windows refuses it for a thread that does not hold
+        // it.
         unsafe { ReleaseMutex(self.gate) };
     }
 
@@ -114,6 +114,7 @@ impl Turns {
         let is_free = takes(&self.places, true, 0).is_ok();
         if is_free {
             for own in self.places {
+                // SAFETY: a lock of ours, never closed, and taken just now by this thread.
                 unsafe { ReleaseMutex(own) };
             }
         }
@@ -155,6 +156,7 @@ pub struct Tries(Handle);
 impl Tries {
     pub fn new(name: &str) -> Self {
         let name: Vec<u16> = format!("Local\\{name}.tries\0").encode_utf16().collect();
+        // SAFETY: the name ends with a 0 and outlives the call; null means the usual rights.
         Self(unsafe { CreateMutexW(null(), 0, name.as_ptr()) })
     }
 
@@ -174,6 +176,7 @@ impl Drop for Held {
 }
 
 fn gives(lock: Handle) {
+    // SAFETY: a lock of ours, never closed; Windows refuses it for a thread that does not hold it.
     unsafe { ReleaseMutex(lock) };
 }
 
@@ -193,6 +196,7 @@ fn takes(locks: &[Handle], all: bool, milliseconds: u32) -> io::Result<usize> {
     const FAILED: u32 = u32::MAX;
     let many = locks.len() as u32;
     // One that was left behind by a program that ended counts as taken too.
+    // SAFETY: *many* is the length of `locks`, which are ours and never closed.
     match unsafe { WaitForMultipleObjects(many, locks.as_ptr(), all.into(), milliseconds) } {
         LATE => Err(io::ErrorKind::TimedOut.into()),
         FAILED => Err(io::Error::last_os_error()),
@@ -239,12 +243,7 @@ mod tests {
         spawn(move || {
             let turns = ours("anno_test_turns");
             turns.next(LONG).unwrap();
-            if looks {
-                turns.look(LONG)
-            } else {
-                turns.build(LONG)
-            }
-            .unwrap();
+            if looks { turns.look(LONG) } else { turns.build(LONG) }.unwrap();
             if !looks {
                 turns.steps_aside();
             }
@@ -376,11 +375,7 @@ mod tests {
     fn who_steps_aside_lets_the_next_one_in() {
         let own = ours("anno_test_aside");
         own.next(LONG).unwrap();
-        let next = || {
-            spawn(|| ours("anno_test_aside").next(50).is_ok())
-                .join()
-                .unwrap()
-        };
+        let next = || spawn(|| ours("anno_test_aside").next(50).is_ok()).join().unwrap();
         assert!(!next());
         own.steps_aside();
         assert!(next());
@@ -412,9 +407,7 @@ mod tests {
     fn who_waits_too_long_hears_it() {
         let turns = ours("anno_test_late");
         turns.next(LONG).unwrap();
-        let late = spawn(|| ours("anno_test_late").next(50))
-            .join()
-            .unwrap();
+        let late = spawn(|| ours("anno_test_late").next(50)).join().unwrap();
         assert_eq!(late.unwrap_err().kind(), io::ErrorKind::TimedOut);
     }
 }

@@ -28,7 +28,8 @@ impl Rules {
     pub fn read(program: &Program) -> Option<Self> {
         let made = "c7442430????????c744243401000600c7442438ffff0500c744243c????????";
         let [size, form] = written(program, 0x142476314, made, [4, 28])?;
-        let rays = "b90004000041ba????????0fb68424d800000084c0440f45d14489542444b90010000041bb????????";
+        let rays =
+            "b90004000041ba????????0fb68424d800000084c0440f45d14489542444b90010000041bb????????";
         let rays = written(program, 0x1425F1C22, rays, [7, 37])?;
         Self::of(size, form[3], rays)
     }
@@ -37,19 +38,22 @@ impl Rules {
     pub fn finished(program: &Program) -> Option<Self> {
         let made = "66c745d5????c645d7000fb645d824de0c5e8845d88065daf0c745c7????????";
         let [form, size] = written(program, 0x1425F08A9, made, [4, 28])?;
-        let rays = "b9????????41ba????????0fb68424d800000084c0440f45d14489542444b9????????41bb????????";
+        let rays =
+            "b9????????41ba????????0fb68424d800000084c0440f45d14489542444b9????????41bb????????";
         let rays = written(program, 0x1425F1C22, rays, [1, 31])?;
         Self::of(size, form[1], rays)
     }
 
     fn of(size: [u8; 4], levels: u8, rays: [[u8; 4]; 2]) -> Option<Self> {
-        let (across, down) = (u16::from_le_bytes([size[0], size[1]]), u16::from_le_bytes([size[2], size[3]]));
+        let (across, down) =
+            (u16::from_le_bytes([size[0], size[1]]), u16::from_le_bytes([size[2], size[3]]));
         let own = Self {
             side: across.into(),
             levels: levels.into(),
             rays: rays.map(|own| f64::from(u32::from_le_bytes(own))),
         };
-        let is_whole = across == down && across.is_power_of_two() && across <= 1 << 10 && own.levels > 0;
+        let is_whole =
+            across == down && across.is_power_of_two() && across <= 1 << 10 && own.levels > 0;
         (is_whole && own.levels <= across.ilog2() as usize + 1 && own.rays[0] >= 1.0).then_some(own)
     }
 }
@@ -109,7 +113,8 @@ impl Whole {
         let [x, y] = [u, v].map(|own| (own + 1.0) / 2.0 * self.side as f64 - 0.5);
         let (left, top) = (x.floor(), y.floor());
         let line = |down: i64| {
-            let [first, next] = [0, 1].map(|more| self.texel(face, left as i64 + more, top as i64 + down));
+            let [first, next] =
+                [0, 1].map(|more| self.texel(face, left as i64 + more, top as i64 + down));
             each(|k| first[k] + (next[k] - first[k]) * (x - left))
         };
         let [first, next] = [line(0), line(1)];
@@ -120,8 +125,8 @@ impl Whole {
     pub fn halved(&self) -> Option<Self> {
         let side = self.side / 2;
         let one = |face: usize, x: usize, y: usize| {
-            let own =
-                [[0, 0], [1, 0], [0, 1], [1, 1]].map(|[a, b]| self.faces[face][(2 * y + b) * self.side + 2 * x + a]);
+            let own = [[0, 0], [1, 0], [0, 1], [1, 1]]
+                .map(|[a, b]| self.faces[face][(2 * y + b) * self.side + 2 * x + a]);
             each(|k| own.iter().map(|own| own[k]).sum::<f64>() / 4.0)
         };
         (side > 0).then(|| Self { side, faces: texels(side, one) })
@@ -147,7 +152,11 @@ impl Whole {
             let own = texels(side, |face, x, y| {
                 let own = match level {
                     0 => self.faces[face][y * side + x],
-                    _ => mirrored(&seen, towards(face, place(x as i64, side), place(y as i64, side)), &rays),
+                    _ => mirrored(
+                        &seen,
+                        towards(face, place(x as i64, side), place(y as i64, side)),
+                        &rays,
+                    ),
                 };
                 let [r, g, b] = own.map(|own| (own.max(0.0) * factor) as f32);
                 [r, g, b, 1.0].map(half::stored)
@@ -187,7 +196,8 @@ impl Ray {
             let up = ((1.0 - second) / (1.0 + (rough.powi(4) - 1.0) * second)).sqrt();
             let flat = (1.0 - up * up).max(0.0).sqrt();
             // reflect: twice the middle, less the view, which is the surface's own direction.
-            let towards = [2.0 * up * flat * turn.cos(), 2.0 * up * flat * turn.sin(), 2.0 * up * up - 1.0];
+            let towards =
+                [2.0 * up * flat * turn.cos(), 2.0 * up * flat * turn.sin(), 2.0 * up * up - 1.0];
             Self { towards }
         };
         (0..count).map(one).filter(|own| own.towards[2] > 0.0).collect()
@@ -249,9 +259,14 @@ mod tests {
     #[test]
     fn a_smooth_sky_is_read_across_the_edges() {
         let own = Whole::new(64, |own| own);
-        for direction in [[1.0, 0.99, 0.2], [1.0, 1.0, 1.0], [-0.98, -0.3, 1.0], [0.1, -1.0, 0.97]].map(unit) {
+        for direction in
+            [[1.0, 0.99, 0.2], [1.0, 1.0, 1.0], [-0.98, -0.3, 1.0], [0.1, -1.0, 0.97]].map(unit)
+        {
             let read = own.at(direction);
-            assert!((0..3).all(|k| (read[k] - direction[k]).abs() < 0.03), "{direction:?} {read:?}");
+            assert!(
+                (0..3).all(|k| (read[k] - direction[k]).abs() < 0.03),
+                "{direction:?} {read:?}"
+            );
         }
     }
 
@@ -269,7 +284,9 @@ mod tests {
     fn the_exe_says_how_large_it_is() {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let own = crate::game::Game::open(folder.as_ref()).ok();
-            let Some(game) = own.filter(|own| own.which == crate::game::Which::Anno117) else { continue };
+            let Some(game) = own.filter(|own| own.which == crate::game::Which::Anno117) else {
+                continue;
+            };
             let found = Rules::read(&Program::open(&game.exe()).unwrap());
             assert_eq!(found, Some(Rules { side: 128, levels: 5, rays: [16.0, 64.0] }));
             let found = Rules::finished(&Program::open(&game.exe()).unwrap());

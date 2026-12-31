@@ -390,7 +390,7 @@ impl Beside {
             let Some(tags) = self.tags.as_ref().filter(|_| !text.is_empty()) else { continue };
             let place = |point| {
                 let [x, y, _, w] = moved(seen, point);
-                (w > 0.0).then(|| [0.5 * (1.0 + x / w) * width, 0.5 * (1.0 - y / w) * height])
+                (w > 0.0).then_some([0.5 * (1.0 + x / w) * width, 0.5 * (1.0 - y / w) * height])
             };
             let corner = |at: usize| [0, 1, 2].map(|axis| room[axis + 3 * (at >> axis & 1)]);
             let corners: Option<Vec<_>> = (0..8).map(|at| place(corner(at))).collect();

@@ -208,11 +208,11 @@ impl Tree {
         while at < text.len() {
             if text[at] != b'<' {
                 let end = find(&text, at, b"<").unwrap_or(text.len());
-                if let Some(&above) = open.last() {
-                    if !text[at..end].iter().copied().all(is_space) {
-                        let own = self.makes(Kind::Text, number, [at, end, end], 0);
-                        self.hangs(own, above);
-                    }
+                if let Some(&above) = open.last()
+                    && !text[at..end].iter().copied().all(is_space)
+                {
+                    let own = self.makes(Kind::Text, number, [at, end, end], 0);
+                    self.hangs(own, above);
                 }
                 at = end;
                 continue;
@@ -220,7 +220,9 @@ impl Tree {
             let rest = &text[at..];
             let ends = |mark: &[u8]| find(&text, at, mark).map(|own| own + mark.len());
             if rest.starts_with(b"<!--") {
-                at = ends(b"-->").ok_or("a remark without an end")?;
+                // Behind its four letters: `<!--> words -->` is one remark (a mod has it so).
+                let end = find(&text, at + 4, b"-->").ok_or("a remark without an end")?;
+                at = end + 3;
             } else if rest.starts_with(b"<![CDATA[") {
                 let end = ends(b"]]>").ok_or("a CDATA without an end")?;
                 if let Some(&above) = open.last() {
@@ -572,10 +574,10 @@ impl Tree {
                 continue;
             }
             let name = self.name(own).to_vec();
-            if name == b"Asset" {
-                if let (Some(number), Some(list)) = (self.number(own), &mut self.assets) {
-                    list.entry(number).or_default().push(own);
-                }
+            if name == b"Asset"
+                && let (Some(number), Some(list)) = (self.number(own), &mut self.assets)
+            {
+                list.entry(number).or_default().push(own);
             }
             if let Some(list) = self.named.get_mut(&name) {
                 list.push(own);
@@ -741,6 +743,14 @@ mod tests {
         let whole = "<A>\n<E>\n<F>2</F>\n</E>\n<B/>\n<C>3 &lt; 4\n<D>1</D>\n</C>\n</A>\n";
         assert_eq!(body, whole);
         assert!(Tree::read(text.into_bytes()).is_ok());
+    }
+
+    #[test]
+    fn a_remark_does_not_end_within_its_beginning() {
+        let tree = Tree::read(b"<A><!--> <B> --><C/></A>".to_vec()).unwrap();
+        let names: Vec<&[u8]> = tree.below(root(&tree)).map(|own| tree.name(own)).collect();
+        assert_eq!(names, [&b"C"[..]]);
+        assert!(Tree::read(b"<A><!--></A>".to_vec()).is_err());
     }
 
     #[test]

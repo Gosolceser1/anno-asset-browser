@@ -70,7 +70,8 @@ impl Place {
 pub fn packed(turn: Turn, place: [f64; 3]) -> Packed {
     let turn = unit(turn);
     // The first of two that are alike (seta, cmova).
-    let largest = (1..4).fold(0, |most, at| if turn[at].abs() > turn[most].abs() { at } else { most });
+    let largest =
+        (1..4).fold(0, |most, at| if turn[at].abs() > turn[most].abs() { at } else { most });
     let mut bits = 0u64;
     for (at, part) in turn.iter().enumerate() {
         if at != largest {

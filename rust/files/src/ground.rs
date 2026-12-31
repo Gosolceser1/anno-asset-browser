@@ -114,7 +114,8 @@ impl Stone {
             return None;
         }
         let is_on = |name| matches!(fields.value(name).to_lowercase().as_str(), "1" | "true");
-        let (has_rock, has_frost) = (is_on("enable_terrain_material"), is_on("enable_arctic_shading"));
+        let (has_rock, has_frost) =
+            (is_on("enable_terrain_material"), is_on("enable_arctic_shading"));
         let mut need = |name: &str, found: Option<String>| {
             if found.is_none() {
                 missing.push(format!("the stone of a rock: {name}"));
@@ -152,7 +153,10 @@ mod tests {
     fn the_colour_of_a_vertex_says_how_much_it_follows() {
         let own = Follow { is_weighted: true, ..Follow::default() };
         let color = [255, 9, 0, 0];
-        assert_eq!((own.weight(color, Which::Anno1800), own.weight(color, Which::Anno117)), (0.0, 1.0));
+        assert_eq!(
+            (own.weight(color, Which::Anno1800), own.weight(color, Which::Anno117)),
+            (0.0, 1.0)
+        );
         let pivots = Follow { has_pivots: true, ..own };
         assert_eq!(pivots.weight([0, 1, 255, 0], Which::Anno117), 1.0);
         assert_eq!(pivots.weight([0, 0, 255, 0], Which::Anno117), 0.0);

@@ -18,7 +18,8 @@ const END: &str = "DitheredClip(";
 /// The bits of `u_stone`.
 pub const STONE: i32 = 1;
 pub const FROST: i32 = 2;
-const SWITCHES: [(i32, &str); 2] = [(STONE, "ENABLE_TERRAIN_MATERIAL"), (FROST, "ENABLE_ARCTIC_SHADING")];
+const SWITCHES: [(i32, &str); 2] =
+    [(STONE, "ENABLE_TERRAIN_MATERIAL"), (FROST, "ENABLE_ARCTIC_SHADING")];
 
 /// What the engine supplies by other names.
 const GLOBALS: &str = "#define DYNAMIC_LOOP_HINT
@@ -88,7 +89,9 @@ fn squares(text: &str) -> String {
     for part in parts {
         found.push_str("pow(abs(");
         match part.split_once("), 2)") {
-            Some((name, rest)) if name.chars().all(|own| own.is_alphanumeric() || "_.".contains(own)) => {
+            Some((name, rest))
+                if name.chars().all(|own| own.is_alphanumeric() || "_.".contains(own)) =>
+            {
                 found.extend([name, "), vec3(2.0))", rest]);
             }
             _ => found.push_str(part),
@@ -98,7 +101,8 @@ fn squares(text: &str) -> String {
 }
 
 fn surface(effect: &str, variant: i32) -> Result<String, String> {
-    let on: Vec<&str> = SWITCHES.iter().filter(|own| own.0 & variant != 0).map(|own| own.1).collect();
+    let on: Vec<&str> =
+        SWITCHES.iter().filter(|own| own.0 & variant != 0).map(|own| own.1).collect();
     let file = ShaderText::of(EFFECT, &preprocessed(effect, &on));
     let mut own = String::new();
     if variant & STONE != 0 {
@@ -159,6 +163,9 @@ mod tests {
 
     #[test]
     fn a_square_gets_an_exponent_for_each_part() {
-        assert_eq!(squares("a pow(abs(b.xyz), 2) pow(abs(c), 3)"), "a pow(abs(b.xyz), vec3(2.0)) pow(abs(c), 3)");
+        assert_eq!(
+            squares("a pow(abs(b.xyz), 2) pow(abs(c), 3)"),
+            "a pow(abs(b.xyz), vec3(2.0)) pow(abs(c), 3)"
+        );
     }
 }

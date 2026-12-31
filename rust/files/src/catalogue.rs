@@ -22,9 +22,9 @@ use crate::parts::gather;
 use crate::plans;
 use crate::program::Program;
 use crate::scenarios_1800;
+use crate::shakes_117::{self, Shakes};
 use crate::states_1800::States;
 use crate::struck_117::{self, Struck};
-use crate::shakes_117::{self, Shakes};
 
 /// The files with the assets of a game and what belongs to them.
 pub struct Sources {
@@ -141,6 +141,9 @@ struct Asset {
     menu: String,
     icon: String,
     files: Vec<String>,
+    /// Anno 117: the folder of the pieces from which its ground is laid (Polygon/Path), without a line at its end. A quay,
+    /// a field or a fence of a pasture names no .cfg, only this.
+    folder: String,
     /// The files of Object/Variations in their order, "" for a look without one that is shipped.
     looks: Vec<String>,
     /// The name of the sequence that it starts with (Mesh/DefaultSequence).
@@ -172,7 +175,9 @@ fn at<'a>(node: &'a Node, path: &[&str]) -> &'a str {
 /// The .cfg files that an asset names.
 pub(crate) fn files(node: &Node, game: &Game, found: &mut Vec<String>) {
     for one in node.children.iter().filter(|one| one.name != "asset") {
-        if matches!(one.name.as_str(), "cfg" | "filename") && one.text.to_ascii_lowercase().ends_with(".cfg") {
+        if matches!(one.name.as_str(), "cfg" | "filename")
+            && one.text.to_ascii_lowercase().ends_with(".cfg")
+        {
             let path = resolved("", &one.text);
             if game.has(&path) && !found.contains(&path) {
                 found.push(path);
@@ -184,9 +189,14 @@ pub(crate) fn files(node: &Node, game: &Game, found: &mut Vec<String>) {
 
 /// The looks that an asset lists itself, in both games Values/Object/Variations.
 fn looks(node: &Node, has: impl Fn(&str) -> bool) -> Vec<String> {
-    let list = ["values", "object", "variations"].iter().try_fold(node, |node, name| node.child(name));
+    let list =
+        ["values", "object", "variations"].iter().try_fold(node, |node, name| node.child(name));
     let items = list.into_iter().flat_map(|own| &own.children).filter(|own| own.name == "item");
-    items.map(|own| Some(resolved("", own.value("filename"))).filter(|own| has(own)).unwrap_or_default()).collect()
+    items
+        .map(|own| {
+            Some(resolved("", own.value("filename"))).filter(|own| has(own)).unwrap_or_default()
+        })
+        .collect()
 }
 
 /// Anno 1800: the assets of the skins that an asset names.
@@ -230,6 +240,13 @@ fn of_node(guid: i64, base: i64, node: &Node, game: &Game) -> Asset {
         menu: menu.into(),
         icon: at(node, &["values", "standard", "iconfilename"]).into(),
         files: own,
+        folder: match game.which {
+            Which::Anno1800 => String::new(),
+            Which::Anno117 => {
+                let own = at(node, &["values", "polygon", "path"]).trim();
+                if own.is_empty() { String::new() } else { resolved("", own.trim_end_matches('/')) }
+            }
+        },
         looks: looks(node, |own| game.has(own)),
         start,
         opens: match game.which {
@@ -304,7 +321,8 @@ impl Asset {
 
 /// Give each of *assets* what only its base says, or the base of that.
 fn inherit(assets: &mut [Asset]) {
-    let places: HashMap<i64, usize> = assets.iter().enumerate().map(|(place, one)| (one.guid, place)).collect();
+    let places: HashMap<i64, usize> =
+        assets.iter().enumerate().map(|(place, one)| (one.guid, place)).collect();
     for place in 0..assets.len() {
         let mut above = HashSet::from([place]);
         let mut base = assets[place].base;
@@ -348,7 +366,8 @@ fn of_scenario(node: &Node, assets: &[Asset], game: &Game) -> (Vec<Asset>, usize
             if one.name == "asset" { found.push(one) } else { gather(one, found) }
         }
     }
-    let known: HashSet<&str> = assets.iter().flat_map(|one| &one.files).map(String::as_str).collect();
+    let known: HashSet<&str> =
+        assets.iter().flat_map(|one| &one.files).map(String::as_str).collect();
     let by_guid: HashMap<i64, &Asset> = assets.iter().map(|one| (one.guid, one)).collect();
     let (mut all, mut found, mut lost) = (Vec::new(), Vec::new(), 0);
     gather(node, &mut all);
@@ -374,7 +393,11 @@ fn of_scenario(node: &Node, assets: &[Asset], game: &Game) -> (Vec<Asset>, usize
         if own.text.is_empty() {
             // Without another number it is called by that of the asset itself.
             let guid = at(one, &["values", "standard", "guid"]);
-            own.text = if guid.is_empty() { from.map_or(String::new(), |own| own.guid.to_string()) } else { guid.into() };
+            own.text = if guid.is_empty() {
+                from.map_or(String::new(), |own| own.guid.to_string())
+            } else {
+                guid.into()
+            };
         }
         found.push(own);
     }
@@ -433,7 +456,9 @@ fn sign(name: &str) -> Option<char> {
         _ => {
             let number = name.strip_prefix('#')?;
             let hex = number.strip_prefix(['x', 'X']);
-            char::from_u32(hex.map_or_else(|| number.parse(), |hex| u32::from_str_radix(hex, 16)).ok()?)
+            char::from_u32(
+                hex.map_or_else(|| number.parse(), |hex| u32::from_str_radix(hex, 16)).ok()?,
+            )
         }
     }
 }
@@ -453,7 +478,10 @@ const MAY_BREAK: char = '\u{200b}';
 pub(crate) fn texts(text: &str) -> HashMap<&str, String> {
     let mut found = HashMap::new();
     for part in text.split("<Text>").collect::<Vec<_>>().windows(2) {
-        let Some(shown) = part[1].split_once('<').filter(|(_, rest)| rest.starts_with("/Text>")) else { continue };
+        let Some(shown) = part[1].split_once('<').filter(|(_, rest)| rest.starts_with("/Text>"))
+        else {
+            continue;
+        };
         let Some((before, end)) = part[0].trim_end().rsplit_once("</") else { continue };
         if matches!(end, "LineId>" | "GUID>") {
             found.insert(before.rsplit('>').next().unwrap_or(""), one_line(&plain(shown.0)));
@@ -468,12 +496,20 @@ fn groups(node: &Node, path: &str, found: &mut HashMap<String, String>) {
         match one.name.as_str() {
             "group" => {
                 let name = one.value("name");
-                let path = if path.is_empty() || name.is_empty() { format!("{path}{name}") } else { format!("{path} / {name}") };
+                let path = if path.is_empty() || name.is_empty() {
+                    format!("{path}{name}")
+                } else {
+                    format!("{path} / {name}")
+                };
                 groups(one, &path, found);
             }
             "template" if !one.value("name").is_empty() => {
-                let is_tool = matches!(path.split(" / ").next(), Some("AutoCreateTemplates" | "Editor"));
-                found.insert(one.value("name").into(), if is_tool { String::new() } else { path.into() });
+                let is_tool =
+                    matches!(path.split(" / ").next(), Some("AutoCreateTemplates" | "Editor"));
+                found.insert(
+                    one.value("name").into(),
+                    if is_tool { String::new() } else { path.into() },
+                );
             }
             _ => groups(one, path, found),
         }
@@ -520,10 +556,15 @@ fn behind<'a>(text: &'a [u8], tags: &[&str]) -> Option<&'a [u8]> {
 fn owner(which: Which, assets: &[u8]) -> Option<[f64; 3]> {
     let number = |raw: &[u8]| std::str::from_utf8(raw).ok()?.parse::<i64>().ok();
     let color = match which {
-        Which::Anno1800 => behind(assets, &["<ParticipantColors>", "<Color1>", "<ParticipantColor>"])?,
+        Which::Anno1800 => {
+            behind(assets, &["<ParticipantColors>", "<Color1>", "<ParticipantColor>"])?
+        }
         Which::Anno117 => {
             let guid = number(behind(assets, &["<ParticipantColors>", "<Item>", "<Color>"])?)?;
-            behind(assets, &[&format!("<GUID>{guid}</GUID>"), "<ParticipantInGameColor>", "<None>"])?
+            behind(
+                assets,
+                &[&format!("<GUID>{guid}</GUID>"), "<ParticipantInGameColor>", "<None>"],
+            )?
         }
     };
     let color = number(color)?;
@@ -534,24 +575,35 @@ fn owner(which: Which, assets: &[u8]) -> Option<[f64; 3]> {
 pub fn sequence_ids(assets: &[u8]) -> Vec<(String, i64)> {
     let (from, until) = (b"<SequenceIDs>", b"</SequenceIDs>");
     let find = |own: &[u8], what: &[u8]| own.windows(what.len()).position(|part| part == what);
-    let list = find(assets, from).and_then(|at| Some(&assets[at..at + find(&assets[at..], until)? + until.len()]));
+    let list = find(assets, from)
+        .and_then(|at| Some(&assets[at..at + find(&assets[at..], until)? + until.len()]));
     let root = Node::read(&String::from_utf8_lossy(list.unwrap_or_default()));
     let names = root.find("sequenceids").into_iter().flat_map(|list| &list.children);
     names.filter_map(|one| Some((one.name.clone(), one.text.parse().ok()?))).collect()
 }
 
 /// By the file of the object.
-fn destroyed(assets: &[Asset], templates: &Node, properties: &Node, game: &Game) -> HashMap<String, Destroyed> {
+fn destroyed(
+    assets: &[Asset],
+    templates: &Node,
+    properties: &Node,
+    game: &Game,
+) -> HashMap<String, Destroyed> {
     let (mut by_template, usual) = (HashMap::new(), destroyed_1800::usual(properties));
     destroyed_1800::of_templates(templates, &mut by_template);
-    let files: HashMap<i64, &String> = assets.iter().filter_map(|one| Some((one.guid, one.files.first()?))).collect();
+    let files: HashMap<i64, &String> =
+        assets.iter().filter_map(|one| Some((one.guid, one.files.first()?))).collect();
     let mut found = HashMap::new();
     for one in assets.iter().filter(|one| !one.files.is_empty()) {
         let mut said = one.destroyed.clone();
         if let Some(own) = by_template.get(&one.template) {
             said.fills(own);
         }
-        let Some(own) = said.done(usual.as_deref(), |guid| files.get(&guid).map(|own| own.to_string()), game) else { continue };
+        let Some(own) =
+            said.done(usual.as_deref(), |guid| files.get(&guid).map(|own| own.to_string()), game)
+        else {
+            continue;
+        };
         for file in &one.files {
             found.entry(file.clone()).or_insert_with(|| own.clone());
         }
@@ -584,7 +636,9 @@ fn on_water(assets: &[Asset], templates: &Node) -> HashSet<String> {
     let (mut by_template, mut found) = (HashMap::new(), HashMap::new());
     on_water::of_templates(templates, &mut by_template);
     for one in assets {
-        let Some(own) = one.on_water.or_else(|| by_template.get(&one.template).copied()) else { continue };
+        let Some(own) = one.on_water.or_else(|| by_template.get(&one.template).copied()) else {
+            continue;
+        };
         for file in &one.files {
             found.entry(file.clone()).or_insert(own);
         }
@@ -628,11 +682,14 @@ fn walks(
 }
 
 fn starts(assets: &[Asset], sequences: &[(String, i64)]) -> HashMap<String, i64> {
-    let numbers: HashMap<&str, i64> = sequences.iter().map(|(name, number)| (name.as_str(), *number)).collect();
+    let numbers: HashMap<&str, i64> =
+        sequences.iter().map(|(name, number)| (name.as_str(), *number)).collect();
     let mut found = HashMap::new();
     for one in assets.iter().filter(|one| !one.start.is_empty()) {
         for file in &one.files {
-            found.entry(file.clone()).or_insert(numbers.get(one.start.as_str()).copied().unwrap_or(0));
+            found
+                .entry(file.clone())
+                .or_insert(numbers.get(one.start.as_str()).copied().unwrap_or(0));
         }
     }
     found.retain(|_, number| *number != 0);
@@ -650,7 +707,10 @@ fn falls(assets: &[Asset]) -> HashMap<String, f64> {
     for one in assets {
         let own = one.fall.filter(|&own| own > 0.0);
         for file in &one.files {
-            found.entry(file.clone()).and_modify(|most| *most = most.zip(own).map(|(a, b)| a.max(b))).or_insert(own);
+            found
+                .entry(file.clone())
+                .and_modify(|most| *most = most.zip(own).map(|(a, b)| a.max(b)))
+                .or_insert(own);
         }
     }
     found.into_iter().filter_map(|(file, own)| Some((file, own?))).collect()
@@ -665,7 +725,8 @@ fn stands_in(languages: &Languages, id: &str, english: &str) -> String {
 /// All texts of the *game* by their numbers, in the language that was taken (`language::takes`).
 pub(crate) fn shown(game: &Game) -> Result<HashMap<String, String>, String> {
     let read = |name: &str| game.bytes(name).map(|own| String::from_utf8_lossy(&own).into_owned());
-    let owned = |text: &str| texts(text).into_iter().map(|(id, own)| (id.to_string(), own)).collect();
+    let owned =
+        |text: &str| texts(text).into_iter().map(|(id, own)| (id.to_string(), own)).collect();
     let from = sources(game.which).texts;
     let english: HashMap<String, String> = owned(&read(from)?);
     let Some(own) = language::taken(game) else { return Ok(english) };
@@ -685,7 +746,11 @@ pub(crate) fn shown(game: &Game) -> Result<HashMap<String, String>, String> {
 /// Give the *things* the names of another language, by its texts *shown*. The rows stay those of the English names, and
 /// so do the groups: each is called as the first thing in it says. How many texts were missing, and how many empty: those
 /// stay English.
-fn tell(things: &mut [Thing], shown: &HashMap<&str, String>, missing: impl Fn(&str, &str) -> String) -> [usize; 2] {
+fn tell(
+    things: &mut [Thing],
+    shown: &HashMap<&str, String>,
+    missing: impl Fn(&str, &str) -> String,
+) -> [usize; 2] {
     let mut counts = [0; 2];
     let mut said = |id: &str, english: &str| match shown.get(id) {
         _ if id.is_empty() => english.to_string(),
@@ -701,7 +766,10 @@ fn tell(things: &mut [Thing], shown: &HashMap<&str, String>, missing: impl Fn(&s
     };
     let mut groups: HashMap<String, String> = HashMap::new();
     for one in &mut *things {
-        let group = groups.entry(one.group.clone()).or_insert_with(|| said(&one.said[1], &one.group)).clone();
+        let group = groups
+            .entry(one.group.clone())
+            .or_insert_with(|| said(&one.said[1], &one.group))
+            .clone();
         let name = said(&one.said[0], &one.name);
         // The English ones are among the words already.
         one.words += &format!(" {name} {group}").to_lowercase();
@@ -717,7 +785,9 @@ fn tell(things: &mut [Thing], shown: &HashMap<&str, String>, missing: impl Fn(&s
 
 /// By group and name, those of rank `Other` last.
 fn in_order(things: &mut [Thing]) {
-    things.sort_by_cached_key(|one| (one.rank == Rank::Other, one.group.to_lowercase(), one.name.to_lowercase()));
+    things.sort_by_cached_key(|one| {
+        (one.rank == Rank::Other, one.group.to_lowercase(), one.name.to_lowercase())
+    });
 }
 
 impl Catalogue {
@@ -730,10 +800,13 @@ impl Catalogue {
     /// With the names in that *language* of the game. None: English.
     pub fn read_in(game: &Game, language: Option<(&Languages, &str)>) -> Result<Self, String> {
         let from = sources(game.which);
-        let text = |name: &str| game.bytes(name).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
-        let other = language.map(|(all, name)| (all, all.file(name))).filter(|own| own.1 != from.texts);
+        let text =
+            |name: &str| game.bytes(name).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+        let other =
+            language.map(|(all, name)| (all, all.file(name))).filter(|own| own.1 != from.texts);
         let (shown, other) = thread::scope(|scope| {
-            let other = other.map(|(all, file)| (all, scope.spawn(move || text(&file).map(|own| (file, own)))));
+            let other = other
+                .map(|(all, file)| (all, scope.spawn(move || text(&file).map(|own| (file, own)))));
             (text(from.texts), other.map(|(all, own)| (all, own.join().expect("the texts"))))
         });
         let shown = shown?;
@@ -747,7 +820,10 @@ impl Catalogue {
             let scenarios = (game.which == Which::Anno1800).then(|| {
                 scope.spawn(|| {
                     let files = scenarios_1800::files(&Program::open(&game.exe())?, &raw)?;
-                    files.iter().map(|own| Ok(Node::read(&text(own)?))).collect::<Result<Vec<Node>, String>>()
+                    files
+                        .iter()
+                        .map(|own| Ok(Node::read(&text(own)?)))
+                        .collect::<Result<Vec<Node>, String>>()
                 })
             });
             let shakes = (game.which == Which::Anno117).then(|| {
@@ -768,20 +844,27 @@ impl Catalogue {
                 let lost: usize = found.iter().map(|own| own.1).sum();
                 assets.extend(found.into_iter().flat_map(|own| own.0));
                 let own = assets.len() - of_main;
-                format!("{} scenarios: {own} objects with files of their own, {lost} without a name", all.len())
+                format!(
+                    "{} scenarios: {own} objects with files of their own, {lost} without a name",
+                    all.len()
+                )
             }
             Err(why) => why,
         });
         of_templates(game.which, &nodes, &mut assets);
-        let named: HashSet<&str> = assets.iter().flat_map(|one| &one.files).map(String::as_str).collect();
-        let is_copy = |name: &str| name.strip_prefix("shared/").is_some_and(|rest| game.has(&format!("data/{rest}")));
+        let named: HashSet<&str> =
+            assets.iter().flat_map(|one| &one.files).map(String::as_str).collect();
+        let is_copy = |name: &str| {
+            name.strip_prefix("shared/").is_some_and(|rest| game.has(&format!("data/{rest}")))
+        };
         let mut others: Vec<String> = game
             .names()
             .filter(|name| name.ends_with(".cfg") && !named.contains(name) && !is_copy(name))
             .map(str::to_string)
             .collect();
         others.sort_unstable();
-        let (mut files, mut places): (Vec<(String, Vec<i64>)>, HashMap<String, usize>) = Default::default();
+        let mut files: Vec<(String, Vec<i64>)> = Vec::new();
+        let mut places: HashMap<String, usize> = HashMap::new();
         for one in &assets[..of_main] {
             for file in &one.files {
                 let place = *places.entry(file.clone()).or_insert(files.len());
@@ -817,7 +900,7 @@ impl Catalogue {
                         }
                         let Some(weight) = own.weight() else { continue };
                         for file in &one.files {
-                            if said.get(file).is_none_or(|own| own.0 < weight) {
+                            if said.get(file).is_none_or(|own| !own.0 && weight) {
                                 said.insert(file.clone(), (weight, own.clone()));
                             }
                         }
@@ -832,13 +915,21 @@ impl Catalogue {
         let (destroyed, walks) = match game.which {
             Which::Anno1800 => {
                 let usual = Node::read(&text(from.properties)?);
-                (destroyed(&assets, &nodes, &usual, game), walks(&assets, &nodes, &usual, &sequences))
+                (
+                    destroyed(&assets, &nodes, &usual, game),
+                    walks(&assets, &nodes, &usual, &sequences),
+                )
             }
             Which::Anno117 => Default::default(),
         };
         let struck = match game.which {
             Which::Anno1800 => Struck::default(),
-            Which::Anno117 => struck(&assets, struck_117::table(&raw), &nodes, &Node::read(&text(from.properties)?)),
+            Which::Anno117 => struck(
+                &assets,
+                struck_117::table(&raw),
+                &nodes,
+                &Node::read(&text(from.properties)?),
+            ),
         };
         let falls = match game.which {
             Which::Anno1800 => HashMap::new(), // NOT FOUND: its rule
@@ -859,9 +950,12 @@ impl Catalogue {
         let mut names_told = None;
         match other {
             Some((all, Ok((file, own)))) => {
-                let [missing, empty] = tell(&mut things, &texts(&own), |id, english| stands_in(all, id, english));
+                let [missing, empty] =
+                    tell(&mut things, &texts(&own), |id, english| stands_in(all, id, english));
                 names_told = Some(match all.missing("") {
-                    Some(_) => format!("{file}: {missing} names are not there, {empty} are empty and stay English"),
+                    Some(_) => format!(
+                        "{file}: {missing} names are not there, {empty} are empty and stay English"
+                    ),
                     // An empty text of Anno 117 has no end of its own, so both are the same here.
                     None => format!(
                         "{file}: names without a text: {}. They stay English: what the game shows for them is not known",
@@ -869,11 +963,36 @@ impl Catalogue {
                     ),
                 });
             }
-            Some((_, Err(why))) => names_told = Some(format!("NOT FOUND, so the names are English: {why}")),
+            Some((_, Err(why))) => {
+                names_told = Some(format!("NOT FOUND, so the names are English: {why}"))
+            }
             None => {}
         }
         let looks = all_looks(&things, &assets[..of_main]);
-        Ok(Self { names_told, scenarios_told, looks, plans, grid, facing, on_water, walks, lasts, things, others, owner: owner(game.which, &raw), sequences, shakes, falls, destroyed, struck, starts, opens, opens_usual, named: files, places })
+        Ok(Self {
+            names_told,
+            scenarios_told,
+            looks,
+            plans,
+            grid,
+            facing,
+            on_water,
+            walks,
+            lasts,
+            things,
+            others,
+            owner: owner(game.which, &raw),
+            sequences,
+            shakes,
+            falls,
+            destroyed,
+            struck,
+            starts,
+            opens,
+            opens_usual,
+            named: files,
+            places,
+        })
     }
 
     /// The assets that show the file *cfg*, in the order of assets.xml.
@@ -955,9 +1074,11 @@ impl Catalogue {
         }
         things.sort_by_key(|(tier, thing)| (groups[thing.group.as_str()], *tier));
         let others = self.others.iter().filter(|file| asked.has(file));
-        let mut others: Vec<(u8, &str)> = others.map(|file| (asked.nearness(&[stem(file)]), file.as_str())).collect();
+        let mut others: Vec<(u8, &str)> =
+            others.map(|file| (asked.nearness(&[stem(file)]), file.as_str())).collect();
         others.sort_by_key(|(tier, _)| *tier);
-        let is_other_better = things.iter().all(|(tier, _)| *tier == FAR) && others.iter().any(|(tier, _)| *tier < FAR);
+        let is_other_better = things.iter().all(|(tier, _)| *tier == FAR)
+            && others.iter().any(|(tier, _)| *tier < FAR);
         Found {
             things: things.into_iter().map(|(_, thing)| thing).collect(),
             others: others.into_iter().map(|(_, file)| file).collect(),
@@ -1001,8 +1122,11 @@ impl Query {
         if words.is_empty() {
             return None;
         }
-        let number = query.strip_prefix("guid").map_or(query.as_str(), |rest| rest.trim_matches([' ', ':', '=', '#']));
-        let is_guid = (3..=10).contains(&number.len()) && number.bytes().all(|letter| letter.is_ascii_digit());
+        let number = query
+            .strip_prefix("guid")
+            .map_or(query.as_str(), |rest| rest.trim_matches([' ', ':', '=', '#']));
+        let is_guid = (3..=10).contains(&number.len())
+            && number.bytes().all(|letter| letter.is_ascii_digit());
         Some(Self::Words {
             phrases: spellings(&words.join(" ")),
             // Folders write "pirate outpost" as one word.
@@ -1017,7 +1141,8 @@ impl Query {
         match self {
             Self::Words { words, pairs, .. } => words.iter().enumerate().all(|(at, own)| {
                 let mut joined = pairs[at.saturating_sub(1)..pairs.len().min(at + 1)].iter();
-                own.iter().any(|word| text.contains(word.as_str())) || joined.any(|pair| text.contains(pair.as_str()))
+                own.iter().any(|word| text.contains(word.as_str()))
+                    || joined.any(|pair| text.contains(pair.as_str()))
             }),
             Self::Path(path) => format!("/{text}").contains(path.as_str()),
             Self::Pattern(pattern) => fits(pattern, text),
@@ -1048,12 +1173,15 @@ impl Query {
 
 /// Whether *text* is as *pattern* says, where * is any letters and ? is one.
 fn fits(pattern: &str, text: &str) -> bool {
-    let (pattern, text): (Vec<char>, Vec<char>) = (pattern.chars().collect(), text.chars().collect());
+    let (pattern, text): (Vec<char>, Vec<char>) =
+        (pattern.chars().collect(), text.chars().collect());
     let (mut at, mut from, mut star) = (0, 0, None);
     while from < text.len() {
         match pattern.get(at) {
             Some('*') => (star, at) = (Some((at, from)), at + 1),
-            Some(&letter) if letter == '?' || letter == text[from] => (at, from) = (at + 1, from + 1),
+            Some(&letter) if letter == '?' || letter == text[from] => {
+                (at, from) = (at + 1, from + 1)
+            }
             _ => {
                 // The last star takes one letter more.
                 let Some((place, begun)) = star else { return false };
@@ -1073,7 +1201,11 @@ fn stem(file: &str) -> String {
 
 fn words_of(text: &str) -> Vec<String> {
     let is_between = |letter: char| letter.is_whitespace() || "_-/\\.·…[]()|,".contains(letter);
-    text.to_lowercase().split(is_between).filter(|word| !word.is_empty()).map(str::to_string).collect()
+    text.to_lowercase()
+        .split(is_between)
+        .filter(|word| !word.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 /// British and American spellings: the game shows "Stage Theater", its folder is stage_theatre.
@@ -1102,9 +1234,31 @@ fn spellings(word: &str) -> Vec<String> {
     found
 }
 
+/// Those of the *assets* that name a folder of pieces and no file have the .cfg files that lie in it, by their names.
+fn laid_of(assets: &mut [Asset], game: &Game) {
+    let is_laid = |own: &Asset| own.files.is_empty() && !own.folder.is_empty();
+    let mut pieces: HashMap<String, Vec<String>> =
+        assets.iter().filter(|own| is_laid(own)).map(|own| (own.folder.clone(), vec![])).collect();
+    if pieces.is_empty() {
+        return;
+    }
+    for name in game.names().filter(|own| own.ends_with(".cfg")) {
+        let folder = name.rsplit_once('/').and_then(|own| pieces.get_mut(own.0));
+        folder.into_iter().for_each(|own| own.push(name.to_owned()));
+    }
+    pieces.values_mut().for_each(|own| own.sort_unstable());
+    for own in assets.iter_mut().filter(|own| is_laid(own)) {
+        own.files.clone_from(&pieces[&own.folder]);
+    }
+}
+
 /// The assets that have a shipped .cfg and a template, their own or that of their base. All cores read.
 fn read_assets(text: &[u8], game: &Game) -> Option<Vec<Asset>> {
-    let wanted = Wanted::new(b"", b"<Filename>\n<Cfg>\n<CFG>\n<FileName>")?;
+    let tags: &[u8] = match game.which {
+        Which::Anno1800 => b"<Filename>\n<Cfg>\n<CFG>\n<FileName>",
+        Which::Anno117 => b"<Filename>\n<Cfg>\n<CFG>\n<FileName>\n<Polygon>",
+    };
+    let wanted = Wanted::new(b"", tags)?;
     let mut entries = assets::entries(text, &wanted, Reading::Bytes)?;
     let bases: HashMap<i64, i64> = entries.iter().map(|one| (one.guid, one.base)).collect();
     let mut needed: HashSet<i64> = HashSet::new();
@@ -1122,26 +1276,34 @@ fn read_assets(text: &[u8], game: &Game) -> Option<Vec<Asset>> {
         let running: Vec<_> = parts
             .map(|part| {
                 scope.spawn(move || {
-                    let one = |one: &assets::Entry| asset(one.guid, one.base, &text[one.start as usize..one.end as usize], game);
+                    let one = |one: &assets::Entry| {
+                        asset(one.guid, one.base, &text[one.start as usize..one.end as usize], game)
+                    };
                     part.iter().map(one).collect::<Vec<Asset>>()
                 })
             })
             .collect();
         running.into_iter().flat_map(|one| one.join().expect("a part of the assets")).collect()
     });
+    laid_of(&mut found, game);
     inherit(&mut found);
     found.retain(|one| !one.files.is_empty() && !one.template.is_empty());
     Some(found)
 }
 
-fn things(assets: &[Asset], shown: &HashMap<&str, String>, by_template: &HashMap<String, String>) -> Vec<Thing> {
+fn things(
+    assets: &[Asset],
+    shown: &HashMap<&str, String>,
+    by_template: &HashMap<String, String>,
+) -> Vec<Thing> {
     let mut found: Vec<Thing> = Vec::new();
     let mut numbers = HashMap::new();
     for one in assets {
         let guid = one.guid.to_string();
         let text = |key: &str| shown.get(key).filter(|text| !text.is_empty()).cloned();
         let known = [&one.text, &guid].into_iter().find_map(|id| Some((id, text(id)?)));
-        let (id, name) = known.map_or_else(|| ("", readable(&one.name)), |(id, name)| (id.as_str(), name));
+        let (id, name) =
+            known.map_or_else(|| ("", readable(&one.name)), |(id, name)| (id.as_str(), name));
         let menu = text(&one.menu);
         let said = [id.to_string(), menu.as_ref().map_or(String::new(), |_| one.menu.clone())];
         let category = by_template.get(&one.template).map_or("", String::as_str);
@@ -1151,11 +1313,23 @@ fn things(assets: &[Asset], shown: &HashMap<&str, String>, by_template: &HashMap
             _ => Rank::Grouped,
         };
         let group = menu.unwrap_or_else(|| spaced(&one.template));
-        let number = *numbers.entry((name.to_lowercase(), group.to_lowercase())).or_insert(found.len());
+        let number =
+            *numbers.entry((name.to_lowercase(), group.to_lowercase())).or_insert(found.len());
         if number == found.len() {
-            let (guids, files, words) = (Vec::new(), Vec::new(), format!("{name} {group}").to_lowercase());
+            let (guids, files, words) =
+                (Vec::new(), Vec::new(), format!("{name} {group}").to_lowercase());
             let names = vec![words_of(&name).join(" ")];
-            found.push(Thing { name, group, rank, guids, files, icon: String::new(), words, names, said });
+            found.push(Thing {
+                name,
+                group,
+                rank,
+                guids,
+                files,
+                icon: String::new(),
+                words,
+                names,
+                said,
+            });
         }
         let thing = &mut found[number];
         thing.rank = thing.rank.min(rank);
@@ -1190,20 +1364,44 @@ mod tests {
     fn asset(guid: i64, name: &str, template: &str, file: &str) -> Asset {
         let [name, template, text] = [name, template, ""].map(str::to_string);
         let [menu, icon, start] = [const { String::new() }; 3];
-        Asset { guid, base: -1, template, name, text, menu, icon, files: vec![file.into()], looks: Vec::new(), start, opens: Default::default(), fall: None, lasts: [None; 2], destroyed: Said::default(), struck: Default::default(), on_water: None, walks: None, skins: Vec::new() }
+        Asset {
+            guid,
+            base: -1,
+            template,
+            name,
+            text,
+            menu,
+            icon,
+            files: vec![file.into()],
+            folder: String::new(),
+            looks: Vec::new(),
+            start,
+            opens: Default::default(),
+            fall: None,
+            lasts: [None; 2],
+            destroyed: Said::default(),
+            struck: Default::default(),
+            on_water: None,
+            walks: None,
+            skins: Vec::new(),
+        }
     }
 
     #[test]
     fn the_first_owner_has_a_colour() {
-        let text = b"<ParticipantColors><Color1><ParticipantColor>-65536</ParticipantColor></Color1>";
+        let text =
+            b"<ParticipantColors><Color1><ParticipantColor>-65536</ParticipantColor></Color1>";
         assert_eq!(owner(Which::Anno1800, text), Some([1.0, 0.0, 0.0]));
         assert_eq!(owner(Which::Anno117, text), None);
     }
 
     #[test]
     fn an_object_starts_with_what_its_first_asset_names() {
-        let numbers = sequence_ids(b"<A><SequenceIDs><default>0</default><Work01>1000</Work01></SequenceIDs></A>");
-        let mut all = [1, 2, 3].map(|guid| asset(guid, "a", "Farm", if guid < 3 { "a.cfg" } else { "b.cfg" }));
+        let numbers = sequence_ids(
+            b"<A><SequenceIDs><default>0</default><Work01>1000</Work01></SequenceIDs></A>",
+        );
+        let mut all = [1, 2, 3]
+            .map(|guid| asset(guid, "a", "Farm", if guid < 3 { "a.cfg" } else { "b.cfg" }));
         (all[1].start, all[2].start) = ("work01".into(), "default".into());
         let found = starts(&all, &numbers);
         assert_eq!((found.get("a.cfg"), found.get("b.cfg")), (Some(&1000), None));
@@ -1248,7 +1446,10 @@ mod tests {
             let group = |guid| name(guid).unwrap().group.as_str();
             match game.which {
                 Which::Anno117 => {
-                    assert_eq!((called(150441), group(153386)), ("Penteconter", "Defensive Building"));
+                    assert_eq!(
+                        (called(150441), group(153386)),
+                        ("Penteconter", "Defensive Building")
+                    );
                 }
                 Which::Anno1800 => {
                     // The second one has a text of its own too: "Clipper".
@@ -1261,7 +1462,9 @@ mod tests {
 
     #[test]
     fn assets_of_one_name_are_one_thing() {
-        let shown = texts("<Text><GUID>71</GUID><Text>Stage &amp; Theater</Text></Text><Text><LineId>5</LineId>\n<Text>No</Text>");
+        let shown = texts(
+            "<Text><GUID>71</GUID><Text>Stage &amp; Theater</Text></Text><Text><LineId>5</LineId>\n<Text>No</Text>",
+        );
         assert_eq!(shown["71"], "Stage & Theater");
         assert_eq!(shown["5"], "No");
         let all = [
@@ -1270,12 +1473,22 @@ mod tests {
             asset(71, "stage_02", "CultureBuilding", "data/a/stage_theatre_2.cfg"),
         ];
         let by_template = [("CultureBuilding".into(), "Objects / Buildings".into())].into();
-        let own = Catalogue { things: things(&all, &shown, &by_template), others: Vec::new(), ..Catalogue::default() };
+        let own = Catalogue {
+            things: things(&all, &shown, &by_template),
+            others: Vec::new(),
+            ..Catalogue::default()
+        };
         assert_eq!(own.things.len(), 2);
-        assert_eq!((own.things[0].files.len(), own.things[0].group.as_str()), (2, "Culture Building"));
+        assert_eq!(
+            (own.things[0].files.len(), own.things[0].group.as_str()),
+            (2, "Culture Building")
+        );
         assert_eq!(own.things[1].name, "Tree beech 02");
         let first = |query: &str| own.find(query).first().map(|one| one.guids[0]);
-        assert_eq!([first("theatre stage"), first("guid 071"), first("beech"), first("ship")], [Some(71), Some(71), Some(9), None]);
+        assert_eq!(
+            [first("theatre stage"), first("guid 071"), first("beech"), first("ship")],
+            [Some(71), Some(71), Some(9), None]
+        );
     }
 
     #[test]
@@ -1309,9 +1522,16 @@ mod tests {
         assert_eq!((rows(&found), counts), (before, [1, 0]));
         let names = |query: &str| -> Vec<String> {
             let asked = Query::of(query).unwrap();
-            found.iter().filter(|own| asked.tier(own).is_some_and(|own| own < FAR)).map(|own| own.name.clone()).collect()
+            found
+                .iter()
+                .filter(|own| asked.tier(own).is_some_and(|own| own < FAR))
+                .map(|own| own.name.clone())
+                .collect()
         };
-        assert_eq!([names("mill"), names("zmühle")], [["Zmühle"], ["Zmühle"]].map(|own| own.map(String::from).to_vec()));
+        assert_eq!(
+            [names("mill"), names("zmühle")],
+            [["Zmühle"], ["Zmühle"]].map(|own| own.map(String::from).to_vec())
+        );
         assert_eq!(names("barn"), ["No 3"]);
         // One without a text keeps its inner name.
         assert_eq!(names("d 01"), ["D 01"]);
@@ -1319,6 +1539,34 @@ mod tests {
 
     /// Anno 117: the names of 20 objects in each language that it ships, beside the lines of the game's own files; and what
     /// falls back on the English name.
+    /// What names no .cfg but a folder of pieces stands in the list too, and all else as before.
+    #[test]
+    #[ignore = "needs the games"]
+    fn grounds_that_are_laid_from_pieces_are_in_the_list() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let text = game.bytes(sources(game.which).assets).unwrap();
+            let clock = std::time::Instant::now();
+            let assets = read_assets(&text, &game).unwrap();
+            println!("{:?}: read in {:.2} s", game.which, clock.elapsed().as_secs_f64());
+            let laid: Vec<_> = assets.iter().filter(|own| !own.folder.is_empty()).collect();
+            let mut kinds: std::collections::BTreeMap<&str, usize> = Default::default();
+            laid.iter().for_each(|own| *kinds.entry(own.template.as_str()).or_default() += 1);
+            println!("  {} laid from pieces: {kinds:?}", laid.len());
+            assert_eq!(laid.is_empty(), game.which == Which::Anno1800);
+            let is_there = |own: &&&Asset| own.files.iter().all(|file| game.has(file));
+            assert_eq!(laid.iter().filter(is_there).count(), laid.len());
+            let all = Catalogue::read(&game).unwrap();
+            let is_new = |own: &&Thing| {
+                own.guids.iter().all(|guid| laid.iter().any(|own| own.guid == *guid))
+            };
+            for own in all.things.iter().filter(is_new).filter(|_| !laid.is_empty()) {
+                println!("  {} / {}: {} files", own.group, own.name, own.files.len());
+            }
+            println!("  {} rows, {} files that no asset names", all.things.len(), all.others.len());
+        }
+    }
+
     #[test]
     #[ignore = "needs Anno 117"]
     fn each_language_of_117_has_the_names_of_its_own_file() {
@@ -1346,7 +1594,8 @@ mod tests {
                 let own = Catalogue::read_in(&game, Some((&all, language))).unwrap();
                 let (mut from_file, mut stays) = (0, Vec::new());
                 for (guid, id, english) in &asked {
-                    let shown = &own.things.iter().find(|own| own.guids.contains(guid)).unwrap().name;
+                    let shown =
+                        &own.things.iter().find(|own| own.guids.contains(guid)).unwrap().name;
                     // The line of the file itself, without `texts`.
                     let line = text.split_once(&format!("<LineId>{id}</LineId>")).map(|own| own.1);
                     let line = line.and_then(|own| own.trim_start().strip_prefix("<Text>"));
@@ -1357,7 +1606,8 @@ mod tests {
                             // Whoever types what one sees finds it.
                             let typed = Query::of(shown).unwrap();
                             let found = own.things.iter().any(|own| {
-                                own.guids.contains(guid) && typed.tier(own).is_some_and(|own| own < FAR)
+                                own.guids.contains(guid)
+                                    && typed.tier(own).is_some_and(|own| own < FAR)
                             });
                             assert!(found, "{language} {guid}: {shown} is not found by its name");
                             from_file += 1;
@@ -1371,12 +1621,20 @@ mod tests {
                 }
                 let of_file = texts(&text);
                 for own in &english.things {
-                    if !own.said[0].is_empty() && of_file.get(own.said[0].as_str()).is_none_or(String::is_empty) {
-                        println!("STAYS ENGLISH\t{language}\t{:?}\t{}\t{}", own.guids, own.said[0], own.name);
+                    if !own.said[0].is_empty()
+                        && of_file.get(own.said[0].as_str()).is_none_or(String::is_empty)
+                    {
+                        println!(
+                            "STAYS ENGLISH\t{language}\t{:?}\t{}\t{}",
+                            own.guids, own.said[0], own.name
+                        );
                     }
                 }
                 languages += 1;
-                println!("LANGUAGE\t{language}\t{file}\t{from_file} of 20\t{stays:?}\t{:?}", own.names_told);
+                println!(
+                    "LANGUAGE\t{language}\t{file}\t{from_file} of 20\t{stays:?}\t{:?}",
+                    own.names_told
+                );
             }
             assert_eq!(languages, 12);
         }
@@ -1392,24 +1650,39 @@ mod tests {
             let timed = |own: Option<(&Languages, &str)>| {
                 let began = std::time::Instant::now();
                 let found = Catalogue::read_in(&game, own).unwrap();
-                let mut rows: Vec<_> = found.things.iter().map(|own| (own.guids.clone(), own.files.clone())).collect();
+                let mut rows: Vec<_> =
+                    found.things.iter().map(|own| (own.guids.clone(), own.files.clone())).collect();
                 rows.sort();
-                (began.elapsed().as_millis(), rows, found.things.iter().map(|own| own.name.clone()).collect::<Vec<_>>())
+                (
+                    began.elapsed().as_millis(),
+                    rows,
+                    found.things.iter().map(|own| own.name.clone()).collect::<Vec<_>>(),
+                )
             };
             timed(None); // the first one waits for the disk
             let (usual, rows, english) = timed(None);
             for name in all.shipped(&game) {
                 let (time, own, names) = timed(Some((&all, name)));
                 assert!(own == rows, "{name}");
-                assert!((names == english) == (all.file(name) == sources(game.which).texts), "{name}");
-                println!("LANGUAGE {name}: {} rows, {time} ms, the English list {usual} ms", own.len());
+                assert!(
+                    (names == english) == (all.file(name) == sources(game.which).texts),
+                    "{name}"
+                );
+                println!(
+                    "LANGUAGE {name}: {} rows, {time} ms, the English list {usual} ms",
+                    own.len()
+                );
             }
         }
     }
 
     #[test]
     fn an_asset_has_what_its_base_says() {
-        let mut all = [asset(1, "a", "Farm", "a.cfg"), asset(2, "b", "", "b.cfg"), asset(3, "c", "", "c.cfg")];
+        let mut all = [
+            asset(1, "a", "Farm", "a.cfg"),
+            asset(2, "b", "", "b.cfg"),
+            asset(3, "c", "", "c.cfg"),
+        ];
         all[2].files.clear();
         (all[0].base, all[1].base, all[2].base) = (3, 1, 2);
         inherit(&mut all);
@@ -1425,7 +1698,13 @@ mod tests {
             let game = Game::open(folder.as_ref()).unwrap();
             let begins = std::time::Instant::now();
             let own = Catalogue::read_in(&game, None).unwrap();
-            println!("SCENARIOS {:?}: {:?}, {:?}, {} others", game.which, own.scenarios_told, begins.elapsed(), own.others.len());
+            println!(
+                "SCENARIOS {:?}: {:?}, {:?}, {} others",
+                game.which,
+                own.scenarios_told,
+                begins.elapsed(),
+                own.others.len()
+            );
             if game.which == Which::Anno117 {
                 // No asset of it names such a file, so there is nothing to lay over the others.
                 let raw = game.bytes(sources(game.which).assets).unwrap();
@@ -1433,12 +1712,24 @@ mod tests {
                 assert!(own.scenarios_told.is_none());
                 continue;
             }
-            for file in own.things.iter().flat_map(|one| &one.files).filter(|own| own.contains("/scenario") || own.contains("/eoy21/")) {
+            for file in own
+                .things
+                .iter()
+                .flat_map(|one| &one.files)
+                .filter(|own| own.contains("/scenario") || own.contains("/eoy21/"))
+            {
                 let thing = own.things.iter().find(|one| one.files.contains(file)).unwrap();
-                println!("SCENARIO {file}: {} ({}) {:?} {}", thing.name, thing.group, thing.guids, thing.files.len());
+                println!(
+                    "SCENARIO {file}: {} ({}) {:?} {}",
+                    thing.name,
+                    thing.group,
+                    thing.guids,
+                    thing.files.len()
+                );
             }
             let called = |end: &str| {
-                let own = own.things.iter().find(|one| one.files.iter().any(|own| own.ends_with(end)));
+                let own =
+                    own.things.iter().find(|one| one.files.iter().any(|own| own.ends_with(end)));
                 own.map(|own| own.name.as_str())
             };
             assert_ne!(called("/goat_farm.cfg"), None);
@@ -1456,13 +1747,16 @@ mod tests {
             let item = |file: &str| format!("<Item><Filename>{file}</Filename></Item>");
             let text = format!(
                 "<Asset><Values><Object><Variations>{}{}{}</Variations></Object></Values></Asset>",
-                item(first), item("data/gone.cfg"), item(&shared.to_uppercase().replace(".CFG", ".cfg"))
+                item(first),
+                item("data/gone.cfg"),
+                item(&shared.to_uppercase().replace(".CFG", ".cfg"))
             );
             let node = Node::read(&text);
             let node = node.child("asset").unwrap_or(&node);
             let own = looks(node, |file| file == first || file == shared);
             assert_eq!(own, [first, "", shared]);
-            let mut all = [asset(1, "forest", "Ornament", first), asset(2, "palm", "Ornament", shared)];
+            let mut all =
+                [asset(1, "forest", "Ornament", first), asset(2, "palm", "Ornament", shared)];
             all[0].files.push(shared.into());
             (all[0].looks, all[1].looks) = (own, vec![shared.into()]);
             let told = all_looks(&things(&all, &HashMap::new(), &HashMap::new()), &all);
@@ -1476,7 +1770,10 @@ mod tests {
     fn queries_can_be_patterns_paths_and_joined_words() {
         assert!(fits("*a?c*", "xxabcxx") && fits("*a*c*", "aac") && !fits("*a?c*", "ac"));
         let has = |query: &str, text: &str| Query::of(query).unwrap().has(text);
-        assert!(has("pirate outpost 02", "data/pirateoutpost_02.cfg") && !has("pirate outpost 03", "data/pirateoutpost_02.cfg"));
+        assert!(
+            has("pirate outpost 02", "data/pirateoutpost_02.cfg")
+                && !has("pirate outpost 03", "data/pirateoutpost_02.cfg")
+        );
         assert!(has("roman/a", "data/roman/a.cfg") && !has("oman/a", "data/roman/a.cfg"));
         assert!(matches!(Query::of("house 123"), Some(Query::Words { guid: None, .. })));
         assert!(matches!(Query::of("GUID: 123"), Some(Query::Words { guid: Some(123), .. })));
