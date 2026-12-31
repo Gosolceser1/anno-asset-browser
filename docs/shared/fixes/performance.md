@@ -1562,6 +1562,22 @@ Same trial, the same store of 1,292 MB beside it (which the new program leaves a
 - **TRIED, HALF A MEND, left out:** keeping the built programs ourselves (`glGetProgramBinary`, files of our own). With a driver that keeps nothing: shaders 126, 79 and 315 ms instead of 7,745, 5,478 and 6,645, but the first picture still
   takes 3 to 4 s and stops of 1 to 1.6 s stay: the driver ends a program only when it is first drawn, and what it hands out does not have that part, also when it is asked again after 400 pictures (first picture 3,137 and 3,266 ms).
 
+### The ground of a work area was made anew at each opening (D24, 2026-12-31, by `drawing`)
+
+The "still parts and their simpler meshes" of 800 to 1,051 ms for an object with trees were not the trees: that step waits for the ground of the region (`app/src/land.rs`). Each opening looked through 12 islands (0.3 to 0.9 s), painted
+the piece (0.3 to 0.9 s) and cut it to the area on one core (0.3 s). Now `land::Pieces` keeps the last two of each: the island's land by region, the painted pieces, and the finished ground of single buildings; the cut runs on all cores.
+Tour `area`, no window on a screen, other chats' jobs beside; ms in all / of that "still parts":
+
+| Opened | Before | Now |
+| --- | --- | --- |
+| `forest_coal` (117), its region known already | 4,345 / 1,661 | 2,351 / 890 |
+| `forest_wood` (117), again | 1,905 / 358 | 4,866 / 72 (the rest is not this step; the next time 1,275 / 98) |
+| `agriculture_colony01_06` (1800), again | 2,250 / 1,360 | 922 / 19 (the run before: 652 / 23) |
+| the first of a region: `agriculture_05` (1800) | 3,263 / 1,758 | 3,141 / 1,108 |
+
+- It costs memory: two grounds of about 47 MB each and two lands (not measured). The first object of a region still waits 0.9 to 1.7 s.
+- Pictures: 14 views of 7 objects compared pixel by pixel, 13 the same; `forest_wood` of Egypt has two pictures that differ in 298 pixels, and the program before gives both of them, too (UNKNOWN what moves there).
+
 ### A session in which the store works (2026-12-30, 21:41 to 21:56)
 
 The user's own journal, v0.0.19, Anno 117, no mod. Builds of the chats ran beside it on half of the cores (one of mine, 21:45 to 21:56), a second window of the program was open from 21:42 on.
