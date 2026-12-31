@@ -5,20 +5,29 @@
 //! goes up on another tile it is laid, and one that goes up on the first tile leaves it on the
 //! mouse until the next click. Right-click ends a pulled one. Anno 1800 takes the free tile that is
 //! nearest to the mouse, as far off as `Smart::reach`, or that under the mouse where none is free
-//! (0x140b1f000). NOT here: the points on the way that Shift+click sets in the game (Shift+drag is
-//! how this program pulls), and right-click on nothing, which closes the tool there.
-//! OURS: right-click takes one tile away; and all of Anno 117, whose tool is not read (job 228).
+//! (0x140b1f000).
+//!
+//! A click with Shift sets a point that the way goes through (0x140b3bfe0, read 2026-12-30): the
+//! way so far, without its last tile, is one more stretch of those that wait, and the next one
+//! begins at the point. A right-click takes the last stretch back, and without one it ends the
+//! street; with Shift it ends all at once (0x140b403cb to 0x140b40481). To begin and to set a point
+//! sound the same, each right-click has a sound of its own (0x140b42c40: events 26 and 25). NOT
+//! here: right-click on nothing, which closes the tool there.
+//! OURS: right-click takes one tile away; with Shift held one can pull as well, and letting go then
+//! lays it, where the game would set a point; and all of Anno 117, which picks its way by rules that
+//! are not all read (jobs 169 and 228).
 //!
 //! What one sees of a laid street is `shape`, until the pictures of its tiles are laid as the game
 //! does it (`DecalMapping`, as under the quays).
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
+use super::acts::Act;
 use super::plot::{ABOVE, LAID, MAY, MAY_NOT};
 use super::street_way::{Ground, Kind, Kinds, Tile, Way};
 use crate::ifo_lines::Colored;
 
-/// The middle of each tile in the scene, x and z in quarters of a tile, and which street lies there.
+/// The middle of each tile in the scene, x and z in quarters of a tile, and which street it has.
 /// Not by the tiles of the map: which those are goes by the first building of the scene.
 pub type Laid = BTreeMap<[i64; 2], i64>;
 
@@ -41,6 +50,8 @@ pub struct Streets {
     all: BTreeMap<Tile, i64>,
     /// Where the pulled one begins.
     from: Option<Tile>,
+    /// The stretches up to there, each up to its point.
+    points: Vec<Vec<Tile>>,
     over: Option<Tile>,
     way: Way,
     /// What would be laid, and what of that way is left out.
@@ -94,6 +105,7 @@ impl Streets {
     /// The pulled one is not laid.
     pub fn ends(&mut self) {
         self.from = None;
+        self.points.clear();
         self.way.begins();
         self.waits.clear();
         self.refused.clear();
@@ -144,8 +156,9 @@ impl Streets {
         let from = self.from.unwrap_or(to);
         let mut way = std::mem::take(&mut self.way);
         let ground = |own| self.ground(taken, own);
-        let mut all = way.goes(hold.kinds.smart.as_ref(), &hold.kind, (from, to), ground);
+        let on = way.goes(hold.kinds.smart.as_ref(), &hold.kind, (from, to), ground);
         self.way = way;
+        let mut all: Vec<Tile> = self.points.iter().flatten().copied().chain(on).collect();
         let mut seen = HashSet::new();
         all.retain(|own| seen.insert(*own));
         let may = |own: &Tile| {
@@ -156,15 +169,43 @@ impl Streets {
         (self.waits, self.refused) = all.into_iter().partition(may);
     }
 
-    /// Begin it there, or lay what was pulled; whether something was laid.
-    pub fn clicks(&mut self, taken: &HashSet<Tile>) -> bool {
-        if self.from.is_some() {
-            return self.lays(taken);
+    /// Begin it there, or lay what was pulled; with Shift set a point there. What was done.
+    pub fn clicks(&mut self, taken: &HashSet<Tile>, with_shift: bool) -> Option<Act> {
+        let to = self.over?;
+        let Some(from) = self.from else {
+            self.begins(to, taken);
+            return Some(Act::Point);
+        };
+        if !with_shift {
+            let is_refused = self.is_refused();
+            let is_laid = self.lays(taken);
+            return if is_laid { Some(Act::Laid) } else { is_refused.then_some(Act::Refused) };
         }
-        self.from = self.over;
+        if from == to {
+            return None;
+        }
+        let (hold, mut way) = (self.hand.clone()?, std::mem::take(&mut self.way));
+        let ground = |own| self.ground(taken, own);
+        let mut own = way.goes(hold.kinds.smart.as_ref(), &hold.kind, (from, to), ground);
+        own.pop();
+        self.points.push(own);
+        self.begins(to, taken);
+        Some(Act::Point)
+    }
+
+    fn begins(&mut self, at: Tile, taken: &HashSet<Tile>) {
+        self.from = Some(at);
         self.way.begins();
         self.looks(taken);
-        false
+    }
+
+    /// Right-click on a pulled one. *with_shift*: it ends, whatever points it has.
+    pub fn goes_back(&mut self, taken: &HashSet<Tile>, with_shift: bool) {
+        let last = self.points.pop().and_then(|own| own.first().copied());
+        match last.filter(|_| !with_shift) {
+            Some(at) => self.begins(at, taken),
+            None => self.ends(),
+        }
     }
 
     /// The button went up: on another tile it is laid.
@@ -257,18 +298,19 @@ mod tests {
         own.holds(held(1));
         assert!(own.goes(Some([0.4, 0.4]), &none) && !own.goes(Some([0.6, 0.6]), &none));
         assert_eq!(own.waits, [[0, 0]]);
-        assert!(!own.clicks(&none) && !own.lets_go(&none), "it stays on the mouse");
+        assert_eq!(own.clicks(&none, false), Some(Act::Point));
+        assert!(!own.lets_go(&none), "it stays on the mouse");
         own.goes(Some([4.5, 0.5]), &none);
         assert!(own.all.is_empty() && own.waits.len() == 5);
-        assert!(own.clicks(&none) && !own.is_pulled());
+        assert!(own.clicks(&none, false) == Some(Act::Laid) && !own.is_pulled());
         assert_eq!(own.all.len(), 5);
         // Pulled with the button down, and right-click ends one.
         own.goes(Some([0.5, 0.5]), &none);
-        own.clicks(&none);
+        own.clicks(&none, false);
         own.goes(Some([0.5, 3.5]), &none);
         assert!(own.lets_go(&none));
         assert_eq!(own.all.len(), 8);
-        own.clicks(&none);
+        own.clicks(&none, false);
         own.goes(Some([9.5, 3.5]), &none);
         own.ends();
         assert!(own.waits.is_empty() && own.all.len() == 8);
@@ -282,9 +324,10 @@ mod tests {
         for (guid, laid) in [(1, true), (2, true), (1, false)] {
             own.holds(held(guid));
             own.goes(Some([0.5, 0.5]), &none);
-            own.clicks(&none);
+            own.clicks(&none, false);
             own.goes(Some([3.5, 0.5]), &none);
-            assert_eq!(own.clicks(&none), laid, "{guid}");
+            let act = if laid { Act::Laid } else { Act::Refused };
+            assert_eq!(own.clicks(&none, false), Some(act), "{guid}");
             own.goes(None, &none);
         }
         assert!(own.all.len() == 4 && own.all.values().all(|own| *own == 2));
@@ -294,6 +337,30 @@ mod tests {
         assert_eq!(own.tile([4.5, 9.5], &taken), [4, 9]);
         own.goes(Some([4.5, 9.5]), &taken);
         assert_eq!((own.waits.len(), own.says()), (0, NO_TILE));
+    }
+
+    #[test]
+    fn it_goes_through_the_points_that_shift_sets() {
+        let (mut own, none) = (Streets::default(), HashSet::new());
+        own.holds(held(1));
+        for (to, many) in [([0.5, 0.5], 1), ([4.5, 0.5], 5), ([4.5, 6.5], 11)] {
+            own.goes(Some(to), &none);
+            assert_eq!(own.clicks(&none, true), Some(Act::Point));
+            assert_eq!(own.waits.len(), many);
+        }
+        assert_eq!(own.clicks(&none, true), None, "twice at one place");
+        // Back to where it is nearer without them, and it still goes through them.
+        own.goes(Some([0.5, 6.5]), &none);
+        assert!(own.waits.len() == 15 && own.waits.contains(&[4, 0]));
+        own.goes_back(&none, false);
+        assert!(own.from == Some([4, 0]) && own.points.len() == 1);
+        let mut again = own.clone();
+        again.goes_back(&none, true);
+        assert!(!again.is_pulled() && again.waits.is_empty());
+        own.goes_back(&none, false);
+        assert_eq!((own.from, own.points.len()), (Some([0, 0]), 0));
+        own.goes_back(&none, false);
+        assert!(!own.is_pulled() && own.all.is_empty());
     }
 
     #[test]

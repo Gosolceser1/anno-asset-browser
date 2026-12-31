@@ -142,13 +142,13 @@ impl Plot {
     }
 
     /// Take away what lies under the mouse; the building that this was.
-    pub fn takes(&mut self) -> Option<Stand> {
+    pub fn takes(&mut self, with_shift: bool) -> Option<Stand> {
         match self {
             Self::Modules(own) => {
                 own.takes();
                 None
             }
-            Self::Town(own) => own.takes(),
+            Self::Town(own) => own.takes(with_shift),
         }
     }
 

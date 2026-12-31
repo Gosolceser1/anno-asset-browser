@@ -43,8 +43,8 @@ const CHOOSE: &str = "Choose a building in the list: it hangs on the mouse · C 
 const HOW: &str =
     "Click builds · Shift+drag builds many · Right-click takes away · C copies, M moves";
 
-const STREET: &str = "Click begins it, click again lays it, or Shift+drag · Right-click takes a \
-                      tile away";
+const STREET: &str = "Click begins it, click again lays it, Shift+click sets a point on its way \
+                      · Right-click goes back, or takes a tile away";
 /// Until the pictures of its tiles are laid (`streets::shape`).
 const ONLY_HERE: &str = "Streets are seen as lines, and only while you build";
 
@@ -771,10 +771,10 @@ mod tests {
                 assert_eq!(town.heard().last().map(|own| own.act), Some(Act::Refused));
                 // It went beside the first one: not all of it is where the mouse was.
                 town.goes(Some([0.1 - two[1].x, 0.1 + two[1].z]));
-                town.takes();
+                town.takes(false);
                 assert_eq!(town.news().unwrap().stands.len(), 1);
                 town.goes(Some([0.1, 0.1]));
-                town.takes();
+                town.takes(false);
                 let last = town.news().unwrap();
                 assert_eq!(last.stands.len(), 1);
                 assert!(last.says.starts_with("The last building"));
@@ -805,7 +805,7 @@ mod tests {
                     town.carried.brings(&said.stands[1].cfg);
                     assert!(!said.is_pulled && town.carried.sets_down() == said.stands[1..]);
                     town.goes(Some([60.3, 60.3]));
-                    town.takes();
+                    town.takes(false);
                     assert_eq!(town.news().unwrap().stands.len(), 1);
                     town.does(Order::Turns(1));
                 }

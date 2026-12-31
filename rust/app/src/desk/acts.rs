@@ -27,6 +27,9 @@ pub enum Act {
     Selected,
     /// A street was laid.
     Laid,
+    /// One was begun, or got a point that it goes through; and that was taken back.
+    Point,
+    PointGone,
 }
 
 /// One of them, and where: x and z in the scene.

@@ -825,12 +825,10 @@ impl Town {
     pub fn lays(&mut self) -> bool {
         if self.streets.hand.is_some() {
             let taken = self.taken();
-            let is_refused = self.streets.is_refused();
-            let is_laid = self.streets.clicks(&taken);
+            let act = self.streets.clicks(&taken, self.is_laying);
+            let is_laid = act == Some(Act::Laid);
             self.is_new |= is_laid;
-            if is_laid || is_refused {
-                self.cues(if is_laid { Act::Laid } else { Act::Refused });
-            }
+            act.into_iter().for_each(|own| self.cues(own));
             return is_laid;
         }
         if self.thing().is_none() {
@@ -885,14 +883,18 @@ impl Town {
     }
 
     /// Take away what stands under the mouse; what that was.
-    pub fn takes(&mut self) -> Option<Stand> {
+    /// *with_shift*: a street in hand ends at once.
+    pub fn takes(&mut self, with_shift: bool) -> Option<Stand> {
         if self.moved.is_some() {
             self.gives_up();
             return None;
         }
         if self.streets.is_pulled() {
-            self.streets.ends();
-            self.goes_with_street();
+            let taken = self.taken();
+            self.cues(Act::PointGone);
+            self.streets.goes_back(&taken, with_shift);
+            self.streets.looks(&taken);
+            self.is_new = true;
             return None;
         }
         if self.over.is_some_and(|own| self.streets.takes(own)) {
