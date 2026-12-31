@@ -15,16 +15,17 @@ use anno_render::fetched::Rounds;
 use anno_render::looks::{Looks, Shared};
 use anno_render::renderer::{Frame, Renderer};
 use anno_render::scars::{Lies, Scars};
-use anno_render::scene::{self, Corners, Material, Settings};
+use anno_render::scene::{self, Corners, Settings};
 use anno_render::sun_shadow::SunShadow;
-use anno_render::textures::Textures;
 
 use crate::card::address;
 use crate::model::Model;
 use crate::own_bits::OwnBits;
 use crate::panes::Panes;
+use crate::picture::bound::{Makes, TURN};
 use crate::pieces::Pieces;
 use crate::rubble::{Off, Rubble};
+use crate::turns;
 
 const LOOKS: usize = 400; // triangles of a piece that are looked at
 const FAIR: f64 = 0.04; // of what lands: so much of it is made of something that breaks off it
@@ -64,13 +65,13 @@ impl Walls {
         for &piece in &pieces.split.piece_of {
             many[piece as usize] += 1;
         }
-        let mut seen = vec![0; pieces.blocks.len()];
+        let mut seen = vec![0_usize; pieces.blocks.len()];
         for block in &model.blocks {
             for triangle in block.corners.start as usize / 3..block.corners.end as usize / 3 {
                 let piece = pieces.split.piece_of[triangle] as usize;
                 *own.counts[piece].entry(block.material).or_default() += 1;
                 seen[piece] += 1;
-                if seen[piece] % (many[piece] / LOOKS).max(1) != 0 {
+                if !seen[piece].is_multiple_of((many[piece] / LOOKS).max(1)) {
                     continue;
                 }
                 let wall = [0, 1, 2].map(|corner| {
@@ -124,6 +125,9 @@ pub struct Throw {
     pub ahead: Option<f64>,
 }
 
+const BITS: u8 = 2;
+const MARKS: u8 = 3;
+
 /// What is on the card.
 struct Ready {
     /// Of the last picture; empty: nothing flew.
@@ -133,20 +137,9 @@ struct Ready {
     offs: Vec<Off>,
     scars: Scars,
     /// Pictures since it is there: the driver ends its work on programs and textures only when they
-    /// are drawn first, which would hold up the middle of a show. So both are drawn unseen before.
+    /// are drawn first, which would hold up the middle of a show. So both are drawn unseen before,
+    /// each in a picture of its own: `BITS`, `MARKS`.
     pictures: u8,
-}
-
-/// While its pictures go to the card: all at once would hold up the picture in which they come.
-struct Making {
-    own: Arc<Rubble>,
-    renderer: Renderer,
-    looks: Looks,
-    materials: Vec<Material>,
-    /// How many pictures of the next material are there.
-    ahead: usize,
-    is_begun: bool,
-    rounds: Rounds,
 }
 
 /// Do that; with --times it is told how long it took.
@@ -160,82 +153,87 @@ fn timed<T>(what: &str, does: impl FnOnce() -> T) -> T {
     done
 }
 
-impl Making {
-    /// In the thread of a Card.
-    fn new(own: Arc<Rubble>) -> Result<Self, String> {
-        let find = |name: &str| address(name).map_or(std::ptr::null(), |own| own.cast());
-        // The context stays current in this thread as long as there is a Card.
-        let renderer = timed("its renderer", || unsafe { Renderer::beside(&find) })?;
-        let mut looks =
-            timed("its looks", || Looks::new(renderer.gl(), None)).ok_or("no texture")?;
-        looks.textures.fetches = true;
-        let (materials, ahead, rounds) = Default::default();
-        Ok(Self { own, renderer, looks, materials, ahead, is_begun: false, rounds })
-    }
+/// What it has on the card while it comes: given back when it is given up.
+struct Half(Option<(Renderer, Looks)>);
 
-    /// Bring one more picture or material to the card; false: all are there.
-    fn goes_on(&mut self) -> bool {
-        let Some(look) = self.own.looks.get(self.materials.len()) else { return false };
-        let read = |name: &str| self.own.pictures.get(name);
-        // No bit of a wall has water or relief.
-        let (waters, rules) = Default::default();
-        let shared = Shared { waters: &waters, rules: &rules, rooms: None, has_stone: false };
-        let (looks, gl) = (&mut self.looks, self.renderer.gl());
+impl Drop for Half {
+    fn drop(&mut self) {
+        if let Some((mut renderer, mut looks)) = self.0.take() {
+            looks.textures.forget(renderer.gl());
+            renderer.forget();
+        }
+    }
+}
+
+/// Bring it to the card. In a work of `turns` it stops between its pictures, and wherever the
+/// driver takes long.
+fn made(own: &Rubble) -> Result<Ready, String> {
+    let find = |name: &str| address(name).map_or(std::ptr::null(), |own| own.cast());
+    // The context stays current in this thread as long as there is a Card.
+    // SAFETY: its context stays current in this thread as long as there is a Card, and `find` gives
+    // the functions of that context.
+    let renderer = timed("its renderer", || unsafe { Renderer::beside(&find) })?;
+    let mut looks = Looks::new(renderer.gl(), None).ok_or("no texture")?;
+    looks.textures.fetches = true;
+    let mut half = Half(Some((renderer, looks)));
+    let (renderer, looks) = half.0.as_mut().ok_or("nothing")?;
+    let mut rounds = Rounds::default();
+    // The card is asked for the next one when it has ended the last.
+    let mut ends_round = |renderer: &Renderer| {
+        rounds.begins(renderer.gl());
+        let rounds = std::cell::RefCell::new(&mut rounds);
+        anno_render::pause::until(|| rounds.borrow_mut().is_over(renderer.gl()));
+    };
+    let read = |name: &str| own.pictures.get(name).map(|own| own.as_slice());
+    // No bit of a wall has water or relief.
+    let (waters, rules) = Default::default();
+    let shared = Shared { waters: &waters, rules: &rules, rooms: None, has_stone: false };
+    let mut materials = Vec::new();
+    for look in &own.looks {
         // One picture at a time, or three large ones would come at once: it stays for the material.
-        let pictures = [&look.diffuse, &look.normal, &look.metallic];
-        if let Some(name) = pictures.into_iter().flatten().nth(self.ahead) {
-            self.ahead += 1;
+        for name in [&look.diffuse, &look.normal, &look.metallic].into_iter().flatten() {
             let alone = anno_files::material::Material {
                 diffuse: Some(name.clone()),
                 ..Default::default()
             };
-            timed("a picture", || looks.material(gl, &alone, &shared, read));
-            return true;
+            looks.material(renderer.gl(), &alone, &shared, read);
+            ends_round(renderer);
         }
-        self.ahead = 0;
-        self.materials.push(timed("a material", || looks.material(gl, look, &shared, read)));
-        true
+        materials.push(looks.material(renderer.gl(), look, &shared, read));
+        ends_round(renderer);
     }
-
-    /// All materials are there: the driver begins to build its programs.
-    fn builds(&mut self) -> Result<(), String> {
-        let Self { own, renderer, looks, materials, is_begun, .. } = self;
-        *is_begun = true;
-        // What tells how deep a wall's relief is: the bits have none.
-        let is_relief = |name: &&String| {
-            own.looks.iter().any(|look| look.layers.height.as_ref() == Some(*name))
-        };
-        for name in looks.left_out.iter().filter(|name| !is_relief(name)) {
-            crate::window::say(&format!("NOT DRAWN: the texture {name} of the debris"));
-        }
-        // Every copy hangs on a bone of its own.
-        let all = own.kinds.len() * MOST;
-        let copies: Vec<[f32; 4]> = (0..all).map(|bone| [bone as f32, 0.0, 0.0, 0.0]).collect();
-        let blocks = own.blocks.iter().map(|(kind, block)| {
-            let first = (kind * MOST) as u32;
-            scene::Block { copies: Some(first..first + MOST as u32), ..block.clone() }
-        });
-        let corners = Corners {
-            skinned: true,
-            numbers: &own.numbers,
-            first_like: &own.first_like,
-            copies: &copies,
-            ..Corners::default()
-        };
-        let (blocks, materials) = (blocks.collect(), std::mem::take(materials));
-        timed("its mesh and programs", || renderer.begins(&corners, blocks, materials))
+    // What tells how deep a wall's relief is: the bits have none.
+    let is_relief =
+        |name: &&String| own.looks.iter().any(|look| look.layers.height.as_ref() == Some(*name));
+    for name in looks.left_out.iter().filter(|name| !is_relief(name)) {
+        crate::window::say(&format!("NOT DRAWN: the texture {name} of the debris"));
     }
-
-    fn ends(self) -> Result<Ready, String> {
-        let Self { own, mut renderer, .. } = self;
-        timed("the wait for its programs", || renderer.ends())?;
-        let gl = renderer.gl();
-        let mut textures = Textures::new(gl, None);
-        let pictures = own.scars.each_ref();
-        let scars = Scars::new(gl, pictures.map(|own| textures.shipped(gl, own.as_ref()?)))?;
-        let (kinds, offs) = (own.kinds.clone(), own.offs.clone());
-        Ok(Ready { renderer, kinds, offs, scars, pictures: 0, bones: Vec::new() })
-    }
+    let marks = own.scars.each_ref().map(|own| {
+        let found = looks.textures.shipped(renderer.gl(), own.as_ref()?);
+        ends_round(renderer);
+        found
+    });
+    let scars = timed("the scars", || Scars::new(renderer.gl(), marks))?;
+    anno_render::pause::gives();
+    // Every copy hangs on a bone of its own.
+    let all = own.kinds.len() * MOST;
+    let copies: Vec<[f32; 4]> = (0..all).map(|bone| [bone as f32, 0.0, 0.0, 0.0]).collect();
+    let blocks = own.blocks.iter().map(|(kind, block)| {
+        let first = (kind * MOST) as u32;
+        scene::Block { copies: Some(first..first + MOST as u32), ..block.clone() }
+    });
+    let corners = Corners {
+        skinned: true,
+        numbers: &own.numbers,
+        first_like: &own.first_like,
+        copies: &copies,
+        ..Corners::default()
+    };
+    let blocks = blocks.collect();
+    timed("its mesh and programs", || renderer.model(&corners, blocks, materials))?;
+    let (renderer, _) = half.0.take().ok_or("nothing")?;
+    let (kinds, offs) = (own.kinds.clone(), own.offs.clone());
+    Ok(Ready { renderer, kinds, offs, scars, pictures: 0, bones: Vec::new() })
 }
 
 type Known = Vec<(PathBuf, Arc<Rubble>)>;
@@ -253,9 +251,15 @@ fn rubble(folder: PathBuf) -> Result<Arc<Rubble>, String> {
     Ok(own)
 }
 
+fn fails(why: String) {
+    crate::window::say(&format!("no debris: {why}"));
+}
+
 pub struct Debris {
     coming: Option<Receiver<Result<Arc<Rubble>, String>>>,
-    making: Option<Making>,
+    /// What was read and is not on the card yet, and the work that brings it there.
+    read: Option<Arc<Rubble>>,
+    work: Option<Makes<Ready>>,
     ready: Option<Ready>,
     /// No picture was drawn yet: the first one has enough to do.
     is_new: bool,
@@ -294,7 +298,8 @@ impl Debris {
         });
         Self {
             coming,
-            making: None,
+            read: None,
+            work: None,
             ready: None,
             is_new: true,
             walls,
@@ -309,7 +314,7 @@ impl Debris {
         }
     }
 
-    /// Take it to the card when it is read; *waits*: until it is.
+    /// Bring a bit more of it to the card when it is read; *waits*: until all is there.
     pub fn comes(&mut self, waits: bool) {
         if std::mem::take(&mut self.is_new) && !waits {
             return;
@@ -318,33 +323,40 @@ impl Debris {
             true => Some(coming.recv().unwrap_or_else(|_| Err("reading failed".into()))),
             false => coming.try_recv().ok(),
         });
-        let fails = |why| crate::window::say(&format!("no debris: {why}"));
         if let Some(came) = came {
             self.coming = None;
-            self.making = came.and_then(Making::new).map_err(fails).ok();
+            self.read = came.map_err(fails).ok();
         }
-        let Some(making) = &mut self.making else { return };
-        while !making.is_begun {
-            // Asked once for each: the card may end its work between two questions.
-            if !waits && !making.rounds.is_over(making.renderer.gl()) {
-                return; // a later picture goes on
+        if self.work.is_none() {
+            let Some(own) = self.read.clone() else { return };
+            // A building that is on its way to the hand goes first.
+            if !waits && !turns::is_free() {
+                return;
             }
-            if !making.goes_on() {
-                break;
+            let work = turns::is_free().then(|| Makes::new(move || made(&own)));
+            self.work = work.and_then(Result::ok);
+        }
+        let done = match &mut self.work {
+            Some(own) => own.goes((!waits).then_some(TURN)),
+            None => self.read.as_deref().map(made), // no turns here: all of it now
+        };
+        if let Some(done) = done {
+            (self.work, self.read) = (None, None);
+            if crate::told("--times").next().is_some() {
+                println!("debris: its longest turns, ms: {}", turns::longest(6).join("; "));
             }
-            making.rounds.begins(making.renderer.gl());
+            self.ready = done.map_err(fails).ok();
         }
-        if !making.is_begun
-            && let Err(why) = making.builds()
-        {
-            self.making = None;
-            return fails(why);
-        }
-        if !waits && !making.renderer.is_built() {
-            return;
-        }
-        let ready = self.making.take().map(Making::ends);
-        self.ready = ready.and_then(|own| own.map_err(fails).ok());
+    }
+
+    /// Something else is to come to the card first: it begins again after that.
+    pub fn steps_aside(&mut self) {
+        self.work = None;
+    }
+
+    /// Its scene goes: what is not there yet does not come any more.
+    pub fn gives_up(&mut self) {
+        (self.work, self.read, self.coming) = (None, None, None);
     }
 
     /// Go on by *seconds*, in which that was thrown; the share *home* of the way home is over.
@@ -421,7 +433,7 @@ impl Debris {
 
     /// The scars in the one picture in which they have to be drawn unseen, with nothing that lies.
     pub fn new_scars(&mut self) -> Option<(&mut Scars, Lies)> {
-        let ready = self.ready.as_mut().filter(|own| own.pictures == 2)?;
+        let ready = self.ready.as_mut().filter(|own| own.pictures == MARKS)?;
         let zero = [0.0; 2];
         let lies = Lies {
             scars: Vec::new(),
@@ -472,7 +484,7 @@ impl Debris {
         ready.pictures = ready.pictures.saturating_add(1);
         // The first time also without any: bones of nothing but zeros show nothing.
         if self.chips.is_empty() {
-            if ready.pictures > 1 {
+            if ready.pictures != BITS {
                 return Ok(());
             }
             ready.renderer.pose(&vec![[0.0; 16]; ready.kinds.len() * MOST]);

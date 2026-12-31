@@ -37,14 +37,14 @@ impl Run {
 /// How one comes to a building: the seconds on the way until there, and the last way.
 type Came = (f64, Option<usize>);
 
-/// The ways one after the other, from the first building to the last one.
-fn chosen(runs: &[Run], stops: usize) -> Vec<&Run> {
+/// The numbers of the ways one after the other, from the first building to the last one.
+fn chosen(runs: &[Run], stops: usize) -> Vec<usize> {
     let mut all: Vec<HashMap<usize, Came>> =
-        vec![runs.iter().map(|own| (own.from, (0.0, None))).collect()];
+        vec![driven(runs).map(|own| (own.1.from, (0.0, None))).collect()];
     // A good only goes on, so there are never more steps than buildings.
     while all.len() <= stops {
         let mut next: HashMap<usize, Came> = HashMap::new();
-        for (number, run) in runs.iter().enumerate() {
+        for (number, run) in driven(runs) {
             let Some(came) = all[all.len() - 1].get(&run.from) else { continue };
             let takes = came.0 + run.takes();
             if next.get(&run.to).is_none_or(|own| takes < own.0) {
@@ -63,29 +63,48 @@ fn chosen(runs: &[Run], stops: usize) -> Vec<&Run> {
     let Some((mut at, _)) = last else { return Vec::new() };
     let mut found = Vec::new();
     for step in all.iter().skip(1).rev() {
-        let Some(own) = step.get(at).and_then(|own| own.1).map(|own| &runs[own]) else { break };
+        let Some(own) = step.get(at).and_then(|own| own.1) else { break };
         found.push(own);
-        at = &own.from;
+        at = &runs[own].from;
     }
     found.reverse();
     found
 }
 
-/// The way of the camera, and at which second of the picture the round of which cart begins for
-/// that. *runs*: all ways. None: nothing drives.
-pub fn of(stops: &[Stop], runs: &[Run]) -> Option<(Ride, HashMap<usize, f64>)> {
-    let runs: Vec<Run> = runs.iter().filter(|own| own.marks.len() > 1).cloned().collect();
-    let chosen = chosen(&runs, stops.len());
-    let mut places = vec![stops[chosen.first()?.from]];
-    let (mut legs, mut begins, mut leaves) = (Vec::new(), HashMap::new(), BEGINS + FIRST);
-    for own in chosen {
-        let since = leaves - own.marks[0].0;
-        begins.insert(own.cart, since);
-        legs.push(Leg { marks: own.marks.iter().map(|own| (own.0 + since, own.1)).collect() });
-        places.push(stops[own.to]);
-        leaves += own.takes() + LOOKS;
+/// Those of the *runs* that lead anywhere, with their numbers.
+fn driven(runs: &[Run]) -> impl Iterator<Item = (usize, &Run)> {
+    runs.iter().enumerate().filter(|own| own.1.marks.len() > 1)
+}
+
+/// With which carts the camera goes: the number of each of their ways, and at which second of the
+/// picture the round of its cart begins.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Tour(pub Vec<(usize, f64)>);
+
+impl Tour {
+    /// *runs*: all ways; *stops*: how many buildings there are.
+    pub fn of(stops: usize, runs: &[Run]) -> Self {
+        let mut leaves = BEGINS + FIRST;
+        let goes = chosen(runs, stops).into_iter().map(|number| {
+            let own = &runs[number];
+            let since = leaves - own.marks[0].0;
+            leaves += own.takes() + LOOKS;
+            (number, since)
+        });
+        Self(goes.collect())
     }
-    Some((Ride::new(places, legs, BEGINS)?, begins))
+
+    /// The way of the camera. *runs*: the same ones, as they are driven in the end. None: nothing
+    /// drives.
+    pub fn ride(&self, stops: &[Stop], runs: &[Run]) -> Option<Ride> {
+        let mut places = vec![stops[runs[self.0.first()?.0].from]];
+        places.extend(self.0.iter().map(|own| stops[runs[own.0].to]));
+        let leg = |(number, since): &(usize, f64)| {
+            let marks = runs[*number].marks.iter().map(|own| (own.0 + since, own.1));
+            Leg { marks: marks.collect() }
+        };
+        Ride::new(places, self.0.iter().map(leg).collect(), BEGINS)
+    }
 }
 
 #[cfg(test)]
@@ -103,12 +122,13 @@ mod tests {
         let stops: Vec<Stop> = (0..5).map(stop).collect();
         // The last one is a shorter way to the end, with fewer steps.
         let runs = [run(0, 0, 2, 30.0), run(1, 1, 2, 12.0), run(2, 2, 3, 40.0), run(3, 4, 3, 1.0)];
-        let (ride, begins) = of(&stops, &runs).unwrap();
+        let tour = Tour::of(stops.len(), &runs);
+        let ride = tour.ride(&stops, &runs).unwrap();
         assert_eq!((ride.begins(), ride.steps(), ride.waits()), (BEGINS, 2, FIRST));
         // Loaded for 20 s: the first leaves at 17, is there at 29, the next leaves at 34.
-        assert_eq!(begins, HashMap::from([(1, -3.0), (2, 14.0)]));
+        assert_eq!(tour, Tour(vec![(1, -3.0), (2, 14.0)]));
         assert_eq!(ride.at(ride.ends())[1][0], 3.0);
         assert!(ride.ends() > 74.0 && ride.ends() < 90.0);
-        assert!(of(&stops, &[]).is_none());
+        assert!(Tour::of(stops.len(), &[]).ride(&stops, &[]).is_none());
     }
 }

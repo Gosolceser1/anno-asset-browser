@@ -131,9 +131,8 @@ impl Collider {
 
     /// The same, carried off like that.
     fn carried(&self, carry: &Carry) -> Self {
-        let turned = |[x, y, z]: Point| {
-            add(add(times(carry[0], x), times(carry[1], y)), times(carry[2], z))
-        };
+        let turned =
+            |[x, y, z]: Point| add(add(times(carry[0], x), times(carry[1], y)), times(carry[2], z));
         let goes = |own: Point| add(turned(own), carry[3]);
         let form = match &self.form {
             Form::Plane { up, height } => {

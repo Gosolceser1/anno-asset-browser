@@ -64,11 +64,16 @@ impl Branch {
         let more = match self.is {
             What::Chain => "\nA chain: click to see who delivers to whom.",
             What::Helper => "\nHelps the chain and delivers nothing.",
-            _ if self.file.is_none() && !self.has_rows(at) => NO_FILE,
+            _ if self.has_no_model() || self.file.is_none() && !self.has_rows(at) => NO_FILE,
             _ if self.is_tree() => NO_TREES,
             _ => "",
         };
         format!("{}{more}", self.name)
+    }
+
+    /// A street, rail, quay or canal, which is pulled tile by tile: the data names no model.
+    pub fn has_no_model(&self) -> bool {
+        self.is == What::Building && self.file.is_none() && self.guid != 0
     }
 
     /// Who delivers is seen as soon as the chain is.

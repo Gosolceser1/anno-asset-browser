@@ -204,8 +204,7 @@ impl List {
         let (tree, rows) = (self.tree.borrow(), self.rows.borrow());
         let Some(&Row::Branch(at)) = rows.get(self.chosen.get()?) else { return None };
         let own = tree.as_ref()?.get(at)?;
-        let is_it = own.file.is_none() && !own.has_rows(at) && own.guid != 0;
-        is_it.then(|| (own.guid, own.name.clone()))
+        own.has_no_model().then(|| (own.guid, own.name.clone()))
     }
 
     /// Why nothing opens for the chosen row of the build menu; None: something does, or it is
@@ -214,8 +213,8 @@ impl List {
         let (tree, rows) = (self.tree.borrow(), self.rows.borrow());
         let Some(&Row::Branch(at)) = rows.get(self.chosen.get()?) else { return None };
         let own = tree.as_ref()?.get(at)?;
-        let is_empty = own.file.is_none() && !own.has_rows(at);
-        is_empty.then(|| format!("{}: a street is laid with Scene > Build on one ground", own.name))
+        own.has_no_model()
+            .then(|| format!("{}: a street is laid with Scene > Build on one ground", own.name))
     }
 
     /// The rows that are seen, as they are written.
@@ -512,11 +511,10 @@ impl List {
             && match self.rows.borrow().get(row) {
                 Some(&Row::Lead(own)) => self.leads.borrow()[own].files.len() > 1,
                 // Of one without a file the whole row does that.
-                Some(&Row::Branch(own)) => self
-                    .tree
-                    .borrow()
-                    .as_ref()
-                    .is_some_and(|all| all[own].file.is_some() && all[own].has_rows(own)),
+                Some(&Row::Branch(own)) => self.tree.borrow().as_ref().is_some_and(|all| {
+                    let of = &all[own];
+                    (of.file.is_some() || of.has_no_model()) && of.has_rows(own)
+                }),
                 _ => false,
             };
         is_sign && (is_twice || self.turns(row, None))
@@ -586,6 +584,15 @@ impl List {
             Some(Row::Branch(_)) => self.file_of(at).is_none(),
             _ => false,
         }
+    }
+
+    fn is_street(&self, at: usize) -> bool {
+        let (tree, rows) = (self.tree.borrow(), self.rows.borrow());
+        let own = match (rows.get(at), tree.as_ref()) {
+            (Some(&Row::Branch(own)), Some(all)) => all.get(own),
+            _ => None,
+        };
+        own.is_some_and(Branch::has_no_model)
     }
 
     /// The files of that row of the build menu and of all that is under it.
@@ -676,9 +683,10 @@ impl List {
     pub fn press(&self, y: i32, place: &Rect, line: i32, is_twice: bool) -> Option<Chosen> {
         let at = self.row_at(y, place, line);
         self.several.take();
-        let row = self.rows.borrow().get(at).copied()?;
+        self.rows.borrow().get(at)?;
         // The first press turned a title already, and with it another row can be there now.
-        let is_title = matches!(row, Row::Section(_)) || self.is_title(at);
+        // A street with rows under it is chosen as a building is: its sign turns it.
+        let is_title = self.is_title(at) && !self.is_street(at);
         if is_twice && (is_title || self.chosen.get() != Some(at)) {
             return None;
         }
@@ -1208,6 +1216,22 @@ mod tests {
         assert!(own.why_not().unwrap().starts_with("Road: a street is laid"));
         assert!(own.picked().is_empty() && own.section_at(at(2), &PLACE, 25).is_none());
         assert_eq!(own.counted(), "6 buildings · 1 chain");
+    }
+
+    #[test]
+    fn a_street_with_rows_under_it_is_chosen_and_its_sign_turns_it() {
+        let own = List::default();
+        let mut all = build_menu::tests::small();
+        let mill = all.iter().position(|own| own.name == "Mill").unwrap();
+        all[mill].file = None; // as the railway in the chain of the oil
+        own.takes_menu(all, true);
+        let at = |row: usize| row as i32 * 26 + 3;
+        let count = own.rows.borrow().len();
+        assert_eq!(own.press(at(mill), &PLACE, 25, false), None);
+        assert_eq!(own.pulled(), Some((4, "Mill".into())));
+        assert_eq!(own.rows.borrow().len(), count, "it stays open");
+        assert_eq!(own.press(at(mill), &PLACE, 25, true), None);
+        assert_eq!(own.rows.borrow().len(), count - 1, "a double click shuts it");
     }
 
     #[test]

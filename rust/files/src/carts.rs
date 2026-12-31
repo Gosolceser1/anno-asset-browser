@@ -35,6 +35,7 @@ use crate::build_menu::Named;
 use crate::cfg::resolved;
 use crate::facts::entry::{Entry, Reader};
 use crate::game::{Game, Which};
+use crate::people::Unit;
 use crate::{catalogue, inherited, opens_117, states_1800, street_units};
 
 /// Where a cart goes.
@@ -54,6 +55,15 @@ pub struct Look {
     pub file: String,
     /// `RelativeProbability`: how often it comes, against the weights of the others.
     pub weight: f64,
+    /// `UnitType`: how it goes its ways (`people::UnitWays`). None: as a kind we do not know.
+    pub unit: Option<Unit>,
+}
+
+/// What the game says of a unit where its asset or its class says nothing.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Usual {
+    weight: Option<f64>,
+    unit: Option<Unit>,
 }
 
 /// What a transporter can do.
@@ -158,23 +168,29 @@ pub(crate) fn regions<'a>(
     all.iter().filter(is_region).filter_map(|own| reader.entry(own.guid))
 }
 
-/// How often a unit of a class comes where nothing is said.
-pub(crate) fn usual_weight(game: &Game) -> Option<f64> {
-    let defaults = inherited::defaults(game)?;
-    let class = inherited::default(&defaults, "defaultcontainervalues", "trafficfeedbackclass")?;
-    class.child("unitassets")?.value("relativeprobability").trim().parse().ok()
+/// How often a unit of a class comes, and what kind it is, where nothing is said.
+pub(crate) fn usual_unit(game: &Game) -> Usual {
+    let Some(defaults) = inherited::defaults(game) else { return Usual::default() };
+    let of = |group, name| inherited::default(&defaults, group, name);
+    let weight = of("defaultcontainervalues", "trafficfeedbackclass")
+        .and_then(|own| own.child("unitassets")?.value("relativeprobability").trim().parse().ok());
+    let unit = of("defaultvalues", "trafficfeedbackunit");
+    Usual { weight, unit: unit.and_then(|own| Unit::named(own.value("unittype"))) }
 }
 
-/// The units of a *class*. *usual*: the weight where none is said.
-pub(crate) fn looks(class: &Entry, usual: Option<f64>, reader: &Reader, game: &Game) -> Vec<Look> {
+/// The units of a *class*. *usual*: what holds where nothing is said.
+pub(crate) fn looks(class: &Entry, usual: Usual, reader: &Reader, game: &Game) -> Vec<Look> {
     let items = class.items("trafficfeedbackclass/unitassets");
     let look = items.iter().filter_map(|own| {
         let guid = own.get("unitasset")?.trim().parse().ok()?;
         let weight = own.get("relativeprobability").and_then(|own| own.trim().parse().ok());
-        let file = resolved("", &reader.entry(guid)?.value("trafficfeedbackunit/cfgpath"));
+        let own = reader.entry(guid)?;
+        let file = resolved("", &own.value("trafficfeedbackunit/cfgpath"));
+        let unit = own.value("trafficfeedbackunit/unittype");
         Some(Look {
             guid,
-            weight: weight.or(usual)?,
+            weight: weight.or(usual.weight)?,
+            unit: if unit.trim().is_empty() { usual.unit } else { Unit::named(&unit) },
             file: Some(file).filter(|own| game.has(own))?,
         })
     });
@@ -207,7 +223,7 @@ impl Carts {
         let kinds: HashMap<i64, Kind> =
             named.into_iter().filter_map(|own| Some((own, kind(own, reader)?))).collect();
         let feedback: BTreeSet<&str> = kinds.values().map(|own| own.feedback.as_str()).collect();
-        let weight = usual_weight(game);
+        let usual = usual_unit(game);
         let mut found = HashMap::new();
         for region in regions(raw, all, reader) {
             let Some(described) = region.linked("region/feedbackdescription") else { continue };
@@ -216,7 +232,7 @@ impl Carts {
                 let list = "feedbacksessiondescription/logisticconfig/transporterclasses";
                 let path = format!("{list}/{}/transporterclass", kind.to_ascii_lowercase());
                 if let Some(class) = described.linked(&path) {
-                    let looks = looks(&class, weight, reader, game);
+                    let looks = looks(&class, usual, reader, game);
                     found.insert((id.clone(), (*kind).to_owned()), looks);
                 }
             }
@@ -270,7 +286,7 @@ mod tests {
     #[test]
     fn a_building_with_power_sends_another_cart() {
         let kind = |feedback: &str| Kind { feedback: feedback.into(), ..Kind::default() };
-        let look = |guid| vec![Look { guid, file: String::new(), weight: 100.0 }];
+        let look = |guid| vec![Look { guid, file: String::new(), weight: 100.0, unit: None }];
         let at = |feedback: &str| ("moderate".to_owned(), feedback.to_owned());
         let carts = Carts {
             sends: HashMap::from([

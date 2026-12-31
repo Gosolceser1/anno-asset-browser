@@ -113,8 +113,10 @@ impl Flying {
     /// What breaks from now on, and where that is now.
     ///
     /// # Safety
-    /// The lists are as long as they say.
+    /// The lists are as long as they say and stay unchanged during the call.
     pub unsafe fn take_breaks(&mut self, told: &BreaksTold) -> Option<()> {
+        // SAFETY: it asks for what this function asks of its own caller: lists as long as they say
+        // and unchanged during the call.
         self.broken = Some(unsafe { Broken::new(told, self.rows.len()) }?);
         Some(())
     }
@@ -122,8 +124,10 @@ impl Flying {
     /// Who is on the ground and what hangs, from the second *now* of the show on.
     ///
     /// # Safety
-    /// The lists are as long as they say.
+    /// The lists are as long as they say and stay unchanged during the call.
     pub unsafe fn take_crew(&mut self, told: &CrewTold, count: usize, now: f64) -> Option<()> {
+        // SAFETY: the caller of this function promises that the lists of *told* are as long as they
+        // say and stay unchanged during the call.
         let (standers, lamps) = unsafe { (told.standers.read()?, told.lamps.read()?) };
         let is_there = |number: u32| (number as usize) < count;
         let is_piece = |number: u32| (number as usize) < self.rows.len();

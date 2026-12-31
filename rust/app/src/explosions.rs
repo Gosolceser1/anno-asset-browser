@@ -29,6 +29,10 @@ use crate::shipped::placed;
 use crate::smoke::{Around, Smoke};
 use crate::window::say;
 
+/// The way of the wind in the game, how strong it is and the strongest that counts
+/// (`Around::wind`). None: it does not blow.
+pub type Blows = Option<([f64; 2], f64, f64)>;
+
 /// For what has none of its own: `ExplosionEffects` of the harbour buildings, a quest, one that
 /// no asset names, and the fireball of a ship full of powder.
 const OF_1800: [&str; 6] = [
@@ -191,7 +195,7 @@ impl Kind {
     /// What is seen of it so many seconds after it hit at *matrix*, as large as that says.
     pub fn struck(
         &mut self,
-        (hour, wind): (&Hour, Option<([f64; 2], f64, f64)>),
+        (hour, wind): (&Hour, Blows),
         matrix: &Matrix,
         gone: f64,
     ) -> Vec<Stands> {
@@ -363,7 +367,8 @@ impl Explosions {
             let ((tell, told), object) = (mpsc::channel(), self.object.clone());
             thread::spawn(move || {
                 let game = Game::shared(&folder);
-                tell.send(game.and_then(|own| Files::read(&own, object.as_ref(), turn())))
+                // Nobody waits for it any more when it cannot be sent.
+                tell.send(game.and_then(|own| Files::read(&own, object.as_ref(), turn()))).ok()
             });
             told
         });
@@ -450,12 +455,7 @@ impl Explosions {
     }
 
     /// What of them is seen at the second *now* of the model's own time; empty: nothing.
-    pub fn smoke(
-        &mut self,
-        now: f64,
-        hour: &Hour,
-        wind: Option<([f64; 2], f64, f64)>,
-    ) -> Vec<Stands> {
+    pub fn smoke(&mut self, now: f64, hour: &Hour, wind: Blows) -> Vec<Stands> {
         let mut found = Vec::new();
         let Some(files) = self.files.get_mut(self.next) else { return found };
         self.burn.retain(|own| {

@@ -97,8 +97,10 @@ fn beside(taken: &[impl AsRef<[[u8; 4]]>], each: usize, columns: usize) -> (Vec<
         let (left, top) = (number % columns * each, number / columns * high);
         for (line, pixels) in own.chunks_exact(each).rev().enumerate() {
             let begins = ((top + line) * wide + left) * CHANNELS;
-            let into = found[begins..begins + each * CHANNELS].chunks_exact_mut(CHANNELS);
-            into.zip(pixels).for_each(|(into, own)| into.copy_from_slice(&own[..CHANNELS]));
+            let into = found[begins..begins + each * CHANNELS].as_chunks_mut::<CHANNELS>().0;
+            into.iter_mut()
+                .zip(pixels)
+                .for_each(|(into, own)| into.copy_from_slice(&own[..CHANNELS]));
         }
     }
     (found, wide)

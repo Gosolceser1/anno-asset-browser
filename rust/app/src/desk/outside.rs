@@ -21,6 +21,7 @@ const FOLDER: &str = "Open a folder from outside the game";
 const KINDS: [(&str, &str); 3] =
     [("Object or packed mod", "*.cfg;*.zip"), ("Object", "*.cfg"), ("Packed mod", "*.zip")];
 /// For a .cfg that was opened alone, some of whose files are nowhere.
+const CLICKS: &str = "Double-click a line to see its building, with colours where they show it";
 const AROUND: &str = "Only what lies beside the .cfg was looked for. If its files are elsewhere in the \
                       mod, open the folder around it: ☰ > Open from outside the game > A folder…";
 /// The line of the card, and the start of what is said below.
@@ -360,10 +361,12 @@ impl State {
         let kept = Arc::clone(&self.style.borrow());
         self.starts("compare with the style of the game", "", None, move |works| {
             works.cannot_stop();
-            let lines =
+            let mut lines =
                 crate::modded::style(&shelf.game, &from, super::caches::folder().as_deref())?;
             *kept.lock().unwrap_or_else(|own| own.into_inner()) = lines.join("\n");
             let has_problems = has_faults(&lines);
+            lines.push(String::new());
+            lines.push(CLICKS.into());
             Ok(End { lines, has_problems, ..End::default() })
         });
     }

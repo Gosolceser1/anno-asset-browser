@@ -36,8 +36,10 @@ mod card_test;
 mod carried;
 mod cast;
 mod chain_carts;
+mod chain_land;
 mod chain_scene;
 mod chain_tour;
+mod chain_traffic;
 mod chain_ways;
 mod check;
 mod choice;
@@ -60,6 +62,8 @@ mod early_pictures;
 mod explosions;
 mod fades;
 mod fading;
+mod farm_drivers;
+mod farm_rows;
 mod field_workers;
 mod fields;
 mod figure;
@@ -82,6 +86,7 @@ mod hanging_sheets;
 mod heard;
 mod holes;
 mod hover;
+mod hunt;
 mod ifo_lines;
 mod in_turn;
 mod installs;
@@ -143,6 +148,8 @@ mod slicing;
 mod slow_sounds;
 mod small;
 mod smoke;
+#[cfg(test)]
+mod smooth;
 mod smolders;
 mod sounding;
 mod speed;
@@ -257,6 +264,8 @@ pub enum Told {
     Hides(std::collections::BTreeSet<usize>),
     /// What the user wants to see: light, edges, grid, camera, wireframe.
     Sees(wishes::Sees),
+    /// What the style check found of its pictures, for `wishes::Sees::Judges`.
+    Judged(std::sync::Arc<anno_files::style_marks::Marks>),
     /// How the object and its names are called has changed: `naming::told`.
     Names,
     /// Save the picture as a PNG file called after that name; the desk is told where.
@@ -321,7 +330,8 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             let sequence = told("--sequence").next().and_then(|own| own.parse().ok());
             // On the ground of its region.
             let on_ground = std::env::args().any(|own| own == "--land");
-            let picks = plays::Picks { ground, sequence, on_ground, ..Default::default() };
+            let area = std::env::args().any(|own| own == "--area");
+            let picks = plays::Picks { ground, sequence, on_ground, area, ..Default::default() };
             // The whole production chain with that number, instead of the object.
             if std::env::args().any(|own| own == "--chain") {
                 let word = told("--chain").next().unwrap_or_default();
@@ -332,8 +342,8 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             if std::env::args().any(|own| own == "--fields") {
                 return fields::opened(shelf, &name, picks);
             }
-            // With the ground that it works on.
-            if std::env::args().any(|own| own == "--area") {
+            // With the ground that it works on; a scene brings its trees by itself.
+            if area && !name.ends_with(scene::SUFFIX) {
                 return areas::opened(shelf, &name, picks);
             }
             if !name.ends_with(scene::SUFFIX) {

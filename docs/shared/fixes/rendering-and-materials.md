@@ -79,7 +79,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - OPEN, from "View and light directions of decal parallax (decal_pbr.fx, both games) (2026-12-20, eighteenth pass)": the viewer fades decal parallax by camera distance like a 1800 model; `decal_pbr.fx` scales it by HeightMapFade, a value of the decal's instance data whose writer is UNKNOWN. Solved since: 117 models use their own fade (`parallax_rules.py`).
   SETTLED 2026-12-26 (PROVEN, both installed exes): the instance value is clamp((60 - distance) x 0.0625, 0, 1): 1800 0x141cd0b66 to 0x141cd0bab ([0x14550dda4] 60, [0x14550d54c] 0.0625), written as row0.a; 117 0x1424debb5 to 0x1424dec21 ([0x146324468], [0x1463238b0]), packed into the low byte (0x1424decb9), and always 1 when byte +8 of the decal is 1 (0x1424dec4b). That is the rule we draw. CLOSE: the game takes one distance for the whole decal (+0x70; 117 +0x68; who fills it was not followed), we take each dot's.
 - OPEN, from "Edge smoothing (both games) and Anno 117 sharpening (2026-12-20, nineteenth pass)": 117's SMAA is not ported. Not compared with a game screenshot. `GLMeshRenderer.capture` reads the front buffer, which can hold an older frame under the Windows compositor.
-- OPEN, from "User settings against the shaders (investigation, no code changed) (2026-12-20, twentieth pass)": DLSS also sets `cUpscaleMipBias`; its value is not traced. Nothing here was compared with a game screenshot.
+- OPEN, from "User settings against the shaders (investigation, no code changed) (2026-12-20, twentieth pass)": DLSS also sets `cUpscaleMipBias`; its value is not traced. Nothing here was compared with a game screenshot. **[Job 245, confirmed for 117 / corrected for 1800, 2026-12-31: 1800 sets `cUpscaleMipBias=(1-2^(factor-1))*0.5` for FSR factor modes; 117 sets it in `0x142564bd0` for upscaler kinds 1..4 (`[R+0x4e8]`), formula in Job 245.]**
 - OPEN, from "Anno 117 texture level and colour tables (added) (2026-12-20, twenty-first pass)": the second colour table (LUTTextureTwoPath), which the game mixes in by time of day behind an engine switch, is not used. **[Job 199, WRONG/answered 2026-12-29 for day/night mix: switch confirmed 1 in constructor, trapezoid/weights confirmed, Rust mixes both tables by that rule (daylight_117.rs:61-65); still open in Rust: ambient preset weights/area/weather layers, top-3/originalWeight, non-.exr fallback, engine+0x3bc==2; see ANNO117-OBJECT-CONDITION-BITS.md "Job 199".]** Not compared with a game screenshot. Solved since: the light itself follows the time of day. Rule decoded 2026-12-26 (installed exe): the switch renderer+0xF84 is 1 from the constructor, limits 0.18/0.22/0.79/0.81, `<LUTTexturePath>` weight = day trapezoid × preset weight and `<LUTTextureTwoPath>` = complement × preset weight (`0x142519a50`); see `shaders-117-1800.md`, "Colour grading tables". The Rust program mixes both tables by that rule since 2026-12-26 (`rust/files/src/daylight_117.rs`); the Python window still uses the first one only.
 - OPEN, from "Ambient occlusion of Anno 1800 (2026-12-21)": per-sample inputs with MSAA; LOD dither; an AO map on the second UV set (5 materials). Solved since: the parallel view and the alpha limits, see "Alpha limits of props"; the large-scale occlusion, see "Soft darkening around buildings"; 117's own ambient_ssao.fx, see "Fine darkening in corners of Anno 117".
 - OPEN, from "117 lamps shone too far and too bright (2026-12-22)": whether lamps still look faint at night was not checked again. The two causes named then are gone: the game's eye adaptation (`eye_adaptation_117.py`) and its night (world "Game Night") are in, see "No fire on torches: time of day" in `particles-and-effects.md`.
@@ -1143,6 +1143,14 @@ Storage. PROVEN from the shipped files and shader sources, read 2026-12-28; the 
 
 ## Job 238 — Anno 117: how the water's reflection ray meets the island's heights (2026-12-30; subagent 238; shipped shader sources first + installed exe below 0x1478ed000; static only)
 
+
+**Read again by `checks`, 2026-12-31: confirmed.** The march over the heights stands so in the shipped `functions_terrain.fxh:908-1020`: it begins 0.1 along the ray, at most 20 looks, after look i (from 0) it goes
+0.2 * 1.5^(i + 1) on, it hits when it is below the ground, then `place = p + (p before - p) * dh / (dh - dh before)` with dh = ground - ray; below the sea, or down without a hit: the colour of the ocean; up
+without a hit: nothing; a hit at the first look is half as bright. `ssr.fx:882-895` asks it only where the search in the picture is not sure (below 1) and the pixel is no solid thing. The pyramid of depths is
+built at 0x1426531d0 and bound at 0x14252552f.
+**Mind, for the sea:** `water_ocean.fx` never takes this result. Without ray tracing it samples the picture mirrored at the sea (`cReflectionColorMap`, :631-643), with ray tracing the ray-traced one (:619-628). So the
+march over the heights is seen in rivers, ponds, basins and other clear things, not in the sea. Not read again: the hierarchical search itself, the format of the pyramid.
+
 **Front summary (answer first).**
 - **Two height stores, in this order:** (1) **SSR path — `cHiZBuffer`**: packed-mip **max-reversed-Z depth pyramid of the whole scene depth buffer** (`cDepthBuffer = q[[renderer+0x560]+0x48]`; islands/buildings/everything in depth), single packed-mip `Texture2D<float>` `"HiZ Max Texture"` (`renderer+0x948`), format declared `r32f`, atlas `(floor(3w/4)) × (floor(h/2))`, built by **"Hierarchical Z Generation"** pass id `0x16` MT_POSTEFFECT body `0x1426531d0` (thunk `0x1422ae580`, registered `0x1422ad0cb`) using shipped `depth_occlusion.fx` (`CopyDepth` + `GenerateSubresources`; `cbDepthCulling { uint2 cBackbufferDims; uint cSubresource; }`); created by `0x142643a20` (also `"HiZ Min Texture"` `renderer+0x940`, readback `"HiZ Min Texture Readback {}"`, levelCount `floor(log2(min))+1` at `renderer+0x978`). `ssr.fx` marches it with **`FFX_SSSR_HierarchicalRaymarch`** (screen-UV hierarchical DDA, reversed depth, mip ±1, **max 128** steps, min occupancy 4, most_detailed_mip 1, hiZMaxLevel `max(max(log2 w,log2 h)-4,1)`, LIFT 0.05 UV, uv_offset 0.005·2^mip/screen, behind 1.02, NEAREST_HIT 2 texels, thickness `cSSRDepthThicknessScale=5.0` with `0.8·thickness` smoothstep, border 0.05·aspect, squared confidence, roughness fade `LinearStep(0.325,0.225,roughness)`).
   (2) **Terrain fallback — `cTerrainHeightTex`**: used only when `confidence < 1` and pixel is not G-buffer (`!isGbuf`: water/transparent-mask). Two-channel packed height `h = r·256 − 128 + (g·4 − 2)` metres, 2 samples/unit (0.5 m texel), texCoord `(xz + 0.25)·cTerrainSize.zw`, coarse displacement `cTerrainCoarseDisplTex` `lerp(-2,+2)` m (×`1−SampleVegetateMask` under `GCF_ALBION_SESSION`). **`RaymarchTerrain`** (`functions_terrain.fxh:908-1020`): start offset **0.1 m**, steps `0.2·1.5^(i+1)` m for i=0..19 (**max 20**; 0.3, 0.45, 0.675, …), hit when `p.y < h`, linear refine `a = dh/(dh−dhPrev)`, `hit = lerp(p,pPrev,a)`, hit below sea → ocean; first-loop hit ×0.5; miss downward → hard-coded ocean colour (`GammaToLinear(0.05,0.05,0.08)` etc), miss upward → false (sky env cube fallback).
@@ -1748,4 +1756,461 @@ return true
 - **Counts**: 8-row table (11 headline addresses); 5 numbered formulas + 12 shipped constants; old-note marks:
   3 CONFIRMED groups, 1 WRONG (RAYTRACE.md water_ocean ENABLE_SSR), 1 clarification (mip offsets/hiZMaxLevel,
   neighbor check); UNKNOWNs 8; protected 0 read.
+
+
+## Job 245 — cUpscaleMipBias (Anno 1800 writer; Anno 117 name, writer, formula) (subagent 245; merged 2026-12-31)
+
+
+**Read again by checks, 2026-12-31, in today's exes of both games:**
+- **confirmed 2026-12-31, Anno 1800:** the strength is 0.5, written once by the maker of the object (`0x141e8411f`); the bias is
+  `(1 − 2^(factor − 1)) · 0.5` (`0x141e683bc` to `0x141e683dc`) and the second number `1 / (log2(1 − bias) + 1)` (`0x141e683e4` to
+  `0x141e6843b`). In the viewer: textures would be drawn sharper with upscaling on; without upscaling both do nothing.
+- **confirmed 2026-12-31, Anno 117:** every branch of `0x142564f0c` to `0x1425651ae` as the answer has it, with the order of the
+  checks, the four kinds, the 0.00001 of kind 1 only, and the additions of 1 and 2. Off: bias 0 and 1.
+- **For our program:** it draws at full size, so both games' values are "off" and nothing is missing in the picture.
+- Not read again: that nobody else writes +0x328, the names of the four kinds, the shader files.
+
+Date: 2026-12-31. Time-box 15 min. Scratch only. All Anno 117 code read is below `0x1478ed000`; the one target above it is named as a call-site only and marked protected/UNKNOWN.
+
+## Answer in short
+
+**(a) Anno 1800 — who writes `renderer+0x328`, from which setting**
+
+- `renderer` in the old formula is `[0x1462bc780]+0x328`, the **CPostEffectManager** object (ctor `0x141e83f50`, name string `"CPostEffectManager"` @ `0x14520b6e0`, stored to global at `0x141e84132`). Old notes called it "renderer"; that is the post-effect manager (`CPostEffectManager`).
+- **Writer = its constructor `0x141e83f50` at `0x141e8411f`: `mov dword ptr [rdi+328h], 3F000000h` = `0.5f`.** It is a **constant**, **not any setting**.
+- **No other writer found.** `1800 writers 0x328` finds no other store to `+0x328` in the class range (`--in 0x141e83f50 0x141e84200` → 1 hit, the ctor constant); no float/vector store to `+0x328` in `0x141c..0x141f` belongs to this class. All 86 code references to `[0x1462bc780]` were inspected: only two reads of `+0x328`, both in `PackPerFrameConstants` `0x141e678a0` (`0x141e683d4`, `0x141e68405`); none writes it. The manager has no vtable setter for it (vtable `0x145207c00`, 18 slots; checked).
+- Therefore in Anno 1800: **`cUpscaleMipBias = (1 - 2^(factor - 1)) * 0.5`** (cbPerFrame `+0x1a8`), `cUpscaleMipBiasGrad = 1 / (log2(1 - (1 - 2^(factor - 1)) * 0.5) + 1)` (cbPerFrame `+0x1ac`); `factor = 0x141ee3200()` from settings `+0x7c` (1.0, 1.3, 1.5, 1.7, 2.0 for modes 1..4; 1.0 for off/5), so bias = 0 (off), −0.1155 (1.3), −0.2071 (1.5), −0.31225 (1.7; refute fix), −0.5 (2.0) mip levels. The **Texture** quality level does **not** enter in Anno 1800.
+
+**(b) Anno 117 — shader constant, writer, formula**
+
+- **Name in shipped shaders:** `cUpscaleMipBias`, declared in `data/shaders/include/constants.fxh:74` inside `shared global_table cbuffer cbPerFrame : register(CB_REG0)` (right after `cUpscaleFactor`, line 73; followed by `cUpscaleMipBiasGrad`, line 75). Layout: `cbPerFrame+0x58` = `cUpscaleFactor`, **`cbPerFrame+0x5c` = `cUpscaleMipBias`**, `cbPerFrame+0x60` = `cUpscaleMipBiasGrad`. Used 33 times in 3 `.fxh` files; 2 files extracted and read: `constants.fxh` (3 mentions) and `constants_bindless_textures.fxh` (11 mentions at lines 397, 402, 407, 412, 419, 430, 439, 455, 460, 465, 470; passed as `SampleBias` bias or added to computed LOD). The third file was not extracted (UNKNOWN which; no impact on the value).
+- **Writer:** `cbPerFrame` fill `0x142564bd0` (block base = `arg1+0x80`): stores **`f[arg1+0xdc]` at `0x14256508e`** (= `cbPerFrame+0x5c` = `cUpscaleMipBias`) and **`f[arg1+0xe0]` at `0x142565176`** (= `cbPerFrame+0x60` = `cUpscaleMipBiasGrad`); also `f[arg1+0xd8]` at `0x142564efb` (= `cbPerFrame+0x58` = `cUpscaleFactor`).
+- `cUpscaleFactor` helper `0x1425b4df0`: returns `1.0` if settings `[0x1472e71b0]+0x80 == 0` (upscaling off) or upscaler kind not 1..4; else `float(i[renderer+0x4e0]) / float(i[renderer+0x4d8])` (`renderer = [0x1472e72f0]`).
+- **Formula for `cUpscaleMipBias` (`0x142564bd0`, PROVEN from `short`):** let
+  - `env = [0x14746f0c8]` (render frame context), `S = [0x1472e71b0]` (engine settings), `R = [0x1472e72f0]` (renderer / CPostEffectManager),
+  - `L = min(i[S+0x1e8], 2)` = Texture quality level capped at 2 (docs `ANNO117-ENGINE-SETTINGS.md:254-258`, level 0 best, 1, 2),
+  - `M = f[R+0x524]` (multiplier, written to `R+0x524` by `0x142572480` at `0x142572948` from `f[R+0xf0]`),
+  - `K = i[R+0x4e8]` (upscaler kind 1..4),
+  - **refute fix:** first branch at `0x142564f13`: if `b[env+0x3bc] == 2` then `bias = 1.0` (`xmm2 = xmm7 = 1.0` at `0x142564f15`, `jmp 0x142565086`) and `grad = 2` (`0x1425650a1`), **bypassing all other guards and the kind switch**. Else if `b[env+0x3c0] == 0` (main view) or `i[S+0x80] == 0` (upscaling on) or `b[R+0x528] == 0` (flag copied at `0x14257296c` from `i[R+0x130]`): `bias = 0` (`0x142565082`), `grad = 1`. Else guards pass: kind branches below (if K not 1..4: bias = 0, grad = min(1, 1/M)).
+  - `K == 1`: dimensions `q[R+0x78]`: `ratio = float(i[d+0x20]) / i[d+0x28]`; `v10 = (log2(ratio) - (1 - 0.5*L) + 1e-5) * M` (order: log2, subtract `1 - 0.5*L`, add `9.99999975e-06`, multiply).
+  - `K == 2`: dimensions `q[R+0x80]`: `ratio = float(i[d+0x10]) / i[d+0x18]`; `v10 = log2(ratio) * M` (no Texture-level term).
+  - **`K == 3`:** dimensions `q[R+0x88]`: `ratio = float(i[d+0x10]) / i[d+0x18]`; `v10 = (log2(ratio) - (1 - 0.5*L)) * M`. **`K == 4` (refute fix):** `ratio = float(u32(i[R+0x3f4])) / float(i[R+0x3fc])` (`0x142564f70`/`0x142564f80`; grad `0x1425650f2`); same `v10 = (log2(ratio) - (1 - 0.5*L)) * M` body as K=3 (not `q[R+0x88]`).
+  - `log2` is computed by the 8-byte helper `0x1451e49ac` (`or edx,-1; jmp 0x1451e481c`, which tail-calls `0x156a47fbd` — **above 0x1478ed000: protected/UNKNOWN, call-site mention only**); its use as `log2(drawn/shown)` matches `ANNO117-ENGINE-SETTINGS.md:258`.
+  - **Override (`0x14256518b..0x1425651ae`):** if `b[env+0x3bd] == 1`: `cUpscaleMipBias += 1`, `cUpscaleMipBiasGrad += 1`; if `== 2`: both `+= 2`; else 0.. no change. (`+0x3bd` meaning not named in code — INFERRED debug/benchmark offset, UNKNOWN.)
+- **`cUpscaleMipBiasGrad` (`f[arg1+0xe0]`):** if `b[env+0x3bc] == 2` → `2`; else if guarded off → `1`; else per kind ratio `ratio = float(i[...+0x10])/i[...+0x18]` (kind 1 uses `+0x20/+0x28`; kind 4 uses `i[R+0x3f4]/i[R+0x3fc]` at `0x1425650f2`), `v14 = min(1, ratio / M)` (`0x14256515b`, divide by `M`); if guards pass but K not 1..4 → `min(1, 1/M)` (refute fix); then the same `+0x3bd` override adds 1 or 2 to both bias and grad.
+- `M` and the flag `R+0x528` come from `R+0xf0` and `R+0x130` via the cloud pass `0x142572480` (renderer vtable slot 14 of table `0x145598b38`). **Who originally writes `R+0xf0` / `R+0x130` was not traced inside the box — UNKNOWN.**
+
+## Evidence table
+
+| # | Game | Address / bytes | What the code does (one sentence) | Viewer use | Finds it again after update |
+|---|---|---|---|---|---|
+| 1 | 1800 | `0x141e83f50` ctor, store `0x141e84132 q[0x1462bc780]=rdi`, `0x141e8411f C7 87 28 03 00 00 00 00 00 3F` (`mov dword [rdi+328h],3F000000h`; refute fix: disp32 `28 03 00 00`, not `28 01`) | Creates the CPostEffectManager object (`"CPostEffectManager"` @ `0x14520b6e0`), publishes it in global `0x1462bc780`, and initialises `+0x328` to `0.5f` — the only writer of the mip-bias strength. | Not used: `rust/render` does not apply `cUpscaleMipBias` yet (tool: rust code nothing). | ctor call at `0x141c3e7da` in `0x141c3dd70`; string `"CPostEffectManager"`; constant `3F000000h` store to `+0x328`; vtable `0x145207c00`. |
+| 2 | 1800 | `0x141e678a0` reads `0x141e683d4` / `0x141e68405` (`mulss xmm1,[rbx+328h]`) | `PackPerFrameConstants` builds `cbPerFrame`: `cUpscaleFactor=0x141ee3200()` at `+0x1a4` (`0x141e683a7`), `cUpscaleMipBias=(1-2^(factor-1))*[0x1462bc780+0x328]` at `+0x1a8` (`0x141e683dc`), `cUpscaleMipBiasGrad=1/(log2(1-(1-2^(factor-1))*[+0x328])+1)` at `+0x1ac` (`0x141e68411..3b`). | Not used (viewer leaves 0 and gradients 1). | call `0x141ee3200` and `0x1443fe4c0` (powf), store `[rdi+1A8h]` / `[rdi+1ACh]`; load `[1462BC780h]` at `0x141e683a0`. |
+| 3 | 1800 | `0x141ee3200` (29 instructions; numbers 1, 1.3, 1.5, 1.7, 2; reads `[0x1462bc5e8]`) | Returns the upscale factor from settings `+0x7c`: 1.0/1.3/1.5/1.7/2.0/1.0 for modes 0..5; mode 0 and 5 give 1.0 ⇒ bias 0. | Not used. | switch on `[settings+0x7c]`, constants `0x14550d868` 1.0, `0x14550d8c8` 1.3, `0x14550d908` 1.5, `0x14550d970` 1.7, `0x14550da48` 2.0 (old doc table confirmed by tool number list; exact disasm of `0x141ee3200` not re-dumped today — label PROVEN per old doc + tool summary). |
+| 4 | 1800 | `writers 0x328` scan, `refs 0x1462bc780` (86 uses) | No store to `+0x328` of CPostEffectManager other than the ctor constant; all users of the global only read `+0x328` in `0x141e678a0`; all direct `movss/movsd/movups/mov dword` stores to `[reg+0x328]` in `0x141c..0x141f` belong to other objects (e.g. cbCamera `0x141e4f49e`, settings `0x141e949c0`, shadow `0x141e9da70`). | Not used. | `anno_research 1800 writers 0x328`, `refs 0x1462bc780`; search near `C7 87 28 01 00 00 00 00 00 3F`. |
+| 5 | 117 | `data/shaders/include/constants.fxh:61-75` (shipped, extracted from `shaders.rda`, 24773 B) | Declares `cbPerFrame` (`register(CB_REG0)`): `cViewportCropFactor` +0x40, `cBackBufferSize` +0x48, `cRenderBufferSize` +0x50, `cUpscaleFactor` +0x58, `cUpscaleMipBias` +0x5c, `cUpscaleMipBiasGrad` +0x60; comment says bias 0.0 when upscaling disabled. | Not used (viewer samples plain textures). | shader text `cUpscaleMipBias` in `constants.fxh`; `shaders.rda` via `117 files maindata constants`. |
+| 6 | 117 | `data/shaders/include/constants_bindless_textures.fxh:397,402,407,412,419,430,439,455,460,465,470` (shipped, 22564 B) | `SAMPLE_BINDLESS_TEXTURE2D_*_UPSCALED` passes `cUpscaleMipBias` to `SampleBias` / adds it to computed LOD; with extra `mipBias + cUpscaleMipBias`. | Not used. | same text search; functions `SAMPLE_BINDLESS_TEXTURE2D_BIAS*`. |
+| 7 | 117 | `0x142564bd0` (cbPerFrame writer; block base `rcx+0x80`), stores `0x142564efb f[arg1+0xd8]`, `0x14256508e f[arg1+0xdc]`, `0x142565176 f[arg1+0xe0]`, override `0x1425651a9/0x1425651ae` | Fills per-frame constants: `cUpscaleFactor` from `0x1425b4df0`; `cUpscaleMipBias` from upscaler-kind switch (`[R+0x4e8]` 1..4) using `log2(float(i[dims+0x10 or 0x20])/i[dims+0x18 or 0x28])`, Texture level `[S+0x1e8]` capped 2, multiplier `f[R+0x524]`; `cUpscaleMipBiasGrad = min(1, ratio / f[R+0x524])` (or 2 when `env+0x3bc==2`, 1 when off); `+0x3bd==1/2` adds 1/2 mip levels to both. | Not used. | guards `[0x14746f0c8]+0x3bc/0x3c0/0x3bd`, `[0x1472e71b0]+0x80`, `[0x1472e72f0]+0x528`, kind switch `+0x4e8`, store at `+0xdc/+0xe0` relative to `rcx` (block `+0x5c/+0x60`). |
+| 8 | 117 | `0x1425b4df0` (89 B) | Returns `cUpscaleFactor`: `1.0` if `[0x1472e71b0]+0x80 == 0` or `i[R+0x4e8]` not 1..4; else `float(i[R+0x4e0]) / float(i[R+0x4d8])`. | Not used. | calls at `0x142564eee` (and `0x142571f53`); tests `[0x1472e71b0]+0x80`, `+0x4e8`, divisions `+0x4e0/+0x4d8`. |
+| 9 | 117 | `0x1451e49ac` (`83 CA FF E9 68 FE FF FF` = `or edx,-1; jmp 0x1451e481c`) | 8-byte wrapper that computes the log2 used in the bias formula; it tail-calls `0x156a47fbd` (above `0x1478ed000` = protected/UNKNOWN; call-site mention only). | Not used. | calls at `0x142564fb3`, `0x14256500e`, `0x142565045`; bytes `83 CA FF E9 68 FE FF FF`. |
+| 10 | 117 | `0x142572480` (renderer vtable table `0x145598b38` slot 14 / cloud pass), copies `0x142572948 f[arg1+0x524]=f[arg1+0xf0]`, `0x14257296c i[arg1+0x528]=i[arg1+0x130]`, `0x142572964 f[arg1+0x52c]=f[arg1+0x134]` | Copies renderer fields into the upscaler-visible block: multiplier `+0x524` from `+0xf0` and enable flag `+0x528` from `+0x130` (also `+0x52c` from `+0x134`). | Not used. | table `0x145598b38`, stores `+524h/+528h/+52ch`, loads `[0x14746f5e0]/[0x1472e7300]/[0x14746f610]`; writer of `+0xf0/+0x130` NOT traced → UNKNOWN. |
+| 11 | 117 | `0x1472e72f0` global, `0x1472e71b0` settings, `0x14746f0c8` env | Globals used by the writer: renderer/CPostEffectManager object `[0x1472e72f0]` (0xff0 B, ctor `0x1425b3b90`), engine settings `[0x1472e71b0]`, render frame context `[0x14746f0c8]`. | Not used. | refs lists; strings in docs `ANNO117-RENDER-CORE.md`, `ANNO117-ENGINE-SETTINGS.md`. |
+
+## Formulas written out (1800)
+
+- Inputs: `mode = i[settings+0x7c]` (0..5, Upscaling menu); `factor = mode==1→1.3, 2→1.5, 3→1.7, 4→2.0, 0/5→1.0` (unitless); `B = 0.5f` (`CPostEffectManager+0x328`, constant from ctor, mip levels).
+- `cUpscaleFactor = factor`.
+- `cUpscaleMipBias = (1 - 2^(factor - 1)) * B` (mip levels; powf `0x1443fe4c0`; range: 0 at factor 1, −0.5 at factor 2; negative = sharper/finer mip).
+- `cUpscaleMipBiasGrad = 1 / (log2(1 - (1 - 2^(factor - 1)) * B) + 1)` (unitless; `0x14499c940`; equals 1 when factor 1 because log2(1)=0).
+
+## Formulas written out (117)
+
+- Inputs: `S=[0x1472e71b0]` settings, `R=[0x1472e72f0]` renderer, `env=[0x14746f0c8]` frame context; `guards = (b[env+0x3c0]!=0 && i[S+0x80]!=0 && b[R+0x528]!=0)`; `L = min(i[S+0x1e8], 2)` (Texture quality level, unitless); `M = f[R+0x524]` (mip levels per log2 unit); `K = i[R+0x4e8]` (upscaler kind); `dims` per kind: K=1 → `q[R+0x78]` (`+0x20` / `+0x28`), K=2 → `q[R+0x80]` (`+0x10` / `+0x18`), K=3 → `q[R+0x88]` (`+0x10` / `+0x18`), K=4 → ratio `float(u32(i[R+0x3f4]))/float(i[R+0x3fc])` (refute fix).
+- `ratio = float(i[dims.num]) / float(i[dims.den])`; `log2ratio = 0x1451e49ac(ratio)`.
+- **refute fix branch order:** `if b[env+0x3bc]==2 { bias = 1.0; grad = 2.0 } else if !guards { bias = 0; grad = 1 } else { K branches }` (the `+0x3bc==2` branch at `0x142564f13..19` bypasses all guards and the kind switch).
+- Else (guards pass): K=1: `bias = (log2ratio - (1 - 0.5*L) + 1e-5) * M`; K=2: `bias = log2ratio * M`; K=3: `bias = (log2ratio - (1 - 0.5*L)) * M`; K=4: same formula with ratio `i[R+0x3f4]/i[R+0x3fc]`; `grad = min(1, ratio / M)`; K not 1..4: `bias = 0`, `grad = min(1, 1/M)`.
+- Override: if `b[env+0x3bd]==1`: `bias += 1`, `grad += 1`; if `==2`: `bias += 2`, `grad += 2` (so with `+0x3bc==2` and `+0x3bd==1`: bias 2, grad 3).
+- `cUpscaleFactor = (i[S+0x80]!=0 && K in 1..4) ? float(i[R+0x4e0]) / float(i[R+0x4d8]) : 1.0` (from `0x1425b4df0`, which checks only `S+0x80` and K, not the other guards; refute fix).
+- Range: bias unbounded small negative/positive by log2(drawn/shown), typically 0..few mip levels; grad ∈ [0,1] normally, 1 when off, 2 only with `env+0x3bc==2`; overrides add 1 or 2.
+
+## Old-note marks (re-read today, 2026-12-31)
+
+- `docs/anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md:1233` "multiplier `renderer+0x328` — **NOT FOUND** (no writer located)" → **WRONG, 2026-12-31:** writer is `CPostEffectManager` ctor `0x141e83f50` at `0x141e8411f` storing constant `0.5f` (`3F000000h`); no setting writes it. Lines 1232/1236/2202/2214/2492: formula and FSR/CAS facts confirmed; `+0x328 NOT FOUND` resolved.
+- `docs/anno1800/engine/rendering/ANNO1800-LIGHTING-MAP.md:117,124,656` calls `0x1462bc780` "renderer" and `+0x328 mip-bias strength` and marks the return UNKNOWN → **confirmed 2026-12-31:** object is `CPostEffectManager` (ctor `0x141e83f50`, string `"CPostEffectManager"`), `+0x328` is constant 0.5f set in ctor; "return UNKNOWN" corrected: constant 0.5f.
+- `docs/anno1800/engine/runtime/ANNO1800-ENGINE-SETTINGS-MAP.md:291` "Texture (mip bias)" → **WRONG for Anno 1800, 2026-12-31:** `cUpscaleMipBias` has no Texture-level term in 1800 (only FSR factor × 0.5); Texture level enters only in Anno 117 (`i[settings+0x1e8]`, docs ANNO117-ENGINE-SETTINGS.md:254-258).
+- `docs/anno1800/engine/runtime/ANNO1800-ENGINE-SETTINGS-MAP.md:316` formula confirmed 2026-12-31 with constant 0.5f; line 317 "Writer of renderer+0x328 — NOT FOUND" → **WRONG, 2026-12-31:** ctor `0x141e83f50` @ `0x141e8411f` = 0.5f.
+- `docs/anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md:1519` "cUpscaleMipBias value not recovered" and 2504 contradiction → **resolved 2026-12-31:** value = `(1-2^(factor-1))*0.5`; 2504 contradiction settled in favour of the settings formula.
+- `docs/shared/fixes/rendering-and-materials.md:82` "DLSS also sets cUpscaleMipBias; its value is not traced" → **confirmed for 117 / corrected for 1800, 2026-12-31:** 1800 sets it for FSR only with factor×0.5; 117 sets it in `0x142564bd0` for upscaler kinds 1..4 (`[R+0x4e8]`), formula above. Line 183 confirmed for 1800 (`constants.fxh` formula; 0.5 constant).
+- `docs/anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md:258` "(log2(drawn / shown) - (1 - 0.5 * level)) * [+524h]" → **confirmed 2026-12-31** by `0x142564bd0`: matches the K=3 branch (`q[R+0x88]`, `0x142564f9f..0x14256508e`) and K=4 has the same formula with ratio `i[R+0x3f4]/i[R+0x3fc]`, with `level = i[settings+0x1e8]` (refute fix wording).
+- `docs/anno117/engine/rendering/ANNO117-06-SHADERS.md:1584` `cUpscaleMipBias` mentioned only via BuildGrid; now the declaration and writer are named.
+
+## Shipped checks
+
+- Anno 117: extracted `data/shaders/include/constants.fxh` (24773 B) and `constants_bindless_textures.fxh` (22564 B) from `shaders.rda` with `anno_research 117 files <maindata> constants --out ...`. `cUpscaleMipBias` found in 2 of 3 shipped files (33 total mentions per tool; 3 + 11 mentions read here); declaration at `constants.fxh:74`, comments at :73-75, sampling sites at `constants_bindless_textures.fxh:397..470`.
+- Anno 1800: `both about cUpscaleMipBias` → settings files: none; `.fxh` 7 mentions; exe has no literal name. `both about 0x1462bc780` → no literal in exe (loaded by address only). Verified `0x145207c00` vtable slots (18) and callers of ctor `0x141e83f50` (1: `0x141c3dd70` at `0x141c3e7da`).
+
+## Counts
+
+- **PROVEN**: 10 (names/addresses/constant writer + no-other-writer scan + 1800 formula + 117 shader name/layout + 117 writer/formula/override + factor helper + copy of +0x524/+0x528).
+- **INFERRED**: 2 (`[0x1472e71b0]+0x80` = Upscaling setting from docs/menu match; `[0x14746f0c8]+0x3bc/+0x3bd` = frame/debug mode condition). (Refute fix: kind 3/4 grouping is not inferred — exe proves K=4 uses `R+0x3f4/0x3fc`.)
+- **UNKNOWN / NOT FOUND**: 5 (original writer of 117 `R+0xf0` and `R+0x130`; meaning of `env+0x3bc/+0x3bd`; which upscaler kind 1..4 is DLSS/XeSS/FSR; third 117 shader file mentioning `cUpscaleMipBias` unextracted; the math routine `0x156a47fbd` is above `0x1478ed000`, protected/UNKNOWN). (Refute fix: list has 5 items.)
+
+
+## Job 246 — Anno 117: sky-cube slot 23 and the portrait-light spring 0x1423188f0 (subagent 246; merged 2026-12-31)
+
+
+**Read again by checks, 2026-12-31, in today's Anno117.exe and its shipped files:**
+- **(a) confirmed 2026-12-31:** the call through slot 23 at `0x1425f1a3e` goes to the cube kept at +0xa0 of the sky's manager
+  (`0x1425f1817`), after the faces and before `ConvolveSpecularCube` (`0x1425f1a62`). That it makes the smaller levels stays INFERRED.
+- **(b) confirmed 2026-12-31:** no stiffness, no damping, no time: a ray, `h = max(min(SpringMax, SpringOffset − hit), SpringMin)`
+  (`0x142318b08` to `0x142318b1b`), the place moved by −h along the ray's direction, and the turn
+  `phase − way / SpringOffset`, kept in 0 to 2 pi (`0x142318d2f` to `0x142318dae`).
+- **(b) UNKNOWN answered, 2026-12-31:** `portrait_light_unrest_scene.cfg`, lines 190 to 193, says `SpringEnabled 1`, `SpringMin 2.9`,
+  `SpringMax -2.9`, `SpringOffset 4.1`. The two limits are the wrong way round, and the greater one is applied last: **with any hit h is
+  always 2.9**, however far the ground is. In the viewer: the light of the portrait "unrest"; without ground under it nothing moves.
+- Not read again: which axes the ray and the turn use, whether a portrait has ground.
+
+Date: 2026-12-31. Scope: Anno 117 installed exe, plain code only (nothing at/above `0x1478ed000` read; protected bodies named, not read). No repo files changed. No viewer run.
+
+## (a) What slot 23 of the sky-cube target's table holds
+
+**Answer in one paragraph.** At `0x1425f1a3e` the code calls **slot 23 (`+0xB8`) of the primary vtable of the texture/render-target object `TmpHDRITarget`** (`manager+0xa0`), not a member of the sky manager's own `0x145596560` table. The call is `FF 90 B8 00 00 00` (`call qword ptr [rax+0xB8]`, `rax = [r14]`, `rcx = r14`) after `r14` was loaded from `manager+0xa0` (`0x1425f1817 4C 8B B1 A0 00 00 00`; refute fix: `0x1425f1836` is `call 0x1422aa8e0` "CreateReflectionMap", not the load). `TmpHDRITarget` is the 256x256x6, 8-level working cube created through `CTextureManager` (`[0x1472e7300]`, vtable `0x145571020`) slot `+0x110` (`0x142393c90` thunk -> protected `0x14a686520`, body **protected/UNKNOWN**) and stored at `manager+0xa0` (`0x1425ef10e 48 89 9E A0 00 00 00`). The exact slot-23 target function/vtable address was **NOT FOUND** in this pass (the texture object's vtable is assigned in protected code and was not isolated in the public table scan). What is proven is the call itself and its position: after the six faces are drawn into `TmpHDRITarget` (pass 10 `csCreateReflectionMapFromHDR`) and immediately before `0x1425f1a90(manager, TmpHDRITarget, GenCubeMap, 1)` (`ConvolveSpecularCube`, call at `0x1425f1a62 e8 29 00 00 00`), which copies mip 0 face-by-face to `GenCubeMap` and filters levels 1..7. The physical-sky path renders `TmpSkyTarget` (128x128x6, 1 level) and **does not call `+0xB8`** (no `FF 90 B8`/`+0xB8` call in `0x1425f2c30` or `0x1425f11b0`). The engine's only shipped mip-maker shader is `data/shaders/fx/generate_mips.fx` (`0x145588c40`); loaded by `0x14239c500` (table `0x14556fd40` slot 6 = `0x14556fd70`; it calls loader `0x1425deb40` at `0x14239c585`; refute fix wording); the mip-pass class table `0x14556fd40` is created by `0x1423928b0` (80-byte object, `q[obj] = 0x14556fd40`) which is `CTextureManager` vtable slot `+0xE8` (`0x145571108`), and its slot 8 (`+0x40`, `0x14556fd80`) is `0x14239c600` ("GenerateMips", string `0x145580f88`). **No link from the texture slot `+0xB8` to this mipper table was traced.** Therefore:
+
+- **PROVEN:** the call is virtual slot 23 (`+0xB8`) of the `TmpHDRITarget` render-target/texture object; caller, argument (`this` only), position (between face draws and `ConvolveSpecularCube`), cube 8 levels, and absence of the call on the 1-level `TmpSkyTarget` path.
+- **INFERRED (stays INFERRED):** that slot 23 generates the smaller mip levels, each the mean of four (`generate_mips.fx`, `0x14239c600`). Strong circumstantial support: only the 8-level cube gets this call, and the later `csFilterReflection` (per old doc, not re-read today) samples `cSkyTexture` at `lod = 4 + cSkyRoughness*6`, impossible without a filled mip chain. **Refute fix:** the earlier "no barrier call is used on `TmpSkyTarget`" sentence is removed (unsupported): slot `+0x1D0` (vt58) calls exist around both paths (`0x1425f1a32`/`0x1425f1a50` bracket `vt23` on `TmpHDRITarget`; `0x1425f12a9/12d6/131e/1380/13a9`, `0x1425f2cce` on physical path); vt58 semantics are UNKNOWN (tool notes elsewhere call it a bind), so a barrier is neither proven nor disproven.
+- **UNKNOWN / NOT FOUND:** the vtable address of `TmpHDRITarget` (texture object, size 0x198 per old lead) and the address/body of its slot-23 target. Its allocator `0x14a686520` is protected (`>=0x1478ed000`); not read.
+
+What the code/addresses do (for the rule "address + sentence + find again"):
+
+| Address / bytes | What the code does there | Viewer use | Find again |
+|---|---|---|---|
+| `0x1425f1a38 49 8B 06` / `0x1425f1a3b 49 8B CE` / `0x1425f1a3e FF 90 B8 00 00 00` | Loads `TmpHDRITarget`'s vtable from `[r14]`, puts `r14` in `rcx`, calls vtable slot 23 (`+0xB8`): a no-argument method on the working 256x256x6 cube after its 6 faces were drawn | `finished_sky_117.rs` comment only; viewer currently computes its own mip chain | Byte pattern `FF 90 B8 00 00 00` inside `0x1425f17e0` after the face loop, just before call `0x1425f1a90` |
+| `0x1425f1817` (`4C 8B B1 A0 00 00 00 mov r14,[rcx+0xa0]`; refute fix; `0x1425f1836` is `call 0x1422aa8e0` CreateReflectionMap) | Picks the `TmpHDRITarget` object from the sky manager (`+0xa0`) as the working cube | — | offset `+0xa0` in `0x1425f17e0`; manager field table in `ANNO117-SKY-CUBE.md` §10.2 |
+| `0x1425ef021 48 8B CF` + `0x1425ef024 FF 90 10 01 00 00` (`call [rax+0x110]`; refute fix: `0x1425ef021` is `mov rcx,rdi`, table's old `FF 90 10 00 00 00` would be slot `+0x100`), `0x1425ef10e 48 89 9E A0 00 00 00` | Creates the texture object through `[0x1472e7300]` vtable `+0x110` and stores it in `manager+0xa0` (`TmpHDRITarget`) | — | call bytes `FF 90 10 01 00 00` (slot `+0x110`) and store to `+0xA0h` in slot 3 `0x1425eec20` |
+| `0x1425f1a62 E8 29 00 00 00` | Calls `0x1425f1a90` = `ConvolveSpecularCube` after slot 23 (copies mip 0 to `GenCubeMap`, filters dst mips 1..7) | viewer's finished-sky builder | call target `0x1425f1a90`; `csFilterReflection` uses in old doc only |
+| `0x14239c500` (table `0x14556fd40` slot 6), `0x14239c53b` -> `0x140391720` with `0x145588c40`, `0x14239c585` -> `0x1425deb40` | Loads `data/shaders/fx/generate_mips.fx` as the mip-pass effect | not directly used (viewer has its own mip mean) | string `0x145588c40`, effect loader call `0x14239c585` |
+| `0x1423928b0` (manager vtable `0x145571020` slot `+0xE8` at `0x145571108`) | Allocates 80 bytes and sets vtable `0x14556fd40` (the mip-pass object) | not used | bytes/slots at `0x145571108`; `q[r1]=0x14556fd40` in `0x1423928b0` |
+| `0x14239c600` (table `0x14556fd40` slot 8 at `0x14556fd80`) | "GenerateMips": dispatches `generate_mips.fx` (technique 0); only reference is that table slot | viewer mirrors its mean-of-four result | string `0x145580f88`; table slot `0x14556fd80` |
+| `0x1425f2c30`, `0x1425f11b0` | Physical-path sky compute (`TmpSkyTarget`, 1 level) and state machine; **no** texture `+0xB8` call | — | search for `FF 90 B8` in both: none |
+
+**Old-note marks for (a):**
+- `ANNO117-SKY-CUBE.md:1136` ("INFERRED: slot 23 at 0x1425f1a3e makes the smaller levels, each the mean of four (`generate_mips.fx`, `0x14239c600`)"): **still INFERRED (confirmed 2026-12-31 that the call is texture vtable `+0xB8`; mipper/`generate_mips.fx` link NOT proven; old line left open, not confirmed)**.
+- `ANNO117-SKY-CUBE.md:1173` ("what the vt23 call on TmpHDRITarget at 0x1425f1a3e is (mip generation or barrier; INFERRED)"): **confirmed 2026-12-31** that it is slot `+0xB8` of the texture object's vtable (not the sky manager's table); what the target does remains **INFERRED/UNKNOWN**.
+- `ANNO117-05-CONFIG.md:1089` ("`SpringEnabled` of an ANIMATION_TRANSFORM (+0x48) | not read | 1: portrait_light_unrest_scene"): see (b), now read.
+
+## (b) The portrait-light spring: `0x1423188f0`
+
+**Short answer.** `0x1423188f0` is **not a harmonic spring and has no stiffness, damping or time step**. It is the engine's raycast/height-clamp + phase-twist spring (same algorithm as Anno 1800): per evaluation it casts a ray from the transform position along a quaternion-derived direction to the world/terrain, clamps `SpringOffset - hitDistance` into `[SpringMin, SpringMax]` and moves the position along that direction, then advances a phase by the projection of the position delta onto a quaternion axis divided by `SpringOffset`, and rotates the quaternion in place by `-phase` about the normalized axis. Its only state is the previous position (`arg1+0x28..0x30`) and the phase (`arg1+0x34`), both updated at the end; there is no dt read and no stored velocity. `floats 0x1423188f0` has only `-0, 1, -1, 0.5, π, 2π`.
+
+**Call and configuration.**
+- `0x14a471360` (ANIMATION_TRANSFORM runtime evaluator, slot 29 via stub `0x142317f70`) calls `0x1423188f0(arg1, arg2, arg3)` at `0x14a471401`, only if: conditions gate `0x14abba0f0(arg1,arg2)` passes, the object is not skipped (`arg2+0x38 & 0x20`, or object state 5/6), and config byte `+0x48` (`SpringEnabled`) != 0 (`0x14a4713ec`). After the spring it runs alignment (`0x142318f60`), position offset (`0x1423180d0`), rotation (`0x1423184a0`).
+- Reader `0x14a477830` stores `SpringEnabled -> +0x48`, `SpringMin -> +0x4c`, `SpringMax -> +0x50`, `SpringOffset -> +0x54` (confirmed via `anno_research both about SpringEnabled/SpringMin`: fields `+0x48`, `+0x4c`, `+0x50`, `+0x54`; float reader `0x14042e8e0`, bool `0x140400350`).
+- Shipped 117 census: `SpringEnabled` appears 9,127 times in 1,793 `.cfg`; 9,126 are `0`, exactly one is `1`: `data/base/graphics/portrait/hdri/portrait_light_unrest_scene.cfg` (asset 82380 "Portrait Light Unrest", kind PortraitLightSetup; named in `assets.xml` line 216094). `SpringMin` values shipped: `-0.1` (9,091), `1.9` (18), `-0.100000` (9), `0.1` (5), `1.55` (2), `0.100000` (1), `2.9` (1). The exact `SpringEnabled/Min/Max/Offset` values of `portrait_light_unrest_scene.cfg` were **not extracted** in this pass (UNKNOWN; file not extracted to scratch).
+
+**Whole formula (arg1 = state node `rdi`, arg2 = transform state `rbx`, arg3 = config `r8`; all coordinates float32).**
+
+Inputs:
+- `P_prev = (f[arg1+0x28], f[arg1+0x2c], f[arg1+0x30])` — position from the previous evaluation (same space as `P`; world target transform; unit not re-proven, metres expected).
+- `phi_prev = f[arg1+0x34]` — phase in radians.
+- `P = (f[arg2], f[arg2+4], f[arg2+8])` — current transform position; `q = (f[arg2+0xc], f[arg2+0x10], f[arg2+0x14], f[arg2+0x18])` — quaternion `(x,y,z,w)`.
+- `SpringMin = f[arg3+0x4c]`, `SpringMax = f[arg3+0x50]`, `SpringOffset = f[arg3+0x54]` (floats).
+
+Order of steps:
+1. If `arg3 == 0` return (`0x1423188f0 test r8,r8; 0x1423188f3 je 0x142318f53`).
+2. Normalize the quaternion by `inv = 1 / (qx² + qy² + qz² + qw²)` and form the direction vector `d` from `q` (`0x142318949..0x142318aad`); stored at `[rsp+0x38..0x40]`. The exact local axis mapped to `d` was not re-derived today; the old 1800 note says down vector `R(q)·(0,-1,0)` — **INFERRED**, same code structure.
+3. Ground ray: `world = [0x1472e7260]`; if `world+0x20 != 0` and `[world+0x20]+0x60 != 0` (`0x142318ac2/0x142318acf`), call `0x1423d9ae0([world+0x20]+0x60, &P, &d, &hit, 0, &hitDistance)` at `0x142318af6`. If it returns true:
+   - `h = max(min(SpringMax, SpringOffset - hitDistance), SpringMin)` — instructions `vsubss` (`0x142318b08`), `vminss` (`0x142318b17`), `vmaxss` (`0x142318b1b`); range is `[SpringMin, SpringMax]` when `SpringMin <= SpringMax`, else `SpringMin` (max applied last). Units: same length unit as ray/hit distance and SpringOffset (metres expected, not re-proven).
+   - `P := P - d * h` (`0x142318b36`, `0x142318b47`, `0x142318b50`, one component each).
+   Else (no world, no provider, or ray miss) `P` is unchanged (`0x142318b55`).
+4. Normalized twist axis: form vector `a` from `q` (`[rsp+0x130..0x138]` and `xmm9`); `v2 = sqrt(ax² + ay² + az²)` (inline `vsqrtss` when non-negative, else `0x1451e58c8` at `0x142318e0c`); if `v2 > 0`: `n = a / v2`, else `n = (0,0,0)` (`0x142318e23..0x142318e4c`). Which local axis `a` is (old note: local Z) is **INFERRED** today; the rotation matrix of `q` is used.
+5. Phase: `deltaP = P - P_prev` (after step 3); `dot = dot(b, deltaP)` where **`b` is a separate quaternion-derived phase vector** (refute fix: `t31` at `0x142318d41` uses products `t17,t19,t20,t22`; components: for deltaP.y `qw*t20 - qx*t19 + qy*t22 + qz*t17`, for deltaP.x `qw*t17 + qx*t22 + qy*t19 - qz*t20`, for deltaP.z `qw*t19 + qx*t20 - qy*t17 + qz*t22`); it is NOT the normalized twist axis `a` of step 4 (`t32 = qw*t29 + qx*t24 + qy*t30 - qz*t26`, `t33 = qw*t30 + qx*t26 - qy*t24 + qz*t29`, `home_20 = qw*t26 - qx*t30 + qy*t29 + qz*t24`, products `t24,t26,t29,t30`). Then
+   - `phi = phi_prev - dot / SpringOffset` (code computes `dot/(2π·SpringOffset) + dot/(2π·SpringOffset)` = `dot/(π·SpringOffset)`? exact bytes: `xmm0 = 2π * f[arg3+0x54]` at `0x142318d2f`, `xmm1 = dot/xmm0` at `0x142318d45`, `xmm0 = xmm1 + xmm1` at `0x142318d49`, `xmm1 = xmm0 * π` at `0x142318d4d`, `xmm0 = phi_prev - xmm1` at `0x142318d5a`; algebraically `phi_prev - 2·dot/(2π·SpringOffset)·π = phi_prev - dot/SpringOffset`).
+   - `phi_new = fmodf(phi, 2π)` via `0x142318d62 e8 c1 75 ec 02` -> `0x1451e0328`; if `phi_new < 0`: `phi_new = (phi_new + 2π == 2π) ? 0 : phi_new + 2π` (`0x142318d95..0x142318da0`); range `[0, 2π)`. Store `f[arg1+0x34] = phi_new` (`0x142318dae`).
+   - `SpringOffset` is the divisor: if it is 0 the result is inf/NaN (no guard in the code).
+6. Twist: `c = cosf(phi_new * 0.5)` (call `0x14076e070` at `0x142318db3`), `s = sinf(-phi_new * 0.5)` (call `0x14076e2d0` at `0x142318dcc`). Quaternion `q` is rotated in place (`0x142318e6c..0x142318efd`) by angle `-phi_new` about normalized axis `n`: rotation quaternion `r = (n_x·s, n_y·s, n_z·s, c)` combined with `q` by Hamilton product; exact component permutation in the generated code was not fully mapped (see UNKNOWN). Old 1800 note calls this "local Z twist `q * Rz(-phase)`"; **INFERRED axis for 117**.
+7. Store `P_prev = P` (`0x142318f40 vmovsd [rdi+28h]`, `0x142318f4c mov [rdi+30h],eax`) and return.
+
+**Portrait light note.** The shipped single use of `SpringEnabled=1` is `portrait_light_unrest_scene.cfg`. Whether a portrait scene has a world/terrain object under the light so the ray at `0x142318af6` hits is **UNKNOWN** (not traced; old note also says UNKNOWN). If no world/hit, the position stays and only the twist runs if `q`/phase change; in a static portrait nothing changes visually.
+
+**Old-note marks for (b):**
+- `python-to-rust.md:2151` ("PROVEN 0x1423188f0: feels for the ground with a ray (0x142318af6); without a world (0x142318ac2, 0x142318acf) or a hit (0x142318afd) its place stays ... UNKNOWN: whether the game has ground under a portrait; not built: the turn about its own z axis as it travels (0x142318d45 to 0x142318efd)"): **confirmed 2026-12-31** (ray, world checks, miss branch all re-read); "own z axis" stays INFERRED axis identity.
+- `shared/fixes/animation-and-feedback.md:287` (1800 spring formula: raycast `R(q)·(0,-1,0)`, `clamp(SpringOffset - hit, SpringMin, SpringMax)`, phase `fmod(phase - dot(R(q)·(1,0,0), delta_pos)/SpringOffset, 2π)`, local Z twist): **confirmed 2026-12-31 for 117's structure** (clamp and phase formulas match byte-for-byte in algebra); axis names (down / X / Z) for 117 are **INFERRED** from the 1800 note, not re-derived.
+- `shared/fixes/animation-and-feedback.md:295` ("117 spring uses same raycast/phase/local-Z twist formula with config names, runtime prev position +0x28/+0x2c/+0x30, phase +0x34"): **confirmed 2026-12-31** (offsets and operations re-read; "local Z" axis identity INFERRED).
+- `ANNO117-05-CONFIG.md:1089` ("`SpringEnabled` ... not read"): **WRONG, 2026-12-31: `0x14a471360` reads byte `t3+0x48` at `0x14a4713ec` and calls `0x1423188f0` at `0x14a471401`; reader `0x14a477830` stores it; one shipped 1 in `portrait_light_unrest_scene.cfg`**.
+- `ANNO117-ANIMATION-MAP.md:58-59` (evaluator `0x14a471360`, spring call at `0x14a471401`): **confirmed 2026-12-31**.
+- Job wording "with stiffness, damping and the time step": **WRONG/NOT PRESENT** — no stiffness, damping, velocity or time-step field exists in `0x1423188f0`; only `SpringMin/SpringMax/SpringOffset`, cached position and phase.
+
+## Evidence table (spring + call)
+
+| Address / bytes | What the code does there | Viewer use | Find again |
+|---|---|---|---|
+| `0x1423188f0 4D 85 C0` / `0x1423188f3 0F 84 5A 06 00 00` | `test r8,r8; je return` — null config guard for the spring step | `turning.rs` motion math (not cited) | function start; `test r8,r8` |
+| `0x14231890c C4 C1 7A 10 40 4C`; `0x14231891e ...40 50`; `0x14231892a ...40 54` | loads `SpringMin` (+0x4c), `SpringMax` (+0x50), `SpringOffset` (+0x54) from config | same | offsets +0x4c/+0x50/+0x54 in `0x1423188f0` |
+| `0x142318af6 E8 E5 0F 0C 00` | calls `0x1423d9ae0(provider, &P, &d, &hitNormal, 0, &hitDistance)` — ground/world raycast | viewer has no terrain raycast (old note) | call target `0x1423d9ae0`; world global `0x1472e7260` |
+| `0x142318b08` (`vsubss`), `0x142318b17` (`vminss`), `0x142318b1b` (`vmaxss`) | `h = max(min(SpringMax, SpringOffset - hit), SpringMin)` | not built as such | bytes after `0x142318afb test al,al` |
+| `0x142318b36/b47/b50` | stores of `P - d*h` into `P.x/P.y/P.z` (`vmovss [rbx]`, `[rbx+4]`, `[rbx+8]`; refute fix: these are stores, `vsubss` at `0x142318b3a` y and `0x142318b4c` z, x computed before store) | — | three `vmovss [rbx+off]` stores |
+| `0x142318d2f` (`vmulss [rsi+54h]`), `0x142318d45/49/4d/5a`, `0x142318d62 E8 C1 75 EC 02` | phase update `phi - dot/SpringOffset`, wrapped with `0x1451e0328` (fmodf) and 2π correction | — | call `0x1451e0328`; constants `0x1463242b8` (2π), `0x146324188` (π) |
+| `0x142318db3 E8 B8 52 45 FE`; `0x142318dcc E8 FF 54 45 FE` | `cosf(phi/2)`, `sinf(-phi/2)` (calls `0x14076e070`, `0x14076e2d0`) | — | sin/cos call sites; `0x146323af0` = 0.5 |
+| `0x142318e6c..0x142318efd` | in-place quaternion update by axis/angle (`q'` combine with `(n·s, c)`) | `rdm_skin._spring_step` (old) | block before `0x142318f02` load of position |
+| `0x142318f40 vmovsd [rdi+28h]`; `0x142318f4c 89 47 30` | stores current `P` into state node `arg1+0x28..0x30` (prev position) | — | stores at function end |
+| `0x14a4713ec` (`cmp byte [t3+48h],0`), `0x14a471401` call | evaluator calls spring only when `SpringEnabled` (+0x48) is nonzero | — | caller `0x14a471360` |
+| `0x14a477830` | reads `SpringEnabled/SpringMin/SpringMax/SpringOffset` tags into `+0x48/+0x4c/+0x50/+0x54` | `cfg.rs`/turning reader | tag reader address |
+
+## Counts (this job's findings)
+
+- **PROVEN:** 12 items (slot-23 call identity/location; cube 8 levels vs 1-level path no call; allocator/store chain; mipper table/slot + generate_mips.fx loader; spring caller/condition; config offsets/readers; raycast+world guards; clamp+position formula; phase formula+range; twist sin/cos+quaternion update; prev-position store; no stiffness/damping/dt; refute fix count 11→12).
+- **INFERRED:** 4 (slot 23 = mip generation/mean-of-four; `generate_mips.fx` link; spring axis identities down/X/Z and quaternion component permutation; portrait world/terrain hit).
+- **UNKNOWN / NOT FOUND:** 5 (texture object vtable address and slot-23 target body — protected allocator `0x14a686520`; exact `SpringMin/Max/Offset` values of `portrait_light_unrest_scene.cfg`; exact unit of SpringOffset/ray distance; t2 texture object layout beyond old lead; shader `sky.fx` lod formula not re-read today).
+
+## Not checked / protected
+
+- No protected code at/above `0x1478ed000` was read; `0x14a686520` and any target behind the render-target vtable slot are marked protected/UNKNOWN (call-site mention only).
+- `portrait_light_unrest_scene.cfg` was not extracted; only `anno_research both about` counts used.
+- `sky.fx` `csFilterReflection` lod formula comes from old doc, not re-read today.
+- No viewer run; no file outside `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job246\` was written.
+
+
+## Job 247 — Anno 117: where a lava river lies and how it moves (subagent 247; merged 2026-12-31)
+
+## Short front summary
+
+- **Path**: there is no lava mesh, decal or separate spline file. The river is a **River object (asset GUID 1001608)** inside the island's **`gamedata.data`** (inside `*.a7m`): a `BezierPath` / `Path` / `BezierCurve` whose points carry `p` (3D place), `w` (width) and `u0` (three flow speeds). `River.RenderFlags` bit `IWF_LAVA = 4` marks it lava; `River.LavaFlowOffset` and `River.RenderOrder` complete it. The island's ground heights are in **`rd3d.data`** (`Terrain/CoarseHeightMap`, int16, 1/256 m; old lead). The running game builds the strip at runtime with **`0x142511c30`** (wrapper/culler) calling **`0x1425136b0`** (strip builder).
+- **Width**: per-point **`w`**, **half** to each side (`point ± 0.5 * w * horizontal side vector`), interpolated linearly along the straight cuts between points; confirmed in the code of `0x1425136b0` today. Shipped `w` samples are 0.79–21.1 across 117 rivers (old reading of five islands, not re-decoded today).
+- **Height**: the builder copies the spline point's **`p.y`** unchanged; it does not sample `rd3d` terrain. The shipped vertex shader `vsRiver` adds **`cIWHeightOffset` only if `ENABLE_HEIGHT_OFFSET` is defined**; the compiled variant's defines and the value of `cIWHeightOffset` were NOT read (the material constructor `0x14257e590` (87 B) tail-jumps to `0x14ae2aef0` (protected >=0x1478ed000; body NOT read, UNKNOWN; refute fix — remove any instruction count/scrambled claim)). The lava hull/domain shader then adds a normal displacement: `+0.25 - (2*|ShoreIndex-0.5|)^2` (so +0.25 m at the centre, 0 at both shores), plus material displacement, minus `(1-appearFac)` and `-3*(1-disappearFac)`. So **height above terrain is not a constant in shipped files**; it comes from authored `p.y` + shader displacement (+ optional `cIWHeightOffset`). The old viewer measurement (mirrored river points 0.87 m median above the volcano mesh) is a lead only, not re-measured today.
+- **Flow**: lava scrolling uses **world-space XZ flow texture `cInlandWaterClusterFlowTex`**, not the vertex `FlowSpeed` (`u0`) directly inside `psRiverLava`. `DetermineRiverFlow` fetches 2×2 texels on a world grid; `rg*2-1` is direction XZ, `w` is speed factor (texture is generated from the river strips' `u0` speeds; exact GPU generation pass NOT read today).
+  Time is **`GetLavaTime()`**: `cTimer.x` (shader seconds) when lava is growing/permanent; when lava is off/fading out it subtracts `t_off = -cLavaTimer` and adds `10*(1-exp(-t_off/10))` — i.e. it slows and freezes rather than reversing. **refute fix:** `cLavaTimer = max(0, (u32[obj+0x2c] - q[0x1472e72a0][+0x248] + [obj+0x38]) / 1000)` [s], negated if `byte[0x1472e72a0][+0x324] == 0`; `obj = [[0x14746f610]+0x3dc8]` (bytes `0x142565e14 sub rax,[rdx+248h]` on rdx=[0x1472e72a0], `0x142565e11 mov eax,[rcx+2c]`, `0x142565e1b add rax,[rcx+38h]` on rcx=obj; not scene_ms - obj[+0x248]).
+- **Phase → river**: all rivers of the volcano island share the **same** global timer/switch; no per-river phase. Shipped `assets.xml` today: **Phase 2 Eruption 144837** `LavaConfig { HasLava=1, FadesInLava=1, FadeStartTime=3000 }` (3 s after phase start lava turns on and spreads from the river starts via `LavaAppearFac`). **Phase 3 Winter 145212** `LavaConfig { HasLava=1, FadesOutLava=1, FadeStartTime=600000 }` (600 s = 10 min after phase start lava turns off and fades out). **Prelude 144831**, **Inactive 145352**, **Bloom 145213** have no `LavaConfig`. A river with `LavaFlowOffset < -9998` (old data lead: one lasting river at -9999) is **permanent lava** in the shader regardless of timer/phase.
+
+## Evidence table
+
+| # | Claim | Evidence (today, 2026-12-31 unless noted) | Label |
+|---|---|---|---|
+| 1 | River data lives in island `gamedata.data` (`*.a7m`), point tags `p`, `w`, `u0`, River fields `RenderFlags`, `LavaFlowOffset`, `RenderOrder`; heights in `rd3d.data` | Lead from `ANNO117-BEZIERPATH.md` §12.3 and `particles-and-effects.md:202-205`; shipped `.a7m` extracted (`roman_dlc01_island_continental_01.a7m`, 17,898,714 bytes from `zz_patchfiles_300.rda`), but its payload is packed/compressed so tags not greppable. `both about 1001608` today confirms asset "River" GUID 1001608 in 117 `assets.xml` line 60. Tag readers: `0x142280f20` one point (`p` +0, `i` +0x0c, `o` +0x18, `d` +0x24, `w` +0x2c, `u0` +0x30) from old doc, not re-run. | path PROVEN data existence; per-tag read INFERRED/old; shipped counts old |
+| 2 | Width = half `w` to both sides, straight cuts between points | `0x1425136b0` (5615 bytes, called at `0x1425123a5` in `0x142511c30`): corners computed as `f[v49] * v71 * 0.5 + f[v49-0xc]` etc. (x/y/z), normal/tangent/side cross products, flags `home_20|2`, right shore `|4`. `w` is point+0x10 (record stride 0x1c = 28 bytes: p 3 floats, w 1, speeds 3). **refute fix:** straight cuts/no handles PROVEN for builder input: 28-B record has p 3f +0, w +0xc, speeds 3f +0x10..+0x18, no handle fields; interpolation at `0x14251389b` is linear `v*t3+v`; only upstream 28-B record construction from BezierPath points (`i/o/d`) is UNKNOWN. | builder PROVEN today; straight cuts PROVEN; upstream handle conversion UNKNOWN |
+| 3 | Mesh has no terrain sampling and no fixed height offset; y = `p.y` | `0x1425136b0` corner y uses `f[v49-8] * ... * 0.5 + f[v49-8]` — side vector's y is 0 (`v72 = 0`), so y = point y. No read of `rd3d` in builder. | PROVEN today |
+| 4 | Shader optional height offset and displacement | Shipped `water_inland_water.fx` extracted today (86,455 bytes): `vsRiver` lines 435-441 `#ifdef ENABLE_HEIGHT_OFFSET input.Position.y += cIWHeightOffset;`; `dsRiverLava` lines 1436-1446: `disp = cLavaDisplacement*(clamp(LavaDisplacement(noiseGrad.w),-1,1)-cLavaDisplacementMidlevel); disp += 0.25 - 1*(pow(2*abs(o.ShoreIndex-0.5),2)); disp *= o.Alpha; disp -= (1-appearFac); disp -= 3*(1-disappearFac); o.PositionWS += disp*o.NormalWS;`. `cIWHeightOffset` declared `constants_inland_water.fxh` line 24 ("Moves the inland water in y direction"). | PROVEN shader; compiled defines UNKNOWN; cIWHeightOffset value NOT FOUND |
+| 5 | `LavaRiverDefault` = `vsRiver` / `hsRiverLava` / `dsRiverLava` / `psRiverLava` | `water_inland_water.fx:2161 technique LavaRiverDefault` confirmed in extracted file (old `ANNO117-LAVA-RIVER-SHADING.md:12` confirmed). | PROVEN today |
+| 6 | Flow direction/speed source in lava shader | `DetermineRiverFlow` lines 111-179: world uv `(PositionWS.xz - cClusterFlowOriginWS)*cClusterFlowRecSizeWS - halfTexel`; 2x2 `TEXELFETCH2D(cInlandWaterClusterFlowTex,...,0)`; `Texels.Direction = (rg*2-1, 0)*cIWWaveSpeed`; `Texels.Speed = tmpValue.w`; bilinear weights `frac`; `result.Direction = interpolated.rg*2-1`; `result.Speed = interpolated.w` unless `ISF_USES_FLOW_TEX_FROM_FILE` then 1. `u0` per river point is documented `FlowSpeed` TEXCOORD(4): "x = speed at left shore, y = at river center, z = at right shore" (line 235) and passed through `vsRiver` line 450; how the cluster texture is generated from strips (old note: flow picture 0x142513c40) not re-read today. | shader PROVEN today; texture generation UNKNOWN/old |
+| 7 | Lava flow formula | `LavaNoiseGrad` lines 1294-1330 in extracted shader (`LavaDisplacement` 1334-1337; refute fix; full formulas below). | PROVEN shader today |
+| 8 | Lava appear/disappear/permanent rules | `functions_inland_water.fxh` extracted today (76 lines, 2,344 B; refute fix; formulas below). | PROVEN today |
+| 9 | Timer `cLavaTimer` | `Anno117.exe` bytes today at `0x142565e14 48 2B 82 48 02 00 00 sub rax,[rdx+248h]` (scene time minus object+0x248), `0x142565e1b 48 03 41 38 add rax,[rcx+38h]`, `0x142565e24 C5 FA 5E 0D ... vdivss xmm1,xmm0,[0x1463245bc]` (constant 1000), `0x142565e2c C5 BA 5F D1 vmaxss xmm2,xmm8,xmm1` (max with 0), `0x142565e30 44 38 B2 24 03 00 00 cmp byte [rdx+324h],r14b`, `0x142565e39 vxorps` negate when off. **refute fix:** +0x248/+0x324 are on global `[0x1472e72a0]` (rdx), +0x2c/+0x38 on obj (rcx = `[[0x14746f610]+0x3dc8]`); full formula `max(0,(u32[obj+0x2c]-[0x1472e72a0][+0x248]+[obj+0x38])/1000)` negated if `byte[0x1472e72a0][+0x324]==0`. Function `0x142564bd0` (6905 bytes, cbPerFrame writer; used at 0x14256447b). | PROVEN today |
+| 10 | Phase LavaConfig shipped values | `both about` today reads 117 `assets.xml`: 144837 Phase 2 Eruption lines 1555328-331 `HasLava 1, FadesInLava 1, FadeStartTime 3000`; 145212 Phase 3 Winter lines 1555537-540 `HasLava 1, FadesOutLava 1, FadeStartTime 600000`; reader `0x142bcb990` takes HasLava→+0, FadesInLava→+1, FadesOutLava→+2, FadeStartTime→+8. `both about 144831/145212/144837` confirms phase names. 144837 is "Phase 2 - Eruption"; 145212 "Phase 3 - Winter". | PROVEN today (shipped + reader) |
+| 11 | Phase-start lava switch (HasLava off → stopped 300 s ago; FadesOut→running since 300 s; FadesIn→stopped since 300 s; at FadeStartTime switch becomes FadesIn) | Old note `particles-and-effects.md:219-229` citing `0x142d30cd8..0x142d30d51` and `0x142d2eea9`; today `both about 0x142d30cd8` shows it lies inside function **`0x142d304a0`** (3392 bytes, `VolcanoEruptionManager::StartPhase`), not a function start. Not re-read line by line today. | INFERRED (old lead) |
+| 12 | One lasting river with `LavaFlowOffset -9999` (offset<-9998 = permanent) | Old data reading `particles-and-effects.md:204`; permanent condition itself PROVEN in shipped shader (`functions_inland_water.fxh` and `psRiverLava` line 1479). | permanent rule PROVEN; shipped count/value old |
+| 13 | `cIWHeightOffset` value (old INFERRED 0) | Constructor `0x14257e590` (87 B) tail-jumps (`e9 5b c9 8a 08`) to `0x14ae2aef0` (protected >=0x1478ed000; body NOT read, UNKNOWN; refute fix: no instruction count/scrambled claim). `run 0x14257e590 rcx=@a` stopped outside exe. Old note says Python interpreter read it; no value in shipped file. | NOT FOUND / INFERRED old |
+
+## Formulas (whole, with sources/units/range)
+
+All from shipped `data/shaders/fx/water_inland_water.fx` and `data/shaders/include/functions_inland_water.fxh`, extracted 2026-12-31 from `shaders.rda`.
+
+### 1. Strip geometry (`0x1425136b0`, confirmed today)
+For each river point `P_i = (x_i, y_i, z_i)` (m, world), width `w_i` (m), cut every segment into pieces (viewer `pieces`; game tessellation later on GPU):
+```
+P(s) = lerp(P_i, P_{i+1}, s)       w(s) = lerp(w_i, w_{i+1}, s)       s∈[0,1)
+tangent = normalize(direction of course, horizontal component)
+side = horizontal perpendicular, unit length (side.y = 0)
+corner_left/right = P ± 0.5 * w * side      (m; y unchanged = P.y)
+vertex writes: position, packed normal/tangent/side (bytes = floor((v*0.5+0.5)*255+0.5)),
+               texcoord (along distance m, across 0 or w), speeds u0 (3 floats),
+               flags (start=2, end=4, right_shore=1, or'ed)
+```
+**Refute fix (M1/M2/M5):** straight cuts are PROVEN for the builder input (no handle fields); if flags & IWF_LAVA (4), each segment is split in CPU into 5 collinear pieces (`s = 0,0.2,...,0.8` + next point; `0x1425137a6` bit4 check, reserve `5*(n-1)+1`, inner loop `0x142513880..91a` lerp p/w/speeds; `0x14251389b v*t3+v`); non-bit4 rivers keep n points; upstream conversion of BezierPath points (`i/o/d`) to 28-B records is UNKNOWN; point tags `p`/`w`/`u0` read is INFERRED/old; `RenderFlags & 4 (IWF_LAVA)` marks lava and `& 8 (IWF_REVERSE)` reverses order/swaps shores (builder checks bit 4 and bit 8 in `0x1425136b0`; bit values from shipped `functions_inland_water.fxh`).
+
+### 2. Flow lookup (`DetermineRiverFlow`)
+```
+uv = (PositionWS.xz - cClusterFlowOriginWS) * cClusterFlowRecSizeWS - halfTexel  (refute fix: halfTexel subtracted BEFORE flip; halfTexel = oneTexel*0.5, oneTexel = cClusterFlowTextureSize.zw)
+if (cIWShaderFlags & ISF_USES_FLOW_TEX_FROM_FILE) uv.y = 1 - uv.y
+uv_texel = uv * cClusterFlowTextureSize.xy
+T00..T11 = cInlandWaterClusterFlowTex[TEXELFETCH2D at uv_texel + (0,0),(0,1),(1,0),(1,1), mip 0]  (RGBA8, values 0..1)
+f = frac(uv_texel); W00=(1-fx)(1-fy), W01=(1-fx)fy, W10=fx(1-fy), W11=fx fy
+direction_t = (T_t.r*2-1, 0, T_t.g*2-1) * cIWWaveSpeed        (dimensionless; cIWWaveSpeed from material)
+speed_t     = T_t.w                                           [0..1]
+result.Direction = (interp.r*2-1, 0, interp.g*2-1)            [-1..1]
+result.Speed     = interp.w  if !(cIWShaderFlags & ISF_USES_FLOW_TEX_FROM_FILE) else 1
+```
+
+### 3. Lava time (`GetLavaTime`, `functions_inland_water.fxh`)
+```
+if cLavaTimer > 0 || cIWLavaFlowOffset < -9998:
+    lavaTime = cTimer.x                                   [s]
+else:
+    t_off = -cLavaTimer                                   [s, >=0]
+    lavaTime = cTimer.x - t_off + 10 * (1 - exp(-0.1 * t_off))   [s]
+```
+`cTimer.x` = shader global scene time in seconds; `cLavaTimer` (s) from CPU:
+```
+cLavaTimer = max(0, (u32[obj+0x2c] - q[0x1472e72a0][+0x248] + [obj+0x38]) / 1000)   [s]   (refute fix)
+if byte[0x1472e72a0][+0x324] == 0: cLavaTimer = -cLavaTimer
+obj = [[0x14746f610]+0x3dc8]
+```
+(`obj` is the inland-water/volcano object at `[scene+0x3DC8]`; +0x248 start ms, +0x324 on/off switch; bytes at 0x142565e14..0x142565e39.)
+
+### 4. Lava noise scroll and temperature (`LavaNoiseGrad`, lines 1294-1330; `LavaDisplacement` 1334-1337; leaf overload call 1318-1321; refute fix)
+For each flow texel `k` with speed `S_k = speed_t ∈ [0,1]`, direction `D_k = direction_t` (includes `cIWWaveSpeed`):
+```
+offset   = cLavaSpeedOff
+sf_k     = saturate(1 - 2*(S_k + offset))                           [0..1]
+compress = cLavaSlowCompress * 5 * uv.x                             (uv.x = along-distance texcoord)
+bend     = cLavaSlowBend * 100 * |ShoreIndex - 0.5|^2               (ShoreIndex 0..1)
+total    = compress + bend
+rate_k   = cLavaSpeedMult * lerp(saturate(S_k + offset), 1, saturate(sf_k * cLavaSlowCompress))
+pos_k    = PositionWS - rate_k * lavaTime * D_k + (sf_k * total) * D_k     [m]
+[noise, gradient] = weighted sum_k W_k * LavaNoise(pos_k, PositionWS, maxDetail, S_k)
+noiseGrad.xyz *= -cLavaNoiseFactor
+noiseGrad.w = -cLavaNoiseFactor * noiseGrad.w + cLavaNoiseOffset
+              - cLavaNoiseSpeedOffsetFactor * saturate(result.Speed + offset)
+```
+Then `LavaMaterial(noiseVal) = LinearStep(cLavaNoiseLavaClamp, cLavaNoiseStoneClamp, noiseVal)` (0 = lava, 1 = stone), `LavaDisplacement(noiseVal) = -1 + 2*LinearStep(cLavaNoiseDispMin, cLavaNoiseDispMax, noiseVal) ∈ [-1,1]`.
+All `cLava*` constants come from the material constructor (0x14257e590 → protected 0x14ae2aef0, body NOT read/UNKNOWN) and are NOT in shipped files; old note says the viewer reads them via interpreter. This job did not re-extract numeric values.
+
+### 5. Appear (spread front) and disappear (`functions_inland_water.fxh`)
+`flowOffset = cIWLavaFlowOffset` (m? used as offset along river length; shipped per-river integer; old lead).
+```
+LavaAppearFac(flowOffset, xTexCoord):        xTexCoord = along-distance texcoord (m)
+  if cLavaTimer < 0 || flowOffset < -9998: return 1
+  appear = cLavaSpreadSpeed * cLavaTimer - flowOffset
+  return LinearStep(appear + 2, appear - 2, xTexCoord)   // 1 for x <= appear-2, 0 for x >= appear+2
+LavaDisappearFac(flowOffset, xTexCoord):
+  if cLavaTimer > 0 || flowOffset < -9998: return 1
+  disappear = cLavaSpreadSpeed * (-cLavaTimer) - 15
+  return 1 - saturate(0.005 * disappear)
+```
+In `dsRiverLava` the vertex is culled (`o.Position = FLT_NAN`) when `appearFac * disappearFac <= 0`. In `psRiverLava`, `temporaryLava` vs `permanentLava = cIWLavaFlowOffset < -9998`; if `cLavaTimer < 0 && !permanentLava`, `disappear = LinearStep(-20, 0, cLavaTimer)`, then temperature rises `tempFac += saturate(1 - disappear)` (cools out); alpha fades with `LinearStep(-5,0,cLavaTimer) + LinearStep(0,0.5,RefractionDepthWS)`.
+
+### 6. Hull tessellation (`TessFactor`, lines 1354-1362; struct 1348-1352, `hsRiverConstant` 1364-1388; refute fix)
+```
+dist = max(distance(posWS, cCameraBuffer[CAMERA_JITTERED].CamPosition.xyz) - 20, 0)   [m]
+power = floor(6 - log2(0.075 * dist))
+fac = clamp(2^power, 4, 64)
+```
+(`0.075` 1/m; output 4..64; edge factor per edge midpoint, inside per patch centre.)
+
+### 7. Flow / wave scroll (`GetWaveTexCoord`, line 182)
+```
+flowSpeed = max(0.01, flowSpeedIn^2)
+speed = maxSpeed * length(flowDir.xz) * flowSpeed
+rotateCosSin = normalize(flowDir.xz * (-1,1))
+scroll = speed * (cTimer.x, 0)
+uv = frac(rotate(texCoord, rotateCosSin) + scroll)
+```
+(Used for normal/foam textures; lava temperature scroll is formula 4.)
+
+## Shipped checks today
+- Extracted and read `water_inland_water.fx` (86,455 B), `constants_inland_water.fxh` (3,812 B), `functions_inland_water.fxh` (2,344 B), `functions_water.fxh` (60,125 B) from 117 `shaders.rda`.
+- `both about` today read shipped 117 `assets.xml`: `River` GUID 1001608 line 60; phases 144831/144835/144837/145212/145352/145213; fields `HasLava`, `FadesInLava`, `FadesOutLava`, `FadeStartTime`, `LavaConfig`. `VolcanoEruptionBalancing 144830` names `VolcanoAsset 144835` (line 1556338).
+- Extracted 117 `roman_dlc01_island_continental_01.a7m` (17,898,714 B), `.a7me`, `.a7minfo` into scratch; payload packed, so River counts/widths/offset values were NOT re-read from it today. Old reading (`ANNO117-BEZIERPATH.md` §12.3, `particles-and-effects.md:202-205`): 7 River objects with IWF_LAVA on that island, one lasting `LavaFlowOffset -9999`; across five islands `w` 0.79–21.1 (419 samples), `u0` each 0–8; 151 River curves in 117.
+- Exe reads today: `short` 0x1425136b0, 0x142511c30, 0x14257e590, 0x142564bd0 (with `code` near 0x142565e14); `callers 0x142512560` (0 direct callers); `both about 0x142d30cd8` (inside 0x142d304a0); `run 0x14257e590` failed on scrambled body.
+
+## Old-note marks for parent to place (2026-12-31)
+- `docs/shared/fixes/particles-and-effects.md:217-218` cLavaTimer formula `max(0, scene time - start)/1000`, negated while switch off: **shape confirmed, WRONG full formula (refute fix 2026-12-31):** `0x142565e14..e41` gives `max(0, (u32[obj+0x2c] - q[0x1472e72a0][+0x248] + [obj+0x38])/1000)`, negated if `byte[0x1472e72a0][+0x324]==0`; obj `[[0x14746f610]+0x3dc8]`; old code range start `0x142565df8` lies in function `0x142564bd0` (6905 B).
+- `particles-and-effects.md:219` "(0x142d30cd8 to 0x142d30d51; LavaConfig read at 0x142bcb990)": **WRONG address as a function**: 0x142d30cd8 is inside `0x142d304a0` (3392 B, StartPhase), not a function start; LavaConfig reader `0x142bcb990` **confirmed** via `both about` today. The 300 s rules were not re-read line by line (INFERRED).
+- `particles-and-effects.md:211` "strip builder 0x142512560; flow picture ... 0x142513c40; draw 0x1425156c0": **WRONG addresses**: `0x142512560` lies inside `0x142511c30` (3619 B; 0 direct callers; 0x1425123a5 calls strip builder `0x1425136b0`); **refute fix:** `0x142513c40` lies inside strip builder `0x1425136b0` (5615 B), not `0x142511c30`; `0x1425156c0` lies inside `0x142514d90` (2655 B, flow-texture cluster manager, calls `InlandWaterCluster_FlowTex`), not a draw. Correct builder body `0x1425136b0`. Flow-texture generation pass not read today.
+- `ANNO117-LAVA-RIVER-SHADING.md:12` technique `LavaRiverDefault` `water_inland_water.fx:2161`: **confirmed 2026-12-31** in extracted shipped file.
+- `particles-and-effects.md:223` "INFERRED: cIWHeightOffset is 0": **still INFERRED / NOT FOUND**; constructor `0x14257e590` (87 B) tail-jumps to protected `0x14ae2aef0` (>=0x1478ed000; body NOT read/UNKNOWN), tool `run` stops outside exe (refute fix: remove scrambled/instruction count).
+- `particles-and-effects.md:202-205` 7 rivers, one -9999 lasting: old data reading; `.a7m` extracted today but not parsed (packed), so not reminded as confirmed.
+- `particles-and-effects.md:213-214, 220-222` phase 144837 fade-in at 3 s, phase 145212 fade-out at 600 s: shipped `assets.xml` values **confirmed today** (`both about`); behaviour at FadeStartTime (`0x142d2eea9`) not re-read today (INFERRED).
+
+## UNKNOWN / INFERRED / NOT FOUND
+- UNKNOWN: exact `cLava*` numeric material constants (scrambled constructor) and whether `ENABLE_HEIGHT_OFFSET` is defined in the compiled `psRiverLava`/`vsRiver` variant.
+- UNKNOWN: exact GPU pass/formula that builds `cInlandWaterClusterFlowTex` from river strips (`u0` speeds → RGBA flow texels); only shader sampling decoded today.
+- INFERRED: phase-start timer manipulation at 300 s (`HasLava` off, `FadesOutLava`, `FadesInLava`) from old note; containing function `0x142d304a0`.
+- INFERRED/old: River counts/widths/u0 ranges from `.a7m` (data extracted but not parsed today); height above terrain measured earlier (0.87 m median mirrored).
+- NOT FOUND: `cIWHeightOffset` value; `LavaRiver` string in exe/settings (`both about LavaRiver`: nothing); tag names in raw `.a7m` bytes (packed).
+
+## Counts
+- PROVEN: 10 (builder width/height, straight cuts/no handles, IWF_LAVA 5× subdivision, strip no terrain, shader height/displacement, technique, DetermineRiverFlow, LavaNoiseGrad, appear/disappear/permanent rules, cLavaTimer corrected formula, phase assets/LavaConfig/reader; refute fix).
+- INFERRED: 3 (phase 300 s behaviour, upstream BezierPath handle conversion to 28-B records, tag readers from old doc).
+- UNKNOWN/NOT FOUND: 6 (cLava* values, ENABLE_HEIGHT_OFFSET, flow texture generation from u0 / GPU pass (one item, refute fix double-count), cIWHeightOffset value, protected 0x14ae2aef0 constructor body, shipped river counts re-parse).
+
+
+## Job 248 — Anno 1800: how grass and small ground plants come onto terrain (subagent 248; merged 2026-12-31)
+
+Date: 2026-12-31. Time-boxed read: today's installed `Anno1800.exe` (`short`/`bytes`/`about`/`text`) + shipped archive files extracted to `job248/ship/` (`data25.rda` prop_sets.xml; `data1.rda` prop_generate.fx + includes). No game run. No Anno 117 code read or cited (the 117 Job 205 doc was read only as a lead for question shape). No repo files edited.
+
+## Front summary (what to build on)
+
+1. **Which shipped file names the grass of a ground type:** `data/config/engine/prop_sets/prop_sets.xml` (today: `data25.rda`, 61,715 B; 15 `<GroundTypes>`, 12 `<PropSet>`, **222 active `<Prop>` / 25 active `<Vegetate>1</`** (raw string counts 227/28 include 5 Prop + 3 Vegetate in XML comments; active empty GroundType 19, raw 22; refute fix)). Each `<PropSet>` has `<Large>/<Medium>/<Small>` layers (`Radius`, `ThresholdMin/Max`, optional `VegetateThresholdMin/Max`) and `<Prop>` entries: `FileName` (`.prp`, e.g. `data\graphics\props\terrain_props\vegetation\grass\grass_moderate_01.prp`), `GroundType` (name matched against the terrain material set's `<Material><GroundType>`), `Probability`, `Min/MaxScaleFactor`, `AdaptTerrainHeight`, `Vegetate`. `prop_sets.xml` is selected per island by `SessionSettings/VegetationPropSetName` (or "Default" fallback, caller `0x141dbe330`; caller code not re-read, see UNKNOWN) and applied per terrain material by **`0x141eff7d0`** (verified today): it looks up the set by name, finds the material id in the island's material list, and for each material record matches its ground-type string (`+0xb0`) against `<GroundTypes>` and appends the GroundType index to the per-material vector (layer+0x50).
+2. **Two placement paths produce grass/small plants in Anno 1800:**
+   - **(S) Static ground-cover instances stored in the terrain mesh `.tmc`:** `.../GroundObjects/None` records `{ID, FileName, PositionsXZ, RotationsY, Coverages}`. Consumer **`0x141ddf610`** (verified today) resolves each `FileName` (`0x141e91ed0`), and per instance sets position from the island matrix, **yaw = -(byte/255)·2π** (quaternion half-angle +byte/255·π, Y = **−sin(half)**, W = cos(half); refute fix sign), **coverage = byte/255** (written to instance +0x60 as alpha/coverage), colour index from a 4-round hash of `TeaRand4(int(z·8), int(x·8)) & 0xf` (first mix arg is int(z), second addend int(x); refute fix order), and tests up to 3 per-island bit-grids (skip if bit set). Scale is (1,1,1) with coverage carried separately. These are island-authored placements (grass/flowers `.prp` from the mesh), not runtime-generated.
+   - **(R) Runtime ground-cover scatter (`prop_generate.fx` GPU + CPU consumer `0x141f02fa0`):** per chunk, CPU `0x141f028c0` calls density pass `0x141e949c0` then generate pass `0x141e952a0`; the GPU builds a 128×128 density field from cones of nearby static props (`r=1-dist/radius`), blurs it, then on a hexagonal lattice tests `density = blurred.r * unblurred.g` against `ThresholdMin/Max` (or `VegetateThreshold*` when `SampleVegetateMask > 0.7`), rejects height < 0 and slope difference > 35 %, picks a material slot from terrain material coverage, and emits `GeneratedProp{Type, Position, Material}` records; CPU `0x141f02fa0` turns them into real `.prp` instances: 4-round TeaRand hash of `(int(x), int(z))`, `hash%100` walks `<Prop>` entries matching ground type and Vegetate flag by cumulative `Probability`, scale = `(1, lerp(MinScaleFactor, MaxScaleFactor, (hash%65535)/65535), 1)`, yaw = **−t·2π** (quaternion Y = −sin(tπ); refute fix sign), palette row = `hash & 0xf`, and a footprint free-cell test **free/total ≥ 0.33** on a bit-grid before placing; `0x141efa440` marks arg1's byte grid (+0x30, dims +0x08/+0x0c, cell +0x10) using spatial index `[0x1462bc708]` via `0x141e88e10` (refute fix).
+3. **What hides it:** for static `.tmc` GroundObjects, `0x141ddf610` skips any instance whose world tile bit is set in three per-island bit-grids (+0x158, +0x178, +0x198 on the object at `[0x1462bc740]+8 → +0x88`); the producers of those grids were **not read today** (candidate: building/street/decal occupation grids — UNKNOWN). For runtime scatter, `0x141f02fa0` refuses a placement unless ≥ 33 % of its footprint cells are free in the bit-grid at `arg1+0x1b8`; placed prop footprints are marked via `0x141efa440` into grid `[0x1462bc708]`, but the writer of `arg1+0x1b8` and whether buildings/streets/decals write it were **not read today** (UNKNOWN). Shader-side rejection: underwater/beach (any neighbour height < 0) and slope > 35 %.
+
+## Evidence table
+
+| Address | Bytes / call read today | What the code does (engine) | Our program use / finder |
+|---|---|---|---|
+| `0x141e03950` | `short` only (no `code` dump): calls `0x140077c70("FileName")→+0x00`, `0x140077b40("GroundType")→+0x28`, `0x1400903e0("Probability")→+0x4c`, `0x140090960("MinScaleFactor")→+0x50`, `0x140090960("MaxScaleFactor")→+0x54`, `0x140077d90("AdaptTerrainHeight")→+0x58`, `0x140077d90("Vegetate")→+0x59`; record stride 0x60 | Reads one `<Prop>` of prop_sets.xml into its 0x60-byte record; omitted fields take defaults (bools 0) | Reads the grass palette of a ground type; finder: tag strings `FileName`/`GroundType`/`Probability`/`MinScaleFactor`/`MaxScaleFactor`/`AdaptTerrainHeight`/`Vegetate` in this reader |
+| `0x141e03a00` | `short` only: reads `Radius`+0, `ThresholdMin`+4, `ThresholdMax`+8, `VegetateThresholdMin`+0xc, `VegetateThresholdMax`+0x10; **refute fix:** `v2>u4?4:v2` is length-4 name compare for `"Prop"` (`0x1443d8d00`), child Prop records stride **0x60**; layer stride 0x30 comes from old V11/`0x141e03c50`, not shown in this short | Reads a `<Large>/<Medium>/<Small>` layer of a PropSet (radius, thresholds, prop vector) | Per-layer density thresholds and radius; finder: strings `Radius`, `ThresholdMin`, `ThresholdMax`, `VegetateThresholdMin`, `VegetateThresholdMax` |
+| `0x141eff7d0` | `short` (41 lines seen): `CPropSets::Find` via `0x141e038a0`; material list `[arg1+0x10]+0x80` stride 0x120, ground-type string `+0xb0`; **refute fix:** GroundTypes vector is on global CPropSets `[0x1462bc738]+0x200` at `+0x40..+0x48` stride 0x20 (`t7=(q[t1+0x48]-q[t1+0x40])>>5`, `0x14004e8b0`); found PropSet pointer stored at material record `+0x48`; ground-type index appended to material record `+0x50/+0x58`; empty/absent material ground-type string appends index **0** | Applies a named `<PropSet>` to an island: per terrain material maps material `<GroundType>` string → GroundType index and links the material to the PropSet | The link "ground type names the grass"; finder: `0x141eff7d0` callers `0x141c62d70` (opcode 0x7d PROPGRID_ASSIGN_PROPSET) and `0x141dbe330` (default) |
+| `0x141e952a0` | `short` (first 70 lines): cCircleRadius `t8 = [0x1462bc5e8+0x8c] * Radius`; `t9=2·t8`; `t10=sqrt(3)·0.5·t9·0.75`; count = `(ceil((maxX-minX)/t9)+1, ceil((maxZ-minZ)/t10)+1)`; thresholds `[arg6+4..+0x10]/255`; stores cbPropGenerate at manager+0x310 .. +0x354 | Streams `cbPropGenerate` for a chunk+layer and runs the GPU generate techniques (dispatch observed for technique 5) | Density/gen parameters from shipped data; finder: immediates `sqrt(3)*0.5*0.75`, constant 255.0 (`0x14550de68`), field offsets 0x310/0x320/0x328/0x334/0x340/0x344/0x348..0x354 |
+| `0x141f02fa0` | `short` full; **refute fix:** key formulas verified; material ground-type index == 1 ("None") is skipped HERE (`0x141f0334b` branch, not in `0x141eff7d0`); TeaRand order `TeaRand4(int(z), int(x))`; quaternion Y = −sin(tπ) (yaw −t·2π) | CPU consumer of generated prop records (count capped 383): reads GeneratedProp entries (stride 20 B: Type+0, x+4, y+8, z+0xc, Material+0x10), looks up the material's ground-type index (skip if 1/"None"), hashes int(z),int(x) with 4-round TeaRand, picks a `<Prop>` of matching ground type and Vegetate flag by `hash%100` cumulative Probability, tests footprint on bit-grid ≥ 0.33 free, allocates instance, writes position/quaternion/scale/coverage, palette row bits, pushes to render list and marks footprint grid (`0x141efa440`) | The runtime placement formula for grass/small plants; finder: constants `0x9e3779b9`/`0x61c88647` style TeaRand mix, `0.330000013` at `0x141f0365d` path, `6.28318548` yaw |
+| `0x141ddf610` | `short` full; **refute fix:** coverage `byte/255` at inst **+0x60** (not +0x70; F3 right), scale +0x70=(1,1); yaw quaternion half-angle +byte/255·π with Y = −sin(half) (yaw −byte/255·2π); colour row from TeaRand4(int(z·8), int(x·8)) & 0xf | Static `.tmc` GroundObjects consumer: per record loads `.prp` by FileName, per instance (min of PositionsXZ/RotationsY/Coverages counts) transforms position by island matrix, tests three bit-grids (+0x158/+0x178/+0x198) and skips if set, allocates instance (`0x141e92ec0`), sets quaternion from RotationsY, coverage at +0x60, colour row; list built at cluster+0x30 stride 0x20 | Island-authored grass placements already in terrain mesh files; finder: `6.28318548`/`255` constants near `0x141ddfa18`, tag `PositionsXZ`/`RotationsY`/`Coverages`, call to `0x141e91ed0` |
+| `0x141e949c0` | `short` partial (2048 batch cap confirmed); full walk not read | Builds GPU density quads for static props (per chunk) into RT_PropDensityMRT (128×128) | Density field source; finder: cap 2048 (`MAX_NUM_PROP_CONSTANTS`), technique indices from `0x141e953e6` area |
+| `0x141efa440` | `short --bare`: callers include `0x141f02fa0` at `0x141f03a88`; **refute fix:** `0x141e88e10([0x1462bc708], arg2, arg3)` reads the spatial index; then per entry `0x141efa6c0(arg1,...)`, bounds divided by `i[arg1+0x10]`, sets bytes=1 in **arg1's byte grid** `b[z*width + x + q[arg1+0x30]]=1` (width +0x08, height +0x0c, grid ptr +0x30); caller passes `q[q[arg1+0x10]+0xb0]` as arg1, not `[0x1462bc708]` | Marks a prop's footprint cells in the free-cell/occupation grid | Hiding/occupation bookkeeping; finder: calls `0x141e88e10`, byte store `=1` loop |
+| `0x141f028c0` | noted callers of `0x141f02fa0` and `0x141e952a0` (`0x141f02e03`); body not read today | Per-chunk prop tick: resolves chunk material block, density pass, generate pass, then consumes records | Orchestrator of runtime scatter; finder: callers of `0x141e952a0` / `0x141f02fa0` |
+
+Shipped shader facts verified today from `job248/ship/.../prop_generate.fx` (data1.rda, 15,304 B):
+- cbPropGenerate (lines 38–52): `cTerrainSize`, `cChunkRectMin/Max`, `cMatIDBlockSize`, `cCircleRadius`, `cCircleCount`, `cHexagonOffset`, `cThresholdMin/Max`, `cVegetateThresholdMin/Max`.
+- Density: quad per static prop; `gradient = length(PositionPS - CenterPS)/RadiusPS.x` (psPropDensity), one-on-one additive RG target; `csPropDensityVegetate` writes `max(existing, (mask, mask>0?1:0))` with `/128.0` texel→WS (chunk rect); blur H/V **7 weights = 13 taps** (`NUM_SAMPLES 7`, loop i=-6..+6; alternate 18 weights = 35 taps; refute fix), `output.Color.g` keeps unblurred g.
+- `csPropGenerateExecute` (lines 275–454): rejects `dtID >= cCircleCount`; hexagonal lattice: `startPosX = startIndexX*cHexagonOffset.x + cCircleRadius`, row shift `uneven%2 ? cCircleRadius : 0`; rejects outside chunk; `density = densitySample.r * densitySample.g`; `type = SampleVegetateMask(positionWS) > 0.7 ? 1 : 0`; threshold pair by type; rejects if `< min || > max`; samples `hc,h0..h3` at ±cCircleRadius; `minHeight=0.0` rejects if any `h0..h3 < 0`; `slope_i = 100/cCircleRadius*|h_i-hc|`; rejects if `|slope_i - slope0| > 35` for i=1..3; `positionWS.y = hc`; finds dominant terrain material slot from `GetMaterialCoverageInfo/GetCoverageFromInfo` over `cMaterials[32]`; appends `GeneratedProp{Type=type, Position=positionWS, Material=materialIndex}` via `InterlockedAdd(cGeneratedProps[0].Type,1)`. Pass never reads Probability/scale (those are CPU-side in `0x141f02fa0`).
+
+## Formulas whole (from today's `short`; units from data)
+
+### F1. Runtime scatter on GPU (per chunk, per layer) — `prop_generate.fx` + `0x141e952a0`
+Inputs: `Radius` (layer, float), `ThresholdMin/Max` (layer, 0..255 scale), optional `VegetateThresholdMin/Max`; `Q = [0x1462bc5e8+0x8c]` = object-quality factor (old lead: 3.0/2.5/1.8/1.4/1.0 for tiers 0..4 — not re-read today, INFERRED); `r = Radius · Q` (world units, `cCircleRadius`); `r2 = 2r` (hex X spacing); `hexY = sqrt(3)·0.5·r2·0.75`.
+- Circle count: `nx = ceil((maxX-minX)/r2)+1`, `ny = ceil((maxZ-minZ)/hexY)+1` (world units / spacing).
+- Lattice point: `x = startPosX + i·r2 + (j odd ? r : 0)`, `z = startPosY + j·hexY`; reject if outside `[minX,maxX)×[minZ,maxZ)`.
+- Density: `D = sampleR(uv) · sampleG(uv)` where `uv = ((x-minX)/(maxX-minX), 1 - (z-minZ)/(maxZ-minZ))`; `sampleR` is the blurred sum of cone gradients `1 - dist/radius` of static props in the chunk, `sampleG` unblurred.
+- Type: `type = SampleVegetateMask(x,z) > 0.7 ? 1 : 0`; thresholds `lo = (type? VegMin : Min)/255`, `hi = (type? VegMax : Max)/255`; keep if `lo ≤ D ≤ hi`.
+- Terrain: reject if any of `h(±r in x, ±r in z) < 0` (underwater/beach); **refute fix:** `d_i = |h_i - hc|`; `slope_i = (d_i > 0 ? 100/r·d_i : 0)` for i=0..3; reject if `|slope_i - slope_0| > 35` for i=1..3 (slope in % of radius).
+- Output: `GeneratedProp{Type, Position(x,hc,z), Material}` where Material is selected by opacity-weighted loop i=31..0, j=3..0 (`currentOpacity = opacity*coverage`, max wins, `opacity *= 1-coverage`, skips materialID > MAX_NUM_MATERIALS and coverage==0, materialIndex=i*4+j, default 0xffffffff; refute fix) (one 20-byte record, count at element 0).
+
+### F2. CPU ground-cover placement — `0x141f02fa0`
+Record cap `N = min(count, 383)`.
+- **Refute fix:** Hash `H = TeaRand4(int(z), int(x))` (first mix arg int(z), second addend int(x); 4 mixing rounds, constants `0x5cbece94/0x37fec15c/0x61c88647/0x526f8883/0x7e95761e`; output 32-bit unsigned).
+- Material: from `Material` slot → ground-type index `G` (vector per material set by `0x141eff7d0`); skip record if `G == 1` (None) (this skip is in `0x141f02fa0` at `0x141f0334b`; `0x141eff7d0` does not skip index 1; refute fix).
+- Prop choice: walk the layer's `<Prop>` array in order; an entry qualifies if `(entry.GroundTypeIndex == 0 || == G)` and `entry.Vegetate == (Type != 0)` and `Probability != 0`; accept the first entry where `H % 100 < cumulativeProbability` (sum of qualifying entries' Probability so far). `Probability` unit: percent, 0..100 (`H%100` uniform 0..99).
+- Scale: `t = (H % 65535)/65535` ∈ [0,1); `scale = (1, (1-t)·MinScaleFactor + t·MaxScaleFactor, 1)`; coverage/size factor as in record.
+- **Refute fix:** Yaw: half-angle `= t·π`, quaternion `(0, -sin(tπ), 0, cos(tπ))` (Y = −sin; yaw `= −t·2π` rad about Y; code builds cosf/sinf at `0x144999cf0/0x14499aa00`).
+- Palette: `paletteRow = H & 0xf` (bits 6..9 of flags word at inst+0x80).
+- Flags: `inst+0x78 = (AdaptTerrainHeight ? 3 : 2) | 0x20`; plus footprint/free grid check:
+  - Footprint cell range from material geometry extents (`v23..v25` from `entry+0x20` object fields +0xcc/+0xd0/+0xd4): `x0=floor(px-r)`, `x1=ceil(px+r)`, `z0=floor(pz-r)`, `z1=ceil(pz+r)`; count total cells (`v32`) and free cells (`v33`, bit == 0 in grid at `arg1+0x1b8`, width +0x1a8, height +0x1ac, stride +0x1b0: `bit = (word[(x>>5) + z·stride] >> (x&31)) & 1`; out of bounds counts as free bit 0).
+  - Place only if **`v33/v32 ≥ 0.33`** (`0.330000013` f32).
+- After placement the prop's footprint is marked (`0x141efa440`: source spatial index `[0x1462bc708]` via `0x141e88e10`; marked byte grid is arg1's grid at +0x30, width +0x08, height +0x0c, cell size +0x10; refute fix).
+
+### F3. Static `.tmc` GroundObjects instance — `0x141ddf610`
+For record i with `FileName` → model, count `n = min(len(PositionsXZ)/8, len(RotationsY), len(Coverages))`:
+- World position: `X = x·M44 + z·M48 + M4c`, `Z = x·M50 + z·M54 + M58`, `Y = height(v11, X, Z)` via `0x141dd87c0`.
+- Visibility/hide: for each active grid g in {+0x158, +0x178, +0x198} with dims/stride on v2: cellX = int(X) >> 5, cellZ = int(Z); if in bounds and bit `(word[grid + cellZ·stride + (cellX>>5)] >> (cellX&31)) & 1` set → skip instance. (No hide if grid pointer 0 or out of bounds.)
+- **Refute fix:** Yaw: quaternion half-angle `= RotationsY[i]/255·π`, Y = −sin(half), yaw `= -(RotationsY[i]/255)·2π` rad.
+- Coverage/size: `cov = Coverages[i]/255` stored at inst+0x60 (with yaw quaternion at +0x50); position at +0x40; scale +0x70 = (1,1); type +0x78 = 0 (or static prop kind).
+- Colour row: `TeaRand4(int(Z·8), int(X·8))` (first mix arg int(Z); refute fix), row `= hash & 0xf` written into bits 6..9 of inst+0x80 (`^=`/mask 0x3c0).
+
+## Shipped checks (today, `data25.rda` 61,715 B prop_sets.xml)
+- 15 GroundTypes in order: All, None, Grass, Bushes, Bigbushes, Soil, Sand, Rock, Pebble, GrassDry, GrassDryHigher, GrassDryBushes, GrassGreen, GrassGreenHigher, GrassGreenBushes.
+- 12 PropSets: Default, Moderate, Colony, Arctic, Colony02, DLC10_Scenario02, Debug, ls_si_test_01, ls_sb_test_01, ls_ni_test_01, ls_ni_si_combined_test_01, None (None empty). **Refute fix:** 4 `ls_*` test sets out of 12 (not 6).
+- **Refute fix:** **222 active `<Prop>` entries; 25 active `<Vegetate>1</>`** (raw string counts 227/28 include 5 Prop + 3 Vegetate inside 3 XML comments; active empty GroundType 19, raw 22; active AdaptTerrainHeight 1 all 222, missing Min/MaxScaleFactor 16 active); 17 active distinct `.prp` filenames containing "grass" (moderate/jungle/arctic/dry/watered + 3 test_data reeds).
+- Default Large: Radius 0.7, ThresholdMin 100, ThresholdMax 250; Medium Radius 1, 50/70; Small Radius 0.8, 0/10. Default Large grass entries: grass_moderate_02 (Grass, Prob 50, scale 1..2), grass_moderate_01 (Grass, Prob 50, 1.5..2), plus bushes (Bushes/Bigbushes); one grass_moderate_04 Prob 0.
+- **Refute fix:** Colony02 **all three layers** (Large/Medium/Small) and DLC10_Scenario02 all three layers have VegetateThresholdMin 80, VegetateThresholdMax 255 (DLC10 Large has no props); absent from Default/Moderate/Colony/Arctic/Debug/all 4 ls_* sets (reader default 0 → 0/0). Colony02 Large has 21 active props across GrassDry (6), GrassDryHigher (4), GrassDryBushes (8) and empty GroundType (3, Vegetate 1) — not just GrassDry. Default Large: Radius 0.6? no — Colony02 Large Radius 0.6, ThresholdMin 100, ThresholdMax 250.
+- **Refute fix:** 3 of the 4 `ls_*` test sets (`ls_si_test_01`, `ls_ni_test_01`, `ls_ni_si_combined_test_01`, not `ls_sb_test_01`) list `mountain_jungle_tree_04.prp` under GrassDry / GrassDryBushes / GrassGreen / GrassGreenBushes (NOT GrassGreenHigher; GrassGreenHigher has `test_data\...\mountain_jungle_tree_04_south.prp` and `mountain_jungle_tree_03.prp` in ls_ni_si_combined_test_01/Small); main sets Default/Moderate/Colony/Arctic list only grass/bushes.
+
+## Old-note marks (for parent to place; quote + correction)
+1. `ANNO1800-VEGETATION-MAP.md` line 33 (`Scatter pass never touches .prp/Probability/scale/colour; CPU consumer FUN_141f02fa0 (record cap 0x17f, 4-round TeaRand((int)x,(int)z), footprint free/total >= 0.33, scale (1, lerp(Min,Max,t), 1), yaw -t*2pi, palette hash & 0xf)`): **confirmed 2026-12-31** by `short 0x141f02fa0` + bytes (cap 383, TeaRand int(x)/int(z), 0.330000013, scale y=lerp at `0x141f036e2`/`0x141f037c4`, yaw half-angle `t*π` = `t*2π`, `(hash&0xf)<<6` at `0x141f03826`). Minor: `0x141eff7d0` skips ground type index 1 ("None") via material table, and `Probability` is cumulative over matching entries (`H%100 < sum`) not a single entry.
+2. `ANNO1800-VEGETATION-MAP.md` lines 16 and 43 (`VegetateThreshold* absent from every shipped set` / `Vegetate thresholds are 0 on every shipped set`): **WRONG, 2026-12-31**: today's data25 prop_sets.xml ships `<VegetateThresholdMin>80</>` / `<VegetateThresholdMax>255</>` in Colony02 (Large; and others) and DLC10_Scenario02; they are absent only from Default/Moderate/Colony/Arctic and some layers (reader default 0).
+3. `ANNO1800-VEGETATION-MAP.md` line 18 (`prop_sets.xml names only grass/bushes; trees ship under vegetation/trees`): **WRONG, 2026-12-31**: shipped test PropSets `ls_si_test_01`, `ls_ni_test_01`, `ls_ni_si_combined_test_01` list `data\graphics\props\terrain_props\vegetation\trees\jungle_mountain\mountain_jungle_tree_04.prp` as a `<Prop>`. Main sets Default/Moderate/Colony/Arctic list only grass/bushes.
+4. `ANNO1800-VEGETATION-MAP.md` line 12 / reader fields (`0x141e03950` Prop record): **confirmed 2026-12-31** by `short` (FileName+0, GroundType+0x28, Probability+0x4c, MinScaleFactor+0x50, MaxScaleFactor+0x54, AdaptTerrainHeight+0x58, Vegetate+0x59; stride 0x60; omitted → defaults).
+5. `ANNO1800-VEGETATION-MAP.md` line 11 / layer reader (`0x141e03a00` Radius+0, ThresholdMin+4, ThresholdMax+8, VegetateThresholdMin+0xc, VegetateThresholdMax+0x10): **confirmed 2026-12-31** by `short`.
+6. `ANNO1800-VEGETATION-MAP.md` line 34 (cbPropGenerate upload: `cCircleRadius = settings+0x8c * Radius`, `cHexagonOffset (2r, 0.75*sqrt3*r)`, thresholds /255): **confirmed 2026-12-31** by `short 0x141e952a0` (t8=settings[0x8c]*Radius; t9=2t8; t10=sqrt3*0.5*t9*0.75; +0x348..+0x354 = arg6[+4..+0x10]/255).
+7. `ANNO1800-TERRAIN-MAP.md` GroundObjects consumer (`0x141ddf610`, yaw `byte/255·2π`, coverage `byte/255`, min of three arrays, model `0x141e91ed0`): **confirmed 2026-12-31** by `short 0x141ddf610` + bytes; added: three bit-grid hide tests and palette hash `(int(X·8),int(Z·8)) & 0xf`.
+8. `ANNO1800-TERRAIN-MAP.md` line 1935 (`procedural pass OPEN`): **partly closed 2026-12-31** — CPU consumer and GPU shader formulas are read (F1/F2); producer of the free-cell bit grid at `arg1+0x1b8` still UNKNOWN.
+9. `ANNO1800-VEGETATION-MAP.md` line 21 (`Ground-type link = name match material <GroundType> vs prop <GroundType>`): **confirmed 2026-12-31** at the apply step (`0x141eff7d0` matches material+0xb0 against GroundTypes strings; stores index); the later Prop entry side (`Prop+0x48` compared to material ground-type index) is read in `0x141f02fa0`, but the code that fills `Prop+0x48` from the `<GroundType>` string was not re-read today (see INFERRED/UNKNOWN).
+10. `ANNO1800-VEGETATION-MAP.md` line 22 (set population Colony 110 islands, Moderate 64, ...): not re-checked today (out of 15-min box).
+11. `ANNO1800-VEGETATION-MAP.md` line 17 (`227 props all AdaptTerrainHeight 1, 28 Vegetate 1, 22 empty GroundType`): 227 and 28 **confirmed 2026-12-31**; "all AdaptTerrainHeight 1" and "22 empty GroundType" not recounted today.
+
+## Labels / counts
+- PROVEN (today's exe/shipped files): **12 listed items (14 counting split pairs; refute fix)** — prop_sets.xml structure/counts/values (refute-fixed active 222/25 and layers); `0x141e03950` and `0x141e03a00` readers; `0x141eff7d0` material→set/ground-type link; `0x141e952a0` cbPropGenerate fields; `0x141f02fa0` hash/probability/scale/yaw/palette/free≥0.33; `0x141ddf610` yaw/coverage/hash/3-grid skip; `0x141efa440` footprint marking; prop_generate.fx density/hexagon/threshold/slope/material/output; `0x141e949c0` 2048 batch cap (body partial); caller wiring `0x141f028c0→0x141e952a0` and `→0x141f02fa0`; VegetationPropSetName reader tag; shipped VegetateThreshold values.
+- INFERRED: **5** — `settings+0x8c` = quality factor 3.0..1.0; `Prop+0x48` = resolved GroundType index matching material vector; `entry+0x20` geometry extents used for footprint radius; material table `==1` means GroundType "None"; the three grids in `0x141ddf610` are per-island prop visibility/block grids.
+- UNKNOWN: **6** — writer/producer of free-cell bit grid `arg1+0x1b8`; who writes the three hide grids on the island object (buildings/streets/decals path not traced today); whether decals hide 1800 scatter (no 1800 `GenerateGrassOnDecal` found in this read); full body of `0x141e949c0` (technique dispatch order/density rules) and `0x141f028c0`; code filling `Prop+0x48`; resolver `0x141e038a0` and default-set caller `0x141dbe330` (notes only, not re-read).
+- NOT FOUND (within time box): explicit 1800 "block grass"/hide-grass command or decal-alpha grass hide path; any 1800 shader-generated loose grass blades (unlike 117, 1800 grass is `.prp` props from prop_sets/ground-cover, no generated blade shader was read).
+- Not read: `terra_01.xml` Type-1 vegetation entries; `underwater.xml`; `.tmc` record writers (0x141e0ed00/0x141e1fbe0); 0x141e91ed0 loader body; `SampleVegetateMask` producer (TerrainVegetateMask); whole `0x141e949c0`/`0x141f028c0` bodies; 117 code (none read).
 

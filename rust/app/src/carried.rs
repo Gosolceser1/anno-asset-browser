@@ -211,7 +211,8 @@ mod tests {
             thing: Some(1),
             on_ground: false,
         }]);
-        let spin = Some(Spin { axis: [0.0, 1.0, 0.0], pivot: [1.0, 0.0, 0.0] });
+        let turns = Spin { axis: [0.0, 1.0, 0.0], pivot: [1.0, 0.0, 0.0] };
+        let spin = Some(turns);
         let quarter = std::f64::consts::FRAC_PI_2;
         let pose = Pose { way: [0.0, 3.0, 0.0], angle: quarter, faded: 0.25, spin };
         let poses = [pose];
@@ -219,7 +220,7 @@ mod tests {
         assert!(near(now.place, [1.0, 4.0, -1.0]), "{now:?}");
         assert_eq!(now.share, 0.75);
         // As the pieces themselves do.
-        let shift = spin.unwrap().shift(quarter, [2.0, 1.0, 0.0]);
+        let shift = turns.shift(quarter, [2.0, 1.0, 0.0]);
         assert!(near(now.place, plus(plus([2.0, 1.0, 0.0], pose.way), shift)));
         let small = [(1, Pose { way: [5.0, 0.0, 0.0], ..HOME })];
         let now = own.now(&moved(&poses, &small)).next().unwrap();

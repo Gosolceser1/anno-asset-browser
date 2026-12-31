@@ -89,8 +89,8 @@ impl Wet {
                 continue;
             }
             let fast = (before - at[1]) / seconds / size;
-            let hits = dust.hits.iter().filter(|own| own.0 == number).map(|own| own.1);
-            let lands = hits.filter(|own| own.hard >= LIGHT).last();
+            let mut hits = dust.hits.iter().filter(|own| own.0 == number).map(|own| own.1);
+            let lands = hits.rfind(|own| own.hard >= LIGHT);
             let is_down = lands.is_some_and(|own| own.place[1] <= LEVEL);
             if before > LEVEL && (at[1] <= LEVEL && fast > SLOW || is_down) {
                 if clock - std::mem::replace(&mut was.under, clock) > AGAIN {

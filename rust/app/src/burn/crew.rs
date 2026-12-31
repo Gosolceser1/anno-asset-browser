@@ -182,7 +182,7 @@ impl Archers {
                 let (tell, told) = mpsc::channel();
                 let folder = folder.clone();
                 // When nobody waits for them any more they are not needed.
-                thread::spawn(move || tell.send(Troop::read(&folder)));
+                thread::spawn(move || tell.send(Troop::read(&folder)).ok());
                 self.coming = Some(told);
             }
         }
@@ -283,7 +283,7 @@ impl Archers {
         let first = archers[0].flight;
         let way = first.at(first.seconds()).1;
         let (tell, told) = mpsc::channel();
-        thread::spawn(move || tell.send(spots(&walls.around, target, radius, way)));
+        thread::spawn(move || tell.send(spots(&walls.around, target, radius, way)).ok());
         let volley = Volley::new(drill, target, archers);
         let zoom = (zoom != camera.zoom).then_some([camera.zoom, zoom]);
         self.shot = Some(Shot { volley, began: now, now: 0.0, gone: 0.0, aims: Some(told), zoom });

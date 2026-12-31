@@ -1268,16 +1268,51 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
   at a tree that is cut (0x143d40b70). `confirmed 2026-12-29` in today's exe; each of the models that go out has one sequence of either: 100694785 and 251735041.
 - How our program uses it: `files/src/woodcutters.rs` reads the events and the 15000 at run time, found again by their instruction bytes (the patterns stand there); `app/src/woodcutters.rs` makes the walk:
   `sets off = falls - waits - way / speed`, `arrives = falls - waits`, `leaves = falls`, all in ms.
-- LEFT OUT in Anno 117: who taps resin (events 184 and 183) and who gathers where no tree is cut (39 and 48): no tree falls for them.
+- **Who gathers (S28, 2026-12-30):** where a building cuts no tree he goes to it all the same, works there and goes home, and the tree stays (`woodcutters::Does::Gathers`): in Anno 1800
+  by the switches `CutTree` 0 and `ShowCollectFeedback` 1 of the building, in Anno 117 by the events 39 on the way and 48 at the tree.
+- LEFT OUT in Anno 117: who taps resin (31752, 31761; events 184 and 183): `GlobalBalancing` gives these two events no sequence, so the game's files do not say what he plays.
 - **Switched on 2026-12-29** (`areas::opened`: the work area in the window, `--area`): 19 buildings of Anno 1800 and 9 of Anno 117 have people who go out
   (`files/src/woodcutters.rs`). `woodcutters::felled` takes from drawing's `Round`s which tree falls when; `woodcutters::of` makes the walk of each man;
   `Opening::goes` brings them into the picture of a single object, as `scene_with` does for a scene. Trees and people run by the same clock.
 - For a tree that is too young when a worker would arrive nobody is seen: Anno 1800 sends nobody there (0x140d61500).
 - Anno 117 counts a worker free as soon as the tree falls. With us he is seen going home first, and somebody else goes meanwhile.
 - **OURS:** they go straight, only round their own hut and through the trees; 0.3 s to appear and to be gone; they come out where the carts begin (`transporter_spawn` in the `.ifo`).
-- **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin or gathers without felling.
+- **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin.
 
+- **In a scene, too (S26, 2026-12-30):** in a production chain and in the build mode each hut has its trees and its people, with View > "Work area and
+  trees" on, as a hut alone (`areas::in_scene`), on the
+  tiles of its work area on which no other building and no field stands. OURS: a tile that two huts reach has a tree of the nearer one.
+  They go straight, also through a neighbour. No tree stands on
+  a tile where a cart drives (OURS: its middle is 0.75 from there, along x or z, or more; the tree itself stands a little off that middle).
 - **Seen (2026-12-29):** `reports/screenshots/shows/woodcutters.png`, a hut of each game 0.3 s before the fall, 1 s and 5 s after it: the man strikes at the trunk, it goes over, he walks away; Anno 117 leaves the stump. To aim at one: the log names the first six falls with their second and place; an object opens some seconds into that clock (`Figure::opens_at`), so `--second` is the second of the fall less the one that the line `view_1` says at `--second 0`; the place in `--views` is `yaw,pitch,3m,-x,0.4,zt`.
+
+## Who else goes out of a building with a work area (S28, 2026-12-30)
+
+**The hunters of Anno 1800.** With the work area on, animals go about round a hunting cabin, a hunter comes out, looks for one, goes up to it, shoots, goes to it, it is gone, and he carries it home.
+The numbers are read at run time by `files/src/hunters.rs`; the walks are made of them by `app/src/hunt.rs`. What the exe does (job 209, read again 2026-12-30), and what each place is for in ours:
+
+| Place | What the game does there | With us |
+|---|---|---|
+| 0x140bf53f0 | keeps `HunterPerBuilding` pairs of an animal and a hunter for each building of the list `HunterConfig/HunterFeedbackData` | so many pairs |
+| 0x140ef9f40 | half side of the square in which both go about = whole part of `InfluenceRadius`, at most the number there | the same |
+| 0x140bf4924 | a new animal is at least so far from the building | the same |
+| 0x14f7b8bd0 | the animal stands for `least + (most - least) * chance` seconds, then goes to a point by chance | the same |
+| 0x141875170, 0x141874ade | the hunter goes from point to point and rests at each, by the same formula with numbers of its own | the same |
+| 0x141875409 | after so long without success he goes to where the animal is | the same |
+| 0x141874990 | near enough (square of the distance under a number): it stays where it is, he goes to it with another walk | the same |
+| 0x141874b64, 0x141874c77 | nearer still he turns to it and shoots, if nothing stands between them; else he goes on to 1 tile | he always shoots |
+| 0x141874e55 | the animal falls so long before the end of the shot | the same |
+| 0x140c052a2, 0x14186d46b | it vanishes when he is there; he goes home with a walk of its own | the same |
+
+- The patterns that find each place again after an update of the game stand beside its number in `files/src/hunters.rs`; one that is not found is NOT FOUND, and nobody hunts.
+- **OURS:** they go straight and only round their own building; he comes from the gate and goes back to it; the next pair comes as soon as he is gone; after 30 minutes it begins again; they are at it
+  already when the building is opened.
+- **LEFT OUT:** whether something stands between him and the animal; which of three places for a new animal the game takes (by a number of the ground whose meaning is not known); the time of the change
+  from one sequence to the next, which the game adds to the shot.
+- **Anno 117** has no list of hunters.
+
+**What the games' files do not say** (each has a work area and nobody is seen): the resin tappers of Anno 117, 31752 and 31761; in Anno 1800 the buildings whose switches are both 0, and 100806, 100807, 24860,
+2396 and 24657, for which the game names nobody. The tree planters 132933 and 133010 have no trees as long as no ground is chosen.
 
 ## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)
 
@@ -1317,6 +1352,21 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    road. Each building with its fields. Seen with `--chain <number>` in a picture. Test for both games: nothing stands in something else, the count is that of `Stage.many`.
    Later (main, 2026-12-29): the grid ends a few tiles round the scene with the fade of the game (`picture.rs` `under_all`: `PAST` is too far); the first view comes from the side on which
    the tallest building stands behind the others.
+   **Free land (S35, 2026-12-30; user: "anything related to radius it cannot overlap").** 28 assets of Anno 1800 work at full pace only when a share of the circle around them is free
+   (`FreeAreaProductivity`: `InfluenceRadius`, `NeededAreaPercent`; the reader 0x1422474a0 and the end of the count read again on 2026-12-30: `0x140d5de48` share = sum of the free tiles * 100 / all
+   tiles, `0x140d5df04` at or above the needed share the pace is 1, else `0x140d5df31` pace = least + (1 - least) * share / needed). `app/src/chain_land.rs` counts it with the rule that the trees use
+   (`files/src/work_area.rs`), and `chain_scene.rs` `laid` sets the buildings: no two circles have a tile in common, and the others stand as near as the needed share allows (in steps of one
+   tile; at the most the whole circle is kept free). Ours is that a cart's way goes round such land where it can (a tile of it counts as 3 more), and that a tile with a cart's way counts as
+   taken: the game asks the kind of ground painted on the tile (`0x140d5d31a`, a byte for each tile, 64 bytes for each kind, bit 2 of +0x34); which street has that bit is NOT read.
+   Measured over all 115 chains, 70 buildings with such land: before, 58 had less than they need (the worst 22 % of it), 24 had tiles in common with another one (2,832, each counted for both);
+   now none and none. All 108 rides go through all steps as before. The card and the log say the share. Anno 117: NOT COUNTED, how it counts what stands beside each other is job 230 (d).
+   **No building stands in its neighbour (S35, second part, 2026-12-30; the user's picture of the oyster chain of Anno 117).** The build grounds (`BuildBlocker` of the .ifo) never overlapped, but the
+   models reach past them: by the box of the meshes in the same .ifo (`MeshBoundingBox`) 60 pairs of Anno 117 stood in each other (up to 4.5 tiles: quays and stilts of coast buildings) and 393 of
+   Anno 1800 (fields by 0.1 to 0.8, a few buildings by 1.6). OURS: `chain_scene.rs` `Ground::holding` keeps as many whole tiles more free as that box needs, half a tile may stand over the street, and
+   carts go round it too. Now 0 and 0 pairs over all chains (`no_building_is_drawn_in_another`). Fields of one farm still stand edge to edge: they count as one.
+   Who asks for coast or water (`TerrainType`, `TerrainType2`), 15 in Anno 1800: Calamari Fishery 7919, Fish Oil Factory 101262, Lobster Fishery 118729, Oil Store 100784, 101330 and 119034, Pearl Farm
+   1010339, Salt Works 114440, Saltpetre Works 1010310, Sand Mine 1010560, Seal Hunting Docks 112674, Small Oil Harbour 100783, 101329 and 119031, Whaling Station 112666; 9 in Anno 117: Gold Washer
+   152204, Oyster Bed 8586, Salt Ponds 2957, Saltwort Picker 2796, Sand Refinery 2958 and 10929, Scomber's Shack 2956, Shell Gatherer 8431, Snailery 8580. No shore and no sea is drawn (user: not now).
 2. **It is alive.** (Done with it: workers walk and smoke rises; looked at in one chain of Anno 1800, in Anno 117 only counted that the picture changes within a second.) All work, as each already does in its own model.
 3. **The good goes.** (Done, 2026-12-29: `chain_carts.rs`, `chain_ways.rs`.) One cart for each hand-over: loaded where it is made, along the road, unloaded, back empty. Its file, load and speed by the way in the table.
    What it stands on (jobs 126 to 133, read again in both exes by `checks`, 226df01, 2026-12-29; the addresses are there):
@@ -1328,13 +1378,27 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    - Consumers get goods before the warehouse (Anno 1800; in Anno 117 answered so, not read again).
    - Not read again: the 14 cart files of Anno 117, the carts of the colonies, the electric ones.
    What is built, all chains of both games run by the tests: every delivery finds a way that crosses nothing built (538 in Anno 1800, 400 in Anno 117). 505 of 517 makers of Anno 1800 send a cart; the other 12 send none in the game either. Anno 117: all 384 (which of the two carts comes is thrown anew in each run, as their weights say; the ox cart pulls a wagon). 22 and 11 stops have no room and lie within 2 tiles of another.
-   - Ours: the way along the streets (the shortest with few corners, on the right-hand lane, 0.35 of a tile from the middle, so that two that meet pass each other), one cart for each maker, that no two begin at the same moment, and that a cart of Anno 117 stands 4 s to
+   - Ours: the way along the streets (the shortest with few corners, on the right-hand lane; since S32 as far from the middle as the game drives, 0.25 of a tile, read from its exe), one cart for each maker, that no two begin at the same moment, and that a cart of Anno 117 stands 4 s to
      be loaded and 4 s to be unloaded (its files have no such time). Where it is unloaded is ours too, until jobs 144 and 145 are answered: beside the building that takes the good, at the side of the
      street, as near to its gate as there is room; each cart has a place of its own there, as at first two stood in one another at the biscuit factory.
    - Time on the way, as in the games: `seconds = (whole((C + 2) / TransporterSpeed * 1000) + 1000) / 1000`; `C` = tiles of road / the factor of that road; the way back takes as long. Read again on
      2026-12-29: Anno 1800 0x140d4e9af..0x140d4e9ed (a factory makes its connection to who takes the good), Anno 117 0x14d2adfe0 with the 2 tiles handed over at 0x14371c054
      (`files/src/way_times.rs` reads the 2, the 1000 and the 1000 there, by their instructions). The factor is that of a road that says none (1 in both games, properties.xml), for no road lies here.
-     So 20 tiles take 32.4 s, 0.62 tiles in a second and not 0.7. INFERRED: `C` in whole tiles from the first tile of road to the last; the games make whole twelfths (1800) or 64ths (117) of each tile.
+     So 20 tiles take 32.4 s, 0.62 tiles in a second and not 0.7. `C`, Anno 1800, read 2026-12-30: the search for the way adds the cost of each tile that it enters (0x140c85778, the +0x28 of the
+     kind of street) and nothing for the first one; that cost is whole(12 / `SpeedFactor`) (0x140c683ef: * 12, 0x140c683f7: cut to a whole number), 12 for a street of factor 1. So C = the steps from
+     tile to tile, as `chain_carts.rs` `round` counts. Anno 117 makes 64ths of a tile; whether its first tile counts is INFERRED from Anno 1800's rule, not read.
+   - **Feet and wheels (S33, last part, 2026-12-31).** Anno 1800, `app/src/figure/paced.rs`: 0x141885310 gives the walking clip the speed over the ground only while less than 2000 ms of the way
+     are gone or left (0x14188531f loads the 2000, `files/src/cart_traffic.rs` `way_ends` reads it there); factor = speed / (`SEQUENCE.Speed` * `UnitScaleFactor`) when it is 1 or more (0x1408f98d4),
+     else 1; in the middle of the way the clip plays as its .cfg says (0x141885396). So in the game itself hooves slide a little in the middle of a long way: kept so. Measured: 505 carts of all
+     chains, at the ends 1.04 to 2.47 times as fast. Who goes as fast as the .cfg says (woodcutters, field hands) stays at 1. Anno 117: the clip never follows the speed (0x1424ceffc), as ours.
+     NOT built: a cart that another one slows or hurries by more than a fifth follows its speed in the middle too; the share of a slower sequence below the factor 1 (0x1408f9914).
+   - **Only on streets (S36, first part, 2026-12-30; user: "that cart guy needs to carry on the road not on the empty space like a game").** Anno 1800 enters no tile whose kind of street has not bit 0
+     at +0x34 (`IsLogicRoad`; 0x140c8570a `test byte [rax+34h],1`, read 2026-12-30; found again by the four sides at 0x1452a4708 that the same loop reads). `chain_ways.rs` now lays the tiles of
+     each way as street, and a tile without one costs a cart 1 more (OURS), so that carts share theirs: `Laid::roads`, 8,319 tiles in the 115 chains of Anno 1800, 5,066 in the 128 of Anno 117.
+     Measured each half second of every cart's round: Anno 1800 0 of 1,874,238 places beside a street or its building's tiles; Anno 117 no cart either, but the wagon behind an ox or a
+     donkey swings out where the animal turns on the spot, by 0.55 of a tile at the most (14 draws of all carts, as each run draws them anew: 115 to 325 places of about 80,000; the test allows 0.6).
+     OPEN: the streets are NOT DRAWN (the pieces are job F64), nor laid by the tool's rule (W37, not on main); no warehouse; trains and rails (refinery 101331, transporter 120025); Anno 117's own
+     rule of what is a street for a cart (job 228B) is not read again.
    - Size: Anno 1800 draws all who go about between the buildings at `UnitScaleFactor` (0.5) of their models: the instruction at 0x140c0546d takes it when the drawn object is made, 0x140ee29eb
      makes the way to what a cart pulls shorter with it (both read 2026-12-29; `files/src/street_units.rs`). The people of a building have the same 0.5 in its `.fc`. Anno 117 has no such word: size 1.
    - Seen in 4K: horses and oxen go in front, wheels on the ground, carts loaded on the way out and empty on the way back, in both games.
@@ -1366,6 +1430,27 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
 4. Where a cart starts and stops at a building. *Seen:* it comes to the gate and not to the wall. (Answered, jobs 144 and 145: on the tile beside the wall that costs least to reach. Ours stand on such a tile, each on its own.)
 
 **Order:** step 1 needs only `Farm`'s list and can begin at once, without waiting for DeepSeek; 2 comes with it; 3 waits for `files`; 4 for 3.
+
+### How the carts keep apart on their streets (S32, 2026-12-30)
+
+`files/src/cart_traffic.rs` reads every number at run time from the exe of the game (the instruction bytes stand beside each); `app/src/chain_traffic.rs`
+lets all carts of a chain drive together by it. Job 219 with the marks of `checks`, each place read again the same day.
+
+- **Beside the middle, both games:** a quarter of the grid's step to the right of the way driven, 0.25 tiles on a street (Anno 1800 `0x141beadd6`,
+  Anno 117 `0x1404d750b`). Before, 0.35 were ours. Two that meet are half a tile apart.
+- **Behind one another, Anno 1800** (`0x140c081a0`, ten times a second for each cart; `P` a place, `F` the way it looks, `R0 = 0.2`, `R1 = 0.45` tiles,
+  `0x140ee1959`; `0x140c08c00`): nothing from `2 R1` on, and nothing of one that comes straight towards it (more than 0.985 ahead and turned by more than 0.8 of a
+  half circle). One is ahead when `|Q - (P + R0 F)| < R1`, it lies before `P` and less than `R0` beside its line: share `u = max(0, (|Q - (P + R0 F)| - R0) / (R1 - R0))`.
+  One that comes from behind, by the same rule seen from it: share `1.5 (1 - u) + u`. Ahead goes before behind; where both hold it counts only if
+  `F.z d.x - F.x d.z > 0`, `d` the way to the other. Of several the one farthest from 1. Two nearer than 0.001 (squared: `0x140c08fc1`) say nothing. The cart's own share goes there by 0.1 a step, by 0.2 towards 0 and 1.5.
+- **One step of 100 ms** (`0x14188e9a0`), counted in ms of its own way: `t = left + 100`, `need = rest / t`, `s = max(1 - clamp(t / 5000), clamp(2 (gone / whole - 0.5)))`. With
+  `t < 5000`, `need > 1.8` or `need < 0.6`: `p = max(q, s)`, `q = clamp((need - 1.8) / 0.2)` for `need > 1`, else `1 - clamp((need - 0.5) / 0.1)`. Else `p = 0` when the share
+  is more than 0.3 away from 1, else `p = 0.5` and the share is taken `1.2 (1 - s) + s` times. `step = min(trunc(100 ((1 - p) share + p need)), rest)`.
+  So a cart that waited hurries and comes in time: our rounds and the film camera's way keep their length.
+- **Anno 117:** no cart knows of another in the code that can be read (below `0x1478ed000`); nothing slows down there. That was not searched again.
+- **OURS:** the carts drive together for 30 minutes and to the end of a round, then each begins again; one that is loaded or unloaded is in nobody's way; one that has to
+  wait plays what it plays standing; no crossing is kept free (the games have no such rule in what was read).
+- **NOT there, by name:** that some streets are faster (our streets are of one kind); people and trains among the carts; that the wheels of a cart turn slower with it.
 
 ## The building in hand of the build mode (S20, 2026-12-29)
 
@@ -1490,6 +1575,20 @@ large one looks slow. `effects/src/razed.rs` has the motion and its numbers, `ap
 - **NOT there:** its water, pools and holes in the ground stay until the new scene comes; the one sound that Anno 1800
   plays for several at once (0x14027f0f6, not read again).
 
+### The rubble comes to the card in pieces (S30, 2026-12-30)
+
+The rubble that all breaking uses came to the card once for each opened scene, in one picture that one saw as a stutter. It is now a work in
+turns of 2 ms (`turns.rs`, as the building in the hand of S25; `picture/bound.rs`, `Makes`), with places to stop between two programs, around
+its mesh, and its first drawings each in a picture of their own (`debris.rs`). Its pictures are shared by all scenes and not copied for each.
+
+- **Measured** in 4K (`--check --times 5`, a residence of each game; the longest picture while it comes, without the scene's own first one):
+  Anno 1800 41 to 49 ms before, 12 to 16 after; Anno 117 45 to 53 before, 13 to 15 after. Two runs each beside no other job; one of each game
+  was thrown out (hundreds of ms in all pictures, also before the rubble began).
+- **One work at a time:** when a building is taken in the hand while the rubble still comes, the rubble gives back what it has and begins
+  again afterwards (`steps_aside`).
+  Measured alone, two runs each, with a building coming to the hand at the same time: the longest picture of the rubble 40.6 and 44.5 ms before,
+  15.3 and 14.8 after (Anno 1800), 54.0 and 51.9 before, 18.2 and 17.7 after (Anno 117). The pace in the middle is the same (5.0 and 9.0 ms).
+
 ## Who works on the fields of a farm (S21, 2026-12-29)
 
 What one sees when a farm is shown with its modules (the window's switch, `desk/farms.rs`, and `--fields`): people walk and work on the fields of a farm, in both games.
@@ -1505,10 +1604,47 @@ What one sees when a farm is shown with its modules (the window's switch, `desk/
   South America, the aurochs of Anno 117). The potato field of Anno 1800 has people of its own there too, besides the farm hands.
 - **OURS, and said so in the code:** the farm is at full work; straight ways round the farm building; all repeats after five minutes or a
   little more; in Anno 117 the next worker has the looks of the one before.
-- **Not there, by name:** the tractors, harvesters and fertilizer carts of Anno 1800 (`VehicleSpawners`; the log names them) **[Job 203, confirmed 2026-12-30: `rust/app/src/field_workers.rs:335-337` still logs only NOT DRAWN; no rendering/model code; see animation-and-feedback.md "Job 203".]** and with them the
-  smaller number of hands; the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`). In a
-  production chain (`chain_scene`) and in the build mode the farms have no hands yet: they lay the fields in a way of their own.
+- **Not there, by name:** the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`). The tractors,
+  harvesters and fertilizer carts of Anno 1800 have their own section below (S29).
+- **In a production chain and in the build mode, too (S26, 2026-12-30):** `field_workers::in_scene` finds each farm of a scene with the fields that
+  touch it, and the rules above give it its hands. Checked with the arrangements that the games ship, each twice in a scene and turned: every
+  field found, 0.0000 tiles off (3 crop farms of Anno 1800, 13 of Anno 117), 2 to 7 ms. Seen: the chains 500002 and 3260,
+  `reports/screenshots/shows/fields_in_chain.png`. A ruin has nobody.
 - **Pictures:** `reports/screenshots/shows/fields_1800.png`, `fields_117.png` (seconds 0, 30, 60, 120), `fields_past.png` (0 and 60).
+
+### What drives on the fields (Anno 1800, S29, 2026-12-30)
+
+With a tractor barn beside its fields a farm has its tractors or harvesters, with a silo the fertilizer cart. In the program:
+`files/src/farm_vehicles.rs` (who, how many, when one stops), `app/src/farm_rows.rs` (the rows), `app/src/farm_drivers.rs` (the ground and the way).
+
+- **How many** (`0x140beec00`, called as the farm's feedback is counted; it decides how many vehicles there may be at once): nobody below 20
+  fields. Else `n = round((1 - s) * base + s * more)`, a half away from zero, where `s = (fields - limit) / (most - limit)` kept from 0 to 1,
+  `base` and `more` are `Amount_BaseModulesCount` and `Amount_AdditionalModulesCount`, `limit` is `ModuleLimits/Main`, and
+  `most = limit + limit * percent / 100` without a remainder (`0x140ee653e`; `percent`: `ModuleLimitPercent` of the two buffs whose numbers the
+  instructions `0x140ee65ef` and `0x140ee6616` hold, for a farm whose own `MotorizableType` is Tractor). In the game `n` is also multiplied by
+  the farm's work, 1 at least above a fifth of it; here the farm is at full work. The `n` are dealt out one by one to the kinds that are there,
+  in the order tractor, harvester, fertilizer.
+- **Where they may drive** (`0x140ef89b0`, which paints a map of quarter tiles for the feedback): free is what lies in the `FeedbackBlocker`
+  outlines of a field's .ifo (against their name; one without any frees a strip 0.25 tiles wide along its four sides, `0x140caafb0`, and all of
+  it with `DisableFeedbackArea`). The tiles of farm, barn and silo are closed. Only what one reaches from the free quarter nearest to
+  `0.7 * middle of the farm + 0.3 * middle of all` stays (the two shares: `0x140ef954f`, `0x140ef9547`).
+- **The rows** (`0x140bebe00`, which makes the list of points for each farm): along x when the fields spread at least as far along x as along z,
+  without a first or last row that has one field alone (`0x14108a8c0`). A tile counts when one of the 8 quarters in the middle of its sides is
+  free. From the end `e` of the last row, begun at `s`, the next one, from `a` to `b`, is the one with the least
+  `1000 (v + w) + int(2 (|s.x-a.x| + |s.z-a.z|)) + int(|s.x-b.x| + |s.z-b.z|)`, `v = |a.x-e.x|`, `w = 10 (rows between them + 100)` when it is more
+  than one row off or they do not overlap, else 0 (`0x140bec9a2`, `0x140beca34`); either end may come first. Short rows go: the limit rises from 2 while enough rows and 30 tiles stay
+  (`0x140becd60`). Where a row begins and ends in its tile: the comments of `farm_rows.rs`.
+  Kept as shipped: where a free quarter is looked for, the game's list (`0x140bedd8b`) has `[2, 1]` twice and never `[2, 2]`.
+- **Each its own rows** (`0x14186a710`, which gives a driver its next point): of the `p` points vehicle `i` of `n` has those from
+  `2 i int(p / 2 / n)` up to the next one's, the last all that is left, and it drives them up and down.
+- **Stops** (`0x14186ae80`, each 100 ms): with 500 ms or less of its way to go it stops in 1 of 6 cases, for 4000 ms.
+- **Speed** (`0x140c06510`): `OverwriteSpeed` of the vehicle's asset, in tiles a second.
+- **OURS, and said so in the code:** the way from one row to the next is the shortest with right angles (the game's search `0x141bef410` was not
+  read to its end); at which rows it stops is drawn once, then all repeats; where in its round a vehicle is at first.
+- **Not there, by name:** that the crop stands lower where a harvester has cut it (`ShrinksFieldsOnTouch`; the log names it); that a new
+  vehicle comes out of the barn at most each 10 s (here all are there already); more fields by the silo's buffs (the shipped ones give none).
+- **What finds it again** after an update: the instruction bytes beside each number in `farm_vehicles.rs` and, for the numbers and tables of
+  the rows and the free ground, in `farm_vehicles/lays.rs`. None of them is typed; without them nobody drives and the log says NOT FOUND.
 
 ### Setting a building down (S24, 2026-12-30)
 

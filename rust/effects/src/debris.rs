@@ -79,7 +79,7 @@ impl Bit {
         }
         let ([a, b, c], shift) = (columns, minus(place, middle));
         let mut found = [0.0; 16];
-        for (four, own) in found.chunks_exact_mut(4).zip([a, b, c, shift]) {
+        for (four, own) in found.as_chunks_mut::<4>().0.iter_mut().zip([a, b, c, shift]) {
             four[..3].copy_from_slice(&own);
         }
         found[15] = 1.0;

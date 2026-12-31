@@ -5,8 +5,6 @@
 //!
 //! It has a light of its own hour, a shadow on itself and all of its materials. NOT there: its
 //! shadow on what stands beside it and the other way round, and its smoke.
-use std::time::Duration;
-
 use anno_effects::shape::{Pose, Spin};
 use anno_files::scene::Stand;
 use anno_render::gl::Gl;
@@ -18,11 +16,11 @@ use crate::pieces::Pieces;
 use crate::planned::{Held, Hold};
 use crate::shown::Shown;
 use crate::site_dust::SiteDust;
-use crate::turns::{self, Making};
+use crate::turns;
 use crate::wishes::Time;
 
 use super::Scene;
-use super::bound::{self, Bound, Middle};
+use super::bound::{self, Bound, Makes, TURN};
 
 pub(super) struct InHand {
     pub(super) model: Shown,
@@ -48,10 +46,6 @@ pub(super) struct InHand {
     bound: Bound,
 }
 
-/// OURS: so much of each picture's time goes into a building that comes. At 160 pictures a second
-/// one has 6.2 ms.
-const TURN: Duration = Duration::from_millis(2);
-
 /// `InHand::begun`.
 const SHONE: u8 = 2;
 pub(super) const DRAWN: u8 = 3;
@@ -59,43 +53,11 @@ pub(super) const DRAWN: u8 = 3;
 /// The building that comes to the card a little with every picture, and what it is to do there.
 #[derive(Default)]
 pub(super) struct Coming {
-    now: Option<Makes>,
+    now: Option<Makes<InHand>>,
     /// Another one was taken meanwhile; `Some(None)`: none is wanted any more.
     next: Option<Option<Box<Model>>>,
     /// Where `moves_hand` wants it.
     held: Option<Held>,
-}
-
-struct Makes {
-    work: Making<InHand>,
-    card: bound::Card,
-    /// What it had bound when it stopped.
-    bound: Bound,
-    middle: Middle,
-}
-
-impl Makes {
-    fn new(model: Box<Model>) -> Result<Self, String> {
-        let card = bound::Card::new()?;
-        let (bound, middle) = (card.now(), card.middle());
-        Ok(Self { work: Making::begins(move || InHand::new(*model))?, card, bound, middle })
-    }
-
-    /// One turn, or all that is left; the scene has its own bound to the card again afterwards.
-    fn goes(&mut self, lasts: Option<Duration>) -> Option<Result<InHand, String>> {
-        // The first says what is active, before the second goes through the units.
-        let middle = self.card.middle();
-        let before = self.card.change(&self.bound);
-        self.card.goes_on(&self.middle);
-        let done = match lasts {
-            Some(own) => self.work.goes(own),
-            None => Some(self.work.ends()),
-        };
-        self.middle = self.card.middle();
-        self.bound = self.card.change(&before);
-        self.card.goes_on(&middle);
-        done
-    }
 }
 
 /// How each of so many pieces stands there: all of them turn about the middle of the building.
@@ -228,9 +190,15 @@ impl Scene {
         if self.coming.now.is_some() {
             self.coming.next = Some(own); // one that is begun has to be ended first
         } else {
-            self.coming.now = own.map(Makes::new).transpose()?;
+            self.coming.now = own.map(|own| self.brings(own)).transpose()?;
         }
         Ok(())
+    }
+
+    /// The rubble steps aside for it: that comes afterwards.
+    fn brings(&mut self, model: Box<Model>) -> Result<Makes<InHand>, String> {
+        self.debris.steps_aside();
+        Makes::new(move || InHand::new(*model))
     }
 
     /// The next turn of a building that comes to the card, or with *at_once* all of it. Whether
@@ -243,7 +211,7 @@ impl Scene {
             let came = match self.coming.next.take() {
                 None => done.and_then(|own| self.has_come(own)),
                 Some(None) => Ok(()),
-                Some(Some(own)) => Makes::new(own).map(|own| self.coming.now = Some(own)),
+                Some(Some(own)) => self.brings(own).map(|own| self.coming.now = Some(own)),
             };
             if let Err(why) = came {
                 crate::journal::tells(&format!("NOT DRAWN in the hand: {why}"));
@@ -269,6 +237,7 @@ impl Scene {
     /// This scene goes: what still comes to its card does not come any more.
     pub fn gives_up_hand(&mut self) {
         self.coming = Coming::default();
+        self.debris.gives_up();
     }
 
     /// It is on the card.

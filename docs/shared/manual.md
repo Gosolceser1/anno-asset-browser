@@ -259,7 +259,10 @@ A model that you or another modder made opens with the game's own files behind i
   the water is taken. *Info* says *Kind guessed* when no list of the game knows the building: then they can be the wrong ones.
 - *Compare its style with the game's*, also a line of the card, tells in three groups what will not work, what stands out
   and what fits. Only the mod's own files are judged. It takes some seconds for each object; *Copy the report* takes the
-  text along.
+  text along. A double click on a line of the report opens its building, with colours where they show what the line says.
+- *View* → *Inspect* → *Sharpness of its pictures* and *Brightness beside the game's* show the same on any building, also one of the
+  game: green is like the game's, blue is blurred or darker, orange is sharper or brighter, grey was not compared. The first time in a
+  game this takes minutes, later seconds.
 - Such an object is not kept under *Recent* and cannot be a favorite.
 
 ---
@@ -411,7 +414,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 | *Speed* | *0.1x*, *0.25x*, *0.5x*, *1x*, *2x*, *5x* |
 | *Ground grid* | *Off*, *As in the game*, *As in Anno 117, slanted*, *Quiet*, *Clear*, *Building plot* |
 | *Exploded view shows* | *Names and lines*, *Facts*, *Dust and weight*, *Film camera*, *Parts tree* |
-| *Inspect* | *Parts and materials*, *Wireframe*, *Light and particle markers*, *Bones*, *Dummies, blockers and lights*, *Front and back of surfaces*, *Walls seen from inside*, *Times over the picture*, *Trace slow frames*, *Find what slows it down* |
+| *Inspect* | *Parts and materials*, *Wireframe*, *Light and particle markers*, *Bones*, *Dummies, blockers and lights*, *Front and back of surfaces*, *Sharpness of its pictures*, *Brightness beside the game's*, *Walls seen from inside*, *Times over the picture*, *Trace slow frames*, *Find what slows it down* |
 
 **This object**
 

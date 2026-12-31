@@ -11,6 +11,8 @@ impl<T> List<T> {
     /// # Safety
     /// The list is as long as it says and stays unchanged as long as the slice is used.
     pub unsafe fn read<'a>(&self) -> Option<&'a [T]> {
+        // SAFETY: the caller promises that *count* values stand at `at` and stay unchanged as long
+        // as the slice is used; `read` itself refuses null and what is not aligned.
         unsafe { read(self.at, self.count) }
     }
 

@@ -101,9 +101,8 @@ impl Camera {
     fn spot(&self, point: Point) -> Option<Spot> {
         let [x, y, z] = point;
         let [across, down, size] = self.rows.map(|[a, b, c, d]| a * x + b * y + c * z + d);
-        (size > 0.0).then(|| {
-            [(0.5 + 0.5 * across / size) * self.wide, (0.5 - 0.5 * down / size) * self.high]
-        })
+        let spot = [(0.5 + 0.5 * across / size) * self.wide, (0.5 - 0.5 * down / size) * self.high];
+        (size > 0.0).then_some(spot)
     }
 
     /// *point* moved so far that it is *way* pixels further right and down in the picture.

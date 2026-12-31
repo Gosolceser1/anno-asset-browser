@@ -62,9 +62,8 @@ pub fn clouds(scene: &Scene, clock: f64, shown: f64, brings: bool) -> Vec<Cloud>
     let between = |[low, top]: [f64; 2], share: f64| (low + (top - low) * share) * scene.size;
     // How far one is on its way, and at which side of the column that began.
     let begun = |number: usize, long: f64| {
-        let [turned, gone] = [0, 1].map(|at| {
-            APART[at] * number as f64 + STRAYS[at] * stray(number, at as f64)
-        });
+        let [turned, gone] =
+            [0, 1].map(|at| APART[at] * number as f64 + STRAYS[at] * stray(number, at as f64));
         (turned.rem_euclid(1.0), (clock / long + gone).rem_euclid(1.0))
     };
     let sense = if brings { -1.0 } else { 1.0 };

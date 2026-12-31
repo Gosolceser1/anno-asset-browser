@@ -49,6 +49,8 @@ pub struct Picks {
     pub before: Option<Option<i64>>,
     /// It stands on the ground of its region (`on_ground`).
     pub on_ground: bool,
+    /// Of a scene: with the trees that its buildings work on (`areas::in_scene`).
+    pub area: bool,
 }
 
 impl Picks {
