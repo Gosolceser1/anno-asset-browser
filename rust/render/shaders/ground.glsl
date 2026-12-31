@@ -143,6 +143,13 @@ Ground ground_here() {
     return found;
 }
 
+// How much ground of a region lies where this pixel sees the ground, also where no grid is drawn.
+float ground_of_region() {
+    if (u_ground_cover.z <= 0.0) return 0.0;
+    vec3 seen = u_ground_from * vec3(floor(gl_FragCoord.xy) + 0.5, 1.0);
+    return seen.z <= 0.0 ? 0.0 : ground_covered(seen.xy / seen.z);
+}
+
 // *behind*, a colour as the screen shows it, with the ground on it.
 vec3 with_ground(vec3 behind) {
     Ground here = ground_here();

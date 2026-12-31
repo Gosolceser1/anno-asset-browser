@@ -473,6 +473,9 @@ impl State {
                 fails(why)
             }
         };
+        // The keys that the step before held are up again: with Ctrl a click on a row only adds it.
+        // SAFETY: the call reads 256 bytes, one for each key, and the array has them.
+        unsafe { SetKeyboardState(&[0; 256]) };
         match word {
             "do" => {
                 let (name, place) = rest.split_once(" @ ").unwrap_or((rest, "all"));

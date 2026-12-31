@@ -24,6 +24,7 @@ const PRESET: &str = "GraphicsQuality";
 /// Where the user has the documents, which can be in OneDrive.
 pub(crate) fn documents() -> Option<PathBuf> {
     let mut path = [0_u16; LONGEST];
+    // SAFETY: the path has room for LONGEST letters, which is what Windows writes at the most.
     let told = unsafe { SHGetFolderPathW(null_mut(), DOCUMENTS, null_mut(), 0, path.as_mut_ptr()) };
     let end = path.iter().position(|&own| own == 0)?;
     (told == 0 && end > 0).then(|| PathBuf::from(String::from_utf16_lossy(&path[..end])))
@@ -44,10 +45,11 @@ impl Graphics {
         let quality = Quality::read(game);
         let saved = documents().and_then(|own| quality.saved(&own));
         // A game that was never started has the preset of a new one.
-        let games = quality.choice(saved.as_ref().unwrap_or(&Json::Object(vec![(
-            "RenderEngine".into(),
-            Json::Object(Vec::new()),
-        )])));
+        let games = quality.choice(
+            saved
+                .as_ref()
+                .unwrap_or(&Json::Object(vec![("RenderEngine".into(), Json::Object(Vec::new()))])),
+        );
         let mut own = Self { which: game.which, now: games.clone(), games, saved, quality };
         for what in &own.quality.not_found {
             say(&format!("NOT FOUND in the graphics settings: {what}"));

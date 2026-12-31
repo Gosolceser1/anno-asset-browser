@@ -949,7 +949,7 @@ and `+0x1ee` (`DISABLE_LSSO_SAMPLING`); level 3 (`+0x1f3`) also clears `+0x1fc` 
   under `ENABLE_SSR || ENABLE_RAYTRACED_REFLECTIONS` sample `cReflectMap` directly and fade by
   `cReflectionsFadeout`; thus level 3 RT reflections replace SSR and the planar-water reflection target
   (settings `+0x15c/+0x15d` cleared by `0x1422aa7bf`). `cReflectMap` is wired to RT reflection object
-  by `0x142582f10` (§1.8).
+  by `0x142582f10` (§1.8). **[WRONG, 2026-12-30 (Job 238): shipped `water_ocean.fx` has **no** `ENABLE_SSR` occurrence; `SampleReflection` (`:616-659`) is `#if defined(ENABLE_RAYTRACED_REFLECTIONS)` → `cReflectMap` ReBLUR unpack, else planar `cReflectionColorMap`/`cReflectionDepthMap` (`:631-643`); SSR is sampled only by `model_water.fx:380`, `water_inland_water.fx:1151`, `functions_lighting_base.fxh:632,660`, not by `water_ocean.fx`; see `shared/fixes/rendering-and-materials.md` Job 238.]**
 
 **Ambient / AO / GI (`functions_lighting_base.fxh:475-605`).** `ComputeAmbientLighting`:
 - computes probe/SSAO ambient as before (`SampleAmbientOcclusion`, `lsao`);

@@ -2591,7 +2591,7 @@ attenuation distance read at `0x1449fedc0`.
 
 **Anno 117, own exe: what a sound event sets before it plays (actions 0x1901), below the scrambled code only. Done 2026-12-29 (DeepSeek own; installed Anno117.exe raw `about/short/code/callers/bytes/refs/writers/text/files` + shipped 117 `assets.xml`/`templates.xml`/`properties-meta.xml`/`audio_generated.xml`/`1412296107.xml`/`1412296107.bnk`/`soundbanksinfo.xml`).**
 
-**Answer.** `0x1901` is Wwise `ActionSetSwitch` (not SetState/SetRTPC). In `1412296107.bnk` (bank version `0xAC`) all 154 HIRC `Action` objects of kind `0x1901` are 21-byte records: after `u32 id`, `u16 0x1901`, `u32 target` (switch state WwiseID), `u8 0`, two zero property counts, then `u32 group` and `u32 state` (=target in all 154). Their `(group,state)` counts match the 154 `<ActionSetSwitchEntry>` in `1412296107.xml` exactly (14 distinct pairs, sum 154; `soundbanksinfo.xml` repeats them; no other XML has `ActionSetSwitch`). The event's `Event` action vector stores the `0x1901` action **before** its `0x0403` Play actions (event `205115182` `evt_ux_3d_construction_building_build_large_tp_start`: `0x1901 sw_building_size=large`, Play, `0x1204 st_construction_mode=construction_inactive`, Play). The Wwise dispatcher that executes event actions is protected (`PlaySoundEffect` `0x1521ffec0` and `0x15221c0f0` SetSwitch are `>= 0x1478ed000`), so execution order and switch lifetime remain **UNKNOWN**.
+**Answer.** `0x1901` is Wwise `ActionSetSwitch` (not SetState/SetRTPC). **[Job 237/237b confirmed 2026-12-30: 117 0x1901/0x1204 layout confirmed; identical 8-byte tails in 1800 0x1204/0x1901; 0x1303 and 0x1E03 layouts/counts new in sound.md Job 237.]** In `1412296107.bnk` (bank version `0xAC`) all 154 HIRC `Action` objects of kind `0x1901` are 21-byte records: after `u32 id`, `u16 0x1901`, `u32 target` (switch state WwiseID), `u8 0`, two zero property counts, then `u32 group` and `u32 state` (=target in all 154). Their `(group,state)` counts match the 154 `<ActionSetSwitchEntry>` in `1412296107.xml` exactly (14 distinct pairs, sum 154; `soundbanksinfo.xml` repeats them; no other XML has `ActionSetSwitch`). The event's `Event` action vector stores the `0x1901` action **before** its `0x0403` Play actions (event `205115182` `evt_ux_3d_construction_building_build_large_tp_start`: `0x1901 sw_building_size=large`, Play, `0x1204 st_construction_mode=construction_inactive`, Play). The Wwise dispatcher that executes event actions is protected (`PlaySoundEffect` `0x1521ffec0` and `0x15221c0f0` SetSwitch are `>= 0x1478ed000`), so execution order and switch lifetime remain **UNKNOWN**.
 
 **Shipped actions 0x1901 by group/value (all 117):** `sw_building_size` (`238758942`, asset 54176): `small_wood` 6 (`981812310`, choice 54172), `small` 69 (`1846755610`, 54173), `medium` 14 (`2849147824`, 54174), `large` 12 (`4284352190`, 54175); `sw_material_type_environment_only` (`2849519059`, asset 54008): `env_eo_marsh` 6 (`21136661`, 53989), `env_eo_mountain` 4 (`2586301277`, 53991), `env_eo_sea` 6 (`895013577`, 54002), `env_eo_sea_close` 12 (`1062910944`, 54003); `sw_street_type` (`1083423726`, asset 214644): dirt 5, stone 7, wood 5, marble 5; `sw_ux_btn` (`2309931456`, asset 43623): `hold_started` 1, `hold_ended` 2. All 151 non-UI actions are in `evt_ux_3d_construction_*` events (building/ornament/fortification events set building size; water/marsh/mountain variants also environment-only; street events set street type). **No distance-class switch/state exists (NOT FOUND).** Same events also carry `ActionSetState` `0x1204` (82 XML entries; group `st_construction_mode` asset 82277, state `construction_inactive` 385815758, 32 entries, plus `st_screen` 16, `st_was_in_bink_movie` 15, `st_game_speed` 8, `st_in_specific_ingame_cutscene` 8, `st_construction_brush_mode` 2).
 
@@ -4082,7 +4082,7 @@ Walk speed factor in `0x143d618a0`: default `0.25`; if TrafficFeedbackUnit prope
 2. **Job 150/Job 162 carrying line:** "worker cfgs contain no wood/log carrying condition / cargo model" is **WRONG** — cfgs contain 21–25 condition-gated FILE props incl. cond 2048 wood_beam; "nothing carried home" stands because no selected walk/work sequence raises 2048/256/512/1024/4096 (walk 100694785 has only Type-0).
 3. **Event 39:** HAS GlobalBalancing entry (L178457-178470) → **100,694,785** (not UNKNOWN); 183/184 remain absent (no cfg clip); all 5 Egyptian unit cfgs of class 185832 parsed.
 4. **Timing precision:** cut max 2099 is the Type-1 particle; Type-0 max 2066 (2064 Egyptian females); Type-2 2064/2066/2070/2144; collect 6000 except 28440/28447 13333 and 28446 6053; walk 308/350, idle 8633/12333; T3 sound GUID 51231 added.
-5. **FreeAreaConfig buildings:** 10 other FreeAreaProductivity buildings do reference `INTERNAL_FreeAreaCollector`/`Collectable` classes; `FreeAreaWalkToCollect/FromCollect/Collecting/CollectableIdle/CollectableWork` exist at datasets places 189–193 / Ids 203–207 with GlobalBalancing Defaults L181092-181122. Not part of the 9 WoodcutterConfig dispatch.
+5. **FreeAreaConfig buildings:** 10 other FreeAreaProductivity buildings do reference `INTERNAL_FreeAreaCollector`/`Collectable` classes; `FreeAreaWalkToCollect/FromCollect/Collecting/CollectableIdle/CollectableWork` exist at datasets places 189–193 / Ids 203–207 with GlobalBalancing Defaults L181092-181122. Not part of the 9 WoodcutterConfig dispatch. **[Job 235 2026-12-30: consumers found: manager vtable `0x145783ab0` slot 32 `0x143d4ce20` (spawns collectable handler 28 / collector handler 29), slot 17 `0x143d4d610` (maxima × productivity factor), factory `0x143e2af40` cases 28/29; second event name is `FreeAreaWalkFromCollect` (not `FromCollect`); see Job 235.]**
 6. **Unit cfg sizes:** all 11 have 105–114 SEQUENCE, 21–25 FILE, 121–130 ANIMATION; all 16 transport pairs; every SequenceID ≥ 33,587,713 (no Legacy ID).
 7. **Job 162 event 39 line:** 100694785 has no Type-2 track; event 39 resolves to same 100694785; return is empty-handed for Woodcutter/CoalWorker and Egypt Dates; ResinWorker 183/184 still no clip; `FruitCollectorFeedbackClass 185832` equals WoodcutterFeedbackClass in Egypt dates; consumer beyond `0x142911540` UNKNOWN.
 
@@ -4096,7 +4096,7 @@ Walk speed factor in `0x143d618a0`: default `0.25`; if TrafficFeedbackUnit prope
 
 - ResinWorker work/walk events 183/184 resolve to default Legacy/LegacyIdle/1 = 1000, absent in unit cfgs; no cfg clip can be named (work apply callee above the 212A limit → UNKNOWN there too).
 - `FruitCollectorFeedbackClass` has no data-level consumer visible; Egypt dates sets it equal to WoodcutterFeedbackClass 185832; runtime path beyond reader `0x142911540` UNKNOWN.
-- Why Roman/Celtic "Collectable" classes 140094/140092/140095/140096/140097/140098 set DefaultBehaviour `INTERNAL_FreeAreaCollector` while Egypt's set `INTERNAL_FreeAreaCollectable` is a data fact; meaning/engine handling not decoded here.
+- Why Roman/Celtic "Collectable" classes 140094/140092/140095/140096/140097/140098 set DefaultBehaviour `INTERNAL_FreeAreaCollector` while Egypt's set `INTERNAL_FreeAreaCollectable` is a data fact; meaning/engine handling not decoded here. **[Job 235 2026-12-30: two handlers exist — place 28 `INTERNAL_FreeAreaCollectable` vtable `0x145789fa8` and place 29 `INTERNAL_FreeAreaCollector` vtable `0x145789d68`; Roman/Celtic 6 thing classes literally carry place 29, Egypt 4 things carry place 28; spawner slot 32 selects handler by slot need (literal 28/29 in factory calls `0x143d4d1b3`/`0x143d4d3e8`), class behaviour byte is passed to protected `0x150ccccd0` (`0x143d4d0ff`, body NOT read; unit-class lookup role INFERRED/UNKNOWN); routing by class place NOT proven; see Job 235.]**
 - `.fc` `feedback_door*` groups are present and unreferenced by `.fc` configs; whether engine uses them for the outbound handler or only yard actors/front orientation was not decoded from data (exe side Job 212 does not use a door dummy for the return).
 - `FreeAreaConfig` / `INTERNAL_FreeAreaCollector` exe consumers for the other 10 buildings not followed in 212B; only shipped classes/cfgs/events listed.
 
@@ -6299,7 +6299,7 @@ Counted, all ten:
 | 27539 Celtic | 5851 Birds | 2, `birdcatcher_01.cfg` | 8 | `birdcatcher_net.cfg` | 1 |
 | 27539 Celtic | 31759 Beaver | 2, `beeversnatcher_01.cfg` | 8 | `beaver_cage.cfg` | 1 |
 | 150391 Egypt | 151999 Wild Goose | 2, `goosechaser_01.cfg` | 8 | `goose_cage.cfg` | 1 |
-| 150391 Egypt | 152279 Honeycombs | 2, no unit file named | 6 | `beehive.cfg` | not said |
+| 150391 Egypt | 152279 Honeycombs | 2, no unit file named **[Job 235 2026-12-30: Collector tag is 185804 = TrafficFeedbackUnit "Egypt Apiary Worker 01" (`beekeeper_01.cfg`, assets.xml L1644125), not a FeedbackUnitClass; class 185798 carries UnitAsset 185804; see Job 235]** | 6 | `beehive.cfg` | not said |
 | 150391 Egypt | 152064 Beads | 2, `beadssorter_01.cfg` | 6 | `beads_heap_01.cfg` | not said |
 | 150391 Egypt | 152000 Hippos | not said | 5 | `hippo_01.cfg` | not said |
 
@@ -6307,8 +6307,613 @@ What it means for our program: the radius of these buildings is not empty in the
 in it and two workers walk between them and the building (events `FreeAreaWalkToCollect/FromCollect/Collecting/CollectableIdle/
 CollectableWork`, datasets Ids 203 to 207, point 5 above). Our program: `rust/files/src/work_area.rs` and View > "Work area and
 trees" set nothing for them yet (job S37). UNKNOWN until job 235: where the things are set (what "deterministic positions" means),
-how many of the maximum, when a worker goes, how long each step lasts. Finds it again: the tag `FreeAreaConfig` in `assets.xml`.
+how many of the maximum, when a worker goes, how long each step lasts. Finds it again: the tag `FreeAreaConfig` in `assets.xml`. **[Job 235 2026-12-30 answered: reader `0x142912570` rows +0x00..+0x1c (10 tags, `CollectionDistance` default 0.25); deterministic placement seed `trunc(z)+trunc(x)+existingCount` else session counter; rules >√3 from building, ≥1.0 apart, ≤10 draws/≤3 kept; max collectables/collectors = round_half_to_even(amount×min(1,usable/needed)) (Apiary 2/8); collector round events 189→191 (5000 ms)→190; collectable idle 15–30 s events 192/193 (movers 75/76); hide/move manager slots 8/9/6/5; cfg clips UNKNOWN; second event is `FreeAreaWalkFromCollect`, not `FromCollect`; see Job 235.]**
 
 **Anno 1800: NOT PRESENT (main, 2026-12-30).** `anno_research 1800 about FreeAreaConfig` and `about MaxAmountCollectables`: in no
 settings file, in no text file, and no such word in `Anno1800.exe`. Anno 1800 sets nothing of this kind into a work area by this
 way; what its free-area buildings show (trees, animals of a pasture) comes by other ways ("Job 179", ANNO1800-FEEDBACK-MAP.md).
+
+## Job 235 — Anno 117: where the things of a free work area are set and how its workers go (`FreeAreaConfig`) (2026-12-30; 235A reader/classes, 235B placement/lifecycle, 235C collector round, + parent shipped-data check; Anno 117 build 390 below 0x1478ed000 only, protected body NOT read/UNKNOWN)
+
+**Read again by checks, 2026-12-30, in today's `Anno117.exe` (`short`/`code` of the 13 functions named here).** For S37:
+- **confirmed 2026-12-30:** the reader's ten tags with their offsets, `CollectionDistance` 0.25 (properties.xml 4005); events 75, 76, 189 to 193 (`0x143989c90`); one unit for each call of `0x143d4ce20`, things before workers; both maxima `round half to even(amount * min(1, usable / needed))`, needed <= 0: 1 (`0x143d4d610`); at most 10 draws, 3 kept, one of them by chance, then the turn 0 to 6.28318548 (`0x143d4dd10`); seed `int(z) + int(x) + count` of the building's place, or the session's counter; more than sqrt(3) tiles from the building, not less than 1 tile from another thing of it; a worker's first free thing from a chance start; 5000 ms of collecting; the thing moves on after 15 to 30 s only with `AllowCollectableToMove`.
+- **WRONG, 2026-12-30: "point drawn uniformly inside the free-shape sub-cell".** `0x143d4e0b5` to `0x143d4e1e4` draw x, then z, in the whole box of the building's area, its edges cut to whole tiles: `x = U(int(x0), int(x0 + width * cell))`, z the same. Only then the cell under the point is asked, and `(mask & 3) == 1` throws the point away. That 1 means "not in the area" is INFERRED.
+- **Which ground counts (said here only as "flag checks"), PROVEN, `0x143d4db92` to `0x143d4dcd7`:** the area part (857) says what it may use: `+0x7c` forest, `+0x7d` meadow, `+0x7e` marsh, `+0x7f` embankment (names: job 134). The point is good when (marsh and a marsh cell there) or (embankment and an embankment cell there) or (forest and a tree there, `0x142ccadf0`) or (meadow and none of these three there, and no blocking profile there, words `+0x2a | +0x2c` of `0x14308fbd0` are 0). Meaning for the Apiary (meadow; forest only with the tech ForestBees): hives stand on free ground, not on a tree's tile, not where something is built. The cell tests `0x14304d6e0` (marsh) and `0x14318a0c0` (embankment) are named after the flag they are paired with: INFERRED.
+- **To add:** a thing plays 193 (work) from the moment a worker LEAVES for it, not from his arrival: `0x143e36506` reserves it and `0x143e3650a` starts its event in the same step; after the 5 s it goes back to 192. The worker begins at a place found for the building (`0x1513ff490`, protected, not read), else at the building's middle; on marsh or embankment ground always at its middle. On the way home he goes to a place that `0x143c39820` finds, else to the middle.
+- **To add:** the chance start is drawn from 0 to count with both ends, then taken modulo count: the first thing of the list is twice as likely as another to be the start (both ends: older note on `0x1482f3710`, protected, not read).
+- **What the program cannot copy:** the exact places of the game. How the seed becomes numbers (`0x1482f0e10`) lies in the protected part. The same rule with our own numbers is CLOSE, not EXACT.
+- Not read again: slots 5, 6, 8, 9 (hiding and removing), `ShouldFadeOutFeedbackWhenFlooded`, how often slot 32 is called (UNKNOWN here too), the rows of the shipped files except `UseDeterministicCollectablePositions` (6 times 1).
+
+**Front summary (answer first).**
+- **Reader (Proven 235A, 235B, 235C):** `0x142912570` (416 B) reads one `FeedbackDescription > FeedbackSessionDescription > FreeAreaConfig > Buildings > Item` into a **0x20-byte row**: `Building +0x00`, `MaxAmountCollectors +0x04`, `MaxAmountCollectables +0x08`, `Collector +0x0c`, `Collectable +0x10`, `AllowCollectableToMove +0x14`, `UseDeterministicCollectablePositions +0x15`, `ShouldCollectableDespawnAfterCollection +0x16`, `CollectionDistance +0x18` float (**default 0.25** properties.xml L4005, 0 XML rows), `ShouldFadeOutFeedbackWhenFlooded +0x1c`. List reader `0x142912780` (stride 0x20) into description `+0x210`; called by region reader `0x14291c1c0` at `0x14291c943` and defaults reader `0x14291a220` at `0x14291af69` (both call list reader `0x142912780`; defaults calls row reader `0x142912570` at `0x14291aece`); default template `0x1474bd7c0`. Shipped 10 rows (Roman 2795; Celtic 8427/5975/5299/5851/31759; Egypt 151999/152279/152064/152000): collectors 2 on 9 rows (152000 omits), collectables 8×7/6×2/5×1, `UseDeterministicCollectablePositions 1` on 6, `AllowCollectableToMove 1` on 5975 Pony and 152000 Hippos, `ShouldCollectableDespawnAfterCollection 1` only 5975, `ShouldFadeOutFeedbackWhenFlooded 1` only 152064, `CollectionDistance` none overrides; 152279 `Collector 185804` is a TrafficFeedbackUnit not FeedbackUnitClass.
+- **Two handlers, one manager (Proven 235A/235B/235C):** `FeedbackBehaviour` places **28 = `INTERNAL_FreeAreaCollectable`** (handler vtable `0x145789fa8`, 0x68 B) and **29 = `INTERNAL_FreeAreaCollector`** (handler vtable `0x145789d68`, 0x60 B), created by factory `0x143e2af40` cases 28 (`0x143e2b834`) / 29 (`0x143e2b8c0`); `0x143a16260` is **not** a handler/user lookup but the `FeedbackBehaviour` dataset name→place registrar (place 28/29, dataset Ids 43/44). Managed by traffic/feedback manager vtable `0x145783ab0` (ctor `0x143d4bf90`): **slot 32 `0x143d4ce20`** walks per-owner records (`+0xa8`) and spawns **one collectable** (handler 28, actor spawn `0x143d419b0`) while `count(+0x30) < max(+0xa0)`, else **one collector** (handler 29) while `count(+0x70) < max(+0xa4)`; **slot 17 `0x143d4d610`** rescales maxima by productivity factor `factor = (needed>0) ? min(1, usable/needed) : 1` from area component 857 (`+0x74` usable, `+0x78` needed), `max = round_half_to_even(amount×factor)` (Apiary 2795 80/80 → factor 1 → 2 collectors, 8 hives; usable 40/80 → 1 collector, 4 hives). Trigger/cadence calling slot 32 is virtual/UNKNOWN. (Runtime record offset +0x18/+0x1c = MaxCollectors/MaxCollectables follows reader field order — INFERRED; offsets/uses read are PROVEN.)
+- **(d) Why Roman/Celtic thing classes say `INTERNAL_FreeAreaCollector` (Proven data; runtime role partly INFERRED):** shipped `DefaultBehaviour` is literally `INTERNAL_FreeAreaCollector` for the 15 collector places (Roman/Celtic 12 classes = 6 workers + 6 things; Egypt 3 workers 182526/185797/185798) and `INTERNAL_FreeAreaCollectable` for Egypt's 4 things (182529/185796/185799/185800). Class reader `0x142892f40` stores the place at class `+0x10` via `0x1427b6310`. Two handlers exist; the spawner selects factory case 28 for a thing / 29 for a walker by slot need (PROVEN: `0x143d4ce7d`/`0x143d4ce88`, `0x143d4d1b3`/`0x143d4d3e8`); for the need it picks byte `+0x14` (collector, need 0) or `+0x15` (collectable, need 1) and passes it to protected `0x150ccccd0(q[r6+0x50], u8(v15))` at `0x143d4d0ff` (body NOT read); what that lookup does with the byte, and whether Roman/Celtic thing classes actually drive handler 29 or are overridden by role at spawn, is **INFERRED/UNKNOWN**; the data fact and two vtables are PROVEN.
+- **(b) Where a collectable is set — `0x143d4dd10`/`0x143d4daa0` (Proven algorithm; protected RNG bodies):** picks a point in the owner's free-area shape (`0x143e4a750`, sub-cell scaled 1 or 1/4), up to **10 draws**, keeps up to **3** candidates, chooses one by protected index draw `0x1482f3710`, yaw uniform `[0, 2π)`. Rejects shape cell `(mask&3)==1`, squared distance to building centre `<= 3` tile² (must be **> √3 ≈ 1.732 tiles**), any existing same-owner collectable within squared distance `< 1` (at least **1.0 tile** apart), and blocking/terrain/tree/flag checks (`+0x7c..+0x7f`). **Deterministic vs not only changes the seed:** if `UseDeterministicCollectablePositions!=0`, `seed = trunc(ownerZ) + (trunc(ownerX) + existingCount)` (`int(f[owner+0xa4]) + (int(f[owner+0x9c]) + i[record+0x30])`, signed int32) passed to protected RNG init `0x1482f0e10`; else session counter `0x142fb5290`: kinds 5/6 take `i[arg1+0xa8]+1` (arg1 passed = `q[0x1472e6600]`), kind 8/other take `i[t1+0x620]` (`t1=q[q[thread+0x88]+0x1c0]`, if null fallback +0xa8+1) — branch bytes `0x142fb52b4 if kind==8 goto +620; 0x142fb52bd if kind==5 goto +a8+1; 0x142fb52c6 if kind==6 goto +a8+1`, others fall through to +620. Same tile rules and same `U()` draw both ways. Count per owner = `maxCollectables` from slot 17 (8 Apiary), limited also by free-shape tiles that pass checks; one added per slot-32 call; removed/hidden when area changes/owner invalid (below) or despawned after collection (only 5975).
+- **(c) A collector's round (Proven core; cfg clips UNKNOWN):** collector spawned when a collector slot is free; handler slot 4 `0x143e36380` sets state 3 and immediately builds outbound walk with event **189 `FreeAreaWalkToCollect`** (`0x143d3c2f0(...,189,1,2,-1f,...)`) to the chosen target; target = **random start index then cyclic first unreserved** (`b[collectable+0x59]==0`, not nearest); success → state 0, target reserved `+0x59=1`, target timer reset (`0x143e35cb0`). Arrival (tick `0x143e36190` state 0): on path end (`vt5==0`) it calls `0x143e36530` directly (no `vt31`); otherwise if `dist² < CollectionDistance²` (0.25² = **0.0625** tile²) it calls `vt31(arg1,0)` then `0x143e36530`; if not close it returns 0 (keeps walking). `0x143e36530` plays event **191 `FreeAreaCollecting`**, sets deadline `now + 0x1388` = **+5000 ms** fixed; game clock branch: kinds 5/6 take global `q[0x1472e6600]+0x98+100`; kind 8/other take thread session `q[t1+0x618]` if session exists else global (bytes `0x143e36210 if kind==8 goto +0x618; 0x143e36219 if kind==5 goto global; 0x143e36222 if kind==6 goto global`); state 1. After deadline clears target reservation (`+0x59=0`, `+0x4c=-1`); if target `+0x5a==0` restarts target timer (15–30 s) else hides target via protected `0x151084ed0` (despawn); then `0x143e36870` walks back with event **190 `FreeAreaWalkFromCollect`** to owner building/door direction (no cargo/goods write in handler), state 2; path end returns status 3 → manager removes actor/handler; next round = new slot-32 spawn (no collector cooldown found). Collectable idle/work: handler 28 tick `0x143e35c00`, timer from `0x143e35cb0` = `trunc(1000·U(15,30))` = **15,000..30,000 ms**, decremented **100 ms per tick whenever AllowCollectableToMove** (`+0x58`) is nonzero (even while reserved); reservation `+0x59!=0` only suppresses the wander call; when `<0` and `+0x59==0`, wander `0x143e35d50` (up to 3 tries; new free-shape point, walk event **76 `AnimalLifeWalk`**); actor event **75 `AnimalLifeIdle`** if mover else **193 `FreeAreaCollectableWork`** if reserved else **192 `FreeAreaCollectableIdle`**. Carry-back prop/clip contents come from unit `.cfg` (not extracted → UNKNOWN); `0x143d3c2f0` path/speed args `(1,2,-1f)` meaning UNKNOWN.
+- **(e) What hides or moves a thing (Proven core; protected details):** manager slots 8/9 `0x143d4cbf0`/`0x143d4ccf0` receive a changed rect+mask and hide actor objects overlapping the rect (protected `0x151084ed0`), mask bit 8 removes the owner's free-shape point via protected `0x1514242d0`; slot 6 `0x143d4c730` on owner invalid/removal hides owner's collectables (protected `0x151084ed0`, body NOT read) and sets collector actors status 3 (`b[+0x55]=3`), storing `q[+0x30] = now − (1300 − int(f·1300))` where `now=q[session+0x608]+100`, `f=0x143d61230(actor)` (below-boundary; reads status `+0x55`, calls `0x143d644b0`), constant 1300.0f `0x1463245dc`; value lies in `[now−1300, now]`; fade/removal semantics of protected `0x151084ed0` UNKNOWN, no evidence of a future deadline; slot 5 `0x143d4c3d0`/`0x143d4d9c0` adds/validates owner record. Movable collectables (AllowCollectableToMove: 5975 Ponies, 152000 Hippos) wander by event 76; `ShouldFadeOutFeedbackWhenFlooded` (152064 only) consumer not found below boundary/UNKNOWN. Static collectables never move (timer never decremented).
+- **Events (Proven):** places 189 `FreeAreaWalkToCollect` (datasets L3691, Id 203; assets.xml L181092 TransportWalk), 190 **`FreeAreaWalkFromCollect`** (L3695, Id 204; assets L181098 TransportWalk Variant 2; **not `FreeAreaFromCollect`**), 191 `FreeAreaCollecting` (L3699, Id 205; L181105 Work), 192 `FreeAreaCollectableIdle` (L3703, Id 206; L181111 Neutral/Idle), 193 `FreeAreaCollectableWork` (L3707, Id 207; L181117 Work); plus 75 `AnimalLifeIdle` and 76 `AnimalLifeWalk` for movers; registrar `0x143989c90` (`0x14398b76f..7f1`).
+- **Shipped unit cfgs:** assets.xml names CfgPath for beekeeper_01, eelgrabber_01, horsekeeper_01, birdcatcher_01, beeversnatcher_01, goosechaser_01, beadssorter_01 and props beehive/pony_01/eel_box_01, but cfg bodies in archives not extracted → clip ids/durations/carry props UNKNOWN.
+- **Viewer today:** `rust/files/src/work_area.rs` reads only `FreeAreaProductivity` + Region Trees; no `FreeAreaConfig`, collectable or collector runtime in `rust/` (grep 0 hits) — S37 empty.
+- **Counts:** 235A PROVEN 10, INFERRED 2, UNKNOWN 3; 235B PROVEN 11 blocks, INFERRED 6, UNKNOWN ~20 incl. protected; 235C PROVEN 20 table rows (19 exe/table + 1 viewer) + 5 events + 7 proven formula/numeric blocks + 1 UNKNOWN hide formula + 9 data facts, INFERRED 6, UNKNOWN ~25.
+- **Boundary note (corrected after refute 2026-12-30):** 235B reports one accidental `short 0x150b27b00` and 235C a few accidental protected `short` outputs; 235A/235B had also repeated tool auto-summary details of protected `0x151084ed0` (26 B, reads `+0x55`, number 1300) — those body-derived details were removed by refute correction and remain only as below-boundary slot-6 facts (`b[+0x55]=3` at `0x143d4c9bf`, 1300.0f at `0x1463245dc`). All proof below is from code below `0x1478ed000` and shipped data; protected targets are call-site names only, bodies NOT read/UNKNOWN.
+
+
+### Job 235A — Anno 117 FreeAreaConfig reader + classes/behaviours (subagent 235A)
+
+Scope: Wanted (a) and (d) + asset-side reader context. Installed `Anno117.exe`, build 390, installed
+`maindata` (`config.rda` extracted read-only into this scratch folder). No protected code read
+(>= `0x1478ed000`); the one such protected target seen (`0x14b3d4cb0`, named by `about FreeAreaConfig` for
+`Buildings`/`ContainerValues`) is **NOT read / UNKNOWN**; `about` also names below-boundary
+`0x1427482c0` taking `Buildings`/`ContainerValues`, whose role was NOT traced (UNKNOWN). No repo file
+edited. All addresses below are below `0x1478ed000` unless marked. (Refute correction 2026-12-30:
+protected `0x151084ed0` body details removed; only below-boundary call sites are named.)
+
+## 1. Summary
+
+- **Reader of `FreeAreaConfig` rows** is `0x142912570` (91 instructions, 416 B):
+  `FeedbackSessionDescription > FreeAreaConfig > Buildings > Item`, **row size 0x20 (32 bytes)**.
+  It is called for each item by the vector/list reader `0x142912780` (at `0x142912bfd`), which is
+  called by the asset-side reader `0x14291c1c0` at `0x14291c943` (output `arg1+0x210`) and by the
+  defaults reader `0x14291a220` at `0x14291af69`. `0x142912570` is not called from anywhere else
+  (`callers`: only those two).
+- **All 10 tags** in a row (Building plus 9), offset, type, helper: `Building +0x00` (GUID/int, `0x140402180`),
+  `MaxAmountCollectors +0x04` (int, `0x140402180`), `MaxAmountCollectables +0x08` (int, `0x140402180`),
+  `Collector +0x0c` (GUID/int, `0x140402180`), `Collectable +0x10` (GUID/int, `0x140402180`),
+  `AllowCollectableToMove +0x14` (bool byte, `0x140400350`),
+  `UseDeterministicCollectablePositions +0x15` (bool, `0x140400350`),
+  `ShouldCollectableDespawnAfterCollection +0x16` (bool, `0x140400350`),
+  `CollectionDistance +0x18` (float, `0x14042e8e0`),
+  `ShouldFadeOutFeedbackWhenFlooded +0x1c` (bool, `0x140400350`). Total 10 tags (Building plus 9).
+  Code row default is zero/template, except `CollectionDistance` default **0.25** from
+  `properties.xml` L4005 (`DefaultContainerValues > FeedbackSessionDescription > FreeAreaConfig >
+  ContainerValues > Buildings > CollectionDistance 0.25`). `CollectionDistance` occurs in 0 assets.xml
+  rows; `ShouldFadeOutFeedbackWhenFlooded` once; `ShouldCollectableDespawnAfterCollection` once;
+  `AllowCollectableToMove` twice; `UseDeterministicCollectablePositions` six times.
+- **Classes/behaviours (d):** `INTERNAL_FreeAreaCollectable` and `INTERNAL_FreeAreaCollector` are
+  **two different handlers** created by two different cases of the feedback-handler factory
+  `0x143e2af40`, with two different vtables and different slot code:
+  `FeedbackBehaviour` place **28** = `INTERNAL_FreeAreaCollectable` -> case 28 -> vtable
+  `0x145789fa8` (0x68-byte object, `+0x48=2`, `+0x4c=-1`, `+0x50=0`, `+0x58=0`, `+0x5a=0`);
+  place **29** = `INTERNAL_FreeAreaCollector` -> case 29 -> vtable `0x145789d68` (0x60-byte object,
+  `+0x48=-1`, `+0x4c=0.25f`, `+0x50=3` (byte), `+0x58=0x7fffffffffffffff`).
+  The 4 differing virtual slots: `+0x20` `0x143e35c80` vs `0x143e36380`, `+0x60` `0x140fe14d0` vs
+  `0x1430f68c0`, `+0xa0` `0x143e35b20` vs `0x143e360d0`, `+0xe0` `0x143e35c00` vs `0x143e36190`.
+- **Why Roman/Celtic collectables say `INTERNAL_FreeAreaCollector`:** that is what their
+  `FeedbackUnitClass/TrafficFeedbackClass/DefaultBehaviour` tag literally says in shipped
+  `assets.xml` (confirmed 2026-12-30): 6 Roman/Celtic collectable classes (`140094`, `140098`,
+  `140092`, `140095`, `140096`, `140097`) all set `INTERNAL_FreeAreaCollector`; all Egypt thing
+  classes (`182529`, `185796`, `185799`, `185800`) set `INTERNAL_FreeAreaCollectable`. The reader
+  stores the 0-based place (28 or 29) in the class (`0x142892f40` -> `w[arg1+0x10]` via
+  `0x1427b6310`), and the factory chooses by that place. So the data routes Roman/Celtic things to
+  handler 29 (same handler as workers) and Egypt things to handler 28. **[WRONG/UNSUPPORTED, refute 2026-12-30: the free-area spawner slot 32 `0x143d4ce20` calls the factory with literal constants by slot need (`0x143d4d1b3` case 28 for a collectable, `0x143d4d3e8` case 29 for a collector), never with the class place; the class behaviour byte `+0x14/+0x15` goes only to protected `0x150ccccd0` (`0x143d4d0ff`, body NOT read). The class tag values (place 29 Roman/Celtic things, 28 Egypt things) and two vtables are PROVEN data/code facts; routing via class place is NOT proven.]** Whether that is an authoring
+  mistake or intended dual use is **UNKNOWN** statically; what is proven is: two handlers exist,
+  and the class tag picks place 29 for Roman/Celtic things and place 28 for Egypt things.
+- **Handler name lookup:** the function at `0x143a16260` is **not** a handler factory. It is the
+  `FeedbackBehaviour` dataset string-to-place registrar (called from the Lua enum registrar chain
+  `0x143acd230` at `0x143acda21`): it finds dataset `FeedbackBehaviour`, registers names in order:
+  `ResidencePerson=0, ResidenceVehicle=1, Police=2, Speaker=3, HarborWorker=4, FarmWorker=5,
+  FishingBoat=6, NightCrowd=7, Hunter=8, Prey=9, INTERNAL_DangerAvoid=10, INTERNAL_Listener=11,
+  INTERNAL_Walk=12, INTERNAL_ForceField=13, INTERNAL_Interact=14,
+  INTERNAL_TransportationStreet=15, INTERNAL_CultureVisitor=16, INTERNAL_Idle=17,
+  INTERNAL_IncidentResolver=18, INTERNAL_Test=19, INTERNAL_DummyInteraction=20,
+  INTERNAL_GroupMember=21, INTERNAL_ParadeTrain=22, INTERNAL_Woodcutter=23,
+  INTERNAL_HarbourWater=24, INTERNAL_CanalWater=25, INTERNAL_VisitingCreature=26,
+  INTERNALIncidentResolverTrafficFeedback=27, INTERNAL_FreeAreaCollectable=28,
+  INTERNAL_FreeAreaCollector=29, INTERNAL_Staged=30, INTERNAL_Panic=31` (name strings at
+  `0x145650468` and `0x145650488`; `0x145659b90`/`0x145659b98` are the paired table/hash slots
+  in `names`). The place -> handler mapping is the factory `0x143e2af40` (`choose by i16(arg2)`).
+
+## 2. Address / byte table
+
+| Address | Bytes (start) | What the code there does | Finds it again | Viewer use today |
+|---|---|---|---|---|
+| `0x142912570` | `48 89 5c 24 08 48 89 7c 24 10 55 48 8b ec 48 83` | **Row reader of one `FreeAreaConfig/Buildings/Item`** (0x20 B): reads the 10 string tags via `0x140402180` (GUID/int), `0x140400350` (bool byte), `0x14042e8e0` (float, only if present) into `arg1` offsets 0x00..0x1c. Called by `0x142912780` at `0x142912bfd` and `0x14291a220` at `0x14291aece`. | tag strings `Building`@`0x14563bbe8`, `MaxAmountCollectors`@`0x14567a008`, `MaxAmountCollectables`@`0x14567a020`, `Collector`@`0x14563bac8`, `Collectable`@`0x14563bad8`, `AllowCollectableToMove`@`0x14567a038`, `UseDeterministicCollectablePositions`@`0x14567a050`, `ShouldCollectableDespawnAfterCollection`@`0x14567a078`, `CollectionDistance`@`0x14567a0a0`, `ShouldFadeOutFeedbackWhenFlooded`@`0x14567a0b8`; or the 10 `call 0x140402180/0x140400350/0x14042e8e0` sequence | **Not read** (`rust/files/src/work_area.rs` reads only `FreeAreaProductivity`, `Region/Trees`; no `FreeAreaConfig` in rust) |
+| `0x142912780` | `48 8b c4 48 89 58 08 4c 89 40 18 55 56 57 41 54` | **Vector reader of `Buildings`** (tag `Buildings`@`0x14544b1c0`): clears/appends 0x20-byte rows into vector `arg1`; handles `Item`/`Item ` (`0x14547bbdc`/`0x14563efd0`), `VectorElement`/`InheritedIndex`, copies from global default row template `0x1474bd7c0` (via `0x142912710`), then calls row reader `0x142912570`. | call at `0x142912bfd`; tag `Buildings`; the `0x20` stride copy loop `q[arg1+8] += 0x20` at `0x142912be3` | not read |
+| `0x14291c1c0` | (4926 B function; table at `0x145676ec8`) | **Asset-side `FeedbackDescription/FeedbackSessionDescription` reader**: checks tag `FreeAreaConfig` (`0x14042b7a0` at `0x14291c926`) and calls `0x142912780(arg1+0x210, arg2, v10)` at `0x14291c943`. Holds the `Buildings` vector at struct **`+0x210`**. Also reads `WoodcutterConfig` into `+0x1d0` (Job 212) and `FarmFieldConfig` into `+0x228`. | tag `FreeAreaConfig`@`0x14567b248`, call `0x14291c943 E8 ...`; class in table `0x145676ec8` | not read |
+| `0x14291a220` | (5334 B function, 1 caller `0x1429d2ba0` at `0x1429d47f8`) | **Defaults reader** for `FeedbackSessionDescription` (called by `DefaultContainerValues` registrar `0x1429d2ba0`): reads `FreeAreaConfig` -> `ContainerValues` -> `Buildings` at `0x14291ae3e..0x14291af69`; item default object from `0x142912710` (global template `0x1474bd7c0`), `0x142912570` on it (`CollectionDistance 0.25` from properties.xml lands here), then vector `0x142912780`. | tag strings `FreeAreaConfig`@`0x14567b248`, `ContainerValues`@`0x14563ef18`, `Buildings`@`0x14544b1c0`; caller `0x1429d47f8` | not read |
+| `0x142912710` | (101 B) | Returns pointer to the single static 0x20-byte default row **`0x1474bd7c0`** (TLS timeout guard, fallback zeroed at `0x142912cbd..0x142912ce7`). Called at `0x14291aea7` and `0x142912b60`. | `lea rax,[1474BD7C0h]` at `0x142912730` | not read |
+| `0x142912d10` | (101 B) | Allocates/returns the `FreeAreaConfig` object (Buildings vector wrapper) in `0x14291a220`/`0x14291c1c0`; pool at `[0x1474bd7e0]`. | callers `0x14291ae56`, `0x14291c8ea` | not read |
+| `0x1429bd680` | (118 B) | Copies a 0x20-byte row from template `v10` into the vector (fields `+0..+0x1c`, see reads `arg3+{0i 4i 8i ci 10i 14b 15b 16b 18i 1cb}`), then row reader reads into it. | call at `0x142912bed` | not read |
+| `0x140402180` | (312 B) | Generic XML **integer/asset-GUID** tag reader: if tag present, stores int into `arg3+0x00`; used by `0x142912570` for Building, counts, Collector, Collectable. | call sites `0x1429125a8/5ce/5f4/61a/640` | not read |
+| `0x140400350` | (379 B) | Generic XML **bool byte** tag reader; used for AllowCollectableToMove (`+0x14`), UseDeterministicCollectablePositions (`+0x15`), ShouldCollectableDespawnAfterCollection (`+0x16`), ShouldFadeOutFeedbackWhenFlooded (`+0x1c`). | call sites `0x142912666/68c/6b2/6fb` | not read |
+| `0x14042e8e0` | (439 B) | Generic XML **float** tag reader (only overwrites when present); used for CollectionDistance (`+0x18`). | call `0x1429126d5` | not read |
+| `0x143a16260` | (3114 B) | **`FeedbackBehaviour` dataset name->place registrar** (Lua/dataset enum chain, called from `0x143acd230` at `0x143acda21`): registers 32 names with places 0..31 (`INTERNAL_FreeAreaCollectable` at home_10=28 at `0x143a16cd4`; `INTERNAL_FreeAreaCollector` at home_10=29 at `0x143a16cf0`); name strings at `0x145650468`/`0x145650488`; strings table `0x145659b90`/`0x145659b98`. **Not** a handler lookup/factory. | name strings `"INTERNAL_FreeAreaCollectable"@0x145650468`, `"INTERNAL_FreeAreaCollector"@0x145650488`; dataset name `"FeedbackBehaviour"@0x1456896d0`; constants 28/29 | not used |
+| `0x143e2af40` | `48 89 5c 24 08 55 56 57 48 83 ec 40 48 0f bf c2` | **Feedback handler factory** on `FeedbackBehaviour` place `i16(arg2)` (dispatch at `0x143e2af5a`): case 23 -> `0x143e46da0` (Woodcutter); **case 28 -> object block `0x143e2b834`, vtable `0x145789fa8`**; **case 29 -> object block `0x143e2b8c0`, vtable `0x145789d68`**. Called from 45+ places (walk-order, managers). | `48 0f bf c2` then `if i16(arg2) >u 31`; case blocks at `0x143e2b834` and `0x143e2b8c0` | not used |
+| `0x145789fa8` | vtable (35 slots) | vtable of handler **place 28 `INTERNAL_FreeAreaCollectable`** (0x68-byte object: `+0x48=2` byte, `+0x4c=-1` int, `+0x50=0`, `+0x58=0`, `+0x5a=0`); differs from collector at slots `+0x20`, `+0x60`, `+0xa0`, `+0xe0` (`0x143e35c80`, `0x140fe14d0`, `0x143e35b20`, `0x143e35c00`). | `q[t22]=0x145789fa8` at `0x143e2b88c`; `class 0x145789fa8` names `0x143e40780` slot 0 etc. | not used |
+| `0x145789d68` | vtable (35 slots) | vtable of handler **place 29 `INTERNAL_FreeAreaCollector`** (0x60-byte object: `+0x48=-1` int, `+0x4c=0.25f`, `+0x50=3` byte, `+0x58=0x7fff...` int64); differing slots use `0x143e36380` (`+0x20`), `0x1430f68c0` (`+0x60`), `0x143e360d0` (`+0xa0`), `0x143e36190` (`+0xe0`). | `q[t24]=0x145789d68` at `0x143e2b92c` | not used |
+| `0x142892f40` | (3807 B parser) | **`TrafficFeedbackClass` parser** of a unit class: reads `DefaultBehaviour` (`0x140402050` -> wide string; `0x1427b6310(&name, w[arg1+0x10])` converts name to 0-based place at `arg1+0x10`), `UnitAssets` (vector `UnitAsset`->`RelativeProbability`), `MaxTotalReplacementPercentage +0x30`, `ReplacementAssets`, `AllowedReactions +0x50`, `ClassFlags +0x54`, `HappyEventDates +0x58`, `SpecialPathPlannerLayer` -> `w[arg1+0x5c]` via `0x1427b7010`. | tag `DefaultBehaviour`@`0x1456645c8`; `UnitAssets`@`0x1456645f8`; `SpecialPathPlannerLayer`@`0x145664638`; call `0x1427b6310` at `0x142892ff2` | not used (`rust/files/src/carts.rs` reads only UnitAssets/CfgPath) |
+| `0x1427b6310` | (72 B) | Maps a `FeedbackBehaviour` name to its 0-based place (u16), called by `0x142892f40` for `DefaultBehaviour`. | call `0x142892ff2` | not used |
+| `0x1427b7010` | (unknown B) | Maps `SpecialPathPlannerLayer` name (`FreeArea`, `Lumberjack`, ...) to its index; called at `0x142893c08` for `w[arg1+0x5c]`. | call `0x142893c08` | not used (viewer reads layer names as text in woodcutters.rs) |
+| `0x143e35c80` | (47 B) | handler-28 (`Collectable`) slot +0x20: calls `0x150fcb180`, if true `0x143e35cb0`; returns bool. | vtable slot `0x145789fc8` | not used |
+| `0x143e36380` | (425 B) | handler-29 (`Collector`) slot +0x20: checks `0x150fcb180`; sets `+0x50=3`; builds a walk order with event **189** (`0x143d3c2f0(...,189,1,2,-1f,...)`) to object `i[arg1+0x48]` found via `0x150c98640(...,i[arg1+0x48],0)`; i.e. collector walks to collectable index. | vtable slot `0x145789d88` | not used |
+| `0x143e35b20` / `0x143e360d0` | 219 B / 179 B | handler slot +0xa0: cleanup of the target object (`vt31`, `0x151088b70`, `0x143d4c200`; 28 also calls protected `0x151084ed0` at `0x143e35b20`, body NOT read/UNKNOWN). | slots `0x14578a048` / `0x145789e08` | not used |
+| `0x143e35c00` / `0x143e36190` | 126 B / 484 B | handler slot +0xe0: per-tick state machine of a collectable (slot 28: states `+0x48` 0/1/2, timer `+0x50` -=0x64=100, `0x143e35d50`; else `0x143e35cb0`) vs collector (slot 29: states `+0x50` 0/1/2, timer against `[+0x618]` / world clock, path `0x150c98640(...,i[arg1+0x48],...)`, event etc.). | slots `0x14578a088` / `0x145789e48` | not used |
+| `0x14b3d4cb0` | — | **PROTECTED (>= 0x1478ed000): NOT read / UNKNOWN.** Named by `about FreeAreaConfig` as reading `Buildings`/`ContainerValues` via `0x14042b7a0`. | listed by `about`; do not cite contents | not used |
+
+## 3. (a) `FreeAreaConfig` reader, fields, offsets, defaults
+
+### Holder and paths
+- Asset-side `FeedbackDescription` (`Feedback Balancing Roman` 2001096 L173481; `Feedback Balancing
+  Celtic` 27539 L174952; `Feedback Balancing Egypt` 150391 L1645951) holds the property
+  `FeedbackSessionDescription > FreeAreaConfig > Buildings > Item...`.
+- Reader `0x14291c1c0` checks `FreeAreaConfig` (`0x14567b248`) and calls `0x142912780(arg1+0x210,
+  arg2, v10)` at `0x14291c943`. So `Buildings` vector (begin/end/cap) sits at struct **`+0x210`**
+  (after `WoodcutterConfig` at `+0x1d0` per Job 212; `FarmFieldConfig` is at `+0x228`).
+- Defaults reader `0x14291a220` (called by defaults registrar `0x1429d2ba0` at `0x1429d47f8`) builds
+  defaults: `FreeAreaConfig` -> `ContainerValues` -> `Buildings` at `0x14291ae3e..0x14291af69`;
+  item default via `0x142912710` (global static **`0x1474bd7c0`**, size `0x20`) and `0x142912570`.
+- Vector `0x142912780`: reads tag `Buildings` (`0x14544b1c0`); appends rows of **stride 0x20 (32
+  bytes)** (`q[arg1+8] += 0x20` at `0x142912be3`, copy fields at `0x142912b9e..0x142912be0`);
+  handles `Item` (`0x14547bbdc`) / `Item ` (`0x14563efd0`), `VectorElement` (`0x14563efc0`),
+  `InheritedIndex` (`0x14563ef58`); when no template, copies default from `0x1474bd7c0` (zeros).
+  Each row then read by `0x142912570`.
+
+### Row fields (`0x20` bytes each) — PROVEN in `0x142912570` code + `about`
+
+| Off | Size/type | Tag (string addr) | Reader helper | Default | Shipped count/values |
+|---|---|---|---|---|---|
+| `+0x00` | i32 / GUID | `Building` (`0x14563bbe8`) | `0x140402180` (`0x1429125a8`) | 0 | 10 rows: 2795, 8427, 5975, 5299, 5851, 31759, 151999, 152279, 152064, 152000 |
+| `+0x04` | i32 | `MaxAmountCollectors` (`0x14567a008`) | `0x140402180` (`0x1429125ce`) | 0 | 9 rows = 2; Egypt 152000 omits (0) |
+| `+0x08` | i32 | `MaxAmountCollectables` (`0x14567a020`) | `0x140402180` (`0x1429125f4`) | 0 | 10 rows: 8 (7 rows), 6 (2), 5 (1) |
+| `+0x0c` | i32 / GUID | `Collector` (`0x14563bac8`) | `0x140402180` (`0x14291261a`) | 0 | 9 rows; Egypt 152000 omits. (152279 gives 185804 = TrafficFeedbackUnit, see §5) |
+| `+0x10` | i32 / GUID | `Collectable` (`0x14563bad8`) | `0x140402180` (`0x142912640`) | 0 | 10 rows |
+| `+0x14` | u8 bool | `AllowCollectableToMove` (`0x14567a038`) | `0x140400350` (`0x142912666`) | 0 | 2 = 1: L174968 (5975), L1645980 (152000) |
+| `+0x15` | u8 bool | `UseDeterministicCollectablePositions` (`0x14567a050`) | `0x140400350` (`0x14291268c`) | 0 | 6 = 1: L173489 (2795), L174960 (8427), L174977 (5299), L174985 (5851), L174993 (31759), L1645959 (151999) |
+| `+0x16` | u8 bool | `ShouldCollectableDespawnAfterCollection` (`0x14567a078`) | `0x140400350` (`0x1429126b2`) | 0 | 1 = 1: L174969 (5975) |
+| `+0x18` | f32 | `CollectionDistance` (`0x14567a0a0`) | `0x14042e8e0` (`0x1429126d5`) | **0.25** (`properties.xml` L4005; code template zero then defaults) | 0 occurrences in assets.xml |
+| `+0x1c` | u8 bool | `ShouldFadeOutFeedbackWhenFlooded` (`0x14567a0b8`) | `0x140400350` (`0x1429126fb`) | 0 | 1 = 1: L1645974 (152064) |
+
+Notes:
+- `properties.xml` L4002-4008: `FeedbackSessionDescription > FreeAreaConfig > ContainerValues >
+  Buildings > CollectionDistance 0.25` (also `properties-meta.xml` L17130-17133).
+- `0x142912570` reads optional tags only; absent values stay at whatever the row was constructed
+  with: the static template `0x1474bd7c0` (zeroed at `0x142912cbd..0x142912ce7`) gets
+  `CollectionDistance` 0.25 through the defaults path `0x14291a220` (INFERRED link: defaults
+  registrar `0x1429d2ba0` calls `0x14291a220` for `DefaultContainerValues` of
+  `FeedbackSessionDescription`, which passes the default node to `0x142912570` on the object
+  returned by `0x142912710`; the object is the global template at `0x1474bd7c0`). Every other
+  row field defaults 0.
+- `0x142912570` code does not itself apply a default table; `0x140402180`, `0x140400350`,
+  `0x14042e8e0` only overwrite when the tag is present (`about` on each helper; `0x14042e8e0`
+  notes "only the fields present overwrite the defaults").
+
+### Whole reader formula (no arithmetic; storage only)
+For each `Item` in `Buildings`:
+`row[0x00] = int(tag "Building")`, `row[0x04] = int(tag "MaxAmountCollectors")`,
+`row[0x08] = int(tag "MaxAmountCollectables")`, `row[0x0c] = int(tag "Collector")`,
+`row[0x10] = int(tag "Collectable")`, `row[0x14] = bool(tag "AllowCollectableToMove")`,
+`row[0x15] = bool(tag "UseDeterministicCollectablePositions")`,
+`row[0x16] = bool(tag "ShouldCollectableDespawnAfterCollection")`,
+`row[0x18] = float(tag "CollectionDistance", default 0.25)`,
+`row[0x1c] = bool(tag "ShouldFadeOutFeedbackWhenFlooded")`. Each tag assignment is conditional
+(if present). No clamping or range in these helpers found.
+
+## 4. (d) FeedbackUnitClass / behavior classes: one handler or two?
+
+### Place of the name string
+- `INTERNAL_FreeAreaCollectable`, string at `0x145650468`, paired table slot `0x145659b90`.
+- `INTERNAL_FreeAreaCollector`, string at `0x145650488`, paired table slot `0x145659b98`.
+- Both strings are used only by `0x143a16260` (`about`), the `FeedbackBehaviour` dataset registrar
+  (called at `0x143acda21` from `0x143acd230`): it loads dataset `"FeedbackBehaviour"` (line
+  12546 in shipped `datasets.xml`, dataset Id 352) and registers names -> places:
+  `INTERNAL_FreeAreaCollectable` = place **28** (`home_10=28`: imm `b9 1c 00 00 00` at `0x143a16cbd`, store `66 89 4d 38` at `0x143a16cc2`, range `0x143a16cbd..0x143a16cd4`),
+  `INTERNAL_FreeAreaCollector` = place **29** (`home_10=29`: imm `b9 1d 00 00 00` at `0x143a16cd9`, store `66 89 4d 38` at `0x143a16cde`, range `0x143a16cd9..0x143a16cf0`).
+  Shipped `datasets.xml` L12664-12671: both names, Ids 43 and 44 (but code uses 0-based place
+  28/29, not Id).
+- The class reader `0x142892f40` (3807 B, `TrafficFeedbackClass`) reads
+  `DefaultBehaviour` (`0x1456645c8`) as wide string at `0x142892fac..0x142892fc6`, then
+  `0x1427b6310(&name, w[arg1+0x10])` at `0x142892ff2` stores the 0-based place in the class at
+  `+0x10` (u16). `SpecialPathPlannerLayer` (`0x145664638`) -> `w[arg1+0x5c]` via `0x1427b7010`
+  at `0x142893c08`. `UnitAssets` -> `UnitAsset` GUID + `RelativeProbability` (default 100 from
+  properties.xml L4114-4118). (`about DefaultBehaviour` notes the default tag value in
+  properties.xml L4240 is `ResidencePerson` = place 0.)
+
+### Factory: two distinct handlers
+`0x143e2af40` switch on `i16(arg2)` (place), `if i16(arg2)>u 31 return 0`:
+
+| Place | Name | Factory block | Vtable | Object size / init |
+|---|---|---|---|---|
+| 23 | `INTERNAL_Woodcutter` | `0x143e2b789` -> `0x143e46da0` | `0x14578a1e8` | Job 212; state `+0x74=6` |
+| 28 | `INTERNAL_FreeAreaCollectable` | `0x143e2b834` (calls pool `0x14a1b1fe0(arg1+0x340)`, reuses from `arg1+0x348` free list) | **`0x145789fa8`** | 0x68 B: `+0x48` byte=2, `+0x4c` int=-1, `+0x50` q=0, `+0x58` w=0, `+0x5a` b=0 |
+| 29 | `INTERNAL_FreeAreaCollector` | `0x143e2b8c0` (calls pool `0x14a1b1fe0(arg1+0x360)`, reuses from `arg1+0x368` free list) | **`0x145789d68`** | 0x60 B: `+0x48` int=-1, `+0x4c` f=0.25, `+0x50` byte=3, `+0x58` q=0x7fffffffffffffff; `+0x18 &= 0xfd` |
+
+Both derive from base init `0x143d3aef0` (zeroes `+0x00..+0x40`); both set `+0x18 = (arg3*2) |
+(old & 0xfd)` at `0x143e2b96f..0x143e2b976`. They are **two different C++ handler classes**
+(different vtables, different object sizes, 4 differing virtual slots; `class 0x145789fa8` vs
+`class 0x145789d68`: identical 31 of 35 slots; `differ` not needed, slot table shown above).
+Vtable slot bodies read as short:
+- `+0x20`: handler 28 `0x143e35c80` (47 B, checks `0x150fcb180`, `0x143e35cb0`); handler 29
+  `0x143e36380` (425 B, checks `0x150fcb180`, sets `+0x50=3`, builds a walk order by calling
+  `0x143d3c2f0(arg1,&pos,&s_a8,189,1,2,-1f,0,0,0,1)` with event **189** to target `i[arg1+0x48]`).
+- `+0x60`: `0x140fe14d0` vs `0x1430f68c0`.
+- `+0xa0`: `0x143e35b20` (calls `vt31` and protected `0x151084ed0`, body NOT read/UNKNOWN; target id at `i[arg1+0x4c]`)
+  vs `0x143e360d0` (same without despawn call).
+- `+0xe0`: `0x143e35c00` (states `+0x48`, timer `+0x50` minus 100 per tick, `0x143e35cb0`,
+  `0x143e35d50`) vs `0x143e36190` (states `+0x50` 0/1/2, timer vs `[+0x618]`/world, holds target
+  `i[arg1+0x48]`).
+
+### Shipped class tags (assets.xml, verified individually 2026-12-30)
+
+All `FeedbackUnitClass`, `TrafficFeedbackClass/SpecialPathPlannerLayer = FreeArea`, `AllowedReactions` empty:
+
+| Class GUID | Name | Line (DefaultBehaviour) | DefaultBehaviour |
+|---|---|---|---|
+| 140013 | Roman Apiary Worker | 170927 | INTERNAL_FreeAreaCollector |
+| 140094 | Roman Apiary Beehive | 170946 | **INTERNAL_FreeAreaCollector** |
+| 140074 | Celtic Horsekeeper Worker | 170965 | INTERNAL_FreeAreaCollector |
+| 140092 | Celtic Horsekeeper Horse | 170984 | **INTERNAL_FreeAreaCollector** |
+| 140075 | Celtic Eels Worker | 171003 | INTERNAL_FreeAreaCollector |
+| 140095 | Celtic Eels Trap | 171022 | **INTERNAL_FreeAreaCollector** |
+| 140076 | Celtic Birds Worker | 171041 | INTERNAL_FreeAreaCollector |
+| 140096 | Celtic Birds Trap | 171060 | **INTERNAL_FreeAreaCollector** |
+| 140077 | Celtic Beaver Worker | 171079 | INTERNAL_FreeAreaCollector |
+| 140097 | Celtic Beaver Trap | 171098 | **INTERNAL_FreeAreaCollector** |
+| 140091 | Celtic Apiary Worker | 171117 | INTERNAL_FreeAreaCollector |
+| 140098 | Celtic Apiary Beehive | 171136 | **INTERNAL_FreeAreaCollector** |
+| 182526 | Egypt Goose Worker | 1644764 | INTERNAL_FreeAreaCollector |
+| 182529 | Egypt Goose Trap | 1644783 | INTERNAL_FreeAreaCollectable |
+| 185796 | Egypt Beads Pile | 1644802 | INTERNAL_FreeAreaCollectable |
+| 185797 | Egypt Beads Worker | 1644821 | INTERNAL_FreeAreaCollector |
+| 185798 | Egypt Apiary Worker | 1644840 | INTERNAL_FreeAreaCollector |
+| 185799 | Egypt Apiary Beehive | 1644859 | INTERNAL_FreeAreaCollectable |
+| 185800 | Egypt Hippo for HippoBuilding | 1644878 | INTERNAL_FreeAreaCollectable |
+
+Counts (from `about`): `INTERNAL_FreeAreaCollector` 15 times by DefaultBehaviour in assets.xml
+(12 Roman/Celtic classes = 6 workers + 6 things, plus 3 Egypt workers 182526, 185797, 185798 = 15),
+`INTERNAL_FreeAreaCollectable` 4 times (182529, 185796, 185799, 185800). Per-row: Roman 2795 Collector 140013 / Collectable 140094; Celtic 8427 140091/140098;
+5975 140074/140092; 5299 140075/140095; 5851 140076/140096; 31759 140077/140097; Egypt 151999
+182526/182529; 152279 **185804**/185799; 152064 185797/185796; 152000 (none)/185800.
+
+### Answer to (d)
+- **Two handlers, not one**: place 28 (`INTERNAL_FreeAreaCollectable`, vtable `0x145789fa8`) and
+  place 29 (`INTERNAL_FreeAreaCollector`, vtable `0x145789d68`).
+- The class's `DefaultBehaviour` tag is converted to the place by `0x142892f40`/`0x1427b6310`
+  and the factory `0x143e2af40` selects by place. Therefore a Roman/Celtic collectable class
+  (e.g. 140094 Beehive) carries place **29** and the engine's factory gives it the **collector**
+  handler; an Egypt collectable class (e.g. 185799 Beehive) carries place **28** and gets the
+  **collectable** handler. That is the direct explanation of the observed data difference. **[WRONG/UNSUPPORTED, refute 2026-12-30: no code path shown calls the factory with the class place. Proven spawner slot 32 `0x143d4ce20`: `0x143d4ce7d`/`0x143d4ce88` choose need (collectable if count+0x30<max+0xa0, else collector if count+0x70<max+0xa4), then `0x143d4d1b3 0x143e2af40(...,28,0)` or `0x143d4d3e8 0x143e2af40(...,29,0)` with literal constants; it passes byte `+0x15` (need=1 collectable) or `+0x14` (need=0 collector) to protected `0x150ccccd0(q[r6+0x50], u8(v15))` at `0x143d4d0ff` (body NOT read). What the lookup does with the byte is INFERRED/UNKNOWN; the conclusion that a Roman/Celtic thing gets the collector handler is NOT proven.]**
+- Whether the free-area system uses each class' `DefaultBehaviour` handler for its collectable
+  role, or overrides the role when creating from the `FreeAreaConfig` row, is **UNKNOWN** (the
+  consumer of the 0x20-byte row / creation call was not traced in this slot); what is PROVEN:
+  two handlers exist and the data values differ as above.
+- Note also the anomaly: Egypt row 152279 names `Collector 185804`, which is a **TrafficFeedbackUnit**
+  ("Egypt Apiary Worker 01", assets.xml L1644121), not a FeedbackUnitClass (class 185798 has
+  UnitAsset 185804). So for 152279 the Collector field points at the unit asset, not the class.
+  152000 has neither Collector nor MaxAmountCollectors (code defaults 0).
+
+## 5. Shipped numeric checks (line numbers from installed maindata)
+
+All 10 `FreeAreaConfig` rows (assets.xml):
+- L173481-173492 Roman (asset 2001096): 1 Item L173483-173490: Building 2795, Collectors 2,
+  Collectables 8, Collector 140013, Collectable 140094, UseDeterministicCollectablePositions 1.
+- L174952-174996 Celtic (27539): 5 Items: 8427 (2/8/140091/140098/det=1, L174954-174961), 5975
+  (2/8/140074/140092/AllowMove=1/ShouldDespawn=1, L174962-174970), 5299
+  (2/8/140075/140095/det=1, L174971-174978), 5851 (2/8/140076/140096/det=1, L174979-174986),
+  31759 (2/8/140077/140097/det=1, L174987-174994).
+- L1645951-1645983 Egypt (150391): 4 Items: 151999 (2/8/182526/182529/det=1, L1645953-1645960),
+  152279 (2/6/185804/185799, L1645961-1645967), 152064 (2/6/185797/185796/FadeOutWhenFlooded=1,
+  L1645968-1645975), 152000 (no Collectors, 5/185800/AllowMove=1, L1645976-1645981).
+- `about FreeAreaConfig`: assets.xml 3 times as element (the three region assets); properties.xml
+  once L4002; properties-meta.xml L16173/L17130. `UseDeterministicCollectablePositions` 6 rows
+  lines 173489, 174960, 174977, 174985, 174993, 1645959. `MaxAmountCollectors` 9 times (all 2).
+  `MaxAmountCollectables` 10 times (8×7, 6×2, 5×1). `AllowCollectableToMove` 2 (174968, 1645980);
+  `ShouldCollectableDespawnAfterCollection` 1 (174969); `ShouldFadeOutFeedbackWhenFlooded` 1
+  (1645974); `CollectionDistance` 0 in assets.xml (properties default 0.25).
+- `datasets.xml` L12545-12681 Dataset `FeedbackBehaviour` Id 352: 32 items (places 0..31);
+  L12664-12671: `INTERNAL_FreeAreaCollectable` Id 43, `INTERNAL_FreeAreaCollector` Id 44.
+- `properties.xml` L4239-4242: `TrafficFeedbackClass` DefaultValues `DefaultBehaviour
+  ResidencePerson`, `AllowedReactions Listen;Greet`, `SpecialPathPlannerLayer [NONE]`; L4114-4118
+  `DefaultContainerValues TrafficFeedbackClass/UnitAssets RelativeProbability 100`.
+- Sequence events (leader context): `FreeAreaWalkToCollect` datasets L3691 (assets L181092),
+  `FreeAreaWalkFromCollect` datasets L3695 (assets L181098), `FreeAreaCollecting` dataset (Id
+  205?), `FreeAreaCollectableIdle`, `FreeAreaCollectableWork`; Dataset Ids 203..207 as given.
+  (`0x143989c90` registers them, names at `0x14566d270`, `0x14566d288`, `0x14566d2a0`,
+  `0x14566d2b8`, `0x14566d2d0`; not re-verified here beyond `about FreeAreaWalkToCollect`.)
+
+## 6. Old-note confirm / WRONG marks (no old file edited; marks for main)
+
+- **confirm 2026-12-30** `animation-and-feedback.md` L4099: Roman/Celtic "Collectable" classes
+  140094/140092/140095/140096/140097/140098 set `DefaultBehaviour INTERNAL_FreeAreaCollector`;
+  Egypt's set `INTERNAL_FreeAreaCollectable`. Confirmed by reading assets.xml L170927..171136 and
+  L1644764..1644878; add: also all Roman/Celtic **worker** classes set Collector; Egypt has 3
+  worker classes with Collector (182526, 185797, 185798) and 4 thing classes with Collectable
+  (182529, 185796, 185799, 185800).
+- **confirm 2026-12-30** L6301 row "150391 Egypt 152279 Honeycombs ... 2, no unit file named, 6":
+  Collector tag is 185804, which is a TrafficFeedbackUnit not a FeedbackUnitClass; 152000 row has
+  no Collector/MaxAmountCollectors.
+- **clarify / partial WRONG of framing**: Job 235 `Known` says `INTERNAL_FreeAreaCollector (name
+  table row 0x145650488, 0x143a16260, 0x145659b98)`. `0x143a16260` is **not** a handler/user
+  mapping; it is the dataset `FeedbackBehaviour` name->place registrar (called from
+  `0x143acd230`). The handler mapping is the factory `0x143e2af40` cases 28/29. The old
+  `about` line "exe: 0x143a16260 takes INTERNAL_FreeAreaCollector" only means the string is
+  referenced there.
+- **confirm 2026-12-30** L6289 class/fields description; add 4 extra row tags from parent:
+  `AllowCollectableToMove` L174968/1645980, `ShouldCollectableDespawnAfterCollection` L174969,
+  `ShouldFadeOutFeedbackWhenFlooded` L1645974, `CollectionDistance` properties L4005 (default
+  0.25, 0 rows), and `UseDeterministicCollectablePositions` has 6 (not just some) rows: lines
+  173489/174960/174977/174985/174993/1645959. `FreeAreaWalkFromCollect` (not `FreeAreaFromCollect`)
+  assets L181098/datasets L3695 confirmed via parent/`about`.
+- **confirm 2026-12-30** `work_area.rs` L39-42, 75-98, 142-215: reads only `FreeAreaProductivity`
+  + Region Trees; no `FreeAreaConfig` in rust (`about` says rust: nothing). `areas.rs` L9 imports
+  work_area only. No viewer reads FreeAreaConfig/FeedbackUnitClass DefaultBehaviour.
+
+## 7. UNKNOWN / INFERRED / not checked
+
+- **UNKNOWN (protected)**: code >= `0x1478ed000` — `0x14b3d4cb0` (takes Buildings/ContainerValues
+  per `about FreeAreaConfig`) not read; its role in reading defaults/rows not known.
+- **UNKNOWN**: consumer(s) of the 0x20-byte row fields at runtime (what `0x14291c1c0`'s struct is:
+  asset data object; which system reads `+0x210` vector and how it spawns collectors/collectables,
+  tile selection, `AllowCollectableToMove`, `CollectionDistance` runtime use). Not traced in this
+  slot (wanted (b),(c),(e) belong to the parent).
+- **UNKNOWN**: whether Roman/Celtic collectable classes routed through place 29 (Collector handler)
+  work as things via the class tag or via a role override at creation; the data fact and the two
+  handlers are PROVEN.
+- **INFERRED**: `CollectionDistance` effective default 0.25 reaches rows via defaults reader
+  `0x14291a220` writing into the static template `0x1474bd7c0` (the link between properties.xml
+  L4005 and the template is by call flow: `0x142912710` returns `0x1474bd7c0`, `0x142912570(r46,
+  arg1)` writes it, `0x142912780` copies from `0x1474bd7c0`). The tag default 0.25 itself is
+  PROVEN in properties.xml.
+- **INFERRED**: `0x1427b6310` name->place lookup table contents (matches `0x143a16260` registrar
+  and 32-item dataset; not read byte-by-byte).
+- **Not read**: full `0x1429d2ba0` (31 KB defaults registrar); full `0x14291c1c0` beyond FreeArea
+  block; full factory cases other than 23/28/29; slot `+0x60` bodies of the two handlers; runtime.
+
+## 8. Evidence counts
+
+- **PROVEN**: 10 (reader row offsets/tags/helpers; vector stride 32 and holder offset +0x210;
+  default template + 0.25 properties default; two distinct handlers with vtables/sizes/init and
+  place 28/29 mapping via registrar + factory cases 28/29; class reader place store + layer;
+  shipped 10 rows/values/lines; 19 class tags & counts; 152279 Collector = TrafficFeedbackUnit;
+  all 10 row fields default 0 except CollectionDistance; FreeAreaConfig absent for 1800).
+- **INFERRED**: 2 (CollectionDistance default 0.25 path into template; 0x1427b6310 table identity).
+- **UNKNOWN**: 3 (protected 0x14b3d4cb0; runtime consumers of row/tiles/workers; whether role
+  overrides class handler request for Roman/Celtic things).
+
+
+### Job 235B — Anno 117 free-area collectables placement/lifecycle (subagent 235B)
+
+Scope: static read of installed `Anno117.exe` via `tools/dev/anno_research.exe 117 about/short/code/callers/refs/class` + shipped-data facts supplied by parent (`assets.xml`/`properties.xml`/`datasets.xml` lines). Every exe address cited is **below `0x1478ed000`**; anything at/above that line is listed under "Protected targets" as **body NOT read/UNKNOWN** (one accidental `short 0x150b27b00` was discarded and is not used). No repo files edited. No game frame observed.
+
+## Summary (short answer)
+
+1. **Reader (PROVEN).** `0x142912570` reads one `FreeAreaConfig/Buildings/Item` into a 0x20-byte struct: `Building` +0 (GUID/int via `0x140402180`), `MaxAmountCollectors` +4 (int), `MaxAmountCollectables` +8 (int), `Collector` +0xc (GUID), `Collectable` +0x10 (GUID), `AllowCollectableToMove` +0x14 (bool), `UseDeterministicCollectablePositions` +0x15 (bool), `ShouldCollectableDespawnAfterCollection` +0x16 (bool), `CollectionDistance` +0x18 (float; properties.xml default **0.25**, line 4005), `ShouldFadeOutFeedbackWhenFlooded` +0x1c (bool). List reader `0x142912780` (called by region `FeedbackDescription` readers `0x14291a220` defaults / `0x14291c1c0` real; stores vector at `description+0x210`, element stride 0x20) reads `FreeAreaConfig/Buildings` and appends items. `0x142912570` is also called by `0x142912780` at `0x142912bfd` (`q[arg1+8]-0x20` temporary) and by `0x14291a220` at `0x14291aece`.
+2. **Runtime consumers (PROVEN).** The traffic/feedback manager whose vtable is `0x145783ab0` (ctor `0x143d4bf90`, built from `0x143e2c810`; holds handler pools `+0x140..`, actors `+0x28..`, processed handler objects) consumes the per-building config and owns the collectables/collectors. Two `FeedbackBehaviour` handlers exist in `0x143e2af40` case table: **28 = `INTERNAL_FreeAreaCollectable`** (ctor `0x143e2b834`, vtable `0x145789fa8`) and **29 = `INTERNAL_FreeAreaCollector`** (ctor `0x143e2b8c0`, vtable `0x145789d68`); both are created at `0x143d4d1b3` (28) and `0x143d4d3e8` (29) inside manager slot 32 `0x143d4ce20` (vtable slot `+0x100`).
+3. **Placement (PROVEN for deterministic, `UseDeterministicCollectablePositions = 1`).** `0x143d4dd10` picks a point in the free-area shape (`0x143e4a750` on area component 857's shape at `+0x40/+0x88`), not nearer than `sqrt(3)` = 1.732 tiles to the building centre (`dx²+dz² > 3`), not nearer than 1.0 tile to any existing collectable of the same building (`dx²+dz² < 1` rejected in `0x143d4daa0`), on an unblocked tile according to the area component's flags (`+0x7c..+0x7f` via grid/terrain/regrow checks). RNG is seeded with `trunc(x_owner)+trunc(z_owner)+existingCount` when deterministic, else with session counter `0x142fb5290`. Point drawn uniformly inside the free-shape sub-cell; up to 10 draws, at most 3 kept, one chosen by index draw, yaw uniform `[0, 2π)`. For `UseDeterministicCollectablePositions = 0` the same routine is used with the non-deterministic session seed (so the tile rules are the same; only the seed changes). `AllowCollectableToMove` rows additionally wander inside the free shape (`0x143e35d50`, event 76 `AnimalLifeWalk`).
+4. **Count / lifecycle (PROVEN).** Manager slot 32 (`0x143d4ce20`) runs a list of per-building records (`manager+0xa8`). For each record: if `i[rec+0x30] < i[rec+0xa0]` it creates **one** collectable (handler 28) at a new placed spot; else if `i[rec+0x70] < i[rec+0xa4]` it creates **one** collector (handler 29) at the building/area point, chooses a free existing collectable, and spawns its actor. The two maxima `+0xa0/+0xa4` are recomputed by manager slot 17 `0x143d4d610` from the config's `MaxAmountCollectors`/`MaxAmountCollectables` (`+0x18/+0x1c` of the config record) times productivity factor `min(1, f[area857+0x74]/f[area857+0x78])` when `i[+0x78]>0` (else 1), rounded (`nearest`, half-to-even via `.5` check), and only while the owner changes/area state (`0x143d4d6e0` walk with hashes); so at most `MaxAmountCollectables` (8 Apiary) stand and at most `MaxAmountCollectors` (2 Apiary) collectors exist, additionally limited by free-shape tiles that pass checks.
+5. **(e) Hide / move (PROVEN core, details partly protected).** Manager slots 8 (`0x143d4cbf0`) and 9 (`0x143d4ccf0`) receive a changed **rect** (`arg3` 4 floats) and mask (`arg2 & 0xe`): they iterate the manager's actor/handler object list (`+0x28..+0x30`), test 2D overlap of object pos/box with the rect, and call protected `0x151084ed0(obj)` (body NOT read/UNKNOWN; called at `0x143d4ccaf`/`0x143d4cddc`) when overlapped, then `0x143d4e3a0` (if mask bit 8) removes the free-shape point of the owner (`0x1514242d0(shape, ownerObj)`). Manager slot 6 (`0x143d4c730`) on owner removal/validation: for the owner's area record it hides every collectable object (`0x150c98640(...,id,0)` then `0x151084ed0`) and kills every collector actor (`b[actor+0x55]=3`, `q[+0x30] = now - (-int(f*1300)+0x514)` → ~1300 ms fade timer). Manager slot 5 (`0x143d4c3d0`) adds/updates the owner's area record. Collectable self-move: tick `0x143e35c00` state 0, if `handler+0x58` (mapped to `AllowCollectableToMove`) != 0, decrements timer `+0x50` by 100 ms per tick; when `+0x50 < 0` and `+0x59` (reserved by a collector) == 0, `0x143e35d50` picks a new free-shape point (up to 3 tries in `0x143e35d50`; 10 draws/3 kept belongs to placement `0x143d4dd10` only; walkable via protected `0x151412630`) and walks there with event **76 `AnimalLifeWalk`** (`0x143d3c2f0(..., 76, 1, 1, -1f, ...)`) and sets state 1. If a collector reserves it (`+0x59=1`), it does not wander.
+6. **Collector round (PROVEN core; movement timing protected).** Handler 29 record: `+0x48` target collectable id (init -1), `+0x4c` `CollectionDistance` float (init 0.25, copied from runtime config `f[v10+0x24]`), `+0x50` byte state (init 3), `+0x58` timer i64 (init max).
+   - Spawn (`0x143d4ce20`): target = first collectable with `b[collectable+0x59]==0` from a random start index in the owner's collectable list (protected `0x1482f3710(rng,0,count)` then cyclic walk `(start+k)%count`); stores its id at `+0x48`, distance at `+0x4c`; actor spawned at owner position `+0x9c/+0xa4` (or free-shape point).
+   - Slot 0xe0 `0x143e36190` tick:
+     - state 0 (`0x143e362c8`): if `vt5(arg1,1)` false (path ended) calls `0x143e36530` directly (no `vt31`); else inline lookup `0x150c98640(q[q[q[arg1+0x10]+0x20]+8], i[arg1+0x48], 1)` and squared distance actor (`+0x38,+0x40`) to target pos (`collectable object +0x38,+0x40`); if `< CollectionDistance²` (0.25² = 0.0625 tile²) calls `vt31(arg1,0)` then `0x143e36530`; if not close returns 0 (keeps walking). `0x143e360d0` is handler-29 slot +0xa0 cleanup, not a tick callee/lookup.
+     - `0x143e36530`: resolves event **191 `FreeAreaCollecting`** by `0x14497a740`, plays it via `0x143d61640(actor, event...)`, sets return timer `handler+0x58 = now + 0x1388` = **+5000 ms**.
+     - state 1: reads clock: kinds 5/6 take global `q[0x1472e6600]+0x98+100`; kind 8/other take thread session `q[t1+0x618]` if present else global (`0x143e36210 if kind==8 goto session; 0x143e36219 if kind==5 goto global; 0x143e36222 if kind==6 goto global`); when `now > +0x58`: gets target collectable via protected `0x150c98640(ownerArea, i[+0x48], 0)`; clears `target+0x59=0`, `target+0x4c=-1`; if `target+0x5a == 0` (not `ShouldCollectableDespawnAfterCollection`) calls `0x143e35cb0(target)` (restart idle/work timer 15–30 s); else calls protected `0x151084ed0(target actor)` (despawns, body NOT read/UNKNOWN); **on both branches** `0x143e36870(arg1)` is then called (`0x143e362a0` after hide, `0x143e362b8` after timer) and plays walk-return event **190 `FreeAreaWalkFromCollect`** (`0x143d3c2f0(..., 190, 1, 2, -1f, ...)`), sets state `+0x50=2`, flag `+0x44 |= 1`.
+     - state 2: `vt5(arg1,1)` still true → 0; when path ends (`vt5==0`) returns **status 3** (manager removes actor from its list, as in Job 212 `0x143d634b4` / `0x143d429ea`).
+   - Outbound walk at spawn (`0x143e36380`, slot 4 of handler 29): sets `+0x50=3`, gets actor pos (`0x143e1a3a0`), target pos, builds walk with event **189 `FreeAreaWalkToCollect`** (`0x143d3c2f0(..., 189, 1, 2, -1f, ...)`), state `+0x50=0`, target `+0x59=1`, calls `0x143e35cb0(target)` (timer reset). `0x143e36380` only runs if `0x150fcb180(arg1)` (protected) returns true.
+   - Handler 28 (collectable): ctor fields `+0x48=2` (state), `+0x4c=-1`, `+0x50=0` (i64 timer ms), `+0x58 = b[v10+0x21]`, `+0x5a = b[v10+0x22]`; tick `0x143e35c00` state 2 returns 2; state 1 waits path (`vt5`); state 0 idle logic as above. `0x143e35cb0` sets timer `RNG(15,30)*1000` = **15,000..30,000 ms** and calls protected `0x151093d70(actor, v, ...)` with `v=75` (`AnimalLifeIdle`) if `+0x58!=0`, else `193` (`FreeAreaCollectableWork`) if `+0x59!=0`, else `192` (`FreeAreaCollectableIdle`). Slot 0xa0 `0x143e35b20` (cleanup) calls `vt31(arg1,0)`, removes movement entry `0x143d4c200(...)`, hides actor object via protected `0x151084ed0`.
+
+## Address / byte table (what code does · find-again pattern · viewer today)
+
+| addr / bytes | what code does in the engine | viewer today (read-only) | finds again |
+|---|---|---|---|
+| `0x142912570` (`0x140402180` GUID, `0x140400350` bool, `0x14042e8e0` float) | reads one `FreeAreaConfig/Buildings/Item`: `Building`→+0, `MaxAmountCollectors`→+4, `MaxAmountCollectables`→+8, `Collector`→+0xc, `Collectable`→+0x10, `AllowCollectableToMove`→+0x14, `UseDeterministicCollectablePositions`→+0x15, `ShouldCollectableDespawnAfterCollection`→+0x16, `CollectionDistance`→+0x18 (default 0.25 from properties.xml L4005), `ShouldFadeOutFeedbackWhenFlooded`→+0x1c | not read (`work_area.rs` reads only `FreeAreaProductivity`) | strings `MaxAmountCollectables`, `CollectionDistance`; call sites `0x142912bfd`, `0x14291aece` |
+| `0x142912780` (`0x14042c1b0` vector, `0x1429128bf` `Item ` prefix) | reads `FreeAreaConfig/Buildings` vector into description `+0x210`, stride 0x20 | not read | string `Buildings`, `Item `; call `0x14291c943` |
+| `0x14291c1c0` / `0x14291a220` | region `FeedbackSessionDescription` real/default reader; `FreeAreaConfig` read into `+0x210` (`0x14291c943`), defaults `0x14291aece` | not read | tag `FreeAreaConfig` (`0x14567b248`) |
+| `0x143a16260` (`0x143a16cd4`, `0x143a16cf0`) | `FeedbackBehaviour` dataset name→index registration: `INTERNAL_FreeAreaCollectable` = **28**, `INTERNAL_FreeAreaCollector` = **29** | not used | strings at `0x145650468`/`0x145650488`; constants 28/29 at those lines |
+| `0x143e2af40` case 28 `0x143e2b834` / case 29 `0x143e2b8c0` (`0x143e2b88c q=0x145789fa8`, `0x143e2b92c q=0x145789d68`) | creates pooled handler object for behaviour 28 (collectable: vtable `0x145789fa8`, `+0x48=2`, `+0x4c=-1`, `+0x50=0`, `+0x58/5a=0`) or 29 (collector: vtable `0x145789d68`, `+0x48=-1`, `+0x4c=0.25f`, `+0x58=0x7fff..`, `+0x50=3`) | not used | jump table `0x143e2af40` cases 28/29 at `0x143e2b823`/`0x143e2b8c0`; vtables `0x145789fa8`/`0x145789d68` |
+| `0x145783ab0` vtable (ctor `0x143d4bf90`, from `0x143e2c810`), slot 32 `0x143d4ce20` at table `0x145783bb0` | feedback/traffic manager: slot 32 iterates area records (`+0xa8`), spawns one collectable (behaviour 28) if `countCollectables(+0x30) < max(+0xa0)` else one collector (behaviour 29) if `countCollectors(+0x70) < max(+0xa4)`, picks behaviour unit class by per-building behaviour byte (`+0x14` collector / `+0x15` collectable resolved by `0x150ccccd0`, protected), spawns actor at `0x143d419b0` | not used | vtable `0x145783ab0` slot `+0x100`; constants 28/29 at `0x143d4d1b3`/`0x143d4d3e8` |
+| `0x143d4dd10` — `0x143d4e111` (`if u8(arg5)==0 goto 0x143d4e171`), `0x143d4e25c` (`> 3`), `0x143d4e28b` (`< 10`), `0x143d4e2cd` (`6.28318548`) | deterministic collectable position picker: seed = `int(f[owner+0xa4]) + (int(f[owner+0x9c]) + existingCount)` when `arg5` (`UseDeterministicCollectablePositions`) != 0, else session counter `0x142fb5290`; random point in free-shape subcell; checks shape, `dist² to building > 3`, `0x143d4daa0`, keeps ≤3 of ≤10; random choice; random yaw `[0,2π)` | not used | bytes `0x143d4e111`, `0x143d4e25c`; call `0x143d4d154` |
+| `0x143d4daa0` — `0x143d4db76` (`1 > dx²+dz²`) | rejects candidate within 1.0 tile of any existing collectable of owner (list via `0x150c98640`), then checks owner area flags `+0x7c..+0x7f` against blocking/terrain/regrow (`0x14304d6e0`, `0x14318a0c0`, `0x142ccadf0`, `0x14308fbd0`) | not used | bytes at `0x143d4db76`; call `0x143d4e269` |
+| `0x143d4d610` — `0x143d4d8e9` (`float(i[v26+0x1c])*v31`), `0x143d4d928` (`float(i[v26+0x18])*v31`), `0x143d4d938` stores `i[v13+0xa4]`, `i[v13+0xa0]` | manager slot 17: recomputes per-building maxima from config max amounts × productivity factor `min(1, f[area857+0x74]/f[area857+0x78])` (factor 1 if needed ≤0), rounded half-to-even; walks area list | not used | bytes above; store lines `0x143d4d938`/`0x143d4d943` |
+| `0x143d4cbf0` / `0x143d4ccf0` (slots 8/9) — `0x143d4ccaf`/`0x143d4cddc call 0x151084ed0` (protected) | manager slots 8/9: given rect `arg3` and mask `arg2`, hide actor objects whose pos/box overlaps rect; `0x143d4e3a0` removes owner free-shape point (`0x1514242d0`, protected) when bit 8 | not used | calls `0x151084ed0` at `0x143d4ccaf`/`0x143d4cddc` |
+| `0x143d4c730` (slot 6) — `0x143d4c947 call 0x151084ed0`, `0x143d4c9bf b[+0x55]=3`, `0x143d4c9de q[+0x30]=now-(-int(f*1300)+0x514)` | manager slot 6 on owner invalid/removed: hides owner's collectables (`0x150c98640(...,id,0)` → protected `0x151084ed0`, body NOT read/UNKNOWN) and sets collector actors status 3, storing `q[+0x30] = now − (1300 − int(f·1300))` with `now=q[session+0x608]+100`, `f=0x143d61230(actor)` (below boundary; reads status `+0x55`, calls `0x143d644b0`); value ∈ [now−1300, now], fade semantics UNKNOWN | not used | 1300.0f at `0x1463245dc`; bytes above |
+| `0x143d4c3d0` (slot 5), `0x143d4d9c0` | manager slot 5: validates/adds owner area record keyed by owner `+0x80` (FNV-1a), reads config via `arg1.vt14` map | not used | call `0x143d4d9c0` at `0x143d4c428` |
+| `0x143d4e3a0` — `0x143d4e48f call 0x143e4a750`, `0x143d4e571 call 0x1514242d0` | if mask bit 8: for each area owner, intersects changed rect with free-shape subcell boxes; on overlap removes/detaches the shape point (`0x1514242d0`, protected) | not used | bytes above |
+| `0x143e35c00` (slot 0xe0 handler 28), `0x143e35cb0` — `0x143e35d2a 0x140458ad0(rng,15,30)`, `0x143e35d3c *1000`, `0x143e35d40 b[+0x48]=0`, `0x143e35ce2..` v=75/192/193 | collectable tick: state 0 decrements `+0x50` by 100 ms when `+0x58` (allow move) != 0; when `<0` and `+0x59==0` calls `0x143e35d50`; `0x143e35cb0` sets random 15–30 s timer, state 0, calls protected `0x151093d70(actor, event)` with event `AnimalLifeIdle`(75) if allow-move else `FreeAreaCollectableWork`(193) if reserved else `FreeAreaCollectableIdle`(192) | not used | constants 15/30 at `0x146324348`/`0x1463243f0`, 1000 at `0x1463245bc` |
+| `0x143e35d50` — `0x143e35ed8` jitter, `0x143e35f20/f3d` RNG uniform, `0x143e36093 0x143d3c2f0(...,76,...)`, `0x143e36098 b[+0x48]=1` | movable collectable repositions: picks free-shape point with random jitter (RNG draws inside subcell rect, up to 3 tries in `0x143e35d50`; 10 draws/3 kept belongs to placement only), validates walk (`0x151412630`, protected), walks with event **76 `AnimalLifeWalk`** | not used | event 76 at `0x143e36093` |
+| `0x143e36380` (slot 4 handler 29) — `0x143e364dd 0x143d3c2f0(...,189,1,2,-1f,...)`, `0x143e364e6 b[+0x50]=0`, `0x143e36506 b[target+0x59]=1` | collector outbound: sets state 3, gets actor pos, target pos, builds walk with event **189 `FreeAreaWalkToCollect`**, state 0, reserves target `+0x59=1`, starts target timer `0x143e35cb0` | not used | event 189 immediate at `0x143e364dd` |
+| `0x143e36190` (slot 0xe0 handler 29) — `0x143e36351 f[+0x4c]² > dist²`, `0x143e3635b vt31`, `0x143e36364 call 0x143e36530`, `0x143e36238 now vs +0x58`, `0x143e36287 b[target+0x59]=0`, `0x143e3628b i[target+0x4c]=-1`, `0x143e36292 b[target+0x5a]`, `0x143e362a0 call 0x143e36870` | collector tick: state 0 approach - within CollectionDistance → collect; state 1 waits +5000 ms then clears target and either restarts target timer (if not despawn) or hides it; plays return; state 2 returns status 3 when path done | not used | bytes above |
+| `0x143e36530` — `0x143e36718 call 0x14497a740(...,191,...)`, `0x143e367fa call 0x143d61640`, `0x143e36855 q[+0x58]=v10+0x1388` | collector collecting: resolves event **191 `FreeAreaCollecting`**, plays it on actor, sets return time now+5000 ms | not used | constant 0x1388 at `0x143e36855` |
+| `0x143e36870` — `0x143e36c3b 0x143d3c2f0(...,190,1,2,-1f,...)`, `0x143e36c44 b[+0x50]=2`, `0x143e36c48 b[+0x44]|=1` | collector return: resolves route (fallback protected helpers), walks with event **190 `FreeAreaWalkFromCollect`**, state 2, sets return flag | not used | event 190 at `0x143e36c3b` |
+| `0x143e35b20` (slot 0xa0 handler 28) | collectable cleanup: `vt31(arg1,0)`, removes movement map entries `0x143d4c200`, hides object via protected `0x151084ed0` | not used | call `0x143d4c200` at `0x143e35bc2` |
+| `0x143e4a750` (`0x143e5b770` compare) | binary search on free-shape list (376-byte elements) to find element containing desired coords (`arg2 +0x178` step) | not used | bytes above; called from `0x143d4e07a`, `0x143e35e7e`, `0x143d4e48f` |
+| `0x143d4c200` (`0x140ad8400` twice) | removes actor id from movement/path map entry; used by handler cleanup | not used | calls at `0x143e35bc2`/`0x143e3616e` |
+| `0x142fb5290` — `0x142fb52c8 return i[t1+0x620]`, `0x142fb52d8 return i[arg1+0xa8]+1` | session-level counter used as non-deterministic seed when `UseDeterministicCollectablePositions = 0`: branches `0x142fb52b4 if kind==8 goto +620; 0x142fb52bd if kind==5 goto +a8+1; 0x142fb52c6 if kind==6 goto +a8+1`; 5/6 → `i[arg1+0xa8]+1` (arg1 passed `q[0x1472e6600]`), kind 8/other → `i[t1+0x620]` (`t1=q[q[thread+0x88]+0x1c0]`, null fallback +0xa8+1) | not used | bytes above |
+| `0x142c9ca10` (`0x140bcea60`) | hash-map lookup by key (owner GUID) returning linked entry (`arg2+0x30` count/data) | not used | call `0x143d4e149` |
+| `0x140458ad0` | RNG uniform float: `((s*1000001)>>32)/1000000 * (max-min) + min` | not used (viewer has own RNG) | constants 1000000 in function; same as Job 200 E19 note |
+| `0x14497a740` | event resolver (GlobalBalancing `+0x168 + event*0x20`, filters against unit cfg hash set, weighted draw, default fallback; >231 → 0xFFFFFF) | not used for these events | call at `0x143e36718` (event 191) |
+| `0x143989c90` (`0x14398b76f..0x14398b7f1`) | registers `SequenceEvent` names: place 189 `FreeAreaWalkToCollect`, 190 `FreeAreaWalkFromCollect`, 191 `FreeAreaCollecting`, 192 `FreeAreaCollectableIdle`, 193 `FreeAreaCollectableWork`; also 75 `AnimalLifeIdle`, 76 `AnimalLifeWalk` | not used | constants at `0x14398b76f`, `0x14398b7df`, `0x14398aaf7`, `0x14398ab13` |
+
+## Formulas whole (terms, units, range)
+
+1. **Max amounts per building (slot 17 `0x143d4d610`):**
+   - let `usable = i[area857+0x74]`, `needed = i[area857+0x78]` (tiles/points, ints, from component 857 job 134/230).
+   - `factor = (needed > 0) ? min(1.0, float(usable) / float(needed)) : 1.0` (unitless, range `[0,1]` when needed>0; stored `v31`; job 134's productivity factor).
+   - `maxCollectables` (stored `i[rec+0xa0]`) `= round_half_to_even(float(i[cfg+0x1c]) * factor)`; `maxCollectors` (stored `i[rec+0xa4]`) `= round_half_to_even(float(i[cfg+0x18]) * factor)` (`0x143d4d8e9` reads `+0x1c` → store `+0xa0`; `0x143d4d928` reads `+0x18` → store `+0xa4`; spawner compares `+0x30 < +0xa0` for collectables and `+0x70 < +0xa4` for collectors). Mapping of config offsets to XML tag names (`+0x18` MaxAmountCollectors, `+0x1c` MaxAmountCollectables) follows reader field order and is INFERRED (copy code not read); offsets/uses are PROVEN. Range 0..MaxAmount (shipped 5, 6 or 8).
+2. **Deterministic PRNG seed (`0x143d4dd10`):**
+   - `existingCount = entry[owner].count (+0x30)` (collectables registered for this owner).
+   - If `UseDeterministicCollectablePositions == 1`: `seed = trunc(f[owner+0xa4]) + (trunc(f[owner+0x9c]) + existingCount)` (signed int32; owner pos in tiles, x at +0x9c, z at +0xa4; truncation int cast).
+   - Else: `seed = sessionCounter` from `0x142fb5290`: kinds 5/6 → `i[arg1+0xa8]+1` (arg1 passed `q[0x1472e6600]`); kind 8/other → `i[t1+0x620]` (`t1=q[q[thread+0x88]+0x1c0]`, null fallback `+0xa8+1`; if `t1==0` jumps to `0x142fb52cf`).
+   - `0x1482f0e10(&rng, seed, &obj)` initialises the RNG (body protected, treated as deterministic for a given seed; exact generator UNKNOWN).
+3. **Candidate point (`0x143d4dd10`):**
+   - Pick one free-shape element of the area's shape (`0x143e4a750` on `shape` = `q[q[ownerArea]+0x40]+0x88`), sub-shape index `k ∈ [0,6]`; subdivision `v = (k==0) ? 1 : 4`; cell box `[minX,maxX] × [minY,maxY]` from shape's `+0x20/+0x24` and `+0x28` scale (`x = int(shape+8)*scale+minX` etc), scaled 1/v.
+   - Up to 10 attempts: `x = U(minX, maxX)`, `z = U(minY, maxY)` with `U(a,b) = ((s*1000001)>>32)/1000000*(b-a)+a` (range `[a,b)`); reject if shape cell test `(0x143e4ea60)` has `(mask & 3) == 1`; reject if `(x - ownerX)² + (z - ownerZ)² <= 3` (unit tile², so must be ≥ `sqrt(3) ≈ 1.732` tiles from building centre); reject if `0x143d4daa0` fails: any existing collectable of owner with `(x - cx)² + (z - cz)² < 1` (unit tile², so at least 1.0 tile from each other) or blocking/terrain/tree/flag checks (`+0x7c..+0x7f`). Accept up to 3 candidates.
+   - If no candidate: placement fails (no collectable this call). Else choose candidate index by protected draw `0x1482f3710(&rng, 0, n-1)` (`n = accepted count`, 1..3); yaw `= U(0, 2π)` range `[0, 6.28318548)`; output position `(x,z)` and yaw.
+4. **Collectable idle/work/move timer (`0x143e35cb0`):** `timer_ms = trunc(1000 * U(15, 30))` → 15,000..30,000 ms, decremented by 100 ms per handler tick while state 0 and `AllowCollectableToMove != 0`; when `timer < 0` and not reserved (`+0x59 == 0`) → reposition (movable rows only).
+5. **Collectable/Collector proximity (`0x143e36190`):** `dist² = (actorX - targetX)² + (actorZ - targetZ)² < CollectionDistance²`; default `CollectionDistance = 0.25` tiles → `0.0625` tile².
+6. **Collecting time (`0x143e36530`):** fixed `5000 ms` (`0x1388`) after playing event 191 before target clear/despawn/return.
+7. **Actor hide/remove timer (slot 6 `0x143d4c730`):** `q[actor+0x30] = now − (1300 − int(f·1300))`, `now = q[session+0x608]+100`, `f = 0x143d61230(actor)` (below boundary; reads status `+0x55`, calls `0x143d644b0`; returns 1 for status 0, 0x143d644b0 for 1, 1−f2 for 2..4, 0 for 5/6); constant 1300.0f at `0x1463245dc`. Stored value lies in `[now−1300, now]` (in the past relative to now); fade/removal semantics in protected `0x151084ed0` body NOT read/UNKNOWN; no evidence of a future deadline.
+8. **Shipped numeric check (from parent's assets.xml/properties.xml read):** Roman `FeedbackDescription` 2001096 (`assets.xml` L173481-173492) item `Building 2795` (Apiary): `MaxAmountCollectors 2`, `MaxAmountCollectables 8`, `Collector 140013`, `Collectable 140094`, `UseDeterministicCollectablePositions 1`; no AllowMove/Despawn/Fade tags → 0. With `factor = 1` (NeededArea=80, usable=80) maxima stay 8 collectables and 2 collectors: at most 8 hives stand, each ≥1.732 tiles from building centre and ≥1.0 tile from each other, on free-shape tiles, yaw uniform `[0,2π)`; 8 collectors? no, max 2 collectors. Seed for the k-th hive: `trunc(z)+trunc(x)+k` (k=0..7 existing count). Celtic 27539: 8427 (2/8/useDet1), 5975 Pony (2/8, AllowMove1, DespawnAfterCollection1, no useDet → session counter seed, moves with AnimalLifeWalk, despawns after collection), 5299/5851/31759 (2/8/useDet1), Egypt 150391: 151999 (2/8/useDet1), 152279 (2/6), 152064 (2/6, FadeWhenFlooded1), 152000 (5, no Collector/MaxAmountCollectors, AllowMove1). `CollectionDistance` default 0.25 for all (properties.xml L4005; no item overrides it).
+
+## Events (names / ids / lines)
+
+- `datasets.xml` `SequenceEvent` items at places 189–193 (Ids **203–207** ascending; parent data), registered by `0x143989c90` with constants 189–193 (`0x14398b76f`, `0x14398b78b`, `0x14398b7a7`, `0x14398b7c3`, `0x14398b7df`):
+  - 189 `FreeAreaWalkToCollect` — datasets L3691; GlobalBalancing assets.xml L181092 (`Default TransportWalk/Neutral`).
+  - 190 `FreeAreaWalkFromCollect` — datasets L3695; GlobalBalancing assets.xml L181098 (`Default TransportWalk/Neutral`).
+  - 191 `FreeAreaCollecting` — datasets L3699; GlobalBalancing assets.xml L181105 (`Default Work/Neutral`).
+  - 192 `FreeAreaCollectableIdle` — datasets L3703; GlobalBalancing assets.xml L181111 (`Default Neutral/Idle`).
+  - 193 `FreeAreaCollectableWork` — datasets L3707; GlobalBalancing assets.xml L181117 (`Default Work/Neutral`).
+- Also used by the moving-collectable path: event **75 `AnimalLifeIdle`** (datasets L?; registered `0x14398aaf7`) and **76 `AnimalLifeWalk`** (registered `0x14398ab13`); event **66 `CollectableDefault`** / **67 `CollectableCollected`** exist in `SequenceEvent` (GlobalBalancing assets.xml L178824/L178833; `CollectableCollected` datasets L3172) but no caller read in this job (UNKNOWN which system uses them; `CollectableDefault` also appears as an `AnimalFrights` sequence name in assets.xml L176743, separate use).
+- `FeedbackBehaviour` dataset: place **28** `INTERNAL_FreeAreaCollectable` (`datasets.xml` L12665 area, row `0x145650468`), place **29** `INTERNAL_FreeAreaCollector` (row `0x145650488`; registered `0x143a16260` at `0x143a16cd4`/`0x143a16cf0`).
+- Shipped class assets pointed by items: Roman Collectable 140094 / Collector 140013; Celtic 140098/140091 (8427), 140092/140074 (5975), etc.; Egypt 182529/182526 (151999), 185799/185804 (152279), 185796? (152064), 152000 collectable-only; parent data. Behaviour flags: XML `DefaultBehaviour` is data; there are **two handler classes** (place 28 vtable `0x145789fa8` / place 29 vtable `0x145789d68`), and the spawner selects handler by slot need (collectable=28 / collector=29, literals at `0x143d4d1b3`/`0x143d4d3e8`); for the need it reads behaviour byte `+0x15` (collectable) / `+0x14` (collector) and passes it to protected `0x150ccccd0` (body NOT read). The claim that the class byte selects only the unit class (not the handler) is INFERRED/UNKNOWN; both handlers use the same manager. Roman/Celtic thing classes carrying `INTERNAL_FreeAreaCollector` is a shipped data fact, not proof of handler routing.
+
+## Old-note confirm / WRONG marks
+
+- `docs/shared/fixes/animation-and-feedback.md` L6285-6314 (data-only note) — **confirmed** on data side (10 rows, UseDeterministic 1 on six rows, AllowMove on 2, etc.); its "UNKNOWN until job 235: where the things are set" now partly answered here (placement, lifecycle); still UNKNOWN above-limit bodies.
+- Job 212B item "FreeAreaConfig consumers for the other 10 buildings not followed in 212B" — now consumer found (`0x143d4ce20` + handlers 28/29). "RNG draw helper 0x1482f3710 in protected part" — **confirmed** (0x1482f3710 ≥ 0x1478ed000; also 0x1482f0e10 protected).
+- Job 212 note "`0x143e2af40` case 23 woodcutter; other cases include 28/29" — confirmed case 28/29 constructors.
+- Earlier Job 134/230 free-area counting note — unaffected; placement uses component 857 shape/flags.
+- Old Job 212 §2 "cap area+0x40 = 20" — unrelated (worker records), not contradicted.
+
+## UNKNOWN / INFERRED
+
+- **Protected bodies NOT read (≥ `0x1478ed000`), behavior UNKNOWN:** `0x1482f0e10` (RNG init from seed), `0x1482f3710` (uniform integer/index draw), `0x150c98640` (lookup collectable/actor object by owner & id), `0x150ccccd0` (behaviour index → unit class/asset data), `0x150fcb180` (handler base tick/actor valid), `0x150ff3210`/`0x1510b7290` (bbox/spatial), `0x151084ed0` (called at `0x143e36298`, `0x143d4c947`, `0x143d4ccaf`, `0x143d4cddc`; body NOT read/UNKNOWN), `0x151088b70`, `0x151093d70` (actor event setter/play), `0x1510b09a0`, `0x1513ff490`, `0x151410f80` (line of sight/walkability), `0x151412630` (walkable check), `0x1514242d0` (free-shape point removal), `0x15150ee40`, `0x15150c870`, `0x15150c870`, `0x150b27b00` (Serializer for `GroupBehaviorHandle`/`DangerKey` etc — NOT used), `0x14a1b1fe0`, `0x14c5874e0`, `0x152ac6190`, plus `0x14a1b1fe0` pool helpers.
+- **INFERRED:** runtime config record `v10` field mapping `+0x20 UseDeterministic`, `+0x21 AllowCollectableToMove`, `+0x22 ShouldCollectableDespawnAfterCollection`, `+0x24 CollectionDistance`, `+0x23` likely `ShouldFadeOutFeedbackWhenFlooded` (no direct read found; flood fade consumer not traced); `+0x18/+0x1c` = MaxCollectors/MaxCollectables order; `v10+0x14/+0x15` = resolved collector/collectable behaviour bytes; hash list map object at `manager+0xa0` is owner→record map; manager area record at `manager+0xa8` is per-owner record (list head/iterator is `0x143d4bf90` allocation of 176-byte sentinel? read as list).
+- **Not traced:** exact trigger/cadence calling manager slot 32 (callers of vtable slot `0x145783bb0` are virtual/unknown; likely a periodic tick; no direct `callers 0x143d4ce20`), the code that updates per-owner record counts `+0x30/+0x70` (presumably in slot 5/other manager slots or actor spawn), the item→runtime copy code (vt14 map), flooded fade / building/street/field event identifiers feeding slots 8/9, what `0x143d4c3d0` rest does beyond validation, which system uses `CollectableDefault`/`CollectableCollected`, "when a collector leaves" timer/trigger (Job 212 area record states unrelated; collector created only when count<max by manager slot).
+- **Viewer today (read-only):** `rust/files/src/work_area.rs` reads only `FreeAreaProductivity` (`InfluenceRadius`, `FreeAreaType`, `NeededArea`, `CycleTime`, `CutTree`, `CountsAsMeadowForBeehives`) and computes area tiles/counts; no `FreeAreaConfig`, `MaxAmountCollectables`, `Collector`, `Collectable`, `UseDeterministicCollectablePositions`; `rust/files/src/planted_117.rs`/`rust/app/src/areas.rs` handle trees/fields/work tiles only; no collectables or free-area handlers in `rust/`. Grep in `rust/` for `FreeAreaConfig|Collectable|Collector|MaxAmountCollect` returns nothing. So S37 is empty until viewer reads `FreeAreaConfig` + implements this rule.
+
+## Counts
+
+PROVEN (exe below limit + shipped data): **11** statements/blocks in tables (reader fields 10 + list reader; manager vtable slots 32/17/8/9/6/5; handlers 28/29 constructors + slot functions; events registration; formulas constants). INFERRED: **6** (field mapping, max order, behaviour bytes, flood flag, triggers, map semantics). UNKNOWN (incl. protected): **~20** (all protected targets above + untraced triggers/count updates/flood fade/CollectableDefault use).
+
+
+### Job 235C — Anno 117 free-area collector round (subagent 235C)
+
+Scope: static read of installed `Anno117.exe` through `tools/dev/anno_research.exe 117 about/short/code/callers/refs/class/bytes` and read-only shipped `assets.xml` / `properties.xml` / `datasets.xml` (extracted copy read under scratch, no repo file edited). Every cited exe address is **below `0x1478ed000`**. Targets at/above that line are listed under "Protected targets" as **body NOT read/UNKNOWN** (a few accidental `short` outputs on protected addresses were discarded and are not used). No game frame observed.
+
+## Summary (short answer to Wanted (c) and the collector side of (a))
+
+1. **Count of collectors (PROVEN).** One `FreeAreaConfig/Buildings/Item` has `MaxAmountCollectors` at struct `+4` (reader `0x142912570`, default not listed in properties; all **9** shipped items that set it say **2**; Egypt `152000` Hippos has no Collector/MaxAmountCollectors at all). At run time the manager slot 17 **`0x143d4d610`** recomputes both maxima per owner as
+   `max = round_half_to_even(float(configAmount) * factor)`, with `factor = (needed > 0) ? min(1, usable / needed) : 1` from the owner's `FreeAreaProductivity` component 857 (`i[+0x74]` usable, `i[+0x78]` needed). For Apiary `NeededArea 80`, usable 80 gives factor 1, so at most **2 collectors** and **8 collectables**. The two runtime counters are compared in the spawner slot: collectables `count(+0x30) < max(+0xa0)` else collectors `count(+0x70) < max(+0xa4)`.
+2. **When a collector leaves (PROVEN core; trigger cadence UNKNOWN).** There is **no daily/timer clock on the collector itself**. Manager (vtable `0x145783ab0`, ctor `0x143d4bf90`) slot 32 **`0x143d4ce20`** (table row `0x145783bb0`) walks the per-owner records (`manager+0xa8`); when no collectable slot is free and a collector slot is free it creates **one** collector handler (behaviour place **29**, factory `0x143e2af40` case 29 at `0x143e2b8c0`, vtable `0x145789d68`), spawns its actor (`0x143d419b0`), and the actor's spawn path arms the handler (slot 4 = **`0x143e36380`**), which sets the outbound walk **immediately**. What calls slot 32 at what interval is virtual and was not traced below the boundary (UNKNOWN).
+3. **Which collectable it picks (PROVEN logic).** In the same spawner `0x143d4ce20` it takes the owner's collectable list, draws a **random start index** (protected RNG `0x1482f3710(rng, 0, count)`, upper bound `count`; then `(start+k) % count`), then walks the list **cyclically** and takes the **first collectable whose reservation byte `+0x59 == 0`** (not already reserved by another collector), resolved with `0x150c98640`. If none is free the target id is `-1`. So: random start, cyclic first free — not nearest. Its id goes to `handler+0x48`, and `CollectionDistance` (`f[configRecord+0x24]`, default **0.25** from properties.xml line 4005) goes to `handler+0x4c`.
+4. **Steps of one round (PROVEN, all times/formulas below).**
+   - **Outbound walk:** handler slot 4 `0x143e36380` sets state `+0x50 = 3`, then builds a walk order from the actor/building position to the chosen collectable with event **189 `FreeAreaWalkToCollect`** (`0x143d3c2f0(..., 189, 1, 2, -1f, 0,0,0,1)`). On success state `+0x50 = 0`, target reservation `+0x59 = 1`, and the target's idle timer is reset by `0x143e35cb0` (15–30 s, see 5).
+   - **Arrival:** tick slot 28 `0x143e36190` state 0: when `vt5` (`0x143d3de70`) returns 0 (walk path ended) **or** the squared 2D distance from actor `+0x38/+0x40` to target `+0x38/+0x40` is `< CollectionDistance² = 0.0625` tile², it stops the walk (`vt31(arg1,0)`) and calls `0x143e36530`.
+   - **Collecting:** `0x143e36530` resolves and plays event **191 `FreeAreaCollecting`** on the actor (`0x14497a740` event resolver then `0x143d61640`), sets deadline `handler+0x58 = now + 0x1388` = **+5000 ms** (game clock: kinds 5/6 take global `q[0x1472e6600]+0x98+0x64`; kind 8/other take thread session `q[t6+0x618]` if present else global; branch bytes `0x143e36827 if kind==8 goto session; 0x143e36830 if kind==5 goto global; 0x143e36839 if kind==6 goto global`), state `+0x50 = 1`. The **5000 ms is fixed by code**; it does not read a cfg clip length.
+   - **Pick up / clear target:** state 1 waits (strict `now > deadline`, one extra tick if equal). Then it resolves the target id `+0x48`; if present clears `+0x59 = 0`, sets its `+0x4c = -1`; if target `+0x5a == 0` (`ShouldCollectableDespawnAfterCollection` false) calls `0x143e35cb0(target)` (restart idle/work state 0 + 15–30 s timer + idle clip), otherwise hides/removes the target actor via protected `0x151084ed0(target actor)` (`ShouldCollectableDespawnAfterCollection` true, Celtic Pony 5975 only). Then calls `0x143e36870`.
+   - **Carry back / deposit:** `0x143e36870` sets state 3, resolves the owner building from the actor's packed object id (`0x143176430(..., 127)`), gets actor pos and owner position (`0x151088b70(actor)+0x9c/+0xa4`), finds a route (`0x143c39820`, fallback line-of-walk helper), and builds the return walk with event **190 `FreeAreaWalkFromCollect`** (`0x143d3c2f0(..., 190, 1, 2, -1f, ...)`); on success state `+0x50 = 2`, flag `+0x44 |= 1`. **Deposit point = the building's own position/door direction** resolved from the actor's owner; on arrival the actor is simply removed (no cargo/goods write is in these functions).
+   - **Arrive home / next round:** state 2 calls `vt5(arg1,1)`; returns **status 3** when path ended (`vt5 == 0`), which the manager loop uses to remove the actor and handler. The next round is a new handler spawned later by manager slot 32 (no per-collector cooldown in the handler).
+   - **Carry-back prop visibility:** nothing in the collector handler or walk-order builder sets a prop condition or carries a cargo model; the visible carry is only whatever sequence 189/190/191 plays from the unit `.cfg`. Clip contents of the shipped unit cfgs were **not extracted/read in this job** (UNKNOWN, see §4).
+5. **Collectable side (PROVEN core).** Handler 28 (`INTERNAL_FreeAreaCollectable`, factory case 28 `0x143e2b834`, vtable `0x145789fa8`): `+0x48` state (initial 2, arm `0x143e35c80` resets through `0x143e35cb0` to 0), `+0x4c = -1`, timer `+0x50` (i64 ms), `+0x58 = record+0x21` (`AllowCollectableToMove`), `+0x5a = record+0x22` (`ShouldCollectableDespawnAfterCollection`); record byte `+0x20` is `UseDeterministicCollectablePositions`. Tick slot 28 **`0x143e35c00`**: state 0, if `+0x58 != 0` decreases timer by **100 ms per tick** even while reserved (so the driver tick is 100 ms, or each tick is 100 ms of game time — count of ticks read is 100); reservation `+0x59 != 0` only suppresses the wander call; if timer `< 0` and `+0x59 == 0` calls `0x143e35d50` (wander: pick new free-shape point, walk with event **76 `AnimalLifeWalk`**, state 1). State 1 waits `vt5`; when path ends calls `0x143e35cb0` (state 0, new 15–30 s timer). `0x143e35cb0` sets `timer_ms = trunc(1000 * U(15,30))` = **15,000..30,000 ms**, sets state 0, calls protected actor-event helper `0x151093d70(actor, v, …)` with **75 (`AnimalLifeIdle`)** if `+0x58` (allow move) != 0, else **193 (`FreeAreaCollectableWork`)** if `+0x59` (reserved/being collected) != 0, else **192 (`FreeAreaCollectableIdle`)**. That is how the five events split: 189/190/191 on the collector, 192/193 (and 75/76 for movers) on the collectable.
+6. **Positions with/without `UseDeterministicCollectablePositions` (PROVEN; RNG body protected).** `0x143d4dd10(arg1, buildingEntity, &outPos, &outYaw, deterministicFlag)` picks a point in the owner's free-area shape (`0x143e4a750`, sub-cell box scaled 1 or 1/4), up to 10 draws, up to 3 accepted: reject `(mask & 3) == 1` shape test, reject squared distance to building centre `<= 3` tile² (must be `> sqrt(3) ≈ 1.732` tiles), reject if `0x143d4daa0` finds any existing collectable of the same owner within squared distance `< 1` (1.0 tile) or blocking/terrain/tree checks fail. Then one accepted candidate is chosen by protected draw `0x1482f3710` and yaw is `U(0, 2π)`. **Deterministic flag only changes the RNG seed**: if `UseDeterministicCollectablePositions != 0`, seed `= trunc(bx) + (trunc(bz) + existingCount)` (`int(f[owner+0xa4]) + (int(f[owner+0x9c]) + i[record+0x30])`), passed to protected RNG init `0x1482f0e10`; if 0, seed from session counter protected `0x142fb5290` (`i[session+0x620]` or `i[session+0xa8]+1`). Same tile rules and same `U()` draw in both.
+7. **Real unit, not just an animation (PROVEN).** Collector and collectable are real feedback-unit actors from their `FeedbackUnitClass → UnitAssets → TrafficFeedbackUnit/CfgPath` (data, §4), spawned with `0x143d419b0` (links `actor+0x18 = handler`), moved by the common walk-order/path builder `0x143d3c2f0` (uses path planner/route; unit class data carries `SpecialPathPlannerLayer FreeArea` from the region FeedbackUnitClass) and animated by `SequenceEvent` clips resolved against the unit cfg (GlobalBalancing choices). The handler itself never teleports the actor along the trip; only wander/return use the same walk builder. Speed/time comes from the event's sequence / unit speed inside `0x143d3c2f0` (the call arguments `1, 2, -1f` are the same as the Woodcutter handler; their exact meaning was not decoded here — UNKNOWN).
+8. **Two handlers, one manager.** `INTERNAL_FreeAreaCollectable` = FeedbackBehaviour place **28** (Id 43) and `INTERNAL_FreeAreaCollector` = place **29** (Id 44); both are constructed in the same factory `0x143e2af40` and both are driven by the same manager vtable `0x145783ab0` spawner slot 32. There are **two handler classes** (place 28/29); Roman/Celtic thing class assets carrying `DefaultBehaviour INTERNAL_FreeAreaCollector` is a shipped data fact (not proof of handler routing). The spawner selects the handler by **slot need** (PROVEN: factory case 28 for a thing, 29 for a walker; `0x143d4ce7d`/`0x143d4ce88`, `0x143d4d1b3`/`0x143d4d3e8`); for that need it reads byte `+0x14` (collector, need 0) or `+0x15` (collectable, need 1) and passes it to protected `0x150ccccd0(q[r6+0x50], u8(v15))` at `0x143d4d0ff` (body NOT read/UNKNOWN). That the class byte selects only the unit class and not the handler is **INFERRED/UNKNOWN**; the data fact and two handlers are PROVEN.
+9. **Flags from parent data (PROVEN data; consumers above).** `UseDeterministicCollectablePositions` (6 items =1), `AllowCollectableToMove` (only 5975 Pony, 152000 Hippos), `ShouldCollectableDespawnAfterCollection` (only 5975 Pony), `ShouldFadeOutFeedbackWhenFlooded` (152064 Beads, reader +0x1c; consumer not found below boundary/UNKNOWN), `CollectionDistance` default 0.25 (no item overrides).
+
+## Address / byte table (what code does · find-again pattern · viewer today read-only)
+
+| addr / bytes | what code does in the engine | viewer today (read-only) | finds again |
+|---|---|---|---|
+| `0x142912570` — `0x140402180` (GUID/int), `0x140400350` (bool), `0x14042e8e0` (float); call `0x142912bfd`, `0x14291aece` | reads one `FreeAreaConfig/Buildings/Item`: `Building`→+0 (i32/GUID), `MaxAmountCollectors`→+4 (int), `MaxAmountCollectables`→+8 (int), `Collector`→+0xc, `Collectable`→+0x10, `AllowCollectableToMove`→+0x14 (bool), `UseDeterministicCollectablePositions`→+0x15, `ShouldCollectableDespawnAfterCollection`→+0x16, `CollectionDistance`→+0x18 (float), `ShouldFadeOutFeedbackWhenFlooded`→+0x1c | not read (`rust/files/src/work_area.rs` reads only `FreeAreaProductivity`; grep in `rust/` for `FreeAreaConfig|MaxAmountCollect|Collectable|Collector` gives nothing) | strings `MaxAmountCollectors`, `CollectionDistance`, `UseDeterministicCollectablePositions`; calls `0x142912bfd`/`0x14291aece` |
+| `0x142912780` — `0x142912805` `Buildings`, `0x14291289b` `Item`, `0x142912943` loop | reads `FreeAreaConfig/Buildings` vector into description `+0x210`, item stride 0x20; called by `0x14291c1c0` at `0x14291c943` (region `FeedbackSessionDescription` real reader) and defaults `0x14291a220` at `0x14291af69` | not read | string `FreeAreaConfig` `0x14567b248`; call `0x14291c943` |
+| `0x143a16260` — `0x143a16cd4` (`home_10=28`), `0x143a16cf0` (`home_10=29`) | registers `FeedbackBehaviour` dataset names to 0-based places: `INTERNAL_FreeAreaCollectable` = 28, `INTERNAL_FreeAreaCollector` = 29 (place, not Id; dataset Ids 43/44) | not used | strings `0x145650468`/`0x145650488`; constants 28/29 at those lines |
+| `0x143e2af40` case 28 `0x143e2b834` / case 29 `0x143e2b8c0` — `0x143e2b88c q[t22]=0x145789fa8`, `0x143e2b92c q[t24]=0x145789d68` | FeedbackBehaviour factory: case 28 creates pooled collectable handler (vtable `0x145789fa8`, `+0x48=2`, `+0x4c=-1`, `+0x50=0`, `+0x58=0`, `+0x5a=0`); case 29 creates pooled collector handler (vtable `0x145789d68`, `+0x48=-1`, `+0x4c=0.25f`, `+0x58=0x7fffffffffffffff`, `+0x50=3`) | not used | switch `0x143e2af40` cases 28/29 lines; vtables `0x145789fa8`/`0x145789d68` |
+| `0x145783ab0` vtable (used at `0x143d4c01e` in ctor `0x143d4bf90`, built by `0x143e2c810` at `0x143e2d09a`); slot 32 `0x143d4ce20` at a table entry `0x145783bb0`; slot 17 `0x143d4d610` at `0x145783b38` | traffic/feedback manager of a building's free area: holds per-owner records; slot 32 spawns one collectable (behaviour 28) if `count+0x30 < max+0xa0`, else one collector (behaviour 29) if `count+0x70 < max+0xa4`; slot 17 recomputes `max+0xa0/+0xa4 = round(amount × factor)` | not used | vtable `0x145783ab0`; calls `0x143d4d1b3` (28), `0x143d4d3e8` (29), stores `0x143d4d938`/`0x143d4d943`, `0x143e2d09a` |
+| `0x143d4ce20` — `0x143d4ce7d`/`0x143d4ce88` counters, `0x143d4d154` placement call, `0x143d4d1b3` factory 28, `0x143d4d1c7 8a 50 21 / 8a 48 22`, `0x143d4d3e8` factory 29, `0x143d4d418 f[v10+0x24]`, `0x143d4d429..0x143d4d50e` target pick, `0x143d4d55e` actor spawn | spawns one unit per call: collectables first (handler 28, position `0x143d4dd10` with `record+0x20`, `+0x58=record+0x21 AllowCollectableToMove`, `+0x5a=record+0x22 Despawn`), else collector (handler 29): target id = first unreserved (`+0x59==0`) collectable from a random start index in owner group list, `+0x48=id`, `+0x4c=CollectionDistance record+0x24`, actor spawned via `0x143d419b0` | not used | bytes `0x143d4d1b3`/`0x143d4d3e8`, `0x143d4d50e`, `0x143d4d569..0x143d4d5d6` |
+| `0x143d4d610` — `0x143d4d85c..0x143d4d8ba` factor, `0x143d4d8e9` nearest +0.5 tie, `0x143d4d938` stores | slot 17: for each owner record, `factor = min(1, i[area857+0x74]/i[area857+0x78])` if needed>0 else 1; `maxCollectables[i[rec+0xa0]] = round_half_to_even(float(i[cfg+0x1c])*factor)`, `maxCollectors[i[rec+0xa4]] = round_half_to_even(float(i[cfg+0x18])*factor)` | not used | bytes `0x143d4d8e9`, `0x143d4d928`; field order follows reader (`MaxAmountCollectors`/`MaxAmountCollectables`) |
+| `0x143d4dd10` — `0x143d4e111 if u8(arg5)==0 goto`, `0x143d4e25c > 3`, `0x143d4e28b < 10`, `0x143d4e2cd 6.28318548`; `0x143d4daa0` — `0x143d4db76 1 > dx²+dz²` | collectable placement: free-shape point, reject cell mask&3==1, reject `dist² to building <= 3`, reject any existing collectable `< 1` tile² or blocked tile, ≤10 draws / ≤3 accepted, random choice and yaw `[0,2π)`; RNG seed deterministic `= int(owner+0xa4)+(int(owner+0x9c)+existingCount)` vs session counter | not used | bytes `0x143d4e111`, `0x143d4e25c`, `0x143d4db76` |
+| `0x143e35c00` (slot 28 of vtable `0x145789fa8`) — `0x143e35c53` test `b[+0x58]==0`, `0x143e35c55` timer −0x64, `0x143e35c69` call `0x143e35d50`; `0x143e35cb0` — `0x143e35d2a 0x140458ad0(rng,15,30)`, `0x143e35d3c *1000`, `0x143e35d41 b[+0x48]=0`, `0x143e35cf0` event arg 75/192/193 | collectable handler tick/arm-restart: state 0 decrements 100 ms per tick only if AllowToMove (`+0x58`) !=0; if not reserved (`+0x59==0`) and timer <0, wander via `0x143e35d50` (event 76, state 1); `0x143e35cb0` resets state 0 and timer `trunc(1000*U(15,30))` ms, plays actor event 75 AnimalLifeIdle (mover), else 193 FreeAreaCollectableWork (reserved), else 192 FreeAreaCollectableIdle | not used | constants 15/30/1000 at `0x146324348`/`0x1463243f0`/`0x1463245bc`; bytes `0x143e35d2a..40` |
+| `0x143e35d50` — `0x143e35f20/f3d` uniform draws, `0x143e36093 0x143d3c2f0(...,76,...)`, `0x143e36098 b[+0x48]=1` | movable collectable wander: picks point in free shape (RNG jitter inside sub-cell, up to 3 tries in `0x143e35d50`; 10 draws/3 kept belongs to placement only), builds walk with event 76 `AnimalLifeWalk`, state 1 | not used | event 76 at `0x143e36093` |
+| `0x143e35b20` (slot 20 of `0x145789fa8`), `0x143e360d0` (slot 20 of `0x145789d68`) | collectable cleanup (`vt31`, `0x143d4c200` remove movement entry, protected hide `0x151084ed0`); collector cleanup resolves target/owner id and removes mapping | not used | calls `0x143d4c200` at `0x143e35bc2`/`0x143e3616e` |
+| `0x143e36380` (slot 4 of `0x145789d68`) — `0x143e363a5 b[+0x50]=3`, `0x143e364dd 0x143d3c2f0(...,189,1,2,-1f,...)`, `0x143e364e6 b[+0x50]=0`, `0x143e36506 b[target+0x59]=1` | collector outbound: sets state 3, if context/actor helper `0x150fcb180` true and actor object exists, target id `+0x48` resolved, builds walk to target with event 189 `FreeAreaWalkToCollect`; success → state 0, target reserved `+0x59=1`, target timer reset `0x143e35cb0` | not used | constant 189 at `0x143e364dd`; bytes `0x143e364e6`/`0x143e36506` |
+| `0x143e36190` (slot 28 of `0x145789d68`) — `0x143e361b3..c1` state switch, `0x143e36351 f[+0x4c]² > dist²`, `0x143e3635b vt31`, `0x143e36364 call 0x143e36530`, `0x143e36238` clock vs `+0x58`, `0x143e36287 b[target+0x59]=0`, `0x143e3628b i[target+0x4c]=-1`, `0x143e36292 b[target+0x5a]`, `0x143e362a0 call 0x143e36870` | collector tick: state 0 approach (path end or within CollectionDistance → `0x143e36530`); state 1 waits deadline then clears target, calls `0x143e35cb0` (not despawn) or protected hide `0x151084ed0` (despawn) then `0x143e36870`; state 2 returns status 3 when `vt5==0` (arrived); other 0 | not used | bytes above; constants `+0x1388` in `0x143e36530` |
+| `0x143e36530` — `0x143e36718 call 0x14497a740(...,191,...)`, `0x143e367fa call 0x143d61640`, `0x143e36855 q[+0x58]=v10+0x1388`, `0x143e36859 b[+0x50]=1` | collector collecting: resolves event 191 `FreeAreaCollecting` against unit cfg, plays it on actor, sets return time now+5000 ms, state 1 | not used | immediate 191 and `0x1388` at those lines |
+| `0x143e36870` — `0x143e36889 b[+0x50]=3`, `0x143e36919..` route/pos checks, `0x143e36b42 call 0x143c39820`, `0x143e36c3b 0x143d3c2f0(...,190,1,2,-1f,...)`, `0x143e36c44 b[+0x50]=2`, `0x143e36c48 b[+0x44]|=1` | collector return to owner: state 3, owner from actor+0x28 object id `0x143176430(...,127)`, route search, walk with event 190 `FreeAreaWalkFromCollect`, state 2, flag return issued | not used | event 190 at `0x143e36c3b` |
+| `0x143d3de70` (slot 5 vtable base `0x145783bd0`) | common walk-progress probe: returns 0 if `i[handler+0x40] == -1` (path finished), else 1 (with a 1-path special case when arg2 != 0) | not used | bytes `0x143d3de78`/`0x143d3deca` |
+| `0x143d419b0` — `0x143d41ae4` entity lookup, `0x143d41c..` actor attach; call at `0x143d4d55e` | spawns/attaches real unit actor for a behaviour handler from unit class asset; stores handler pointer at actor+0x18 | not used | call `0x143d4d55e` |
+| `0x143d4bf90` (ctor) from `0x143e2c810`, vtable `0x145783ab0` | constructs the free-area feedback manager object (vtable store at `0x143d4c01e`) | not used | vtable `0x145783ab0` ref at `0x143d4c01e` |
+| `0x143989c90` — `0x14398b76f..0x14398b7f1` | registers `SequenceEvent` places **189** `FreeAreaWalkToCollect`, **190** `FreeAreaWalkFromCollect`, **191** `FreeAreaCollecting`, **192** `FreeAreaCollectableIdle`, **193** `FreeAreaCollectableWork`; also **75** `AnimalLifeIdle` (`0x14398aaf7`), **76** `AnimalLifeWalk` (`0x14398ab13`) | not used | constants at those lines; names in datasets.xml |
+| read-only viewer `rust/files/src/work_area.rs`, `rust/app/src/areas.rs` | reads only `FreeAreaProductivity` (radius, NeededArea, FreeAreaType, CycleTime, CutTree, CountsAsMeadowForBeehives) and computes tiles/counts; no `FreeAreaConfig`/collector/collectable, no `.fc` unit spawn | — | grep `FreeAreaConfig|MaxAmountCollect|Collectable|Collector` in `rust/`: no hits |
+
+## Formulas whole with units
+
+1. **Maximum collectors/collectables per owner (`0x143d4d610`):**
+   - let `usable = i[area857+0x74]` and `needed = i[area857+0x78]` (ints, from job 134 free-area tile counting; tiles/points).
+   - `factor = (needed > 0) ? min(1.0, float(usable) / float(needed)) : 1.0` (unitless, range `[0,1]` when needed>0; else 1).
+   - `maxCollectors = round_half_to_even(float(i[cfg+0x18]) * factor)`, `maxCollectables = round_half_to_even(float(i[cfg+0x1c]) * factor)` (ints; stored `i[rec+0xa4]` / `i[rec+0xa0]`; `cfg+0x18/+0x1c` correspond to XML `MaxAmountCollectors`/`MaxAmountCollectables`, field order from reader `0x142912570` +4/+8).
+   - Numeric check: Apiary 2795, `NeededArea 80`, usable 80 → `factor = min(1, 80/80) = 1.0`; `MaxAmountCollectors 2 → maxCollectors = round(2*1) = 2`; `MaxAmountCollectables 8 → maxCollectables = 8`. With usable 40, needed 80: factor 0.5, max collectors `round(2*0.5)=1`, max collectables `round(8*0.5)=4`. Range 0..MaxAmount (shipped 5, 6, 8).
+2. **Collectable placement RNG seed (`0x143d4dd10`):**
+   - `existingCount = i[record+0x30]` (collectables already counted for this owner).
+   - `UseDeterministicCollectablePositions != 0`: `seed = int(f[owner+0xa4]) + (int(f[owner+0x9c]) + existingCount)` (signed truncation of building z/x tile coords + count; int32). Else `seed = sessionCounter` from `0x142fb5290`: kinds 5/6 → `i[arg1+0xa8]+1` (arg1 passed `q[0x1472e6600]`); kind 8/other → `i[t1+0x620]` (`t1=q[q[thread+0x88]+0x1c0]`, null fallback +0xa8+1).
+   - seed goes to protected `0x1482f0e10` (RNG init; algorithm UNKNOWN, body not read).
+   - Numeric check: building at x=12.7, z=5.2, 3 existing hives: `seed = 5 + (12 + 3) = 20`; the same building/level gives the same hive spots; without deterministic flag seed is session counter (varies per session).
+3. **Candidate check (`0x143d4dd10` + `0x143d4daa0`):**
+   - point `(x,z) = (U(minX,maxX), U(minY,maxY))` in a free-shape sub-cell (`U(a,b) = ((s*1000001)>>32)/1000000*(b-a)+a`, `[a,b)`); reject if `(mask & 3) == 1`;
+   - reject if `(x - ownerX)² + (z - ownerZ)² <= 3` tile² → must be `> sqrt(3) ≈ 1.732` tiles from building centre;
+   - reject if any existing collectable `(x - cx)² + (z - cz)² < 1` tile² → at least **1.0 tile** apart from each other, or if area flags `+0x7c..+0x7f` / terrain / tree checks fail;
+   - up to 10 draws, up to 3 accepted; choose one by protected draw `0x1482f3710` (`0..n-1`); `yaw = U(0, 2π)` radians `[0, 6.28318548)`. Numeric check: 8 hives in an 80-tile usable area: each ≥1.732 tiles from building centre and ≥1.0 tile from its 7 neighbours.
+4. **Collectable idle wander timer (`0x143e35cb0`, tick `0x143e35c00`):**
+   - `timer_ms = trunc(1000 * U(15, 30))` → **15,000..30,000 ms**; state 0 decrements `timer_ms -= 100` per tick only if `AllowCollectableToMove (+0x58) != 0`; when `< 0` and not reserved (`+0x59 == 0`), `0x143e35d50` walks to a new free-shape point with event 76 (`AnimalLifeWalk`, state 1); on arrival `0x143e35cb0` resets timer. If `AllowCollectableToMove == 0` the timer never decreases (static hive/net/box).
+   - Numeric check: beehive (AllowMove 0) timer set to e.g. 22,340 ms and stays; Pony 5975 (AllowMove 1) at 20 s timer wanders after 200 ticks of 100 ms (~20 s), then idles 15–30 s again.
+5. **Collector proximity (`0x143e36190`, state 0):**
+   - `dist² = (actorX - targetX)² + (actorZ - targetZ)² < CollectionDistance²`; default `CollectionDistance = 0.25` tiles → `0.0625` tile²; also triggers at path end (`vt5 == 0`). Numeric check: actor at distance 0.3 tile → 0.09 > 0.0625, keeps walking until within 0.25 tile (or path ends).
+6. **Collecting time (`0x143e36530`):**
+   - `deadline = now + 0x1388 = now + 5000 ms` (i64 game clock). State 1 clears target and starts return only when `now > deadline` (strict). Numeric check: collect starts at clock 1,000,000 ms → returns at the first tick with clock > 1,005,000 ms. The unit cfg clip duration does **not** change this; 5000 ms is fixed for all collectors.
+7. **Actor hide/remove (`0x151084ed0`, called in state 1 despawn branch at `0x143e36298`):** body NOT read/UNKNOWN; no fade formula. Below-boundary slot 6 caller stores a value in `[now−1300, now]` at `q[+0x30]` (`now=q[session+0x608]+100`, `0x143d4c9de`); see Job 235B formula 7.
+8. **Shipped numeric check:** Roman 2795 Apiary item (assets.xml 173481-173492): `MaxAmountCollectors 2`, `MaxAmountCollectables 8`, `Collector 140013`, `Collectable 140094`, `UseDeterministicCollectablePositions 1`, no AllowMove/Despawn/Fade → 2 keepers; 8 hives; collection distance 0.25; each hive idle timer stays constant at 15–30 s (no wander); when a keeper reaches a hive (≤0.25 tile or path end), plays `FreeAreaCollecting` for **5000 ms**, hive plays `FreeAreaCollectableWork` while reserved and returns to `FreeAreaCollectableIdle` afterwards; keeper returns with `FreeAreaWalkFromCollect` to the building and disappears; next keeper is spawned later by manager slot 32 when below 2. Egypt 152000 Hippos: 5 collectables, no Collector/MaxAmountCollectors, AllowMove 1 → no walker and hippos wander with event 75/76. Celtic 5975 Ponies: 2 keepers, 8 collectables, AllowMove 1, DespawnAfterCollection 1, no deterministic positions → session-seed placement; after collecting, target actor is hidden/removed instead of restarting timer, and a new collectable can be spawned by slot 32 if below max.
+
+## Events (names, ids, datasets lines, GlobalBalancing, use)
+
+| place (code index) | name | dataset Id (datasets.xml) | GlobalBalancing 2001270 assets.xml | sent/played by | animation clip |
+|---|---|---|---|---|---|
+| 189 | `FreeAreaWalkToCollect` | 203 (L3691) | L181092: Default ActionTag `TransportWalk`, InfoTag `Neutral` | collector outbound walk order `0x143e364dd` via `0x143d3c2f0(...,189,...)` | unit cfg clip resolved for event 189 (e.g. beekeeper_01.cfg); action TransportWalk/info Neutral; clip sequence/time from cfg UNKNOWN (not extracted) |
+| 190 | `FreeAreaWalkFromCollect` | 204 (L3695) | L181098: Default TransportWalk/Neutral, **Variant 2** | collector return walk order `0x143e36c3b` via `0x143d3c2f0(...,190,...)` | cfg clip for event 190 (same tags, variant 2) |
+| 191 | `FreeAreaCollecting` | 205 (L3699) | L181105: Default Work/Neutral | collector `0x143e36718` resolves `0x14497a740(...,191,...)`, plays `0x143d61640`; fixed 5000 ms deadline `0x143e36855` | cfg Work/Neutral clip (e.g. collecting/basket); duration overridden by 5000 ms code wait |
+| 192 | `FreeAreaCollectableIdle` | 206 (L3703) | L181111: Default Neutral/Idle | collectable `0x143e35cb0` → protected actor-event call `0x151093d70(actor,192,…)` when `+0x58==0` and `+0x59==0` | cfg Neutral/Idle clip (beehive/box/cage prop animation) |
+| 193 | `FreeAreaCollectableWork` | 207 (L3707) | L181117: Default Work/Neutral | collectable `0x143e35cb0` → `0x151093d70(actor,193,…)` when `+0x58==0` and `+0x59!=0` (reserved while collector works) | cfg Work/Neutral clip on the thing |
+| 75 | `AnimalLifeIdle` | (registration `0x14398aaf7`) | not checked | collectable `0x143e35cb0` → `0x151093d70(actor,75,…)` when `+0x58 != 0` (AllowCollectableToMove) | animal idle clip (ponies/hippos) |
+| 76 | `AnimalLifeWalk` | (registration `0x14398ab13`) | not checked | collectable `0x143e35d50` wander `0x143d3c2f0(...,76,...)` | animal walk clip |
+
+- There is **no `FreeAreaFromCollect`**: `about FreeAreaFromCollect` finds nothing in settings/text/exe; the actual event is **`FreeAreaWalkFromCollect`** (190). Old shorthand in the job text/plan is only shorthand.
+- Event registration `0x143989c90` at `0x14398b76f..0x14398b7f1` confirms code indices 189–193 in this exact order (names at `0x14566d270`, `0x14566d288`, `0x14566d2a0`, `0x14566d2b8`, `0x14566d2d0`). datasets.xml places 189–193, Ids 203–207.
+- How events become clips: collector path uses `0x143d3c2f0` (walk-order builder, resolves the event's sequence for the unit cfg via the event resolver; same function Woodcutter uses) for 189/190, and explicit resolver `0x14497a740` + apply `0x143d61640` for 191 (33-line resolver: GlobalConfig events at `+0x168 + event*0x20`, filter against unit cfg hash set, weighted draw, fallback Default; >231 → 0xFFFFFF). `0x143d61640` stores packed sequence id at actor+0x60 and invokes vt13 when changed.
+- Cooldowns/timing constants: fixed collecting **5000 ms** (`0x1388`, `0x143e36855`); collectable idle timer **15,000..30,000 ms** (`0x140458ad0(rng,15,30)*1000` at `0x143e35d2a..40`); decrement **100 ms** per collectable tick (`-0x64` at `0x143e35c55`); `CollectionDistance` default **0.25** (properties.xml L4005); placement distances `sqrt(3)` and `1.0` tiles; no collector cooldown found.
+
+## Shipped unit cfgs / class data read here (§4)
+
+- Read-only `assets.xml` confirms `TrafficFeedbackUnit/CfgPath` for the 7 worker assets (all under `data/.../units/inhabitants/production/radial_building(s)_workers/`):
+  - `beekeeper_01.cfg` — Roman worker 140078 (`data/base/graphics/roman/.../radial_building_workers/beekeeper_01.cfg`, L167983), Celtic worker 140089 (same Roman path, L168391), Egypt worker 185804 (`data/dlc03/graphics/egypt/.../radial_buildings_workers/beekeeper_01.cfg`, L1644125);
+  - `eelgrabber_01.cfg` — Celtic worker 140080 (L168313, `data/base/graphics/celtic/.../radial_buildings_workers/eelgrabber_01.cfg`);
+  - `horsekeeper_01.cfg` — Celtic worker 140079 (L168417, `data/base/graphics/celtic/.../radial_buildings_workers/horsekeeper_01.cfg`);
+  - `birdcatcher_01.cfg` — Celtic worker 140081 (L168339);
+  - `beeversnatcher_01.cfg` — Celtic worker 140082 (L168365);
+  - `goosechaser_01.cfg` — Egypt worker 182527 (L1644060, `data/dlc03/graphics/egypt/.../radial_buildings_workers/goosechaser_01.cfg`);
+  - `beadssorter_01.cfg` — Egypt worker 185802 (L1644099);
+  - `beehive.cfg` / `beehive_01` asset 140100 Roman beekeeping beehive (L167993, `library/props/radial_feedback_props/beehive.cfg`), Celtic 140104 (L168401), `pony_01.cfg` asset 140105 (L168430, `library/wildlife/horses/pony_01.cfg`), `eel_box_01.cfg` asset 140101 (L168326).
+- **The shipped `.cfg` bodies are inside the game archives and were NOT extracted/read in this job** (the allowed tool command set has no archive extract; no extracted cfg exists under scratch/read-only trees). Therefore the exact `SEQUENCE` ids, clip durations, speeds and prop conditions for events 189/190/191/192/193/75/76 are **UNKNOWN here**. The code proves which numeric values it reads: it reads **no cfg time** for the collector round (5000 ms and 15–30 s are code constants), and `0x143d3c2f0` / `0x14497a740` resolve the clip/packed sequence from the unit cfg's hash set; `TrafficFeedbackUnit` property defaults (from job 212B read of properties, not re-read today) are UnitType Person, SpeedSource TakeFromCFG, OverwriteSpeed 0.5, UnitScaleFactor 0.5 — treat as lead unless re-read.
+- `FeedbackBehaviour` dataset: place 28 `INTERNAL_FreeAreaCollectable` Id 43 (datasets.xml L12664-12667), place 29 `INTERNAL_FreeAreaCollector` Id 44 (L12668-12671).
+
+## Old-note confirm / WRONG marks
+
+- `docs/shared/fixes/animation-and-feedback.md` L6285-6314 (data-only note) — **confirmed 2026-12-30** against read-only assets.xml/properties.xml/datasets.xml: 10 rows, worker/thing counts, `CollectionDistance 0.25` (properties.xml L4005), six items `UseDeterministicCollectablePositions 1`, `AllowCollectableToMove` on 2, `ShouldCollectableDespawnAfterCollection` on 1, `ShouldFadeOutFeedbackWhenFlooded` on 1, Egypt 152000 collectable-only; its "UNKNOWN until job 235: where the things are set, how many of the maximum, when a worker goes, how long each step lasts" is answered here for the collector/collectable core (still protected bodies UNKNOWN).
+- `docs/shared/plans/engine-work-plan.md` L1350 "events `FreeAreaWalkToCollect/FromCollect/Collecting/CollectableIdle/CollectableWork`" — **confirmed names** for 189, 191, 192, 193; **WRONG shorthand**: the second name is **`FreeAreaWalkFromCollect`** (not `FreeAreaFromCollect`; no such word in exe/files). datasets Ids 203–207 **confirmed**.
+- Job 212B item 5 / L4085 "FreeAreaConfig consumers for the other 10 buildings not followed in 212B; only shipped classes/cfgs/events listed" — **confirmed as old state**, now consumer found: manager vtable `0x145783ab0` slot 32 `0x143d4ce20`, slots 17/28/29 handlers, factory `0x143e2af40` cases 28/29.
+- Job 212B L4099 "why Roman/Celtic collectable classes say `INTERNAL_FreeAreaCollector` while Egypt's say `INTERNAL_FreeAreaCollectable`" — **partly answered (data fact; routing INFERRED/UNKNOWN):** two handler classes exist (places 28/29, vtables `0x145789fa8`/`0x145789d68`); the spawner slot 32 selects handler by slot need (PROVEN literal 28/29 in factory calls `0x143d4d1b3`/`0x143d4d3e8`), and the class behaviour byte is passed to protected `0x150ccccd0` (`0x143d4d0ff`, body NOT read); whether it selects only the unit class is INFERRED/UNKNOWN. Roman/Celtic thing classes carrying Collector and Egypt thing classes carrying Collectable is a shipped data fact.
+- Job 212 note "`0x143e2af40` case 23 woodcutter; factory table" — **confirmed** cases 28/29 constructors at `0x143e2b834`/`0x143e2b8c0`; no change to Woodcutter.
+- `0x143a16260` was described in the plan as a behaviour "user" — **confirmed**: it is only the dataset name→place registration function for `FeedbackBehaviour` (28/29), not the runtime handler.
+- L4005 "FreeAreaConfig has no shipped building config references" / L4011 note — now followed; no contradiction.
+- `rust/files/src/work_area.rs` — **confirmed today**: reads `FreeAreaProductivity` only; no `FreeAreaConfig` reader or collector/collectable runtime exists in the viewer.
+
+## UNKNOWN / INFERRED (explicit)
+
+- **Trigger/cadence calling manager slot 32 `0x143d4ce20`:** virtual table entry `0x145783bb0` has no direct callers below boundary (only data-table reference); whether it runs every tick, every 100 ms, or on building/area change events is **UNKNOWN**. The handler tick is 100 ms (collectable timer subtracts 100 ms per tick; actor driver `0x143d62f30` max 10 ticks loop).
+- **Who updates per-owner counters `+0x30`/`+0x70`** (spawn/despawn increments/decrements) — not traced below boundary (likely in manager slots or actor list management); **UNKNOWN**.
+- **Exact runtime record (`v10`) vs static config (`v13`/`v26`) field mapping:** observed offsets: runtime flags +0x20 (deterministic), +0x21 (allow move), +0x22 (despawn), +0x24 (CollectionDistance), counters +0x30/+0x70, maxima +0xa0/+0xa4; static config +0x14 collector behaviour byte, +0x15 collectable behaviour byte, +0x18 max collectors, +0x1c max collectables. Exact copy function from item struct (+0/+4/...) to runtime records not read; mapping to XML tags follows field order and use (INFERRED for names, PROVEN for offsets/values read).
+- **Target selection random start:** call to protected `0x1482f3710(rng,0,count)` (upper bound `count`, then `(start+k)%count`) and cyclic scan are PROVEN from below-boundary code; the RNG distribution inside is protected/UNKNOWN (treated uniform 0..n-1).
+- **What `SpecialPathPlannerLayer FreeArea` does in path planner / walk speed arguments `(1, 2, -1f)` of `0x143d3c2f0`:** layer data confirmed in shipped class assets (lead from parent), but cost/speed formula inside `0x143d3c2f0` not decoded here — **UNKNOWN**, same builder as Woodcutter (Job 212 did not decode speed either).
+- **Carry-back prop visibility:** no prop condition/cargo write in the collector handler or walk builder; whether the cfg clips 189/190/191 attach/raise a prop condition is **UNKNOWN** because the unit cfg bodies were not extracted/read here.
+- **What hides/moves a collectable on flood / building removal / street / field:** sibling lead names manager slots 8/9 `0x143d4cbf0`/`0x143d4ccf0` (rect overlap), slot 6 `0x143d4c730` (owner invalid/removal hides collectables, kills collectors with faded status 3), slot 5 `0x143d4c3d0`/`0x143d4d9c0` (add/validate owner record), and `ShouldFadeOutFeedbackWhenFlooded` consumer; **NOT re-read in this job** — treat as lead/UNKNOWN here. Flags affecting the round are proven above (+0x20 deterministic, +0x21 AllowMove, +0x22 Despawn, +0x24 distance).
+- **Meaning of collectable state 2 return value 2** (initial state 2 before arm / `0x143e35c00` fallback) and manager status meanings beyond 3=remove — **UNKNOWN**; observed status 3 returned by collector state 2 when path ended.
+- **`0x151090...` protected helpers** (actor hide/fade, actor event apply, object lookup, unit-class resolve, RNG init/draw) behavior read only from calls below boundary; bodies **UNKNOWN**.
+
+## Protected targets (>= `0x1478ed000`, body NOT read/UNKNOWN)
+
+Listed only as call targets seen from below-boundary code; no body was used:
+`0x1482f0e10` (RNG init from seed), `0x1482f3710` (integer/index draw), `0x150c98640` (resolve collectable/actor object by owner+id), `0x150ccccd0` (behaviour/class index → unit class data), `0x150fcb180` (handler context/actor valid helper called by slot 4), `0x151084ed0` (called at `0x143e36298`, `0x143d4c947`, `0x143d4ccaf`, `0x143d4cddc`; body NOT read/UNKNOWN), `0x151088b70` (owner accessor), `0x151093d70` (actor event apply, called by `0x143e35cb0` with event 75/192/193), `0x1510b09a0`, `0x1513ff490`, `0x151410f80` (line of sight/walkability), `0x151412630`, `0x1514242d0` (free-shape point removal), `0x15144bce0`, `0x151459260`, `0x15150c870`, `0x15150ee40`, `0x14a1b1fe0` (pool helper), `0x14c5874e0`, `0x152ac6190`, `0x14e368c00`, `0x15144...` thunks. Accidental `short` outputs on `0x151093d70`, `0x150fcb180`, `0x151084ed0`, `0x1482f0e10` were discarded and are **not** cited. (Other protected call targets appear as calls from `0x143e35d50`/`0x143d4dd10` but their bodies were not read.)
+
+## Counts
+
+- **PROVEN (exe below boundary + shipped data):** 20 address rows in the table (19 exe/table rows + 1 viewer row) + 5 event rows + 7 proven formula/numeric blocks (8 numbered entries incl. item 7 UNKNOWN hide) + 9 shipped data facts; blocks: (reader `0x142912570`, list reader `0x142912780`, behaviour registration `0x143a16260`, factory 28/29 `0x143e2af40`, manager vtable/ctor/slots 32 & 17, spawner `0x143d4ce20`, maxima `0x143d4d610`, placement `0x143d4dd10`/`0x143d4daa0`, collectable tick/arm `0x143e35c00`/`0x143e35cb0`, wander `0x143e35d50`, cleanup `0x143e35b20`/`0x143e360d0`, collector arm `0x143e36380`, tick `0x143e36190`, collecting `0x143e36530`, return `0x143e36870`, walk probe `0x143d3de70`, actor spawn `0x143d419b0`, event registration `0x143989c90`, viewer read) + 5 event rows + 7 formulas/numbers + 9 shipped data facts.
+- **INFERRED:** 6 (exact runtime-vs-static record names/mapping for XML tags, class behaviour byte roles, uniform distribution/meaning of protected RNG, status-2 meaning, exact call cadence semantics, whether cfg clips raise a carry prop).
+- **UNKNOWN (incl. protected):** ~25 (all protected bodies list above, slot 32 trigger/cadence, counter update site, cfg clip ids/durations/speeds & carried props in cfgs, `SpecialPathPlannerLayer` cost/speed formula inside `0x143d3c2f0`, flood/hide-move details from sibling lead, `0x143e35cb0` actor-event helper internals, save/load of collector/collectable, which system uses `CollectableDefault`/`CollectableCollected` events).
+

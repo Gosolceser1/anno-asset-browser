@@ -198,8 +198,8 @@ enum OnWay {
     /// Three pictures are blended (Anno 1800).
     Blended,
     /// They are made as it goes (Anno 117): to a known end, or behind a day that runs.
-    Ahead(Ahead),
-    Runs(RunningSky),
+    Ahead(Box<Ahead>),
+    Runs(Box<RunningSky>),
 }
 
 impl Way {
@@ -215,7 +215,7 @@ impl Way {
 
     /// What goes on when the next way is a small one.
     pub fn follows(self) -> Option<RunningSky> {
-        if let OnWay::Runs(own) = self.skies { Some(own) } else { None }
+        if let OnWay::Runs(own) = self.skies { Some(*own) } else { None }
     }
 }
 
@@ -463,7 +463,10 @@ impl Day {
                 };
                 let ahead = || Ahead::new(own.clone(), clock.clone(), glide, even);
                 let follows = follows.or_else(begins);
-                follows.map_or_else(|| OnWay::Ahead(ahead()), OnWay::Runs)
+                follows.map_or_else(
+                    || OnWay::Ahead(Box::new(ahead())),
+                    |own| OnWay::Runs(Box::new(own)),
+                )
             }
         };
         let (goes, even) = (between(part, glide.light(clock, f64::INFINITY)), Some(even));

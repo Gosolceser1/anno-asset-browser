@@ -115,10 +115,11 @@ fn path(program: &Program, (address, code): (u64, &str)) -> Option<String> {
 }
 
 fn clock(program: &Program) -> Option<WaveClock> {
-    let [divisor, rate] = loads(program, CLOCK_1800.0, &format!("{} ?? ?? ?? ??", CLOCK_1800.1), [8, 16])?;
+    let [divisor, rate] =
+        loads(program, CLOCK_1800.0, &format!("{} ?? ?? ?? ??", CLOCK_1800.1), [8, 16])?;
     let (_, code) = program.located(SIZES_1800.0, SIZES_1800.1)?;
     let sizes = u32::from(code[2]);
-    (divisor > 0.0 && sizes > 0).then(|| WaveClock { rate: MILLISECONDS / divisor * rate, sizes })
+    (divisor > 0.0 && sizes > 0).then_some(WaveClock { rate: MILLISECONDS / divisor * rate, sizes })
 }
 
 #[cfg(test)]

@@ -7,7 +7,6 @@
 //! directions. It has to follow the strength: EEVEE takes the sun out of the picture and clamps
 //! what is left after the strength is applied.
 use std::f64::consts::TAU;
-use std::ptr::null;
 
 use anno_files::png_read;
 
@@ -57,13 +56,11 @@ pub struct Behind {
 impl Behind {
     pub fn new(gl: &Gl) -> Result<Self, String> {
         let program = Program::new(gl, VERTEX, &ground::into(FRAGMENT))?;
-        let blur = Program::new(gl, VERTEX, BLUR)
-            .inspect_err(|_| unsafe { (gl.glDeleteProgram)(program.id) })?;
+        let blur =
+            Program::new(gl, VERTEX, BLUR).inspect_err(|_| gl.glDeleteProgram(program.id))?;
         let (mut frame, mut array) = (0, 0);
-        unsafe {
-            (gl.glGenFramebuffers)(1, &mut frame);
-            (gl.glGenVertexArrays)(1, &mut array);
-        }
+        gl.makes_frame(&mut frame);
+        gl.makes_array(&mut array);
         Ok(Self { program, blur, frame, array, picture: None })
     }
 
@@ -83,28 +80,26 @@ impl Behind {
         let [picture, blurred] = self.ready(gl, studio)?;
         let mut own = settings(studio, projection, view);
         own.extend(ground::settings(floor));
-        unsafe {
-            (gl.glUseProgram)(self.program.id);
-            for (unit, texture) in [(1, blurred), (0, picture)] {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(TEXTURE_2D, texture);
-            }
+        gl.glUseProgram(self.program.id);
+        for (unit, texture) in [(1, blurred), (0, picture)] {
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(TEXTURE_2D, texture);
         }
         self.program.set(gl, &own);
         self.fill(gl);
-        unsafe { (gl.glEnable)(DEPTH_TEST) };
+        gl.glEnable(DEPTH_TEST);
         Ok(())
     }
 
     fn fill(&self, gl: &Gl) {
-        unsafe {
-            for what in [DEPTH_TEST, BLEND, CULL_FACE] {
-                (gl.glDisable)(what);
-            }
-            (gl.glBindVertexArray)(self.array);
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glBindVertexArray)(0);
+        for what in [DEPTH_TEST, BLEND, CULL_FACE] {
+            gl.glDisable(what);
         }
+        gl.glBindVertexArray(self.array);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindVertexArray(0);
     }
 
     /// The picture of the world and its blurred sizes.
@@ -125,26 +120,26 @@ impl Behind {
 
     fn make_blurred(&mut self, gl: &Gl, own: &Picture, strength: f32) -> Result<(), String> {
         let one = |value: f32| Value::Floats(1, vec![value]);
-        let levels = |first: i32, last: i32| unsafe {
-            (gl.glTexParameteri)(TEXTURE_2D, BASE_LEVEL, first);
-            (gl.glTexParameteri)(TEXTURE_2D, MAX_LEVEL, last);
+        let levels = |first: i32, last: i32| {
+            gl.glTexParameteri(TEXTURE_2D, BASE_LEVEL, first);
+            gl.glTexParameteri(TEXTURE_2D, MAX_LEVEL, last);
         };
         for level in 0..LEVELS {
             let is_first = level == 0;
             let (samples, spread) = cone(level);
-            let status = unsafe {
-                (gl.glUseProgram)(self.blur.id);
-                (gl.glBindFramebuffer)(FRAMEBUFFER, self.frame);
-                (gl.glActiveTexture)(TEXTURE0);
-                (gl.glBindTexture)(TEXTURE_2D, if is_first { own.texture } else { own.blurred });
+            let status = {
+                gl.glUseProgram(self.blur.id);
+                gl.glBindFramebuffer(FRAMEBUFFER, self.frame);
+                gl.glActiveTexture(TEXTURE0);
+                gl.glBindTexture(TEXTURE_2D, if is_first { own.texture } else { own.blurred });
                 if !is_first {
                     // Only the size that is read, never the one being drawn.
                     levels(level - 1, level - 1);
                 }
                 let (place, kind) = (COLOR_PLACE, TEXTURE_2D);
-                (gl.glFramebufferTexture2D)(FRAMEBUFFER, place, kind, own.blurred, level);
-                (gl.glViewport)(0, 0, own.size[0] >> level, own.size[1] >> level);
-                (gl.glCheckFramebufferStatus)(FRAMEBUFFER)
+                gl.glFramebufferTexture2D(FRAMEBUFFER, place, kind, own.blurred, level);
+                gl.glViewport(0, 0, own.size[0] >> level, own.size[1] >> level);
+                gl.glCheckFramebufferStatus(FRAMEBUFFER)
             };
             if status != FRAMEBUFFER_COMPLETE {
                 return Err(format!("size {level} of a studio picture cannot be drawn into"));
@@ -161,25 +156,23 @@ impl Behind {
             self.blur.set(gl, &own.map(|(name, value)| (name.to_owned(), value)).to_vec());
             self.fill(gl);
         }
-        unsafe { (gl.glBindTexture)(TEXTURE_2D, own.blurred) };
+        gl.glBindTexture(TEXTURE_2D, own.blurred);
         levels(0, LEVELS - 1);
         Ok(())
     }
 
     fn drop_picture(&mut self, gl: &Gl) {
         if let Some(own) = self.picture.take() {
-            unsafe { (gl.glDeleteTextures)(2, [own.texture, own.blurred].as_ptr()) };
+            gl.deletes_textures(&[own.texture, own.blurred]);
         }
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         self.drop_picture(gl);
-        unsafe {
-            (gl.glDeleteProgram)(self.program.id);
-            (gl.glDeleteProgram)(self.blur.id);
-            (gl.glDeleteFramebuffers)(1, &self.frame);
-            (gl.glDeleteVertexArrays)(1, &self.array);
-        }
+        gl.glDeleteProgram(self.program.id);
+        gl.glDeleteProgram(self.blur.id);
+        gl.deletes_frame(self.frame);
+        gl.deletes_array(self.array);
         (self.frame, self.array) = (0, 0);
     }
 }
@@ -188,23 +181,19 @@ impl Picture {
     fn new(gl: &Gl, world: &World) -> Result<Self, String> {
         let (size, texels) = texels(world.picture).ok_or("a studio picture is damaged")?;
         let mut own = [0; 2];
-        unsafe {
-            (gl.glGenTextures)(2, own.as_mut_ptr());
-            (gl.glActiveTexture)(TEXTURE0);
-            let [across, down] = size;
-            (gl.glBindTexture)(TEXTURE_2D, own[0]);
-            let (kind, data) = (UNSIGNED_INT_5_9_9_9, texels.as_ptr().cast());
-            (gl.glTexImage2D)(TEXTURE_2D, 0, RGB9_E5, across, down, 0, RGB, kind, data);
-            (gl.glTexParameteri)(TEXTURE_2D, MAX_LEVEL, 0);
-            read_with(gl, LINEAR);
-            (gl.glBindTexture)(TEXTURE_2D, own[1]);
-            for level in 0..LEVELS {
-                let (across, down) = (across >> level, down >> level);
-                let kind = HALF_FLOAT;
-                (gl.glTexImage2D)(TEXTURE_2D, level, RGBA16F, across, down, 0, RGBA, kind, null());
-            }
-            read_with(gl, LINEAR_MIPMAP_LINEAR);
+        gl.makes_textures(&mut own);
+        gl.glActiveTexture(TEXTURE0);
+        let [across, down] = size;
+        gl.glBindTexture(TEXTURE_2D, own[0]);
+        let form = (RGB, UNSIGNED_INT_5_9_9_9);
+        gl.takes_flat(TEXTURE_2D, 0, RGB9_E5, size, form, &texels);
+        gl.glTexParameteri(TEXTURE_2D, MAX_LEVEL, 0);
+        read_with(gl, LINEAR);
+        gl.glBindTexture(TEXTURE_2D, own[1]);
+        for level in 0..LEVELS {
+            gl.has_flat(TEXTURE_2D, level, RGBA16F, [across >> level, down >> level], RGBA);
         }
+        read_with(gl, LINEAR_MIPMAP_LINEAR);
         Ok(Self { world: world.name, size, texture: own[0], blurred: own[1], strength: None })
     }
 }
@@ -217,7 +206,7 @@ fn read_with(gl: &Gl, small: i32) {
         (WRAP_S, REPEAT),
         (WRAP_T, CLAMP_TO_EDGE),
     ] {
-        unsafe { (gl.glTexParameteri)(TEXTURE_2D, what, value) };
+        gl.glTexParameteri(TEXTURE_2D, what, value);
     }
 }
 

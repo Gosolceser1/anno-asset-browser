@@ -204,6 +204,12 @@ pub const ALONE: &str = "Single model";
 const ALONE_HINT: &str = "Not placed by any .cfg. Materials come from its .prp, else from the \
                           texture its own file names.";
 
+/// The text of the object that is on show, and whether it has nothing else.
+type Texts = (Option<What>, bool);
+/// Whether it has effects and no model, None: it has neither, and "3D" is left out as in the Python
+/// window; whether the picture that Blender made of it is on show, None: there is none.
+type Views = (Option<bool>, Option<bool>);
+
 /// The bar of the object: its name, and what can be done with it.
 pub fn object(
     parts: &mut Vec<Part>,
@@ -212,13 +218,7 @@ pub fn object(
     (name, file, icon): (&str, &str, Option<Rc<Icon>>),
     // The last one: what "Extract" saves.
     ((is_listed, has_info, has_images), only_images): ((bool, bool, bool), bool),
-    // The text of it that is on show, and whether it has nothing else.
-    // Whether it has effects and no model, None: it has neither, and "3D" is left out as in the
-    // Python window; whether the picture that Blender made of it is on show, None: there is none.
-    ((text, is_only_text), (plays_only_effects, still)): (
-        (Option<What>, bool),
-        (Option<bool>, Option<bool>),
-    ),
+    ((text, is_only_text), (plays_only_effects, still)): (Texts, Views),
     // The one model on show, or the object that a lone model belongs to.
     of: Option<(Kind, String, Option<Does>)>,
 ) -> i32 {

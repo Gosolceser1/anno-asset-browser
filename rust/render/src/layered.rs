@@ -47,8 +47,7 @@ pub fn add(
     };
     // SEPARATE_AO_TEXTURE: a map of its own for the light that reaches the corners (InitPbr).
     let has_shade = read.occlusion.is_some() && bind("u_ao_map", &read.occlusion);
-    let has_height =
-        is_flat || (layers.needs_height() && bind("u_height_fade", &layers.height));
+    let has_height = is_flat || (layers.needs_height() && bind("u_height_fade", &layers.height));
     let mut told = Vec::new();
     if has_shade {
         told.push(("u_has_ao".to_owned(), Value::Ints(1, vec![1])));
@@ -88,7 +87,8 @@ pub fn add(
         told.push(("u_world_tiled".into(), Value::Ints(2, ways)));
         told.push(floats("u_world_scale", &[tiling.scale]));
     }
-    if let Some((edge, (half, is_diagonal))) = layers.edge.and_then(|own| Some((own, own.stands?))) {
+    if let Some((edge, (half, is_diagonal))) = layers.edge.and_then(|own| Some((own, own.stands?)))
+    {
         let (way, numbers) = match edge.way {
             EdgeWay::Soft { border, fade } => (1, [border, fade, 0.0]),
             EdgeWay::Border { fade, heights } => match heights.filter(|_| has_height) {
@@ -101,7 +101,8 @@ pub fn add(
         let is_diagonal = f64::from(u8::from(is_diagonal));
         told.push(floats("u_edge_stands", &[half[0], half[1], is_diagonal]));
         // Back to the places of the square before they were turned and tiled.
-        let mapping = read.surface.mapping.map_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], |own| own.matrix());
+        let mapping =
+            read.surface.mapping.map_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], |own| own.matrix());
         let [a, b, c, d, u, v] = mapping;
         let whole = a * d - b * c;
         told.push(floats("u_edge_rows", &[d / whole, -b / whole, -c / whole, a / whole]));

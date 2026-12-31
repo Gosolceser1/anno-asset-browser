@@ -61,7 +61,8 @@ impl Atlas {
     fn new(rules: &Numbers) -> Self {
         let across = rules.atlas / size_of(rules, 0);
         let mut free = vec![BTreeSet::new(); rules.levels as usize];
-        free[0] = (0..across).flat_map(|row| (0..across).map(move |column| [row, column])).collect();
+        free[0] =
+            (0..across).flat_map(|row| (0..across).map(move |column| [row, column])).collect();
         Self { free, losses: 0.0 }
     }
 
@@ -135,7 +136,8 @@ impl Atlas {
     /// The game counts the two larger sizes only.
     fn free_share(&self, rules: &Numbers) -> f64 {
         let last = self.free.len() - 1;
-        let cells: usize = (0..last).map(|level| self.free[level].len() << (2 * (last - level))).sum();
+        let cells: usize =
+            (0..last).map(|level| self.free[level].len() << (2 * (last - level))).sum();
         cells as f64 * rules.cell_share
     }
 }
@@ -191,15 +193,24 @@ pub struct Plan {
 impl Plan {
     pub fn new(rules: &Numbers) -> Self {
         let (tiles, shapes) = (HashMap::new(), HashMap::new());
-        Self { rules: *rules, scale: rules.scale, atlas: Atlas::new(rules), tiles, going: BTreeSet::new(), shapes }
+        Self {
+            rules: *rules,
+            scale: rules.scale,
+            atlas: Atlas::new(rules),
+            tiles,
+            going: BTreeSet::new(),
+            shapes,
+        }
     }
 
     /// Choose the tiles for *lamps*, seen from *eye*. *seen*: whose shadow is still there; it goes away slowly, and the
     /// tile stays until then (0x14247d7d3 to 0x14247d84e).
     pub fn settle(&mut self, lamps: &[Asks], eye: [f64; 3], seen: &BTreeSet<usize>) {
-        let mut ranked: Vec<(f64, Asks)> = lamps.iter().map(|own| (self.importance(own, eye), *own)).collect();
+        let mut ranked: Vec<(f64, Asks)> =
+            lamps.iter().map(|own| (self.importance(own, eye), *own)).collect();
         ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let shapes: HashMap<_, _> = lamps.iter().map(|own| (own.key, own.shape(&self.rules))).collect();
+        let shapes: HashMap<_, _> =
+            lamps.iter().map(|own| (own.key, own.shape(&self.rules))).collect();
         let mut gone: Vec<usize> = self.tiles.keys().copied().collect();
         gone.retain(|key| shapes.get(key) != self.shapes.get(key));
         gone.sort_unstable();
@@ -306,14 +317,22 @@ mod tests {
         let mut plan = Plan::new(&RULES);
         let lamp = |key: usize| {
             let cone = (key % 3 == 0).then_some(0.7);
-            Asks { key, place: [key as f64, 0.0, 0.0], reach: 1.0 + key as f64 % 7.0, cone, seen: 1.0, is_wanted: true }
+            Asks {
+                key,
+                place: [key as f64, 0.0, 0.0],
+                reach: 1.0 + key as f64 % 7.0,
+                cone,
+                seen: 1.0,
+                is_wanted: true,
+            }
         };
         let lamps: Vec<Asks> = (0..200).map(lamp).collect();
         plan.settle(&lamps, [0.0; 3], &BTreeSet::new());
         assert!(!plan.tiles.is_empty());
         let mut taken = BTreeSet::new();
         for (key, own) in &plan.tiles {
-            let [across, down] = lamps[*key].shape(&RULES).map(|own_count| own_count * own.size / 128);
+            let [across, down] =
+                lamps[*key].shape(&RULES).map(|own_count| own_count * own.size / 128);
             for tile in each([own.at[1] / 128, own.at[0] / 128], [across, down]) {
                 assert!(tile.iter().all(|at| (0..32).contains(at)));
                 assert!(taken.insert(tile));

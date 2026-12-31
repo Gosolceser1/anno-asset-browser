@@ -47,6 +47,16 @@
 - [Job 204 (Anno 1800, 2026-12-30, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`floats`/`field`/`callers`/`both about` + shipped `properties.xml`/`assets.xml`; no game run): how carts and people on a street keep from going through each other — PROVEN unless marked](#job-204-anno-1800-2026-12-30-installed-anno1800exe-raw-shortcodebytesfloatsfieldcallersboth-about--shipped-propertiesxmlassetsxml-no-game-run-how-carts-and-people-on-a-street-keep-from-going-through-each-other--proven-unless-marked)
 - [Job 213 — Anno 1800: what one sees while a building is taken away (parent own piece, 2026-12-30)](#job-213--anno-1800-what-one-sees-while-a-building-is-taken-away-parent-own-piece-2026-12-30)
 - [Job 227 — Anno 1800: a street from the click to the picture, and who may drive on it (2026-12-30; 227A `.txt.bin` format, 227B variation, 227C picture/decal/atlas/door, 227D cart road/door/search, 227E+parent drag tool, 227F rails/train oil chain, 227G productivity by place)](#job-227--anno-1800-a-street-from-the-click-to-the-picture-and-who-may-drive-on-it-2026-12-30-227a-txtbin-format-227b-variation-227c-picturedecalatlasdoor-227d-cart-roaddoorsearch-227eparent-drag-tool-227f-railstrain-oil-chain-227g-productivity-by-place)
+- [Job 234 — Anno 1800: the loading wait's divisor and the train's timing (2026-12-30; installed Anno1800.exe, subagent 234; static only; old Job 227/175 leads re-read)](#job-234--anno-1800-the-loading-waits-divisor-and-the-trains-timing-2026-12-30-installed-anno1800exe-subagent-234-static-only-old-job-227175-leads-re-read)
+- [Summary](#summary)
+- [Address / byte table (what code does · viewer today · finds again)](#address--byte-table-what-code-does--viewer-today--finds-again)
+- [1. Loading wait formula (whole)](#1-loading-wait-formula-whole)
+- [2. Train: dispatch, timing, count, speed, wait (whole)](#2-train-dispatch-timing-count-speed-wait-whole)
+- [3. Closed rail / empty path / blocked / sharing](#3-closed-rail--empty-path--blocked--sharing)
+- [Old-note marks (ANNO1800-OBJECT-STATE-MAP.md)](#old-note-marks-anno1800-object-state-mapmd)
+- [UNKNOWN / INFERRED (stopped points)](#unknown--inferred-stopped-points)
+- [Viewer today (read-only)](#viewer-today-read-only)
+- [Counts](#counts)
 <!-- contents: end -->
 
 Anno 1800 per-object runtime state: condition mask, running sequence, transformer gates. Entries migrated from Old docs are leads until confirmed in Anno1800.exe (AGENTS.md 3).
@@ -1932,7 +1942,7 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 ### UNKNOWN / not checked
 - Which caller sets path kind byte `+0xC = 3` for `0x140c6e740`/`0x140c6ea10` (the `railroad` dummy branch); the six callers other than `0x14020f770` (`0x14070bf80`, `0x14070d250`, `0x14070f0c0`, `0x140712820`, `0x140c74120`, `0x140c8cca30`) were not traced for their config byte.
-- Exact role/name of float `D = f[CheatManager(+0x50)+0x10]` in the loading/unloading wait formula (`[0x1462d5c60]` = CheatManager+8; maybe a cheat/speed factor; default not read).
+- Exact role/name of float `D = f[CheatManager(+0x50)+0x10]` in the loading/unloading wait formula (`[0x1462d5c60]` = CheatManager+8; maybe a cheat/speed factor; default not read). **[Job 234 2026-12-30 answered: Loading Time Cheat factor; CheatManager = q[0x1462d5c60]−8; default 1.0f at ctor `0x14030d784`; no game-data tag; writable via `0x1416e2c30` hash `0x692c16a9`; overlay strings "Loading Time Cheat Active/Inactive"; see Job 234.]**
 - Meaning of the `Slot` property 297 flag `+0x28` and the object returned by `0x14026d860` whose footprint ring is added to the same building ref (`0x140c6f7e8..887`).
 - Which exact event/sender invokes `CLogisticNode::OnPrepareSendTransporter 0x1410efaa0` (virtual notification; only its slot-3 call to `PrepareLeaveWaypoint` at `0x1410efd17` was read).
 - In range mode (`0x140c700f0`, `0x140c84e60`/`0x140c84bc0`) the ring is still the endpoint set (same `0x140c6f500` call), but the exact range-mode caller paths for transports were not tested against live game behaviour.
@@ -2903,7 +2913,7 @@ terrain-baked decal:
   2. `cx = (xmin+xmax)/2`, `cz = (zmin+zmax)/2` (signed 32-bit integer division, truncate toward zero). Scan x = `xmin..xmax−1`, z = `zmin..zmax−1`.
   3. **Inside the brush:** `(x−cx)² / (0.25·W²) + (z−cz)² / (0.25·H²) ≤ 1` (float32; 0.25 at `0x14550d614`, 1.0 at `0x14550d868`).
   4. **Chance:** a tile inside is kept if it is the centre tile `(x==cx && z==cz)` **or** `PlantPercent ≥ 100` **or** `h %u 100 < PlantPercent`, where `h = mix32(seed·0xB0BF + ((uint32)z << 16) + (uint32)x)` — **z is shifted, x is added** (x = tile column/bit axis, z = row; measured today). `seed` = `GameSeed` at `i[ q[ q[0x1462d5b88]−8 ] + 0x30 + 0x94 ]` (`CGameSetup+0x94`, same as job 163).
-  5. **Free tile:** `0x140298c70(areaMgr, x, z, word[island+0x4a], &candidates)` must return 1 (checks below). Accepted count `count` = tiles passing 3–5.
+  5. **Free tile:** `0x140298c70(areaMgr, x, z, word[island+0x4a], &candidates)` must return 1 (checks below). Accepted count `count` = tiles passing 3–5. **[Job 229A clarified 2026-12-30: first arg `areaMgr` is WorldManager `0x140231c50()` (session+0x4c8); terrain land grid owner `0x1400ea2a0()` (session+0x208); tree map owner RegrowManager `0x1402b0ab0()` = `0x1408d2c10()` (session+0x368); free test also checks WorldManager +0x88 bit must be 0, ground-type record +0x34 bit2 (name IsGroundDecal per 230A lead), height bit0 = height > BuildingBaseTiles(2001241)+0x58 AND world grid `0x1402b1a10()+0xd0` bit clear; no slope term. See cloth-and-plants.md Job 229.]**
   6. **Count sent and planted:** the command carries `count`; `BuildTrees 0x140298f60` repeats the same ellipse/centre/hash/free loop over the same rect with cap `count` and calls `PlantTree 0x1408d44a0(regrow, x, z, FreeAreaType, GrowTime, 1)` for the first `count` accepted tiles → normally exactly `count` trees, **one tree per accepted tile**, no other cap. A single click (press=release) has `W=H=1`, so it places 1 tree on that tile if the free-tile test passes (centre shortcut, no hash).
   7. **Which kinds:** one kind per stroke — the asset in hand. Every tree of the stroke uses `region.Trees[FreeAreaType].GUID` (equals the held GUID because init matched it), and each tile independently picks a look variation `0..N−1` uniformly from that asset’s `Object/Variations` list (N = 58/39/3/1/1 for 133885/133886/133003/133026/133027; 4 for 100721; etc.; upper limit `N−1`; session RNG stream `[0x1402667e0()+0x40]`). No mixing of trees of the set inside one stroke.
   8. **Each painted tree:** position jitter `x+0.1+frac(x·z·0.1234)·0.8`, `z+0.1+frac(x·z·0.4321)·0.8` (`frac = v−floorf(v)`), terrain height y, yaw uniform `[0,2π)`, variation uniform; render prop created with flags `0x20` at scale 0 (newly planted), lookup in `Object/Variations` property 345 `0x14200fb90`; TreeMap bit, `CreatedTreeMap = FreeAreaType`, `TreeID = render prop id`, area notify and `TreeTileCount++` all set.
@@ -2930,7 +2940,7 @@ terrain-baked decal:
    ```
    Bytes proof at `0x140b41173`: `8B C7` (`eax=edi`=z) `C1 E0 10` (`<<16`) `41 69 C9 BF B0 00 00` (`ecx=seed*0xB0BF`) `41 03 C6` (`+r14d`=x) `03 C8`; mix `0x140b41184..AC`; `%100` `0x140b411AE B8 1F 85 EB 51` / `F7 E1` / `C1 EA 05` / `6B C2 64` / `2B C8`; compare `41 3B C8 0F 83 89 00 00 00`. `BuildTrees` same order at `0x1402994B7`: `8B C7 C1 E0 10 41 69 CA BF B0 00 00 41 03 C6 03 C8`. Woodcutter same order at `0x140d5dc4b`: `69 88 94 00 00 00 BF B0 00 00` / `F3 0F 2C C1 C1 E0 10 03 C8` / `F3 0F 2C C2 03 C8` (x = `[rsp+48h]` column, z = `[rsp+4Ch]` row, proven by grid bit index `0x140d5d289..2b3`).
 3. **Accepted count**: `count = Σ 1` over scanned tiles satisfying (1), (2), and `freeTile(x,z)==1`.
-4. **Free tile `0x140298c70(areaMgr, x, z, landWord, &cand)`** (returns 1/0; checks in order):
+4. **Free tile `0x140298c70(areaMgr, x, z, landWord, &cand)`** (returns 1/0; checks in order): **[Job 229A clarified 2026-12-30: arg1 is WorldManager `0x140231c50()`; extra check WorldManager +0x88 bit 0; ground-type bit2 for tile+4 neighbours; height bit0; no slope; see cloth-and-plants.md Job 229.]**
    - bounds of local terrain grid `0x1400ea2a0()` (`0≤x<+0xf8`, `0≤z<+0x100`); 16×16 terrain cell word equals `landWord = word[island+0x4a]` (`0x140298d07..22`);
    - `0x140aff4a0(x,z)` bit0 set (`0x140298d32..3a`);
    - `0x140292a20(areaMgr,x,z)==0`, i.e. bit at `(x,z)` in `areaMgr+0x70` bitset is set (`0x140298d48`);
@@ -3001,7 +3011,7 @@ terrain-baked decal:
 
 ### Checks and UNKNOWN
 **Ran:** installed `Anno1800.exe` `short`/`code`/`bytes`/`about`/`callers`/`slots`/`tag` on all addresses above (full short/code for `0x140b40ad0`, `0x140b40810`, `0x140b40d50`, `0x140b41680`, `0x140298f60`, `0x140298c70`, `0x1408d44a0`, `0x1408d4e50`, `0x1408d6380`, `0x1408d5d10`, `0x140872c80`, `0x140b429b0`, `0x140b40920`, `0x140b407f0`, `0x14217e390`; code/shorts of `0x1402aa9b0`, `0x1413aa790`, `0x140d5ca40` hash region, `0x140872400`, `0x140872be0`, `0x140871d80`, `0x140872800`, `0x1400ea2a0`, `0x1402877a0`, `0x1402b0ab0`, `0x1408d3fa0`, `0x14076b930`, `0x1402667e0`, `0x141fa95d0`, `0x141fa9690`). Shipped files: assets.xml/assetspc.xml/templates.xml/properties.xml extracted and scanned (15 tree assets, 4 Trees tables, variation counts, 0 GrowTime overrides, templates Tree GrowTime 60000, properties GrowingTime 480000). Parent raw-verified `0x140b41173`, `0x1402994b7`, `0x140872ce8`, `0x140b40988`, `0x1408d6441`. No game/Binary Ninja/viewer run/repo edit. Scratch `job176` deleted.
-**UNKNOWN / not checked:** cost/placement-history side of tool and BuildTrees (ghost objects, cost blocks/pay) not decoded; slot 9 exact UI trigger; console-only branches (`tool+0x34` latch); renderer meaning of preview prop flag bit 0 (`0x21` vs `0x20`) and command 117 handler not re-read; free-tile semantic names only mechanical; growth tick render handler `0x141c628a0`/command 0x78 final effect not re-read; `0x140d616c0` old free-area hash not re-read (work-area hash re-read); no other brush/ornament tool found in build factory (cases 0–4 only; if exists outside CBuildModeManager NOT FOUND here).
+**UNKNOWN / not checked:** cost/placement-history side of tool and BuildTrees (ghost objects, cost blocks/pay) not decoded; **[Job 229A 2026-12-30 answered cost: 25 Money (1010017) per accepted tile, count×25, paid by `0x140b22a60` `rdgs::CBuildCost::Pay` at `0x140299367` in BuildTrees before planting; painted trees saved in RegrowManager section serializer `0x1408d2f30`/restore `0x1408d41f0` (variation/yaw/scale re-randomized on restore); undo remains UNKNOWN; see cloth-and-plants.md Job 229.]** slot 9 exact UI trigger; console-only branches (`tool+0x34` latch); renderer meaning of preview prop flag bit 0 (`0x21` vs `0x20`) and command 117 handler not re-read; free-tile semantic names only mechanical; growth tick render handler `0x141c628a0`/command 0x78 final effect not re-read; `0x140d616c0` old free-area hash not re-read (work-area hash re-read); no other brush/ornament tool found in build factory (cases 0–4 only; if exists outside CBuildModeManager NOT FOUND here).
 
 
 ## Job 185 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`run`/`refs`/`slots` + shipped `assets.xml`/`properties.xml`; subagent 185, parent raw-verified `0x14f4654e0`, `0x14f466d40`, `0x14f466170`, `0x14f464aaa`, `0x14f464ad0`, `0x14099c167`, `0x1409b1b9b`, `0x140ed50ef`): from the game's clock to the light — PROVEN unless marked
@@ -5129,7 +5139,7 @@ Labels: PROVEN = read today in the exe `short`/callers/strings or today's shippe
 - **Train carrier:** asset **`120025` "TrainTransporter"** (`Template Transporter`, `Transporter7`): **TransporterCapacity 200, LoadingTime 10, UnloadingTime 10, TransporterSpeed 2.5, FeedbackType TrainTransporter, NewWagonThreshold 20**, `MaxWagonCount` default 10, `MinWagonCount` unset. `TrainAsset` default is also `120025`. For oil refinery → harbour (target has `Warehouse` property 797) the engine picks `FactoryBase/WarehouseTransporterAsset` (= `120025`); mode 2 of the logistic selector returns `LogisticNode+0x18` (`TrainAsset`, default `120025`). **[values confirmed 2026-12-30 (checks) in today's assets.xml; the choice of the asset read in 0x1410f09a0 for the speed (target with property 797: FactoryBase+0x50)]**
 - **Train look:** `FeedbackType TrainTransporter` (dataset `FeedbackTransporterType` Id 3) → `FeedbackBalancingModerate 2001096` → `TransporterClasses.TrainTransporter.TransporterClass = 2001175 "Default Train"` (`FeedbackUnitClass`, `DefaultBehaviour ResidenceVehicle`, `UnitAssets[0] = 2001174`) → **`2001174 "Default Train"`** (`TrafficFeedbackUnit`): `UnitType Train`, `CfgPath data/graphics/vehicle/railway_01/railway_01.cfg`, `SpeedSource Managed`, **`TrailerType TrainDynamic`, `TrailerCount 3`, `TrailerEndPartCfgVariations`: `railway_oil_01.cfg` and `railway_oil_02.cfg` (RelativeProbability 5)**. So one locomotive (`railway_01.cfg`, 20,720 B, 1 MODEL) + **3 oil tank wagons** picked from `railway_oil_01/02.cfg` (5,454 / 5,448 B, 1 MODEL each, same `railway_oil_01` model name, sequences 1000/6000/2000/6001/3000). Skins: `SkinDescriptionFeature 142915` maps TrainGuid 2001174→skin 80159, 142556→80158, 142989..142993→133419/133428/133429/133431/133433; further train assets `142556` Preorder Train, `142989..142995` CDLC04, `33054/33055` CDLC14 steampunk, `141997` Test Train (UnitAsset `141999`: OverwriteSpeed 0.8, TrainStatic, also `FeedbackDescription 2001096 > Test > TrainAsset 141997`). **[locomotive, TrainDynamic and 3 wagons confirmed 2026-12-30 (checks) in assets.xml; the skins not read again]**
 - **Path difference (PROVEN pieces):** a rail building is recognised by its `.ifo` dummies **`railroadbase01`** (0x1410f1c60) and **`railroad01..04`** (0x1410f2130/0x1410f23b0), and its CLogisticNode is rail-capable only when working, with `FactoryBase` and a product whose asset word `+0x2a == 5` **or** property `TrainStation` 795 (`0x1410f1d30`). The train route between waypoints is computed on the island **rail graph** (`q[island+0x40]`, 0x1407c2c40/0x1407d7c00/0x1407d8200), not the street A*; train speed is `TransporterSpeed` 2.5 tiles/s (fallback 0.25 @0x14550d614), mode 2 visual has **no right-hand lane offset** (Job 204/219 lead); train loading/unloading wait `0x1410feb30 = max(int(LoadMod·LoadTime·1000), int(UnloadMod·UnloadTime·1000))` ms = 10,000 ms with 120025 and default modifiers 1.
-- **Trains per line (PROVEN pieces):** `TrainStation > MaxTrainCount` (getter 0x14202bd90, property 795) is read by `CLogisticNode` slot 10 `0x1410ef840` for transporter type 2: oil harbour I/II/III/IV = **3/4/5/7** (default 1). `TrainStation` has waypoint list from the building's `LogisticNode` connections (0x140dd4820) and dispatches one CTrain (328 B, vtable 0x14514b7c0, created by `CreateTransporterImpl 0x1410f3790` type 2 → 0x14110c050) when its queue is empty; the CTrain visits the station's waypoint buildings. Exact enforcement call site of slot 10 and multi-train departure spacing = UNKNOWN (see §7). **[the values and slot 10 confirmed 2026-12-30 (checks); the dispatch (0x140dd54d0) not read again]**
+- **Trains per line (PROVEN pieces):** `TrainStation > MaxTrainCount` (getter 0x14202bd90, property 795) is read by `CLogisticNode` slot 10 `0x1410ef840` for transporter type 2: oil harbour I/II/III/IV = **3/4/5/7** (default 1). **[WRONG slot number, 2026-12-30 (Job 234): `0x1410ef840` is slot 12 (+0x60) of vtable `0x1450f4048`; slot 10 (+0x50) is `0x1410ef6a0`; mode-2 read confirmed; see Job 234.]** `TrainStation` has waypoint list from the building's `LogisticNode` connections (0x140dd4820) and dispatches one CTrain (328 B, vtable 0x14514b7c0, created by `CreateTransporterImpl 0x1410f3790` type 2 → 0x14110c050) when its queue is empty; the CTrain visits the station's waypoint buildings. Exact enforcement call site of slot 10 and multi-train departure spacing = UNKNOWN (see §7). **[the values and slot 10 confirmed 2026-12-30 (checks); the dispatch (0x140dd54d0) not read again]**
 - **If rail is not connected:** a building without rail dummies/base fails `vt31` (0x1410f1d30) and 0x1407c2c40 returns an **empty path**; 0x140dd5db0 stores waypoint travel time 0; no connection exists in `LogisticNode` connection list → station waypoint list has no entry; no CTrain is sent. Exact blocked-train notification/back-off paths = partially UNKNOWN.
 - Our viewer has no railway/train code (`about 1010136` and `about 120025`: rust nothing; `rust/files/src/carts.rs:29` comment: "Not here: which goods go by rail (`TrainAsset`), what items change, how the game draws one of …").
 
@@ -5139,7 +5149,7 @@ Labels: PROVEN = read today in the exe `short`/callers/strings or today's shippe
 |---|---|---|---|
 | `0x1422a8190` (1633 B); `0x1422a8204` call `0x140090840(arg2,"TrainAsset"@0x1452de3a8,arg1+0x18)`; `0x1422a81de` `TransporterCountMax`→+0x10; `0x1422a81f1` `TransporterAsset`→+0x14 | `LogisticNode` asset reader: `TransporterCountMax +0x10`, `TransporterAsset +0x14`, `TrainAsset +0x18`, queue parallel +0x1c, Loading/UnloadingTimeModifier +0x20/+0x24, PathLayers mask +0x2c | not used | tags `TransporterCountMax`, `TransporterAsset`, `TrainAsset`, `QueueConfiguration`, `PathLayers` |
 | `0x1410eebf0` (338 B, vtable `0x1450f4048`? six copies, slot 3 at +0x18) | Selects transporter asset GUID by mode `arg2`: `0` → `LogisticNode+0x14` (or electrified `Industrializable+0x14`); `1` → `FactoryBase+0x50` `WarehouseTransporterAsset` (or `Industrializable+0x18`); **`2` → `LogisticNode+0x18` `TrainAsset`**; mode 0/1 require Electrifiable boosted & power (`0x140d469a0`) | not used | vtable slot 3; reads +0x14/+0x18, FactoryBase getter `0x14202a490`; finds by `vt3` on LogisticNode |
-| `0x1410ef840` (328 B, slot 10 at +0x50) | "Max transporter count by type": checks object valid `0x140c1d040`, owner id `!=8`, Pausable property 347 bitset; mode `2` → `0x14202bd90` getter property **795 TrainStation** → `i[+0x10]` = `MaxTrainCount`; mode 1 → 1; mode 0 → `LogisticNode+0x10` × Electrifiable +0x128 | not used | call `0x1410ef8ff` → `0x14202bd90`; getter immediate `0x31B` at `0x14202bdb2` |
+| `0x1410ef840` (328 B, slot 10 at +0x50) **[WRONG slot, 2026-12-30 (Job 234): slot 12 (+0x60); slot 10 (+0x50) is `0x1410ef6a0`]** | "Max transporter count by type": checks object valid `0x140c1d040`, owner id `!=8`, Pausable property 347 bitset; mode `2` → `0x14202bd90` getter property **795 TrainStation** → `i[+0x10]` = `MaxTrainCount`; mode 1 → 1; mode 0 → `LogisticNode+0x10` × Electrifiable +0x128 | not used | call `0x1410ef8ff` → `0x14202bd90`; getter immediate `0x31B` at `0x14202bdb2` |
 | `0x1421155b0` (54 B, table `0x1452c0af0`) | `TrainStation` property reader: `0x1421155d4 call 0x140090840(arg2,"MaxTrainCount"@0x1452bada0,arg1+0x10)` (int32) | not used | tag `MaxTrainCount`; property 795 |
 | `0x140dd4820` (3236 B) `CPropertyTrainStation::UpdateWaypointList` | Builds station waypoint list (+0x20..+0x28, entries 24 B {buildingRef +0/+8, time +0x10}) from `(LogisticNode+0x10).vt35` connection list (entries 0x28 B); sorts via 0x140f4d3b0/0x140f4d5c0/0x140f4df30/0x140f4e7e0 (rail travel times); logs `UpdateWaypointList-railwayConnections count {}` and `waypoints time {}, guid: {}` | not used | string `CPropertyTrainStation::UpdateWaypointList`@0x14512a8e8; callers `0x140dd43c0` |
 | `0x140dd43c0` (555 B) | Callback when a building changes (checked from 0x1407ef390 at 0x1407ef3b6 for property 795): tests Propagator/Electrifiable 769, Powerplant 789, TrainStation 795 via `0x1407ba460`, then calls `0x140dd4820` | not used | call `0x140dd457c`; callers `0x1407ef390` |
@@ -5247,11 +5257,11 @@ Numbers check:
 
 #### 7. UNKNOWN / INFERRED (stopped points)
 
-- **UNKNOWN — enforcement of `MaxTrainCount`**: getter `0x14202bd90` (property 795) and `CLogisticNode` slot 10 `0x1410ef840` (returns MaxTrainCount for mode 2) are proven, but the indirect call site that limits/creates CTrain objects by this cap was not located (CreateTransporterImpl `0x1410f3790` has no count check in its short; it is vtable-called, callers not all listed). Searched: vtable slots `0x1450f4048`, `callers 0x1410f3790` (0 direct), `about` TrainStation/MaxTrainCount.
-- **UNKNOWN — which one of the dispatched CTrain returns/waits and how 3–7 trains coexist**: `0x140dd54d0` requires the node queue at `q[node+0x98]` to be empty (t3==0), gets an idle CTrain from map key 2 (`0x1410ef0d0`), registers it with wait and calls `vt5` (`0x14004ee00`); the removal/completion path of queue entries and the timer semantics (LastTrainSend/LatestTrainResend/m_EarliestTrain 42,000 / 240,000 / 600,000 / 120,000 / 135,000 ms) were only partly read; exact dispatch interval formula not written.
+- **UNKNOWN — enforcement of `MaxTrainCount`**: getter `0x14202bd90` (property 795) and `CLogisticNode` slot 10 `0x1410ef840` (returns MaxTrainCount for mode 2) are proven, but the indirect call site that limits/creates CTrain objects by this cap was not located **[Job 234 2026-12-30 partly resolved: slot 12 `0x1410ef840`; `vt11 0x1410ef7b0` current, `vt13 0x1410ef990 = max − current`, `vt9 0x1410ef5d0` returns null unless spare > 0 and calls `vt35 0x1410f3790` CreateTransporterImpl (type 2 → `0x14110c050`); caller passing type 2 UNKNOWN; see Job 234.]** (CreateTransporterImpl `0x1410f3790` has no count check in its short; it is vtable-called, callers not all listed). Searched: vtable slots `0x1450f4048`, `callers 0x1410f3790` (0 direct), `about` TrainStation/MaxTrainCount.
+- **UNKNOWN — which one of the dispatched CTrain returns/waits and how 3–7 trains coexist**: **[Job 234 2026-12-30: queue-empty gate and dispatch timers decoded (LastTrainSend/LatestTrainResend/m_EarliestTrain/m_LoadCapacity formulas); concurrency of 3–7 and queue removal still UNKNOWN; see Job 234.]** `0x140dd54d0` requires the node queue at `q[node+0x98]` to be empty (t3==0), gets an idle CTrain from map key 2 (`0x1410ef0d0`), registers it with wait and calls `vt5` (`0x14004ee00`); the removal/completion path of queue entries and the timer semantics (LastTrainSend/LatestTrainResend/m_EarliestTrain 42,000 / 240,000 / 600,000 / 120,000 / 135,000 ms) were only partly read; exact dispatch interval formula not written.
 - **UNKNOWN — train handling of road crossings**: crossing Street assets (`1010165`, `1010183`, `80138`) and OverbuildableBy matrix (`0x140b49d90` row Rail only column Railcrossing) are shipped/proven in Job 175; today I did not read `0x140b49d90`/`0x1407c25a0`/`0x1407c41c0` to prove whether rail graph nodes include crossing tiles or how a dragged street becomes a crossing. Old note "which function substitutes Crossing Rails-* is UNKNOWN" stands.
 - **UNKNOWN — exact 0x1407c3d90 timing formula**: `code`/`short` today shows two `0x14202be90` reads and `0x1407d6e10` per 40-byte waypoint entry; the literal `−trunc(1000/v)` / `+trunc(1000/v)*10` from Job 127 was not re-derived in `code` (only lead).
-- **UNKNOWN — `0x1410feb30` first asset argument**: `short` hides the asset GUID/argument to `q[0x1462da330].vt3(...)` (register rcx?), so whether it is the CTrain's current transporter asset (120025) or a global is INFERRED; the terms `LogisticNode+0x20/+0x24`, `Transporter7+0x14/+0x18`, `*1000`, max are proven from short lines `0x1410febc8`.
+- **UNKNOWN — `0x1410feb30` first asset argument**: `short` hides the asset GUID/argument to `q[0x1462da330].vt3(...)` (register rcx?), so whether it is the CTrain's current transporter asset (120025) or a global is INFERRED; **[Job 234 2026-12-30 resolved: arg2 in `rdx` is transporter asset for first `vt3`, `r8d` (arg3) is building asset; no hidden register; see Job 234.]** the terms `LogisticNode+0x20/+0x24`, `Transporter7+0x14/+0x18`, `*1000`, max are proven from short lines `0x1410febc8`.
 - **UNKNOWN — `0x140c6fb20` railroad dummy endpoint branch**: kind byte +0xe04 is set to 2 by all 11 calls of `0x140c6e740` in this build (ctor default 8); whether kind 3 is reachable elsewhere is UNKNOWN (no other writers found; `writers 0xe04` only ctor/0x140c6e740 copy).
 - **INFERRED — colony/Africa Oil Harbour TrainStation**: their assets have empty `<TrainStation />` → default `MaxTrainCount 1` and template `PathLayers Railway`; exact parsed values not individually dumped.
 - **INFERRED — Oil Refinery's own LogisticNode `TransporterAsset` is default 1010104 despite rail**: path comes from `PathLayers Railway`; asset chosen for warehouse target is `FactoryBase/WarehouseTransporterAsset 120025` (proven selector), while `TrainAsset 120025` is the mode-2 selector. Whether the refinery's own outbound cart/transporter is always 120025 through Warehouse target was not executed.
@@ -5335,7 +5345,7 @@ v_unload = (any order cargo item with type byte 1 > 0) ? trunc(UnloadTime * Unlo
 wait_ms  = max(v_load, v_unload)                 # 0x1410feaf1 cmp rdi/r? -> cmovl (max of two int64)
 ```
 
-- **WRONG in the line `Dcheat`, 2026-12-30 (checks):** one step more: the divisor is `f[ q[(q[0x1462d5c60] - 8) + 0x50] + 0x10 ]`,
+- **WRONG in the line `Dcheat`, 2026-12-30 (checks):** one step more: the divisor is `f[ q[(q[0x1462d5c60] - 8) + 0x50] + 0x10 ]`, **[Job 234 2026-12-30: confirmed and named Loading Time Cheat factor, default 1.0f (ctor `0x14030d784`), no game-data tag, setter `0x1416e2c30`; see Job 234.]**
   a pointer at +0x50 and the number at +0x10 of what it points to (0x1410feab6, 0x1410feaf1), not a number at +0x60. Its value and
   name stay UNKNOWN. The rest confirmed: item type 0 waits for loading, type 1 for unloading, the longer of the two counts, and only
   the stop of the order that is this building and not yet done (`b[stop+0x28] == 0`, 0x1410fea21).
@@ -5588,3 +5598,317 @@ Viewer facts checked read-only today:
 **Leads confirmed / WRONG today:**
 - `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` Job 108/122 formulas for `T_ms`, `B_eff`, `F0`, `P`, cycle decrement, `rate=60000/T_ms*Amount*F0`, Electricity `0x140d469a0`/`0x140d46a00`, `FreeAreaProductivity` factor branch: **confirmed 2026-12-30** in `short`/`code` at `0x140d50ad0`, `0x140d523b0`, `0x140d4e790`, `0x140d49a10`, `0x140d533d0`, `0x14220e270`. New: `+0x208` is the **fertility gate** (NeededFertility/island), not "workers/conditions"; `0x14202a390` is getter property 769 Factory7, not workforce; `+0x13C` is smoothed `Productivity`; `+0x128` scales max carts; `+0x8c` tag is `TeleportProducedGoodsIntoAreaStorage`.
 - Job 127/144/129/126 addresses: `0x1420eb540` SpeedFactor +0x58 confirmed today (line `0x1420eb81d`); `0x142116950`/`0x14202be90` confirmed via `about`/callers; `0x1410fe940` wait formula confirmed today (`max(Load,Unload)` as above); `0x1410fd7a0` last path point and `0x1410fd5e0`/`0x1410fe540` waypoint timing confirmed as leads today (call sites/bytes read); `0x140d4e940` formula confirmed today; `0x140d4c5d0`/`0x140d4d730` assigned consumer first/warehouse fallback confirmed in `short` today (branch `0x140d4d287/297` and `0x140d4d310..324`).
+
+## Job 234 — Anno 1800: the loading wait's divisor and the train's timing (2026-12-30; installed Anno1800.exe, subagent 234; static only; old Job 227/175 leads re-read)
+
+**Front summary (answer first).**
+- **(a) Loading wait divisor — ANSWERED:** pointer chain `CheatManager = q[0x1462d5c60] - 8`; `Gc = f[[CheatManager+0x50] + 0x10]`, default **1.0f** set in ctor `0x14030d784` (`C7 41 10 00 00 80 3F`); this is the **Loading Time Cheat** factor (overlay strings "Loading Time Cheat Active/Inactive" `0x1450daf60`/`0x1450dae50`; writable via Python binding `0x1416e2c30`, hash `0x692c16a9`, store `0x1416e3295`); **no game-data tag** fills it. Wait formula (`0x1410fe940`): `v_load_ms = trunc_i32(LoadTime_s · LoadMod · 1000 / Gc)` when pending stop cargo has a type-byte-0 item, else 0; `v_unload_ms = trunc_i32(UnloadTime_s · UnloadMod · 1000 / Gc)` when cargo has type-byte-1 item, else 0; `wait_ms = max(v_load_ms, v_unload_ms)` (0 if blocks missing); `timeout = now + max(15000, 3·wait_ms)` (`0x1411015f0`). `LoadTime_s = f[Transporter7+0x14]`, `UnloadTime_s = f[Transporter7+0x18]`, `LoadMod = f[LogisticNode+0x20]`, `UnloadMod = f[LogisticNode+0x24]`. Shipped checks: cart 1010104 20 s/20 s mod 1, Gc 1 → 20000 ms (timeout 60000); train 120025 10 s → 10000 ms; electric cart 120028/7 2 s → 2000 ms. Train planning/queue wait `0x1410feb30` = same max with `int(...)` and **no `/Gc`** (proven: never reads `0x1462d5c60`), arg2 transporter asset, arg3 building asset; 120025 → 10000 ms.
+- **(b) A train — ANSWERED:** the **station** sends trains (TrainStation property 795; Oil Harbours I–IV 100783/101403/101404/119259; refinery 101331 and power plant 100780 are stops/waypoints, not senders). Per-tick driver `0x140cd4ff0` (vtable `0x145118888` slot 4) per station (`b[obj+0x58]&1`) calls `0x140dd5db0` (fills waypoint times `+0x10` from rail path `0x1407c2c40`, max 10/call; 0 if empty) then `0x140dd54d0` dispatch. Guards: non-empty waypoint list, station `LogisticNode` queue empty (+0x98), all waypoint times !=0, not paused, idle CTrain type 2 (`vt6 0x1410ef0d0`), planning callback `0x140dd4680`→`0x140dd5ba0` finds a product needing transport (`home_18 != 0`, product asset word `+0x2a==5`), timers. Timers/defaults (save writer `0x140dd4160`): `LastTrainSend +0x50` default 0, `LatestTrainResend +0x58` default **600000 ms**, `m_EarliestTrain +0x60` default **120000 ms**, `m_LoadCapacity +0x68` default 80. Interval rules: first send after path exists; on plan hit (`home_8 != 0`) `m_EarliestTrain = max(m_EarliestTrain − 19000, 42000)`, **then sequentially in same dispatch** if state 2 `m_EarliestTrain = min(updated m_EarliestTrain + 8000, min(LatestTrainResend, 240000))` (both can apply); forced resend when `now > LastTrainSend + LatestTrainResend` (v9=1); no-product (`home_18==0, home_10!=0`) shrinks `LatestTrainResend = (x <= 135000) ? 120000 : x − 15000` with `x = min(now − LastTrainSend, LatestTrainResend)`; on send `LastTrainSend = now`, if v9==0 `LatestTrainResend = min(LatestTrainResend + 10000, 600000)`, appends station waypoint, load cap `ctrain+0xB8 = ((clamp(station+0x68, 60, 200) + 19) / 20) · 20` (80 first, then station+0x68 −= 27), registers `0x141103670(..., wait_ms)`. **Max at once:** `vt12 0x1410ef840` **slot 12 (+0x60)** of vtable `0x1450f4048` (old note "slot 10/+0x50" **WRONG**; slot 10 +0x50 is `0x1410ef6a0`), mode 2 → TrainStation property 795 `+0x10` = `MaxTrainCount` (reader `0x1421155b0`, default 1; Oil Harbours 3/4/5/7); `current = vt11 0x1410ef7b0` type-2 list; `spare = vt13 0x1410ef990 = max − current`; `vt9 0x1410ef5d0` returns null unless spare > 0, else `CreateTransporterImpl` `vt35 0x1410f3790` type 2 → `0x14110c050` (328 B CTrain). Caller passing type 2 to vt9 **UNKNOWN** (dispatch only takes idle CTrain). **Speed:** `0x1410f09a0` selects Transporter7 (powered: Warehouse 797 → `Industrializable+0x18`, no Warehouse/missing FactoryBase → `Industrializable+0x14`; unpowered: Warehouse 797+FactoryBase → `i[FactoryBase+0x50]`, else `i[LogisticNodeRecord+0x14]`), reads `Transporter7+0x1C`; shipped 120025 = **2.5 tiles/s** (assets.xml L666384), fallback 0.25. **Stand at each end:** `0x1410feb30` = **10000 ms** (120025 capacity 200, LoadingTime 10, UnloadingTime 10). Numeric oil chain example in answer (first load cap 80, station+0x68 53; 120000 then 101000,82000,63000,44000,42000 ms).
+- **(c) Closed rail / no rail — ANSWERED:** train leg needs both endpoints rail-capable (`vt31 0x1410f1d30`: working bit, `node+0xe1` `railroadbase01` dummy, non-empty internal rail route, FactoryBase, product word `+0x2a==5` or TrainStation 795) and path on island rail graph (`0x1407c2c40`). Without closed rail: empty path → `0x140dd5db0` stores waypoint time **0** → `0x140dd54d0` returns before dispatch (**no train**); retried each tick (max 10 empty-time waypoints per call), resumes automatically once path non-zero; no station state reset. Train under way, next leg empty: `0x1410fa850` returns **2**; blocked notice `0x1410efaa0` with status 1 and CTrain timer `+0x130 >= 6000 ms` appends `{x,z,t,expiry now+120000}` to station `BlockedTrainInfos` (+0x38..+0x40, 24 B), raises notification **500892** (asset 12248 "Notification Train Blocked", text "Train was blocked!"), guard byte `+0xe0`; tick drops entries expiry < now. **No signal/reservation/crossing lock found**; return-2 consumer and physical spacing of two trains **UNKNOWN**.
+- **Counts:** PROVEN ~42 claims/addresses/formulas, INFERRED 3 (2 stopped-points + 1 old-note fallback speed), UNKNOWN 7 (6 stopped-points + 1 embedded two-train blocking). Old-note marks placed in ANNO1800-OBJECT-STATE-MAP Job 227 (slot 12 correction, Dcheat pointer chain, 0x1410feb30 no Gc/arg order, MaxTrainCount enforcement partly resolved, dispatch interval resolved, blocked rail partly resolved).
+
+
+### Job 234 — Anno 1800: loading wait divisor and train timing (subagent 234)
+
+Date 2026-12-30. Game: Anno 1800 only, installed `Anno1800.exe` read with
+`anno_research.exe 1800` (`short`/`code`/`bytes`/`about`/`refs`/`callers`/`class`/`pattern`).
+Shipped values quoted from notes/`about` are marked where they were not re-read.
+Scratch: `C:/Users/vadim/AppData/Local/Temp/opencode/ds/data/job234/`. No repo file edited.
+Labels: **PROVEN** = read today in `short`/`code`/`bytes`/`class`; **INFERRED** = lead/derived, not traced to the end; **UNKNOWN** = stopped point named.
+
+## Summary
+
+**(a) The loading wait's divisor.** The pointer chain is
+`q[0x1462d5c60]` = **CheatManager + 8** (stored by the CheatManager ctor `0x14030d6d0` at `0x14030d6f6`);
+`q[0x1462d5c60] - 8` = CheatManager; `[CheatManager + 0x50]` = a 64-byte sub-object created in the same ctor
+(`0x14030d755..0x14030d7a7`, vtable `0x1450c2e20`); **`f[[CheatManager+0x50] + 0x10]` = float 1.0f default**
+(bytes `C7 41 10 00 00 80 3F` at `0x14030d784`). It is the **Loading Time Cheat** factor (debug overlay strings
+`"Loading Time Cheat Active"`/`"... Inactive"` at `0x1450daf60`/`0x1450dae50`, read by `0x14084a480`; writable
+from the Python binding `0x1416e2c30`, method hash `0x692c16a9` -> `0x1416e31f3` -> store `f[arg1+0x10]` at
+`0x1416e3295`). **No game-data tag fills it** (not in settings files, `about CheatManager`); default 1.0 =
+cheat off. Whole wait formula in §1.
+
+**(b) A train.** The **station** sends trains: the per-tick driver `0x140cd4ff0` (vtable slot 4 of `0x145118888`)
+walks its station list and, for each building with `b[obj+0x58]&1`, calls `0x140dd5db0` (fills rail travel
+times of empty waypoints) then `0x140dd54d0` (dispatch). Stations are buildings with **TrainStation property
+795** (Oil Harbours I–IV `100783/101403/101404/119259`, template `HarborWarehouseStrategic`). Refinery `101331`
+(`PathLayers Railway`, Factory) and Oil Power Plant `100780` (`Street;Railway`, no TrainStation) are stops
+(waypoints), not senders. Dispatch needs: non-empty waypoint list, **station LogisticNode queue empty**
+(`t3 == 0`), **all waypoint travel times non-zero**, not paused, an **idle CTrain** (type 2), timer gates,
+and the planning callback `0x140dd4680` -> `0x140dd5ba0` finding a product that needs transport
+(`home_18 != 0`). Timers (defaults from save helper `0x140dd4160`): `LastTrainSend +0x50` (default 0),
+`LatestTrainResend +0x58` (600 000 ms), `m_EarliestTrain +0x60` (120 000 ms), `m_LoadCapacity +0x68` (80);
+minimum spacing shrinks 19 s per plan hit to 42 s (or +8 s capped 240 s for state 2); forced resend after
+`LatestTrainResend` (120–600 s). Whole formulas and numeric check in §2.
+Speed: `0x1410f09a0` selects the transporter asset (target has Warehouse 797 -> `FactoryBase+0x50
+WarehouseTransporterAsset`, else `LogisticNode+0x14 TransporterAsset`), reads `Transporter7+0x1C`
+(`TransporterSpeed`, fallback 0.25 tiles/s); shipped `120025 TrainTransporter` overrides **2.5 tiles/s**
+(`assets.xml` line 666384), capacity 200, `LoadingTime 10`, `UnloadingTime 10`. Wait `0x1410feb30` =
+10 000 ms at each end; `m_LoadCapacity` clamps into the train's per-trip cap `+0xB8` (rounded to 20: 80 first,
+then 60 by the −27 decrement/clamp 60).
+How many at once: max = `0x1410ef840` mode 2 = `TrainStation+0x10` = **MaxTrainCount** (reader `0x1421155b0`,
+default 1, Oil Harbours 3/4/5/7); current = `0x1410ef7b0`; spare = `0x1410ef990` = max − current; the
+creator `vt9 0x1410ef5d0` returns null unless spare > 0 and otherwise calls `CreateTransporterImpl 0x1410f3790`
+(type 2 -> `0x14110c050`, 328-byte CTrain). The call that passes type 2 to `vt9` was not found (**UNKNOWN**);
+the station dispatch itself only asks for an idle CTrain (`vt6 0x1410ef0d0`) and never creates one.
+
+**(c) Closed rail / no rail.** A train leg needs both buildings rail-capable (`vt31 0x1410f1d30`: working,
+`railroadbase01` dummy flag `node+0xe1`, non-empty internal rail route, FactoryBase, and product word
+`+0x2a==5` or TrainStation property) and a path on the island rail graph (`0x1407c2c40`). Without one the
+path is empty, `0x140dd5db0` stores waypoint time **0**, and `0x140dd54d0` returns before dispatch — **no
+train is sent**; `0x140dd5db0` retries empty-time waypoints on every tick (at most 10 per call), so once the
+rail reconnects (time becomes non-zero) dispatch resumes. No state reset is needed. If a train is under way
+and the next leg's path comes back empty (`0x1410fa850` returns 2), the blocked-notice path adds an entry to
+the station's `BlockedTrainInfos` (+0x38..+0x40, 24-byte entries) when status == 1 and the CTrain waiting
+timer `+0x130 >= 6000 ms`, with expiry `now + 120000 ms`, raises notification 500892 ("Notification Train
+Blocked", asset 12248 text "Train was blocked!"), guarded by byte `+0xe0`; the tick `0x140cd4ff0` drops
+entries whose expiry < now. **No rail signal / reservation / crossing lock was found** in the path or dispatch
+code; whether two trains physically block each other is **UNKNOWN**.
+
+## Address / byte table (what code does · viewer today · finds again)
+
+| Address · bytes | What code does in the engine | Viewer today (read-only) | Finds again |
+|---|---|---|---|
+| `0x14030d6d0` (CheatManager ctor, 335 B); `0x14030d6f6` `48 89 … [0x1462d5c60]` = arg1+8; `0x14030d755` alloc 0x40; `0x14030d7a7` `[arg1+0x50]=r1`; `0x14030d784 C7 41 10 00 00 80 3F` | Builds CheatManager; stores global pointer to its second vtable `CheatManager+8`; creates 64-byte sub-object at `+0x50`, sets float `+0x10 = 1.0f` | nothing (`rust/files/src/carts.rs` reads raw `Transporter7` LoadingTime/UnloadingTime only) | bytes at `0x14030d6f6`/`0x14030d784`; global `0x1462d5c60`; string `"CheatManager"@0x14507b9b8` |
+| `0x1410fe940` (482 B) wait; `0x1410fea8b..fea96` global chain; `0x1410feab6` `F3 0F 10 41 14 … F3 0F 5E C1 …`; `0x1410fead7`; `0x1410feaf1 48 3B C7 48 0F 4C C7` | `OnReceiveTransporter` wait: Loading/Unloading time × node modifiers × 1000 / `Gc`, max of the two, 0 if blocks missing | `chain_carts.rs` takes `waits` from `files/src/carts.rs:137` (`transporter7/processingtimes/loadingtime/unloadingtime`) as seconds; `STANDS=[4,4]` only Anno 117; no modifier, no `/Gc` | call `0x1410f0903`; method hash `0x692c16a9` in `0x1416e2c30`; bytes at `0x1410feab6` |
+| `0x1416e2c30` (Lua/Python method dispatch of the 64 B object); `0x1416e31f3..0x1416e3295` `f[arg1+0x10]=home_20`; `0x1416e33be` getter | Writable from script (setter/getter of the cheat value) | not used | hash `0x692c16a9` at `0x1416e312b` |
+| `0x14084a480` (overlay) uses `0x1450daf60` `"Loading Time Cheat Active"`, `0x1450dae50` `"… Inactive"` | Debug overlay shows the loading-time cheat as Active/Inactive (reads `b[arg1+0xb0]`) | not used | strings at those addresses |
+| `0x1411015f0` (vt5 timeout) | `timeout = now + max(15000, 3 * wait_ms)` | not used | call from `0x141103670` |
+| `0x1410feb30` (197 B); `0x1410feb45..feb7b` first vt3 uses **rdx=arg2**; `0x1410feb90` `f3 0f 10 40 20; f3 0f 59 47 14; f3 0f 59 05 …` = `int(f[node+0x20]*f[t7+0x14]*1000)`, `40 24` × `+18`; `0x1410febc8` max | Wait planning for train: `max(int(LoadMod*LoadTime*1000), int(UnloadMod*UnloadTime*1000))` **without** `/Gc`; arg2 = transporter asset GUID, arg3 = building asset GUID | not used | bytes `0x1410feb90`; calls `0x140dd566f`, `0x140d4ac2a`, `0x1410faf19`, `0x140de294c` |
+| `0x140cd4ff0` (339 B, vtable `0x145118888` slot 4) | Per-tick station driver: per station object with `b[obj+0x58]&1` calls `0x140dd5db0`, `0x140dd54d0`; erases only the **first** `BlockedTrainInfos` entry when its `+0x10 < now` (memmove `0x1443d82b0(begin,begin+0x18,size-0x18)`, count −0x18; one entry per tick, no loop) | no train/station code anywhere (`grep TrainStation/MaxTrainCount/TrainTransporter` = 0 in `rust/app/src`) | call sites `0x140cd5072/0x140cd507a` |
+| `0x140dd5db0` (562 B) | For each waypoint with `+0x10 == 0` (max 10): `0x1407c2c40(railMgr,&path,station,target,asset)`; stores `q[path.end-0x18]` (rail time) or 0 if empty | not used | call `0x140dd5ea1`; uses `0x1407c2c40` |
+| `0x140dd54d0` (1729 B) dispatch; bytes: `0x140dd56f3 49 8B 4E 50`, `0x140dd56fc 49 8B 46 58`, `0x140dd5706 7E 05`, `0x140dd5708 41 B4 01`, `0x140dd570d 49 8B 46 60`, `0x140dd5717 0F 8C 1E 04 00 00`; `0x140dd57eb add rcx,-0x4A38(=-19000)`, `0x140dd57f6 cmp 0A410h(42000)`, `0x140dd5813 add 1F40h(8000)`, `0x140dd581e 3A980h(240000)`, `0x140dd5889 20F58h(135000)`, `0x140dd5891 add -0x3A98(-15000)`, `0x140dd589f 1D4C0h(120000)`, `0x140dd58b8 add 2710h(10000)`, `0x140dd58be 927C0h(600000)` | Station train dispatch + timers + load-capacity ramp + registration (§2) | not used | call from `0x140cd507a`; log strings `CPropertyTrainStation` |
+| `0x140dd4160` (393 B save writer) | Writes TrainStation fields with defaults: `LastTrainSend` (+0x50), `LatestTrainResend` (+0x58, default 600000), `m_EarliestTrain` (+0x60, default 120000), `m_LoadCapacity` (+0x68, default 80); `BlockedTrainInfos` (+0x38); `HasBlockedTrain` in `0x1410e67c0` | not used | calls `0x1400995e0/0x140099720/0x1402386c0`; names `@0x14512a9e0/848/860/870` |
+| `0x140dd4680` (414 B) + `0x140dd5ba0` (521 B) + thunk `0x140e02b80` | Planning callback over station waypoints' FactoryBase inputs `+0x10..+0x18` / outputs `+0x28..+0x30`: product asset word `+0x2a == 5`, working + not paused, product balance `0x140d4a7a0`/`0x140d4af10`; sets send flag `home_18`, time `home_10`, product `home_8`, state `s_168` 1/2 | not used | vtable `0x1451251d8` (2 methods -> `0x140e02b80`) |
+| `0x1410ef840` (328 B, **slot 12**, +0x60 of `0x1450f4048`) | Max transporter count by type; mode 2 -> getter `0x14202bd90` property 795 -> `i[+0x10]` = MaxTrainCount; checks valid/owner!=8/Pausable | not used | slot 12; call `0x14202bd90`; bytes at `0x1410ef916` |
+| `0x1410ef7b0` (129 B, slot 11) / `0x1410ef990` (66 B, slot 13) | Current count of type = entries in per-type list (`(q[+0x10]-q[+8])>>4`); spare = max − current | not used | bytes `(q[t2+0x10]-q[t2+8])>>4`; call vt11/vt12 |
+| `0x1410ef5d0` (206 B, slot 9) | Spare transporter: if `vt13(arg3) > 0` calls `(arg1-0x10).vt35(&out,arg3)` = `CreateTransporterImpl 0x1410f3790`; else returns null **[refute add: after vt35, if new transporter non-null and LogisticNode record byte `b[v1+0x35]==0`, calls `0x1410ffef0(s_20)` at `0x1410ef65e` (post-create step)]** | not used | call to `vt35` at `0x1410ef625`; refs tables |
+| `0x1410f3790` -> `0x14110c050` (type 2) | CTrain factory: 328 B, vtable `0x14514b7c0`, base `+0x10` ctor `0x1410fc820` (id, assetGUID, buildingRef, type 2) | not used | `refs` vtable `0x1450f4030`; string `"Create new transporter type {}"` |
+| `0x1410ef0d0` (270 B, slot 6) | Idle CTrain lookup key 2: per-type list `+0x78..+0x80`; finds entry with `b[obj+0x90]!=0`, empty waypoint vector `+0x30==+0x38`, `i[obj+0x28]==2` | not used | call `0x140dd42f0` -> `0x1410e4660` mode 2 |
+| `0x1410f09a0` (363 B, slot 18) | Speed: powered (`Industrializable+0x11` and `0x140d469a0` true) Warehouse 797 -> `Industrializable+0x18`, no Warehouse/missing FactoryBase/arg2 -> `Industrializable+0x14`; unpowered Warehouse 797 with FactoryBase getter `0x14202a490` -> `i[FactoryBase+0x50]`, else `i[LogisticNodeRecord+0x14]`; return `Transporter7+0x1C`; fallback 0.25 | `files/src/carts.rs` reads `transporter7/transporterspeed` for carts | getter `0x14202be90`; return at `0x1410f0ae0` |
+| `0x1410fa110` (1851 B, CTrain slot 2) | `HandleNextWaypoint`: pickups (type 0, AddCurrentLoad `0x1410ff7e0`), dropoffs (type 1, RemoveCurrentLoad `0x1410ffb70`); for each TrainStation waypoint raises `i[station+0x68] = max(i[+0x68], s_4a4)` after storage query vt19 | not used | vtable `0x14514b7c0`; logs `"Dropoff/Pickup Product GUID {}, amount {}"` |
+| `0x1410fa850` (1561 B, CTrain slot 3) | `PrepareLeaveWaypoint`: rail path `0x1407c2c40`/`0x1407c3300`; empty -> return 2 (`0x1410faaed..fada1`); margins `0x1407c3d90`; `DequeueOptionalWaypoint 0x1410fb180` | not used | vtable `0x14514b7c0`; log strings Train.cpp |
+| `0x1410efaa0` (1415 B, slot 15 `OnPrepareSendTransporter`) | Blocked-train notice: status `r4`; if status 1 and `q[ctrain+0x130] >= 6000`, sets `b[node+0xe0]=1`, appends 24-byte entry `{x,z, t, expiry now+120000}` to `station+0x38` (`BlockedTrainInfos`), raises 500892 **[refute add: guarded twice by `b[+0xe0]`: `0x1410efda3 if b[arg1+0xe0]!=0 goto skip` before setting at `0x1410efda9`, and `0x1410efe40` before entry/raise; entry/notification only once until status 0 (`0x1410efd46..d74`) calls `0x14104b110(...,500892,8)` hide and clears `b[+0xe0]=0`]** | not used | calls `0x14104af00(...,500892,8)` / `0x14104b110(...,500892,8)`; `0x140dd4160` writer |
+| `0x1410f1d30` (307 B, slot 31) | Rail-capable test: working bit, `node+0xe1` (railroadbase01 found), route vector non-empty, `0x140c0fe70` working, FactoryBase, product `+0x2a==5` or TrainStation 795 | not used | slot 31; getter `0x14202a490` |
+| `0x1407c2c40` (1725 B) | Rail path between two building refs on island rail graph (`q[island+0x40]`): both LogisticNode 778 and vt31, base tile vt32, graph node `0x1407d7c00`; returns empty on failure | no rail code | callers `0x140dd5ea1`, `0x1410faada` |
+| `0x1407c3d90` (673 B) | Train waypoint time margins: reads Transporter7 via `0x14202be90` twice, calls `0x1407d6e10` per 40-byte entry | not used | call `0x1410fad62`; exact formula UNKNOWN |
+
+## 1. Loading wait formula (whole)
+
+```
+LoadTime_s   = f[Transporter7 + 0x14]     # tag Transporter7/LoadingTime, s; shipped 1010104 default 20, 120028/7 2, 120025 10
+UnloadTime_s = f[Transporter7 + 0x18]     # tag Transporter7/UnloadingTime, s; same assets
+LoadMod      = f[LogisticNode + 0x20]     # LoadingTimeModifier, default 1 (only asset 8027 = 0)
+UnloadMod    = f[LogisticNode + 0x24]     # UnloadingTimeModifier, default 1
+Gc           = f[ q[(q[0x1462d5c60] != 0 ? q[0x1462d5c60] - 8 : 0) + 0x50] + 0x10 ]
+             # Loading Time Cheat factor, float default 1.0 (ctor 0x14030d784), no tag
+v_load_ms    = (pending stop's cargo has an item with type byte 0) ? trunc_i32(LoadTime_s * LoadMod * 1000 / Gc) : 0
+v_unload_ms  = (pending stop's cargo has an item with type byte 1) ? trunc_i32(UnloadTime_s * UnloadMod * 1000 / Gc) : 0
+wait_ms      = max(v_load_ms, v_unload_ms)      # 0 if Transporter7 or LogisticNode block missing
+timeout_ms   = now + max(15000, 3 * wait_ms)    # vt5 0x1411015f0
+```
+- Units: s × 1 × 1000 / 1 -> ms; `trunc_i32` = `cvttss2si`; range >= 0; one wait per stop of the order this
+  building is and whose `b[stop+0x28] == 0`.
+- Which cargo is counted: only the first pending stop of the transporter's waypoint vector (+0x30..+0x38,
+  stride 0x68) whose packed building ref equals `arg3` and `b[+0x28] == 0`; its cargo list (+0x30..+0x38
+  stride 0xc? entries at `+0x30..+0x38` in the stop) is scanned: type byte 0 increments the load count,
+  type byte 1 the unload count (`0x1410fea61..7a`).
+- **Numeric check (shipped):** cart 1010104 default (20 s/20 s, modifiers 1, Gc 1) -> `wait_ms = 20000`,
+  `timeout = 60000 ms`; train 120025 (10 s/10 s) -> `10000 ms`; electric cart 120028/120027 (2 s/2 s) -> `2000 ms`.
+- Train variant used for planning/queue wait is `0x1410feb30` (same max, `trunc_i32` ints, **no `/Gc`**):
+  `wait_ms = max(int(f[node+0x20]*f[t7+0x14]*1000), int(f[node+0x24]*f[t7+0x18]*1000))`, arg2 = transporter
+  asset GUID, arg3 = building asset GUID; shipped 120025 -> 10 000 ms.
+
+## 2. Train: dispatch, timing, count, speed, wait (whole)
+
+**Who/when.**
+```
+now = world/session clock in ms (v8: q[q[thread+0x88]+0x1580] kind 7 -> [+0x518]; else q[q[0x1462bc248]+0x78]+0x64)
+per tick (0x140cd4ff0), for each station object with b[obj+0x58]&1:
+  fill waypoint times 0x140dd5db0: time_i = path time of 0x1407c2c40(station, wp_i) (0 if empty); max 10/call
+  dispatch 0x140dd54d0(station):
+    guard1: waypoint list (+0x20..+0x28) non-empty
+    guard2: station LogisticNode queue (+0x98; two vectors +8..+0x10 and +0x20..+0x28, 48 B entries) count == 0
+    guard3: every waypoint time (+0x10) != 0
+    guard4: Pausable component 347 bitset: any tested bit set -> return
+    guard5: idle CTrain via vt6 type 2 (0x140dd42f0) exists, else return
+    wait_ms = 0x1410feb30(ctrain+0x10 asset, station asset)     # 10000 ms for 120025
+    v9 = (busy_count_type2(vt14 0x1410ef9e0) == 0)
+    if LastTrainSend == 0: proceed with v9
+    else if now > LastTrainSend + LatestTrainResend: v9 = 1; forced = true; proceed
+    else if now < LastTrainSend + m_EarliestTrain: return
+    else proceed with v9
+    plan 0x140dd4680(station waypoints, wait_ms, lambda 0x140dd5ba0):
+      t1 over waypoints = wait_ms + sum(time_i + wait_ms)   # arrival schedule base
+      for each waypoint building input/output product (12 B entries, product id at +0):
+        require product asset word +0x2a == 5, working, not paused
+        set home_18 = 1 if product needs transport (0x140d4a7a0 result > 0 or storage vt11 > 0)
+        state s_168 = 1 if 0x140d4af10(...,50) else (2 if still 0)
+        home_10 = arrival time ±; home_8 = product id
+    if now < LastTrainSend + m_EarliestTrain and (home_10 == 0 or home_8 == home_10): return
+    if now >= LastTrainSend + m_EarliestTrain:
+        if home_8 != 0: m_EarliestTrain = max(m_EarliestTrain - 19000, 42000)   # then next line uses updated value (sequential, both can apply)
+        if s_168 == 2:  m_EarliestTrain = min(m_EarliestTrain + 8000, min(LatestTrainResend, 240000))
+    if home_18 == 0:
+        if home_10 == 0: return
+        x = min(now - LastTrainSend, LatestTrainResend)
+        LatestTrainResend = (x <= 135000) ? 120000 : x - 15000
+        return                                           # interval shrunk, no send
+    send:
+        LastTrainSend = now
+        if v9 == 0: LatestTrainResend = min(LatestTrainResend + 10000, 600000)
+        append station ref as waypoint (0x1410fd5e0, duration 0); UpdateOptionalWaypoints 0x1410f9960
+        v16 = clamp(station+0x68, 60, 200)
+        ctrain+0xB8 = ((v16 + 19) / 20) * 20                # per-trip load cap, multiple of 20
+        station+0x68 = station+0x68 - 27
+        register CTrain at station node queue 0x141103670(..., wait_ms)
+        send command 0x140a15d80 / local 0x1409c0120
+```
+- Units: all timers ms; defaults `LastTrainSend 0`, `LatestTrainResend 600000`, `m_EarliestTrain 120000`,
+  `m_LoadCapacity 80` (`0x140dd4160`).
+- Ranges: `m_EarliestTrain` [42 000, 240 000] ms; `LatestTrainResend` [120 000, 600 000] ms; load cap clamped
+  v16 [60,200] -> ctran+B8 in {60,80,...,200}; `station+0x68` can fall below 60 (e.g. 33) and is clamped next
+  dispatch.
+- **Numeric check (shipped oil chain):** Oil Harbour I 100783 (MaxTrainCount 3), train 120025 (capacity 200,
+  load 10 s, unload 10 s, speed 2.5), refinery 101331 (oil 1010566, CycleTime 15 s, Amount 1, Warehouse
+  TransporterAsset 120025), power plant 100780. First dispatch at first tick after a rail path exists
+  (`LastTrainSend == 0`): `wait_ms = 10000`; load cap `((80+19)/20)*20 = 80` (first trip up to 80 oil),
+  `station+0x68 = 53`; next send earliest `LastTrainSend + 120000 ms` (and after a plan hit `m_EarliestTrain`
+  drops to `max(120000-19000,42000)=101000 ms`, then 82000, 63000, 44000, 42000); if nothing to send with
+  `home_18==0, home_10!=0`, resend interval shrinks to 120000; forced resend at
+  `LastTrainSend + LatestTrainResend` (<=600000). One refinery cycle = 15 s per 1 oil; 80 oil = 1200 s of
+  refinery output; 200 oil = 50 cycles = 750 s (capacity 200 with 10 s load/unload per stop).
+
+**How many at once (cap).**
+```
+max_trains = vt12(0x1410ef840, type 2) = i[ TrainStation property 795 of building asset + 0x10 ]
+             # tag MaxTrainCount; reader 0x1421155b0 ("MaxTrainCount"@0x1452bada0);
+             # default 1 (properties.xml:13469); Oil Harbour I..IV 100783/101403/101404/119259 = 3/4/5/7
+current    = vt11(0x1410ef7b0, type 2) = (end-begin)>>4 of the 16-byte shared_ptr entries in the
+             type-2 record (+0x78..+0x80 sorted vector of 32-byte records {key i32, list +8..+0x10})
+spare      = vt13(0x1410ef990) = max_trains - current
+create     : vt9(0x1410ef5d0, out, type) returns null if spare <= 0; else calls
+             CreateTransporterImpl vt35(0x1410f3790, out, type) -> type 2 -> 0x14110c050 (328 B CTrain)
+```
+- So no CTrain is ever created beyond MaxTrainCount; existing CTrains stay in the type list and count in
+  `current`. The dispatch path only takes an idle one and never creates; the exact caller that passes type 2
+  to `vt9` is **UNKNOWN** (type 1 call found at `0x140d4ded3` in `0x140d4d730`; first `FF 50 48` hit match
+  with type 2 not located).
+- Speed: `v = f[Transporter7+0x1C]` selected by `0x1410f09a0` (Warehouse 797 target -> `FactoryBase+0x50`,
+  shipped 120025 = `2.5`; fallback `0.25` tiles/s, addr `0x14550d614` not re-read today). Numeric check:
+  leg time stored in waypoint `+0x10` is the rail path time from `0x1407c2c40` (`q[path.end-0x18]`); with
+  v=2.5, 10 tiles of rail ≈ 4 s of travel (path-time formula itself was not re-derived today).
+- Wait standing at each end: `0x1410feb30` = 10 000 ms for 120025 both loading and unloading (max of both);
+  capacity tag `Transporter7/TransporterCapacity = 200` for 120025; per-trip cap `ctrain+0xB8` from the
+  station's `m_LoadCapacity` formula above (80 first, 60 after); `AddTransportOrder` clamps to `+0xB8`.
+
+## 3. Closed rail / empty path / blocked / sharing
+
+- Rail endpoints: `.ifo` dummies `railroadbase01` (slot 30 `0x1410f1c60`; sets `node+0xe1`, stores tile at
+  `node+0xa4`) and `railroad01..04` (0x1410f2130; up to 4 tiles into vector `+0xc0/+0xc8`), internal rail
+  links `0x1410f23b0`; island rail graph `q[island+0x40]`. Rail-capable `vt31 0x1410f1d30` needs working
+  bit, `node+0xe1`, non-empty route vector, working component, FactoryBase and (product word `+0x2a==5` or
+  TrainStation property 795).
+- Without a closed rail way between station and waypoint: `0x1407c2c40` returns empty (path end == start),
+  `0x140dd5db0` writes waypoint time 0; `0x140dd54d0` returns at `0x140dd55a4` (any waypoint time 0) —
+  **no train**. Retry: `0x140dd5db0` runs each tick (calls `0x1407c2c40` again for all time-0 waypoints, at
+  most 10 per call), so a repaired line resumes automatically; no station state reset needed.
+- Train under way, next leg empty: `0x1410fa850` returns **2** (empty path branch). Blocked notice:
+  `0x1410efaa0 OnPrepareSendTransporter` with status 1 and CTrain timer `+0x130 >= 6000 ms` appends
+  `{f[+0x28], f[+0x2c], f[ctrain+0x130], f[ctrain+0x134], expiry = now + 120000 at +0x10}` to `r8+0x38..+0x40` where `r8` = TrainStation-795 block (`v5.vt3(795)`) of the building read from `q[ctrain+0x18]`/`q[ctrain+0x20]` (24 B each), raises
+  notification **500892** (asset 12248 "Notification Train Blocked", text "Train was blocked!"), sets guard
+  byte `+0xe0 = 1` (one-shot guard; status 0 clears it and calls 500892 hide); tick `0x140cd4ff0` erases the first entry when its expiry < now (one per tick).
+  Where the `return 2` is consumed and whether the train later resets to its last waypoint is **UNKNOWN**
+  (consumer not traced; 0x1410fa850 simply returns the status to the transporter driver).
+- Sharing rail: no signal, reservation or crossing lock found in rail path builder `0x1407c2c40`, station
+  dispatch or CTrain movement; each CTrain computes its own path. Rail crossings with streets exist in
+  shipped data (1010165/1010183/80138), and trains use mode-2 visual with no right-hand lane offset
+  (Job 204/219 lead). Two trains on the same rail: physical spacing/blocking **UNKNOWN** (not read).
+
+## Old-note marks (ANNO1800-OBJECT-STATE-MAP.md)
+
+- `line ~5338-5349` (old line numbers shifted; refute corrected) Dcheat pointer chain: **confirmed 2026-12-30**, extended: the pointer is the Loading
+  Time Cheat object at `CheatManager+0x50`, field `+0x10`, ctor default `1.0f` (`0x14030d784`), written
+  through `0x1416e2c30` (hash `0x692c16a9`). Old wording "value and name stay UNKNOWN" -> name found
+  (Loading Time Cheat), value default 1.0.
+- `line ~5264` (former 5343/lead) `0x1410feb30` without `/Gc`: **confirmed 2026-12-30** (bytes `0x1410feb90..febc8`, itself has
+  no global access).
+- `Job 227F line ~5152` (was 5142; line numbers shifted) "`0x1410ef840` (328 B, **slot 10 at +0x50**)": **WRONG, 2026-12-30**: it is **slot 12**
+  (`+0x60`) of vtable `0x1450f4048`; slot 10 (`+0x50`) is `0x1410ef6a0`. Mode-2 body and MaxTrainCount read
+  confirmed.
+- `Job 227F line 5131` `0x1410feb30` ": **first asset argument hidden in short... UNKNOWN**": **confirmed
+  2026-12-30**: code shows arg2 in `rdx` is used for the first `vt3` (transporter asset), `r8d` (arg3) is the
+  building asset; `0x1410feb30` has no hidden register.
+- `Job 227F` UNKNOWN "enforcement of MaxTrainCount / indirect call site": **partly resolved 2026-12-30**:
+  `vt9 0x1410ef5d0` checks `vt13 = vt12 - vt11` and creates via `vt35`; caller with type 2 still UNKNOWN.
+- `Job 227F` UNKNOWN "dispatch interval formula not written": **resolved 2026-12-30** (formula above, bytes
+  `0x140dd56f3..0x140dd58ca`). "which CTrain returns/waits and how 3–7 coexist" -> queue non-empty gate and
+  timers decoded; concurrency still **UNKNOWN**.
+- `Job 227F` UNKNOWN "what happens on blocked rail line": **partly resolved 2026-12-30**
+  (`0x1410efaa0` + `BlockedTrainInfos` + 500892 + 120000 ms expiry + 6000 ms wait); the `return 2` consumer is
+  still UNKNOWN.
+- `Job 227F` UNKNOWN "exact 0x1407c3d90 formula": **still UNKNOWN** (not re-derived today).
+- `Job 227F` "train speed 2.5 tiles/s fallback 0.25 @0x14550d614": **INFERRED today** — `short 0x1410f09a0`
+  shows the Warehouse 797 / FactoryBase+0x50 selection and calls `0x14202be90` (Transporter7); the 0.25
+  constant address was not re-read today; `about TransporterSpeed` confirms 120025 = 2.5 (line 666384).
+- `Job 227` shipped `TrainStation` counts (13 = 9 empty + 4 with 3/4/5/7, templates 2): **not re-read
+  today** (lead; quoted from old notes).
+
+## UNKNOWN / INFERRED (stopped points)
+
+- **UNKNOWN** — which function calls `vt9 0x1410ef5d0` with transporter type 2 (creation of CTrains up to
+  MaxTrainCount); searched `callers 0x1410f3790` (0 direct), `FF 50 48` in `0x140d..0x1411` (type 1 call
+  `0x140d4ded3`; no type-2 call found).
+- **UNKNOWN** — how several CTrains (3–7) can be dispatched/coexist: only one station queue entry gate was
+  proven (queue empty before dispatch); where the queue entry is removed and whether 3 trains can be in
+  flight at once was not traced.
+- **UNKNOWN** — consumer of `PrepareLeaveWaypoint` return value 2 (empty rail leg) and whether a train
+  resets/waits; `BlockedTrainInfos` bits at `0x1407c2c40` edges only via `0x1410efaa0`.
+- **UNKNOWN** — exact formula of rail path time (`0x1407c2c40` end time at `[end-0x18]`) and of
+  `0x1407c3d90` (margin constants −`trunc(1000/v)`/`+10·trunc(1000/v)` are old Job 127 leads, not re-read).
+- **UNKNOWN** — meaning of `s_4a4` storage query in `0x1410fa110` that raises `station+0x68`
+  (`m_LoadCapacity`), and exact `home_8/home_10/s_168` state semantics in the planning callback beyond
+  what is written above.
+- **UNKNOWN** — the non-1.0 value the Loading Time Cheat writes (no writer other than the Python setter
+  `0x1416e2c30` found; default 1.0 proven).
+- **INFERRED** — oil refinery 101331 is a waypoint (its LogisticNode is `Railway`, `TransporterCountMax 0`,
+  no TrainStation); it is served by the oil harbour's station trains. Shipped `WarehouseTransporterAsset
+  120025` and `TrainAsset 120025` link the assets; selection code read for speed.
+- **INFERRED** — `Gc` applies only to carts' arrival wait `0x1410fe940`, not to train planning wait
+  `0x1410feb30` (proven code difference: `0x1410feb30` never reads `0x1462d5c60`; whether the train's actual
+  standing wait uses the cart wait elsewhere is not read).
+
+## Viewer today (read-only)
+
+- `rust/app/src/chain_carts.rs`: carts only; `STANDS [4.0,4.0]` at line 25 is ours for Anno 117; for 1800
+  waits come from `files/src/carts.rs:137` raw `transporter7/processingtimes/loadingtime|unloadingtime`
+  seconds (`carts.rs:82`), no `LoadingTimeModifier`/`UnloadingTimeModifier`, no `/Gc`, no cheat factor.
+  `chain_carts.rs:236` uses `waits.unwrap_or(STANDS)`.
+- `rust/app/src/chain_ways.rs`: own street grid/search (consts `CORNER/ASIDE/BEND/STEPS/APART/BESIDE` ours);
+  no rail/station/train code.
+- Whole `rust/app/src`: 0 hits for `TrainStation`, `MaxTrainCount`, `TrainTransporter`, `railway_01`,
+  `LoadingTimeModifier`. `rust/files/src/carts.rs:29` says rail (`TrainAsset`) is not here.
+
+## Counts
+
+PROVEN **~42** claims (addresses/bytes/formulas/guards/defaults above); INFERRED **3** (2 in stopped-points + 1 old-note speed fallback 0.25); UNKNOWN **7** (6 in stopped-points + 1 embedded physical spacing/two-train blocking).
+Static only; no viewer run, no game data extracted anew; values not re-read today are marked.
+### What our program draws of it (drawing, D22, 2026-12-30)
+
+`rust/render/src/collapse.rs` lays the shipped text of `data/shaders/fx/ghost.fx` into our scene shader and into that of the sun's map
+when the program runs; no number of it is typed. What each part does, and what one sees of it:
+
+- `technique GhostCollapse`, three draws: `vsCollapseInterior`/`psCollapseInterior` (the walls, with rooms behind their holes),
+  `vsCollapseExplode(0.0)` (what bursts off the walls at once) and `vsCollapseExplode(0.25)` (what crumbles off later). The offsets are
+  read from the technique. `GhostCollapseShadow` (`CollapseAnimate`, `CollapseDissolve`) goes into the map of the sun.
+- The corners that burst, `t` the shader's time (0 to 1.5), `o` the offset, `n` the normal, `p` the corner in the model, all in metres:
+  `at += n * min(1, (2.5 * clamp(t - o/2, 0, 1))^0.8) * (0.05 + 0.5 * fract(p.x + p.y + p.z)) * sqrt(1 - |n.y|)`, then
+  `at.y -= (3 * clamp(t - o/2, 0, 1))^2.5 + 1.6 * o`, then `at.y` is kept between `ground + 0.02 + 0.08 * fract(10 x + 10 z)` and `ground + 100`,
+  and what began under the ground goes 1 lower.
+- Which of the three noise pictures is where: `cNoiseTex` `0x141e6672b`, `cNoiseTex2` `0x141e6679a`, `cNoiseTex3D` `0x141e66807`, all in the function
+  that loads what every shader shares (`0x141e66650`). Each of these instructions hands the path of a file to the loader. Our program
+  reads the paths there (`files/src/ghost_noise.rs`); the patterns in that file find them again after an update.
+- OURS or left out: the ground is flat; the noise and the rooms lie by the place of the whole building, not of each of its models; no
+  shade in corners on what falls; the smoothing over time does not know how it moves; `GhostCollapseOutlined` is not drawn. How long it
+  takes, the storeys, sinking and leaning belong to the show (`shows`), not to this pass. Not compared with the running game: CLOSE.
+

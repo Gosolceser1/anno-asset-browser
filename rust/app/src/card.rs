@@ -1,5 +1,6 @@
 //! OpenGL in a window: its context, its functions, and the shaders.
 use std::ffi::{CStr, CString, c_char, c_void};
+use std::path::Path;
 use std::ptr::null_mut;
 
 use crate::system::*;
@@ -35,7 +36,7 @@ macro_rules! functions {
             pub fn load() -> Result<Self, String> {
                 Ok(Self { $($name: {
                     let there = address(stringify!($name))?;
-                    // The driver's function has this shape: glcorearb.h.
+                    // SAFETY: the driver's function has this shape: glcorearb.h.
                     unsafe { std::mem::transmute::<
                         Pointer, unsafe extern "system" fn($($kind),*) $(-> $gives)?>(there) }
                 },)* })
@@ -76,6 +77,7 @@ functions! { Functions:
 /// Where the driver has the function *name*.
 pub fn address(name: &str) -> Result<Pointer, String> {
     let (own, library) = (CString::new(name).map_err(|error| error.to_string())?, wide("opengl32"));
+    // SAFETY: both names are texts that end with 0 and live until the calls are over.
     unsafe {
         // Newer functions come from the driver; it says -1 to 3 for one that it does not know,
         // as for the oldest, which are in Windows' own library.
@@ -90,10 +92,14 @@ pub fn address(name: &str) -> Result<Pointer, String> {
 }
 
 /// What the driver says about itself; "": nothing.
+///
+/// # Safety
+/// *own* is null or a text that ends with 0.
 unsafe fn text(own: *const c_char) -> String {
     if own.is_null() {
         return String::new();
     }
+    // SAFETY: the caller holds that it is a text of C; the driver keeps it as long as the context.
     unsafe { CStr::from_ptr(own) }.to_string_lossy().into_owned()
 }
 
@@ -131,6 +137,8 @@ impl Card {
             stencil_bits: 8,
             ..Pixels::default()
         };
+        // SAFETY: the window belongs to this thread, *pixels* has the size that it says, and
+        // glGetString has the shape of glcorearb.h; it is asked after the context is current.
         unsafe {
             let device = GetDC(place.pointer());
             let format = ChoosePixelFormat(device, &pixels);
@@ -149,12 +157,26 @@ impl Card {
             if let Some(why) = too_old(&text(gives(VERSION)), &text(gives(VENDOR_NAME))) {
                 return Err(why);
             }
-            Ok(Self { gl: Functions::load()?, place, device, context })
+            let own = Self { gl: Functions::load()?, place, device, context };
+            own.keeps_built();
+            Ok(own)
         }
+    }
+
+    /// What it builds of our shaders is kept between two starts, in the folder of `caches::folder`, but below
+    /// USERPROFILE, as the driver looks for its own: for the user that is the same, and `quietly` leads what is
+    /// tested elsewhere.
+    fn keeps_built(&self) {
+        let Some(home) = std::env::var_os("USERPROFILE") else { return };
+        let own = Path::new(&home).join("AppData/Local/anno-rda-extract/browser-cache/shaders");
+        let (name, version) = self.names();
+        anno_render::built::keeps_in(&own, &format!("{name}, {version}"));
     }
 
     /// (the card, its version of OpenGL).
     pub fn names(&self) -> (String, String) {
+        // SAFETY: the context of the Card is current on this thread; the driver gives a text of C
+        // or null.
         let name = |what: u32| unsafe { text((self.gl.glGetString)(what)) };
         (name(VENDOR_NAME), name(VERSION))
     }
@@ -163,6 +185,7 @@ impl Card {
     pub fn free(&self) -> Option<u64> {
         const FREE_NOW: u32 = 0x9049; // GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX, in KB
         let mut found = 0;
+        // SAFETY: the context of the Card is current on this thread; the driver writes one number or none.
         unsafe {
             (self.gl.glGetIntegerv)(FREE_NOW, &mut found);
             if found == 0 {
@@ -174,10 +197,12 @@ impl Card {
 
     /// Show what was drawn; with *waits* at the next refresh of the screen.
     pub fn waits(&self, waits: bool) {
+        // SAFETY: the context of the Card is current on this thread; a number only.
         unsafe { (self.gl.wglSwapIntervalEXT)(i32::from(waits)) };
     }
 
     pub fn shows(&self) {
+        // SAFETY: the device is that of the window, which `new` or `comes` took.
         unsafe { SwapBuffers(self.device) };
     }
 
@@ -185,6 +210,8 @@ impl Card {
     #[cfg(test)]
     pub fn compiles(&self, kind: u32, text: &str) -> Result<(), String> {
         let gl = &self.gl;
+        // SAFETY: the context of the Card is current on this thread; one text with its length, which
+        // the driver copies, and what tells about a shader is asked about one.
         unsafe {
             let shader = (gl.glCreateShader)(kind);
             let (texts, length) = (text.as_ptr().cast::<c_char>(), text.len() as i32);
@@ -199,6 +226,8 @@ impl Card {
     /// A program of these shaders, each with its kind, or why there is none.
     pub fn program_of(&self, shaders: &[(u32, &str)]) -> Result<u32, String> {
         let gl = &self.gl;
+        // SAFETY: the context of the Card is current on this thread; one text with its length, which
+        // the driver copies, and each of the two is asked about what it tells about.
         unsafe {
             let program = (gl.glCreateProgram)();
             for &(kind, text) in shaders {
@@ -221,8 +250,13 @@ type Asks = unsafe extern "system" fn(u32, u32, *mut i32);
 type Tells = unsafe extern "system" fn(u32, i32, *mut i32, *mut c_char);
 
 /// What the driver says about a shader or a program that did not work.
+///
+/// # Safety
+/// The two are the functions of a context that is current, for a shader or for a program.
 unsafe fn told(own: u32, what: u32, asks: Asks, tells: Tells) -> Result<(), String> {
     let (mut good, mut length, mut text) = (0, 0, vec![0_u8; LONGEST_TOLD]);
+    // SAFETY: the caller holds what is asked for above; the text has room for LONGEST_TOLD bytes, and
+    // each of the others for the one number that is written.
     unsafe {
         asks(own, what, &mut good);
         if good != 0 {
@@ -236,6 +270,7 @@ unsafe fn told(own: u32, what: u32, asks: Asks, tells: Tells) -> Result<(), Stri
 
 impl Drop for Card {
     fn drop(&mut self) {
+        // SAFETY: the context and the device are its own, and nobody has them after it.
         unsafe {
             wglMakeCurrent(null_mut(), null_mut());
             wglDeleteContext(self.context);
@@ -249,11 +284,12 @@ impl Drop for Card {
 /// A Card on its way from the thread that made it to another one: it is current in none.
 pub struct Resting(Card);
 
-// Its functions are the driver's, which is asked by the thread that has the context. The device was given back.
+// SAFETY: its functions are the driver's, which is asked by the thread that has the context. The device was given back.
 unsafe impl Send for Resting {}
 
 impl Card {
     pub fn rests(mut self) -> Resting {
+        // SAFETY: the device is that of `new` or `comes`, and it is forgotten when it was given back.
         unsafe {
             wglMakeCurrent(null_mut(), null_mut());
             // Windows wants it back from the thread that took it.
@@ -266,6 +302,7 @@ impl Card {
 impl Resting {
     /// This thread has it from now on; the one it had before must be gone.
     pub fn comes(mut self) -> Result<Card, String> {
+        // SAFETY: the context is current in no other thread, for that is what a `Resting` is.
         unsafe {
             self.0.device = GetDC(self.0.place.pointer());
             if wglMakeCurrent(self.0.device, self.0.context) == 0 {

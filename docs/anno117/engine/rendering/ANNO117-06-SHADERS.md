@@ -2506,4 +2506,15 @@ Reading: with a build grid active (building in hand) the game darkens the whole 
   `collapse_smoke.cfg` once (scale × MeshRadius); ColorConfig `DestructionEffect` is consumed only by mesh-graph
   destruction (`0x142eca450`/`0x142eca9a0`), not building collapse.
 
----
+### What our program draws of it (drawing, D22, 2026-12-30)
+
+`rust/render/src/collapse.rs` lays the shipped text of `data/shaders/fx/ghost.fx` of this game into our scene shader when the program runs:
+the one draw of `GhostCollapse` (`CollapseExplodePosition`, `CollapseDissolve`, `psCollapseExplode`), from both sides, with the light but
+without the shade of corners, the light that walls throw back and mirrors, as the shader turns them off. The building itself is drawn
+besides and fades. No shadow comes from what bursts off. The pictures of noise: `cNoiseTex` `0x142563613`, `cNoiseTex2` `0x1425636fa`, `cNoiseTex3D`
+`0x1425638dd`, instructions of the function `0x1425634e0` that loads what every shader shares; each hands the path of a file to the
+loader, and our program reads the path there (`files/src/ghost_noise.rs`, whose patterns find them again).
+
+OURS or left out: the ground is flat; the noise lies by the place of the whole building, not of each of its models; the speed that the
+shader writes for the smoothing over time is not written. Not compared with the running game: CLOSE.
+

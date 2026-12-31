@@ -78,7 +78,7 @@ impl Measure {
     pub fn new(gl: &Gl, zero_is_nothing: bool) -> Result<Self, String> {
         let distances = DISTANCES.replacen(ZERO[0], ZERO[usize::from(zero_is_nothing)], 1);
         let mut array = 0;
-        unsafe { (gl.glGenVertexArrays)(1, &mut array) };
+        gl.makes_array(&mut array);
         Ok(Self {
             solid: DepthTarget::default(),
             first: 0,
@@ -117,23 +117,21 @@ impl Measure {
             self.after.ready(gl, view.size, false)?;
             self.after.begin(gl);
             let [across, down] = view.size;
-            unsafe {
-                // What is solid was just drawn: only the rest comes on top.
-                (gl.glBindFramebuffer)(READ_FRAMEBUFFER, from);
-                (gl.glBlitFramebuffer)(
-                    0,
-                    0,
-                    across,
-                    down,
-                    0,
-                    0,
-                    across,
-                    down,
-                    DEPTH_BUFFER_BIT,
-                    NEAREST as u32,
-                );
-                (gl.glBindFramebuffer)(FRAMEBUFFER, self.after.buffer);
-            }
+            // What is solid was just drawn: only the rest comes on top.
+            gl.glBindFramebuffer(READ_FRAMEBUFFER, from);
+            gl.glBlitFramebuffer(
+                0,
+                0,
+                across,
+                down,
+                0,
+                0,
+                across,
+                down,
+                DEPTH_BUFFER_BIT,
+                NEAREST as u32,
+            );
+            gl.glBindFramebuffer(FRAMEBUFFER, self.after.buffer);
             draw(true);
         }
         let wanted = sizes(view.size);
@@ -194,7 +192,7 @@ impl Measure {
         let program = &mut self.shrink[usize::from(count > 1)];
         for (at, step) in self.steps.iter().enumerate() {
             if at > 0 {
-                unsafe { (gl.glUseProgram)(program.id) };
+                gl.glUseProgram(program.id);
                 // The bones stay in their unit for the whole picture.
                 let units: Vec<i32> =
                     (0..count as i32).map(|own| own + i32::from(own >= BONES as i32)).collect();
@@ -204,12 +202,12 @@ impl Measure {
                 program.set_one(gl, "u_from", &Value::Ints(1, units));
             }
             step.begin(gl, count);
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+            // has no streams, the shader makes the corners from their numbers.
             unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         }
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindVertexArray)(0);
-        }
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindVertexArray(0);
         self.steps.last().map_or(&[], |own| &own.colors[..count])
     }
 
@@ -219,18 +217,16 @@ impl Measure {
         self.steps.drain(..).for_each(|mut own| own.forget(gl));
         let [one, all] = &self.shrink;
         for program in [&self.distances, &self.bounds, one, all] {
-            unsafe { (gl.glDeleteProgram)(program.id) };
+            gl.glDeleteProgram(program.id);
         }
-        unsafe { (gl.glDeleteVertexArrays)(1, &self.array) };
+        gl.deletes_array(self.array);
         self.array = 0;
     }
 }
 
 fn bind(gl: &Gl, unit: u32, texture: u32) {
-    unsafe {
-        (gl.glActiveTexture)(TEXTURE0 + unit);
-        (gl.glBindTexture)(TEXTURE_2D, texture);
-    }
+    gl.glActiveTexture(TEXTURE0 + unit);
+    gl.glBindTexture(TEXTURE_2D, texture);
 }
 
 /// Use the *program* that reads the depths of *view*.
@@ -242,13 +238,11 @@ fn begin(
     [solid, after]: [u32; 2],
 ) -> Result<(), String> {
     let to_view = back(view.projection).ok_or("a projection without a way back")?;
-    unsafe {
-        (gl.glUseProgram)(program.id);
-        (gl.glDisable)(DEPTH_TEST);
-        (gl.glDisable)(BLEND);
-        (gl.glDisable)(CULL_FACE);
-        (gl.glBindVertexArray)(array);
-    }
+    gl.glUseProgram(program.id);
+    gl.glDisable(DEPTH_TEST);
+    gl.glDisable(BLEND);
+    gl.glDisable(CULL_FACE);
+    gl.glBindVertexArray(array);
     bind(gl, 0, solid);
     bind(gl, 1, if view.see_through { after } else { solid });
     program.set_one(gl, "u_depth", &Value::Ints(1, vec![0]));

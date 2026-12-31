@@ -199,6 +199,15 @@ impl List {
         self.tree.borrow().is_some()
     }
 
+    /// The chosen row of the build menu when it names no file: its number and its name.
+    pub fn pulled(&self) -> Option<(i64, String)> {
+        let (tree, rows) = (self.tree.borrow(), self.rows.borrow());
+        let Some(&Row::Branch(at)) = rows.get(self.chosen.get()?) else { return None };
+        let own = tree.as_ref()?.get(at)?;
+        let is_it = own.file.is_none() && !own.has_rows(at) && own.guid != 0;
+        is_it.then(|| (own.guid, own.name.clone()))
+    }
+
     /// Why nothing opens for the chosen row of the build menu; None: something does, or it is
     /// a title.
     pub fn why_not(&self) -> Option<String> {
@@ -206,8 +215,7 @@ impl List {
         let Some(&Row::Branch(at)) = rows.get(self.chosen.get()?) else { return None };
         let own = tree.as_ref()?.get(at)?;
         let is_empty = own.file.is_none() && !own.has_rows(at);
-        is_empty
-            .then(|| format!("{}: streets, rails and the like cannot be built here yet", own.name))
+        is_empty.then(|| format!("{}: a street is laid with Scene > Build on one ground", own.name))
     }
 
     /// The rows that are seen, as they are written.
@@ -1197,7 +1205,7 @@ mod tests {
         assert_eq!((own.picked(), own.why_not()), (vec!["data/Mill.cfg".into()], None));
         // One without a file says so and opens nothing.
         assert_eq!(own.press(at(2), &PLACE, 25, false), None);
-        assert!(own.why_not().unwrap().starts_with("Road: streets, rails"));
+        assert!(own.why_not().unwrap().starts_with("Road: a street is laid"));
         assert!(own.picked().is_empty() && own.section_at(at(2), &PLACE, 25).is_none());
         assert_eq!(own.counted(), "6 buildings · 1 chain");
     }

@@ -1,7 +1,6 @@
 //! The small waves of Anno 1800: the slopes of a sea whose heights are shipped for each moment.
 //! The engine works them out anew for every picture (0x141d157b0); the twin of
 //! app/water_gradients_1800.py.
-use std::ptr::null;
 
 use anno_files::water::WaveClock;
 
@@ -65,26 +64,30 @@ impl Waves {
         let program = Program::new(gl, SCREEN, SLOPES)?;
         let [across, down] = own.size;
         let (mut textures, mut buffer, mut array) = ([0; 2], 0, 0);
-        let good = unsafe {
-            (gl.glGenVertexArrays)(1, &mut array);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glGenTextures)(2, textures.as_mut_ptr());
-            (gl.glBindTexture)(LAYERS, textures[0]);
-            (gl.glCompressedTexImage3D)(
-                LAYERS,
-                0,
-                own.format,
-                across,
-                down,
-                own.slices,
-                0,
-                own.blocks.len() as i32,
-                own.blocks.as_ptr().cast(),
-            );
-            (gl.glTexParameteri)(LAYERS, TEXTURE_MIN_FILTER, NEAREST);
-            (gl.glTexParameteri)(LAYERS, TEXTURE_MAG_FILTER, NEAREST);
-            (gl.glBindTexture)(LAYERS, textures[1]);
-            (gl.glTexImage3D)(LAYERS, 0, RG16F, across, down, 1, 0, RGBA, FLOAT, null());
+        let good = {
+            gl.makes_array(&mut array);
+            gl.glActiveTexture(TEXTURE0);
+            gl.makes_textures(&mut textures);
+            gl.glBindTexture(LAYERS, textures[0]);
+            // SAFETY: the context is current on this thread (`Gl::load`); the driver reads as many
+            // bytes as the list is told to have.
+            unsafe {
+                (gl.glCompressedTexImage3D)(
+                    LAYERS,
+                    0,
+                    own.format,
+                    across,
+                    down,
+                    own.slices,
+                    0,
+                    own.blocks.len() as i32,
+                    own.blocks.as_ptr().cast(),
+                );
+            }
+            gl.glTexParameteri(LAYERS, TEXTURE_MIN_FILTER, NEAREST);
+            gl.glTexParameteri(LAYERS, TEXTURE_MAG_FILTER, NEAREST);
+            gl.glBindTexture(LAYERS, textures[1]);
+            gl.has_deep(LAYERS, 0, RG16F, [across, down, 1], RGBA);
             for (what, value) in [
                 (MAX_LEVEL, clock.sizes as i32 - 1),
                 (TEXTURE_MIN_FILTER, LINEAR_MIPMAP_LINEAR),
@@ -92,13 +95,13 @@ impl Waves {
                 (WRAP_S, REPEAT),
                 (WRAP_T, REPEAT),
             ] {
-                (gl.glTexParameteri)(LAYERS, what, value);
+                gl.glTexParameteri(LAYERS, what, value);
             }
-            (gl.glBindTexture)(LAYERS, 0);
-            (gl.glGenFramebuffers)(1, &mut buffer);
-            (gl.glBindFramebuffer)(FRAMEBUFFER, buffer);
-            (gl.glFramebufferTextureLayer)(FRAMEBUFFER, COLOR_PLACE, textures[1], 0, 0);
-            (gl.glCheckFramebufferStatus)(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
+            gl.glBindTexture(LAYERS, 0);
+            gl.makes_frame(&mut buffer);
+            gl.glBindFramebuffer(FRAMEBUFFER, buffer);
+            gl.glFramebufferTextureLayer(FRAMEBUFFER, COLOR_PLACE, textures[1], 0, 0);
+            gl.glCheckFramebufferStatus(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
         };
         let [heights, slopes] = textures;
         let size = own.size;
@@ -116,46 +119,40 @@ impl Waves {
         if self.seconds != Some(seconds) {
             beside(gl, || self.draw(gl, seconds));
         }
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + unit);
-            (gl.glBindTexture)(LAYERS, self.slopes);
-            (gl.glActiveTexture)(TEXTURE0);
-        }
+        gl.glActiveTexture(TEXTURE0 + unit);
+        gl.glBindTexture(LAYERS, self.slopes);
+        gl.glActiveTexture(TEXTURE0);
     }
 
     fn draw(&mut self, gl: &Gl, seconds: f64) {
         self.seconds = Some(seconds);
         // Whole rounds drop out, so that a long run keeps its precision.
         let time = (seconds * self.rate).rem_euclid(1.0) as f32;
-        unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, self.buffer);
-            (gl.glViewport)(0, 0, self.size[0], self.size[1]);
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(BLEND);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glUseProgram)(self.program.id);
-            (gl.glBindVertexArray)(self.array);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(LAYERS, self.heights);
-        }
+        gl.glBindFramebuffer(FRAMEBUFFER, self.buffer);
+        gl.glViewport(0, 0, self.size[0], self.size[1]);
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(BLEND);
+        gl.glDisable(CULL_FACE);
+        gl.glUseProgram(self.program.id);
+        gl.glBindVertexArray(self.array);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(LAYERS, self.heights);
         self.program.set_one(gl, "u_heights", &Value::Ints(1, vec![0]));
         self.program.set_one(gl, "u_wave_time", &Value::Floats(1, vec![time]));
-        unsafe {
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glBindTexture)(LAYERS, self.slopes);
-            (gl.glGenerateMipmap)(LAYERS);
-            (gl.glBindTexture)(LAYERS, 0);
-            (gl.glBindVertexArray)(0);
-        }
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindTexture(LAYERS, self.slopes);
+        gl.glGenerateMipmap(LAYERS);
+        gl.glBindTexture(LAYERS, 0);
+        gl.glBindVertexArray(0);
     }
 
     pub fn forget(&mut self, gl: &Gl) {
-        unsafe {
-            (gl.glDeleteFramebuffers)(1, &self.buffer);
-            (gl.glDeleteTextures)(2, [self.heights, self.slopes].as_ptr());
-            (gl.glDeleteVertexArrays)(1, &self.array);
-            (gl.glDeleteProgram)(self.program.id);
-        }
+        gl.deletes_frame(self.buffer);
+        gl.deletes_textures(&[self.heights, self.slopes]);
+        gl.deletes_array(self.array);
+        gl.glDeleteProgram(self.program.id);
     }
 }
 

@@ -41,21 +41,19 @@ pub(crate) fn all(rounds: &[Round]) -> impl Iterator<Item = Option<&Round>> {
 /// frame have a plane that cuts the model (u_slice).
 pub(crate) fn begin(gl: &Gl, round: Option<&Round>, cuts: bool) {
     if cuts {
-        unsafe { (gl.glEnable)(CLIP + CUT) };
+        gl.glEnable(CLIP + CUT);
     }
     let Some(round) = round else { return };
-    unsafe {
-        CLIPS.iter().for_each(|clip| (gl.glEnable)(CLIP + clip));
-        (gl.glActiveTexture)(TEXTURE0 + crate::movement::THEN_PIECES);
-        (gl.glBindTexture)(TEXTURE_2D, round.before);
-        (gl.glActiveTexture)(TEXTURE0 + usual::unit("u_piece_moves").unwrap_or_default());
-        (gl.glBindTexture)(TEXTURE_2D, round.table);
-    }
+    CLIPS.iter().for_each(|clip| gl.glEnable(CLIP + clip));
+    gl.glActiveTexture(TEXTURE0 + crate::movement::THEN_PIECES);
+    gl.glBindTexture(TEXTURE_2D, round.before);
+    gl.glActiveTexture(TEXTURE0 + usual::unit("u_piece_moves").unwrap_or_default());
+    gl.glBindTexture(TEXTURE_2D, round.table);
 }
 
 pub(crate) fn end(gl: &Gl) {
     let all = CLIPS.iter().chain([&CUT]);
-    all.for_each(|clip| unsafe { (gl.glDisable)(CLIP + clip) });
+    all.for_each(|clip| gl.glDisable(CLIP + clip));
 }
 
 #[cfg(test)]

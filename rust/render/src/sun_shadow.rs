@@ -41,12 +41,10 @@ pub(crate) fn bind(gl: &Gl, own: Option<&SunShadow>) {
     for (unit, texture) in
         [(SUN_MAP, own.map), (CLOUDS, own.clouds.as_ref().map_or(0, |own| own.0))]
     {
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + unit);
-            (gl.glBindTexture)(TEXTURE_2D, texture);
-        }
+        gl.glActiveTexture(TEXTURE0 + unit);
+        gl.glBindTexture(TEXTURE_2D, texture);
     }
-    unsafe { (gl.glActiveTexture)(TEXTURE0) };
+    gl.glActiveTexture(TEXTURE0);
 }
 
 #[cfg(test)]

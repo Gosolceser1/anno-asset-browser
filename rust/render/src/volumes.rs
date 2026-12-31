@@ -231,11 +231,9 @@ impl Volumes {
     pub fn takes(&mut self, gl: &Gl, name: &str, file: Option<&[u8]>) {
         let own = file.and_then(|own| {
             let texture = self.textures.shipped(gl, own)?;
-            unsafe {
-                (gl.glBindTexture)(TEXTURE_2D, texture);
-                (gl.glTexParameteri)(TEXTURE_2D, WRAP_S, CLAMP_TO_EDGE);
-                (gl.glTexParameteri)(TEXTURE_2D, WRAP_T, CLAMP_TO_EDGE);
-            }
+            gl.glBindTexture(TEXTURE_2D, texture);
+            gl.glTexParameteri(TEXTURE_2D, WRAP_S, CLAMP_TO_EDGE);
+            gl.glTexParameteri(TEXTURE_2D, WRAP_T, CLAMP_TO_EDGE);
             Some(texture)
         });
         if own.is_none() {
@@ -345,15 +343,13 @@ impl Volumes {
         let picture = picture.and_then(|own| self.pictures.get(&own.to_lowercase()));
         let own = self.shapes[shape];
         let each = if kind == SPOT { 16 } else { 12 };
-        unsafe {
-            (gl.glUseProgram)(program.id);
-            for (unit, texture) in [(0, *picture.unwrap_or(&self.black)), (1, depth)] {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(TEXTURE_2D, texture);
-            }
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindVertexArray)(own.array);
+        gl.glUseProgram(program.id);
+        for (unit, texture) in [(0, *picture.unwrap_or(&self.black)), (1, depth)] {
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(TEXTURE_2D, texture);
         }
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindVertexArray(own.array);
         program.set(gl, told);
         program.set_one(gl, "u_picture", &Value::Ints(1, vec![0]));
         program.set_one(gl, "u_depth", &Value::Ints(1, vec![1]));
@@ -362,12 +358,14 @@ impl Volumes {
         for some in list.chunks(INSTANCES * each) {
             let many = (some.len() / each) as i32;
             program.set_one(gl, "cLightConstants", &Value::Floats(4, some.to_vec()));
-            unsafe {
-                if kind == LENS {
-                    (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, many);
-                } else {
-                    (gl.glDrawArraysInstanced)(TRIANGLES, 0, own.corners, many);
-                }
+            if kind == LENS {
+                // SAFETY: the context is current on this thread (`Gl::load`); a shape has
+                // *corners* corners in its buffer, a lens none.
+                unsafe { (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, many) };
+            } else {
+                // SAFETY: the context is current on this thread (`Gl::load`); a shape has
+                // *corners* corners in its buffer, a lens none.
+                unsafe { (gl.glDrawArraysInstanced)(TRIANGLES, 0, own.corners, many) };
             }
         }
     }
@@ -375,13 +373,11 @@ impl Volumes {
     pub fn forget(&mut self, gl: &Gl) {
         self.textures.forget(gl);
         for own in self.programs.drain(..).flatten().flatten() {
-            unsafe { (gl.glDeleteProgram)(own.id) };
+            gl.glDeleteProgram(own.id);
         }
         for own in &self.shapes {
-            unsafe {
-                (gl.glDeleteBuffers)(1, &own.buffer);
-                (gl.glDeleteVertexArrays)(1, &own.array);
-            }
+            gl.deletes_buffer(own.buffer);
+            gl.deletes_array(own.array);
         }
     }
 }
@@ -400,48 +396,40 @@ fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 pub(crate) fn begin(gl: &Gl, is_flare: bool) {
-    unsafe {
-        (gl.glDrawBuffers)(1, &COLOR_PLACE);
-        (gl.glEnable)(BLEND);
-        // How much is covered stays as it is.
-        (gl.glBlendFuncSeparate)(ONE, ONE, 0, ONE);
-        (gl.glDepthMask)(0);
-        (gl.glDepthFunc)(LESS);
-        if is_flare {
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(CULL_FACE);
-        } else {
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glEnable)(CULL_FACE);
-            (gl.glFrontFace)(CLOCKWISE);
-        }
+    gl.draws_into(&[COLOR_PLACE]);
+    gl.glEnable(BLEND);
+    // How much is covered stays as it is.
+    gl.glBlendFuncSeparate(ONE, ONE, 0, ONE);
+    gl.glDepthMask(0);
+    gl.glDepthFunc(LESS);
+    if is_flare {
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(CULL_FACE);
+    } else {
+        gl.glEnable(DEPTH_TEST);
+        gl.glEnable(CULL_FACE);
+        gl.glFrontFace(CLOCKWISE);
     }
 }
 
 pub(crate) fn end(gl: &Gl) {
-    unsafe {
-        (gl.glDisable)(CULL_FACE);
-        (gl.glDisable)(BLEND);
-        (gl.glEnable)(DEPTH_TEST);
-        (gl.glFrontFace)(COUNTER_CLOCKWISE);
-        (gl.glDepthMask)(1);
-        (gl.glBindVertexArray)(0);
-    }
+    gl.glDisable(CULL_FACE);
+    gl.glDisable(BLEND);
+    gl.glEnable(DEPTH_TEST);
+    gl.glFrontFace(COUNTER_CLOCKWISE);
+    gl.glDepthMask(1);
+    gl.glBindVertexArray(0);
 }
 
 fn shape(gl: &Gl, corners: &[[f32; 3]]) -> Shape {
     let mut own = Shape { corners: corners.len() as i32, ..Shape::default() };
-    unsafe {
-        (gl.glGenVertexArrays)(1, &mut own.array);
-        (gl.glGenBuffers)(1, &mut own.buffer);
-        (gl.glBindVertexArray)(own.array);
-        (gl.glBindBuffer)(ARRAY_BUFFER, own.buffer);
-        let bytes = size_of_val(corners) as isize;
-        (gl.glBufferData)(ARRAY_BUFFER, bytes, corners.as_ptr().cast(), STATIC_DRAW);
-        (gl.glEnableVertexAttribArray)(0);
-        (gl.glVertexAttribPointer)(0, 3, FLOAT, 0, size_of::<[f32; 3]>() as i32, std::ptr::null());
-        (gl.glBindVertexArray)(0);
-    }
+    gl.makes_array(&mut own.array);
+    gl.makes_buffer(&mut own.buffer);
+    gl.glBindVertexArray(own.array);
+    gl.glBindBuffer(ARRAY_BUFFER, own.buffer);
+    gl.fills_buffer(ARRAY_BUFFER, corners, STATIC_DRAW);
+    gl.reads_floats(own.buffer, 0, 3, size_of::<[f32; 3]>(), 0);
+    gl.glBindVertexArray(0);
     own
 }
 

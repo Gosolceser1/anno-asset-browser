@@ -4,12 +4,14 @@ use crate::shadow::{find, words};
 
 type Wanted = (&'static str, usize, &'static str, usize); // name, shader, words around it, which number of them
 
-const SHADERS: [&str; 2] = ["data/shaders/fx/model_water.fx", "data/shaders/include/functions_water.fxh"];
+const SHADERS: [&str; 2] =
+    ["data/shaders/fx/model_water.fx", "data/shaders/include/functions_water.fxh"];
 const NOISE_1800: &str = "cWaterTexScale * # + cTimer . x * # ) . g * # )";
 const NOISE_117: &str = "cWaterTexScale ) * # + cTimer . x * # ) . g * # )";
 const SHINE: &str = "sunOrMoonColor = float3 ( # , # , # )";
 const ROUGH: &str = "minRough = RemapClamp ( viewDist , # , # , # , # )";
-const SUM: &str = "incomingLight = # * cLightBuffer [ 0 ] . LgtDiffuse * shadow + # * GetAmbientLightDiffuse";
+const SUM: &str =
+    "incomingLight = # * cLightBuffer [ 0 ] . LgtDiffuse * shadow + # * GetAmbientLightDiffuse";
 /// How many texels wide the edge of the sun's shadow on water is, and how often it is asked.
 const EDGE: &str = "psShadow2Obj ( # , # ,";
 const DICE: &str = "rand = frac ( output . PositionWS . x * # + output . PositionWS . z * # )";
@@ -116,7 +118,8 @@ impl WaterShader {
     /// For the viewer's shader, which has the water of both games: *own* gives its numbers, and what only the other game
     /// has is 0 and never asked. None: they were NOT FOUND, and the shader draws no water.
     pub fn text(own: Option<&Self>) -> String {
-        let mut names: Vec<&str> = BOTH.iter().chain(&ONLY_1800).chain(&ONLY_117).map(|own| own.0).collect();
+        let mut names: Vec<&str> =
+            BOTH.iter().chain(&ONLY_1800).chain(&ONLY_117).map(|own| own.0).collect();
         names.sort_unstable();
         names.dedup();
         let one = |name: &str| {
@@ -151,16 +154,37 @@ mod tests {
             let own = WaterShader::read(&game).unwrap();
             println!("{:?}: {:?}", game.which, own.numbers);
             let is = |all: &[(&str, f64)]| {
-                all.iter().for_each(|&(name, value)| assert_eq!(own.number(name), Some(value), "{name}"));
+                all.iter()
+                    .for_each(|&(name, value)| assert_eq!(own.number(name), Some(value), "{name}"));
             };
-            is(&[("SPEED", 0.1), ("NO_FLOW_OF", 255.0), ("DEEPEST", 10.0), ("BENDS", 0.9), ("BENT", 0.25)]);
+            is(&[
+                ("SPEED", 0.1),
+                ("NO_FLOW_OF", 255.0),
+                ("DEEPEST", 10.0),
+                ("BENDS", 0.9),
+                ("BENT", 0.25),
+            ]);
             is(&[("BESIDE", 5.5), ("BESIDES", 8.0), ("FOAM_MANY", 3.0), ("GLOSS_MOST", 0.85)]);
-            is(&[("SHADOW_WIDE", 8.0), ("SHADOW_MANY", 10.0), ("NUDGE_X", 10.0), ("NUDGE_Z", 10.0)]);
+            is(&[
+                ("SHADOW_WIDE", 8.0),
+                ("SHADOW_MANY", 10.0),
+                ("NUDGE_X", 10.0),
+                ("NUDGE_Z", 10.0),
+            ]);
             is(&[("NUDGE", if game.which == Which::Anno1800 { 0.001 } else { -0.000002 })]);
-            is(&[("FLOW_TIMES", 10.0), ("FLOW_LATER", 0.5), ("FLOW_SHARE", 2.0), ("FOAM_RUNS", 0.01)]);
+            is(&[
+                ("FLOW_TIMES", 10.0),
+                ("FLOW_LATER", 0.5),
+                ("FLOW_SHARE", 2.0),
+                ("FOAM_RUNS", 0.01),
+            ]);
             match game.which {
-                Which::Anno1800 => is(&[("SHARP", 65536.0), ("WIDE_STRONG", 0.3), ("FRESNEL_POWER", 2.0)]),
-                Which::Anno117 => is(&[("ROUGH_FAR", 20.0), ("BODY_POWER_OF", 2.2), ("THINNEST", 0.01)]),
+                Which::Anno1800 => {
+                    is(&[("SHARP", 65536.0), ("WIDE_STRONG", 0.3), ("FRESNEL_POWER", 2.0)])
+                }
+                Which::Anno117 => {
+                    is(&[("ROUGH_FAR", 20.0), ("BODY_POWER_OF", 2.2), ("THINNEST", 0.01)])
+                }
             }
         }
     }

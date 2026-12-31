@@ -24,6 +24,7 @@ fn times() -> Option<[u64; 3]> {
     let (mut own, mut of_no_use) = ([0; 2], [0; 2]);
     let [begun, ended] = &mut of_no_use;
     let [mine, more] = &mut own;
+    // SAFETY: each is one number of 64 bits, as a FILETIME is.
     let is_told = unsafe {
         GetSystemTimes(&mut idle, &mut kernel, &mut user) != 0
             && GetProcessTimes(GetCurrentProcess(), begun, ended, mine, more) != 0

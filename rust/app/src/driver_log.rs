@@ -48,6 +48,7 @@ impl DriverLog {
     /// None: this driver has no such log.
     pub fn new() -> Option<Self> {
         let own = Functions::load().ok()?;
+        // SAFETY: the context of the Card is current on this thread; the list of numbers is empty.
         unsafe {
             (own.glEnable)(OUTPUT);
             (own.glEnable)(AT_ONCE_WITH_THE_CALL);
@@ -63,6 +64,8 @@ impl DriverLog {
         loop {
             let [mut sources, mut kinds, mut numbers, mut levels] = [[0_u32; MANY]; 4];
             let (mut lengths, mut words) = ([0_i32; MANY], vec![0_u8; LONG]);
+            // SAFETY: the context of the Card is current on this thread; each list has room for MANY, and
+            // the words for LONG bytes.
             let many = unsafe {
                 (self.own.glGetDebugMessageLog)(
                     MANY as u32,

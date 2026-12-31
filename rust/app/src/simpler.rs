@@ -129,7 +129,7 @@ pub struct Meshes {
     /// The corners of each level, their joints numbered as in the finest mesh.
     levels: [Vec<f32>; LEVELS],
     /// Of each level the corners of its triangles, by the number of the material.
-    lists: [HashMap<u32, Vec<u32>>; LEVELS],
+    lists: [Lists; LEVELS],
     has: [bool; LEVELS],
     /// Which level the finest one is: more than 0 where that is not shipped, and it stands for all
     /// before it too.
@@ -284,6 +284,9 @@ pub fn bounds(own: &rdm::Model) -> [[f64; 3]; 2] {
     [low, std::array::from_fn(|axis| all(axis).fold(f64::NEG_INFINITY, f64::max))]
 }
 
+/// The triangles of each material, as the numbers of their corners.
+type Lists = HashMap<u32, Vec<u32>>;
+
 /// The corners of a *mesh* as `Figure` has them, and which its triangles are. None: it has other
 /// *bones*, or something that people have is not in it. *has_own*: as in Anno 1800 the simpler
 /// ones may have helpers of their own ("Dummy_LOD1"): they fit as long as no corner is on one.
@@ -291,7 +294,7 @@ fn corners(
     mesh: &rdm::Model,
     bones: &HashMap<&str, usize>,
     has_own: bool,
-) -> Option<(Vec<f32>, HashMap<u32, Vec<u32>>)> {
+) -> Option<(Vec<f32>, Lists)> {
     if !has_own && mesh.skeleton.len() != bones.len() {
         return None;
     }
@@ -333,7 +336,7 @@ fn fills(
     (bone, turned, lists): (usize, bool, &[(&u32, &Vec<u32>)]),
 ) {
     room.numbers.copy_from_slice(corners);
-    for own in room.numbers.chunks_exact_mut(EACH) {
+    for own in room.numbers.as_chunks_mut::<EACH>().0 {
         own[ON_BONES..][..4].iter_mut().for_each(|at| *at += bone as f32);
     }
     room.more.iter_mut().zip(rows).for_each(|(into, row)| repeats(into, row));
@@ -341,7 +344,7 @@ fn fills(
     room.first_like.iter_mut().zip(list).for_each(|(into, own)| *into = room.before + own);
     if turned {
         // Each list has whole triangles.
-        room.first_like.chunks_exact_mut(3).for_each(|own| own.swap(1, 2));
+        room.first_like.as_chunks_mut::<3>().0.iter_mut().for_each(|own| own.swap(1, 2));
     }
 }
 

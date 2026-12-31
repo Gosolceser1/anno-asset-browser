@@ -240,7 +240,7 @@ fn layers(file: &[u8]) -> Option<Levels> {
 }
 
 /// A cube of one byte a texel.
-fn cube(file: &[u8]) -> Option<Levels> {
+pub(crate) fn cube(file: &[u8]) -> Option<Levels> {
     let side = word(file, WIDE)?;
     let is_bytes = word(file, 88)? == 8;
     if !is_bytes || side == 0 || word(file, HIGH)? != side || word(file, DEEP)? != side {
