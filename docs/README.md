@@ -287,7 +287,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`ANNO1800-INPUT-MAP.md`](anno1800/engine/runtime/ANNO1800-INPUT-MAP.md) | Anno 1800 input map (input actions and key bindings) | 21 |
 | [`ANNO1800-JOB-SYSTEM-MAP.md`](anno1800/engine/runtime/ANNO1800-JOB-SYSTEM-MAP.md) | Anno 1800 job system and frame map (engine task pool, frame loop) | 100 |
 | [`ANNO1800-LOAD-SEQUENCE-MAP.md`](anno1800/engine/runtime/ANNO1800-LOAD-SEQUENCE-MAP.md) | Anno 1800 load sequence map (session loader, render command stream, island load) | 78 |
-| [`ANNO1800-OBJECT-STATE-MAP.md`](anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md) | Anno 1800 object state map (conditions, sequences, placement gates) | 5,922 |
+| [`ANNO1800-OBJECT-STATE-MAP.md`](anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md) | Anno 1800 object state map (conditions, sequences, placement gates) | 5,930 |
 | [`ANNO1800-PYTHON-SCRIPTING-MAP.md`](anno1800/engine/runtime/ANNO1800-PYTHON-SCRIPTING-MAP.md) | Anno 1800 Python scripting map (script host and Anno1800.exe embedded pybind11 modules) | 166 |
 | [`ANNO1800-RENDER-COMMAND-QUEUE-MAP.md`](anno1800/engine/runtime/ANNO1800-RENDER-COMMAND-QUEUE-MAP.md) | Anno 1800 render command queue map (rd3d::CRenderInterface / CMessageQueue, render message opcodes, terrain messages) | 62 |
 | [`ANNO1800-WINDOW-MAP.md`](anno1800/engine/runtime/ANNO1800-WINDOW-MAP.md) | Anno 1800 window and swap chain — reconstruction map | 675 |
@@ -312,7 +312,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`manual.md`](shared/manual.md) | Anno Asset Browser: the manual | 1,135 |
+| [`manual.md`](shared/manual.md) | Anno Asset Browser: the manual | 1,141 |
 
 ### `shared/audits/`
 
@@ -341,13 +341,13 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`animation-and-feedback.md`](shared/fixes/animation-and-feedback.md) | Animation and feedback actors (Anno 1800 + Anno 117) | 7,114 |
 | [`app-and-tools.md`](shared/fixes/app-and-tools.md) | App, UI and tools (Anno 1800 + Anno 117) | 1,738 |
-| [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 2,582 |
+| [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 2,648 |
 | [`blender-and-export.md`](shared/fixes/blender-and-export.md) | Blender and export (Anno 1800 + Anno 117) | 511 |
 | [`cloth-and-plants.md`](shared/fixes/cloth-and-plants.md) | Cloth, wind and plants (Anno 1800 + Anno 117) | 1,689 |
-| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 2,676 |
-| [`particles-and-effects.md`](shared/fixes/particles-and-effects.md) | Particles and effects (Anno 1800 + Anno 117) | 4,668 |
-| [`performance.md`](shared/fixes/performance.md) | Performance (Anno 1800 + Anno 117) | 1,670 |
-| [`rendering-and-materials.md`](shared/fixes/rendering-and-materials.md) | Rendering and materials (Anno 1800 + Anno 117) | 2,217 |
+| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 2,754 |
+| [`particles-and-effects.md`](shared/fixes/particles-and-effects.md) | Particles and effects (Anno 1800 + Anno 117) | 4,690 |
+| [`performance.md`](shared/fixes/performance.md) | Performance (Anno 1800 + Anno 117) | 1,672 |
+| [`rendering-and-materials.md`](shared/fixes/rendering-and-materials.md) | Rendering and materials (Anno 1800 + Anno 117) | 2,230 |
 | [`sound.md`](shared/fixes/sound.md) | Sound (Anno 1800 + Anno 117) | 4,801 |
 
 ### `shared/plans/`
@@ -356,7 +356,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`cut-of-picture.md`](shared/plans/cut-of-picture.md) | S6: the cut of `picture.rs` (3,017 lines, read whole on 2026-12-27, commit 68c746e) | 60 |
 | [`engine-work-plan.md`](shared/plans/engine-work-plan.md) | Engine work plan (Anno 1800 + Anno 117) | 1,663 |
-| [`mail.md`](shared/plans/mail.md) | Mail between the chats (both games) | 635 |
+| [`mail.md`](shared/plans/mail.md) | Mail between the chats (both games) | 636 |
 | [`python-to-rust.md`](shared/plans/python-to-rust.md) | What the Rust program still lacks: every Python file, one by one | 2,820 |
 | [`show-effects-polish.md`](shared/plans/show-effects-polish.md) | Polishing the Show menu of the exploded view (Anno 117 and Anno 1800) | 1,694 |
 | [`showcase-video.md`](shared/plans/showcase-video.md) | Showcase video of the exploded view (Anno 117 and Anno 1800) | 174 |
