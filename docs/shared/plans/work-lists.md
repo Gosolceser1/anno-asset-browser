@@ -217,6 +217,18 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   nothing is drawn (no mesh named? a ground pattern with only a decal? a file the reader refuses?) and make it either draw or say
   in the bar what is missing: an empty view without a word is the fault (section 2: what is not drawn is counted and printed).
   Then run all mods in Downloads through `--check` and list for each: opened with picture, opened empty, refused, with the reason.
+  **Main's run of his twelve mods in v0.0.19 (2026-12-30, 23:30; `--model <game folder> <mod folder> --check --short`, the share of
+  the 512x512 picture that differs from its corner colour): six causes.** (a) Opacity 0 left out (mended on main by db9f700; prove
+  each again): railing piece 0.0 %, Temple of Jupiter 0.0 %, the gambling house variation 1.8 % with "175 of 175 parts drawn", the
+  Medici skin 1.2 % with "167 of 167". (b) The report says "N of N parts drawn" for parts nobody sees: a part left out counts as
+  not drawn, with the reason. (c) Settings only, "there is no .cfg in it": Natura Animalia, Celtic Lumberjack Trees, Latium Rain.
+  (d) A whole mod opens on its first small piece and not on its building: Temple of Jupiter opens the railing (0.34 by 0.04), the
+  ornaments mod a piece of 0.32, the flagship mod one of 0.78: open what the mod's assets.xml adds as a building (its largest, or
+  the first asset with a model), and list the rest. (e) A pack of mods in one archive (the community patch: 36 modinfo.json) reads
+  as "0 files, 291 nowhere" and ends with an error: each folder with a modinfo.json is one mod. (f) A mod that needs another mod:
+  Temple of Jupiter names 27 files of the ornaments mod's author folder, the flagship mod 28 nowhere: say which mod is missing
+  (modinfo.json names what it needs) and take it when it lies beside. Opened with something to see: Governor's Palace skin 27 %,
+  Aegyptian Architecture 11 %, quay patterns 17 % (one piece), flagship 17 %.
   Check: both of the user's cases as pictures; the table of all mods in the commit. Who: main, then the user.
 - [ ] **F64 A laid street knows its pieces, both games, each its own way (user, 2026-12-30: "roads cant build ... research it
   gamedata and engine"; main read the leads again on 2026-12-30).** One function a game: from the tiles (Anno 1800) or the way
