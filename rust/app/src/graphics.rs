@@ -24,6 +24,7 @@ const PRESET: &str = "GraphicsQuality";
 /// Where the user has the documents, which can be in OneDrive.
 pub(crate) fn documents() -> Option<PathBuf> {
     let mut path = [0_u16; LONGEST];
+    // SAFETY: the path has room for LONGEST letters, which is what Windows writes at the most.
     let told = unsafe { SHGetFolderPathW(null_mut(), DOCUMENTS, null_mut(), 0, path.as_mut_ptr()) };
     let end = path.iter().position(|&own| own == 0)?;
     (told == 0 && end > 0).then(|| PathBuf::from(String::from_utf16_lossy(&path[..end])))

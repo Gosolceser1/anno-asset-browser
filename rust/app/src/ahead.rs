@@ -121,6 +121,7 @@ fn all(shelf: &Shelf, place: Place, opened: u32) -> Result<(u32, bool), String> 
     let mut scene = Box::new(Scene::new(&card, shelf.house(), None)?);
     scene.camera.takes(Event::Size { wide: SIDE, high: SIDE });
     let (gl, mut target, mut buffers) = (&card.gl, 0, [0; 2]);
+    // SAFETY: the context of the Card is current on this thread; one name is written into each.
     unsafe {
         (gl.glGenFramebuffers)(1, &mut target);
         (gl.glBindFramebuffer)(FRAMEBUFFER, target);

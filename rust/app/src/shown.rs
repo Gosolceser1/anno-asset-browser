@@ -352,7 +352,7 @@ impl Shown {
         mut day: Option<&mut Day>,
     ) -> Result<Self, String> {
         let find = |name: &str| address(name).map_or(std::ptr::null(), |own| own.cast::<c_void>());
-        // The context stays current in this thread as long as there is a Card.
+        // SAFETY: the context stays current in this thread as long as there is a Card.
         let mut renderer = unsafe { Renderer::new(&find) }?;
         opening_times::took("the renderer");
         let sharp = model.rules.sharpness.map(|own| own as f32);
@@ -645,7 +645,7 @@ impl Shown {
         let on_card =
             living.as_ref().filter(|_| is_117 && std::env::args().any(|own| own == "--poses"));
         let on_card = on_card.and_then(Living::on_card).filter(|own| {
-            // The context is that of `Renderer::new`.
+            // SAFETY: the context is that of `Renderer::new`.
             let made = unsafe { renderer.poses_itself(&find, &own.frames.keys, &own.joints) };
             let tells = |why: &String| {
                 crate::journal::tells(&format!("the processor poses the joints: {why}"))

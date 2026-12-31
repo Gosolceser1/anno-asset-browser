@@ -2,7 +2,7 @@
 //! face casts one.
 //! That map stands on its head, so a slip here leaves out the wrong side, and of closed walls one would
 //! hardly see it.
-use anno_render::gl::{FRAMEBUFFER, FRAMEBUFFER_BINDING, Gl, TEXTURE_2D};
+use anno_render::gl::{FRAMEBUFFER, Gl, TEXTURE_2D};
 use anno_render::matrix::{Matrix, look_along, times};
 use anno_render::renderer::{Frame, Renderer};
 use anno_render::scene::{Block, Caster, Corners, Material, Settings};
@@ -69,17 +69,15 @@ fn camera() -> Camera {
 
 /// How many texels of a map something was drawn into.
 fn drawn(gl: &Gl, map: u32) -> usize {
-    let (mut before, mut buffer) = (0, 0);
+    let (before, mut buffer) = (gl.bound_frame(), 0);
     let mut found = vec![0.0f32; (SIZE * SIZE) as usize];
-    unsafe {
-        (gl.glGetIntegerv)(FRAMEBUFFER_BINDING, &mut before);
-        gl.makes_frame(&mut buffer);
-        gl.glBindFramebuffer(FRAMEBUFFER, buffer);
-        gl.glFramebufferTexture2D(FRAMEBUFFER, DEPTH_PLACE, TEXTURE_2D, map, 0);
-        (gl.glReadPixels)(0, 0, SIZE, SIZE, DEPTH, FLOAT, found.as_mut_ptr().cast());
-        gl.glBindFramebuffer(FRAMEBUFFER, before as u32);
-        gl.deletes_frame(buffer);
-    }
+    gl.makes_frame(&mut buffer);
+    gl.glBindFramebuffer(FRAMEBUFFER, buffer);
+    gl.glFramebufferTexture2D(FRAMEBUFFER, DEPTH_PLACE, TEXTURE_2D, map, 0);
+    // SAFETY: the context of the Card is current on this thread; the list has a float for each texel.
+    unsafe { (gl.glReadPixels)(0, 0, SIZE, SIZE, DEPTH, FLOAT, found.as_mut_ptr().cast()) };
+    gl.glBindFramebuffer(FRAMEBUFFER, before);
+    gl.deletes_frame(buffer);
     // The box of the map goes to whole metres, and the square is turned in it: this texel is empty.
     let empty = found[0];
     found.iter().filter(|&&own| own != empty).count()
@@ -89,6 +87,7 @@ fn drawn(gl: &Gl, map: u32) -> usize {
 /// both sides. The context of a card has to be current.
 fn casts(looks_up: bool, front_only: bool, casts_backs: bool) -> Option<usize> {
     let find = |name: &str| address(name).map_or(std::ptr::null(), |own| own.cast());
+    // SAFETY: as the function asks: the context of a card is current.
     let mut own = unsafe { Renderer::new(&find) }.unwrap();
     let numbers = square(looks_up);
     let first_like: Vec<u32> = (0..6).collect();

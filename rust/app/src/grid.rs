@@ -53,14 +53,14 @@ impl Grid {
 
     pub fn draw(&self, card: &Card, projection: &Matrix, view: &Matrix) {
         let gl = &card.gl;
-        unsafe {
-            gl.glUseProgram(self.program);
+        gl.glUseProgram(self.program);
             for (place, matrix) in [(self.projection, projection), (self.view, view)] {
                 let values = matrix.map(|value| value as f32);
-                (gl.glUniformMatrix4fv)(place, 1, 0, values.as_ptr());
+                // SAFETY: the context of the Card is current on this thread; a matrix is 16 numbers.
+                unsafe { (gl.glUniformMatrix4fv)(place, 1, 0, values.as_ptr()) };
             }
             gl.glBindVertexArray(self.corners);
-            (gl.glDrawArrays)(LINES, 0, self.count);
-        }
+            // SAFETY: the context of the Card is current on this thread; the buffer has *count* corners.
+            unsafe { (gl.glDrawArrays)(LINES, 0, self.count) };
     }
 }

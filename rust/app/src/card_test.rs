@@ -246,6 +246,7 @@ fn what_is_left_out_is_counted() {
     let place = Place::new(&card.gl);
     let own = counted::Counts::load().unwrap();
     let mut query = 0;
+    // SAFETY: the context of the Card is current on this thread; one name.
     unsafe { (own.glGenQueries)(1, &mut query) };
     for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
         let shelf = Shelf::read(folder.as_ref()).unwrap();
@@ -266,8 +267,10 @@ fn what_is_left_out_is_counted() {
                     scene.draw_settled().unwrap();
                     scene.draws_all(are); // so the one picture that counts makes the maps anew
                     let mut given = 0;
+                    // SAFETY: the context of the Card is current on this thread; numbers only.
                     unsafe { (own.glBeginQuery)(GIVEN, query) };
                     scene.draw().unwrap();
+                    // SAFETY: the context of the Card is current on this thread; one number.
                     unsafe {
                         (own.glEndQuery)(GIVEN);
                         (own.glGetQueryObjectui64v)(query, RESULT, &mut given);
@@ -293,6 +296,7 @@ fn what_is_left_out_is_counted() {
             }
         }
     }
+    // SAFETY: the context of the Card is current on this thread; one name.
     unsafe { (own.glDeleteQueries)(1, &query) };
 }
 
@@ -376,6 +380,7 @@ fn small_waves_run_with_the_wind() {
     let _closes = Closes(window.place());
     let _card = Card::new(window.place()).unwrap();
     let find = |name: &str| address(name).map_or(std::ptr::null(), |own| own.cast());
+    // SAFETY: the context of the Card is current on this thread until the test ends.
     let (gl, reads) = (unsafe { Gl::load(&find) }.unwrap(), Reads::load().unwrap());
     let mut waves = Ripples::new(&gl, &rules, None).unwrap();
     let wide = rules.size as usize;
@@ -386,6 +391,8 @@ fn small_waves_run_with_the_wind() {
         let mut at = |second: f64| {
             waves.lay(&gl, second, 0);
             let mut found = vec![[0f32; 2]; wide * wide];
+            // SAFETY: the context of the Card is current on this thread; the list has two floats
+            // for each texel.
             unsafe { (reads.glGetTexImage)(LAYERS, 0, RG, FLOAT, found.as_mut_ptr().cast()) };
             [0, 1].map(|axis| found.iter().map(|own| f64::from(own[axis])).collect::<Vec<_>>())
         };
@@ -465,6 +472,7 @@ fn what_leaving_out_saves() {
                 let begins = std::time::Instant::now();
                 scene.draw().unwrap();
                 let program = begins.elapsed().as_secs_f64() * 1000.0;
+                // SAFETY: the context of the Card is current on this thread.
                 unsafe { (card.gl.glFinish)() };
                 if picture > 3 {
                     took.0.push(program);
@@ -484,6 +492,7 @@ fn what_leaving_out_saves() {
                 scene.camera.yaw += 0.003;
                 scene.step(now).unwrap();
                 scene.draw().unwrap();
+                // SAFETY: the context of the Card is current on this thread.
                 unsafe { (card.gl.glFinish)() };
                 scene.trace.iter_mut().for_each(crate::trace::Trace::ends);
             }
@@ -532,6 +541,7 @@ fn what_the_suns_map_costs() {
                 scene.camera.yaw += 0.003;
                 scene.step(now).unwrap();
                 scene.draw().unwrap();
+                // SAFETY: the context of the Card is current on this thread.
                 unsafe { (card.gl.glFinish)() };
                 scene.trace.iter_mut().for_each(crate::trace::Trace::ends);
             }
@@ -560,6 +570,7 @@ impl Place {
 
     fn sized(gl: &Functions, [wide, high]: [i32; 2]) -> Self {
         let (mut target, mut buffers) = (0, [0; 2]);
+        // SAFETY: the context of the Card is current on this thread; there is room for one name and for two.
         unsafe {
             (gl.glGenFramebuffers)(1, &mut target);
             (gl.glBindFramebuffer)(FRAMEBUFFER, target);
@@ -578,6 +589,8 @@ impl Place {
     fn read(&self, gl: &Functions) -> Vec<[u8; 4]> {
         let [wide, high] = self.0;
         let mut pixels = vec![[0_u8; 4]; (wide * high) as usize];
+        // SAFETY: the context of the Card is current on this thread; the list has four bytes for
+        // each pixel.
         unsafe { (gl.glReadPixels)(0, 0, wide, high, RGBA, BYTES, pixels.as_mut_ptr().cast()) };
         pixels
     }

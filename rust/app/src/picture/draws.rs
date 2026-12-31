@@ -8,7 +8,6 @@ use anno_render::collapse::{self, Collapse};
 use anno_render::depth_blur::{self, DepthBlur};
 use anno_render::dust_shade::Falls;
 use anno_render::gl::FRAMEBUFFER;
-use anno_render::gl::FRAMEBUFFER_BINDING;
 use anno_render::gl::Gl;
 use anno_render::ground::{Area, Floor, Ground, Look};
 use anno_render::hole::Hole;
@@ -32,7 +31,7 @@ impl Scene {
     /// `draw`, on the window itself. What a new model makes ready (ripples, shadows) may have left
     /// a picture of its own as the place to draw to, and then the window would stay black.
     pub(super) fn draw_in_window(&mut self) -> Result<(), String> {
-        unsafe { (self.model.gl().glBindFramebuffer)(FRAMEBUFFER, 0) };
+        self.model.gl().glBindFramebuffer(FRAMEBUFFER, 0);
         self.draw()
     }
 
@@ -136,8 +135,7 @@ impl Scene {
         let cut = self.cut();
         self.model.cuts(cut);
         self.model.glow = self.slice.glow(self.block.diagonal());
-        let mut into = 0;
-        unsafe { (self.model.gl().glGetIntegerv)(FRAMEBUFFER_BINDING, &mut into) };
+        let into = self.model.gl().bound_frame();
         self.model.eye = self.camera.way_off();
         // The lowest level of Anno 117 shifts every other picture and joins them.
         let straight = (projection, view);
@@ -177,7 +175,7 @@ impl Scene {
             self.model.draw_through(rest, &projection, &view, nothing)?;
             self.model.draw_cut(&projection, &view)?;
             self.draws_hand(&projection, &view)?;
-            self.plain.end(self.model.gl(), into as u32)?;
+            self.plain.end(self.model.gl(), into)?;
             self.surrounds(&projection, &view, size)?;
             return self.names.draw(self.model.gl(), size);
         }
@@ -373,7 +371,6 @@ impl Scene {
         let (ground, seconds) = (height, self.lived);
         self.finish.seen = Some(shimmer_117::Seen { projection, view, ground, seconds });
         let (gl, light) = (self.model.gl(), &self.model.light);
-        let into = into as u32;
         let depth = match self.wishes.blurred {
             true => Some(self.finish.copy_depth(gl)?),
             false => None,
