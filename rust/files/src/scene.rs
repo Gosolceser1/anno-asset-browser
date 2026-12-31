@@ -34,20 +34,6 @@ pub struct Stand {
     pub farm: u32,
 }
 
-/// What goes when the one *at* that place of *all* is torn down, in the order in which it goes: with the building of a farm
-/// its modules, before it and in the order in which the farm has them; a module goes alone. So both games do it: the function
-/// that destroys an object first calls itself for each module that the building owns, then goes on with the building
-/// (Anno 1800 0x140c16b80 with bit 15 of its flags, which the tool for tearing down sets, 0x14027ef60; Anno 117 0x143382190,
-/// 0x1433821a3).
-pub fn torn_down(all: &[Stand], at: usize) -> Vec<usize> {
-    let Some(own) = all.get(at) else { return Vec::new() };
-    let mut farm = (0..all.len()).filter(|&one| own.farm > 0 && all[one].farm == own.farm);
-    if farm.next() != Some(at) {
-        return vec![at];
-    }
-    farm.chain([at]).collect()
-}
-
 /// The lowest and highest x of what an object stands on.
 pub type Extent = [f64; 2];
 
@@ -411,15 +397,6 @@ mod tests {
         let [low, high] = extent(&own, 90.0);
         assert!(low.abs() < 1e-9 && (high - 5.0).abs() < 1e-9);
         assert_eq!(extent(&Markers::default(), 0.0), [-4.0, 4.0]);
-    }
-
-    #[test]
-    fn a_building_goes_after_its_fields() {
-        let one = |farm| Stand { cfg: "a.cfg".into(), farm, ..Stand::default() };
-        let all = [0, 1, 1, 2, 1].map(one);
-        assert_eq!(torn_down(&all, 1), [2, 4, 1]);
-        assert_eq!((torn_down(&all, 2), torn_down(&all, 0)), (vec![2], vec![0]));
-        assert_eq!((torn_down(&all, 3), torn_down(&all, 9)), (vec![3], vec![]));
     }
 
     #[test]

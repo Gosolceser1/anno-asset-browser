@@ -150,6 +150,27 @@ fn placed(field: &Drawn, piece: &Piece) -> Placed {
     Placed { guid: field.guid, place: [x + right, 0.0, z + down], turn, ..Placed::default() }
 }
 
+/// A ground laid from the pieces *files* over the parts that *covers* names (`Field`), *wide* tiles in a row, with its
+/// middle in the middle. Also how many tiles stay without a piece. The rule is that of a farm's field
+/// (0x142637630 has one caller, which goes through quays, patterns and fields alike: `assets-and-packages.md`).
+pub fn ground(
+    game: &Game,
+    files: &[String],
+    is_directed: bool,
+    covers: &[bool],
+    wide: usize,
+) -> Result<(Vec<Stand>, usize), String> {
+    let rules = Program::open(&game.exe()).and_then(|exe| Rules::read(&exe))?;
+    let (found, bare) = Folder::new(&rules, is_directed, files).laid(covers, wide, [0, 0]);
+    let tiles = wide / 4;
+    let middle = [tiles, covers.len() / wide].map(|own| own as f32 / 2.0);
+    let one = |piece: &Piece| {
+        let turn = f32::from(piece.eighths) * std::f32::consts::FRAC_PI_4;
+        stand(&files[piece.file], [0, 1].map(|at| piece.place[at] - middle[at]), turn)
+    };
+    Ok((found.iter().map(one).collect(), bare))
+}
+
 /// That building with it, for --fields and for a test.
 pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
     let owners = shelf.modules()?;
