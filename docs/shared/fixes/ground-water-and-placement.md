@@ -2745,9 +2745,9 @@ Scope: Anno 117 only, installed `Anno117.exe` build 390 below `0x1478ed000` + sh
 
 ### Counts
 
-- **PROVEN:** ~22 rows/facts + 6 formulas + numeric checks below boundary: pipeline/gates/parser grammar/13 wall cfgs/chooser+callback/4 border scanners (borders,turns,run fill,c180,position,height)/dispatcher/2 corner helpers tables+rotations+own-mismatch/quaternion/height/shipped counts (base+dlc03 9 tops+13 walls; 3 quay assets; 34 quay_street cfgs not walls)/lead corrections.
+- **PROVEN:** 16 exe address rows + shipped facts + 6 formulas + numeric checks below boundary: pipeline/gates/parser grammar/13 wall cfgs/chooser+callback/4 border scanners (borders,turns,run fill,c180,position,height)/dispatcher/2 corner helpers tables+rotations+own-mismatch/quaternion/height/shipped counts (base+dlc03 9 tops+13 walls; 3 quay assets; 34 quay_street cfgs not walls)/lead corrections.
 - **INFERRED:** 5 (protected folder builder sets +0x4a/+0x49; shared-fence vector same-owner; protected pass invokes scanners then corner dispatcher and no extra water test; c180 bridges 0.25+0.25 tile shortfall; viewer fences slant numbering equals engine diagonal cells).
-- **UNKNOWN:** 7 (bodies of protected `0x14b000250`, `0x14b022300`, `0x14a2999e0`, `0x1482ef4b0`, `0x14a29e690`, `0x1506816b0`, `0x14b019130`, `0x14b002550`; protected pass gate/Category; writer/meaning +0x66/+0x67; list1 cxxx not requested; HarborPropFeature interaction; rasterizer of 4-bit coverage grid).
+- **UNKNOWN:** 7 groups / 13 items (bodies of 8 protected targets `0x14b000250`, `0x14b022300`, `0x14a2999e0`, `0x1482ef4b0`, `0x14a29e690`, `0x1506816b0`, `0x14b019130`, `0x14b002550`; protected pass gate/Category; writer/meaning +0x66/+0x67; list1 cxxx not requested; HarborPropFeature interaction; rasterizer of 4-bit coverage grid; meaning of the 12-bit 4095 placement roll / `obj+0x30`/`obj+0x2c`; field names of placement record).
 - **NOT FOUND:** 0 (no water/land test and no separate water-end cfg).
 - **Not read:** any 117 byte at/above `0x1478ed000`; highest code address read `0x142642b49`; data bytes `0x145597230..` and `0x14559e090..`.
 
