@@ -1,8 +1,8 @@
 //! The objects in the banks of Anno 1800. Each is read whole and has to end on its last byte, so that a wrong width
 //! shows as an error and not as a wrong sound.
 use crate::bank::{
-    By, ByState, Change, Jump, Node, Numbered, Object, Prop, Props, Reach, Source, What, added,
-    attenuation, blend, curves, kinds, place, silence, skip_bus, skip_changed, turns,
+    By, ByState, Change, Crowd, Jump, Node, Numbered, Object, Prop, Props, Reach, Source, What,
+    added, attenuation, blend, curves, kinds, place, silence, skip_bus, skip_changed, turns,
 };
 use crate::bytes::Reader;
 use crate::curves::{Curve, Drives, Filter, Pass};
@@ -12,13 +12,15 @@ const fn named(number: u8, prop: Prop, whole: bool) -> Numbered {
 }
 
 /// AkPropID_128 of wwiser.
-pub(crate) const PROPS: [Numbered; 16] = [
+pub(crate) const PROPS: [Numbered; 18] = [
     named(0x00, Prop::Volume, false),
     named(0x02, Prop::Pitch, false),
     named(0x03, Prop::Filter(Filter::Own(Pass::Low)), false),
     named(0x04, Prop::Filter(Filter::Own(Pass::High)), false),
     named(0x05, Prop::BusVolume, false),
     named(0x06, Prop::MakeupGain, false),
+    named(0x07, Prop::Rank, false),
+    named(0x08, Prop::RankAfar, false),
     named(0x0c, Prop::Across, false),
     named(0x0f, Prop::Delay, true),
     named(0x11, Prop::Probability, false),
@@ -70,12 +72,13 @@ fn node(from: &mut Reader) -> Result<Node, String> {
     }
     from.skip(1)?;
     let (bus, parent) = (from.u32()?, from.u32()?);
-    from.skip(1)?;
+    let rank = from.u8()?;
     let props = Props::read(from, &PROPS)?;
     let placing = place(from)?;
+    let crowd = Crowd::of_node(from, rank)?;
     let reach = Reach::of(placing.as_ref(), &props);
     let states = states(from)?;
-    Ok(Node { props, parent, bus, reach, placing, states, curves: own_curves(from)? })
+    Ok(Node { props, parent, bus, reach, placing, states, curves: own_curves(from)?, crowd })
 }
 
 /// What states of the game change; how much, an object of its own says for each.
@@ -162,8 +165,8 @@ fn bus(from: &mut Reader) -> Result<Object, String> {
         from.skip(4)?;
     }
     let props = Props::one_value(from, &PROPS)?;
-    skip_bus(from, 7, 6)?;
+    let crowd = skip_bus(from, 7, 6)?;
     let curves = own_curves(from)?;
     let states = states(from)?;
-    Ok(Node { props, parent, curves, states, ..Node::default() }.with(What::Bus))
+    Ok(Node { props, parent, curves, states, crowd, ..Node::default() }.with(What::Bus))
 }

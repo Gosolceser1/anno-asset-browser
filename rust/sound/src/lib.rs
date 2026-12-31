@@ -20,6 +20,7 @@ pub mod happens;
 pub mod index;
 pub mod library;
 mod limiter;
+pub mod limits;
 pub mod media;
 pub mod mixer;
 pub mod names;
