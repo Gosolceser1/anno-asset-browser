@@ -5572,3 +5572,34 @@ of length / speed. Woodcutters and hunters are OURS here: their ways are fitted 
 Anno 117's people keep one speed in the game itself (the plain planner), so they still start and stop at once. What turns at once now: a
 cart that begins its way (it looks along the way at once, as in the game) and the place where a round begins again. NOT mended: the feet;
 a cart of Anno 1800 goes 2 to 5.8 times what its feet cover (job 231).
+
+## Who is on the fields of a farm: every one drawn for itself (S34, 2026-12-30)
+
+User: "on the farm fields feedbacks are incorrect. they look the same in the game all different".
+
+- **What was wrong (ours).** `People` remembered its random source by the name of the file, so all fields of a farm
+  with the same file got the same people and animals, with the same sequences, in step. Now it remembers it by file and
+  place (`People::on_at`): each field draws its own, and the same place keeps them when it is drawn again.
+- **How the games do it:** one random source, from which every object draws in turn. For the hands who walk about:
+  - Anno 1800, the spawner's step `0x140bef4e0` (its call at `0x140bef99e`) makes one unit at a time with `0x141888b90`.
+    That draws a number from 0 to 1 (`0x141888c74`, `0x141fa9690(rng, 0, 1)`) and takes the first unit of the class at
+    which the sum of the shares, `sum(RelativeProbability of the units up to it) / sum of all`, reaches it
+    (`0x141888c90` to `0x141888cb1`; at most 8 units, and the last one needs no comparison). It then writes the class
+    into the unit (`+0x54`). Our program: `chain_carts::picked` in `rust/app/src/field_workers.rs`, for each hand.
+  - Anno 117, the spawner's step `0x143d4a440` asks `0x143d4a280` for the class: a list of (class, how many of it), of
+    which one is drawn by that number as its weight (`0x143d6df20` with the sum of all). `0x143d419b0` then makes the
+    unit. Our program: `mixed` in the same file.
+  - Both were right in our program already: a hand has its own model, work and moment. A unit is one model
+    (`TrafficFeedbackUnit/CfgPath`); it has no variations of its own.
+
+| Farm, all farms counted: 0 copies after | who belongs to the fields | had a copy in step before |
+|---|---|---|
+| Anno 1800 agriculture_04 | 15 | 15, up to 8 the same |
+| Anno 1800 agriculture_colony01_08 | 48 | 48, up to 24 the same |
+| Anno 1800 agriculture_colony01_09 | 96 | 80, up to 5 the same |
+| Anno 117 pasture_wool | 26 | 16, up to 2 the same |
+| Anno 117 pasture_pigs | 44 | 27, up to 3 the same |
+| Anno 117 marsh_aurochs | 70 | 70, up to 5 the same |
+
+The hands who walk about had no copy in step before either (6 to 18 a farm). Counted by
+`how_alike_those_on_the_fields_are` in `rust/app/src/smooth.rs`.

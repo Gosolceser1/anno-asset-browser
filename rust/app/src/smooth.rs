@@ -5,13 +5,14 @@ use std::collections::BTreeMap;
 use anno_files::animation::Animations;
 use anno_files::cfg::{Node, resolved};
 use anno_files::game::Game;
-use anno_files::people::{Actor, Timeline};
+use anno_files::people::{Actor, Asked, Timeline};
 use anno_files::sequence::Sequences;
 use anno_files::skeleton::{Layer, Skeleton};
 use anno_files::whole_chain::Chains;
 
 use crate::chain_scene;
 use crate::field_workers;
+use crate::fields::Farm;
 use crate::shelf::Shelf;
 
 /// Pictures a second.
@@ -181,6 +182,64 @@ fn how_evenly_all_walk_and_drive() {
             println!("EVEN {:?} {what}: {told}", shelf.game.which);
             let all: Vec<&Actor> = all.iter().collect();
             feet(&shelf.game, &all, &format!("{:?} {what}", shelf.game.which));
+        }
+    }
+}
+
+/// How alike they are: who they are, what they play, and how many do the same at the same moment.
+fn alike(all: &[Actor]) -> String {
+    let (mut looks, mut plays, mut same) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+    for own in all {
+        *looks.entry(own.cfg.clone()).or_insert(0) += 1;
+        let mut clips: Vec<_> = own.timeline.clips.iter().map(|own| own.sequence).collect();
+        clips.sort_unstable();
+        clips.dedup();
+        *plays.entry(clips).or_insert(0) += 1;
+        *same.entry(format!("{:?} {:?}", own.cfg, own.timeline)).or_insert(0) += 1;
+    }
+    let copies: usize = same.values().filter(|own| **own > 1).sum();
+    let most = same.values().max().copied().unwrap_or(0);
+    format!(
+        "{} are there: {} models, {} sets of sequences, {copies} have a copy in step, at most \
+         {most} the same",
+        all.len(),
+        looks.len(),
+        plays.len(),
+    )
+}
+
+/// Farms with fields (S34): who works there, and who belongs to the fields themselves, once drawn
+/// by the file alone and once for each of the fields.
+#[test]
+#[ignore = "needs the installed games: ANNO_GAMES"]
+fn how_alike_those_on_the_fields_are() {
+    for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+        let shelf = Shelf::read(folder.as_ref()).unwrap();
+        let owners = shelf.modules().unwrap();
+        for cfg in owners.all.iter().filter_map(|own| own.files.first()) {
+            let Some(farm) = Farm::of(&shelf.game, owners, &shelf.layouts, cfg) else { continue };
+            let name = cfg.rsplit('/').next().unwrap_or_default();
+            let hands: Vec<Actor> = field_workers::in_scene(&shelf, &farm.stands)
+                .into_iter()
+                .map(|own| own.0)
+                .collect();
+            if !hands.is_empty() {
+                println!("ALIKE {:?} {name}, hands: {}", shelf.game.which, alike(&hands));
+            }
+            let (mut before, mut after) = (Vec::new(), Vec::new());
+            for own in &farm.stands[1..] {
+                let opening = crate::cast::opening(&own.cfg, &shelf.game, &shelf.catalogue);
+                let Some(people) = opening.people else { continue };
+                let asked = Asked::default();
+                let place = own.place().position;
+                before.extend(people.on(&own.cfg, &asked, &shelf.game).unwrap_or_default().actors);
+                let found = people.on_at(&own.cfg, place, &asked, &shelf.game);
+                after.extend(found.unwrap_or_default().actors);
+            }
+            if !after.is_empty() {
+                println!("ALIKE {:?} {name}, by file: {}", shelf.game.which, alike(&before));
+                println!("ALIKE {:?} {name}, by field: {}", shelf.game.which, alike(&after));
+            }
         }
     }
 }

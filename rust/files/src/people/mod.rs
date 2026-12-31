@@ -168,13 +168,20 @@ impl People {
 
     /// The people of the object *cfg*; None: it has no .fc, or one that is damaged.
     pub fn on(&self, cfg: &str, asked: &Asked, game: &Game) -> Option<Found> {
+        self.on_at(cfg, [0.0; 3], asked, game)
+    }
+
+    /// The same for the one of several that stands there. As in the games each of them draws its own people; those of
+    /// one place stay the same.
+    pub fn on_at(&self, cfg: &str, place: [f64; 3], asked: &Asked, game: &Game) -> Option<Found> {
         let cfg = cfg.to_lowercase();
         let document = self.document(&cfg, game)?;
         let guids = self.assets.of(&cfg);
         let state = asked.state.unwrap_or_else(|| self.assets.state(guids, &document.states, &self.numbers));
-        let mut source = self.source(&cfg);
+        let key = Self::key(&cfg, place);
+        let mut source = self.source(&key);
         let mut found = self.plan(&cfg, &document, state, asked.ground, &mut source, game);
-        if let Some(twister) = self.first_draws(&cfg, source) {
+        if let Some(twister) = self.first_draws(key, source) {
             *self.twister.borrow_mut() = twister;
         }
         (found.state, found.states) = (state, self.states_of(&document));
@@ -231,22 +238,24 @@ impl People {
         self.assets.reach(self.which, own, lot, self.numbers.reach.as_ref()?)
     }
 
-    /// The same for an object under both of its names.
-    fn key(cfg: &str) -> &str {
-        cfg.strip_prefix("shared/").or_else(|| cfg.strip_prefix("data/")).unwrap_or(cfg)
+    /// The same for an object under both of its names, in one place.
+    fn key(cfg: &str, place: [f64; 3]) -> String {
+        let own = cfg.strip_prefix("shared/").or_else(|| cfg.strip_prefix("data/")).unwrap_or(cfg);
+        let [x, y, z] = place.map(|own| (own * 100.0).round() as i64);
+        if [x, y, z] == [0; 3] { own.into() } else { format!("{own} {x} {y} {z}") }
     }
 
-    fn source(&self, cfg: &str) -> Twister {
-        self.starts.borrow().get(Self::key(cfg)).cloned().unwrap_or_else(|| self.twister.borrow().clone())
+    fn source(&self, key: &str) -> Twister {
+        self.starts.borrow().get(key).cloned().unwrap_or_else(|| self.twister.borrow().clone())
     }
 
     /// After an object has drawn for the first time, the others go on from there: the generator *after* it.
-    fn first_draws(&self, cfg: &str, after: Twister) -> Option<Twister> {
+    fn first_draws(&self, key: String, after: Twister) -> Option<Twister> {
         let mut starts = self.starts.borrow_mut();
-        if starts.contains_key(Self::key(cfg)) {
+        if starts.contains_key(&key) {
             return None;
         }
-        starts.insert(Self::key(cfg).into(), self.twister.borrow().clone());
+        starts.insert(key, self.twister.borrow().clone());
         Some(after)
     }
 
