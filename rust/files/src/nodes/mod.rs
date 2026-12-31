@@ -4,6 +4,7 @@
 mod read;
 pub mod rocks;
 pub(crate) mod source;
+pub mod wind;
 mod work;
 
 use std::collections::HashMap;
@@ -103,6 +104,12 @@ fn worked(operation: &str, inputs: &[Input]) -> Option<Input> {
         ("abs", [Number(a)]) => a.abs(),
         ("sign", [Number(a)]) => sign(*a),
         ("sqrt", [Number(a)]) => a.max(0.0).sqrt(),
+        ("sin", [Number(a)]) => a.sin(),
+        ("cos", [Number(a)]) => a.cos(),
+        ("trunc", [Number(a)]) => a.trunc(),
+        ("frac", [Number(a)]) => a - a.floor(),
+        ("fmod", [Number(a), Number(b)]) if *b != 0.0 => a % b,
+        ("length", [Triple(a)]) => dot(a, a).sqrt(),
         ("saturate", [Number(a)]) => a.clamp(0.0, 1.0),
         ("mix", [Number(a), Number(b), Number(share)]) => a + (b - a) * share,
         ("dot", [Triple(a), Triple(b)]) => dot(a, b),
@@ -114,6 +121,8 @@ fn worked(operation: &str, inputs: &[Input]) -> Option<Input> {
         ("vmax", [Triple(a), Triple(b)]) => return each(f64::max, a, b),
         ("vabs", [Triple(a)]) => return Some(Triple(a.map(f64::abs))),
         ("vsign", [Triple(a)]) => return Some(Triple(a.map(sign))),
+        ("vsin", [Triple(a)]) => return Some(Triple(a.map(f64::sin))),
+        ("vfrac", [Triple(a)]) => return Some(Triple(a.map(|own| own - own.floor()))),
         ("scale", [Triple(a), Number(by)]) => return Some(Triple(a.map(|own| own * by))),
         ("vpow", [Triple(a), Number(by)]) => return Some(Triple(a.map(|own| power(own, *by)))),
         ("vmix", [Triple(a), Triple(b), Number(share)]) => {

@@ -18,6 +18,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [What Blender's own source says we can lean on (2026-12-30)](#what-blenders-own-source-says-we-can-lean-on-read-on-githubcomblenderblender-branch-main-2026-12-30)
 - [What the installed Blender 5.3.1 can do (F60, step 0, tried 2026-12-30)](#what-the-installed-blender-531-can-do-f60-step-0-tried-2026-12-30)
 - [What the corners say of wind and ground is in the file (F60, step 1, 2026-12-30)](#what-the-corners-say-of-wind-and-ground-is-in-the-file-f60-step-1-2026-12-30)
+- [The wind moves plants, fields and rippling cloth in Blender (F60, step 2, 2026-12-30)](#the-wind-moves-plants-fields-and-rippling-cloth-in-blender-f60-step-2-2026-12-30)
 
 ## Open issues
 
@@ -225,7 +226,9 @@ objects made for it, and the result compared in numbers with the formula. Not tr
 | Pictures that face the camera | works with a limit | they face the scene's camera (1.7e-7); they do not turn with the free view of the window |
 | A value of a material that changes with the frame (driver) | works | also while Blender does not run scripts of a file by itself |
 | Sounds as speakers | does not, without a window | a mixdown is silent at 1 m and at 20 m; the same sound in the sequencer is heard. In the window: NOT tried |
-| A picture cut into frames for each particle; light that adds; displacement in EEVEE | NOT tried yet | the scripts wait for a turn that draws |
+| A picture cut into frames, a different one for each particle | works | the right one of four colours at both particles in both frames |
+| Particles that add their light, and that cover by half | works | 0.5 light over 0.2: 0.70 added, 0.35 half covered |
+| Displacement moves the mesh in EEVEE | works | half a metre up is 45 rows of the picture, as worked out; with "bump" alone it stays |
 
 What follows for the next steps:
 
@@ -238,7 +241,7 @@ What follows for the next steps:
 
 - **DONE, both games:** each mesh that has colours at its corners carries them in the GLB as `_ANNO_COLOR`, four floats from 0 to 1 in the
   order of the game's file (red, green, blue, alpha as `rdm.rs` reads them). Blender makes a mesh attribute of that name by itself. What
-  each number means is different for each game and shader; nothing in Blender uses it before step 2 (wind).
+  each number means is different for each game and shader; since step 2 the wind uses it.
   Code: `rust/export/src/shapes.rs` (`SAID`). `_ANNO_PIVOT` (three floats) stands beside it only where a mesh of flying pieces has larger
   numbers there than a colour holds; none of the eleven objects below has one, so it is tried by a small test only.
 - The line "N meshes with what the corners say of wind and ground" is gone from "Not in the file". The lines for materials that the wind
@@ -249,3 +252,55 @@ What follows for the next steps:
   Blender keeps one of each. The script of "Open in Blender" keeps the data: 9 of 23 meshes of the clipper, as in the file.
 - A file grows by 16 bytes for each corner that has a colour.
 - NOT checked: the "Greco gateway", which belongs to a mod; a look in Blender's window.
+
+## The wind moves plants, fields and rippling cloth in Blender (F60, step 2, 2026-12-30)
+
+- **DONE, both games:** "Open in Blender" gives each object that the wind moves a modifier "Anno wind". Play the timeline and it moves. The
+  arrow "Wind" in the scene says where it blows to: turn it, and all turns with it; its property `light` names the light file whose
+  `WindStrength` is taken.
+- **The formulas are the games' own.** `rust/files/src/nodes/wind.rs` takes the functions out of each game's shipped shader source when the file
+  is written and turns them into a list of calculation steps; no formula and no number of them is typed in our code. A function that is not
+  there, or `TeaRand` written in another way than the known one, is NOT FOUND: nothing moves, and the export says why.
+
+| Game | What | Function of the game | File of the game |
+|---|---|---|---|
+| Anno 1800 | plants, grass | `ComputeWind`, called as prop_plant.fx and prop_terrain_object.fxh do | functions.fxh |
+| Anno 1800 | farm fields | `ComputeFieldWind` | functions_prop.fxh |
+| Anno 1800 | cloth that ripples | `ApplyWindRipplesVS` | functions_environment.fxh |
+| Anno 117 | plants | `ComputeWind`; 0.3 of the place stays (model_common.fxh) | functions_wind.fxh |
+| Anno 117 | river plants | `ComputeRiverMovement` | functions_vegetation.fxh |
+| Anno 117 | cloth that ripples | `ApplyWindRipplesVS`, its own | functions_environment.fxh |
+
+- **How strong it is:** the gust formula of each exe (`rust/files/src/wind.rs`) with the `WindStrength` of the region's light, four numbers a second for
+  ten minutes, as a curve in Blender. Between two of them it is a straight line; after ten minutes it begins again. That is ours: a whole
+  round of the game's gusts takes 6,283 seconds.
+- **Where it is in the file:** the steps, the two pictures of the wind and the curve once in `asset.extras.annoRda.wind` (`rust/export/src/breeze.rs`); in each
+  material `extras.annoRda.wind` with its numbers; in each primitive `extras.slot`. `tools/blender-scripts/blender_wind.py` makes the nodes.
+- **Both ways of opening:** from the finished GLB, and from the .cfg through the add-on. The add-on's meshes have no corner colours, so they take them
+  from the GLB at the same place. The add-on writes the model file of each mesh into its property `anno_model`, because a prop names only
+  its .prp.
+- **Measured** in Blender 5.3.1 without a window. A second script works the shader text out by hand, at frames 0, 7, 61, 1000 and 20,000 and two
+  directions of the wind, on one object of each kind. Largest difference, beside how far it moves:
+
+| Object | Difference | Moves |
+|---|---|---|
+| Anno 1800 plant | 7.9e-7 | 0.0094 |
+| Anno 1800 grass | 5.8e-7 | 0.062 |
+| Anno 1800 field | 1.6e-6 | 0.115 |
+| Anno 1800 ripples | 9e-8 | 0.0014 |
+| Anno 117 plant | 6.9e-4 | 0.212 |
+| Anno 117 river plant | 8.5e-7 | 0.045 |
+| Anno 117 ripples | 6.6e-5 | 0.198 |
+
+- The larger difference of Anno 117's plants is INFERRED to be rounding: `TeaRand` gives numbers up to 4,294,967,295, and what is left of them in 32-bit
+  numbers decides when a leaf trembles. `TeaRand` itself is right in Blender: 500 pairs, no difference beyond that rounding.
+- The add-on's way gives the same places as the GLB on five objects (largest difference 2.1e-5). Those five also pass our check that saves, opens
+  again and writes a .cfg.
+- **Not like the game, on purpose:** Anno 117 lets the wind of plants fade with the distance from the camera; here it blows wholly everywhere. The wind
+  keeps its direction; in the game it turns now and then. The region is chosen by the path of the object, as in the viewer when no asset
+  names one.
+- **CLOSE, not exact:** the ripples read their picture at a quarter of its size; Blender's copy is averaged from the large one, the game has its own.
+- **Still in "Not in the file"**, each by name: cloth that hangs and blows by itself (cloth.fx), small waves that the wind draws on a surface, gusts that make
+  plants brighter. They replace the one line "wind or a river that moves it".
+- NOT checked: a look in Blender's window or a rendered picture; an object whose mesh hangs on joints; how fast it plays in a large scene. One
+  model file that is there with several materials moves as the first of them, and Blender's log says so.

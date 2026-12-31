@@ -76,8 +76,10 @@ fn place(letter: char) -> Result<usize, NotFound> {
 
 /// The operation for all three numbers at once.
 fn of_triples(operation: &str) -> Option<&'static str> {
-    const ALL: [&str; 10] =
-        ["vadd", "vsub", "vmul", "vdiv", "vmin", "vmax", "vabs", "vsign", "vmix", "vpow"];
+    const ALL: [&str; 12] = [
+        "vadd", "vsub", "vmul", "vdiv", "vmin", "vmax", "vabs", "vsign", "vmix", "vpow", "vsin",
+        "vfrac",
+    ];
     ALL.into_iter().find(|own| &own[1..] == operation)
 }
 
@@ -88,6 +90,12 @@ impl Thing {
 
     pub fn unknown(size: usize, own: Input) -> Self {
         Self::Value(value(size, own, None))
+    }
+
+    /// A matrix of these.
+    pub fn rows(own: &[Self]) -> Result<Self, NotFound> {
+        let own: Result<_, _> = own.iter().cloned().map(Self::value).collect();
+        own.map(|own| Self::Rows(Rc::new(own)))
     }
 
     pub fn fields(own: Vec<(String, Self)>) -> Self {
@@ -219,7 +227,12 @@ impl Shader {
     }
 
     fn known(&self, name: &str, scope: &Scope) -> Option<Thing> {
-        named(scope, name).or_else(|| self.names.get(name)).cloned()
+        let own = named(scope, name).or_else(|| self.names.get(name)).cloned();
+        own.or_else(|| match name {
+            "true" => Some(Thing::number(1.0)),
+            "false" => Some(Thing::number(0.0)),
+            _ => None,
+        })
     }
 
     fn value(&mut self, own: &Expression, scope: &mut Scope) -> Known {
@@ -262,6 +275,12 @@ impl Shader {
                 self.two(sign, left, right)?
             }
             Expression::Call(name, inputs) => return self.call(name, inputs, scope),
+            Expression::Either(question, yes, no) => {
+                let Input::Number(answer) = self.value(question, scope)?.own else {
+                    return missing("a ? that is known");
+                };
+                return self.thing(if answer == 0.0 { no } else { yes }, scope);
+            }
         };
         Ok(Thing::Value(own))
     }
@@ -496,8 +515,15 @@ impl Shader {
             // The program that draws does it.
             return self.empty("float3");
         }
-        if name.starts_with("SAMPLETEXTURE2D") {
+        if name.starts_with("SAMPLETEXTURE2D") || name.starts_with("SAMPLE_BINDLESS_TEXTURE2D") {
             return self.sampled(name, inputs, scope).map(Thing::Value);
+        }
+        match (name, inputs) {
+            ("MATERIAL_CONSTANT", [_, own]) => return self.thing(own, scope),
+            ("MATERIAL_TEX_INDEX", [_, Expression::Name(own)]) => {
+                return Ok(Thing::Named(own.clone()));
+            }
+            _ => {}
         }
         if self.functions.iter().any(|own| own.name == name) {
             return self.function(name, inputs, scope);
@@ -530,6 +556,18 @@ impl Shader {
 
     /// What the language itself has.
     fn built_in(&mut self, name: &str, all: &[Rc<Value>]) -> Known {
+        if let ("int", [own]) = (name, all)
+            && own.size == 1
+        {
+            return Ok(value(1, self.program.step("trunc", vec![own.own.clone()]), None));
+        }
+        if let ("TeaRand", [a, b], Some(Thing::Struct(numbers))) =
+            (name, all, self.names.get("TeaRand"))
+        {
+            let numbers = numbers.iter().filter_map(|own| own.1.input());
+            let inputs = [a.own.clone(), b.own.clone()].into_iter().chain(numbers).collect();
+            return Ok(value(1, self.program.step("tea", inputs), None));
+        }
         if let Some(size) = size(name) {
             let mut parts = Vec::new();
             for own in all {
@@ -560,10 +598,16 @@ impl Shader {
             ("cross" | "normalize", all) => {
                 let operation = if name == "cross" { "cross" } else { "normalize" };
                 let inputs = all.iter().map(|own| own.own.clone()).collect();
-                Ok(value(3, self.program.step(operation, inputs), None))
+                let size = all.first().map_or(3, |own| own.size.min(3));
+                Ok(value(size, self.program.step(operation, inputs), None))
+            }
+            // Two numbers have a nought as their third.
+            ("length", [own]) if matches!(own.size, 2 | 3) => {
+                Ok(value(1, self.program.step("length", vec![own.own.clone()]), None))
             }
             _ => {
-                const PLAIN: [&str; 6] = ["min", "max", "abs", "sign", "sqrt", "saturate"];
+                const PLAIN: [&str; 10] =
+                    ["min", "max", "abs", "sign", "sqrt", "saturate", "sin", "cos", "frac", "fmod"];
                 let own = PLAIN.into_iter().find(|own| *own == name);
                 self.both(own.ok_or_else(|| NotFound(name.into()))?, all.to_vec(), None)
             }
@@ -573,8 +617,8 @@ impl Shader {
     fn sampled(&mut self, name: &str, inputs: &[Expression], scope: &mut Scope) -> Known {
         let [Expression::Name(picture), _, at, further @ ..] = inputs else { return missing(name) };
         let at = self.value(at, scope)?.own.clone();
-        let picture = match self.names.get(picture) {
-            Some(Thing::Named(own)) => own.clone(),
+        let picture = match self.known(picture, scope) {
+            Some(Thing::Named(own)) => own,
             _ => picture.clone(),
         };
         let mut all = vec![Input::Name(picture)];

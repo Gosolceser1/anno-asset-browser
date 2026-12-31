@@ -113,6 +113,30 @@ impl WindRules {
     }
 }
 
+/// How strong the wind is from second 0 on, for what cannot work it out itself, as a file. A whole round of the gusts of
+/// both games takes more than an hour and a half.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Course {
+    /// Seconds between two numbers.
+    pub every: f64,
+    pub strength: Vec<f64>,
+    /// `Wind::blown` of a wind that keeps its direction: how far.
+    pub blown: Vec<f64>,
+}
+
+impl WindRules {
+    /// *many* numbers after the first one, *every* so many seconds.
+    pub fn course(&self, ambient: f64, every: f64, many: usize) -> Course {
+        let at = |number: usize| self.strength(number as f64 * every, ambient);
+        let strength: Vec<f64> = (0..=many).map(at).collect();
+        let mut blown = vec![0.0];
+        for two in strength.windows(2) {
+            blown.push(blown[blown.len() - 1] + (two[0] + two[1]) / 2.0 * every);
+        }
+        Course { every, strength, blown }
+    }
+}
+
 fn rules_1800(program: &Program) -> Option<WindRules> {
     let one = |address: u64, code: &str| {
         loads(program, address, &format!("{code}????????"), [code.len() / 2 + 4]).map(|own| own[0])
@@ -287,6 +311,24 @@ mod tests {
         degree: 0.01,
         limit: 2.0,
     };
+
+    #[test]
+    fn a_course_of_gusts_is_that_of_the_wind() {
+        let Gust::Anno117 { around, half, reach, one, most, .. } = RULES.gust else { panic!() };
+        let gust = Gust::Anno117 { clock: 1000.0, around, pace: 0.7, half, reach, one, most };
+        let rules = WindRules { gust, ..RULES };
+        let own = rules.course(1.0, 0.25, 400);
+        assert_eq!((own.strength.len(), own.blown.len()), (401, 401));
+        let mut wind = Wind::new(rules, None, 1.0, 1).held(0.0);
+        for number in [0, 4, 77, 399] {
+            let seconds = number as f64 * own.every;
+            assert!((own.strength[number] - wind.at(seconds).1).abs() < 1e-9);
+            // `Wind::blown` adds up by whole seconds: too coarse for these quick gusts.
+            let fine = |step: usize| wind.at((step as f64 + 0.5) / 1000.0).1 / 1000.0;
+            let blown: f64 = (0..number * 250).map(fine).sum();
+            assert!((own.blown[number] - blown).abs() < 0.01, "{} {blown}", own.blown[number]);
+        }
+    }
 
     #[test]
     fn each_game_says_when_it_turns() {

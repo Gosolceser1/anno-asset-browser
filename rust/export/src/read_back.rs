@@ -303,3 +303,73 @@ fn what_an_asset_puts_on_an_object_is_in_its_file() {
     }
     assert!(lost.is_empty(), "{}", lost.join("\n"));
 }
+
+/// The smallest of the first objects that are moved in each way the shaders have is written, and says all that Blender
+/// needs for it.
+#[test]
+#[ignore = "needs both games"]
+fn each_way_of_the_wind_is_in_a_file() {
+    use anno_files::nodes::wind;
+    /// So many .cfg files are looked into, spread over the whole list.
+    const LOOKED: usize = 1500;
+    for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+        let game = Game::open(folder.as_ref()).unwrap();
+        let ways = wind::read(&game).unwrap_or_else(|why| panic!("{why}"));
+        let mut names: Vec<&str> = game.names().filter(|own| own.ends_with(".cfg")).collect();
+        names.sort_unstable();
+        let step = (names.len() / LOOKED).max(1);
+        let mut found: HashMap<&str, (usize, &str)> = HashMap::new();
+        for name in names.into_iter().step_by(step) {
+            let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+            let parts = whole(name, &Around::default(), &wish, &game).all;
+            for way in parts.iter().flat_map(|own| own.materials.iter()).filter_map(wind::moves) {
+                let best = found.entry(way).or_insert((usize::MAX, name));
+                if parts.len() < best.0 && parts.len() > 1 {
+                    *best = (parts.len(), name);
+                }
+            }
+        }
+        for way in &ways {
+            let Some(&(many, name)) = found.get(way.name) else {
+                println!("WIND {:?} {}: in none of those looked at", game.which, way.name);
+                continue;
+            };
+            let order = Order {
+                name,
+                starts: None,
+                preferred: vec![],
+                around: Around::default(),
+                parts: None,
+                random: &|| 0,
+                side: Some(256),
+            };
+            let started = std::time::Instant::now();
+            let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
+            let long = started.elapsed().as_secs_f64();
+            if let Ok(folder) = std::env::var("ANNO_GLB") {
+                std::fs::write(format!("{folder}/{:?}_{}.glb", game.which, way.name), &file)
+                    .unwrap();
+            }
+            let size = u32::from_le_bytes(file[12..16].try_into().unwrap()) as usize;
+            let text = std::str::from_utf8(&file[20..20 + size]).unwrap();
+            let own = Json::read(text).unwrap();
+            let told = own.at(&["asset", "extras", "annoRda", "wind"]).unwrap_or_else(|| {
+                panic!("{name}: no wind: {:?}", report.left_out);
+            });
+            assert!(told.at(&["programs", way.name, "steps"]).is_some(), "{name}");
+            let Some(Json::List(strength)) = told.get("strength") else { panic!("{name}") };
+            let light = told.get("light").and_then(Json::text).unwrap();
+            let all = strength.iter().filter_map(Json::number);
+            let [least, most] =
+                all.fold([f64::MAX, f64::MIN], |[a, b], own| [a.min(own), b.max(own)]);
+            println!(
+                "WIND {:?} {}: {name}, {many} parts, {long:.1} s, light {light}, {} numbers of {least:.3} to \
+                 {most:.3}, told {:?}",
+                game.which,
+                way.name,
+                strength.len(),
+                report.left_out
+            );
+        }
+    }
+}

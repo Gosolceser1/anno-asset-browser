@@ -62,6 +62,8 @@ pub fn add(
         let mut found = vec![
             ("attributes".to_owned(), own.attributes.clone()),
             ("indices".to_owned(), own.indices.clone()),
+            // By it the scripts of Blender find the same material in a model that the add-on made.
+            ("extras".to_owned(), object([("slot", own.slot.into())])),
         ];
         found.extend(material(own.slot).map(|own| ("material".to_owned(), own.into())));
         Json::Object(found)
