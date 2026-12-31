@@ -363,6 +363,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   door to a warehouse and on to the next building, carts only on them; doors to the road; fields as compact blocks beside their farm
   (the game's own way of laying fields, decoded, not ours); the order of the chain readable from left to right; work areas apart
   (S35); the camera's ride along the road. Until the roads are there: the common ground and compact fields can come first.
+  Two more pictures of his (Anno 117, v0.0.19): the chain of the bird tongues: five buildings each on its own patch, the dust of
+  carts over nothing; the chain of the oysters: coast buildings (oyster beds on stilts, the works on their quay wall) stand in a row
+  on the dry grid with no sea and no shore, two small huts at the left stand INTO each other, and the stilts of one reach the wall
+  of the next. So also wanted: a building whose asset asks for coast or water stands at a shore with the sea before it (the ground
+  kind of each asset is in the data: Anno 1800 `Building/TerrainType`; Anno 117 by its own tag, to look up), and no two buildings'
+  grounds ever overlap (count it over all chains of both games, as S35 does for work areas).
 
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
