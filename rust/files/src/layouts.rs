@@ -154,16 +154,15 @@ fn small(node: &[Entry], name: &str) -> usize {
 
 fn floats<const N: usize>(node: &[Entry], name: &str) -> Option<[f32; N]> {
     let raw = bytes(node, name)?;
-    let one = |own: &[u8]| Some(f32::from_le_bytes(own.try_into().ok()?));
-    let mut all = raw.chunks_exact(4).filter_map(one);
+    let mut all = raw.as_chunks().0.iter().map(|own| f32::from_le_bytes(*own));
     let found = std::array::from_fn(|_| all.next().unwrap_or(f32::NAN));
     (raw.len() == 4 * N).then_some(found)
 }
 
 /// Whole tiles of the map.
 fn tiles<const N: usize>(node: &[Entry], name: &str) -> Option<[f32; N]> {
-    let raw = bytes(node, name)?.chunks_exact(4);
-    let all = raw.filter_map(|own| Some(i32::from_le_bytes(own.try_into().ok()?) as f32));
+    let raw = bytes(node, name)?.as_chunks().0.iter();
+    let all = raw.map(|own| i32::from_le_bytes(*own) as f32);
     all.collect::<Vec<_>>().try_into().ok()
 }
 
@@ -181,7 +180,7 @@ fn entries<'t, 'a>(node: &'t [Entry<'a>]) -> impl Iterator<Item = &'t [Entry<'a>
 
 /// The numbers of the modules in a `BinArray`.
 fn steps(raw: &[u8]) -> Vec<u64> {
-    let mut all = raw.chunks_exact(8).filter_map(number);
+    let mut all = raw.as_chunks().0.iter().map(|own| u64::from_le_bytes(*own));
     let mut found: Vec<u64> = all.next().into_iter().collect();
     for step in all {
         let last = found[found.len() - 1];
@@ -481,7 +480,8 @@ mod tests {
             let owners = Owners::read(&game).unwrap();
             println!("{:?}", game.which);
             let mut kinds = HashSet::new();
-            let sources: [(&str, fn(&Game, &Owners) -> Vec<Layout>); 3] =
+            type Reads = fn(&Game, &Owners) -> Vec<Layout>;
+            let sources: [(&str, Reads); 3] =
                 [("stamps", stamps), ("cities", cities), ("islands", islands)];
             for (what, read) in sources {
                 let clock = Instant::now();

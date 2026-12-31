@@ -1,7 +1,7 @@
 # Developer tools
 
 None of these is part of the program for the user. Run them from the project root. The `.exe` files
-are built from `rust/`; of Python only `film/encode.py` and `anno1800_radius_uncap.py` are left.
+are built from `rust/`; of Python only `anno1800_radius_uncap.py` is left.
 
 | Script | Purpose |
 |---|---|
@@ -68,4 +68,4 @@ Which tool for which question:
 | Do the pictures reach the screen evenly? | `anno_screen.exe` (`rust/screen`): `anno_screen.exe <window handle> <seconds>`, for any window. Needs no administrator rights: Windows tells it each change of the screen (desktop duplication); the sums are those of PresentMon |
 | Where does compiled Rust spend its time? | the counters of `rust/bridge/src/spent.rs`; Tracy (not installed) for more |
 
-`film/encode.py`: joins numbered pictures into a video with Blender's Python; the pictures come from `--check --record <folder> --show ... --sheet` of the Rust program.
+`anno_film.exe <folder> <video.mp4> <megabits> <height>` (`cargo build -p anno_export --bin anno_film`; until it is installed here: in the `target` of who builds it): joins numbered pictures (PNG or TGA; one folder for each scene, its name beginning with a digit) into one H.264 video, 60 a second, 16:9, without sound. Windows writes it, no Blender. The pictures come from `--check --record <folder> --show ... --sheet` of the program.
