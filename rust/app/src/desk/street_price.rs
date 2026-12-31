@@ -101,6 +101,11 @@ mod tests {
             let begins = std::time::Instant::now();
             let kinds = Kinds::read(&Game::open(folder.as_ref()).unwrap()).unwrap();
             println!("STREETS read in {:.1?}, {} prices", begins.elapsed(), kinds.prices.len());
+            let unseen = kinds.kinds().filter(|own| own.is_unseen);
+            println!(
+                "the game draws nothing of {:?}",
+                unseen.map(|own| &own.name).collect::<Vec<_>>()
+            );
             let way: Vec<Tile> = (0..10).map(|x| [x, 0]).collect();
             let mut said = 0;
             // Dirt Street and Stone Street; Paved Road.

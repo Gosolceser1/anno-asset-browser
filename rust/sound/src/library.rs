@@ -587,7 +587,7 @@ mod tests {
         format!("wait {:.3}+{}", own.least, span(own.range, 3))
     }
 
-    /// A line for each node, as chats/files/tools/sounds_py.py writes them for the Python program.
+    /// A line for each node of a sound.
     fn told_tree(own: Option<&Item>, at: &str, lines: &mut Vec<String>) {
         let Some(own) = own else { return lines.push(format!("{at} -")) };
         let inside = |all: &[&Item], lines: &mut Vec<String>| {
@@ -664,72 +664,6 @@ mod tests {
             let at = format!("EVENT {guid} [{number}]");
             lines.push(format!("{at} after {after:.3}"));
             told_tree(Some(item), &at, lines);
-        }
-    }
-
-    /// What the Python program says that objects play, and what we say, a line each: ANNO_GAMES as above, and in the
-    /// folder ANNO_SOUNDS for each game `python_<game>.txt`, whose lines `OBJECT <file> | <sequence> | <parts>` say which
-    /// objects. Ours goes into `rust_<game>.txt` beside it, and every sound of the game into `events_<game>.txt`.
-    #[test]
-    #[ignore = "reads the installed games, and what Python wrote"]
-    fn what_objects_play_line_by_line() {
-        let to = std::path::PathBuf::from(std::env::var("ANNO_SOUNDS").unwrap());
-        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
-            let own = Arc::new(Library::open(Path::new(folder)).unwrap());
-            let game = if own.game.which == Which::Anno1800 { "1800" } else { "117" };
-            let asked = std::fs::read_to_string(to.join(format!("python_{game}.txt"))).unwrap();
-            let (around, mut lines) = (Around::default(), Vec::new());
-            for line in asked.lines().filter_map(|own| own.strip_prefix("OBJECT ")) {
-                let [cfg, sequence, files] = line.splitn(3, " | ").collect::<Vec<_>>()[..] else {
-                    panic!("{line}")
-                };
-                let play = Play { sequence: sequence.parse().ok(), ..Play::default() };
-                let handed = own.shows(cfg, &play).0.sequence;
-                let files = files.split(';').filter(|own| !own.is_empty());
-                let files = files.map(|own| (own.to_owned(), handed)).collect();
-                let object = Asked { cfg: cfg.into(), files, play, ..Asked::default() };
-                let set = own.set(&object, &around);
-                lines.push(format!("OBJECT {line}"));
-                let playing = own.playing(cfg, &own.shows(cfg, &object.play).0);
-                let index = own.rules().index();
-                let mut guids = Vec::new();
-                for list in playing.loops.iter().chain(&playing.once) {
-                    for guid in index.sounds_of(&cfg.to_lowercase(), list) {
-                        lines.push(format!("LIST {} {guid}", list.to_lowercase()));
-                        guids.push(guid);
-                    }
-                }
-                for (cue, is_looped) in &set.cues {
-                    let end = cue.end.map_or("None".into(), |own| format!("{own:.3}"));
-                    lines.push(format!(
-                        "CUE {} {} at {:.3} looped {} length {:.3} repeats {} speed {:.3} end {end} lead {:.3}",
-                        cue.cfg.to_lowercase(),
-                        cue.guid,
-                        cue.start,
-                        u8::from(*is_looped),
-                        cue.length,
-                        u8::from(cue.repeats),
-                        cue.speed,
-                        cue.lead
-                    ));
-                    guids.push(cue.guid);
-                }
-                lines.extend(set.extras.iter().map(|own| format!("EXTRA {}", own.to_lowercase())));
-                let (told, mut seen) = (own.told(&playing.values, &around), HashSet::new());
-                for guid in guids.into_iter().filter(|own| seen.insert(*own)) {
-                    told_event(guid, own.event(guid, &told, &mut Vec::new()).as_ref(), &mut lines);
-                }
-            }
-            std::fs::write(to.join(format!("rust_{game}.txt")), lines.join("\n") + "\n").unwrap();
-            let (mut all, mut lines) =
-                (own.rules().index().audio.keys().copied().collect::<Vec<_>>(), Vec::new());
-            all.sort_unstable();
-            for guid in all {
-                let (told, mut notes) = (own.told(&Values::default(), &around), Vec::new());
-                told_event(guid, own.event(guid, &told, &mut notes).as_ref(), &mut lines);
-                lines.extend(notes.iter().map(|own| format!("NOTE {guid} {own}")));
-            }
-            std::fs::write(to.join(format!("events_{game}.txt")), lines.join("\n") + "\n").unwrap();
         }
     }
 

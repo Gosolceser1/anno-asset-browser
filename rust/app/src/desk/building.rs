@@ -45,8 +45,8 @@ const HOW: &str =
 
 const STREET: &str = "Click begins it, click again lays it, Shift+click sets a point on its way \
                       · Right-click goes back, or takes a tile away";
-/// Until the pictures of its tiles are laid (`streets::shape`).
-const ONLY_HERE: &str = "Streets are seen as lines, and only while you build";
+/// Until job 256 is built (`streets_117`): its pieces lie straight across a corner.
+const NOTCHES: &str = "The bends of streets are not closed yet in Anno 117: they show notches";
 
 const MOVES: &str = "Click puts it down there · Right-click leaves it where it was";
 const GROUP: &str = "Click builds all that have room there · Right-click puts them away";
@@ -538,7 +538,7 @@ impl State {
         }
         match read {
             Read::Street(hold) => {
-                self.say(ONLY_HERE.into());
+                self.say(if hold.kinds.by_steps { NOTCHES.into() } else { String::new() });
                 own.things.take();
                 own.street.replace(Some(hold));
                 if own.is_there.get() {

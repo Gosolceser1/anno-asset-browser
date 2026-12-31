@@ -16,8 +16,8 @@
 //! OURS: right-click takes one tile away; with Shift held one can pull as well, and letting go then
 //! lays it, where the game would set a point; and in Anno 117 all of these clicks.
 //!
-//! What one sees of a laid street is `shape`, until the pictures of its tiles are laid as the game
-//! does it (`DecalMapping`, as under the quays).
+//! A laid street is drawn by the picture (`crate::streets`); until that was read anew one sees its
+//! border (`shape`).
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
@@ -50,6 +50,8 @@ pub struct Hold {
 pub struct Streets {
     pub hand: Option<Hold>,
     all: BTreeMap<Tile, i64>,
+    /// Those whose pieces the picture has: they need no lines.
+    drawn: BTreeMap<Tile, i64>,
     /// Where the pulled one begins.
     from: Option<Tile>,
     /// The stretches up to there: where each begins, and its tiles without the point it leads to.
@@ -65,15 +67,24 @@ fn middle(own: Tile) -> [f64; 2] {
     own.map(|own| f64::from(own) + 0.5)
 }
 
+fn tiles(laid: &Laid, off: [f64; 2]) -> BTreeMap<Tile, i64> {
+    let at = |own: &[i64; 2]| {
+        let [x, z] = own.map(|own| own as f64 / 4.0);
+        [off[0] - x, off[1] + z].map(|own| own.floor() as i32)
+    };
+    laid.iter().map(|(own, guid)| (at(own), *guid)).collect()
+}
+
 impl Streets {
     /// *off*: where the middle of the scene lies on the map. The map has x the other way round.
     pub fn new(laid: &Laid, off: [f64; 2]) -> Self {
-        let at = |own: &[i64; 2]| {
-            let [x, z] = own.map(|own| own as f64 / 4.0);
-            [off[0] - x, off[1] + z].map(|own| own.floor() as i32)
-        };
-        let all = laid.iter().map(|(own, guid)| (at(own), *guid)).collect();
-        Self { all, ..Self::default() }
+        let all = tiles(laid, off);
+        Self { drawn: all.clone(), all, ..Self::default() }
+    }
+
+    /// The picture was read with these.
+    pub fn are_drawn(&mut self, laid: &Laid, off: [f64; 2]) {
+        self.drawn = tiles(laid, off);
     }
 
     /// All that lies there, for the scene.
@@ -298,9 +309,14 @@ impl Streets {
             [[x + a, z + a], [x + b, z + b], [x + a, z + b], [x + b, z + a]].map(at)
         };
         let mut found = Vec::new();
-        let kinds: HashSet<i64> = self.all.values().copied().collect();
+        let hand = self.hand.as_ref();
+        let is_unseen = |own| hand.and_then(|all| all.kinds.of(own)).is_some_and(|x| x.is_unseen);
+        let is_drawn =
+            |own: &(&Tile, &i64)| self.drawn.get(own.0) == Some(own.1) && !is_unseen(*own.1);
+        let waits = || self.all.iter().filter(|own| !is_drawn(own));
+        let kinds: HashSet<i64> = waits().map(|own| *own.1).collect();
         for kind in kinds {
-            let own = self.all.iter().filter(|own| *own.1 == kind).map(|own| *own.0);
+            let own = waits().filter(|own| *own.1 == kind).map(|own| *own.0);
             found.push((LAID, sides(&own.collect())));
         }
         for (color, own) in [(MAY, &self.waits), (MAY_NOT, &self.refused)] {
@@ -313,8 +329,8 @@ impl Streets {
     }
 }
 
-/// What a street of these tiles looks like: its border, on the map. The one place to change when
-/// the pictures of the tiles are laid.
+/// The border of these tiles, on the map: of a street that is pulled, or whose pieces the picture
+/// does not have yet.
 pub fn shape(all: &HashSet<Tile>) -> Vec<[[f64; 2]; 2]> {
     let mut found = Vec::new();
     for &[x, z] in all {
@@ -338,6 +354,19 @@ mod tests {
     fn held(guid: i64) -> Option<Hold> {
         let kinds = Arc::new(kinds(Some(SMART)));
         Some(Hold { kind: kinds.of(guid).unwrap().clone(), kinds, name: "Road".into() })
+    }
+
+    #[test]
+    fn a_laid_one_has_lines_until_the_picture_has_its_pieces() {
+        let (off, laid) = ([0.5, 0.5], Laid::from([([0, 0], 1), ([-4, 0], 1)]));
+        let mut own = Streets::new(&laid, off);
+        assert!(own.lines(-1.0, off).is_empty(), "a scene that was read with them");
+        own.all.insert([5, 5], 1);
+        assert_eq!(own.lines(-1.0, off)[0].1.len(), 8, "the four sides of the new one");
+        own.are_drawn(&own.laid(off), off);
+        assert!(own.lines(-1.0, off).is_empty());
+        own.all.insert([5, 5], 2);
+        assert_eq!(own.lines(-1.0, off).len(), 1, "another street lies there now");
     }
 
     #[test]

@@ -2587,6 +2587,9 @@ to place marks in `ANNO117-OBJECT-CONDITION-BITS.md` / `ANNO117-ENGINE-MAP.md` a
 
 ## Job 259 — Both games: what becomes of a building's modules when it is demolished (subagent 259; merged 2026-12-31)
 
+**Read again by `checks`, confirmed 2026-12-31, each game in its own exe:** the tool sends the building alone (Anno 1800 0x14027ef5a, Anno 117 0x142fe0508: bit 15 is not set), and its modules follow by themselves when it is taken down (0x141089b10 with 0x140c164e0; 0x143600110 with 0x143381e60, flags 0x3ffb2).
+With `DestructionConfirmation` in Anno 117 another way is taken (0x142fe036f). The sum of the refund of Anno 1800 at 0x140d185ec to 0x140d18668 is as written. Not read again: the lists of assets, the other way of Anno 1800, and that "next tick" is one step of the game's clock (told only by the name in the log text).
+
 Scope: Anno 1800 and Anno 117 separately, each in its own exe and shipped files; Anno 117 only below `0x1478ed000` (protected targets named as call targets only, bodies UNKNOWN). Static only; no viewer/game run. All addresses below re-read today.
 
 ### Short answer

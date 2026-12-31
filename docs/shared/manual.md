@@ -198,8 +198,8 @@ what holds it back; these numbers are not counted yet, and the card says so.
 While you pull, the line at the bottom says how long it is and what it costs in the game (in Anno 117 "about": how that game rounds is not known).
 What a replaced street gives back is not counted: that goes by the difficulty of a game.
 A click begins it and the next click lays it; `Shift`+drag does both in one. `Shift`+click sets a point that it goes through. It goes around buildings by the own rule of each game;
-in Anno 117 by the one for right angles, slanted streets cannot be laid yet. A right-click goes back by one point or ends it, or takes a laid tile away; `Ctrl+Z` undoes. They are seen as lines on the ground only while you
-build; a saved scene keeps them. Single trees cannot be planted by hand yet.
+in Anno 117 by the one for right angles, slanted streets cannot be laid yet. A right-click goes back by one point or ends it, or takes a laid tile away; `Ctrl+Z` undoes. Once laid they are drawn with the
+pieces of the game, also in a saved scene and in a chain. In Anno 117 the bends still show notches. Single trees cannot be planted by hand yet.
 
 ---
 
