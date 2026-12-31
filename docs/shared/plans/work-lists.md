@@ -115,6 +115,16 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## shows
 
+- [ ] **S33 People and carts move as smoothly as in the games (user, 2026-12-30: "animations are rough from original game", asked
+  which: "People and carts").** Goal: a walking person and a driving cart look as in the game: no steps that slide, no jerk at a
+  turn or at a change of clip, no stepping in place. First MEASURE, then mend: in one scene with a cart and field hands, for 10
+  seconds, per picture: the place of the unit (is the step even? jumps over 1.5 times the mean are counted), the clip's time against
+  the distance walked (do the feet slide: distance per clip cycle against the game's own walking speed for that unit), the turn per
+  picture at a bend, and what happens where one clip ends and the next begins. Then compare each with the engine's way, read again in
+  each game's exe (leads: `street_units`, `way_times`, crowd's notes; a decode job from main where a rule is missing: how the engine
+  ties a clip's speed to the walking speed, blends two clips, turns a unit at a bend, and moves it between its own ticks). Files:
+  yours (crowd, the people's and carts' files in app). NOT part of it: the path itself (streets: DeepSeek's jobs 227 and 228).
+  Check: the measured numbers before and after, both games; `checks` measures once on its own. To `main`, `checks`.
 - [>] 2026-12-30, 17:30: S30 and S26 with checks; S28 hunters, S29 farm vehicles, S31 the games' own collapse (waits for D22), S32 carts 0.25 beside the middle read at run time; nothing in `surprise.rs` before the user's answer on D23; R1 without the calls from Python.
 - [x] **S11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").** **Done 2026-12-29: 2ed8f32, c8293ab.**
   Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
