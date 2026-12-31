@@ -147,6 +147,14 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## shows
 
+- [ ] **S37 Anno 117: hives, cages, nets and animals stand in the work area, and two workers go between them (user, 2026-12-30,
+  the Apiary's empty radius; main read the game's files).** Ten buildings have a `FreeAreaConfig` row in their region's feedback
+  asset: workers (2), things (5 to 8) with their .cfg, fixed places or not: the table in animation-and-feedback.md, "What Anno 117
+  sets into a free work area". Read the rows at run time (files' work_area.rs gets the reader: ask files, or your yes-line there),
+  set the things and send the workers with the game's own clips (events 203 to 207). Where the things stand and the timing are
+  job 235 of DeepSeek: until it is answered and read again, build the reader and the units, and place nothing by a rule of ours
+  (section 2: an INFERRED rule is a question for the exe). Anno 1800 apart: look whether it has the like, in its own files.
+  Check: the Apiary shows 8 hives and 2 beekeepers; all ten buildings counted against the table.
 - [ ] **S36 Carts and trains drive on roads and rails (user, 2026-12-30: "that cart guy needs to carry on the road not on the empty
   space like a game"; "will train work").** Anno 1800: only `IsLogicRoad` tiles of the cart's `PathLayers`; the door tile; way time
   D_ms = trunc((2 + C)/v*1000) + 1000 with C = sum of int(12/SpeedFactor)/12 over the tiles, v = `TransporterSpeed`; loading wait;

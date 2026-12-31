@@ -6281,3 +6281,30 @@ Each game is decoded only from its own exe (`tools/dev/anno_research.exe 1800|11
 - **Anno 1800:** PROVEN ~31 claims/rows (232A) + 34 (232B) = 65; WRONG/lead corrected 3 groups; INFERRED 6 + 12 = 18 (several shared); UNKNOWN 4 (+1 left over) + 5 = 10 (U1, U2, U3, U5, decision trigger, `0x1409afe30`, `0x1403df4c0`, session `+0x62`, ring reader, `f[+0x8c]` writer, state-2 UI request).
 - **Anno 117:** PROVEN 21 address rows + 9 proven label lines (232C) + 16 clock-assignment rows/proven cells and 15 formulas (232D) — core clock/speed/tick/water/cart/sequence facts PROVEN below boundary; INFERRED ~11-12; UNKNOWN 16+ (all protected bodies marked UNKNOWN + below-boundary writers/producers/interpolator not found); old-lead corrections placed at old lines.
 - Applied cheap checks in each of the four parts (comparison direction, call-site vs function start, two numberings, computed hex values, width of writes, counted absences, value sources, field lists by writers/readers, every branch in/out, constant vs data, behavior vs name, own code read). Static decoding only; no game frame measured.
+
+## What Anno 117 sets into a free work area: things and workers (`FreeAreaConfig`, read by main 2026-12-30 in the shipped `assets.xml`)
+
+PROVEN in the shipped data only (no exe read; the exe side is job 235). Each region's `FeedbackDescription` asset holds
+`FreeAreaConfig > Buildings > Item` with `Building`, `MaxAmountCollectors` (workers), `MaxAmountCollectables` (things set into the
+area), `Collector` and `Collectable` (a `FeedbackUnitClass` each, behaviour `INTERNAL_FreeAreaCollector` / `INTERNAL_FreeAreaCollectable`,
+`SpecialPathPlannerLayer FreeArea`, `UnitAssets` -> `TrafficFeedbackUnit/CfgPath`) and `UseDeterministicCollectablePositions`.
+Counted, all ten:
+
+| Feedback asset | Building | Workers | Things | The thing's file | Fixed places |
+|---|---|---|---|---|---|
+| 2001096 Roman | 2795 Honeycombs (the Apiary) | 2, `beekeeper_01.cfg` | 8 | `library/props/radial_feedback_props/beehive.cfg` | 1 |
+| 27539 Celtic | 8427 Honeycombs | 2, `beekeeper_01.cfg` | 8 | `beehive.cfg` | 1 |
+| 27539 Celtic | 5975 Dartmoor Ponies | 2, `horsekeeper_01.cfg` | 8 | `pony_01.cfg` | not said |
+| 27539 Celtic | 5299 Eels | 2, `eelgrabber_01.cfg` | 8 | `eel_box_01.cfg` | 1 |
+| 27539 Celtic | 5851 Birds | 2, `birdcatcher_01.cfg` | 8 | `birdcatcher_net.cfg` | 1 |
+| 27539 Celtic | 31759 Beaver | 2, `beeversnatcher_01.cfg` | 8 | `beaver_cage.cfg` | 1 |
+| 150391 Egypt | 151999 Wild Goose | 2, `goosechaser_01.cfg` | 8 | `goose_cage.cfg` | 1 |
+| 150391 Egypt | 152279 Honeycombs | 2, no unit file named | 6 | `beehive.cfg` | not said |
+| 150391 Egypt | 152064 Beads | 2, `beadssorter_01.cfg` | 6 | `beads_heap_01.cfg` | not said |
+| 150391 Egypt | 152000 Hippos | not said | 5 | `hippo_01.cfg` | not said |
+
+What it means for our program: the radius of these buildings is not empty in the game: up to 8 hives, cages, nets or animals stand
+in it and two workers walk between them and the building (events `FreeAreaWalkToCollect/FromCollect/Collecting/CollectableIdle/
+CollectableWork`, datasets Ids 203 to 207, point 5 above). Our program: `rust/files/src/work_area.rs` and View > "Work area and
+trees" set nothing for them yet (job S37). UNKNOWN until job 235: where the things are set (what "deterministic positions" means),
+how many of the maximum, when a worker goes, how long each step lasts. Finds it again: the tag `FreeAreaConfig` in `assets.xml`.
