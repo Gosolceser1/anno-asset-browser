@@ -16,6 +16,7 @@ use anno_files::scene::Stand;
 use anno_files::whole_chain::{Chain, Chains, Stage};
 
 use crate::chain_carts::{self, Carts, Trip};
+use crate::chain_land::{self, Free, Land};
 use crate::chain_ways::{Streets, partners};
 use crate::fields::Farm;
 use crate::model::Model;
@@ -100,31 +101,48 @@ struct Kind {
     ground: Ground,
     steps: usize,
     many: usize,
+    /// The land that each of them needs for itself, and how far from its middle nobody else stands.
+    land: Option<Land>,
+    kept: f64,
 }
 
 impl Kind {
+    /// Of one, with the land that is kept free around it.
+    fn taken(&self) -> Ground {
+        let Some(_) = self.land.filter(|_| self.kept > 0.0) else { return self.ground };
+        let Stand { x, z, .. } = self.one[0];
+        let own = self.ground.with([x - self.kept, z - self.kept]);
+        own.with([x + self.kept, z + self.kept])
+    }
+
     /// Of one, in whole tiles.
     fn tiles(&self) -> [f64; 2] {
-        self.ground.size().map(|own| (own - LITTLE_WAY).ceil())
+        self.taken().size().map(|own| (own - LITTLE_WAY).ceil())
+    }
+
+    /// From one to the next: a street between them, and no tile that both have as their land.
+    fn pitch(&self) -> [f64; 2] {
+        let apart = self.land.map_or(0.0, |own| 2.0 * own.reach);
+        self.tiles().map(|own| (own + STREET).max(apart))
     }
 
     fn columns(&self) -> usize {
-        columns(self.many, self.tiles().map(|own| own + STREET))
+        columns(self.many, self.pitch())
     }
 
     fn size(&self) -> [f64; 2] {
         let columns = self.columns();
-        let [wide, deep] = self.tiles();
-        let long = |one: f64, many: usize| (one + STREET) * many as f64 - STREET;
-        [long(wide, columns), long(deep, self.many.div_ceil(columns))]
+        let ([wide, deep], pitch) = (self.tiles(), self.pitch());
+        let long = |one: f64, pitch: f64, many: usize| pitch * (many - 1) as f64 + one;
+        [long(wide, pitch[0], columns), long(deep, pitch[1], self.many.div_ceil(columns))]
     }
 
     /// Those that stand from *x* and *z* on.
     fn put(&self, [x, z]: [f64; 2]) -> Vec<Vec<Stand>> {
-        let ([wide, deep], columns) = (self.tiles().map(|own| own + STREET), self.columns());
+        let ([wide, deep], columns, ground) = (self.pitch(), self.columns(), self.taken());
         let each = (0..self.many).map(|number| {
-            let left = x - self.ground.x[0] + wide * (number % columns) as f64;
-            let back = z - self.ground.z[0] + deep * (number / columns) as f64;
+            let left = x - ground.x[0] + wide * (number % columns) as f64;
+            let back = z - ground.z[0] + deep * (number / columns) as f64;
             let moved = |own: &Stand| Stand { x: own.x + left, z: own.z + back, ..own.clone() };
             self.one.iter().map(moved).collect()
         });
@@ -221,7 +239,8 @@ fn kinds(shelf: &Shelf, chain: &Chain) -> Result<(Vec<Kind>, Vec<String>), Strin
         said.push(format!("{} x {name} ({needed})", whole(*many)));
         said.extend(about.iter().map(|own| format!("  {name}: {own}")));
         let ground = Ground::of_all(&one, shelf);
-        found.push(Kind { stage, one, ground, steps: *steps, many: whole(*many) });
+        let land = Land::of(shelf, building.guid, look);
+        found.push(Kind { stage, one, ground, steps: *steps, many: whole(*many), land, kept: 0.0 });
     }
     Ok((found, said))
 }
@@ -258,7 +277,12 @@ fn trips(
     let ground =
         |own: &Stand| Ground::of(&known[own.cfg.as_str()], None, own).map(|own| [own.x, own.z]);
     let grounds: Vec<[[f64; 2]; 2]> = all.iter().filter_map(|own| ground(own)).collect();
-    let streets = Streets::between(&grounds);
+    let mut streets = Streets::between(&grounds);
+    let lands = kinds.iter().zip(places).filter_map(|(own, all)| Some((own.land?.reach, all)));
+    let lands: Vec<(f64, [f64; 2])> = lands
+        .flat_map(|(reach, all)| all.iter().map(move |own| (reach, [own[0].x, own[0].z])))
+        .collect();
+    streets.spare(|at| lands.iter().any(|(reach, middle)| far(at, *middle) <= *reach));
     // At its own gate a cart is loaded: no other one is unloaded there.
     let hands_on =
         |own: &Kind| chain.stages.get(own.stage).is_some_and(|own| !own.hands.is_empty());
@@ -308,6 +332,63 @@ fn trips(
     (found, stops.collect(), said)
 }
 
+/// How it stands with the land of all *kinds* at these places, with the ways of the *trips*.
+fn free(shelf: &Shelf, kinds: &[Kind], places: &[Vec<Vec<Stand>>], trips: &[Trip]) -> Vec<Free> {
+    let Ok(areas) = shelf.areas() else { return Vec::new() };
+    let lands = kinds.iter().zip(places).filter_map(|(own, all)| Some((own.land?, all)));
+    let lands: Vec<_> = lands
+        .flat_map(|(land, all)| all.iter().map(move |own| (land, [own[0].x, own[0].z])))
+        .collect();
+    let all: Vec<&Stand> = places.iter().flatten().flatten().collect();
+    let ways: Vec<_> = trips.iter().flat_map(|own| own.ways.iter().cloned()).collect();
+    chain_land::counted(shelf, areas, &lands, &all, &ways)
+}
+
+/// All that `laid` finds.
+struct Laid {
+    places: Vec<Vec<Vec<Stand>>>,
+    trips: Vec<Trip>,
+    stops: Vec<Stop>,
+    lost: Vec<String>,
+    free: Vec<Free>,
+}
+
+/// Where all *kinds* stand: as near to each other as the land allows that some of them need for
+/// themselves. When even the whole circles do not do, that is what comes back.
+fn laid(shelf: &Shelf, chain: &Chain, kinds: &mut [Kind]) -> Laid {
+    let reach = kinds.iter().filter_map(|own| own.land).map(|own| own.reach).fold(0.0, f64::max);
+    let mut less = reach.floor();
+    loop {
+        // In whole tiles from its rim, so that all stay in the grid of the game.
+        for own in kinds.iter_mut() {
+            own.kept = own.land.map_or(0.0, |own| (own.reach - less).max(0.0));
+        }
+        let places = columns_of(kinds);
+        let (trips, stops, lost) = trips(shelf, chain, kinds, &places);
+        let free = free(shelf, kinds, &places, &trips);
+        if less <= 0.0 || free.iter().all(Free::is_enough) {
+            return Laid { places, trips, stops, lost, free };
+        }
+        less -= 1.0;
+    }
+}
+
+/// What is to be said of the land of a chain: for each kind the least that one of them has.
+fn told_of_land(shelf: &Shelf, free: &[Free]) -> Vec<String> {
+    let Ok(areas) = shelf.areas() else { return Vec::new() };
+    let mut kinds: Vec<usize> = free.iter().map(|own| own.area).collect();
+    kinds.dedup();
+    let least = |area: usize| {
+        let all = free.iter().filter(move |own| own.area == area);
+        let own = all.min_by(|a, b| a.share.total_cmp(&b.share))?;
+        let [share, needed] = [own.share, own.needed].map(|own| own * 100.0);
+        let name = &areas.all[area].name;
+        let ends = if own.is_enough() { "" } else { ": NOT ENOUGH" };
+        Some(format!("{name}: {share:.0} % of its land is free, {needed:.0} needed{ends}"))
+    };
+    kinds.into_iter().filter_map(least).collect()
+}
+
 /// A chain on the ground.
 pub struct Whole {
     /// Where everything stands.
@@ -331,9 +412,9 @@ pub fn with_carts(
 ) -> Result<Whole, String> {
     let missing = || format!("NOT FOUND: a chain {guid} in the build menu");
     let chain = chains.whole_with(guid, added).ok_or_else(missing)?;
-    let (kinds, mut said) = kinds(shelf, &chain)?;
-    let places = columns_of(&kinds);
-    let (trips, stops, lost) = trips(shelf, &chain, &kinds, &places);
+    let (mut kinds, mut said) = kinds(shelf, &chain)?;
+    let Laid { places, trips, stops, lost, free } = laid(shelf, &chain, &mut kinds);
+    said.extend(told_of_land(shelf, &free));
     let long = |own: &Vec<[f64; 2]>| own.windows(2).map(|own| far(own[0], own[1])).sum::<f64>();
     let most = trips.iter().flat_map(|own| &own.ways).map(long).fold(0.0, f64::max);
     // A chain that several regions have stands in the first of them.
@@ -370,7 +451,7 @@ mod tests {
 
     fn kind(steps: usize, many: usize) -> Kind {
         let one = vec![Stand { cfg: format!("{steps}.cfg"), ..Stand::default() }];
-        Kind { stage: 0, one, ground: TILE, steps, many }
+        Kind { stage: 0, one, ground: TILE, steps, many, land: None, kept: 0.0 }
     }
 
     fn moved(own: &Ground, to: &Stand) -> Ground {
@@ -480,18 +561,45 @@ mod tests {
             let chains = Chains::read(&shelf.game).unwrap();
             let (mut ways, mut carts, mut gates) = (0, [0; 2], Vec::new());
             let (mut crowded, mut tours) = (0, Vec::new());
+            // Before and now: how many need land, have too little, share some, how many tiles, and
+            // the least part of what it needs that one has.
+            let mut short = Vec::new();
+            let (mut land, mut slowest) = ([(0, 0, 0, 0, f64::INFINITY); 2], 0.0_f64);
             let mut known: HashMap<String, Markers> = HashMap::new();
             let (mut sizes, mut told) = (Vec::new(), std::collections::BTreeSet::new());
             for own in chains.all() {
                 let chain = chains.whole(own.guid).unwrap();
-                let (kinds, said) = kinds(&shelf, &chain).unwrap();
+                let (mut kinds, said) = kinds(&shelf, &chain).unwrap();
                 told.extend(
                     said.into_iter().filter(|own| own.contains("NOT") || own.contains(':')),
                 );
                 let drawn = |own: &&Stage| own.look.is_some_and(|own| shelf.game.has(own));
                 let stages = chain.stages.iter().chain(&chain.help).filter(drawn);
                 assert!(stages.map(|own| whole(own.many)).eq(kinds.iter().map(|own| own.many)));
-                let found = columns_of(&kinds);
+                // As it was before S35, only for the count: nobody knew of the land.
+                let lands: Vec<_> = kinds.iter_mut().map(|own| own.land.take()).collect();
+                let before = columns_of(&kinds);
+                let trips_before = trips(&shelf, &chain, &kinds, &before).0;
+                kinds.iter_mut().zip(lands).for_each(|(own, land)| own.land = land);
+                let was = free(&shelf, &kinds, &before, &trips_before);
+                let clock = std::time::Instant::now();
+                let Laid { places: found, trips, stops, lost, free: is } =
+                    laid(&shelf, &chain, &mut kinds);
+                slowest = slowest.max(clock.elapsed().as_secs_f64());
+                for (own, all) in land.iter_mut().zip([&was, &is]) {
+                    own.0 += all.len();
+                    own.1 += all.iter().filter(|own| own.share < own.needed).count();
+                    own.2 += all.iter().filter(|own| own.shared > 0).count();
+                    own.3 += all.iter().map(|own| own.shared).sum::<usize>();
+                    own.4 = all.iter().map(|own| own.share / own.needed).fold(own.4, f64::min);
+                }
+                if !is.is_empty() {
+                    let kept = kinds.iter().map(|own| own.kept).fold(0.0, f64::max);
+                    println!("LAND {}: {:?}, kept {kept}", own.name, told_of_land(&shelf, &is));
+                }
+                if !is.iter().all(Free::is_enough) {
+                    short.push(own.name.clone());
+                }
                 let mut all = Vec::new();
                 for (kind, own) in kinds.iter().zip(&found) {
                     assert_eq!(own.len(), kind.many);
@@ -502,7 +610,6 @@ mod tests {
                     }));
                 }
                 all_are_apart(&all, &own.name);
-                let (trips, stops, lost) = trips(&shelf, &chain, &kinds, &found);
                 assert!(lost.is_empty(), "{}: {lost:?}", own.name);
                 ways += trips.iter().map(|own| own.ways.len()).sum::<usize>();
                 let region = chains.regions(own.guid).first().map_or("", |own| own.id.as_str());
@@ -572,6 +679,9 @@ mod tests {
                 let objects = found.iter().flatten().map(Vec::len).sum::<usize>();
                 sizes.push((objects, all.len(), ground.size(), own.guid, own.name.clone()));
             }
+            println!("LAND {:?}: before {:?}, now {:?}", shelf.game.which, land[0], land[1]);
+            println!("LAND {:?}: at most {slowest:.3} s for a chain", shelf.game.which);
+            assert!(short.is_empty(), "too little land: {short:?}");
             tours.sort_by(|one: &(f64, f64, usize, usize), other| one.0.total_cmp(&other.0));
             let whole = tours.iter().filter(|own| own.2 == own.3).count();
             println!("TOURS {:?}: {}, {whole} of all steps", shelf.game.which, tours.len());

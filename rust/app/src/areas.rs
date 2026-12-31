@@ -63,7 +63,7 @@ fn is_on(ways: &[[f64; 2]], [x, z]: [f64; 2]) -> bool {
 }
 
 /// Whether *at* lies in one of the outlines: there stands the building.
-fn is_built(outlines: &[&Vec<[f64; 2]>], [x, z]: [f64; 2]) -> bool {
+pub(crate) fn is_built(outlines: &[&Vec<[f64; 2]>], [x, z]: [f64; 2]) -> bool {
     outlines.iter().any(|own| {
         let ends = own.iter().zip(own.iter().cycle().skip(1));
         let crossed = ends.filter(|([ax, az], [bx, bz])| {

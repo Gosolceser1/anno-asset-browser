@@ -1352,6 +1352,14 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    road. Each building with its fields. Seen with `--chain <number>` in a picture. Test for both games: nothing stands in something else, the count is that of `Stage.many`.
    Later (main, 2026-12-29): the grid ends a few tiles round the scene with the fade of the game (`picture.rs` `under_all`: `PAST` is too far); the first view comes from the side on which
    the tallest building stands behind the others.
+   **Free land (S35, 2026-12-30; user: "anything related to radius it cannot overlap").** 28 assets of Anno 1800 work at full pace only when a share of the circle around them is free
+   (`FreeAreaProductivity`: `InfluenceRadius`, `NeededAreaPercent`; the reader 0x1422474a0 and the end of the count read again on 2026-12-30: `0x140d5de48` share = sum of the free tiles * 100 / all
+   tiles, `0x140d5df04` at or above the needed share the pace is 1, else `0x140d5df31` pace = least + (1 - least) * share / needed). `app/src/chain_land.rs` counts it with the rule that the trees use
+   (`files/src/work_area.rs`), and `chain_scene.rs` `laid` sets the buildings: no two circles have a tile in common, and the others stand as near as the needed share allows (in steps of one
+   tile; at the most the whole circle is kept free). Ours is that a cart's way goes round such land where it can (a tile of it counts as 3 more), and that a tile with a cart's way counts as
+   taken: the game asks the kind of ground painted on the tile (`0x140d5d31a`, a byte for each tile, 64 bytes for each kind, bit 2 of +0x34); which street has that bit is NOT read.
+   Measured over all 115 chains, 70 buildings with such land: before, 58 had less than they need (the worst 22 % of it), 24 had tiles in common with another one (2,832, each counted for both);
+   now none and none. All 108 rides go through all steps as before. The card and the log say the share. Anno 117: NOT COUNTED, how it counts what stands beside each other is job 230 (d).
 2. **It is alive.** (Done with it: workers walk and smoke rises; looked at in one chain of Anno 1800, in Anno 117 only counted that the picture changes within a second.) All work, as each already does in its own model.
 3. **The good goes.** (Done, 2026-12-29: `chain_carts.rs`, `chain_ways.rs`.) One cart for each hand-over: loaded where it is made, along the road, unloaded, back empty. Its file, load and speed by the way in the table.
    What it stands on (jobs 126 to 133, read again in both exes by `checks`, 226df01, 2026-12-29; the addresses are there):

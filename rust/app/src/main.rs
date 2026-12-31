@@ -35,6 +35,7 @@ mod card_test;
 mod carried;
 mod cast;
 mod chain_carts;
+mod chain_land;
 mod chain_scene;
 mod chain_tour;
 mod chain_traffic;

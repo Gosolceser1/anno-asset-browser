@@ -1,11 +1,14 @@
 //! The ways of the carts in a production chain (`chain_scene`): who delivers to whom, and along
 //! which streets. In a game the player lays the streets and its search finds the way; here every
-//! tile between the buildings is street, so the way is ours: the shortest, with few corners.
+//! tile between the buildings is street, so the way is ours: the shortest, with few corners,
+//! and round the land that a building needs free.
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 /// OURS: a corner is as bad as so many more tiles.
 const CORNER: usize = 2;
+/// OURS: and so is a tile that a building needs free.
+const LAND: usize = 3;
 /// OURS, tiles: where a cart is unloaded no other one is loaded or unloaded within that, so that
 /// none stands in another,
 const APART: f64 = 2.5;
@@ -22,6 +25,8 @@ pub struct Streets {
     low: [f64; 2],
     size: [usize; 2],
     is_street: Vec<bool>,
+    /// The tiles that a building needs free (`chain_land`): a way goes round them where it can.
+    is_land: Vec<bool>,
 }
 
 impl Streets {
@@ -35,7 +40,8 @@ impl Streets {
             let high = (end(axis, 1, f64::max) - LITTLE).ceil() + 1.0;
             (high - low[axis]).max(1.0) as usize
         });
-        let mut own = Self { low, size, is_street: vec![false; size[0] * size[1]] };
+        let mut own =
+            Self { low, size, is_street: vec![false; size[0] * size[1]], is_land: vec![] };
         let mut is_free = vec![true; own.is_street.len()];
         for ground in grounds {
             let [xs, zs] = [0, 1].map(|axis| {
@@ -54,6 +60,11 @@ impl Streets {
             }
         }
         own
+    }
+
+    /// The tiles whose middle the *land* holds are to be left free.
+    pub fn spare(&mut self, land: impl Fn([f64; 2]) -> bool) {
+        self.is_land = (0..self.is_street.len()).map(|own| land(self.middle(own))).collect();
     }
 
     /// The tile on that *side* of the *tile*.
@@ -106,7 +117,8 @@ impl Streets {
                 else {
                     continue;
                 };
-                let cost = cost + 1 + if next == side { 0 } else { CORNER };
+                let land = self.is_land.get(beside).map_or(0, |own| usize::from(*own) * LAND);
+                let cost = cost + 1 + land + if next == side { 0 } else { CORNER };
                 let into = &mut known[place(beside, next)];
                 if cost < into.0 {
                     *into = (cost, Some(place(tile, side)));
@@ -224,6 +236,17 @@ mod tests {
     }
 
     const ASIDE: f64 = 0.25;
+
+    #[test]
+    fn a_cart_goes_round_land_that_is_to_stay_free() {
+        let mut streets = Streets::between(&TOWN);
+        // The four tiles behind both buildings, over which the way of the next test goes.
+        let land = |[x, z]: [f64; 2]| z < 0.0 && 1.0 < x && x < 5.0;
+        streets.spare(land);
+        let way = streets.way([1.0, 0.1], [4.9, 4.0]).unwrap();
+        assert!(!driven(&way, ASIDE).iter().any(|own| land(*own)), "{way:?}");
+        assert!(way.contains(&[-0.5, 2.5]), "{way:?}");
+    }
 
     #[test]
     fn a_cart_goes_by_the_streets_with_few_corners() {
