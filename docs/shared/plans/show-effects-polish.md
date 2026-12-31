@@ -1557,31 +1557,59 @@ What is left is one call of the driver for one shader, which cannot be cut. NOT 
 
 ### Taking a building away (S27, 2026-12-30)
 
-**What one sees is OURS, APPROXIMATE:** both games have a look of their own for it, a collapse by their `ghost.fx` (job 213, in
-`ANNO1800-OBJECT-STATE-MAP.md` and `ANNO117-OBJECT-CONDITION-BITS.md`); it comes with S31 and takes the place of this one. Until then the building
-gives way under its own weight while cracks run over it (0.24 s), breaks, and comes down, what is low a little before what is high (0.08 of the
-fall: with 0.4, as first built, halls and chimneys hung in the air over a gap). All of it is gone in the ground; the paving fades last. What is lower than a tenth of the building counts as paving, too (`LOW`, OURS): the steps of a pavement sank out of sight at the click (found by checks). A fall takes `0.4 s + 0.12 s * sqrt(height in tiles)`, so a
-large one looks slow. `effects/src/razed.rs` has the motion and its numbers, `app/src/picture/taken_away.rs` the rest.
+**How it goes is each game's own since S31** (the section "The games' own look of a building taken away" below). The first look, a fall of our own with
+cracks and rubble (`effects/src/razed.rs`), went with it. What stands here is how the program calls it.
 
 - **Who calls it:** the build mode, `Scene::takes_away(&[Stand])`, one stand for each building; its modules, lamps and people go with it.
   The scene without it may be shown when `is_setting_down()` is false. Not for one module, Undo or Clear.
 - **The others stay as they are:** also their small things that lie on a piece of the one that goes.
-- **What is under the ground goes last, with the paving** (`Ruins::leaves`): foundation, the low side of a pavement with steps. It stays as it is
-  until the fall is over and fades then. At first it was left out from the click on, and the pavement of a residence vanished with it (found by
-  `checks`); that of a show's ruin stays in the ground.
 - **The last building of a scene** shows nothing of this: with one building alone the parts have no owner in `Scene::takes_away`.
-- **Dust:** that which the game raises when it builds there (`site_dust.rs`), at the moment of the break; bits as from a breaking floor.
 - **Sound:** Anno 1800 plays the `DestroySounds` of a building that is taken away alone. 0x14027ef72 hands the bits 37FF0h to 0x140c16b80,
   and bit 5 of them lets 0x140c14892 play event 7 (`mov edx,7; call 0x140db8630`). With more than one at [r15+0E8h] the bits are 37FD0h,
   without bit 5 (0x14027ef5a to 0x14027ef6c), so of several none is heard here; `checks` read the
-  same two values as one and several (job 207). Confirmed 2026-12-30 in today's exe; what finds it again: `BA D0 7F 03 00 49 83 BF E8 00 00 00 01`. **Anno 117: silent**, what
-  starts a sound there is NOT FOUND (protected code); by its name it could be `OBJ_DestroyOrKill`, and a name is no proof.
-- **The ground:** its plot, with the soft shade that our ground has under it, goes at the break, while the paving and the dust hide it.
-- **Measured** (`--take-away 1 2.6 --steps 1`, 1920 x 1080 and 4K, quick build): the click holds 0.2 ms; the longest picture 14.0 ms in Anno
-  1800 (heavy_06) and 17.1 in Anno 117 (forest_wood), one run each; the fall itself takes 0.1 to 0.3 ms of a picture.
-- **Bits that break off before the rubble is on the card** are not seen: that is 0.5 s (Anno 1800) to 2.5 s (Anno 117) after a scene opens.
+  same two values as one and several (job 207). Confirmed 2026-12-30 in today's exe; what finds it again: `BA D0 7F 03 00 49 83 BF E8 00 00 00 01`. Anno 117 has its sound
+  since S31, below.
+- **The ground:** its plot, with the soft shade that our ground has under it, goes as the collapse begins.
 - **NOT there:** its water, pools and holes in the ground stay until the new scene comes; the one sound that Anno 1800
   plays for several at once (0x14027f0f6, not read again).
+
+### The games' own look of a building taken away (S31, 2026-12-30)
+
+Takes the place of S27's motion. `files/src/collapse.rs` reads every number at run time from the exe of the game or its settings (the instruction
+bytes stand beside each); `app/src/collapsing.rs` says which part takes which formula and when; `app/src/picture/taken_away.rs` plays it. `t` is
+the share of a part's time that is over, `(x, z)` where its model stands in the world, in tiles.
+
+- **When** (Anno 1800 `0x14106bba0`, Anno 117 `0x143760880`, which start it for each building): after `int(30 * d)` ms, `d` the distance in tiles
+  to the place that the build mode keeps (`0x141064a90`, `0x143759c40`). OURS: that place is the first building that was taken away.
+- **Its own tilt** (Anno 1800 `0x141caa990`, Anno 117 `0x143760880` and `0x1424bb985`): `(p, q) = (2 frac(|x|/2) - 1, 2 frac(|z|/2) - 1)`, made
+  1 long; `a, b = k * pi/2 * w * 0.5 * (p, q)`, with `w = 0.1`, `k = clamp(3.5 t, 0, 1)` in Anno 1800 and `w = 0.05`,
+  `k = clamp((t - 0.1) / 0.9, 0, 1)` in Anno 117; the turn, before the model's own, is the quaternion
+  `(-sin a cos b, sin a sin b, -cos a sin b, cos a cos b)` (a and b are half angles).
+- **Sinking and fading:** Anno 117 sinks by `0.1 clamp(t / 0.05, 0, 1)^2 + 3 t^3` tiles and is seen by `1 - clamp((t - 0.7) / 0.3, 0, 1)`. In
+  Anno 1800 neither happens: `CollapseAnimate` of its ghost.fx has the lines that let the walls sink commented out, so they crumble where they stand.
+- **The walls that give way** are the shipped `GhostCollapse` of each game's `ghost.fx`, with `1.5 t` as its time: `render/src/collapse.rs` (drawing, D22). In Anno 1800 it draws all of them, in Anno 117 what bursts off
+  while the building itself sinks and fades. It asks for half of the sides of the building (`cGhostParam1`): INFERRED that this is the box of what is drawn.
+- **A skyscraper of Anno 1800** goes from the top (`0x140d59a20`): the roof, then the storeys from the end of their list, the building last;
+  each 100 ms later and 75 ms shorter than the one before, as the assets say.
+- **What stands beside the walls, Anno 1800:** a prop (`0x141cbd034`, `0x141cbc606`) has `h = min(2 t^2, 1)`: it falls over by `h * pi/2`, sinks
+  `2 h^2` tiles and is seen by `1 - h^10`; one of the type Grass or Pebble does not fall over. What lies on the ground is seen by `1 - sqrt(u)`,
+  `u` from 0 to 1 in what is left after `1 / 1.5` of the time (`0x141c9d75c`); cloth, lights and particles the same after half of it.
+- **Only fades:** a building with `ForbidCollapseEffect`, by `1 - t` in half the time. A model with `IgnoreRuinState` does none of this.
+- **What stands beside the walls, Anno 117** (job 220, read again 2026-12-30): a prop or another small thing is a file of its own in the
+  building's; `0x1424d22be` hands the collapse on to each such file, and only a model takes it (`0x1424b43e6`, the one caller of the formula), so
+  it goes as the walls do, about its own place, and does not fall over. After the time all of it is left out (`0x1424d3110`).
+- **NOT FOUND, so not done:** how the ground, cloth, lights and particles of Anno 117 fade: protected code (`0x14ab99120`). They stay until the end.
+- **Sound, Anno 117:** a building taken away alone plays its own `OBJ_SelfDestroy`: `0x14337ff3d` tells event 50 at the click, before the look
+  begins, and `0x14366258e` takes that list for it (job 217). INFERRED: that the protected code between them hands on the building itself. What
+  several at once sound like is not known.
+- **What is under the ground** is hidden by it in the games; our grid hides nothing. So the floor cuts what has sunk under it, also the ground of
+  the building itself (`moves.rs`), and what lies under it from the beginning fades in the first 0.3 of the time (OURS).
+- **Lamps, smoke and cloth** go by the rule of their game and not with their piece (`Ruins::carries`, `app/src/carried.rs`): the piece is hidden at once in Anno 1800, they are not.
+- **NOT there, by name:** the sound of several at once in Anno 1800; that props get darker; water, pools and holes in the ground stay until the new
+  scene comes. A wall on which something of a neighbour hangs goes without the shader.
+- **Looked at, 2026-12-31** (4K, both games, a neighbour beside it, which stays as it is): the wine press of Anno 117 at 0.02, 1.0, 1.8 and 2.6 s, heavy_06 of Anno 1800 at 0.02 to 3.2 s.
+- **OURS:** the people fade in 0.5 s; the middle of the scene stands for the corner of the island from which the tilt counts its tiles; a piece
+  of several entries goes with the one that has the most triangles in it.
 
 ### The rubble comes to the card in pieces (S30, 2026-12-30)
 

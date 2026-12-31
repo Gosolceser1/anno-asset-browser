@@ -47,6 +47,7 @@ mod cloth;
 mod cloud;
 mod cloudy;
 mod collider;
+mod collapsing;
 mod colors;
 mod cuts;
 mod daylight;

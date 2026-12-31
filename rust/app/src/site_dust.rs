@@ -12,7 +12,7 @@ use anno_render::matrix::Matrix;
 use anno_render::particles::{Particles, Stands};
 use anno_sound::happens::What;
 
-use crate::explosions::Kind;
+use crate::explosions::{Blows, Kind};
 use crate::flung::Flights;
 use crate::model::is_mirrored;
 use crate::noises::Moment;
@@ -147,6 +147,15 @@ impl SiteDust {
         Ok(Self { kind: Kind::read(file, game)?, large, turn, began: Vec::new(), show: 0.0 })
     }
 
+    /// The smoke in the *file* that rises where the object *cfg* goes (1800 0x141cc45f5, 117
+    /// 0x1424d2815: as large as its radius, turned as it is). `anno_files::collapse`.
+    pub fn of_going(game: &Game, cfg: &str, file: &str) -> Result<Self, String> {
+        let text = String::from_utf8_lossy(&game.bytes(&game.loaded_cfg(cfg))?).into_owned();
+        let large = larger(measures(&Node::read(&text)).1);
+        let kind = Kind::read(file, game)?;
+        Ok(Self { kind, large, turn: 0.0, began: Vec::new(), show: 0.0 })
+    }
+
     /// The object is set down at the second *now* where that says (x, y, z and its turn).
     pub fn falls(&mut self, [x, y, z, turn]: [f64; 4], now: f64) {
         self.began.push((now, placed([x, y, z], self.large, turn + self.turn, 1.0)));
@@ -182,7 +191,7 @@ impl SiteDust {
     }
 
     /// What is seen of it at the second *now*, in that light and wind.
-    pub fn now(&mut self, now: f64, around: (&Hour, Option<([f64; 2], f64, f64)>)) -> Vec<Stands> {
+    pub fn now(&mut self, now: f64, around: (&Hour, Blows)) -> Vec<Stands> {
         let kind = &mut self.kind;
         self.began.iter().flat_map(|own| kind.struck(around, &own.1, now - own.0)).collect()
     }

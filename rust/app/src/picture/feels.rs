@@ -102,8 +102,7 @@ impl Scene {
     pub(super) fn crumbles(&mut self, now: f64) -> bool {
         let gone = now - self.crumbled.replace(now).unwrap_or(now);
         let thrown = self.settles.as_mut().map(|own| std::mem::take(&mut own.throws));
-        let mut thrown = thrown.unwrap_or_default();
-        thrown.extend(self.breaks_off(now));
+        let thrown = thrown.unwrap_or_default();
         self.debris.step(gone.clamp(0.0, LONGEST_FELT), &thrown, 0.0);
         if self.lies.is_some() {
             self.left_lying -= gone.clamp(0.0, LONGEST_FELT) / anno_effects::marks::GOES;

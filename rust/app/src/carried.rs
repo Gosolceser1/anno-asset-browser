@@ -160,6 +160,9 @@ impl Stand {
     pub fn now(&self, moved: &Moved) -> Now {
         let Self { point, piece, thing, on_ground } = *self;
         let still = Now { place: point, share: 1.0, turn: UNTURNED };
+        if let Some(&share) = moved.ruins.and_then(|own| own.carries.get(&piece)) {
+            return Now { share, ..still };
+        }
         let Some(pose) = moved.poses.get(piece) else { return still };
         let falls = moved.ruins.map_or(&[][..], |own| &own.beside);
         let falls = falls.iter().find(|own| Some(own.0) == thing).map(|own| &own.1);

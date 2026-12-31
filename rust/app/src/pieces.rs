@@ -14,7 +14,7 @@ use anno_files::game::Which;
 use anno_render::scene::Stream;
 
 use crate::figure::MORE;
-use crate::model::{EACH, Model};
+use crate::model::{EACH, Model, Placed};
 
 /// The numbers of a corner in scene.vert: shift of the bones, share of the ground, piece from 1.
 pub const OWN: [(u32, u8); 1] = [(9, 3)];
@@ -38,6 +38,10 @@ pub struct Pieces {
     /// Of each piece, and after them of each small thing, which object of a scene it belongs to;
     /// None: several have a share in it. Empty where there is only one object.
     pub owners: Vec<Option<usize>>,
+    /// Of the same which of `entries` has the most of its triangles. None: it has none. Empty
+    /// where there is only one object.
+    pub placements: Vec<Option<usize>>,
+    pub entries: Vec<Placed>,
     /// What a shot can meet: points on the walls of each.
     pub points: Vec<Vec<Way>>,
     /// The same of each piece without its small things, and after the pieces of each small thing.
@@ -100,12 +104,15 @@ fn owners(model: &Model, split: &Split) -> Vec<Option<usize>> {
         let object = model.placed(run.placement).map(|own| own.object);
         (run.triangles.start as usize..run.triangles.end as usize, object)
     });
-    owned(objects, &split.numbers, many, |number| {
-        let first =
-            split.stories.iter().find(|own| own.1.pieces.contains(&number)).map(|own| *own.0);
-        let thing = || split.things.get(number.checked_sub(split.boxes.len())?)?.like;
-        first.or_else(thing)
-    })
+    owned(objects, &split.numbers, many, |number| like(split, number))
+}
+
+/// Whose triangles a piece or small thing has that has none of its own: the card cuts high walls
+/// into storeys, and their triangles bear the number of the lowest.
+fn like(split: &Split, number: usize) -> Option<usize> {
+    let mut stories = split.stories.iter();
+    let first = stories.find(|own| own.1.pieces.contains(&number)).map(|own| *own.0);
+    first.or_else(|| split.things.get(number.checked_sub(split.boxes.len())?)?.like)
 }
 
 /// Which object each of so *many* numbers belongs to, when all of its triangles are of that one;
@@ -127,11 +134,60 @@ fn owned(
     (0..many).map(of).collect()
 }
 
+/// `Pieces::placements`.
+fn placements(model: &Model, split: &Split) -> (Vec<Option<usize>>, Vec<Placed>) {
+    if model.plays.stands.len() < 2 {
+        return Default::default();
+    }
+    let runs = model.runs.iter().map(|own| (own.triangles.clone(), own.placement));
+    let many = split.boxes.len() + split.things.len();
+    let mut found = most(runs, &split.numbers, many);
+    for number in 0..many {
+        found[number] = found[number].or_else(|| *found.get(like(split, number)?)?);
+    }
+    let (mut entries, mut known) = (Vec::new(), HashMap::new());
+    let places = found.into_iter().map(|own| {
+        let placement = own?;
+        if let Some(at) = known.get(&placement) {
+            return Some(*at);
+        }
+        entries.push(model.placed(placement)?.clone());
+        known.insert(placement, entries.len() - 1);
+        Some(entries.len() - 1)
+    });
+    (places.collect(), entries)
+}
+
+/// Which of the *runs* (triangles and a name) has the most of each of so *many* numbers.
+fn most(
+    runs: impl Iterator<Item = (Range<u32>, u32)>,
+    numbers: &[u32],
+    many: usize,
+) -> Vec<Option<u32>> {
+    let mut counts: HashMap<(u32, u32), usize> = HashMap::new();
+    for (triangles, name) in runs {
+        let own = numbers.get(triangles.start as usize..triangles.end as usize);
+        for alike in own.into_iter().flat_map(|own| own.chunk_by(|a, b| a == b)) {
+            *counts.entry((alike[0], name)).or_default() += alike.len();
+        }
+    }
+    let mut found: Vec<Option<(usize, u32)>> = vec![None; many];
+    for ((number, name), count) in counts {
+        let Some(own) = found.get_mut(number as usize) else { continue };
+        // Of two with as many the first, whatever the order of the map is.
+        let is_more = own.is_none_or(|(most, first)| count > most || count == most && name < first);
+        if is_more {
+            *own = Some((count, name));
+        }
+    }
+    found.into_iter().map(|own| Some(own?.1)).collect()
+}
+
 /// The pieces of which the most is cloth; *of*: the piece of each triangle, there are so *many*.
 fn soft(model: &Model, of: &[usize], many: usize) -> BTreeSet<usize> {
     let ranges = cloths(model);
     let mut counts = vec![[0_usize; 2]; if ranges.is_empty() { 0 } else { many }];
-    for (corners, &piece) in model.first_like.chunks_exact(3).zip(of) {
+    for (corners, &piece) in model.first_like.as_chunks::<3>().0.iter().zip(of) {
         let Some(count) = counts.get_mut(piece) else { continue };
         count[usize::from(is_in(&ranges, corners[0]))] += 1;
     }
@@ -238,14 +294,14 @@ impl Pieces {
                 [0, 1, 2].map(|axis| f64::from(rest[at + axis]))
             })
         };
-        let points = targets::on_walls(blocks.len(), &walls, &triangle);
+        let points = targets::on_walls(blocks.len(), &walls, triangle);
         // Somebody of the crowd is on no wall here either.
         let numbers = walls.iter().zip(&split.numbers);
         let numbers: Vec<usize> = numbers
             .map(|(&piece, &own)| if piece == usize::MAX { piece } else { own as usize })
             .collect();
         let many = blocks.len() + split.things.len();
-        let of_each = targets::on_each(many, &numbers, &triangle);
+        let of_each = targets::on_each(many, &numbers, triangle);
         let some = (0..split.piece_of.len()).step_by(through::each(split.piece_of.len()));
         let hanging = some.map(|number| (triangle(number), split.piece_of[number])).unzip();
         let bodies =
@@ -259,6 +315,7 @@ impl Pieces {
         let people = if bodies.len() == blocks.len() { BTreeSet::new() } else { bodies.clone() };
         let soft = soft(model, &of, blocks.len());
         let owners = owners(model, &split);
+        let (placements, entries) = placements(model, &split);
         let (corners, again) = corners(model, &split.numbers);
         let shares = model.blocks.iter().map(|own| {
             let mut count: HashMap<usize, f64> = HashMap::new();
@@ -278,6 +335,8 @@ impl Pieces {
             crowd: somebody,
             soft,
             owners,
+            placements,
+            entries,
             points,
             of_each,
             hanging: Arc::new(hanging),
@@ -330,7 +389,7 @@ impl Pieces {
 
     /// The box around all of it, with the small things.
     pub fn reach(&self) -> Block {
-        self.reaches.iter().fold(self.whole, |one, other| with(one, other))
+        self.reaches.iter().fold(self.whole, with)
     }
 
     pub fn stream(&self) -> Stream<'_> {
@@ -402,7 +461,7 @@ impl Pieces {
 fn corners(model: &mut Model, numbers: &[u32]) -> (Vec<f32>, Vec<(u32, u32)>) {
     let mut own: Vec<Option<u32>> = vec![None; model.numbers.len() / model.each];
     let mut again: HashMap<(u32, u32), u32> = HashMap::new();
-    for (triangle, &number) in model.first_like.chunks_exact_mut(3).zip(numbers) {
+    for (triangle, &number) in model.first_like.as_chunks_mut::<3>().0.iter_mut().zip(numbers) {
         for corner in triangle {
             match own[*corner as usize] {
                 None => own[*corner as usize] = Some(number),
