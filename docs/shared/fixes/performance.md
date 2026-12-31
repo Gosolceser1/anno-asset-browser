@@ -33,7 +33,7 @@ The Rust program:
 
 - SOLVED 2026-12-28 in the installed v0.0.16 (drawing 53bb55f): checks measured +0.79 MB an opening on the mend alone, main +2.81 and -2.68 beside other runs. Was: v0.0.16 (not installed) keeps 3 to 4 MB more with each object that is opened; see "Opening, told by the program itself".
 - MOSTLY SOLVED 2026-12-29: a driver that has none of our shaders in its store: they are built behind the start page (`rust/app/src/ahead.rs`). Who opens an object at once still waits for those that are missing; same section, "Shaders ahead".
-- **OPEN, the worst one: in v0.0.19 every opening builds all shaders anew, 3 to 11 s each on the user's PC (2026-12-30); see "Where v0.0.19 is slow".**
+- **OPEN: in one session of v0.0.19 (2026-12-30, 20:56 to 21:29) every opening built all shaders anew, 3 to 11 s each; in the next session it did not, and why is UNKNOWN; see "Where v0.0.19 is slow".**
 - OPEN: the Hippodrome takes longer than 6.25 ms a picture (21.2 ms on 2026-12-26); see "The Hippodrome: what to change next". The 31 ms in "The long first picture" are older.
 - OPEN: why movement in the pass of the normals costs the program 1 to 2 ms more (seen in one start only); see "One depth, smaller pictures and shared work".
 - OPEN: two textures of a gun were told as NOT DRAWN (`onager_height_0.dds`, `default_height_0.dds`, 2026-12-26); not looked at again; see "The long first picture".
