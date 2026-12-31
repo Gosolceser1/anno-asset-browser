@@ -6,9 +6,6 @@ use std::collections::BinaryHeap;
 
 /// OURS: a corner is as bad as so many more tiles.
 const CORNER: usize = 2;
-/// OURS: how far before a corner it begins to turn, and in how many steps it is round.
-const BEND: f64 = 0.3;
-const STEPS: usize = 6;
 /// OURS, tiles: where a cart is unloaded no other one is loaded or unloaded within that, so that
 /// none stands in another,
 const APART: f64 = 2.5;
@@ -172,8 +169,9 @@ fn towards(from: [f64; 2], to: [f64; 2]) -> ([f64; 2], f64) {
 }
 
 /// The *way* as a cart drives it: at the right side of the street, seen from above with x to the
-/// right and z to the viewer, and round at the corners. Both ends stay where they are. *aside*: how
-/// far beside the middle, by the game (`anno_files::cart_traffic`).
+/// right and z to the viewer. Both ends stay where they are; how it takes the corners is the game's
+/// (`anno_files::people::UnitWays`). *aside*: how far beside the middle, by the game
+/// (`anno_files::cart_traffic`).
 pub fn driven(way: &[[f64; 2]], aside: f64) -> Vec<[f64; 2]> {
     let last = way.len().saturating_sub(1);
     // The parts from a gate to the street are no street: they go straight to its lane.
@@ -182,7 +180,7 @@ pub fn driven(way: &[[f64; 2]], aside: f64) -> Vec<[f64; 2]> {
         _ if at + 1 >= last => None,
         _ => Some(towards(way[at], way[at + 1]).0).map(|[x, z]| [-z * aside, x * aside]),
     };
-    let lane: Vec<[f64; 2]> = way
+    let mut found: Vec<[f64; 2]> = way
         .iter()
         .enumerate()
         .map(|(at, own)| {
@@ -197,29 +195,6 @@ pub fn driven(way: &[[f64; 2]], aside: f64) -> Vec<[f64; 2]> {
                 .fold(*own, |own, side| [own[0] + share * side[0], own[1] + share * side[1]])
         })
         .collect();
-    let mut found = Vec::new();
-    for (at, own) in lane.iter().enumerate() {
-        let (Some(before), Some(after)) =
-            (at.checked_sub(1).map(|own| lane[own]), lane.get(at + 1))
-        else {
-            found.push(*own);
-            continue;
-        };
-        let (back, on) = (towards(*own, before), towards(*own, *after));
-        let bend = BEND.min(back.1 / 2.0).min(on.1 / 2.0);
-        let off = |([x, z], _): ([f64; 2], f64)| [own[0] + x * bend, own[1] + z * bend];
-        let (from, to) = (off(back), off(on));
-        found.extend((0..=STEPS).map(|step| {
-            let part = step as f64 / STEPS as f64;
-            [0, 1].map(|axis| {
-                let (one, two) = (
-                    from[axis] + (own[axis] - from[axis]) * part,
-                    own[axis] + (to[axis] - own[axis]) * part,
-                );
-                one + (two - one) * part
-            })
-        }));
-    }
     found.dedup();
     found
 }
@@ -271,7 +246,7 @@ mod tests {
     }
 
     #[test]
-    fn a_cart_keeps_to_the_right_and_goes_round_corners() {
+    fn a_cart_keeps_to_the_right() {
         // Along x, then along z: the right side is where z is larger, then where x is smaller.
         let way = [[0.5, 0.0], [0.5, 1.5], [5.5, 1.5], [5.5, 6.5], [6.0, 6.5]];
         let found = driven(&way, ASIDE);
@@ -288,15 +263,12 @@ mod tests {
             })
         };
         assert!(is_there([3.0, 1.5 + ASIDE]) && is_there([5.5 - ASIDE, 4.0]), "{found:?}");
-        // The way back is the other lane, and nobody turns by more than a step of a bend.
+        // The way back is the other lane.
         let mut back = way;
         back.reverse();
         let back = driven(&back, ASIDE);
         assert!(back.iter().any(|own| (own[1] - (1.5 - ASIDE)).abs() < 1e-6));
-        let sides: Vec<[f64; 2]> = found.windows(2).map(|two| towards(two[0], two[1]).0).collect();
-        for two in sides.windows(2) {
-            assert!(two[0][0] * two[1][0] + two[0][1] * two[1][1] > 0.85, "{two:?}");
-        }
+        assert_eq!((found.len(), back.len()), (5, 5));
         assert_eq!(driven(&[[0.0; 2], [1.0, 0.0]], ASIDE), [[0.0; 2], [1.0, 0.0]]);
     }
 

@@ -145,6 +145,8 @@ mod slicing;
 mod slow_sounds;
 mod small;
 mod smoke;
+#[cfg(test)]
+mod smooth;
 mod smolders;
 mod sounding;
 mod speed;

@@ -23,7 +23,7 @@
 use std::collections::HashMap;
 
 use crate::assets::{Reading, Wanted};
-use crate::carts::{Look, looks, regions, usual_weight};
+use crate::carts::{Look, looks, regions, usual_unit};
 use crate::facts::entry::Reader;
 use crate::game::{Game, Which};
 use crate::operands::{loads, pointed, written};
@@ -188,7 +188,7 @@ impl Hunters {
         let all = assets::entries(&raw, &wanted, Reading::Bytes);
         let all = all.ok_or_else(|| format!("{from}: not readable"))?;
         let reader = Reader::new(game, &raw, &all)?;
-        let usual = usual_weight(game);
+        let usual = usual_unit(game);
         let of = |class: Option<i64>| {
             let class = class.and_then(|own| reader.entry(own));
             class.map(|own| looks(&own, usual, &reader, game)).unwrap_or_default()

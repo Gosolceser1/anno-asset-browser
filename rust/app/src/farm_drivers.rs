@@ -29,6 +29,7 @@ use anno_files::people::{Actor, Step, Timeline};
 use anno_files::scene::Stand;
 use anno_files::sequence::Sequences;
 
+use crate::cast::smoothed;
 use crate::chain_carts::picked;
 use crate::dice::Dice;
 use crate::farm_rows::{Free, are_along_x};
@@ -394,13 +395,16 @@ pub fn of(
             }
             // Each somewhere in its round.
             let from = dice.roll() as usize % legs.len().max(1);
+            // From where one stops, so that no way is cut in two.
+            let is_halt = |own: &usize| own.checked_sub(1).is_some_and(|own| legs[own].stops);
+            let from = (from..legs.len()).chain(0..from).find(is_halt).unwrap_or(from);
             let start = from.checked_sub(1).and_then(|own| legs[own].points.last());
             let start = start.copied().unwrap_or(own_points[0]);
             legs.rotate_left(from);
             let goes = |cfg: &str| {
                 let plays = plays(game, cfg, rules.plays);
                 let own = timeline(start, &legs, speed, rules.drives.stops, plays)?;
-                Some(own.sized(rules.size))
+                Some(smoothed(game, look.unit, own)?.sized(rules.size))
             };
             let Some(timeline) = goes(&look.file) else {
                 said.push(format!("NOT DRAWN: {}: it has no way", look.file));

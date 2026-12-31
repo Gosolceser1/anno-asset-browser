@@ -36,7 +36,7 @@
 use std::collections::HashMap;
 
 use crate::assets::{Reading, Wanted};
-use crate::carts::{Look, looks, regions, usual_weight};
+use crate::carts::{Look, looks, regions, usual_unit};
 use crate::cfg::Node;
 use crate::facts::entry::Reader;
 use crate::farm_vehicles::{self, Drives, Limits, Vehicle};
@@ -181,7 +181,7 @@ impl FieldHands {
         let missing = "NOT FOUND: what a farm has where nothing is said";
         let usual_vehicle = usual(game, VEHICLES).unwrap_or_default();
         let usual = usual(game, PEOPLE).ok_or(missing)?;
-        let weight = usual_weight(game);
+        let unit = usual_unit(game);
         let is_1800 = game.which == Which::Anno1800;
         let listed = if is_1800 { catalogue::sequence_ids(&raw) } else { Vec::new() };
         let mut found = Self::default();
@@ -202,7 +202,7 @@ impl FieldHands {
             let works = text("suitableworksequences").to_lowercase();
             let numbered = |name: &str| listed.iter().find(|own| own.0 == name).map(|own| own.1);
             Some(Hands {
-                looks: looks(&class, weight, &reader, game),
+                looks: looks(&class, unit, &reader, game),
                 many: number("amount_default")?,
                 with_tractor: number("amount_regulartractor").filter(|_| is_1800),
                 works_for: times.map(f64::from),
@@ -222,7 +222,7 @@ impl FieldHands {
                 found.farms.insert(building, people);
                 let vehicles = items(VEHICLES);
                 let (Some(drives), false) = (&found.drives, vehicles.is_empty()) else { continue };
-                let read = |own| farm_vehicles::vehicle(own, &usual_vehicle, weight, &reader, game);
+                let read = |own| farm_vehicles::vehicle(own, &usual_vehicle, unit, &reader, game);
                 let all: Option<Vec<Vehicle>> = vehicles.iter().map(read).collect();
                 match (all, drives.limits(building, &reader)) {
                     (Some(all), Some(limits)) => {

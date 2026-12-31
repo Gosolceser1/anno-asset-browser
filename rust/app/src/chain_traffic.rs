@@ -5,21 +5,21 @@
 //! OURS: how long this is worked out before it begins again; that a cart which is loaded or
 //! unloaded is in nobody's way; that one which has to wait plays what it plays standing.
 use anno_files::cart_traffic::{Drives, Paces};
-use anno_files::people::Step;
+use anno_files::people::{Piece, Step};
 
-use crate::chain_carts::{Round, far, long};
+use crate::chain_carts::{Round, long};
 
 /// OURS, seconds: each cart drives so long, and to the end of its round, before it begins again.
 const LASTS: f64 = 1800.0;
-/// Pieces of a way that are nearer to a straight one than this (tiles) are one.
-const NEAR: f64 = 0.004;
+/// Marks of a way that say the same to so many ms of it are one.
+const NEAR: f64 = 5.0;
 
 /// One way of a cart in its rounds.
 struct Way {
-    /// The step of the round with which it begins, and how many there are.
+    /// The step of the round with which it begins.
     first: usize,
-    points: Vec<[f64; 2]>,
-    /// How many tiles lie behind each of the points.
+    pieces: Vec<Piece>,
+    /// How many ms lie behind the beginning of each of them.
     gone: Vec<f64>,
     /// How long it takes, in ms, and when it begins after its round.
     takes: f64,
@@ -34,6 +34,7 @@ fn end(own: &([f64; 3], Step)) -> [f64; 3] {
     match own.1 {
         Step::Goes { to, .. } => to,
         Step::Stands { .. } => own.0,
+        Step::Moves { piece, .. } => piece.end,
     }
 }
 
@@ -41,67 +42,60 @@ impl Way {
     fn all(round: &Round) -> Vec<Self> {
         let (mut found, mut now) = (Vec::<Self>::new(), 0.0);
         let mut goes_on = false;
-        for (number, own) in round.iter().enumerate() {
+        for (first, own) in round.iter().enumerate() {
             let takes = long(own) * 1000.0;
-            if matches!(own.1, Step::Goes { .. }) {
+            if let Step::Moves { piece, .. } = own.1 {
                 if !goes_on {
-                    let points = vec![flat(own.0)];
-                    let gone = vec![0.0];
-                    found.push(Self { first: number, points, gone, takes: 0.0, after: now });
+                    let (pieces, gone) = (Vec::new(), Vec::new());
+                    found.push(Self { first, pieces, gone, takes: 0.0, after: now });
                 }
                 if let Some(way) = found.last_mut() {
-                    let (from, to) = (flat(own.0), flat(end(own)));
-                    let gone = way.long() + far(from, to);
-                    way.points.push(to);
-                    way.gone.push(gone);
+                    way.pieces.push(piece);
+                    way.gone.push(way.takes);
                     way.takes += takes;
                 }
             }
-            goes_on = matches!(own.1, Step::Goes { .. });
+            goes_on = matches!(own.1, Step::Moves { .. });
             now += takes;
         }
-        found.retain(|own| own.takes > 0.0 && own.long() > 0.0);
+        found.retain(|own| own.takes > 0.0);
         found
     }
 
-    fn long(&self) -> f64 {
-        self.gone.last().copied().unwrap_or_default()
-    }
-
     fn at(&self, gone: f64) -> Drives {
-        // The last piece of the way that begins before that, and is one at all.
-        let ends = self.gone.partition_point(|own| *own <= gone).clamp(1, self.points.len() - 1);
-        let [from, to] = [ends - 1, ends].map(|own| self.points[own]);
-        let [low, high] = [ends - 1, ends].map(|own| self.gone[own]);
-        let long = (high - low).max(f64::MIN_POSITIVE);
-        let share = ((gone - low) / long).clamp(0.0, 1.0);
-        let looks = [0, 1].map(|axis| (to[axis] - from[axis]) / long);
-        Drives { at: [0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * share), looks }
+        let at = self.gone.partition_point(|own| *own <= gone).saturating_sub(1);
+        let (place, yaw) = self.pieces[at].at(gone - self.gone[at]);
+        Drives { at: flat(place), looks: [yaw.cos(), yaw.sin()] }
     }
 
-    /// Its steps by these *marks*: the ms since it began, and the tiles that are behind it then.
+    /// Its steps by these *marks*: the ms since it began, and the ms of the way that are over then.
     fn steps(&self, marks: &[(f64, f64)], round: &Round, stands: Option<i64>) -> Round {
-        let Step::Goes { sequence, .. } = round[self.first].1 else { return Vec::new() };
-        let height = round[self.first].0[1];
-        let point = |own: f64| {
-            let [x, z] = self.at(own).at;
-            [x, height, z]
+        let Step::Moves { sequence, .. } = round[self.first].1 else { return Vec::new() };
+        // Whole ms, so that all of them together are as many as before.
+        let (mut found, mut now) = (Vec::new(), 0_i64);
+        let mut lasts = |until: f64| {
+            let until = until.round() as i64;
+            let ms = until - now;
+            now = until;
+            ms
         };
-        let mut found = Vec::new();
         for own in marks.windows(2) {
             let ((from, low), (to, high)) = (own[0], own[1]);
             if high <= low {
-                let seconds = (to - from) / 1000.0;
-                found.push((point(low), Step::Stands { seconds, sequence: stands }));
+                let (ms, [x, z]) = (lasts(to), self.at(low).at);
+                let step = Step::Stands { seconds: ms as f64 / 1000.0, sequence: stands };
+                found.push(([x, round[self.first].0[1], z], step));
                 continue;
             }
-            let speed = (high - low) / (to - from) * 1000.0;
-            let mut at = low;
-            let corners = self.gone.iter().copied().filter(|own| *own > low && *own < high);
-            for next in corners.chain([high]) {
-                let to = point(next);
-                found.push((point(at), Step::Goes { to, speed, sequence }));
-                at = next;
+            for (piece, begins) in self.pieces.iter().zip(&self.gone) {
+                let [one, other] =
+                    [low, high].map(|own| (own - begins).clamp(0.0, piece.ms as f64));
+                if other <= one {
+                    continue;
+                }
+                let until = from + (begins + other - low) / (high - low) * (to - from);
+                let piece = piece.part([one, other], lasts(until));
+                found.push((piece.start, Step::Moves { piece, sequence }));
             }
         }
         found
@@ -161,7 +155,7 @@ impl Now {
     }
 
     fn drives(&self, way: &Way) -> Drives {
-        way.at(self.gone / way.takes * way.long())
+        way.at(self.gone)
     }
 }
 
@@ -195,18 +189,17 @@ pub fn together(paces: &Paces, carts: &[Cart]) -> Vec<Whole> {
             let others = drives.iter().enumerate().filter(|other| other.0 != number);
             let share = paces.share(own.share, at, others.filter_map(|own| *own.1));
             let step = paces.step(share, own.gone, takes, began + takes - now);
-            let long = way.long();
             (own.share, own.gone) = (share, own.gone + step.max(0.0));
             let since = now - began;
             let marks = own.marks.last_mut();
             if since < takes && own.gone < takes {
-                marks.into_iter().for_each(|all| all.push((since, own.gone / takes * long)));
+                marks.into_iter().for_each(|all| all.push((since, own.gone)));
                 continue;
             }
             if since < takes {
                 continue; // it is there a moment early
             }
-            marks.into_iter().for_each(|all| all.push((takes, long)));
+            marks.into_iter().for_each(|all| all.push((takes, takes)));
             (own.way, own.gone, own.share) = (own.way + 1, 0.0, 1.0);
             own.marks.push(vec![(0.0, 0.0)]);
         }
@@ -233,7 +226,7 @@ impl Now {
             let mut step = 0;
             for (number, way) in self.ways.iter().enumerate() {
                 found.extend_from_slice(&cart.round[step..way.first]);
-                step = way.first + way.points.len() - 1;
+                step = way.first + way.pieces.len();
                 // There with a load, back without one: the places in `chain_carts::Plays`.
                 let stands = Some(if number % 2 == 0 { 2 } else { 0 });
                 let marks = &self.marks[round * self.ways.len() + number];
@@ -257,6 +250,7 @@ impl Now {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::chain_carts::far;
 
     /// 1800's own numbers, by the installed game.
     fn paces() -> Option<Paces> {
@@ -267,10 +261,20 @@ mod tests {
 
     fn way(from: f64, to: f64, seconds: f64) -> Round {
         let [there, back] = [[from, 0.0, 0.0], [to, 0.0, 0.0]];
-        let speed = (to - from).abs() / seconds;
-        let goes = |to| Step::Goes { to, speed, sequence: Some(3) };
+        let ms = (seconds * 1000.0) as i64;
+        let yaw = if to > from { 0.0 } else { std::f64::consts::PI };
+        let goes = |start: [f64; 3], end, yaw| {
+            let piece = Piece { end, ..Piece::still(ms, start, yaw) };
+            Step::Moves { piece, sequence: Some(3) }
+        };
         let stands = |own| Step::Stands { seconds: 5.0, sequence: Some(own) };
-        vec![(there, stands(0)), (there, goes(back)), (back, stands(2)), (back, goes(there))]
+        let again = yaw + std::f64::consts::PI;
+        vec![
+            (there, stands(0)),
+            (there, goes(there, back, yaw)),
+            (back, stands(2)),
+            (back, goes(back, there, again)),
+        ]
     }
 
     /// Where it is after so many seconds of its rounds.
@@ -319,8 +323,9 @@ mod tests {
     #[test]
     fn few_marks_say_the_same() {
         let marks: Vec<(f64, f64)> = (0..=100)
-            .map(|own| (f64::from(own), if own < 50 { f64::from(own) } else { 50.0 }))
+            .map(|own| 100.0 * f64::from(own)) // the steps of the game, in ms
+            .map(|own| (own, own.min(5000.0)))
             .collect();
-        assert_eq!(fewest(&marks), [(0.0, 0.0), (50.0, 50.0), (100.0, 50.0)]);
+        assert_eq!(fewest(&marks), [(0.0, 0.0), (5000.0, 5000.0), (10_000.0, 5000.0)]);
     }
 }

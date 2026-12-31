@@ -200,6 +200,18 @@ impl Told {
         Self { legs: after, seen }
     }
 
+    /// The same from about there: from the next halt on, so that no way is cut in two.
+    fn begun(&self, begins: f64) -> Self {
+        let mut now = 0.0;
+        let halts = self.legs.iter().filter_map(|own| {
+            now += own.lasts;
+            (own.ends[0] == own.ends[1]).then_some(now - own.lasts)
+        });
+        let halts: Vec<f64> = halts.collect();
+        let next = halts.iter().find(|own| **own >= begins).or(halts.first());
+        self.from(next.copied().unwrap_or(begins))
+    }
+
     fn timeline(&self) -> Option<Timeline> {
         let first = self.legs.first()?;
         let place = |[x, z]: [f64; 2]| [x, 0.0, z];
@@ -494,7 +506,12 @@ fn of(
     let mixed: Vec<Look> = hands
         .iter()
         .enumerate()
-        .map(|(at, own)| Look { guid: at as i64, file: String::new(), weight: own.many.into() })
+        .map(|(at, own)| Look {
+            guid: at as i64,
+            file: String::new(),
+            weight: own.many.into(),
+            unit: None,
+        })
         .collect();
     let mut found = Vec::new();
     // The file of each look is read once, however many of them there are.
@@ -509,7 +526,9 @@ fn of(
                 None => at,
             };
             let own = &hands[kind];
-            let Some(Look { file, .. }) = picked(&own.looks, chance.0.roll()) else { continue };
+            let Some(Look { file, unit, .. }) = picked(&own.looks, chance.0.roll()) else {
+                continue;
+            };
             let does = does_as
                 .entry((kind, file.clone()))
                 .or_insert_with(|| does(game, file, own, rules, size));
@@ -522,8 +541,9 @@ fn of(
                 None => ground.rounds(does, own.works_for, &chance),
             };
             // Not all at once: each somewhere in its round.
-            let told = told.map(|own| own.from((own.lasts() * chance.share()).floor()));
-            if let Some(told) = told.and_then(|own| own.timeline()) {
+            let told =
+                told.and_then(|own| own.begun((own.lasts() * chance.share()).floor()).timeline());
+            if let Some(told) = told.and_then(|own| cast::smoothed(game, *unit, own)) {
                 found.push(Actor::going(file.clone(), told.sized(size)));
             }
         }

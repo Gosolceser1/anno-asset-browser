@@ -15,7 +15,7 @@
 //! - Speed 0x140c06510: `OverwriteSpeed` for `SpeedSource` TakeFromAsset, in tiles a second.
 //!
 //! LEFT OUT: more fields by the buffs of the silo (0x140ee666e): the shipped ones have none.
-use crate::carts::{Look, looks};
+use crate::carts::{Look, Usual, looks};
 use crate::cfg::Node;
 use crate::facts::entry::Reader;
 use crate::game::Game;
@@ -169,7 +169,7 @@ impl Drives {
 pub(crate) fn vehicle(
     item: &Node,
     usual: &Node,
-    weight: Option<f64>,
+    unit: Usual,
     reader: &Reader,
     game: &Game,
 ) -> Option<Vehicle> {
@@ -185,7 +185,7 @@ pub(crate) fn vehicle(
         let speed = own.number("trafficfeedbackunit/overwritespeed");
         (is_own && speed > 0.0).then_some(speed)
     };
-    let looks = looks(&class, weight, reader, game).into_iter();
+    let looks = looks(&class, unit, reader, game).into_iter();
     Some(Vehicle {
         kind: Kind::of(&text("vehicletype"))?,
         looks: looks.filter_map(|own| speed(&own).map(|speed| (own, speed))).collect(),

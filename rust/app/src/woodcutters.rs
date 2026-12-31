@@ -15,6 +15,7 @@ use anno_files::people::{Actor, Step, Timeline};
 use anno_files::sequence::Sequences;
 use anno_files::woodcutters::{self, Plays, Task, Woodcutters};
 
+use crate::cast::fitted;
 use crate::chain_carts::picked;
 use crate::chain_scene::GATE;
 use crate::dice::Dice;
@@ -274,7 +275,7 @@ pub fn of(
     let many = felled.iter().map(|own| own.worker + 1).max().unwrap_or(0);
     let mut does_as = HashMap::new();
     for worker in 0..many {
-        let Some(Look { file, .. }) = picked(looks, dice.roll()) else { continue };
+        let Some(Look { file, unit, .. }) = picked(looks, dice.roll()) else { continue };
         let does = *does_as.entry(file.clone()).or_insert_with(|| {
             let task = plays.of(does_there);
             does(game, file, (plays, task), size)
@@ -292,7 +293,8 @@ pub fn of(
             legs
         });
         let trips: Vec<Vec<Leg>> = trips.collect();
-        if let Some(told) = told(&trips, lasts, FADES) {
+        let told = told(&trips, lasts, FADES);
+        if let Some(told) = told.and_then(|own| fitted(game, *unit, own)) {
             found.push((Actor::going(file.clone(), told.sized(size)), Place::default()));
         }
     }

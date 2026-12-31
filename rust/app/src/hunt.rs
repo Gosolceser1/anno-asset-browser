@@ -11,6 +11,7 @@ use anno_files::hunters::{Hunters, Rules};
 use anno_files::people::Actor;
 use anno_files::sequence::{Sequence, Sequences};
 
+use crate::cast::fitted;
 use crate::chain_carts::picked;
 use crate::dice::Dice;
 use crate::woodcutters::{BESIDE, Hut, Leg, between, far, kept, told};
@@ -359,7 +360,8 @@ pub fn of(
             LASTS / 60_000.0
         ));
         for (look, lives) in [hunter, animal].into_iter().zip(&lives) {
-            if let Some(told) = told(lives, LASTS, rules.fades as i64) {
+            let told = told(lives, LASTS, rules.fades as i64);
+            if let Some(told) = told.and_then(|own| fitted(game, look.unit, own)) {
                 found.push((Actor::going(look.file.clone(), told.sized(size)), Place::default()));
             }
         }
