@@ -539,6 +539,9 @@ struct State {
     style: RefCell<Arc<Mutex<String>>>,
     /// The picture that is seen was opened from that list.
     from_table: RefCell<Option<(What, Chosen)>>,
+    /// The file for which the program itself switched the work area on, and whether the fields or
+    /// the user's own layout were seen before.
+    area_for: RefCell<Option<(String, [bool; 2])>>,
     /// What the object plays first that is opened now.
     starts: Cell<Option<i64>>,
     /// The object that the animation on show belongs to, and its sequence.
@@ -920,6 +923,7 @@ impl Desk {
             has_text: Cell::new(None),
             outside: RefCell::default(),
             from_table: RefCell::default(),
+            area_for: RefCell::default(),
             starts: Cell::default(),
             clip_on: RefCell::default(),
             owner: RefCell::default(),
@@ -3010,6 +3014,7 @@ impl State {
             let place = inner(self.places.get().list, 1);
             self.list.sees_chosen(&place, self.letters.borrow().line);
         }
+        self.ends_area(&file);
         let which = shelf.which();
         if lead.section == leads::OTHERS {
             lead.name = leads::called(&shelf, &file);
@@ -4402,7 +4407,10 @@ impl State {
                         self.keeps(LAND, if own { "on" } else { "off" });
                         self.reads_as(self.plays.borrow().picks, true);
                     }
-                    Sees::Modules(_) | Sees::Area(_) | Sees::Laid(_) => self.stands_anew(),
+                    Sees::Modules(_) | Sees::Area(_) | Sees::Laid(_) => {
+                        self.area_for.take(); // the user's own choice stays
+                        self.stands_anew();
+                    }
                     Sees::Judges(_) => self.judges(),
                     Sees::Surprise(own) => self.keeps(SURPRISE, if own { "on" } else { "off" }),
                     _ => {}

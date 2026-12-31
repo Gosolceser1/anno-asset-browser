@@ -438,6 +438,7 @@ impl State {
             return self.say(EMPTY.into());
         }
         self.arranges_anew();
+        self.ends_area(SCENE);
         let is_shown = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
         let is_same = is_shown && self.is_scene();
         self.has_text.set(None);
