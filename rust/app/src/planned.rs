@@ -295,6 +295,8 @@ impl Plans {
         if let (true, Some(noise)) = (needs_noise, self.noise)
             && let Some(unit) = usual::unit("u_wind_noise")
         {
+            // SAFETY: the functions are those of the context that is current in this thread; only
+            // numbers are handed over.
             unsafe {
                 (gl.glActiveTexture)(TEXTURE0 + unit);
                 (gl.glBindTexture)(TEXTURE_2D, noise);

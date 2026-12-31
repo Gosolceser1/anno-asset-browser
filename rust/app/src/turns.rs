@@ -108,7 +108,6 @@ fn is_turn() -> bool {
 }
 
 /// As `anno_render::pause` asks it.
-#[track_caller]
 fn pauses(is_waiting: bool) -> bool {
     if is_waiting {
         return waits();
@@ -161,6 +160,11 @@ pub fn beside<T: Send>(does: impl FnOnce() -> T + Send) -> T {
         own.join()
     });
     done.unwrap_or_else(|why| resume_unwind(why))
+}
+
+/// Whether a work may begin: there is none in this thread.
+pub fn is_free() -> bool {
+    !IS_BUSY.get()
 }
 
 type Outcome<T> = Rc<RefCell<Option<thread::Result<Result<T, String>>>>>;

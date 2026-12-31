@@ -76,7 +76,7 @@ pub fn lines(corners: &[(Point, Point)], list: &[u32], rules: &Rules) -> Vec<[Po
     let place = |own: u32| corners[own as usize].0;
     let mut edges: HashMap<[u32; 2], (u32, [Point; 2])> = HashMap::with_capacity(list.len());
     let mut order = Vec::new();
-    for three in list.chunks_exact(3) {
+    for three in list.as_chunks::<3>().0 {
         let own = [0, 1, 2].map(|at| one[three[at] as usize]);
         let Some(looks) = normal(own.map(place)) else { continue };
         for (a, b) in [(own[0], own[1]), (own[1], own[2]), (own[2], own[0])] {
@@ -103,7 +103,7 @@ pub fn lines(corners: &[(Point, Point)], list: &[u32], rules: &Rules) -> Vec<[Po
 mod tests {
     use super::*;
 
-    const RULES: Rules = Rules { near: 4e-6, alike: 0.95, angle: 1.047_197_6 };
+    const RULES: Rules = Rules { near: 4e-6, alike: 0.95, angle: std::f32::consts::FRAC_PI_3 };
 
     /// Two triangles of a square, and a third one that goes on from it with that slope.
     fn bent(up: f32, normals: [Point; 2]) -> (Vec<(Point, Point)>, Vec<u32>) {

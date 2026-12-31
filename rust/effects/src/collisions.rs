@@ -708,7 +708,8 @@ impl Collisions {
         pose: &Pose,
     ) -> Option<Vec<[f64; 7]>> {
         let falls = part.falls.filter(|&falls| seconds > falls)?;
-        let leaves = Leaves::new([falls - self.begins, BLENDS, FRAMES as f64], self.size, self.zero, pose);
+        let leaves =
+            Leaves::new([falls - self.begins, BLENDS, FRAMES as f64], self.size, self.zero, pose);
         let bodies = part.blocks.iter().zip(&part.homes).zip(part.first..);
         let pose = |((own, home), body): ((&Block, &Way), usize)| {
             let middle = own.middle();

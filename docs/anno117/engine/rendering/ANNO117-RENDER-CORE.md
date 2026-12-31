@@ -2008,7 +2008,7 @@ proofs in `docs/shared/fixes/cloth-and-plants.md`, "GenerateGrassOnDecal" and th
 
 ---
 
-## 12. MT_LIGHT screen-space reflections (job 120, 2026-12-27, installed exe + shipped shader)
+## 12. MT_LIGHT screen-space reflections (job 120, 2026-12-27, installed exe + shipped shader) **[Job 238 confirmed 2026-12-30: `cHiZBuffer` = packed max-reversed-Z depth pyramid `"HiZ Max Texture"` (`renderer+0x948`), atlas `(3w/4)×(h/2)`, built by pass 0x16 "Hierarchical Z Generation" `0x1426531d0` using `depth_occlusion.fx`; SSR pass `0x142525300`; terrain `RaymarchTerrain` fallback in `functions_terrain.fxh:908-1020`; see `shared/fixes/rendering-and-materials.md` Job 238.]**
 
 **Scope and labels.** All addresses are the installed `Anno117.exe` (`4FCB96B3...`) unless marked
 *older build*. Code at `>= 0x1478ed000` was **not inspected** (Protected); such targets are listed in
@@ -2259,7 +2259,7 @@ the upscaler/renderer target choice from `renderer+0x4e8`), computes `ssrW = max
 | 5 | `SSRPackNormalRoughness` (`csPackNormalRoughness`, 8x8) | same | unconditional (`0x142525e38..0x142525e79`); after: vt+0x1D0(`+0x168`) |
 | 6 | `SSRBlur` (`csSSRBlur`, 8x8) | same | only if `b[+0x1b6] != 0` (`0x142525e89 80 bf b6 01 00 00 00`); **off** (ctor 0); binds `+0x128 cReflectionHistory` <- `+0x178` when on |
 
-### 12.6 Shipped `ssr.fx` algorithm (PROVEN from source, constants from the shipped includes)
+### 12.6 Shipped `ssr.fx` algorithm (PROVEN from source, constants from the shipped includes) **[Job 238 confirmed 2026-12-30: constants/steps/FFX_SSSR_HierarchicalRaymarch/ValidateHit/terrain fallback confirmed; clarified: `hiZMipOffsets` 16 entries but only 1..15 packed mips, `hiZMaxLevel` caps traversal, `ComputeWaterBias` defined not called, `SSR_Raymarch` dead; see Job 238]**
 
 `ssr.fx` includes `amd_ffx_sssr.fxh`, `amd_ffx_denoiser_reflections_{classify_tiles,resolve_spatial,resolve_temporal,blur}.fxh`;
 `#define SSR_DEPTH_SIGMA 0.1`, `SSR_ROUGH_SIGMA_MIN 0.01`, `SSR_ROUGH_SIGMA_MAX 0.05`, `FFX_SSSR_INVERTED_DEPTH_RANGE`.

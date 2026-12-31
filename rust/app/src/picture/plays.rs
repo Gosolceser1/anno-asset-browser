@@ -12,12 +12,12 @@ use anno_effects::shots::{ALONE, HOLOGRAMS, Shot};
 use anno_effects::through;
 use anno_files::game::Which;
 
+use crate::chain_tour::NO_CARTS;
 use crate::dusty::Raises;
 use crate::heard;
 use crate::opening::Opens;
 use crate::planned;
 use crate::show::{self, Show};
-use crate::chain_tour::NO_CARTS;
 use crate::ways_in::NO_ROOM;
 
 use super::Scene;

@@ -1,16 +1,19 @@
 //! The ways of the carts in a production chain (`chain_scene`): who delivers to whom, and along
 //! which streets. In a game the player lays the streets and its search finds the way; here every
-//! tile between the buildings is street, so the way is ours: the shortest, with few corners.
+//! tile between the buildings can become street, so the way is ours: the shortest, with few corners,
+//! round the land that a building needs free, and over the streets that are laid already. What a
+//! cart drives over is laid with its way: no cart goes where there is no street, as in the games
+//! (Anno 1800 0x140c8570a: the search for the way enters no tile whose kind of street has not bit 0
+//! at +0x34, `IsLogicRoad`; read 2026-12-30).
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 /// OURS: a corner is as bad as so many more tiles.
 const CORNER: usize = 2;
-/// OURS: so far to the right of the middle of the street a cart keeps, so that two pass each other.
-const ASIDE: f64 = 0.35;
-/// OURS: how far before a corner it begins to turn, and in how many steps it is round.
-const BEND: f64 = 0.3;
-const STEPS: usize = 6;
+/// OURS: and so is a tile that a building needs free.
+const LAND: usize = 3;
+/// OURS: and so is a tile without a street yet, so that carts share theirs.
+const NEW: usize = 1;
 /// OURS, tiles: where a cart is unloaded no other one is loaded or unloaded within that, so that
 /// none stands in another,
 const APART: f64 = 2.5;
@@ -21,12 +24,16 @@ const LITTLE: f64 = 0.01;
 /// The four sides, x and z.
 const SIDES: [[isize; 2]; 4] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
-/// The tiles between what is built, and one row around all of it.
+/// The tiles between what is built, and one row around all of it: there streets can be laid.
 pub struct Streets {
     /// The corner of the first tile, and how many tiles there are along x and z.
     low: [f64; 2],
     size: [usize; 2],
     is_street: Vec<bool>,
+    /// The tiles that a building needs free (`chain_land`): a way goes round them where it can.
+    is_land: Vec<bool>,
+    /// Where one is laid.
+    is_laid: Vec<bool>,
 }
 
 impl Streets {
@@ -40,7 +47,9 @@ impl Streets {
             let high = (end(axis, 1, f64::max) - LITTLE).ceil() + 1.0;
             (high - low[axis]).max(1.0) as usize
         });
-        let mut own = Self { low, size, is_street: vec![false; size[0] * size[1]] };
+        let none = vec![false; size[0] * size[1]];
+        let mut own =
+            Self { low, size, is_street: none.clone(), is_land: none.clone(), is_laid: none };
         let mut is_free = vec![true; own.is_street.len()];
         for ground in grounds {
             let [xs, zs] = [0, 1].map(|axis| {
@@ -59,6 +68,11 @@ impl Streets {
             }
         }
         own
+    }
+
+    /// The tiles whose middle the *land* holds are to be left free.
+    pub fn spare(&mut self, land: impl Fn([f64; 2]) -> bool) {
+        self.is_land = (0..self.is_street.len()).map(|own| land(self.middle(own))).collect();
     }
 
     /// The tile on that *side* of the *tile*.
@@ -85,9 +99,15 @@ impl Streets {
         all.min_by(|one, other| far(one).total_cmp(&far(other)))
     }
 
+    /// The middles of all tiles where a street is laid.
+    pub fn laid(&self) -> Vec<[f64; 2]> {
+        let all = (0..self.is_laid.len()).filter(|own| self.is_laid[*own]);
+        all.map(|own| self.middle(own)).collect()
+    }
+
     /// The way *from* one point *to* another: both, and between them the first street, every corner
-    /// and the last street.
-    pub fn way(&self, from: [f64; 2], to: [f64; 2]) -> Option<Vec<[f64; 2]>> {
+    /// and the last street. Its street is laid with it.
+    pub fn way(&mut self, from: [f64; 2], to: [f64; 2]) -> Option<Vec<[f64; 2]>> {
         let (first, last) = (self.nearest(from)?, self.nearest(to)?);
         // By the tile and the side to which one goes there.
         let place = |tile: usize, side: usize| tile * SIDES.len() + side;
@@ -111,7 +131,9 @@ impl Streets {
                 else {
                     continue;
                 };
-                let cost = cost + 1 + if next == side { 0 } else { CORNER };
+                let land = usize::from(self.is_land[beside]) * LAND;
+                let new = usize::from(!self.is_laid[beside]) * NEW;
+                let cost = cost + 1 + land + new + if next == side { 0 } else { CORNER };
                 let into = &mut known[place(beside, next)];
                 if cost < into.0 {
                     *into = (cost, Some(place(tile, side)));
@@ -121,6 +143,7 @@ impl Streets {
         }
         let mut all: Vec<usize> = std::iter::successors(Some(end?), |own| known[*own].1).collect();
         all.reverse();
+        all.iter().for_each(|own| self.is_laid[own / SIDES.len()] = true);
         let is_corner = |at: &usize| {
             let side = |at: usize| all[at] % SIDES.len();
             // The side of a tile is that by which one came: a corner lies before a new one.
@@ -159,7 +182,7 @@ impl Streets {
     }
 
     /// The way *from* a gate to such a *stop*: it does not go over the middle of the last tile.
-    pub fn way_to_stop(&self, from: [f64; 2], stop: [f64; 2]) -> Option<Vec<[f64; 2]>> {
+    pub fn way_to_stop(&mut self, from: [f64; 2], stop: [f64; 2]) -> Option<Vec<[f64; 2]>> {
         let mut found = self.way(from, stop)?;
         found.remove(found.len() - 2);
         Some(found)
@@ -174,16 +197,18 @@ fn towards(from: [f64; 2], to: [f64; 2]) -> ([f64; 2], f64) {
 }
 
 /// The *way* as a cart drives it: at the right side of the street, seen from above with x to the
-/// right and z to the viewer, and round at the corners. Both ends stay where they are.
-pub fn driven(way: &[[f64; 2]]) -> Vec<[f64; 2]> {
+/// right and z to the viewer. Both ends stay where they are; how it takes the corners is the game's
+/// (`anno_files::people::UnitWays`). *aside*: how far beside the middle, by the game
+/// (`anno_files::cart_traffic`).
+pub fn driven(way: &[[f64; 2]], aside: f64) -> Vec<[f64; 2]> {
     let last = way.len().saturating_sub(1);
     // The parts from a gate to the street are no street: they go straight to its lane.
     let right = |at: usize| match at {
         0 => None,
         _ if at + 1 >= last => None,
-        _ => Some(towards(way[at], way[at + 1]).0).map(|[x, z]| [-z * ASIDE, x * ASIDE]),
+        _ => Some(towards(way[at], way[at + 1]).0).map(|[x, z]| [-z * aside, x * aside]),
     };
-    let lane: Vec<[f64; 2]> = way
+    let mut found: Vec<[f64; 2]> = way
         .iter()
         .enumerate()
         .map(|(at, own)| {
@@ -198,29 +223,6 @@ pub fn driven(way: &[[f64; 2]]) -> Vec<[f64; 2]> {
                 .fold(*own, |own, side| [own[0] + share * side[0], own[1] + share * side[1]])
         })
         .collect();
-    let mut found = Vec::new();
-    for (at, own) in lane.iter().enumerate() {
-        let (Some(before), Some(after)) =
-            (at.checked_sub(1).map(|own| lane[own]), lane.get(at + 1))
-        else {
-            found.push(*own);
-            continue;
-        };
-        let (back, on) = (towards(*own, before), towards(*own, *after));
-        let bend = BEND.min(back.1 / 2.0).min(on.1 / 2.0);
-        let off = |([x, z], _): ([f64; 2], f64)| [own[0] + x * bend, own[1] + z * bend];
-        let (from, to) = (off(back), off(on));
-        found.extend((0..=STEPS).map(|step| {
-            let part = step as f64 / STEPS as f64;
-            [0, 1].map(|axis| {
-                let (one, two) = (
-                    from[axis] + (own[axis] - from[axis]) * part,
-                    own[axis] + (to[axis] - own[axis]) * part,
-                );
-                one + (two - one) * part
-            })
-        }));
-    }
     found.dedup();
     found
 }
@@ -249,9 +251,22 @@ mod tests {
         town.iter().any(|own| is_in(own[0], point[0]) && is_in(own[1], point[1]))
     }
 
+    const ASIDE: f64 = 0.25;
+
+    #[test]
+    fn a_cart_goes_round_land_that_is_to_stay_free() {
+        let mut streets = Streets::between(&TOWN);
+        // The four tiles behind both buildings, over which the way of the next test goes.
+        let land = |[x, z]: [f64; 2]| z < 0.0 && 1.0 < x && x < 5.0;
+        streets.spare(land);
+        let way = streets.way([1.0, 0.1], [4.9, 4.0]).unwrap();
+        assert!(!driven(&way, ASIDE).iter().any(|own| land(*own)), "{way:?}");
+        assert!(way.contains(&[-0.5, 2.5]), "{way:?}");
+    }
+
     #[test]
     fn a_cart_goes_by_the_streets_with_few_corners() {
-        let streets = Streets::between(&TOWN);
+        let mut streets = Streets::between(&TOWN);
         assert_eq!((streets.low, streets.size), ([-1.0, -1.0], [7, 7]));
         // Out at the right side of the first, in at the left side of the second: the same street.
         let way = streets.way([1.9, 1.0], [3.1, 1.0]).unwrap();
@@ -270,10 +285,23 @@ mod tests {
     }
 
     #[test]
-    fn a_cart_keeps_to_the_right_and_goes_round_corners() {
+    fn carts_share_the_street_that_is_laid() {
+        let mut streets = Streets::between(&[[[0.0, 6.0], [0.0, 4.0]]]);
+        assert!(streets.laid().is_empty());
+        // Half around the house both sides are as long: the second goes where the first went.
+        let way = streets.way([0.0, 2.1], [6.0, 2.1]).unwrap();
+        let first = streets.laid();
+        assert_eq!(first.len(), 12, "{first:?}");
+        assert!(way[1..way.len() - 1].iter().all(|own| first.contains(own)), "{way:?}");
+        streets.way([6.0, 2.1], [0.0, 1.9]).unwrap();
+        assert!(streets.laid().len() <= first.len() + 1, "{:?}", streets.laid());
+    }
+
+    #[test]
+    fn a_cart_keeps_to_the_right() {
         // Along x, then along z: the right side is where z is larger, then where x is smaller.
         let way = [[0.5, 0.0], [0.5, 1.5], [5.5, 1.5], [5.5, 6.5], [6.0, 6.5]];
-        let found = driven(&way);
+        let found = driven(&way, ASIDE);
         assert_eq!((found[0], *found.last().unwrap()), (way[0], way[4]));
         let is_there = |own: [f64; 2]| {
             found.windows(2).any(|two| {
@@ -287,21 +315,18 @@ mod tests {
             })
         };
         assert!(is_there([3.0, 1.5 + ASIDE]) && is_there([5.5 - ASIDE, 4.0]), "{found:?}");
-        // The way back is the other lane, and nobody turns by more than a step of a bend.
+        // The way back is the other lane.
         let mut back = way;
         back.reverse();
-        let back = driven(&back);
+        let back = driven(&back, ASIDE);
         assert!(back.iter().any(|own| (own[1] - (1.5 - ASIDE)).abs() < 1e-6));
-        let sides: Vec<[f64; 2]> = found.windows(2).map(|two| towards(two[0], two[1]).0).collect();
-        for two in sides.windows(2) {
-            assert!(two[0][0] * two[1][0] + two[0][1] * two[1][1] > 0.85, "{two:?}");
-        }
-        assert_eq!(driven(&[[0.0; 2], [1.0, 0.0]]), [[0.0; 2], [1.0, 0.0]]);
+        assert_eq!((found.len(), back.len()), (5, 5));
+        assert_eq!(driven(&[[0.0; 2], [1.0, 0.0]], ASIDE), [[0.0; 2], [1.0, 0.0]]);
     }
 
     #[test]
     fn each_cart_is_unloaded_at_a_place_of_its_own() {
-        let streets = Streets::between(&TOWN);
+        let mut streets = Streets::between(&TOWN);
         let gate = [4.0, 3.1];
         // The gate itself is taken by the cart of the building.
         let mut taken = vec![gate];
@@ -309,7 +334,7 @@ mod tests {
             assert!(!is_built(stop, &TOWN), "{stop:?}");
             let way = streets.way_to_stop([1.0, 0.1], stop).unwrap();
             assert_eq!(way.last(), Some(&stop));
-            let lane = driven(&way);
+            let lane = driven(&way, ASIDE);
             assert!(lane[1..].iter().all(|own| !is_built(*own, &TOWN)), "{lane:?}");
             taken.push(stop);
         }
@@ -330,7 +355,7 @@ mod tests {
             [[0.0, 1.0], [1.0, 2.0]],
             [[2.0, 3.0], [1.0, 2.0]],
         ];
-        let streets = Streets::between(&ring);
+        let mut streets = Streets::between(&ring);
         assert_eq!(streets.is_street.iter().filter(|own| **own).count(), 5 * 5 - 9);
         assert!(streets.way([1.5, 1.5], [6.0, 1.5]).is_some());
     }

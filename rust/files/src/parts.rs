@@ -854,8 +854,8 @@ impl Walk<'_> {
         let mut all = Vec::new();
         let placed = std::mem::take(&mut self.placed);
         for (cfg, owner, ground) in &placed {
-            let found =
-                people.on(cfg, &Asked { state, ground: ground - owner.position[1] }, self.game);
+            let asked = Asked { state, ground: ground - owner.position[1] };
+            let found = people.on_at(cfg, owner.position, &asked, self.game);
             all.extend(
                 found.into_iter().flat_map(|found| found.actors).map(|actor| (actor, cfg, *owner)),
             );

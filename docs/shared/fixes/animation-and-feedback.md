@@ -284,7 +284,7 @@ productivity of the building above 0? Why it is not (no goods, a full store, nob
 
 - PORTED (ANIMATION reset defaults, `app/engine_runtime.py`, `app/cfg_text.py`): `animation_reset_defaults(game)` reads `LoopCount 0` and `Scale 1.0` from checked reset instructions (1800 `0x141c8ba3e` / `0x141c8ba63`; installed 117 `0x14f321df7` / `0x14f321e4a`) with `NF-ENGINE-CONSTANT` on mismatch. `cfg_text.animation_entries` no longer substitutes `1.0` for `Scale <= 0`: negative Scale is kept (117 ships 22), only Scale == 0 aborts the clip (`clip_start` `0x141dbc702`); `rdm_skin.sequence_pose` skips zero-Scale clips and wraps negative clip times.
 - PORTED (ANIMATION_TRANSFORM alignment `sub_141c8ce80`, `app/rdm_skin.py`): mode 1 light singleton `+0x18/+0x20` Y-axis alignment; mode 2 weather `+0x2c/+0x30` via shortest-arc `0x141fb03b0`; mode 3 camera orientation matrix `[0x1462bc808]+0x198` via `0x141fafdf0` (target reset to identity); modes 4/5/6 local `time()`/`localtime()` hour (12h + minute/2), minute, second hands (`30°/6°/6°`, `deg2rad`); common tail `0x141c8d0a3` `q_align * P(q)` (X/Z reconstruction, Y dropped, `0.449` branch, `asin`/`atan2`, `2π` wrap). Constants are read at run time from the installed exe (`_MOTION_CONSTANT_ADDRESSES["1800"]`). 117 alignment/spring runtime addresses are not decoded yet: `_motion_constants()` returns None for 117 with `NF-MOTION-CONSTANT` and alignment/spring stay disabled there (rotation step still runs).
-- PORTED (ANIMATION_TRANSFORM spring `sub_141c8c6d0`, `app/rdm_skin.py`): target-rotation down vector `R(q)·(0,-1,0)` raycast (terrain callback `context["raycast"]`; viewer has no terrain, so engine's null-world skip applies), height factor `clamp(SpringOffset - hit, SpringMin, SpringMax)`, phase `fmod(phase - dot(R(q)·(1,0,0), delta_pos)/SpringOffset, 2π)`, local Z twist `q * Rz(-phase)`; per-link runtime state (`prev_pos`, `phase`, `last_t`) lives in `CompositeRig._motion_states`.
+- PORTED (ANIMATION_TRANSFORM spring `sub_141c8c6d0`, `app/rdm_skin.py`): target-rotation down vector `R(q)·(0,-1,0)` raycast (terrain callback `context["raycast"]`; viewer has no terrain, so engine's null-world skip applies), height factor `clamp(SpringOffset - hit, SpringMin, SpringMax)`, phase `fmod(phase - dot(R(q)·(1,0,0), delta_pos)/SpringOffset, 2π)`, local Z twist `q * Rz(-phase)`; per-link runtime state (`prev_pos`, `phase`, `last_t`) lives in `CompositeRig._motion_states`. **[Job 246, confirmed 2026-12-31 for Anno 117 `0x1423188f0`: clamp `max(min(SpringMax, SpringOffset-hit), SpringMin)`, `P -= d*h`, phase `fmod(phi_prev - dot(b, P-P_prev)/SpringOffset, 2π)` range [0,2π) where `b` is a separate quaternion-derived phase vector (refute fix: NOT the normalized twist axis `a`), twist by `-phi` about `a`; axes down/X/Z INFERRED from this 1800 note; no stiffness/damping/dt; see rendering-and-materials.md Job 246.]**
 - PORTED (package/motion context, `app/package_glb.py`, `app/mesh_viewer.py`, `app/game_lighting.py`): `entry_rig` now reads SpringEnabled/SpringMin/SpringMax/SpringOffset and keeps alignment-only/spring-only motions; `MeshViewer._motion_context()` supplies engine light travel direction (`-sun_dir`), ambient `<WindDirection>` when shipped, camera world quaternion from view yaw/pitch (matrix `Rx(pitch)*Ry(yaw)` transpose -> `_matrix_quat`); dynamic-motion packages refresh pose each render.
 - PORTED (feedback `.fc`, `app/feedback_actors.py`): element type 5 nested `ElementContainer` reads child `<Elements>` and replays them in order in `_walk_elements`; `Config.global_unit` parses `GlobalUnitDefinition` (reader `0x14402d8b0`: SearchRadius, MinRepeatTime, MaxRepeatTime, UnitCreationMode, Priority, WalkSequence, WalkHome bool, WalkHomeSequence, RequiresStreetConnection bool). Decoded 117 `SequenceEventID` xrefs are readers (`0x15216ba60` +0x10), runtime consumer still UNKNOWN; `WaitForFading` consumer still UNKNOWN. 1800 type 2 dispatch `0x141dbc3a0` ORs condition bits, stop `0x141dbc550` does not clear them; clip loop/scale rules documented in `clip_start 0x141dbc620`.
 - Smoke: all edited app modules compile; Python port matches SSE emulator for alignment modes 4/5/6, common tail, mode 1/2, spring phase/twist and existing rotation delta/period check. No full test suite run.
@@ -292,7 +292,7 @@ productivity of the building above 0? Why it is not (no goods, a full store, nob
 ## 117 ANIMATION_TRANSFORM runtime decoded; 117 rotation/offset/spring and clock/camera alignment (2026-12-19/20, ninth pass)
 
 - DECODED (installed Anno 117, `.rodata` code): ANIMATION_TRANSFORM runtime evaluator `0x14a471360` (config `[rcx+0x10]`): SpringEnabled `+0x48` -> spring `0x1423188f0`; Alignment `+0x58` -> alignment `0x142318f60`; PositionOffset `+0x20..0x28` -> position offset `0x1423180d0`; Rotation `+0x34..0x3c` -> rotation `0x1423184a0`. Alignment modes 1..7 via jump table `0x142319ad8`: 1 celestial/life-singleton `[0x14746f610]+0x3dc8` fields `+0x3cc4/+0x3ccc` (same Y rotation formula as 1800), 2 weather wind `[0x1472e72e8]+0x54/+0x58` via `0x142278020`/`0x14a1979e0` (`0x1422781a0` shortest arc), 3 camera orientation quat from `[0x1472e7218]` -> `0x14252e2e0` +0x110 -> `0x142277880` (target reset identity), 4 camera quat projected through common P tail (117-only mode 4), 5/6/7 local-time hour/minute/second hands (`0x1423196da`/`0x14231981e`/`0x14231992f`, hour 12h+min/2, `30°`/`6°`/`6°`, `deg2rad` at `0x146323838`).
-- PORTED (`app/rdm_skin.py`): added 117 constant table (half `0x146323af0`, two_pi `0x1463242b8`, pi `0x146324188`, deg2rad `0x146323838`, hour 30 `0x1463243f0`, minute 6 `0x146324298`, 0.449 `0x146323ab4`, `-0.449` `0x146324828`, ±pi/2 `0x146323e10`/`0x1463248d8`, dot ±0.99999988 `0x146323cac`/`0x146324898`, acos scale -2 `0x14632491c`, oscillation scale `0x146323804`, two `0x146324018`); 117 mode4 = `P(camera_quat)`, 117 clock modes 5/6/7; 1800 stays modes 4/5/6. Spring/position-offset runtime behavior matched: 117 spring uses same raycast/phase/local-Z twist formula with config names, runtime prev position `+0x28/+0x2c/+0x30`, phase `+0x34`; position offset adds `PositionOffset` to the world target position with phase `+0x20` and optional `PositionRotate` triple `-phase` axis rotation.
+- PORTED (`app/rdm_skin.py`): added 117 constant table (half `0x146323af0`, two_pi `0x1463242b8`, pi `0x146324188`, deg2rad `0x146323838`, hour 30 `0x1463243f0`, minute 6 `0x146324298`, 0.449 `0x146323ab4`, `-0.449` `0x146324828`, ±pi/2 `0x146323e10`/`0x1463248d8`, dot ±0.99999988 `0x146323cac`/`0x146324898`, acos scale -2 `0x14632491c`, oscillation scale `0x146323804`, two `0x146324018`); 117 mode4 = `P(camera_quat)`, 117 clock modes 5/6/7; 1800 stays modes 4/5/6. Spring/position-offset runtime behavior matched: 117 spring uses same raycast/phase/local-Z twist formula with config names, runtime prev position `+0x28/+0x2c/+0x30`, phase `+0x34`; position offset adds `PositionOffset` to the world target position with phase `+0x20` and optional `PositionRotate` triple `-phase` axis rotation. **[Job 246, confirmed 2026-12-31: 117 `0x1423188f0` offsets/operations re-read; config SpringEnabled +0x48, SpringMin +0x4c, SpringMax +0x50, SpringOffset +0x54; "local Z" axis identity INFERRED; one shipped SpringEnabled=1 in `portrait_light_unrest_scene.cfg`; see rendering-and-materials.md Job 246.]**
 - FIXED (rotation step constants in both games): `_turn` now reads `AcosScale = -2.0` from the installed exe (1800 `0x14550e200`, 117 `0x14632491c`) instead of the typed `2.0`, fixing rotation direction; `_rotation_step_quat` now reads `OscillationScale` from the exe (1800 `0x14550d4ac`, 117 `0x146323804` = `π/360`), rather than `π/180` (2x too large). `motion_delta` applies 117's position offset as a world translation on the target pose (engine target transform is world-space) while keeping 1800 (no PositionOffset tags) unchanged.
 - VERIFIED (ninth pass follow-up): installed 117 position offset `0x1423180d0` phase `+0x20`, speed `+0x2c`, PositionRotate `+0x30`; its Euler triple composition matches `rdm_skin._motion_offset` (SSE emulator at phases 0.3/pi/2/1.1/-0.4); spring `0x1423188f0` fields `+0x4c/50/54`, runtime prev position `+0x28..30`, phase `+0x34`; alignment mode 2 shortest-arc `0x142278020 -> 0x14a1979e0 -> 0x1422781a0` non-opposite q=(cross(B,c), B·c) with B=(1,0,0) matches `_align_quaternion_from_plus_x`, and the opposite-dot fallback axis (0,Bx,-By) gives `(0,1,0,0)` (both players; 1800 `0x141fb05df` same), replacing the wrong `(0,0,1,0)`.
 - Smoke: `rdm_skin._motion_constants()` reads all constants for both 1800 and 117; Python alignment/clock/rotation/spring checks pass; edited modules compile and import.
@@ -1513,7 +1513,7 @@ Record: 0x20 bytes in vector `area+0x28..0x30`, cap `area+0x40=32`; `+0` state i
   - Walk event passed to `0x143d3c2f0(arg4)` (used by `0x143d618a0`→`0x1438c3db0` event resolver): **24 CitylifeWalkWorker** for Woodcutter/CoalWorker cut task; **39 CitylifeHunterWalking** when task kind +0x78==2 (collect); **184 CitylifeWoodworkerBucketWalk** for WoodworkerType 1 (ResinWorker). Event resolver filter accepts only CFG_Sequences present in the model cfg, else GlobalBalancing Default.
 - **Work event chosen by `0x143d40b20` (`0x143d40b3e..b89`):** if actor state == 3 return; if `handler+0x70 == 1` (ResinWorker) → event **183** (`CitylifeWoodworkerBucketInteract`); else if `+0x70` in {0,2}: `+0x78==0` → **50 Plant**, `==1` → **49 Cut**, `==2` → **48 Collect**; default → 1; calls `0x151093d70(actor, eventId, 0)`, sets state 4. Constants bytes: `BA B7 00 00 00` (183), `BA 30 00 00 00` (48), `BA 31 00 00 00` (49), `BA 32 00 00 00` (50), `C6 43 74 04`.
 - **Shipped sequence resolution by `SequenceEvents` (GlobalBalancing 2001270, datasets counted by place):**
-  - Event places: 48 `CitylifeWoodcutterCollect` (Id 85), 49 `CitylifeWoodcutterCut` (Id 86), 50 `CitylifeWoodcutterPlant` (Id 87), 24 `CitylifeWalkWorker` (Id 37), 39 `CitylifeHunterWalking` (Id 51), 183 `CitylifeWoodworkerBucketInteract` (Id 182), 184 `CitylifeWoodworkerBucketWalk` (Id 183). GlobalBalancing entries: assets.xml L178569-178617 (Collect/Cut/Plant); 183/184/39 have **no** GlobalBalancing entry (job 152 note lists them absent) → fallback ContainerValues `ActionTag Legacy / InfoTag LegacyIdle / Variant 1` = packed `(0<<24)|(0<<8)|1 = 1`.
+  - Event places: 48 `CitylifeWoodcutterCollect` (Id 85), 49 `CitylifeWoodcutterCut` (Id 86), 50 `CitylifeWoodcutterPlant` (Id 87), 24 `CitylifeWalkWorker` (Id 37), 39 `CitylifeHunterWalking` (Id 51), 183 `CitylifeWoodworkerBucketInteract` (Id 182), 184 `CitylifeWoodworkerBucketWalk` (Id 183). GlobalBalancing entries: assets.xml L178569-178617 (Collect/Cut/Plant); 183/184/39 have **no** GlobalBalancing entry (**WRONG for 39, 2026-12-30: it has one, assets.xml line 178457, 100694785; 183 and 184 have none**) (job 152 note lists them absent) → fallback ContainerValues `ActionTag Legacy / InfoTag LegacyIdle / Variant 1` = packed `(0<<24)|(0<<8)|1 = 1`.
   - Packed ID formula `(actionId<<24)|(infoId<<8)|variant` from shipped `SequenceAction`/`SequenceInfo` Ids (Neutral 6, Transport 12, Work 15; Legacy 0; LegacyWork 2, Idle 110, Walk 123, Farm 126, Neutral 131, Axe 300; dataset places vs Ids: see tables). Resolved sequences in all checked worker cfgs (Roman `worker_lean_m_01.cfg`/`m_02`, `resident_tier01_muscular_m_01`, `resident_tier01_lean_f_01`; Celtic `worker_lean_m_01`/`worker_muscular_m_01`; Egypt `worker_lean_m_01/m_02` etc.; values shown for Roman `worker_lean_m_01.cfg`):
     - **Cut (event 49):** Sequences item 513 (`Legacy/LegacyWork/1`) absent in worker cfgs; Default `Work/Axe/1` = **251,735,041** present: Looped 1, Speed 1, max EndTime 2099 ms (some cfgs 2144), AnimationID 42 `work_hack_stone_01.rdm` (some cfgs ID 40 same name), Track Type 2 `0..2070 Condition 16384` → `axe_02` visible, Track Type 1 particle `1100..2099`.
     - **Collect (event 48):** item 515 (`Legacy/LegacyWork/3`) absent; item `Work/Farm/1` = **251,690,497** present: Looped 1, Speed 1, max EndTime 6000 ms (Roman lean 01; 13333 in `worker_lean_m_02`/Celtic muscular), AnimationID 46 `work_pick_bushes_01.rdm`, Type 2 `0..6000 Condition 67108864` → `basket_02` visible. Default `Transport/Neutral/3` packed 201360131 absent in all checked cfgs.
@@ -1581,7 +1581,7 @@ Record: 0x20 bytes in vector `area+0x28..0x30`, cap `area+0x40=32`; `+0` state i
 ### UNKNOWN / not checked
 
 - Command 177 handler `0x14a366210` lies in protected/obfuscated `0x14a364828` (27,656 B): how it places/sets the tree prop scale/growth flag is unread; only its 5-dword payload `(4, x, z, scale f32, int)` (`0x1422c5570`) and the subsequent readable byte-5 prop-helper ramp are proven.
-- Events 183/184 (`CitylifeWoodworkerBucketInteract/Walk`) and 39 (`CitylifeHunterWalking`) have no GlobalBalancing entries; fallback packed `1` (`Legacy/LegacyIdle/1`) is absent in the checked worker cfgs → what clip plays for ResinWorker and collect walks is UNKNOWN. Plant event 50 is unreachable from this round path (task kinds only 1/2).
+- Events 183/184 (`CitylifeWoodworkerBucketInteract/Walk`) and 39 (`CitylifeHunterWalking`; **WRONG, 2026-12-30: 39 has an entry, assets.xml line 178457, 100694785**) have no GlobalBalancing entries; fallback packed `1` (`Legacy/LegacyIdle/1`) is absent in the checked worker cfgs → what clip plays for ResinWorker and collect walks is UNKNOWN. Plant event 50 is unreachable from this round path (task kinds only 1/2).
 - Writer of `i[area+0x94]` (WoodworkerType/gate initialized to 3 in ctor `0x1433c59b0`) not found; with 3 no records/feedback; how it becomes 0/1/2 (presumably region WoodcutterConfig/WoodworkerType) UNKNOWN.
 - Exact actor state machine behind `0x1510b9f30` (states 1..4 etc.), `0x143d40fb0` scatter spot near building, exact visible walk speed/path length vs 15 s lead, and whether the visible worker reaches the tile exactly at timer are not fully decoded (marked INFERRED/UNKNOWN). **[Job 162, 2026-12-29: walk speed factor resolved via 0x143d618a0 (property 466 SpeedSource: default 0.25 / cfg sequence Speed 0.3 for walk seq 100694785); W_out = i[q[handler+0x20]+0x20] ms from planner; progress advances by 100 ms per handler update (or 100×ticks since last actor tick, max 10) × half[handler+0x28]=1.0; state 5 vanishes at progress >= W; BaseSpeed of the copied Movement descriptor remains INFERRED (properties default 1 × 0.3); see "Job 162".]**
 - Per-frame delta value `i[q[q[0x14746f610]+0x3dc8]+0x34]` units presumed ms (matches 5000/1000 constants); no game frame observed.
@@ -2591,7 +2591,7 @@ attenuation distance read at `0x1449fedc0`.
 
 **Anno 117, own exe: what a sound event sets before it plays (actions 0x1901), below the scrambled code only. Done 2026-12-29 (DeepSeek own; installed Anno117.exe raw `about/short/code/callers/bytes/refs/writers/text/files` + shipped 117 `assets.xml`/`templates.xml`/`properties-meta.xml`/`audio_generated.xml`/`1412296107.xml`/`1412296107.bnk`/`soundbanksinfo.xml`).**
 
-**Answer.** `0x1901` is Wwise `ActionSetSwitch` (not SetState/SetRTPC). In `1412296107.bnk` (bank version `0xAC`) all 154 HIRC `Action` objects of kind `0x1901` are 21-byte records: after `u32 id`, `u16 0x1901`, `u32 target` (switch state WwiseID), `u8 0`, two zero property counts, then `u32 group` and `u32 state` (=target in all 154). Their `(group,state)` counts match the 154 `<ActionSetSwitchEntry>` in `1412296107.xml` exactly (14 distinct pairs, sum 154; `soundbanksinfo.xml` repeats them; no other XML has `ActionSetSwitch`). The event's `Event` action vector stores the `0x1901` action **before** its `0x0403` Play actions (event `205115182` `evt_ux_3d_construction_building_build_large_tp_start`: `0x1901 sw_building_size=large`, Play, `0x1204 st_construction_mode=construction_inactive`, Play). The Wwise dispatcher that executes event actions is protected (`PlaySoundEffect` `0x1521ffec0` and `0x15221c0f0` SetSwitch are `>= 0x1478ed000`), so execution order and switch lifetime remain **UNKNOWN**.
+**Answer.** `0x1901` is Wwise `ActionSetSwitch` (not SetState/SetRTPC). **[Job 237/237b confirmed 2026-12-30: 117 0x1901/0x1204 layout confirmed; identical 8-byte tails in 1800 0x1204/0x1901; 0x1303 and 0x1E03 layouts/counts new in sound.md Job 237.]** In `1412296107.bnk` (bank version `0xAC`) all 154 HIRC `Action` objects of kind `0x1901` are 21-byte records: after `u32 id`, `u16 0x1901`, `u32 target` (switch state WwiseID), `u8 0`, two zero property counts, then `u32 group` and `u32 state` (=target in all 154). Their `(group,state)` counts match the 154 `<ActionSetSwitchEntry>` in `1412296107.xml` exactly (14 distinct pairs, sum 154; `soundbanksinfo.xml` repeats them; no other XML has `ActionSetSwitch`). The event's `Event` action vector stores the `0x1901` action **before** its `0x0403` Play actions (event `205115182` `evt_ux_3d_construction_building_build_large_tp_start`: `0x1901 sw_building_size=large`, Play, `0x1204 st_construction_mode=construction_inactive`, Play). The Wwise dispatcher that executes event actions is protected (`PlaySoundEffect` `0x1521ffec0` and `0x15221c0f0` SetSwitch are `>= 0x1478ed000`), so execution order and switch lifetime remain **UNKNOWN**.
 
 **Shipped actions 0x1901 by group/value (all 117):** `sw_building_size` (`238758942`, asset 54176): `small_wood` 6 (`981812310`, choice 54172), `small` 69 (`1846755610`, 54173), `medium` 14 (`2849147824`, 54174), `large` 12 (`4284352190`, 54175); `sw_material_type_environment_only` (`2849519059`, asset 54008): `env_eo_marsh` 6 (`21136661`, 53989), `env_eo_mountain` 4 (`2586301277`, 53991), `env_eo_sea` 6 (`895013577`, 54002), `env_eo_sea_close` 12 (`1062910944`, 54003); `sw_street_type` (`1083423726`, asset 214644): dirt 5, stone 7, wood 5, marble 5; `sw_ux_btn` (`2309931456`, asset 43623): `hold_started` 1, `hold_ended` 2. All 151 non-UI actions are in `evt_ux_3d_construction_*` events (building/ornament/fortification events set building size; water/marsh/mountain variants also environment-only; street events set street type). **No distance-class switch/state exists (NOT FOUND).** Same events also carry `ActionSetState` `0x1204` (82 XML entries; group `st_construction_mode` asset 82277, state `construction_inactive` 385815758, 32 entries, plus `st_screen` 16, `st_was_in_bink_movie` 15, `st_game_speed` 8, `st_in_specific_ingame_cutscene` 8, `st_construction_brush_mode` 2).
 
@@ -2744,7 +2744,7 @@ if FertilizerModule GUID (block+0x78) != 0 and its BuffFactory block found:
     s_1fc = int( float(basePct + prodPct) / 100 · float(MainLimit) )
 record+0x40 = MainLimit; record+0x44 = s_204; record+0x48 = 0; record+0x4C = s_1fc
 ```
-Shipped: AdditionalModule 269848 (tractor barn) `Motorizable Tractor`; buffs `269980 TractorBuff_Fields` ModuleLimitPercent 50, `269979 TractorBuff_Normal` 0 → bonusA = `50·144/100 = 72` for Cotton (MainLimit 144 → cap 216). FertilizerModule 25241 BuffFactory ProductionBuffs 25713 with empty ModuleOwnerUpgrade → bonusB = 0.
+**[WRONG, 2026-12-30: not the barn has `Motorizable`. `0x140ee653e` asks the asset in `ebx` for its `ModuleOwner` (`0x14200c590`) and `0x140ee6586` the same `ebx` for its `Motorizable`: the farm itself; so in the shipped files, where 45 farms and no module say it.]** Shipped: AdditionalModule 269848 (tractor barn) `Motorizable Tractor`; buffs `269980 TractorBuff_Fields` ModuleLimitPercent 50, `269979 TractorBuff_Normal` 0 → bonusA = `50·144/100 = 72` for Cotton (MainLimit 144 → cap 216). FertilizerModule 25241 BuffFactory ProductionBuffs 25713 with empty ModuleOwnerUpgrade → bonusB = 0.
 
 ### F4. Spawner tick — `0x140bef4e0` (vtable slot 0 of area spawner)
 ```
@@ -5532,6 +5532,94 @@ Viewer facts are read-only from current `rust/`; no viewer code changed. `rust/f
 - **Not run:** no game frame, no viewer frame, no picture, no Binary Ninja; static exe/data only. No Anno 1800 value used.
 
 **Ran 2026-12-30:** `117 about`/`short`/`code`/`bytes`/`field` on all addresses above (all below `0x1478ed000`; `about`/`short` callee notes touching protected code marked as leads only), `both about DeconstructionEffectDuration` etc. not needed here; repository read-only checks in `rust/app/src/next_scene.rs`, `simpler.rs`, `rust/files/src/game.rs`, `rust/files/src/mesh_levels.rs`, `rust/render/src/textures.rs`, `rust/render/src/looks.rs`. Scratch working files in `job221parent` under Temp; no repo file edited except this merge and old-doc marks.
+
+## S33: how carts and people take their way between the buildings (2026-12-30, read in today's exes)
+
+The user: "animations are rough from original game", "People and carts". Our carts, field hands, drivers, woodcutters and hunters went at
+one speed, began and stopped at once and turned at each corner in one picture. The games plan each way first.
+
+**What the game does.** The unit gets the points of its way, copies the block of numbers of its `UnitType`, puts its own speed in, and
+calls the planner that people of a building use, too.
+
+| | Anno 1800 | Anno 117 |
+| --- | --- | --- |
+| makes the way of one unit from its points | `0x141883e30` | `0x143d3cec0` |
+| writes the blocks when the manager is made | `0x140ee1610` (person from `0x140ee165c`, vehicle from `0x140ee1747`), 0x98 bytes each from +0x624e8 | `0x143c46aa0` (from `0x143c46ab6`), 0x74 bytes each from +0x6430 |
+| planner that speeds up, brakes, rounds corners | `0x141c17090`, called at `0x14188460e` | `0x1404ed6f0`, called at `0x143d3d56b` |
+| plain planner, one speed | not called here | `0x1404ec3d0`, called at `0x143d3d530` when bit 1 at +0x29 is set |
+
+Used by us: `rust/files/src/people/unit_ways.rs` reads the blocks at run time and calls our `Planner` (`movement.rs`); one sees soft
+starts and halts and round corners. Found again after a game update by the instruction bytes in that file.
+
+| Number (place in the block, 1800 / 117) | 1800 person | 1800 vehicle | 117 person | 117 vehicle |
+| --- | --- | --- | --- | --- |
+| speeding up, tiles/s² (+0x2c / +8) | 1 | 1 | 1 | 1 |
+| braking (+0x30 / +0xc) | -1 | -1 | -1 | -1 |
+| turning, radians/s (+0x34 / +0x10) | 1.571 | 1.571 | 2.356 | 1.571 |
+| turning on the spot (+0x38 / +0x14) | 1.571 | 1.571 | 1.571 | 1.571 |
+| radius of a corner, tiles (+0x3c / +0x18) | 0.4 | 0.5 | 0.4 | 0.5 |
+| how much slower in a corner (+0x44 / +0x20) | 0.4 | 0.4 | 0.4 | 0.4 |
+| how far one may go while turning at first, percent (+0x48 / +0x24) | 100 | 100 | 100 | 100 |
+| how close the points of an arc lie (+0x4c / +0x28) | 0 | 1 | 0 | 1 |
+| the plain planner (+0x29, bit 1) | no such choice here | no | **yes** (`0x143c46b5b` `0c 02`) | no |
+
+The numbers are a record: our program reads them from the exe. `UnitType` is a tag of the unit's own asset (`TrafficFeedbackUnit`),
+`Person` where it says nothing (properties.xml).
+
+**Formula of the speed in a corner (117, `0x1404ee31a`; 1800's twin in `0x141c17090`):**
+`speed = max(0.1, (1 - c) * min(d / radius, 1) * slower + (1 - slower)) * own speed`, c and d from the angle and the lengths beside the
+corner; the planner in `movement.rs` has it whole.
+
+**A cart's place in time (1800, `0x14188e6d4`):** `ms on the way = all ms of the planned way * share of the trip's time that is over`. So
+the planned way is stretched to the time the game reckoned for the trip; a cart that waits behind another loses share and catches up (S32).
+
+**How long a walk takes.** People and drivers take the time of the planned way: speeding up, braking and turning on the spot come on top
+of length / speed. Woodcutters and hunters are OURS here: their ways are fitted into the time told, because a tree or an animal waits.
+
+**Measured** (`how_evenly_all_walk_and_drive`, 60 pictures a second, 240 s each; how many carts of Anno 117 there are goes by the dice,
+504 to 632, before as after):
+
+| | turns over 5 degrees in one picture, before | after | whole speed at once, before | after |
+| --- | --- | --- | --- | --- |
+| Anno 1800 carts (505) | 44,428 | 2,336 | 2,298 | 282 |
+| Anno 1800 field hands (1,444) | 5,387 | 40 | 5,794 | 523 |
+| Anno 117 carts | 17,537 to 21,965 | 939 to 1,167 | 1,656 to 2,137 | 540 to 840 |
+| Anno 117 field hands (540) | 4,346 | 853 | 1,631 | 1,727 |
+
+Anno 117's people keep one speed in the game itself (the plain planner), so they still start and stop at once. What turns at once now: a
+cart that begins its way (it looks along the way at once, as in the game) and the place where a round begins again. NOT mended: the feet;
+a cart of Anno 1800 goes 2 to 5.8 times what its feet cover (job 231).
+
+## Who is on the fields of a farm: every one drawn for itself (S34, 2026-12-30)
+
+User: "on the farm fields feedbacks are incorrect. they look the same in the game all different".
+
+- **What was wrong (ours).** `People` remembered its random source by the name of the file, so all fields of a farm
+  with the same file got the same people and animals, with the same sequences, in step. Now it remembers it by file and
+  place (`People::on_at`): each field draws its own, and the same place keeps them when it is drawn again.
+- **How the games do it:** one random source, from which every object draws in turn. For the hands who walk about:
+  - Anno 1800, the spawner's step `0x140bef4e0` (its call at `0x140bef99e`) makes one unit at a time with `0x141888b90`.
+    That draws a number from 0 to 1 (`0x141888c74`, `0x141fa9690(rng, 0, 1)`) and takes the first unit of the class at
+    which the sum of the shares, `sum(RelativeProbability of the units up to it) / sum of all`, reaches it
+    (`0x141888c90` to `0x141888cb1`; at most 8 units, and the last one needs no comparison). It then writes the class
+    into the unit (`+0x54`). Our program: `chain_carts::picked` in `rust/app/src/field_workers.rs`, for each hand.
+  - Anno 117, the spawner's step `0x143d4a440` asks `0x143d4a280` for the class: a list of (class, how many of it), of
+    which one is drawn by that number as its weight (`0x143d6df20` with the sum of all). `0x143d419b0` then makes the
+    unit. Our program: `mixed` in the same file.
+  - Both were right in our program already: a hand has its own model, work and moment. A unit is one model
+    (`TrafficFeedbackUnit/CfgPath`); it has no variations of its own.
+
+| Farm, all farms counted: 0 copies after | who belongs to the fields | had a copy in step before |
+|---|---|---|
+| Anno 1800 agriculture_04 | 15 | 15, up to 8 the same |
+| Anno 1800 agriculture_colony01_08 | 48 | 48, up to 24 the same |
+| Anno 1800 agriculture_colony01_09 | 96 | 80, up to 5 the same |
+| Anno 117 pasture_wool | 26 | 16, up to 2 the same |
+| Anno 117 pasture_pigs | 44 | 27, up to 3 the same |
+| Anno 117 marsh_aurochs | 70 | 70, up to 5 the same |
+
+The hands who walk about had no copy in step before either (6 to 18 a farm). Counted by
+`how_alike_those_on_the_fields_are` in `rust/app/src/smooth.rs`.
 
 ## Job 231 — Anno 1800 and Anno 117, each in its own exe: how fast a street unit's walking clip plays (2026-12-30; 231A Anno 1800 clip speed + writers, 231B Anno 1800 cart/horse/wheels, 231C Anno 117 own exe)
 

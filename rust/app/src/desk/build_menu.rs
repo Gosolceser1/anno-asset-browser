@@ -45,8 +45,8 @@ pub enum What {
 
 /// What the hint of a street says. The entries without a file, by name (both games, 2026-12-30):
 /// streets, rails, quays, canals, sewers, and the greenery and lakes of Anno 1800.
-const NO_FILE: &str = "\nStreets, rails and what else is pulled tile by tile cannot be built \
-    here yet: the game's data names no single model for it.";
+const NO_FILE: &str = "\nThe game's data names no single model for it. Streets, rails, quays and \
+    canals are pulled tile by tile: Scene > Build on one ground, then click here.";
 const NO_TREES: &str = "\nTrees cannot be planted by hand here yet: a click shows it.";
 
 impl Branch {
@@ -64,11 +64,16 @@ impl Branch {
         let more = match self.is {
             What::Chain => "\nA chain: click to see who delivers to whom.",
             What::Helper => "\nHelps the chain and delivers nothing.",
-            _ if self.file.is_none() && !self.has_rows(at) => NO_FILE,
+            _ if self.has_no_model() || self.file.is_none() && !self.has_rows(at) => NO_FILE,
             _ if self.is_tree() => NO_TREES,
             _ => "",
         };
         format!("{}{more}", self.name)
+    }
+
+    /// A street, rail, quay or canal, which is pulled tile by tile: the data names no model.
+    pub fn has_no_model(&self) -> bool {
+        self.is == What::Building && self.file.is_none() && self.guid != 0
     }
 
     /// Who delivers is seen as soon as the chain is.

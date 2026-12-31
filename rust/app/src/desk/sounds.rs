@@ -38,6 +38,56 @@ const LEFT: Duration = Duration::from_millis(300);
 const QUIET: Duration = Duration::from_secs(20);
 const TRIED: Duration = Duration::from_millis(1500); // until then an output that fails has told it
 
+/// The line under More > Inspect.
+const RARE: &str = "Sounds of what does not happen here";
+
+/// The lists that are heard when one does it: in the build mode (`acts`), at the end of a plan,
+/// and where a building comes down. The names of Anno 1800, then those of Anno 117.
+const DONE: [&str; 10] = [
+    "constructionsounds/buildsuccessful",
+    "constructionsounds/buildupgrade",
+    "destroysounds",
+    "buildingruined",
+    "constructionsounds/bld_build",
+    "constructionsounds/bld_upgrade",
+    "obj_destroyorkill",
+    "obj_selfdestroy",
+    "obj_ruinedowned",
+    "obj_ruinedbycombat",
+];
+/// What belongs to an event that this program does not have: another player builds, a house is ill.
+/// And what `acts::Act::what` knows no sound for yet: such a list goes to `DONE` when it does.
+const EVENTS: [&str; 7] = [
+    "selectionsounds",
+    "constructionsounds/",
+    "constructionstreetsounds/",
+    "multiplayerbuildingsounds/",
+    "incidentsounds/",
+    "buildingrepaired",
+    "obj_",
+];
+
+/// Where the line stands that plays such a list once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Heads {
+    /// Nowhere: one hears it by doing it.
+    Nowhere,
+    /// In the menu Sound.
+    Stays,
+    Rare,
+}
+
+impl Heads {
+    fn of(list: &str) -> Self {
+        let list = list.to_lowercase();
+        match &list[..] {
+            own if DONE.contains(&own) => Self::Nowhere,
+            own if EVENTS.iter().any(|event| own.starts_with(event)) => Self::Rare,
+            _ => Self::Stays,
+        }
+    }
+}
+
 /// The object in the picture.
 #[derive(Clone)]
 pub struct Heard {
@@ -164,15 +214,28 @@ impl Sounds {
             Line::switch("Play sounds", "", self.is_on.get(), Does::Sounds),
             Line::Inside("Volume".into(), (0..LEVELS.len()).map(level).collect()),
         ];
-        let extras = self.extras.borrow();
+        let extras = self.once_lines(Heads::Stays);
         if !extras.is_empty() {
-            let line = |(number, own): (usize, &String)| Line::new(own, "", Does::Once(number));
-            let extras = extras.iter().enumerate().map(line).collect();
             lines.push(Line::Inside("Play once".into(), extras));
         }
         lines.push(Line::Rule);
         lines.push(Line::new(shortened(&self.status.borrow()), "", Does::NotNow));
         lines
+    }
+
+    /// Those that nothing in this program plays, for More > Inspect.
+    pub fn rare(&self) -> Line {
+        let lines = self.once_lines(Heads::Rare);
+        match lines.is_empty() {
+            true => Line::new(RARE, "", Does::NotNow),
+            false => Line::Inside(RARE.into(), lines),
+        }
+    }
+
+    fn once_lines(&self, heads: Heads) -> Vec<Line> {
+        let extras = self.extras.borrow();
+        let own = extras.iter().enumerate().filter(|own| Heads::of(own.1) == heads);
+        own.map(|(number, own)| Line::new(own, "", Does::Once(number))).collect()
     }
 
     pub fn status(&self) -> String {
@@ -543,6 +606,33 @@ mod tests {
         assert_eq!([0, 1, 7].map(level_name), ["1 (quietest)", "2", "8 (loudest)"]);
         assert_eq!(factor(USUAL), 1.0);
         assert!((factor(3) - 1.995).abs() < 0.001);
+    }
+
+    #[test]
+    fn a_sound_of_an_action_is_in_no_menu() {
+        let own = Sounds::new(std::sync::mpsc::channel().0);
+        assert!(matches!(own.rare(), Line::Does { does: Does::NotNow, .. }));
+        let all = [
+            "ConstructionSounds/BuildFailed",
+            "IncidentSounds/InfectedFire",
+            "ProductionSounds/UI",
+            "ConstructionSounds/BLD_Rotate",
+            "MultiplayerBuildingSounds/BLD_MP_Destroy",
+            "OBJ_Repaired",
+            "ConstructionSounds/BLD_Build",
+        ];
+        own.hears(Told::Extras(all.map(String::from).to_vec()));
+        // Each line still plays its own list.
+        let plays = |all: &[Line]| -> Vec<usize> {
+            let number = |own: &Line| match own {
+                Line::Does { does: Does::Once(number), .. } => Some(*number),
+                _ => None,
+            };
+            all.iter().filter_map(number).collect()
+        };
+        assert_eq!(plays(&own.once_lines(Heads::Stays)), [2]);
+        let Line::Inside(_, rare) = own.rare() else { panic!("no line leads to them") };
+        assert_eq!(plays(&rare), [0, 1, 3, 4, 5]);
     }
 
     #[test]

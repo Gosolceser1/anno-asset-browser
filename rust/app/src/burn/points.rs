@@ -90,7 +90,7 @@ impl Solid {
         let own = &self.walls;
         let mut found = Vec::new();
         for (material, range) in &own.blocks {
-            for three in own.list[range.clone()].chunks_exact(3) {
+            for three in own.list[range.clone()].as_chunks::<3>().0 {
                 let mut moved = false;
                 let corners = [0, 1, 2].map(|at| {
                     let (place, moves) = self.corner(three[at] as usize, &still);

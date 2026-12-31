@@ -363,7 +363,7 @@ impl Fire {
             let (tell, told) = mpsc::channel();
             let folder = folder.clone();
             // When nobody waits for it any more it is not needed.
-            thread::spawn(move || tell.send(Fuel::read(&folder)));
+            thread::spawn(move || tell.send(Fuel::read(&folder)).ok());
             self.coming = Some(told);
         }
         if let Some(came) = self.coming.as_ref().and_then(|own| own.try_recv().ok()) {

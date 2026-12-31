@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn floors_stand_beside_their_house() {
         let boxes = [[0.0, 0.0, 0.0, 4.0, 3.0, 4.0], [0.0, 3.0, 0.0, 4.0, 6.0, 4.0]];
-        let laid = beside_the_house(&boxes, &[0..2], [1.0, 0.0, 0.0]);
+        let laid = beside_the_house(&boxes, std::slice::from_ref(&(0..2)), [1.0, 0.0, 0.0]);
         assert_eq!(laid.offsets[0], STILL);
         assert_eq!(laid.offsets[1][1], -3.0);
         assert!(laid.offsets[1][0] > 4.0);

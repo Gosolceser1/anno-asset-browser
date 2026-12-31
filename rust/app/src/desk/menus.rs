@@ -12,6 +12,7 @@ use super::checks::Task;
 use super::does::{Does, Page};
 use super::extract::Act;
 use super::farms::{Ground, Known};
+use super::judging;
 use super::lighting::RUNS;
 use super::look::THEMES;
 use super::outside;
@@ -59,6 +60,8 @@ pub struct Now {
     pub has_mesh: bool,
     /// It is in the picture and has a time line.
     pub has_time: bool,
+    /// A building is open whose pictures the style check can compare.
+    pub can_judge: bool,
     /// Something from outside lies over the game.
     pub is_outside: bool,
     /// The object on show is one of a mod.
@@ -276,8 +279,8 @@ pub fn main(now: Now) -> Vec<Line> {
 }
 
 /// "More" beside the object. *saves*: what "Extract" saves; *models*: which
-/// of them can be seen alone.
-pub fn more(now: Now, saves: Vec<Line>, models: Vec<Line>) -> Vec<Line> {
+/// of them can be seen alone; *rare*: `Sounds::rare`.
+pub fn more(now: Now, saves: Vec<Line>, models: Vec<Line>, rare: Line) -> Vec<Line> {
     let of_object = |own: Line| only(now.has_object, own);
     let of_cfg = |own: Line| only(now.is_cfg, own);
     let of_model = |own: Line| only(now.saves_model, own);
@@ -306,6 +309,7 @@ pub fn more(now: Now, saves: Vec<Line>, models: Vec<Line>) -> Vec<Line> {
                 of_cfg(Line::new("The game's kit of its region", "", Does::Text(What::Kit))),
                 of_object(Line::new("Buildings that use this file", "", Does::Text(What::Users))),
                 act("Debug report", "", Act::Looks(Task::Object)),
+                rare,
                 Line::Rule,
                 Line::switch("List props inside props too", "", now.deep, Does::Deep),
                 Line::switch("Details bar", "", now.has_details, Does::Details),
@@ -458,6 +462,7 @@ pub fn view(
     if has_plot {
         grids.extend([Line::Rule, turns("Building plot", "", own.plot, Sees::Plot)]);
     }
+    let [sharpness, brightness] = judging::lines(now.can_judge, own.judges);
     vec![
         Line::new("Reset camera", "F", Does::ResetCamera),
         turns("Perspective", "5", own.perspective, Sees::Perspective),
@@ -524,6 +529,8 @@ pub fn view(
                     Line::new("Dummies, blockers and lights", "", Does::NotNow)
                 },
                 turns("Front and back of surfaces", "", own.sides, Sees::Sides),
+                sharpness,
+                brightness,
                 turns("Walls seen from inside", "", own.inside, Sees::Inside),
                 Line::switch("Times over the picture", "", now.counts, Does::Counts),
                 Line::switch("Trace slow frames", "", now.watches, Does::Watches),
@@ -614,7 +621,10 @@ mod tests {
     }
 
     fn of(now: Now) -> [Vec<Line>; 2] {
-        [more(now, Vec::new(), Vec::new()), view(now, Vec::new(), &Picked::default(), [false; 4])]
+        [
+            more(now, vec![], vec![], Line::Rule),
+            view(now, Vec::new(), &Picked::default(), [false; 4]),
+        ]
     }
 
     #[test]

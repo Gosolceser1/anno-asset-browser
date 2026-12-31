@@ -92,7 +92,7 @@ pub enum Timed {
     /// That object of the scene was pulled so far, in x and z.
     Pulled(usize, [f64; 2]),
     /// What is laid around the building, and what is said of the piece at the mouse.
-    Plot(crate::desk::in_hand::Shown),
+    Plot(Box<crate::desk::in_hand::Shown>),
 }
 
 /// Draws until the window is to be closed, one model after the other.
@@ -455,6 +455,10 @@ fn shows(
                         (scene.rests, scene.lived) = (true, second.max(living::FIRST));
                         true
                     }
+                    Told::Judged(own) => {
+                        scene.is_judged(own);
+                        true
+                    }
                     Told::Names => true,
                     Told::Sees(own) => {
                         let before = scene.model.at_home();
@@ -525,7 +529,7 @@ fn shows(
             scene.told.take().into_iter().for_each(picked);
             scene.lays_tiles();
             let laid = scene.laying.as_mut().and_then(Plot::news);
-            laid.into_iter().for_each(|own| timed(Timed::Plot(own)));
+            laid.into_iter().for_each(|own| timed(Timed::Plot(own.into())));
             scene.piece.take().into_iter().for_each(|own| timed(Timed::About(own)));
             let is_gone = scene.model.is_gone();
             if gone.replace(is_gone) != Some(is_gone) {

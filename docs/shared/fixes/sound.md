@@ -41,7 +41,7 @@ The Rust program:
 - OPEN, Anno 117: what an event sets before it plays (actions of the type 0x1901) is not carried out, so a small and a large building sound like a medium one when they are placed or torn **[Job 217B, 2026-12-30: self-destroy events `51725/51727/51729/51731` and 4 water events default `sw_building_size=medium`; their own ActionSetSwitch (`0x1901`) sets small/medium/large/small_wood, but viewer drops non-Play actions (`tree.rs:315-318`), so small/large buildings sound medium; see "Job 217" 217B]**
   down; the order in the exe was not read. See "OPEN: what an event sets before it plays (Anno 117)" in "The sounds of the shows". **[Job 195, 2026-12-29: 0x1901 is Wwise ActionSetSwitch (154 actions in 1412296107.bnk match XML 154 ActionSetSwitchEntry); viewer still drops it (bank_172.rs:108-113 reads only kind/target/props; tree.rs:315-318 filters PLAYS only), so construction events still play the medium Default branch; event also carries ActionSetState 0x1204 also dropped; event-dispatcher execution order/lifetime remains UNKNOWN (protected >=0x1478ed000); see animation-and-feedback.md "Job 195".]**
 - OPEN, both games: of an event only the actions that play something are followed (`tree.rs::action`); the others are named in the log. Of those Anno 1800 has 31 that jump in a sound (Seek), 3 of
-  0x1204 and 1 of 0x1303, Anno 117 has 119 of 0x1E03 (counted 2026-12-12).
+  0x1204 and 1 of 0x1303, Anno 117 has 119 of 0x1E03 (counted 2026-12-12). **[WRONG counts as all-live-bank counts, 2026-12-30 (Job 237/237b): all live banks have 1800 Seek 0x1E03 74, 0x1204 107, 0x1303 2 (and 0x1901 2); 117 0x1E03 1,328 raw = 332 unique × 4 language copies, 0x1204 264, 0x1303 58; old numbers counted a subset; exact record tails/layouts and exe readers in sound.md Job 237.]**
 - OPEN, both games: voice limits. In the game a container that starts a child at a fixed rate starts the next copy also while the last one still plays; ours keeps one copy when the child
   never ends (`timeline.rs`), because how the engines choose which voice to drop is not decoded. 33 such pairs in the banks of Anno 1800 (2026-12-23); not counted in Anno 117. **[Job 194, 2026-12-29: 1800 limits/priority/victim selection now decoded (`0x1449f97d0`, `0x144a00340/510`, `0x144a14cc0`, priority `0x1449ff220`/`0x1449fa8d0`); 117 limits/priority/call sites decoded below 0x1478ed000, victim selection `0x15617dcc0` above boundary UNKNOWN; STMG 512/120 confirmed, max dangerous virtual 1000 both; 33 pairs not reproduced: today 28 pairs/19 containers in 1800, 4/4 in 117 under viewer endless rule; see animation-and-feedback.md "Job 194".]**
 - OPEN, both games: no echo sends; see "Sound panning left/right and echo sends, both games". Sound for more than two loudspeakers is not made.
@@ -53,8 +53,8 @@ Written about the Python program, answered since for the Rust one (the entries a
 
 - **Built in Rust since 2026-12-26:** distance and side, curves (RTPC), states, switches, both filters, the volumes of the buses of both games, the voices in the picked language. Still open of
   the first two: the actions named in the list for the Rust program.
-- OPEN (object sounds, not modelled): 3D attenuation and panning, RTPC / states / switches (a switch plays its default), LPF/HPF, the crossfade curve (linear), Seek actions (31), actions 0x1204 (3) and 0x1303 (1). InitialDelay on containers and the step-mode rules: DONE 2026-12-23.
-- OPEN, from "Object sounds of Anno 117": the same playback limits as 1800 (no bus volumes, 3D attenuation/panning, RTPC/states/switches beyond a switch's default); 119 117 actions of type 0x1E03 are not played; only the en_us language banks are loaded; 7 of 400 sampled 117 OBJ_Active media are not shipped and stay silent. The heaviest layered loop (warehouse, 375 voices) still stalls 4 times (8.6 s of audio) in its first 2 minutes while a long ambience variant decodes (~4 s for one media); the granary and forum loops render without stalls, and a replayed building hits the clip cache. Not verified in the live GUI after the last edit: the running app keeps the old modules until it is restarted. The bus volumes of 1800 are applied since 2026-12-15.
+- OPEN (object sounds, not modelled): 3D attenuation and panning, RTPC / states / switches (a switch plays its default), LPF/HPF, the crossfade curve (linear), Seek actions (31), actions 0x1204 (3) and 0x1303 (1). InitialDelay on containers and the step-mode rules: DONE 2026-12-23. **[counts WRONG, 2026-12-30 (Job 237/237b): all-live-bank counts 1800 Seek 0x1E03 74, 0x1204 107, 0x1303 2; tails/layouts in sound.md Job 237.]**
+- OPEN, from "Object sounds of Anno 117": the same playback limits as 1800 (no bus volumes, 3D attenuation/panning, RTPC/states/switches beyond a switch's default); 119 117 actions of type 0x1E03 are not played **[count WRONG as all-live-bank count, 2026-12-30 (Job 237/237b): 1,328 raw = 332 unique × 4 language copies; 0x1204 264, 0x1303 58; see sound.md Job 237]**; only the en_us language banks are loaded; 7 of 400 sampled 117 OBJ_Active media are not shipped and stay silent. The heaviest layered loop (warehouse, 375 voices) still stalls 4 times (8.6 s of audio) in its first 2 minutes while a long ambience variant decodes (~4 s for one media); the granary and forum loops render without stalls, and a replayed building hits the clip cache. Not verified in the live GUI after the last edit: the running app keeps the old modules until it is restarted. The bus volumes of 1800 are applied since 2026-12-15.
 - OPEN (2026-12-23): a trigger-rate container whose child never ends holds one copy of it. The 1800 engine starts another copy at every interval (PROVEN, `0x144a4db60` has no test for it) until its voice limits act; those limits (Init bank STMG: 512 voices in 1800, 120 in 117) and which voice they drop are not decoded, and stacking without them would grow without end. 33 such pairs in the 1800 banks, 7 reached by events of the two banks followed (for example `wwe_sfx_bld_factory_col01_04_lp`). 117 has such pairs too (bronze, reed); not traced there. **[Job 194, 2026-12-29: limits read: 1800 AdvSettings u16 at node+0xba &0x3ff (reader 0x144a15270), 117 node+0xc2 &0x3ff (0x14507c110); 1800 victim selection decoded (`0x1449f97d0`: lowest priority <= new, tie oldest if bKillNewest=0 else newest with equal-priority rejection; return 80 virtual if bUseVirtualBehavior else 2 discarded; global cap 512); 117 victim selection behind protected 0x15617dcc0 UNKNOWN; pairs recount 28/19 in 1800, 4/4 in 117 under viewer endless rule (old 33 not reproduced); see animation-and-feedback.md "Job 194".]**
 - OPEN (2026-12-23): the engine waits at least 512 samples between two children in delay mode (117, seen by a reviewer); the viewer uses its own small guard. When the start-up code gives the 1800 generator its clock seed is INFERRED (the caller is in obfuscated code).
 
@@ -1809,7 +1809,7 @@ branches and arithmetic below are PROVEN.
   harmonic upmix (`0x144a370ea..`); input type 0 & output type 1 (or reverse) → identity on min channels
   (`0x144a37297..0x144a372ce`); else nothing.
 - **Mono→stereo formula (`0x144a37310`, 3572 B).** With `farg1 = panX01` already in 0..1 (normalized from
-  `node+0x100*0.005+0.5`), `farg2 = panY01` (0..1), `farg3 = spread01` (0..1), `arg4 = mode`:
+  `node+0x100*0.005+0.5`), `farg2 = panY01` (0..1), `farg3 = spread01` (0..1), `arg4 = mode`: **[Job 244, WRONG 2026-12-31: spread code is `s = f[state+0x108]*0.00999999978` with NO clamp and used unclamped; 0..1 only if raw 0..100. Stereo/7.1/3.0/LFE formulas confirmed today; 6.1/quad old equations below are WRONG (refute fix, see mark at 0x633/0x603); 5.1 old "2 rear" wording corrected to surround SL/SR; stereo old byte addresses off by one; exact equations in sound.md Job 244.]**
   - output stereo (standard type 1, mask 0x3, default branch `0x144a3775c`):
     `f[matrix+4] = sqrt(farg1)` (R), `f[matrix+0] = sqrt(1 - farg1)` (L). Bytes `0x144a3775c:
     f3 0f 10 05 04 61 ad 00` (load 1.0), `0x144a37763: 0f 57 c9` (xorps x1), `0x144a37766: f3 0f 5c c6`
@@ -1825,7 +1825,7 @@ branches and arithmetic below are PROVEN.
   - 0x633 → `0x144a3c620(farg1,farg2,matrix,1587)` (`0x144a375b6`): `t1=max((farg2*4-1)/3,0)`,
     `f0=sqrt((1-farg1)*t1)`, `f4=sqrt(t1*farg1)`, `t2=max((3-farg2*4)/3,0)`, `f8=sqrt(t2*(1-farg1))`,
     `f12=sqrt(t2*farg1)`, `t3=1-(t2+t1)`, `f16=sqrt(t3*(1-farg1))`, `f20=sqrt(t3*farg1)` (plus LFE slot if
-    arg4&4). 0x607 (5.0): `0x144a37654..0x144a37688` (3 front + 2 rear with y). 0x603 → `0x144a3c4b0`
+    arg4&4). 0x607 (5.0): `0x144a37654..0x144a37688` (3 front + 2 rear with y). **[Job 244, WRONG 2026-12-31 (refute fix): this 6.1 and the quad equations below have shifted slot offsets (real 6.1 masters [0],[4],[12],[16],[20],[24]; real quad [0],[4],[12],[16]) and `arg4&4` zeroes slot 2 (FC), it is NOT an LFE slot (LFE is `0x144a3a700`); Markdown 0x607 wording "3 front + 2 rear" corrected to 3 front + 2 surround SL/SR (`sqrt((1-p)*(1-q))`, `sqrt((1-q)*p)`). Exact equations in sound.md Job 244 §4/§5.]** 0x603 → `0x144a3c4b0`
     (`0x144a376b6`): `f8=sqrt((1-farg1)*farg2)`, `f12=sqrt(farg1*farg2)`, `f(2)=sqrt((1-farg2)*(1-farg1))`,
     `f(3)=sqrt((1-farg2)*farg1)`. 0x7000 (3.0): `0x144a376f2..0x144a3774c`.
   - `0x144a3a700` (101 B) only handles LFE: if input config bit `0x8000`, zero the last output row and if
@@ -1902,7 +1902,7 @@ branches and arithmetic below are PROVEN.
 #### 5. Echo sends and what the echo is (1800)
 
 - **Property → slot (PROVEN table).** 1800's 73-entry `node+0x88` slot table at `0x144f79ac0` (job §35) maps
-  props `0x13..0x17` → slots 6..10; this is the 1800 equivalent of 117's aux-send volumes (117 uses
+  props `0x13..0x17` → slots 6..10; **[Job 244, WRONG 2026-12-31: the table maps to slots of the resolved state struct `arg2` (`0x1449ff490(node, state)`), slots 6..10 at `state+0x18..+0x28`; `q[conn+0x58]+0x88` is the channel-config DWORD passed to `0x144a36fe0` (low byte = channel count for early-out size), not a slot base (refute fix read width/name); consumer of slots 6..10 to aux sends still UNKNOWN.]** this is the 1800 equivalent of 117's aux-send volumes (117 uses
   `0x08..0x0C`; **values/offsets differ per game — do not transfer**). In the 216 Init-bank buses §35 counted
   prop `0x13` on 15 buses, `0x14` 1, `0x15` 1; e.g. `3d_music`/`Mid_Impact` carry `0x13`/`0x14`/`0x15`.
   Props `0x08`/`0x0A` in 1800 map to 27 = dropped (not sends; they are the 117 property numbers).
@@ -1918,12 +1918,12 @@ branches and arithmetic below are PROVEN.
   **an aux-bus send+return with reverb (RoomVerb / Matrix Reverb / Convolution Reverb) or Delay plug-ins**;
   the bus sends named in §9 (sounds via their bus or own override to `FX_mucho_reverbo`, `FX_REV_EXT_PARK`,
   `FX_REV_EXT_WALD`, `FX_DELAY_EXT_CITY`, `FX_MUSIC_REAR_REVERB`) are these auxiliary buses. Plug-in
-  settings are not decoded (UNKNOWN).
+  settings are not decoded (UNKNOWN). **[Job 244, WRONG 2026-12-31: Init bank `1355168291` txt/HIRC has 26 Fx objects (10 FxShareSet + 16 FxCustom), not 27; no Convolution Reverb exists in the Init bank (2348467270/2592818001/4022399812 have 0 hits there); the 6 aux buses reference: FX_REV_EXT_PARK → PEQ 1759944409, FX_REV_EXT_WALD → PEQ 425123487, FX_MUSIC_REAR_REVERB & FX_mucho_reverbo → RoomVerb 48620415, MUSIC_Gramophone_Worldmap → PEQ 2689776683, FX_DELAY_EXT_CITY → Delay 2180422931; Matrix Reverb 2662085913/Compressor/Limiter/Meter are not on aux buses; 268538889 is Wwise Compressor (0x6C), not RoomVerb; raw parameter blobs in sound.md Job 244.]**
 - **Aux-send block in the bank reader:** base node reader `0x144a02110` calls virtual method `0x144a01e00`
   (slot +0x200) which reads a flag byte and, when bit 3 is set, reads **four dwords** into an array at
   `node+0xA0` (`0x144a01ee2..0x144a01f48`) and sets flags in `node+0xB0/+0xBE` — consistent with a four-slot
   aux-send structure; the exact binding of those four dwords to the send gains and the mixer consumer of
-  slots 6..10 were not followed (UNKNOWN). The viewer has no echo sends.
+  slots 6..10 were not followed (UNKNOWN). The viewer has no echo sends. **[Job 244, WRONG 2026-12-31: `node+0xA0` is a POINTER to a heap array allocated by `0x1449ba270` (4 dwords when flag bit3 set, else 4 zeros), and a 5th dword is always read into `node+0xB4`; flags: `i[node+0xB0]` bit 0x200000 = t1&1, `b[node+0xBD]&1 = (t1>>1)&1` (old `+0xBE` WRONG, refute fix), bits 0x83C00000=t1&4, 0x40000000=t1&0x10; binding of the 5 dwords to send gains still UNKNOWN.]**
 
 ### Viewer status and gaps (source read, read-only)
 
@@ -2774,7 +2774,7 @@ A building is told events by number; one function in each game turns the number 
 |---|---|---|
 | placed, a plan too | **[Job 208, confirmed 2026-12-30: event 3 at 0x1408c5323 unless flags bit0; BuildSuccessfulUnique only Dockland-Main 601470; see "Job 208".]** 3, `ConstructionSounds/BuildSuccessful` (+0x58), `BuildGameObject` 0x1408c3e30 at 0x1408c5323 unless bit 0 of its flags | **[Job 181, confirmed 2026-12-29 single-player/local variant; addition: other-player variant reads `+0x2e0` `MP_BuildSuccessful` (`0x1420de421`); see "Job 181".]** 3, `ConstructionSounds/BLD_Build` (+0x70), `BuildGameObject` 0x143150c30 at 0x143151c62 unless bit 0 of its flags |
 | upgraded | **[Job 208, confirmed 2026-12-30: event 4 at 0x140c1b9c0/0x140c1bac4 confirmed; see "Job 208".]** 4, `ConstructionSounds/BuildUpgrade` (+0xd0), 0x140c1b9c0 at 0x140c1bac4 | **[Job 181, confirmed 2026-12-29; addition: monument stage completion also plays event 4 at `0x1410915be..cf` variant `0xffffffff`; see "Job 181".]** 4, `ConstructionSounds/BLD_Upgrade` (+0xe8), 0x143606ce0 at 0x143606df6, with the asset of the NEW building | **[Job 182, confirmed 2026-12-29: event 4 also at `0x143385284` in `0x143384ec0` (word 4 at [rbp-4Ah]); see "Job 182".]**
-| nothing left of its health, and `HasRuinState` | 22, `BuildingRuined` (+0x2b0), `CPropertyAttackable::DeactivateToRuinState` 0x140cf0090 at 0x140cf075a | `RuinStateHelper::EnterRuinState` 0x1437b09a0: 51 `OBJ_RuinedByCombat` (+0x590) when weapons did it, else 19 `OBJ_RuinedOwned` (+0x560), 63 `OBJ_RuinedNotOwned` for that of somebody else (0x1437b0de7 to 0x1437b0e17) |
+| nothing left of its health, and `HasRuinState` | 22, `BuildingRuined` (+0x2b0), `CPropertyAttackable::DeactivateToRuinState` 0x140cf0090 at 0x140cf075a **[Job 239 confirmed 2026-12-30: same; without HasRuinState `0x140cf02bc` → Destruct 0x140c164e0(obj,1,0x37ffc) at 0x140cf046d; see Job 239]** | `RuinStateHelper::EnterRuinState` 0x1437b09a0: 51 `OBJ_RuinedByCombat` (+0x590) when weapons did it, else 19 `OBJ_RuinedOwned` (+0x560), 63 `OBJ_RuinedNotOwned` for that of somebody else (0x1437b0de7 to 0x1437b0e17) |
 | the same without `HasRuinState` | 7, `DestroySounds` (+0x28): 0x140cf02bc leads to 0x140c164e0, 0x140c14650 at 0x140c14892 | 0x14372eee9 leads to `DestructNextGameTick` 0x143381e60; INFERRED by its name that it tells 6, `OBJ_DestroyOrKill` (+0x28) **[Job 208, confirmed mapping/trigger still UNKNOWN 2026-12-30: 117 dispatcher event 6 -> +0x28 OBJ_DestroyOrKill (ordinal 6); event 50 -> +0x40 OBJ_SelfDestroy; batch command handler 0x14415a790 calls 0x143515ce0(3, 50, ...) at 0x14415aa4c; DestructNextGameTick 0x143381e60 queues protected 0x1511c24c0; plain caller for 6 not found; see "Job 208".]**: who tells 6 and 50 (`OBJ_SelfDestroy`) stands only in protected code, UNKNOWN | **[Job 217, corrected 2026-12-30: event 6 `OBJ_DestroyOrKill` -> +0x28 and ordinal 6 confirmed; "who tells 6 and 50 stands only in protected code" is WRONG for 50 — player demolish (context 2) reaches event 50 at `0x14337ff3d` via thunk `0x1433838a0` (body `0x14f1be8b0` at/above `0x1478ed000` UNKNOWN); event 6 is context 1 only; `OBJ_DestroyOrKill` 377 assets + 66 templates today; see "Job 217"]**
 
 - **Exploding, burning, shaking (read 2026-12-27, 18:05):**
@@ -4186,4 +4186,519 @@ Static only, installed `Anno117.exe` build 390 below `0x1478ed000`, `anno_resear
 - **INFERRED/UNKNOWN:** writer of `CPropertyUnit+0x228/+0x240` queued sound-event vectors (not traced); shipped incident event numbers for `0x143783cc0` not re-listed here.
 - **Confirmed facts:** no below-boundary constant or resolved variable equals 14, 24, 31 in any call to `0x143661740`, `0x143515ce0`, `0x143662160`, or `0x1436620e0`; event 0 = OBJ_Active (+0x10), event 12 = OBJ_Select (+0x58, global path), event 53 = OBJ_ConnectedToStreet (+0x5d8); ownership predicate is participant ID equality.
 - **Counts:** PROVEN 30, INFERRED 3, UNKNOWN ~9 listed in §3 (3 protected callers + open questions: event 9 sender, state struct type, bit writer, unit vector writer, incident event numbers), WRONG old-note marks 3 (sound.md 3480 OBJ_Select name; OCB 3129 / ground-water 1394 cursor-tile wording) plus 1 old-doc address inside 0x143d34ea0 mapping corrected (record +0x46 not stack dword only).
+
+
+## Job 237 — Both games, each in its own exe and banks: the sound actions our reader skips (Seek/`0x1E03`, `0x1204`, `0x1303`, SetState/SetSwitch) (2026-12-30; 237 original + 237b replacement bank pass + parent own 1800 checks; Anno 117 below 0x1478ed000 only, protected body NOT read/UNKNOWN; static only)
+
+
+**Read again by `checks`, 2026-12-31: confirmed, and one UNKNOWN answered: where a Seek (0x1E03) goes to.** Both games read the same way (Anno 1800 0x144a923a0, Anno 117 0x1450a3450): a byte (+0x54), then
+A (+0x48), B (+0x4c), C (+0x50), then a byte (+0x55). Anno 1800 works out the place at 0x15998fc30 (called at 0x159992414): **place = A + B + U * (C - B)**, U drawn evenly from 0 up to 1; when B and
+C are the same nothing is drawn. So A is the base and B to C what is drawn on top: (0, 0, 0.8) begins anywhere in the first 0.8, (0.2, -0.15, 0.15) between 0.05 and 0.35, (0.8, 0, 0) always at 0.8. The first
+byte is 1 in all shipped records (count of job 237): then the number is handed on as it is, else as a whole number (0x159992434). That it is a share of the length of the sound (0 to 1), and not seconds, is INFERRED from that byte and
+from the shipped numbers. The negative numbers are no contradiction: they are B. In Anno 117 the call lies in the protected part; same record, same numbers: INFERRED.
+Confirmed too: 0x1204 is group and state, four bytes each (0x144a91700, 0x1450a0eb0), and sets that state (0x144a916d0); 0x1303 leads to the setter of a parameter (0x144a9cc59 to 0x144a9cc88). Not
+counted again: the records in the banks. What one hears of it: a sound that loops (wind, sea, crowd) begins somewhere else each time; ours always begins at its start.
+
+**Front summary (answer first).**
+- **Encoding (both games):** HIRC type 3 Action = `u32 id`, `u16 kind`, `u32 target`, `u8 0` + Props/ranges + type-specific tail; factories mask `kind & 0xff00` to choose the class (`0x0400` Play, `0x1200` SetState, `0x1300` SetGameParameter, `0x1900` SetSwitch, `0x1E00` Seek), low byte is variant/flags (`0x0403`, `0x1204`, `0x1303`, `0x1E03`); **refute fix: class execute methods compare the exact 16-bit kind** (e.g. 1800 `0x1599922f5/308` 0x1E02/0x1E03; 117 `0x1450cb37d/40a` 0x1302/0x1303 exact), no mask. Viewer `bank_135.rs:99-104` / `bank_172.rs:108-113` skip tails; `tree.rs:25,315-318` only plays `kind & 0xff00 == 0x0400` and drops/logs the rest.
+- **All live shipped `.bnk` counts (237b extracted 59 1800 + 19 117 banks; old sound.md counts 31/3/1 and 119 are WRONG as all-live-bank counts):** Anno 1800 `0x1E03` Seek **74** records (11 banks), `0x1204` SetState **107**, `0x1303` SetGameParameter **2**, `0x1901` SetSwitch 2 (old note omitted 1800 1901), `0x0403` Play 81,061. Anno 117 `0x1E03` **1,328 raw = 332 unique × 4 language copies** (`de_de/en_us/fr_fr/zh_cn` of bank 3951764496, 332 each), `0x1204` **264** (1412296107 has 83, en_us 3951764496 14), `0x1303` **58** (1412296107 42), `0x1901` 154, `0x0403` 62,097.
+- **Exact record tails (from shipped banks):** `0x1204`/`0x1901`: after Props `u32 group; u32 state` (8 B; state == target in every checked record; 1800 too, extends Job 195). `0x1303`: 16 B `u16 4; u8 scope/flag (1 in 57/58 117 (2 in 1/58); 2/2 = 1 in 1800 (refute fix)); f32 value at +3; 9 zero bytes`; target is **Wwise GameParameter id** in Init bank STMG (117 target 502511203 default 100.0; 1800 targets 3227762254 default 0.0 action 813811521 value 40.0; 4253913680 action 48973846 value 80.0). `0x1E03`: 15 B `u8 1; f32 A +1; f32 B +5; f32 C +9; u16 0` (all records; no props/byte+10=0); target is a HIRC **node id inside the played tree** (Sound kind 2, Blend kind 9, Switch kind 6). Distinct triples: 117 `(0,0,1.0)` 788, `(0,0,0.8)` 496, `(0.8,0,0)` 16, `(0,0,0.9)` 16, `(0,0,0)` 12; 1800 `(0,0,0.8)` 44, `(0,0,0.9)` 15, `(0,0,0.5)` 6, `(0.2,0,0)` 2, `(0,0,1.0)` 2, `(0.6,-0.8,0.2)` 1, `(0.2,-0.15,0.15)` 1, `(0,0,0)` 1, `(0.95,0,0)` 1, `(0,0,0.7)` 1 (refute fix: last two triples corrected) — which float is the seek position/unit is **UNKNOWN** (negative values rule out position-fraction-only).
+- **1800 exe below boundary (237 + parent own):** factory `0x144a5f5a0` on `kind & 0xff00` (`0x1E00`→`0x1599920e0`, `0x1200`→`0x144a91650`, `0x1300/0x1400`→`0x159991180`, `0x1900`→`0x144a91770`, `0x0400`→`0x144a90630`); `0x1E00` class size 0x58 vtable `0x144f81100`, parser `0x144a923a0` (u8 flagA → +0x54; 12 B f32/quirk +0x48/+0x4c/+0x50; u8 flagB → +0x55; list parser `0x144a92d30`, `{u32,u8}` at +0x38), executor `0x1599922d0` vtable slot 7 (thunk `0x144a921d0`): kind `0x1E02/0x1E03` resolves target `0x144a5f760`→`0x144a07130(q[0x1462b82f8], i[+0x30], (b[+0x36]>>6)&1)`, evaluates value by `0x15998fc30(action+0x48)` (three floats + RNG `[0x1462b82a0]`; sibling formula `value = f48 + f4c + U·(f50−f4c)` with `state=state·0x5851F42D4C957F2D+1`, `U=(state>>33)·2^-31` — **INFERRED** same as 117 because instruction order inside `0x15998fc30` not line-read), builds record type 4 with float value if b[+0x54] else `cvttss2si` int, flag from +0x55, calls target vt18 (+0x90), releases; kinds `0x1E04/0x1E05` listener path `0x144a287f0`. **Parent own checks:** `0x1204` parse `0x144a91700` reads `u32 group +0x38`, `u32 state +0x3c`; execute `0x144a916d0` calls `0x144a08860(q[0x1462b82d8], i[arg1+0x38], i[arg1+0x3c], 0, 0)`. `0x1303` parse `0x144a931d0` reads flags byte low5 into +0x36, calls vt9 type parser (`0x144a91b80`→`0x1599919f0`) then list parser `0x144a92d30`; execute `0x144a9c9f0` handles `w[+0x34]` 4866/4867 (0x1302/0x1303) at `0x144a9cc5e..0x144a9cc7f` calling `arg1.vt13(arg1,0,q[arg2+0x40])` (slot +0x68 `0x144a91ad0`).
+- **117 exe below boundary (237):** action factory `0x1450577a0`; common parser `0x145058170` (delay property `0x3A` scaled by `i[0x146baa484]/1000`; refute fix); `0x1E00` ctor `0x1450a31f0` size 0x58 vtable `0x1453b7de8`, parser `0x1450a3450` (same layout as 1800), list parser `0x1450ca030` (7-bit varint count + N×`{u32,u8}` stored 8 B), executor `0x1450a3250` = `jmp 0x15651d370` **protected ≥0x1478ed000, NOT read/UNKNOWN**; `0x1204` ctor `0x1450a0e20` vtable `0x1453b7ba8`, parser `0x1450a0eb0` `u32 group +0x38; u32 state +0x3c`, execute `0x1450a0e80` = `jmp 0x156510140` **protected, NOT read (UNKNOWN)**; `0x1300` ctor `0x1450a1090` vtable `0x1453b7c58`, parse vt9 `0x14509d850`/`0x1450a1490`: flags byte low5 XOR +0x36, bool +0x58, f32 value +0x48/min +0x4c/max +0x50, u8 mode +0x54, list at +0x38; helpers `0x1450a1370/0x1450a1260` compute `v = f48 + f4c + U·(f50−f4c)`, `U=((state>>33)&0x7fffffff)·2^-31`, state=state·0x5851F42D4C957F2D+1 at `[0x1472DFE60]`, send via `0x144fdf4e0`; execute `0x1450cb1c0` switches `w[+0x34]&0xff00` (0x1302 branch not read to end).
+- **What viewer should do:** parse whole tails (keep `What::Action {kind,target,props,tail}`), stop dropping non-Play for state/switch/parameter/seek; 0x1204/0x1901 set State/Switch group→state before/with Play; 0x1303 set GameParameter id (target) to f32 value; 0x1E03 seek/jump target node voice using A/B/C per the Wwise action (which field/unit UNKNOWN). 117 execution order/lifetime protected UNKNOWN; 1800 0x1204/0x1303 exact effect handlers in `0x144a08860`/`0x144a91ad0` not read to end.
+- **Counts:** bank rows 59+19, action kinds 7+7; 237 original 21 address rows; 237b layouts 4; UNKNOWN list: which of A/B/C is seek position/formula/units/when, 0x1303 +7..15 fields/+2 scope/timing, 0x1204/0x1901 order/lifetime, 117 protected executors, 1800 handler internals; INFERRED: 0x1E03 is Wwise Seek, 0x1303 is Wwise SetGameParameter, 1800 Seek value formula same as 117; PROVEN: bank layouts/counts/examples/targets, factories/classes/parsers/formulas/1800 Seek executor/117 0x1204 parser/viewer lines.
+
+
+### Job 237 — sound actions our reader skips, original pass (subagent 237)
+
+Time-boxed partial answer (2026-12-30). Read-only: docs, `rust/sound`, `tools/Anno1800.exe` / `Anno117.exe` via `anno_research.exe` (`about/short/code/class/callers/bytes`). No repo file edited. **No Anno 117 code at/above `0x1478ed000` was read**; protected targets are named and left **UNKNOWN**. No shipped `.bnk` was re-extracted in this time-box, so the use counts (1800 Seek 31, 0x1204 3, 0x1303 1; 117 0x1E03 119) are quoted from docs (`sound.md:44`, `game-data-scan.md:488/490`) and **not re-counted here**.
+
+## 1. Summary (what stands)
+
+- **How an action type is encoded in both Wwise banks**: HIRC type 3 Action record = `u32 id`, `u16 kind`, `u32 target`, `u8 0`, properties blob, ranges blob, then type-specific tail. Every factory in both exes masks **`kind & 0xff00`** to choose the class (`0x0400` Play, `0x1200` SetState, `0x1300` SetGameParameter, `0x1900` SetSwitch, `0x1E00` Seek); **refute fix: the class execute methods compare the exact 16-bit kind** (1800 `0x1599922f5/308`; 117 `0x1450cb37d/40a`). The low byte is a variant/flags byte and must be kept when the action is stored/compared (`0x0403`, `0x1204`, `0x1303`, `0x1E03` are distinct encoded values of the same high type). This matches `bank_172.rs:108-113` / `bank_135.rs:92-97` (read `kind: u16`, `target: u32`, skip 1 byte, props) and the viewer's `tree.rs:322` test `kind & 0xff00 != PLAYS` (`PLAYS=0x0400`, `tree.rs:25`).
+- **Anno 1800 Seek (encoded `0x1E03`, 31 uses) and Anno 117 `0x1E03` (119 uses) are the same Wwise action class** (same constructor size `0x58`, same tail layout, same parser code shape):
+  - belongs to factory family `kind & 0xff00 == 0x1E00`;
+  - tail after common fields: `u8 flagA` -> action`+0x54` (bool = byte != 0); 12 bytes: **`f32 value` at `+0x48`, `f32 rangeMin` at `+0x4c`, `f32 rangeMax` at `+0x50`** (loaded by `mov eax,[r9]`/`movss`, treated as float by the evaluator `0x15998fc30`/`0x1450a1370` pattern); `u8 flagB` -> action`+0x55` (bool = byte != 0); then a varint-counted list of `{u32, u8}` entries (each 5 bytes on disk, stored as 8-byte `{u32, u8 bool}` records) in a vector at action`+0x38` (ptr), `+0x40` (count), `+0x44` (capacity).
+  - **Anno 1800 execution IS readable**: vtable slot 7 (`+0x38`) thunk `0x144a921d0` -> `0x1599922d0` (510 B). It branches on the full 16-bit kind at `w[action+0x34]`: `<0x1E02` returns 1 (no-op error path); **`0x1E02`/`0x1E03`** calls target lookup `0x144a5f760(action)` -> `0x144a07130(q[0x1462b82f8], i[action+0x30], (b[action+0x36]>>6)&1)`; builds a 0x48-byte record `{type=4; f/int value; flags}` and calls **target vtable slot 18 (`+0x90`) with `(target, &record, target)`**, then releases the target; `0x1E04`/`0x1E05` takes the listener path: evaluates value and calls `0x144a287f0(&record)` (iterates listener array `[0x1462b8628]`/`[0x1462b8630]`, calls `vt+0x20` and releases). Value comes from `0x15998fc30(action+0x48)` (3 floats + RNG `[0x1462b82a0]`, see §3); bool `+0x54` selects float vs truncated int in the record (`cvttss2si` when 0); `+0x55` sets the record's bit 1 (`((b[+0x55]*2) ^ t1) & 2`).
+  - **Anno 117 execution is protected and was NOT read**: vtable slot 8 (`+0x40`) = `0x1450a3250` = `jmp 0x15651d370` (>= `0x1478ed000`). Only the record parser (`0x1450a3450`) is below the boundary. Effect/formula for 117 = **UNKNOWN (protected)**.
+- **`0x1204` (SetState family `0x1200`)**:
+  - **Anno 117** (from Job 195 re-confirmed structurally here by parser): tail is `u32 group` at `+0x38`, `u32 state` at `+0x3c` (`0x1450a0eb0`: two `mov r8d,[rax]` reads of 4 B). Shipped example (Job 195): action id `1023051143`, bytes `87 85 FA 3C 04 12 CE 14 FF 16 00 00 00 7A FE 49 69 CE 14 FF 16` -> kind `0x1204`, target `385815758`, group `1766456954`, state `385815758`. 117 execution (`0x1450a0e80` = `jmp 0x156510140`) is **protected, NOT read (UNKNOWN)**.
+  - **Anno 1800** (3 uses): factory `0x144a5f5a0` maps `0x1200` -> constructor `0x144a91650` (114 B), vtable `0x144f80ec0`, size `0x40`, parse slot 8 (`+0x40`) = `0x144a91700`, execute slot 7 (`+0x38`) = `0x144a916d0`. **Neither parse nor execute was read line by line in this time-box** -> fields/effect for 1800 `0x1204` are **UNKNOWN here** (do not carry 117's layout into 1800 without reading `0x144a91700`; both were listed only).
+- **`0x1303` (SetGameParameter family `0x1300`)**:
+  - **Anno 1800** (1 use): factory maps `0x1300`/`0x1400` -> constructor `0x159991180` (125 B), vtable `0x144f80f60`, size `0x60`, fields zeroed `+0x48 qword`, `+0x50 dword`, `+0x54 dword=2`, `+0x58 byte`; parse slot 8 = `0x144a931d0`, execute slot 7 = `0x144a9c9f0` (not read here -> **UNKNOWN for 1800**).
+  - **Anno 117 sibling class `0x1300`** (not listed as used in 117, but read as comparison; below boundary): constructor `0x1450a1090`, vtable `0x1453b7c58`. Parse vt9 `0x14509d850`: one flags byte (low 5 bits XOR into `action+0x36`), calls `0x1450a1490` which reads `u8 bool` -> `+0x58`, then `f32 value` (`+0x48`), `f32 rangeMin` (`+0x4c`), `f32 rangeMax` (`+0x50`), `u8 mode` -> `+0x54` (stored as u32), then same list parser `0x1450ca030` (varint N × `{u32,u8}` at `+0x38`). Helpers: `0x1450a1370`/`0x1450a1260` compute **`v = f[+0x48] + f[+0x4c] + U·(f[+0x50] − f[+0x4c])`**, where `U = ((state >> 33) & 0x7fffffff) · 2^-31` from LCG state `state = state·0x5851F42D4C957F2D + 1` at `[0x1472DFE60]` (only drawn when `f[+0x50] != f[+0x4c]`), then call `0x144fdf4e0`; `0x1450a11b0`/`0x1450a1100` send without value; `0x1450a1260`/`0x1450a1370` include the value. Execute slot 8 = `0x1450cb1c0` (1271 B, switches on `w[+0x34]&0xff00`, includes `0x1302` at branch `0x1450cb45d`; end of that branch not read).
+
+## 2. Shipped examples
+
+| Game | Action | Shipped evidence | Numbers |
+|---|---|---|---|
+| 117 | `0x1204` SetState | `1412296107.bnk` action `1023051143`, bytes `87 85 FA 3C 04 12 CE 14 FF 16 00 00 00 7A FE 49 69 CE 14 FF 16` (Job 195, re-cited; parser `0x1450a0eb0` confirms `u32 group; u32 state` tail) | kind `0x1204`, target `385815758`, group `1766456954`, state `385815758`; 82 `<ActionSetStateEntry>` in `1412296107.xml`, 83 `0x1204` actions in that bank |
+| 117 | `0x1E03` Seek | 119 actions in shipped banks (count from `sound.md:44`, `game-data-scan.md:490`; **no bank instance extracted in this job**) | 119 uses; tail shape as §1 (`u8`, 3×f32, `u8`, varint N×`{u32,u8}`) |
+| 1800 | Seek `0x1E03` | 31 actions (count from `sound.md:44`, `game-data-scan.md:488`; docs call it “Seek”; **no bank instance extracted in this job**); class proven at factory `0x144a5f5a0` case `0x1E00` -> `0x1599920e0` vtable `0x144f81100`, parser `0x144a923a0`, executor `0x1599922d0` which explicitly tests kind `0x1E02/0x1E03` | 31 uses |
+| 1800 | `0x1204` | 3 actions (docs count; not re-counted) | 3 uses |
+| 1800 | `0x1303` | 1 action (docs count; not re-counted) | 1 use |
+| 117 | `0x1901` SetSwitch (old Job 195) | event `205115182` order: `0x1901 sw_building_size=large`, Play `73095527`, `0x1204 st_construction_mode=construction_inactive`, Play `398980293` | 154 `0x1901` records match 154 XML entries |
+
+(Config/asset lines for Seek/0x1303 cannot be given truthfully without extracting the banks; omitted rather than guessed.)
+
+## 3. Formulas (whole)
+
+- **Action common tail scaling after type-specific parse** (both games): properties/ranges in the parsed blobs whose id is the delay property (`0x0F` in 1800, `0x3A` in 117) are multiplied by the sample-rate constant and divided by 1000:
+  - Anno 1800 (`0x144a5fec0`): `delay_ms = trunc(raw_i32 * i[0x145e5cdf8] / 1000)`; same for both range entries (`+0` and `+4`). `i[0x145e5cdf8]` is the engine's sample rate (INFERRED name; 44200/48000 class constant, not printed here).
+  - Anno 117 (`0x145058170`): `delay_ms = trunc(raw_i32 * i[0x146baa484] / 1000)`; same both range entries. This is the same delay property `0x3A` that `bank_172.rs` maps to `Prop::Delay`.
+- **Seek value evaluation (Anno 1800 `0x15998fc30(action+0x48)`, called at `0x159992360` and `0x159992414`)**:
+  - Proven: reads three floats at `action+0x48, +0x4c, +0x50` and RNG state `[0x1462b82a0]` (same generator family as `0x159817350` in `0x144a5f780` and the 117 helper below). Exact instruction order inside `0x15998fc30` was not line-read (`short` shows 1007 instructions, numbers `2^-31`) -> exact formula **INFERRED** to be the sibling's.
+  - Proven sibling (`117 0x1450a1370`, same field offsets): `range = f[+0x50] − f[+0x4c]`; if `range ≠ 0`: `state = state·0x5851F42D4C957F2D + 1`; `U = float(state >> 33) · 4.656612875245797e-10` (i.e. `/2^31`); `offset = U·range`; else `offset = 0`; `value = f[+0x48] + f[+0x4c] + offset`.
+  - Record built by 1800 Seek for kind `0x1E03` (`0x1599923b8`..`0x159992474`): `s_48 = 4` (u32 type tag), `s_38 = i[arg2+0x38]`, `s_40 = q[arg2+0x40]` (context fields), `s_30 = 4`, `s_10 = (flag54 ? float value : int(value))`, `s_c`/`s_18=0` (no exception list in this branch); then `target->vt18(target, &record, target)`. For `0x1E04/0x1E05`: `s_18 = &action+0x38` (the `{u32,u8}` list is passed), `s_30 = b[action+0x36]&0x1f`, listener call `0x144a287f0(&record)`; `s_c = ((b[+0x55]<<1) ^ t1) & 2 ^ t1` with `t1 = ((b[+0x54]^s_c)&1)^s_c`.
+- **SetGameParameter value (117 `0x1450a1370`/`0x1450a1260`)**: as above; mode byte `+0x54` is stored and forwarded as u32 in the send record; bool `+0x58` forwarded; `flags5 = b[+0x36]&0x1f` XORed from the leading flags byte at parse (`0x14509d850`).
+- **Action for our player (what to do)**:
+  - Parse each action's whole record in `bank_135.rs` / `bank_172.rs` by `kind & 0xff00` (never drop the tail), keep `What::Action { kind, target, props, tail }`; `tree.rs::action` must stop rejecting non-`0x0400` and carry actions in event order.
+  - `0x1E03` Seek: read `value` (`+0x48` f32), `rangeMin` (`+0x4c`), `rangeMax` (`+0x50`), flags (`+0x54` float-vs-int, `+0x55`), and list `{u32,u8}` (`+0x38`); on an event, for each playing target (or the named playing instance target), set its playback position to the computed value (ms; float vs int per flag), skipping target ids in the list if the list's bool says exclude. **UNKNOWN (117)**: exact meaning of the list bool and flag bits, and whether 117's protected dispatcher interprets value as ms/seconds/percent — only the record is proven; 1800 proves value reaches target slot 18 (action apply record type 4) as float-or-int.
+  - `0x1204` SetState (117 proven): set state group `group` to state `state` on the event's object before following Play actions; store `(group,state)` tail (currently unread in `bank_172.rs:109-112`). 1800 `0x1204` needs reading `0x144a91700`/`0x144a916d0` before building.
+  - `0x1303` SetGameParameter: read `value`/`min`/`max`/`mode`/`bool` + list; compute `value` by the formula above and apply as game parameter to the event's object; 1800 parse/execute still to read (`0x144a931d0`, `0x144a9c9f0`).
+
+## 4. Address / byte table (what code does · viewer today (read-only rust) · finds again)
+
+| Game | Address / bytes | What the code does | Viewer today (read-only) | Finds again |
+|---|---|---|---|---|
+| 117 | `0x1450577a0` (`if (arg1 & 0xff00) ...`; 449 B) | Wwise Action factory: switches on `kind & 0xff00`. `0x1E00` -> `0x1450a31f0`; `0x1200` -> `0x1450a0e20`; `0x1300/0x1400` -> `0x1450a1090`; `0x0400` -> `0x14509fe40`; `0x1900` -> `0x1450a0f60`; `0x1B00` -> `0x1450a30d0` (refute fix) | not used; `bank_172.rs:108-113` stores only kind/target/props; `tree.rs:322` drops everything but `0x0400` | `cmp ax, 1E00h` / 0xFF00 mask chain in factory; constructor refs |
+| 117 | `0x145058170` (764 B) | Common Action parser: kind word check `w[+4]`, target u32 `+6` via vt5, 1 byte `+0xa`, props blob (`+0x20`), range blob (`+0x28`), calls type parser vt9, scales property `0x3A` delay by `i[0x146baa484]/1000` | reads only kind/target/props for 117 (`bank_172.rs:108-112`) | `vt + 0x48` call from `0x145005510`; delay loop compares property byte `0x3A` (58) |
+| 117 | `0x1450a31f0` (93 B; bytes `48 8B 5C 24 08 57 48 83 EC 20 8B F9 BA 58 00 00 00 ... lea rax,[0x1453b7de8]`) | Constructs Action `0x1E00` object (size `0x58`), vtable `0x1453b7de8`; zeroes `+0x48 qword`, `+0x50 dword`, `+0x54 word` | not read | vtable `0x1453b7de8` named by `0x1450a31b0`/`0x1450a31f0`; size `0x58` |
+| 117 | `0x1450a3450` (92 B; `48 8B 02 4C 8B D1 44 0F B6 08 48 FF C0 ...`) | Type parser vt9 for `0x1E00`: `u8`->bool `+0x54`; 12 B: raw dword `+0x48`, f32 `+0x4c`, f32 `+0x50`; `u8`->bool `+0x55`; `jmp 0x1450ca030` for `{u32,u8}` list | nothing read | bytes start `48 8B 02 4C 8B D1`; stores `[rcx+54h]`, `[rcx+4Ch]`, `[rcx+50h]`, `[r10+55h]`; tail `E9 ..` to `0x1450ca030` |
+| 117 | `0x1450ca030` (277 B) | Shared list parser: variable-length count (7-bit varint), then N × `{u32, u8}` (5 bytes read, stored 8-byte pair `{u32, u8 bool}`) in vector at object`+0x38` (`+0x40` count, `+0x44` capacity) | not used | `48 8B 02 ... 83 E7 7F` varint; stores `qword [r8]` of `{u32, byte!=0}` |
+| 117 | `0x1450a0e20` (88 B) / `0x1450a0eb0` (40 B) / `0x1450a0e80` (`E9 BB F2 46 11` -> `0x156510140`) | Action `0x1200` ctor (size `0x40`, vtable `0x1453b7ba8`), parser reads `u32 group` `+0x38` and `u32 state` `+0x3c`; execute slot8 jumps to **protected `0x156510140` >= `0x1478ed000` (NOT read, UNKNOWN)** | not used | vtable `0x1453b7ba8`; tail thunk bytes `E9 BB F2 46 11` |
+| 117 | `0x1450a1090` (99 B) / `0x14509d850` (90 B) / `0x1450a1490` (75 B) / `0x1450a1370` (282 B) / `0x1450cb1c0` (1271 B) | Action `0x1300` ctor (size `0x60`, vtable `0x1453b7c58`); vt9: flags byte XOR low5 into `+0x36`, reads bool `+0x58`, f32 `+0x48`/`+0x4c`/`+0x50`, u8 mode `+0x54`, then `0x1450ca030`; helpers compute `f48+f4c+U(f50-f4c)` and send via `0x144fdf4e0`; execute `0x1450cb1c0` exact-kind switch (`0x1302`/`0x1303` at `0x1450cb37d`/`0x1450cb40a` → `0x1450cb45d`; branch end unread; refute fix: exact 16-bit kind, no &0xff00) | not used | vtable `0x1453b7c58`; RNG constant `0x5851F42D4C957F2D` at `0x1450a13d8`; constant `4.656612875245797e-10` at `0x1453aedf8` |
+| 117 | `0x1450a3250` (`E9 1B A1 47 11` -> `0x15651d370`) | Execute slot8 of Action `0x1E00`: **jmp protected `0x15651d370` >= `0x1478ed000`; NOT read** | not used | thunk bytes `E9 1B A1 47 11`; vtable `0x1453b7de8` slot 8 |
+| 1800 | `0x144a5f5a0` (433 B) | Action factory on `kind & 0xff00`: `0x1E00`->`0x1599920e0`; `0x1200`->`0x144a91650`; `0x1300`/`0x1400`->`0x159991180`; `0x1900`->`0x144a91770`; `0x0400`->`0x144a90630` | not used | compare chain `(arg1 & 0xff00) == ...`; called from `0x144a0f6e9` |
+| 1800 | `0x144a5fec0` (726 B) | Common Action parser: `w[+4]` kind check, target u32 `+6` via vt4, byte `+0xa`, props blob `+0x20`, ranges blob `+0x28`, calls vt8 type parser, scales delay property `0x0F` (15) by `i[0x145e5cdf8]/1000` | `bank_135.rs:92-99` reads kind/target/skip1/props then skips rest | property byte compare `== 0x0F` in both loops; call at `0x144a0f732/0x144a0f753` |
+| 1800 | `0x1599920e0` (119 B; `48 89 5C 24 08 ... BA 58 00 00 00 ... lea rax,[0x144f81100]`) | Action `0x1E00` ctor (size `0x58`), vtable `0x144f81100`; zeroes `+0x48 qword`, `+0x50 dword`, `+0x54 word` | not read | vtable `0x144f81100`; size `0x58`; followed by `call 0x144a92b00` |
+| 1800 | `0x144a923a0` (92 B; `48 8B 02 4C 8B D1 44 0F B6 08 ...`) | Type parser vt8 for `0x1E00`: identical layout to 117 `0x1450a3450`; `jmp 0x144a92d30` (list parser) | nothing read | bytes `48 8B 02 4C 8B D1`; stores `[rcx+54h]`, `[rcx+48h]`, `[rcx+4Ch]`, `[rcx+50h]`, `[r10+55h]`; tail `E9 34 09 00 00` |
+| 1800 | `0x144a921d0` (`E9 FB 00 F0 14`) -> `0x1599922d0` (510 B) | Execute slot7 of Action `0x1E00` (Seek). Reads `w[arg1+0x34]`; `<0x1E02` no-op; `0x1E02/0x1E03` resolves target `0x144a5f760` (`0x144a07130(q[0x1462b82f8], i[arg1+0x30], (b[arg1+0x36]>>6)&1)`) and calls target `vt+0x90` with record type `4` containing `0x15998fc30(arg1+0x48)` (float if `b[+0x54]!=0`, else `cvttss2si` int), flag `+0x55` bit1, then releases; `0x1E04/0x1E05` builds same record with exception list `&arg1+0x38` and notifies listeners via `0x144a287f0` (`[0x1462b8628]`/`[0x1462b8630]`) | nothing mapped; `tree.rs:322` drops `0x1E03` with note `action type 0x1e03 not played` | thunk bytes `E9 FB 00 F0 14`; `cmp ax,1E02h` / `1E03h` / `1E05h` at `0x1599922ed..0x159992316`; calls `0x144a287f0` at `0x15999239d`; `vt18` at `0x159992467` |
+| 1800 | `0x15998fc30` (1007 B) / `0x144a911e0` (98 B) | `0x15998fc30(ptr to f32 value/min/max)`: evaluates the range with RNG `[0x1462b82a0]`; `0x144a911e0` thin wrapper returning xmm0. Exact order not line-read in time-box: **INFERRED** same as 117 `0x1450a1370` (`f48 + f4c + U*(f50-f4c)`, `U = (state>>33)*2^-31`, state = state*0x5851F42D4C957F2D+1) | not used | read offsets `arg1+{0f 4f 8f}`; RNG `[0x1462b82a0]`; constant `4.656612875245797e-10`; callers `0x159992360`, `0x159992414` |
+| 1800 | `0x144a91650` (114 B) / vtable `0x144f80ec0` / `0x144a91700` / `0x144a916d0` | Action `0x1200` ctor (size `0x40`); parse slot8 `0x144a91700`, execute slot7 `0x144a916d0` — **not read** | not used | vtable `0x144f80ec0` (10 slots); factory caller `0x144a5f6c7` |
+| 1800 | `0x159991180` (125 B) / vtable `0x144f80f60` / `0x144a931d0` / `0x144a9c9f0` | Action `0x1300`/`0x1400` ctor (size `0x60`, `+0x54=2`); parse slot8 `0x144a931d0`, execute slot7 `0x144a9c9f0` — **not read** | not used | vtable `0x144f80f60` (19 slots); factory caller `0x144a5f6c2` |
+| both | viewer `rust/sound/src/bank_135.rs:92-99`, `bank_172.rs:108-113`, `tree.rs:25,322-324` | `bank_135` Action: kind u16, target u32, skip 1, props, `skips_rest()`; `bank_172` Action: same + props (no tail); `tree.rs` only plays `kind & 0xff00 == 0x0400`, others logged `action type {kind:#06x} not played` | exactly this; no field of `0x1E03`/`0x1204`/`0x1303` is parsed or applied; `rules_117.rs`/`rules_1800.rs` do not touch actions | `tree.rs` constants `PLAYS=0x0400`; `What::Action { kind, target }` in `bank.rs:226` |
+
+## 5. Old notes: confirmed / WRONG / UNKNOWN
+
+- `sound.md:43-44`, `56-57`, `game-data-scan.md:488/490`: **confirmed by code** that only `kind & 0xff00 == 0x0400` is followed (`tree.rs:322`), that the others are dropped/noted, and that the 1800 bank reader skips action tails (`bank_135.rs:98 from.skips_rest()`). The counts 31/3/1 and 119/7/10 switches were **not re-counted** in this job.
+- `ANIM Job 195` (`animation-and-feedback.md:2594-2611`): `0x1204` = `ActionSetState` for 117 **confirmed structurally** here (`0x1450a0eb0` reads `u32 group`, `u32 state`; bank example bytes parse to target/group/state as listed). Its execution stays **UNKNOWN (protected `0x156510140`)**. No older note claimed 1800 `0x1204`; that remains **UNKNOWN** (parser `0x144a91700` not yet read).
+- **WRONG (if read as general)**: the job text and docs imply `Seek` is only named, not numbered, for 1800. In fact the 1800 factory has the same `0x1E00` family, same `0x58` layout, same parser shape and an explicit `0x1E02/0x1E03` branch in its executor — so 1800 Seek is `0x1E03` (**PROVEN class/executor; the 31 instances are not re-extracted/counted here**).
+- **UNKNOWN / not read in this time-box**:
+  - 117 `0x1E03` execution body `0x15651d370` (protected, >= `0x1478ed000`; stop).
+  - 117 `0x1204` execution `0x156510140` (protected); 117 `0x1303` execute tail branch `0x1450cb45d` (below boundary, not read).
+  - 1800 `0x1204` parse `0x144a91700` and execute `0x144a916d0`; 1800 `0x1303` parse `0x144a931d0` and execute `0x144a9c9f0`.
+  - Exact line-level formula inside `0x15998fc30` (1800) and exact semantics of the `{u32,u8}` list and flags `+0x54/+0x55` (1800/117) — only layout and the 117 sibling helper formula are proven.
+  - Shipped bank instances of Seek / `0x1303` (no bank extraction performed; no asset/config lines invented).
+
+## 6. Counts of this answer
+
+- Addresses in table: 21 rows covering 1800 and 117 separately.
+- PROVEN: action encoding `kind & 0xff00`, common record layout in both games, `0x1E00` factory/class/parser layout in both games, 1800 `0x1E03` executor branch/target/record flow, 117 `0x1204` tail `group/state` and `0x1204` bank example, 117 `0x1300` class layout and value formula, viewer gaps.
+- INFERRED: 1800 Seek evaluation formula inside `0x15998fc30` (same as 117 `0x1450a1370`), sample-rate names for `i[0x145e5cdf8]`/`i[0x146baa484]`, meaning of the list as exclusion list.
+- UNKNOWN: 2 protected 117 bodies, 4 unread 1800 methods (0x1204/0x1303), exact flag/list semantics, shipped Seek/0x1303 examples.
+
+
+### Job 237b — all shipped banks pass (subagent 237b)
+
+Static only. Scratch: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job237b\` (extracted `.bnk`/`.xml` remain there for the parent). No repo, docs, tool, game data or Binary Ninja edit. Anno 117 exe was only asked `about`/`short` below `0x1478ed000`; no protected body read or cited.
+
+## 1. What the shipped banks say (PROVEN, read today)
+
+All 59 live `.bnk` of Anno 1800 and all 19 live `.bnk` of Anno 117 were extracted with `anno_research 1800|117 files <maindata> .bnk --out ...`; every HIRC object kind 3 (`Action`) was walked and its bytes printed. HIRC Action body starts after `u32 id`, `u8 object type = 3`, `u32 body size`. The common head, as already read by `bank_135.rs:99-104` / `bank_172.rs:108-113`, is:
+
+```
+u32 id; u16 action_kind; u32 target; u8 byte+10 (=0 in all records below);
+Props (bank_135: u8 prop_count, prop ids, u32 values, then u8 range_count, ids, ranges;
+       bank_172: same shape)
+```
+
+`bank_135.rs:103` skips the rest (`from.skips_rest()`); `bank_172.rs:111-113` leaves the rest unread. The rest is the kind-specific trailing record below. All numbers little-endian; floats are `f32` at unaligned offsets (HIRC packed stream).
+
+### 1.1 Action kinds found (all live banks, counts are records, language copies included)
+
+| Game | kind | records all banks | where | old note (`sound.md`) |
+|---|---|---:|---|---|
+| 1800 | `0x0403` Play | 81,061 | all sound banks | PLAYS = 0x0400 in `tree.rs:25`; played |
+| 1800 | `0x1E03` = Seek (see §2) | **74** | 11 banks: 2949497804 46, 1420252963 8, 1667115064 4, 626315635 4, 2651458742 2, 2678341623 2, 3095918452 2, 3315413841 2, 461860370 2, 2779986608 1, 3462419540 1 | old "31 Seek" — not reproduced on all live banks; old count was a smaller followed set |
+| 1800 | `0x1204` SetState | **107** | 2558193660 84, 900779387 19, 2949497804 4 | old "3" — not reproduced |
+| 1800 | `0x1303` SetGameParameter | **2** | 1667115064 1, 900779387 1 | old "1" — not reproduced |
+| 1800 | `0x1901` SetSwitch (also present; old note omitted it for 1800) | 2 | 900779387 2 | — |
+| 117 | `0x0403` Play | 62,097 | all sound banks | played |
+| 117 | `0x1E03` = Seek | **1,328** raw = **332 unique action records × 4 language copies** (`de_de`, `en_us`, `fr_fr`, `zh_cn` of bank 3951764496, 332 each; same bank objects copied per language) | old "119" — not reproduced; `en_us` alone already has 332 |
+| 117 | `0x1204` SetState | **264** | 1412296107 has 83 (confirmed Job 195); `en_us/3951764496` has 14; remainder across other banks | old note: 117 0x1204 already answered by Job 195; confirmed |
+| 117 | `0x1303` SetGameParameter | **58** | 1412296107 42; `en_us/3951764496` 4; remainder other banks | not in old note |
+| 117 | `0x1901` SetSwitch | 154 | 1412296107 | Job 195 confirmed |
+
+Other action kinds exist too (e.g. 1800 `0x0102/0x0103/0x0A02/0x0A03/0x0B03/0x0C02/0x0D02/0x2103`, 117 `0x0102/0x0103/0x0203/0x0303/0x0A03/0x0B03/0x0E03/0x1A03/0x2103`); they are outside this job.
+
+### 1.2 Exact record layouts and examples
+
+#### `0x1204` — Wwise ActionSetState (both games)
+
+After `Props`:
+```
+u32 group; u32 state    (8 bytes; target == state in every checked record)
+```
+This confirms and extends Job 195 (117) to Anno 1800.
+
+- 117 example (Job 195 re-read today): action `1023051143`, size 21, target `385815758`, trailers bytes
+  `7a fe 49 69 | ce 14 ff 16` = group `1766456954` (`0x6949fe7a`), state `385815758` (`0x16ff14ce` = target).
+- 117 3951764496 `en_us` example: action `458452539`, target `4141435976` (`0xf6d94c48`), trailer
+  `16 2d 47 c8 | 48 4c d9 f6` = group `3360107798`, state `4141435976` (XML
+  `evt_bld_rom_won_colosseum_lp_start`: `st_colosseum_event_size_c_large`; matches
+  `ActionSetStateEntry GroupId="3360107798" Id="4141435976"`).
+- 1800 example: action `833702293` (bank 2558193660, target `2339192387`, and its target is even an Event object id 4 in that bank), trailer `3c e5 10 58 | 43 3e 6d 8b` = group `0x5810e53c`, state `0x8b6d3e43` = target.
+- 1800 example with props: action `200285138`, props `0x0F=10000` (DelayTime 10,000 ms), target `2273299434`, trailer group `0x85441f13`, state `0x877fcbea` = target.
+- 117 example with props: action `524371098`, props `0x3A=600000` (DelayTime 600,000 ms), target `4075990554`, trailer group `0x41267466`, state `0xf2f2ae1a` = target; action `378664336`, prop `0x3A=10000` + range `0x3A 0..10000`, group `0xb409bbb9`.
+- In 1800, 102/107 records have no props; 3 have `0x0F=10000/500/2000`, 1 has another; in 117 some have `0x3A` (DelayTime) and one range.
+- Counts of distinct group/state pairs: 1800 trailers have 60 distinct 8-byte tails among 107; 117 67 distinct among 264.
+
+#### `0x1303` — Wwise ActionSetGameParameter (both games)
+
+After `Props`, always **16 bytes**:
+```
++0  u16 4                 (in every record; constant; likely fade/curve selector, UNKNOWN name)
++2  u8  scope/flag        1 in 57/58 117 records (2 in 1/58); 2/2 = 1 in 1800 records (refute fix)
++3  f32 value             (unaligned float; bytes +3..+6)
++7  9 bytes 00            (all records; field split UNKNOWN — possibly two more f32/u8 or padding)
+```
+The `target` is **not a HIRC object id**: it is a Wwise GameParameter id found in the Init bank STMG `values` table (parsed with the layout of `bank.rs::Settings::read`):
+- 117 `target = 502511203` in all 58 records? (all 42 in 1412296107 and 4 in 3951764496 en_us checked target 502511203); `1355168291.bnk` (init, v0xAC) STMG has value `502511203` default **100.0**.
+- 1800 bank 1667115064 action `813811521`, target `3227762254`, trailer
+  `04 00 01 00 | 00 20 42 | 00 00 00 00 00 00 00 00 00` → value `f32 @+3 = 40.0`; init bank 1355168291 STMG values has `3227762254` default 0.0.
+- 1800 bank 900779387 action `48973846`, target `4253913680`, trailer
+  `04 00 01 00 | 00 a0 42 | ...` → value `80.0`; init STMG has `4253913680` default 0.0 (ramp kind 1, up/down 50).
+- 117 bank 1412296107 examples target `502511203`: action `797451238` props `0x3B=50`, trailer value **100.0**; action `384084079` props `0x3A=50, 0x3B=1000`, trailer value **0.0**; action `376495006` props `0x3B=50`, value 100.0. In bank 3951764496: values 0.0, 2.0, 1.0, 5.0 (e.g. action `322930619` value 0.0, `49618069` value 2.0, `484458510` value 1.0, `532507656` value 5.0). 117 distinct trailer floats: 0.0 (25+...), 100.0 (20), 2.0 (4), 1.0 (4), 3.0 (4), 5.0 (1). 1800 distinct: 40.0, 80.0.
+- Value set formula: the action's value is the `f32` at trailer `+3`. Whether `+2 = 2` means game-object scope and `+0` is the fade curve, and what the nine zero bytes are, are **UNKNOWN** (Wwise action object reader/dispatcher not reached below boundary).
+
+#### `0x1E03` — Wwise Seek (both games; old note named it Seek for 1800, same layout in 117)
+
+After `Props`, always **15 bytes**:
+```
++0   u8   1                 (ALL 74 records in 1800 and ALL 1,328 raw records in 117)
++1   f32  A                 (unaligned)
++5   f32  B                 (unaligned)
++9   f32  C                 (unaligned)
++13  u16  0                 (all records both games)
+```
+`target` is a HIRC **node id inside the played container tree** (Sound kind 2, Blend kind 9, Switch kind 6), not an event and not a GameParameter:
+- 117 `en_us/3951764496`: of 332 actions, 265 target Sound (kind 2), 45 Blend (kind 9), 1 Switch (kind 6), 21 target an object not in this bank. Example event `1337780` `evt_bld_rom_won_colosseum_phase00_lp_start`: Play action `588227230` targets Blend `406315858` (kind 9), and Seek action `1036255894` targets Sound `858829722` (kind 2) with trailer
+  `01 00 00 00 00 00 00 00 00 00 00 80 3f 00 00` → A=0, B=0, C=1.0. Same event has Seek `1057665880` etc.
+- 117 distinct float triples (raw 1,328): `(0,0,1.0)` 788, `(0,0,0.8)` 496, `(0.8,0,0)` 16, `(0,0,0.9)` 16, `(0,0,0)` 12. Note `1.0/0.8/0.9` look like fractional positions; `0.8,0,0` shows field order/meaning cannot be assumed.
+- 1800 bank 2949497804 example: event `34743413`, Play action `509628235` targets Random/Switch `988356443` (kind 5), Seek action `968388846` targets Sound `102565270` (kind 2), trailer
+  `01 00 00 00 00 00 00 00 00 00 00 00 3f 00 00` → A=0, B=0, C=0.5. Event `184341445`: Play `498583518` → Blend `941317500`, Seek `1033374498` → Sound `184218988`, trailer A=0,B=0,C=0.8. Event `625929472`: Play `774326148` targets Sound `205731872` itself, Seek `210935869` targets the same Sound `205731872`, trailer A=0,B=0,C=0.8.
+- 1800 distinct triples (74): `(0,0,0.8)` 44, `(0,0,0.9)` 15, `(0,0,0.5)` 6, `(0.2,0,0)` 2, `(0,0,1.0)` 2, `(0.6,-0.8,0.2)` 1, `(0.2,-0.15,0.15)` 1, `(0,0,0)` 1, `(0.95,0,0)` 1, `(0,0,0.7)` 1 (refute fix: last two triples corrected). Negative values make "position fraction only" impossible for one of A/B/C; which float is the seek position (and whether A/B/C are a position/range/randomisation or time in seconds) is **UNKNOWN** until the action-class reader/formula is read.
+- 1800 bank 1667115064 event `2401490564`: Play `755963337` target Blend `310704196`; seek actions `910345309`→Blend `107127465` and `638232939`→Blend `405299994`, both C=0.8. Another event `4145413538`: `1032248903`→`454586793`, `339723445`→`1043813075`, C=0.8.
+- 1800 timing/condition props: none of the 74 Seek actions had props (`Props` counts 0); all `byte+10=0`, last u16 0. 117: none of 332 had props. So no InitialDelay/Probability/Delay in shipped Seek records.
+
+#### `0x1901` — Wwise ActionSetSwitch (confirms Job 195)
+After `Props`: `u32 group; u32 state` (target == state). 117: 154 records in 1412296107, 14 distinct pairs (e.g. action `704519930`, target `1846755610`, trailer `1e 2c 3b 0e | 1a 41 13 6e` = group `238758942` `sw_building_size`, state `1846755610` `small`). 1800: 2 records in 900779387 (action `680029492` target `819901457`, group `0xdfc46f1c`, state `0x30deb411`; action `574653969` target `675894177`). Same trailing layout confirmed in both.
+
+## 2. What old notes say (marks)
+
+- `sound.md:42` (Job 195, 117 0x1901 ActionSetSwitch; 0x1204 ActionSetState): **confirmed** for 117 (bank/XML counts and bank_172/tree drop lines still true). Added today: 1800 also has 0x1901 (2 actions in 900779387) and 0x1204 (107 live-bank records, not 3).
+- `sound.md:43-44` ("1800 has 31 Seek, 3 of 0x1204, 1 of 0x1303; 117 has 119 of 0x1E03"): **WRONG as all-shipped-bank counts**. Today on all live `.bnk`: 1800 Seek `0x1E03` 74, `0x1204` 107, `0x1303` 2; 117 `0x1E03` 1,328 raw / 332 unique per language copy of 3951764496. The old numbers must have counted only a subset of events/banks; do not reuse them. The type `0x1E03` being the "Seek" kind is consistent (old note called 1800's Seek a jump in a sound; record targets sound/blend nodes), but the exe action-class name was not read below boundary — treat `Seek` as the Wwise action name/old-tool name, PROVEN only as "action 0x1E03 targeting a node".
+- `sound.md:56` and `:57` (Seek 31/0x1204 3/0x1303 1; 119 0x1E03 not played): counts **WRONG** as above; behaviour gaps **confirmed**: `tree.rs:315-318` only accepts `kind & 0xff00 == 0x0400`, so all these actions are dropped with note `action type {kind:#06x} not played`.
+- `animation-and-feedback.md:2594-2631` (Job 195): **confirmed** for 117 0x1901/0x1204 record layout and bank/XML count; **added**: identical 8-byte trailing `{u32 group; u32 state}` in Anno 1800 0x1204/0x1901; 0x1303 and 0x1E03 layouts/counts are new.
+
+## 3. What our player must do (fields to carry; no code edited here)
+
+Current viewer (source lines):
+- `rust/sound/src/bank_135.rs:99-104` (1800) and `bank_172.rs:108-113` (117): read only `kind, target, Props`, skip/ignore trailing bytes.
+- `rust/sound/src/bank.rs:224-230`: `What::Action { kind, target }` has no room for action params.
+- `rust/sound/src/tree.rs:25` `PLAYS = 0x0400`; `tree.rs:315-318` `action()` drops every action whose `kind & 0xff00 != PLAYS`; `tree.rs:247-265` `playback()` walks event actions in stored order but only collects Play items.
+- No switch/state map is passed through `Tree`; `turned(By::Object(group))` (`tree.rs:276-295`) reads only STMG `follows`, `stated()` (`tree.rs:299-314`) reads only bank state chunks; `What::Switch` falls back to `usual` (`tree.rs:379-391`).
+
+Needed fields per action record:
+1. **`0x1204`**: keep `group u32`, `state u32` (= target), plus existing `Props` (Delay `0x0F`/`0x3A`). Effect: set State group→state (global Wwise state) before/with the event's Play actions, as Job 195 notes; execution order/lifetime still UNKNOWN in protected Wwise for 117 (and not decoded in 1800 yet).
+2. **`0x1901`**: keep `group u32`, `state u32` (= target). Effect: set Switch group→state on event's object/media (job 195).
+3. **`0x1303`**: keep `GameParameter id` (= target), `value f32` (trailer +3), `scope/flag u8` (+2), constant +0; delay prop. Effect: set game parameter to value (value itself PROVEN; scope/curve/timing formula of Wwise action UNKNOWN).
+4. **`0x1E03`**: keep `target node id`, `flag=1`, three `f32` A/B/C (+1,+5,+9), `u16` (+13). Effect: seek/jump in the voice of that node when the event runs. Which float is the seek position and the formula (fraction vs seconds, clamp, whether it applies at play start or to an already-playing voice) is **UNKNOWN**; viewer should at least parse and log it without guessing, or wait for exe decode of Wwise action 0x1E03.
+
+## 4. Exe reader/dispatcher addresses (what is proven today, below boundary)
+
+- **Anno 1800, Play action only (PROVEN today, `short`/`callers`/`bytes`):**
+  - `0x144a5f780` (186 B): reads the DelayTime property (id 15 = `0x0F`) out of a Props blob `q[arg1+0x20]` (values) and `q[arg1+0x28]` (ranges) and returns the delay (dword/float at the props record, range max via `0x159817350`). Caller `0x144a16f10` at `0x144a16f4a`. It is used by Play-action start paths, not a kind dispatcher.
+  - `0x144a16f10` (421 B): start/schedule path for a Play action object (`arg2`): calls `0x144a5f780(q[arg2+8])`, schedules into the audio clock at `arg2+0x10/+0x14` using `w[0x145e5ce04]` (frames per block), checks `w[q[arg2+8]+0x34] == 0x0403 (1027)` / `== 0x0503 (1283)` as kind-specific continue behaviour, then calls voice vtable slots. Callers: `0x144a13390` at `0x144a13488`, `0x144a170c0` at `0x144a171e6`, `0x144a18fd0` at `0x144a1923a`, `0x144a27ff0` at `0x144a28102`, `0x144a85360` at `0x144a85500`, `0x144a85600` at `0x144a857e6`, `0x144a85890` at `0x144a85b46`.
+  - `0x144a13390` / `0x144a170c0`: create/start Play-action commands; they allocate via `0x1449ba270`, fill an action object (`+8` Props pointer, `+0x30` fade time, `+0x34` kind from source action `arg2+0x34` / `arg2+0x10`, +0x24 pointer, +0x1c refcount), and call `0x144a16f10`. This shows kind is stored at action object `+0x34`, but the bank-file action parser and the 0x1E03/0x1204/0x1303 handler switch were **NOT FOUND** in the time box.
+  - Bank parser for 1800 action kind-specific trailing bytes: **NOT FOUND** today below boundary (only viewer parser read).
+  - Anno 1800 Wwise engine is in the main exe (no boundary); `Seek`/`SetState`/`SetGameParameter` handlers: **NOT FOUND** in this pass; no addresses to cite.
+- **Anno 117, below `0x1478ed000`:**
+  - `0x145088740` (599 B) is switch-container first-play (not an Action dispatcher): reads the switch-container node, switches, starts selected children via `0x145087da0`; `about` shows only caller `0x145087c50` at `0x145087ca2`. This is the same function already cited in `tree.rs:7`.
+  - Wwise action dispatcher/readers for `0x1E03`, `0x1204`, `0x1303` below `0x1478ed000`: **NOT FOUND** (Job 195 already reported the event dispatcher not found below boundary; `0x15221ffec0` PlaySoundEffect, `0x15221c0f0` SetSwitch, `0x15221af80` SetState and related wrappers are **above `0x1478ed000` protected/UNKNOWN and were not read**). Stop there for 117.
+  - `about 0x1e03` in 117 found only `exe: stored at 0x1402b1d4c in 0x1402b1b00` (not inspected; likely unrelated immediate/constant, cannot be cited as an action reader).
+
+## 5. UNKNOWN / INFERRED summary
+
+- **PROVEN:** all bank layouts, counts, examples, targets (GameParameter STMG ids for 0x1303; sound/blend/switch node ids for 0x1E03; group/state for 0x1204/0x1901), 1800 Play-action kind storage at action object +0x34 and delay reader `0x144a5f780`; viewer drop lines.
+- **INFERRED:** 0x1E03 is Wwise "Seek" (old tool name for 1800 + target shape + float fields); 0x1303 is Wwise SetGameParameter (target equals STMG GameParameter id, value f32); +0 of 0x1303 = fade curve linear (value 4 common in engine fade records); scope/flag meanings; 0x1E03 floats as position/randomisation.
+- **UNKNOWN:** which of A/B/C in 0x1E03 is the seek position and its formula/clamp/units, when it applies (start vs running voice), which nodes/layers it affects; 0x1303's +7..+15 fields, +2 scope/flag, exact timing/curve; 0x1204/0x1901 execution order and lifetime (protected Wwise in 117, not found in 1800 today); 1800 action-file reader and handler switch addresses; 117 action readers/dispatcher below boundary NOT FOUND, above boundary not read.
+- **Counts caveat:** old `sound.md` counts (31/3/1 and 119) are not all-live-bank counts; today's all-live counts are 74/107/2 (1800) and 1,328 raw = 332 unique per language copy (117), with 117 0x1303 = 58 and 0x1204 = 264.
+
+## 6. Checks run
+
+`anno_research 1800|117 about` on `0x1204`, `0x1303`, `0x1E03`, `0x1901`, `seek`, `0x145088740`, `0x144a6aa10`, `0x144a5f780`, `0x144a16f10`; `1800 short/callers` on `0x144a5f780`, `0x144a16f10`, `0x144a13390`, `0x144a170c0`; `files` extracted all live `.bnk` (59 1800, 19 117) + relevant `.xml`; scratch scripts in this folder parsed all HIRC actions, event action vectors, STMG values, XML ActionSet* entries. No live game run, no audio listen, no repo/docs edit.
+
+
+### Parent own supplemental checks (2026-12-30, installed Anno1800.exe below boundary, `short` only)
+- `0x144a91700` (40 B, Action `0x1200` parse): `t1=i[q[arg2]]` (advance 4 B) stored `i[arg1+0x38]` (group); `t2=i[q[arg2]]` (advance 4 B) stored `i[arg1+0x3c]` (state); return 1. `0x144a916d0` (41 B, execute): `0x144a08860(q[0x1462b82d8], i[arg1+0x38], i[arg1+0x3c], 0, 0)`; return 1. So 1800 `0x1204` tail is exactly `u32 group; u32 state` as in 117/1800 banks.
+- `0x144a931d0` (90 B, vtable 0x144f80f60 slot 8 parse): reads one flags byte, masks `b[arg1+0x36]&0xe0 | (t1&0x1f)`, calls `arg1.vt9(...)` type parser (vtable slot 9 thunk `0x144a91b80` -> `0x1599919f0`; its body not decoded in this quick check), then `0x144a92d30(arg1,arg2)` list parser if vt9 returns 1. Execute `0x144a9c9f0` (898 B, vtable slot 7): for `w[arg1+0x34]` 4866/4867 (0x1302/0x1303) branch `0x144a9cc53..cc7f` calls `arg1.vt13(arg1, 0, q[arg2+0x40])` (vtable slot 13 +0x68 = `0x144a91ad0`); branch >3074 enters `0x144a9cb35`; exact game-parameter semantics inside vt13 not read to end (UNKNOWN, but parse/tail layout matches bank record `u16 4; u8 scope; f32 value; 9 zero bytes` via vt9 type parser not fully read; mark UNKNOWN).
+- Bank count warning (verified by 237b): all live banks have 1800 Seek `0x1E03` 74, `0x1204` 107, `0x1303` 2; 117 `0x1E03` 1,328 raw (332 unique x 4 language copies), `0x1204` 264, `0x1303` 58; old doc counts 31/3/1 and 119 must not be reused.
+
+## Job 244 — Anno 1800: 5.1/7.1 panning equations and echo send slots 6..10 + Init bank plug-in parameters (subagent 244; merged 2026-12-31)
+
+Date: 2026-12-31. Scope: Anno 1800 only (installed Anno1800.exe, shipped Init bank `1355168291.bnk`/`.xml`/`.txt`/`.json`,
+`plugininfo.xml` extracted into scratch `job244/bank/`). Anno 117 was not read at all in this job.
+
+## (a) Anno 1800: how a sound is spread over stereo, 3.0, quad, 5.1, 6.1, 7.1 speakers
+
+All formulas are PROVEN today in the installed Anno 1800 exe by `short` and `code` on the cited functions
+(2026-12-31), and were read from shipped data first (slot table, bank files). The panning is a matrix
+`outCh × inCh` (rows padded to 4 floats, row per input channel; for a mono input only row 0 is used: `matrix[outCh]`).
+
+### Inputs and normalisation (`0x144a2e890`, 457 B; `short` re-read 2026-12-31)
+
+`0x144a2e890(node_state, inCfg, conn, ...)` reads the live 3-D positioning state stored on the parameter node's
+source-state (`state = node + 0x18` as passed by `0x144a813f0`):
+- `x_raw = f[state+0x100]` (pan X, units: -100..+100; written by live prop `0x12`, add)
+- `y_raw = f[state+0x104]` (pan Y, units: -100..+100; live prop `0x13`, add)
+- `s_raw = f[state+0x108]` (spread, units: hundredths -> 0..100 for 0..1; live prop `0x18`, set)
+- `mode = b[state+0x10C] & 7` (speaker-panning type; live prop `0x40` low 3 bits); `b[+0x10C] & 8` = 3-D flag (prop `0x45`).
+- Early-out: if x,y,spread,mode,3D flag equal the cached copies at `+0x110..+0x11C` and `(i[conn+0x170]>>1)&1 == 0`,
+  the old matrix is copied `q[conn+0x30] ← q[conn+0x38]` (`0x1443d82b0` at `0x144a2e943`) and the function returns.
+
+Otherwise:
+1. `p = clamp(x_raw * 0.00499999989 + 0.5, 0, 1)`  (constants `0.00499999989` at `0x14550d494`, `0.5` `0x14550d700`, `1` `0x14550d868`; code `0x144a2e9b5..0x144a2e9c2`).
+2. `q = clamp(y_raw * 0.00499999989 + 0.5, 0, 1)`  (code `0x144a2e9c2..0x144a2e9de`; range 0 = full rear, 1 = full front).
+3. `s = s_raw * 0.00999999978` (constant `0x14550d4bc`; code `0x144a2e9de`). **No clamp here and none inside `0x144a37310`**; s is 0..1 only when the raw value is 0..100.
+4. Calls `0x144a36fe0(p, q, s, mode, inCfg, outCfg, matrix = q[conn+0x30], speakerCfg = 0x144a3dc90(...))` at `0x144a2ea2c`.
+
+`0x144a36fe0` (810 B, `short` 2026-12-31): clears `padded(outCh) * inCh` floats (`memset 0x1443d8b60` at `0x144a37044`,
+`t1 = (u8(outCfg)+3)&~3`, `t2 = t1 * u8(inCfg)`), then:
+- same type nibble `(cfg>>8)&0xF`: if type 1 (standard) -> `0x144a37310` (at `0x144a37084`); other types -> `0x144a3a430` (at `0x144a37095`);
+- type 2 (ambisonic) input -> `0x144a359f0`; type 1→2 harmonic upmix; type 0↔1 identity on min channels; else zeros.
+- **Mode 0**: mono input and standard output type 1 -> `0x144a37310` jumps to `0x144a37fc2`; pan is ignored.
+
+### The mono-input panning law (`0x144a37310`, 3572 B; `short`/`code` 2026-12-31)
+
+Branch conditions (bytes): `test r9d,r9d; je 0x144a37fc2` at `0x144a373d3/0x144a373d6` (mode 0 -> direct);
+**refute fix:** `0x144a373dc cmp r13d,1; 0x144a373e0 0f 84 dc 0b 00 00 je 0x144a37fc2` tests normalised OUTPUT config == 1 (mono output -> direct path `0x144a37fc2`); `0x144a373e6 cmp r12b,1; 0x144a373ea 0f 85 a1 03 00 00 jne 0x144a37791` tests normalised INPUT config != 1 (non-mono -> multi-channel path); output mask `t1 = (outCfg & 0x63F000)` (LFE bit 0x8000 excluded).
+
+**Common to modes > 0 (all modes 1..7 take this same path; there is no separate mode-2 code in 1800):**
+With `p = farg1` (pan X 0..1), `q = farg2` (pan Y 0..1), `s = farg3` (spread 0..1):
+```
+if p > 0.5:  v1 = 1 - p                      ; "own side share"
+             v2 = (p - 1)*s + p              ; "own side pans to centre with spread"
+else:        v1 = p
+             v2 = (1 - s)*p
+t2 = (s + s) * v1                            ; side pair share = 2*s*own-share
+```
+(These are the shared front/side block; for 7.1/5.1/3.0 the same v1,v2,t2 derivation is inlined with the same constants.)
+
+#### 1. Stereo output (standard mask 0x3 = FL,FR; default branch `0x144a3775c..0x144a37787`)
+```
+L = sqrt(1 - p)     ; matrix[0]  (FL)
+R = sqrt(p)         ; matrix[4]  (FR)
+```
+Equal power; p=-100 -> L=1,R=0; p=0 -> L=R=0.70710678; p=+100 -> L=0,R=1. `q` and `s` do not enter.
+Bytes at `0x144a3775c` load 1.0, `0x144a3776b` sqrtss (refute fix; `...76a` is tail of subss), stores `0x144a3777c [arg7+4]`, `0x144a37781 [arg7]` (refute fix; not `...780`); then `call 0x144a3a700` (LFE).
+
+#### 2. 7.1 output (standard mask 0x637 = bits 0,1,2,4,5,9,10 -> FL,FR,FC,BL,BR,SL,SR; `0x144a3744d..0x144a3758e`)
+```
+t3 = max((q*4 - 1) * 0.333333343, 0)         ; front share           (0..1 as q goes 0.25->1)
+FL = sqrt((1 - v2 - t2) * t3)                ; matrix[0]  = f[arg7]
+FR = sqrt(t3 * v2)                           ; matrix[4]  = f[arg7+4]
+FC = sqrt(t2 * t3)                           ; matrix[8]  = f[arg7+8]
+t4 = max((3 - q*4) * 0.333333343, 0)         ; rear share            (1..0 as q goes 0->0.75)
+BL = sqrt(t4 * (1 - p))                      ; matrix[12] = f[arg7+0xc]
+BR = sqrt(t4 * p)                            ; matrix[16] = f[arg7+0x10]
+t5 = 1 - (t4 + t3)                           ; side share
+SL = sqrt(t5 * (1 - p))                      ; matrix[20] = f[arg7+0x14]
+SR = sqrt(t5 * p)                            ; matrix[24] = f[arg7+0x18]
+```
+Then `call 0x144a3a700` (LFE). Exact bytes: `0x144a3751c sqrtss xmm0,xmm9; 0x144a37521 movss [r13],xmm0` etc through `0x144a37588`.
+Properties: sqrt energy sums = 1 (front + rear + side = t3 + t4 + t5 = 1); p balances each pair L/R; q moves energy rear→front.
+
+#### 3. 5.1 output (standard mask 0x607 = bits 0,1,2,9,10 -> FL,FR,FC,SL,SR; `0x144a375ca..0x144a3768e`)
+Bytes: `0x144a375cc and eax,63F000h; 0x144a375d1 cmp eax,607000h; jne ...; 0x144a375dc comiss xmm6,[0x14550d700] (0.5)`.
+Uses the same v1,v2 as above (inlined at `0x144a375f9..0x144a3761d`); no rear pair (`t4=0`, no BL/BR):
+```
+v1 = (p > 0.5) ? (1 - p) : p
+v2 = (p > 0.5) ? ((p - 1)*s + p) : ((1 - s)*p)
+t6 = (s + s) * v1
+FL = sqrt((1 - v2 - t6) * q)                 ; matrix[0]  = f[arg7]
+FR = sqrt(v2 * q)                            ; matrix[4]  = f[arg7+4]
+FC = sqrt(t6 * q)                            ; matrix[8]  = f[arg7+8]
+SL = sqrt((1 - p) * (1 - q))                 ; matrix[12] = f[arg7+0xc]
+SR = sqrt((1 - q) * p)                       ; matrix[16] = f[arg7+0x10]
+```
+Then `call 0x144a3a700` (LFE). Sanity: q=1 (front) -> FL+FR+FC energy = 1, SL=SR=0; q=0 (rear) -> SL+SR = 1, front 0;
+q between uses complementary crossfade between front three and surround two (energies sum to 1).
+
+#### 4. 6.1 output (standard mask 0x633 = bits 0,1,4,5,9,10 -> FL,FR,BL,BR,SL,SR; `0x144a375a4/0x144a375b6 -> 0x144a3c620(p, q, matrix, 1587)`)
+`0x144a3c620` (246 B; `short` 2026-12-31; arg4=1587 decimal = 0x633, bit 2 (4) of arg4 is set so slot 2 is zeroed):
+```
+t1 = max((q*4 - 1) * 0.333333343, 0)
+matrix[0]  = sqrt((1 - p) * t1)              ; FL
+matrix[4]  = sqrt(t1 * p)                    ; FR
+if (arg4 & 4) != 0: matrix[8] = 0 (v1=1)     ; (always true for 0x633)
+t2 = max((3 - q*4) * 0.333333343, 0)
+matrix[(v1+2)*4] = sqrt(t2 * (1 - p))        ; with v1=1 -> [12] BL = sqrt(t2*(1-p))
+matrix[(v1+3)*4] = sqrt(t2 * p)              ; [16] BR
+t3 = 1 - (t2 + t1)
+matrix[(v1+4)*4] = sqrt(t3 * (1 - p))        ; [20] SL
+matrix[(v1+5)*4] = sqrt(t3 * p)              ; [24] SR
+```
+Then `0x144a3a700` (`0x144a375c0`; note short shows the second argument omitted in display, same function).
+
+#### 5. Quad output (standard mask 0x603 = bits 0,1,9,10 -> FL,FR,SL,SR; `0x144a376a4/0x144a376b6 -> 0x144a3c4b0(p, q, matrix, 1539)`)
+`0x144a3c4b0` (135 B; `short` 2026-12-31; arg4=0x603, bit 2 set):
+```
+matrix[0] = sqrt((1 - p) * q)                ; FL
+matrix[4] = sqrt(p * q)                      ; FR
+if (arg4 & 4) != 0: matrix[8] = 0 (v1=1)
+matrix[(v1+2)*4] = sqrt((1 - q) * (1 - p))   ; [12] SL
+matrix[(v1+3)*4] = sqrt((1 - q) * p)         ; [16] SR
+```
+
+#### 6. 3.0 output (standard mask 0x7 -> t1 = 0x7000; `0x144a376ca..0x144a37752`)
+```
+v5 = (p > 0.5) ? ((p - 1)*s + p) : ((1 - s)*p)
+v6 = (p > 0.5) ? (1 - p)          : p
+FR = sqrt(v5)                                ; matrix[4] = f[arg7+4]
+t7 = (s + s) * v6
+FL = sqrt(1 - v5 - t7)                       ; matrix[0] = f[arg7]
+FC = sqrt(t7)                                ; matrix[8] = f[arg7+8]
+```
+Then `call 0x144a3a700` (LFE) at `0x144a37752`.
+
+#### 7. Mode 0 (direct assignment, `p` ignored; `0x144a373d6 -> 0x144a37fc2`)
+- mono -> stereo (`0x144a3803d`, mask not 0x7000): `L = R = 0.70710677f` (0x3f3504f3, bytes `0x144a38040 C7 06 F3 04 35 3F`, `0x144a38048 C7 46 04 F3 04 35 3F` — old note bytes, re-read via `short` path today).
+- mono -> 3.0 (`0x144a38021..0x144a38031`): `L = R = sqrt((1 - s)*0.5)`, `C = sqrt(s)`.
+- mono -> mono: 1.0 (`0x144a3805c`).
+- non-mono input: downmix `0x144a33f50` (1726 B; NOT expanded line-by-line today, UNKNOWN).
+
+#### 8. LFE handling (`0x144a3a700`, 101 B; `short` 2026-12-31)
+Called after every mono-output formula. If input config has LFE bit `0x8000`:
+zero the last input row of the matrix (`memset(arg3 + padded(outCh)*(u8(inCfg)-1)*4, 0, u8(outCfg)*4)`);
+if output config also has LFE bit `0x8000`, set the diagonal `matrix[padded(outCh)*(inCh-1) + (outCh-1)] = 1.0f`.
+So a 5.1/7.1 output with LFE (mask 0x607|0x8000 etc) gets the input LFE channel copied at unity, untouched by panning.
+
+#### 9. Multi-channel input path (`0x144a37791`, inside `0x144a37310`)
+When the input is not mono but standard type 1: computes normalised input/output speaker masks, unions them (adds 0x600 if
+the 0x63 mask parity demands), builds a mapping matrix and switches on the mask (`v7 > 1543 ... ==1543 || ...`): ease
+`0x603`=1539 via `0x144a3c4b0`, presumably 0x607/0x637 via same helpers (`0x144a37bfe`, `0x144a37ca1` branches). Its
+per-speaker equations were **not expanded line by line** (UNKNOWN, old note same). Downmix `0x144a33f50` and ambisonic
+upmix `0x144a359f0` not expanded (UNKNOWN).
+
+Enum names (DirectAssignment/BalanceFade/Steering etc.) are INFERRED from public Wwise; branches/arithmetic are PROVEN.
+
+## (b) Anno 1800 echo sends: slots 6..10, props 0x13..0x17, and Init bank 1355168291 plug-ins
+
+### Slots 6..10 (PROVEN today, corrects old note)
+- Property→slot table at `0x144f79ac0` (73 int32 entries, `0x1449ff490` at `0x1449ff548` reads `i[b[v6]*4+0x144f79ac0]`):
+  prop `0x00` Volume→0, `0x02` Pitch→1, `0x03` LPF→2, `0x04` HPF→3, `0x05` BusVolume→4, `0x06` MakeupGain→5,
+  **`0x13`→6, `0x14`→7, `0x15`→8, `0x16`→9, `0x17`→10**, `0x18` OutputBusVolume→11, `0x19`→12, `0x1A`→13, ...
+  sentinel 27 = dropped.
+- `0x1449ff490(node, resolved_state, ...)` (678 B, `short` 2026-12-31): adds own property values (`f[resolved + slot*4] += own f32`,
+  **refute fix:** `addss 0x1449ff550` / store `0x1449ff555` (`movss [rbp+rcx*4],xmm0`); slot-table read `0x1449ff53d`; curves `addss 0x1449ff5e8` / store `0x1449ff5ee`), then
+  states, all into the same slot array. **Slot 6..10 are `resolved_state + 0x18/+0x1c/+0x20/+0x24/+0x28`** — not offsets of
+  the node. Caller shown: `0x144a13dc0` ("node play-state resolve/update", 1655 B) calls it at `0x144a14119` with
+  `rdx = rsi` (its resolved state object). `0x144a71000` (940 B) called at `0x144a14406` writes slots 0..5 of that same
+  state (`+0x00..+0x14`). The resolved state is then passed to node virtual calls (`[rax+0x150]` at `0x144a143c9`/`0x144a14378`).
+- **Consumer of slots 6..10 as aux-send gains**: not found within the time-box (UNKNOWN); old note's consumer UNKNOWN stands.
+  The fields are computed and stored, but the function that copies them into aux-bus mixes was not located. (Name
+  "aux send" for slots 6..10 is INFERRED from Wwise slot order/props; the shipped data has 6 aux buses.)
+- Shipped Init bank `1355168291.bnk` v0x87 HIRC (423 objects): 170 State(1), 216 Bus(8), 1 Attenuation(14), **10 FxShareSet(16),
+  16 FxCustom(17)**, 6 AuxBus(18), 2 type19, 2 type21. Bus property counts: prop 0x13 on 15 buses, 0x14 on 1, 0x15 on 1
+  (e.g. 3d_music, Mid_Impact).
+
+### Aux-send block in the bank node reader `0x144a01e00` (384 B, virtual slot +0x200; `short` re-read 2026-12-31)
+Reads 1 flag byte `t1`; sets node flags `i[node+0xB0]` bit 0x200000 = t1&1 (`0x144a01e4c`), `b[node+0xBD]&1 = (t1>>1)&1`
+(`0x144a01e71`), `i[node+0xB0]` bits 0x83C00000 = t1&4, bit 0x40000000 = t1&0x10. Then if t1&8: loops 4 dwords,
+storing into a **heap array whose pointer is `q[node+0xA0]`** (allocated by `0x1449ba270(q[node+0xA0] + 2)` at
+`0x144a01f0b` when null and first value non-zero; array filled at offsets 0,4,8,12 at `0x144a01f2c`). If t1&8 == 0 all
+four dwords are 0. After the loop it always reads one more dword into `i[node+0xB4]` (`0x144a01f68`). Returns 1 on success,
+52 on allocation failure. **Correction to old note:** it is not a 4-dword inline array at node+0xA0; node+0xA0 is a pointer
+to an allocated array, and a 5th dword goes to node+0xB4. Binding of these 5 dwords to the send gains/slots is UNKNOWN.
+
+### Init bank 1355168291 (v0x87) aux buses and their plug-ins (PROVEN from bank bytes + txt names)
+HIRC type 16/17 layout observed (26/26 objects parse cleanly): `u32 id`, `u16 3`, `u16 pluginCode`, `u32 paramLen`, `param blob`,
+tail (RTPC/range/other data). Plugin codes match `plugininfo.xml`: 0x69 Parametric EQ (ID 6881283), 0x6A Delay (6946819),
+0x6C Compressor (7077891), 0x6E Peak Limiter (7208963), 0x73 Matrix Reverb (7536643), 0x76 RoomVerb (7733251), 0x81 Meter (8454147).
+
+The 6 AuxBus objects (HIRC type 18) reference these Fx IDs:
+| AuxBus | ID | Fx object (HIRC type) | Plugin | plen |
+|---|---|---|---|---|
+| FX_REV_EXT_PARK | 535442016 | 1759944409 `Cut_3dB_100Hz` (16) | Wwise Parametric EQ | 56 |
+| FX_REV_EXT_WALD | 573902860 | 425123487 `Wwise Parametric EQ (Custom)` (17) | Wwise Parametric EQ | 56 |
+| FX_MUSIC_REAR_REVERB | 1666979807 | 48620415 `Have_U_Ever_Been_Outside` (16) | Wwise RoomVerb | 186 |
+| MUSIC_Gramophone_Worldmap | 2005874238 | 2689776683 `New_Wwise_Parametric_EQ_03` (16) | Wwise Parametric EQ | 56 |
+| FX_mucho_reverbo | 2094656510 | 48620415 `Have_U_Ever_Been_Outside` (16) | Wwise RoomVerb | 186 |
+| FX_DELAY_EXT_CITY | 3197392747 | 2180422931 `One_Tap_Quarter_Second` (16) | Wwise Delay | 18 |
+
+No other effect is attached to these 6 aux buses in the Init bank. **Correction to old note:** the Init bank txt lists
+**26** effect plug-ins (not 27); the HIRC has exactly 26 Fx objects (10 share sets + 16 custom). **No Convolution Reverb effect
+exists in the Init bank** (`2348467270`, `2592818001`, `4022399812` have 0 hits in `1355168291.txt/.xml/.json`; old note's
+Convolution Reverb names come from other banks/soundbanksinfo.xml). Matrix Reverb `Large_Church1` 2662085913 (code 0x73,
+plen 29) and Compressor/Limiter/Meter share sets exist in the bank's effect table but are **not** referenced by any AuxBus.
+(268538889 `Combat_Distance_Comp` is a Wwise Compressor 0x6C, plen 22, not RoomVerb; old note grouped it under RoomVerb.)
+
+### Raw plug-in parameter blobs read from the bank (PROVEN bytes; semantics inside Ak*Effect DLL, not in exe)
+The bank stores the plug-in parameter records as an opaque blob (no field names in any shipped text file). Hex of each
+blob (after `u32 id, u16 3, u16 pluginCode, u32 plen`; exact file offsets in HIRC payload):
+
+- **RoomVerb 48620415 `Have_U_Ever_Been_Outside`** (object at 46508, plen 186):
+  `00 00 40 40 9a 99 a1 40 00 00 c8 42 00 00 b4 42 00 00 c0 3f 00 00 52 43 00 00 80 3f 00 00 f0 c0 00 70 d5 45 66 66 26 3f 00 00 80 c0 00 e0 03 46 00 00 80 3f 00 00 00 00 00 00 00 00 00 00 00 00 9a 99 c0 c2 00 00 00 00 00 00 00 00 00 00 14 c2 01 1d 00 00 00 00 00 11 43 00 00 96 42 00 00 48 42 00 00 48 42 00 00 c8 42 0c 00 00 00 00 03 00 00 00 00 00 00 00 03 00 00 00 01 00 00 00 03 00 00 00 02 00 00 00 00 00 00 00 9a 99 c0 c2 00 00 00 41 00 00 48 42 00 00 00 40 cd cc cc 3d cd cc 4c 3f 00 00 84 42 00 00 70 41 00 00 a0 40 00 00 20 42 00 00 c8 42 00 00 48 42`
+  First 20 aligned f32 (offset 0..76): 3.0, 5.05, 100.0, 90.0, 1.5, 210.0, 1.0, -7.5, 6830.0, 0.65, -4.0, 8440.0, 1.0, 0.0, 0.0, 0.0, -96.3, 0.0, 0.0, -37.0. (Public-Wwise reading INFERRED, not proven in exe: RoomVerb general parameters such as quality/decay/HF ratio/size/levels; the viewer needs the raw values, the engine forwards them to the plug-in.)
+- **PEQ 1759944409 `Cut_3dB_100Hz`** (off 48502, plen 56):
+  `04 00 00 00 00 00 00 c0 00 00 fa 43 00 00 80 3f 01 06 00 00 00 00 00 00 00 00 00 7a 44 00 00 80 3f 00 05 00 00 00 00 00 00 00 00 80 3b 46 00 00 80 3f 00 00 00 00 00 01`
+  (visible: u32 4; -2.0, 500.0, 1.0; ...; 1000.0 ...; 12000.0 ...)
+- **PEQ 425123487 `Wwise Parametric EQ (Custom)`** (off 47504, plen 56):
+  `01 00 00 00 00 00 00 00 00 00 48 42 00 00 80 3f 01 06 00 00 00 00 00 80 c0 00 00 48 44 00 00 f0 41 01 05 00 00 00 00 00 00 00 00 00 fa 45 00 00 80 3f 01 00 00 00 00 01`
+  (visible: u32 1; 0.0, 50.0, 1.0; ...; -4.0, 800.0, 30.0; ...; 8000.0 ...)
+- **PEQ 2689776683 `New_Wwise_Parametric_EQ_03`** (off 48824, plen 56):
+  `01 00 00 00 00 00 00 00 00 00 2f 44 00 00 80 3f 01 04 00 00 00 00 00 10 41 00 80 bb 44 00 00 80 3f 01 00 00 00 00 00 00 00 00 00 80 89 44 00 00 80 3f 01 00 00 00 00 01`
+  (visible: u32 1; 0.0, 700.0, 1.0; ...; 10.0, 1500.0, 1.0; ...; 1100.0 ...)
+- **Delay 2180422931 `One_Tap_Quarter_Second`** (off 48628, plen 18):
+  `9a 99 99 3e 00 00 a0 41 00 00 c8 42 00 00 00 00 01 01` -> f32 0.3, 20.0, 100.0, 0.0 followed by bytes `01 01`
+  (public Wwise Delay meaning INFERRED: 0.3 s delay time, 20 % feedback, 100 % / 0 % dry/wet or output levels).
+- **Matrix Reverb 2662085913 `Large_Church1`** (off 48771, plen 29, not on any aux bus):
+  `00 00 80 40 00 00 a0 40 0c 00 00 00 00 00 00 00 00 00 18 c2 cd cc cc 3d 01 00 00 00 00`
+  -> f32 4.0, 5.0, then u32 12, f32 0.0, 0.0, -38.0, 0.1, byte 01, 0.
+- Other Fx bodies parsed to their exact end 26/26 (e.g. Compressor 22 B, Limiter 22 B, Meter 27 B).
+
+**Answer for the viewer:** side.rs should read node pan state and apply the formulas in (a) per output config; for echo,
+the 6 aux buses and their effect IDs/parameters above are the whole shipped aux chain in the Init bank. The link from
+voice slots 6..10 (props 0x13..0x17) to aux-bus send stays **UNKNOWN** (engine side not found), and plug-in DSP is external
+(AkRoomVerb/AkDelay DLL), so the viewer must read the raw bank blobs per Fx ID.
+
+## Evidence table (all re-read today, 2026-12-31)
+| Address | Byte/instruction sample | What it does (caller, inputs, decision) | Viewer use | Find again after update |
+|---|---|---|---|---|
+| `0x144a2e890` | `0x144a2e9de` loads f[+0x108]*0.01; call 0x144a36fe0 at `0x144a2ea2c` | Reads node live pan x/y/spread/mode (cached compare), normalizes p,q = clamp(0.005x+0.5), calls matrix builder per connection | side.rs pan inputs/normalisation | constants `0x14550d494` (0.005), `0x14550d4bc` (0.01), call to `0x144a36fe0` |
+| `0x144a36fe0` | `0x144a37044` memset; `0x144a37084` call 0x144a37310; `0x144a370c1` call 0x144a359f0 | Clears matrix, dispatches by in/out channel config types to standard-pan or up/downmix | side.rs (not yet built) | call to `0x144a37310` and type tests `(arg>>8)&0xf` |
+| `0x144a37310` | `0x144a373d6 je 0x144a37fc2`; `0x144a3751c sqrtss`; `0x144a375cc and eax,63F000h; cmp 607000h`; `0x144a3758e call 0x144a3a700` | Mono-input speaker spreading: mode 0 direct; mode>0 stereo/7.1/6.1/5.1/quad/3.0 formulas; LFE call | side.rs all channels | output-mask compares `0x637000/0x633000/0x607000/0x603000/0x7000`, call 0x144a3c620/0x144a3c4b0 |
+| `0x144a3c620` | call site `0x144a375b6`; `0x144a3c691` t1=... | 6.1 mono-pan formula (mask 0x633, arg4=1587) | side.rs 6.1 | call from 0x144a37310 + 0.333333343 constant |
+| `0x144a3c4b0` | call site `0x144a376b6`, `0x144a379bb` | Quad mono-pan formula (mask 0x603, arg4=1539) | side.rs quad | call from 0x144a37310 |
+| `0x144a3a700` | called after each branch (`0x144a3758e` etc.) | LFE row: zero/unity diagonal if in/out config bit 0x8000 | side.rs LFE | call sites after each pan branch, test `arg1 & 0x8000` |
+| `0x144f79ac0` | 73 int32 table read at `0x1449ff548` | Property→slot map (0x13..0x17→6..10; 27=dropped) | bank/slot mapping | table bytes + constant `0x144f79ac0` |
+| `0x1449ff490` | refute fix: `0x1449ff550 addss`/`0x1449ff555` store; curve `0x1449ff5e8 addss`/`0x1449ff5ee` store; table read `0x1449ff53d` | Accumulates own props + curves + states into resolved slot array arg2 (slot k at arg2+4k) | resolved bus/node values | callers `0x144a13dc0`/`0x144a28bb0`, table refs |
+| `0x144a13dc0` | call `0x1449ff490` at `0x144a14119`; call `0x144a71000` at `0x144a14406` | Node play-state resolve; fills resolved state (slots) and runs virtual updates | bus slot values | calls at 0x144a14119 / 0x144a14406 |
+| `0x144a01e00` | `0x144a01ee2..f48` loop; `0x144a01f68` | Bank node aux-send block reader: flag byte, allocates pointer at node+0xA0 (4 dwords), dword to node+0xB4 | aux send metadata (binding UNKNOWN) | alloc call `0x1449ba270`, stores `[node+0xB4]` |
+| Init bank 1355168291 | HIRC 10×type16, 16×type17, 6×type18; AuxBus IDs and Fx IDs table above | Shipped echo chain: 6 aux buses → PEQ/RoomVerb/Delay + raw parameter blobs | echo.rs reads bus Fx IDs + blobs | ShortName "Init" in soundbanksinfo; bank ID 1355168291 |
+
+## Old-note marks (docs/shared/fixes/sound.md, job 54 section)
+- **confirmed 2026-12-31** (re-read in short/code; refute fix: drop 6.1/quad from plain confirmed list — old equations at lines 1825-1830 are WRONG, exact offsets in Job 244 §4/§5): 1800 `0x144a2e890` normalisation and call; `0x144a36fe0` dispatch; stereo `0x144a3775c` L=sqrt(1-p),R=sqrt(p); 7.1 `0x144a3744d..0x144a3758e`; 6.1 `0x144a3c620` (real slots 0,4,12,16,20,24; arg4&4 zeroes slot 2); quad `0x144a3c4b0` (real slots 0,4,12,16); 3.0 `0x144a376f2..0x144a3774c`; `0x144a3a700` LFE; mode 0 `0x144a37fc2`/`0x144a3803d`; 73-entry table `0x144f79ac0` props 0x13..0x17→slots 6..10; slot accumulator `0x1449ff490` with addss; aux block `0x144a01e00` flag bits/flags.
+- **confirmed + expanded:** 5.1/5.0 branch (mask 0x607): old "3 front + 2 rear with y" is now the exact equations above.
+- **WRONG (2026-12-31):** old note "spread01 (0..1)" for 1800 `0x144a2e890`/`0x144a37310`: code computes `spread = f[+0x108]*0.00999999978` with **no clamp**, and `0x144a37310` uses farg3 unclamped; 0..1 holds only if the raw state value is 0..100.
+- **WRONG (2026-12-31):** old note "1800's 73-entry `node+0x88` slot table": the table maps to slots in the resolved state struct `arg2` (`0x1449ff490(arg1=node, arg2=state)`), slot 6..10 at `state+0x18..+0x28`; `node+0x88` in `0x144a2e890` is the node's channel-count byte (`b[q[conn+0x58]+0x88]`), not a slot base.
+- **WRONG (2026-12-31):** old note "reads four dwords into an array at node+0xA0": `node+0xA0` is a pointer to a heap array allocated by `0x1449ba270` (4 dwords when flag bit 3 set, else zeros); a 5th dword is always read into `node+0xB4`.
+- **WRONG (2026-12-31):** old note "`1355168291.txt` lines 1188-1215 list 27 plug-ins including ... Convolution Reverb ...": Init bank txt lists 26 effects, HIRC has 26 Fx objects (10 type16 + 16 type17); the three Convolution Reverb IDs are absent from Init bank files (0 hits); only 6 aux buses exist, and their referenced effects are the table above (PEQ/RoomVerb/Delay), not Matrix Reverb or Convolution Reverb. `268538889 Combat_Distance_Comp` is Wwise Compressor (0x6c), not RoomVerb.
+
+## Counts
+- PROVEN: 22 (normalisation + all listed pan formulas/branches + LFE + slot table/accumulator/caller + aux-bus reader layout + bank aux→Fx mapping and raw parameter blobs).
+- INFERRED: 4 (Wwise enum/plugin-parameter display names; "aux send" meaning of slots 6..10; spread raw range 0..100; public-Wwise PEQ/Delay/RoomVerb field names).
+- UNKNOWN: 5 (consumer of slots 6..10 as aux-bus sends; binding of the 5 dwords at node+0xA0/+0xB4; multi-channel input path `0x144a37791` and downmix `0x144a33f50` / upmix `0x144a359f0` equations; plug-in DSP semantics beyond bank bytes).
 

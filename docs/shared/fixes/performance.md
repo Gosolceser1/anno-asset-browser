@@ -1592,9 +1592,43 @@ The user's own journal, v0.0.19, Anno 117, no mod. Builds of the chats ran besid
 | What one feels | Numbers | What ran then | Owner |
 |---|---|---|---|
 | The picture stands still while an object of a new kind is made | 2,601, 2,017 and 1,593 ms, one each | the first objects whose shaders the store did not have: `mountain_copper_ore_workarea` (3,192 ms of shaders), `gold_ore_workarea` (2,115), `river_flour_workarea` (2,044); the picture waits in "to the screen" or in "drawing" | drawing |
-| It stutters while nothing is opened | 38 pictures in the minute of 21:51, 4,687 ms, the worst 353; 4,514 of it "to the screen" | UNKNOWN: no object was made; my build ran beside it, so this row is to be measured alone | open |
+| It stutters while nothing is opened | 38 pictures in the minute of 21:51, 4,687 ms, the worst 353; 4,514 of it "to the screen" | ANSWERED 2026-12-31: another program drew on the card, see "Measured without a window" | our tests |
 | An object with trees on its ground takes 1.7 to 2.8 s, each time again | "still parts and their simpler meshes" 800 to 1,051 ms in all 6 such openings; `forest_wood` (dlc03) three times: 812, 800, 840 | the same meshes are read anew for each opening. `forest_coal` twice within 8 s: 0.9 s without this step, 2.5 s with it. INFERRED that the trees do it | drawing |
 | The first 6 s after an object is there stutter | 36 pictures, 2,709 ms; 2,207 of it "movement" | as in the first table (`Early::begin`) | drawing |
 | The window gives no answer | twice: 1,031 and 121 ms, 1 to 2 s after an opening began | UNKNOWN | window |
 
-NOT measured yet: ms a picture alone, card and processor apart, build mode with a building in the hand, memory at start and end, Anno 1800. All of that waits for the user's program to close.
+### Measured without a window (2026-12-30 and 31, by `checks`)
+
+3840 x 2160, the first 6 s of the object, one run each, no other picture beside (`quietly look`; `--check --times 6`). ms a picture; a screen of 160 Hz asks for 6.25.
+
+| v0.0.19 | in the middle | slowest of 100 | longest | ready after |
+| --- | --- | --- | --- | --- |
+| Hippodrome (117) | 26.57 | 68.5 | 118.8 | 5,246 |
+| theatre (117) | 9.79 | 21.9 | 76 | 948 |
+| `residence_tier04_02` (117) | 7.11 | 15.0 | 66 | 474 |
+| ship (117) | 5.66 | 14.6 | 105 | 288 |
+| chain 3304 (117) | 8.09 | 29.3 | 69 | 864 |
+| `heavy_06` (1800) | 3.17 | 5.8 | 35 | 446 |
+| a farm (1800) | 2.63 | 15.6 | 70 | 711 |
+| ship (1800) | 2.07 | 14.4 | 43 | 378 |
+| chain 500091 (1800) | 2.43 | 3.2 | 38 | 352 |
+| `residence_tier02_01` (1800) | 1.56 | 7.2 | 48 | 293 |
+| shows of 1800 | 3.1 to 4.9 ("Blown up in slow motion" 10.3) | up to 21.4 | | |
+| shows of 117 | 9.5 to 12.8 | up to 23.0 (the black hole) | | |
+
+What the user feels most, and whose it is:
+
+1. **The first stop after opening, 35 to 82 ms in nearly every object: "rubble comes to the card".** shows and drawing; shows hands it over in pieces since S30, not measured yet.
+2. **Anno 117 stays above 6.25 ms a picture** in all but the ship; the Hippodrome four times, its longest stops are "people and moving parts" (80 ms). drawing.
+3. **"waits for the card"**, 11 to 31 ms, a few times in the first second. drawing.
+4. A building in the hand: at most 19 ms (1800) and 28 ms (117). window.
+
+- Mods cost nothing: the theatre 9.2 to 9.4 ms with and without them, ready after 1,424 and 723 ms without, 1,134 and 688 with.
+- Main of 2026-12-30, evening (4b116a9 with drawing's 18ad93c): Hippodrome 24.85 / 58.8 / 85, ready after 3,731; small ones 1.50 (1800) and 7.02 (117). The chains with their ground, which v0.0.19 cannot draw: 4.03 / 12.8 / 46 and 9.47 / 41.6 / 109.
+
+**"It stutters while nothing is opened" is no fault of an opened object: it comes only while another program draws on the card.** v0.0.19, an own window on no screen, one object, nothing touched, all pictures of 50 ms and more against the
+times of `logs/quietly.log`. Anno 1800: 23 of them (51 to 183 ms, nearly all "to the screen") while a test of another chat drew, none in the 3 minutes after it, though builds ran. Anno 117 (`coast_sardines`), second run: 13 between
+01:01:18 and 01:03:37, while a test of window drew (until 01:04:24), none in the 3 minutes alone until 01:07:24. For the user: our own tests are the cause; on his screen INFERRED, for my window was on none.
+Before that, in the first 9 s after the object was there: 23 stops of 55 to 124 ms, nearly all "movement". Same as the row above ("The first 6 s after an object is there stutter"); what of it is `Early::begin` was not read again.
+
+NOT measured: card and processor apart, memory at start and end, a pulled row, a farm of Anno 117 (`pasture_wool` has no shipped arrangement), chain 1010257 (not in the build menu), taking buildings away (the run follows).

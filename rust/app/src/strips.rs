@@ -319,7 +319,7 @@ impl Strips<'_> {
 
     /// Play that entry; what there is to say.
     fn plays(&mut self, scene: &mut Scene, kind: Kind, name: &str) -> Result<String, String> {
-        let home = self.home.clone();
+        let home = self.home;
         scene.step(self.now)?;
         let lived = scene.lived();
         let before = self.from(scene, &home)?;
@@ -362,7 +362,7 @@ impl Strips<'_> {
                     hangs = scene.hangs().map(|own| own.0);
                 }
                 film.push(small.clone());
-                let side = self.sides[sides.len() % 2].clone();
+                let side = self.sides[sides.len() % 2];
                 sides.push(self.from(scene, &side)?);
                 scene.draw_settled()?;
                 let again = self.taken();
@@ -446,13 +446,13 @@ pub fn makes(
     let home = scene.camera.eye();
     let side = |around: f64, up: f64| {
         let (yaw, pitch, zoom) = (home.yaw + around, home.pitch + up, home.zoom * AWAY);
-        Eye { yaw, pitch, zoom, ..home.clone() }
+        Eye { yaw, pitch, zoom, ..home }
     };
     let sides = [side(0.0, 0.0), side(PI, HIGHER)];
     let mut own = Strips {
         look,
         folder,
-        home: home.clone(),
+        home,
         sides,
         pixels: Vec::new(),
         now: 0.0,

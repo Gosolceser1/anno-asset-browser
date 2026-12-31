@@ -1,6 +1,7 @@
 //! The guns of a show on the card, the shells in the air, and their fire and smoke: the twin of
 //! app/gun_crew.py and app/gun_smoke.py. The rings of a shot: `anno_render::rings`.
 use crate::dice::Dice;
+use crate::explosions::Blows;
 use anno_files::daylight::Hour;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -116,14 +117,16 @@ impl Joined {
     pub fn add(&mut self, own: &Figure, looks: usize, bones: usize) {
         let (corners, begins) = (self.numbers.len() / crate::figure::EACH, self.first_like.len());
         self.numbers.extend_from_slice(&own.numbers);
-        let added = self.numbers[corners * crate::figure::EACH..].chunks_exact_mut(16);
-        added.for_each(|own| own[8..12].iter_mut().for_each(|joint| *joint += bones as f32));
+        let added = self.numbers[corners * crate::figure::EACH..].as_chunks_mut::<16>().0;
+        added
+            .iter_mut()
+            .for_each(|own| own[8..12].iter_mut().for_each(|joint| *joint += bones as f32));
         if !own.more.is_empty() || !self.more.is_empty() {
             self.more.resize(corners * MORE, 0.0);
             self.more.extend_from_slice(&own.more);
             self.more.resize(self.numbers.len() / crate::figure::EACH * MORE, 0.0);
             // Sets of four joints and their shares.
-            for set in self.more[corners * MORE..].chunks_exact_mut(8) {
+            for set in self.more[corners * MORE..].as_chunks_mut::<8>().0 {
                 set[..4].iter_mut().for_each(|joint| *joint += bones as f32);
             }
         }
@@ -277,12 +280,7 @@ impl Guns {
     /// What is seen of the places that they have hit. The size of it is that of the game beside
     /// the shell, which is larger here. Those of Anno 1800 go off on the ground and as large as in
     /// the game; *wet*: that is water.
-    pub fn bursts(
-        &mut self,
-        hour: &Hour,
-        wind: Option<([f64; 2], f64, f64)>,
-        wet: bool,
-    ) -> Vec<Stands> {
+    pub fn bursts(&mut self, hour: &Hour, wind: Blows, wet: bool) -> Vec<Stands> {
         let mut found = Vec::new();
         for number in 0..self.hit.len() {
             let Some((which, matrix)) = self.burst(number, wet) else { continue };
@@ -522,7 +520,7 @@ impl Battery {
         let coming = folder.clone().map(|folder| {
             let (tell, told) = mpsc::channel();
             // When nobody waits for them any more they are not needed.
-            thread::spawn(move || tell.send(Artillery::read(&folder, &struck)));
+            thread::spawn(move || tell.send(Artillery::read(&folder, &struck)).ok());
             told
         });
         let volcano = volcano::Coming::default();

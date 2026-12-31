@@ -28,7 +28,7 @@ use anno_render::trail::Trail;
 
 use crate::artillery::{around, missing, placed as corners};
 use crate::bringing::Bringing;
-use crate::explosions::Kind;
+use crate::explosions::{Blows, Kind};
 use crate::figure::{Figure, GONE, Reads};
 use crate::flung::Flights;
 use crate::guns::posed;
@@ -181,7 +181,7 @@ impl Files {
             .entries("files", "FILE")
             .find(|own| own.value("filename").to_lowercase().ends_with(MOUNTAIN))
             .ok_or_else(|| missing(MOUNTAIN))?;
-        let mountain = Figure::read(reads, &resolved("", &part.value("filename")), &[], None)?;
+        let mountain = Figure::read(reads, &resolved("", part.value("filename")), &[], None)?;
         let on_ground = moved([-crater[0], 0.0, -crater[2]]);
         let stands = times(&on_ground, &seen(&part.place(0).0.matrix()));
         let reaches = corners(&mountain, 0.0)
@@ -331,12 +331,7 @@ impl Volcano {
 
     /// Its smoke and lava, what the rocks leave behind them and how they burst. So many trails
     /// there are *before* its own in what `Particles::follow` gets.
-    pub fn smoke(
-        &mut self,
-        before: usize,
-        hour: &Hour,
-        wind: Option<([f64; 2], f64, f64)>,
-    ) -> Vec<Stands> {
+    pub fn smoke(&mut self, before: usize, hour: &Hour, wind: Blows) -> Vec<Stands> {
         let (mut found, shown) = (Vec::new(), self.shown);
         let Some(now) = self.now.as_ref().filter(|_| shown > 0.0) else { return found };
         let around = |now: f64| Around { now, hour, wind, cut: None, rises: None };
@@ -563,7 +558,7 @@ impl Coming {
         self.told = folder.cloned().map(|folder| {
             let (tell, told) = mpsc::channel();
             // When nobody waits for it any more it is not needed.
-            thread::spawn(move || tell.send(Files::read(&folder)));
+            thread::spawn(move || tell.send(Files::read(&folder)).ok());
             told
         });
     }

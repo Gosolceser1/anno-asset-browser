@@ -38,8 +38,9 @@ impl OnCard {
             .chain(&figure.effects)
             .filter_map(|own| figure.bone_of(own.as_ref()?))
             .collect();
-        let is_hooked =
-            |own: &Member| hooks.iter().any(|bone| (own.first..own.first + own.bones).contains(bone));
+        let is_hooked = |own: &Member| {
+            hooks.iter().any(|bone| (own.first..own.first + own.bones).contains(bone))
+        };
         let kept = |(at, own): (usize, &Member)| hosts.contains(&at) || is_hooked(own);
         let kept = members.iter().enumerate().map(kept).collect();
         let (mut frames, mut joints, mut first_joint) = (Frames::default(), Vec::new(), Vec::new());
@@ -59,7 +60,12 @@ type Found = (Orders, Vec<(usize, Matrix)>);
 impl Figure {
     /// The orders for all parts, for bones from *first* on, and the matrices of the kept ones by their bones. As
     /// `pose_each`, in the viewer's space.
-    pub fn orders(&self, card: &OnCard, seconds: impl Fn(usize) -> f64 + Sync, first: usize) -> Found {
+    pub fn orders(
+        &self,
+        card: &OnCard,
+        seconds: impl Fn(usize) -> f64 + Sync,
+        first: usize,
+    ) -> Found {
         let shares = self.shares();
         let seconds = &seconds;
         let mut found = std::thread::scope(|scope| {
@@ -70,7 +76,8 @@ impl Figure {
             };
             let others: Vec<_> = others.iter().map(one).collect();
             let last = self.orders_of_some(card, last.clone(), seconds, first);
-            let mut all: Vec<Found> = others.into_iter().filter_map(|own| own.join().ok()).collect();
+            let mut all: Vec<Found> =
+                others.into_iter().filter_map(|own| own.join().ok()).collect();
             all.push(last);
             Some(all)
         })
@@ -123,7 +130,10 @@ impl Figure {
             if let Some(flight) = flight {
                 // Pieces that fly are ours, not the game's: each stands for itself.
                 for (bone, pose) in flight.iter().take(own.bones).enumerate() {
-                    let still = Blend { first_result: (first + own.first + bone) as u32, ..Blend::default() };
+                    let still = Blend {
+                        first_result: (first + own.first + bone) as u32,
+                        ..Blend::default()
+                    };
                     self.order(&mut orders, still, &times(&world, pose));
                 }
                 continue;

@@ -187,7 +187,12 @@ turned the same way and with the same look; `M` moves that one: the next click p
 arrange it, undo each step with `Ctrl+Z`. It is the building itself that
 hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is
 in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
-place), and you may build it anyway.
+place), and you may build it anyway. With nothing in your hand, a click on a building opens its card: goods a minute, productivity and
+what holds it back; these numbers are not counted yet, and the card says so.
+**Streets, rails, quays and canals** are pulled tile by tile: choose one in the build menu while something stands on the ground.
+A click begins it and the next click lays it; `Shift`+drag does both in one. `Shift`+click sets a point that it goes through. It goes around buildings by the own rule of each game;
+in Anno 117 by the one for right angles, slanted streets cannot be laid yet. A right-click goes back by one point or ends it, or takes a laid tile away; `Ctrl+Z` undoes. They are seen as lines on the ground only while you
+build, and a saved scene does not keep them yet. Single trees cannot be planted by hand yet.
 
 ---
 
@@ -254,7 +259,10 @@ A model that you or another modder made opens with the game's own files behind i
   the water is taken. *Info* says *Kind guessed* when no list of the game knows the building: then they can be the wrong ones.
 - *Compare its style with the game's*, also a line of the card, tells in three groups what will not work, what stands out
   and what fits. Only the mod's own files are judged. It takes some seconds for each object; *Copy the report* takes the
-  text along.
+  text along. A double click on a line of the report opens its building, with colours where they show what the line says.
+- *View* → *Inspect* → *Sharpness of its pictures* and *Brightness beside the game's* show the same on any building, also one of the
+  game: green is like the game's, blue is blurred or darker, orange is sharper or brighter, grey was not compared. The first time in a
+  game this takes minutes, later seconds.
 - Such an object is not kept under *Recent* and cannot be a favorite.
 
 ---
@@ -406,7 +414,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 | *Speed* | *0.1x*, *0.25x*, *0.5x*, *1x*, *2x*, *5x* |
 | *Ground grid* | *Off*, *As in the game*, *As in Anno 117, slanted*, *Quiet*, *Clear*, *Building plot* |
 | *Exploded view shows* | *Names and lines*, *Facts*, *Dust and weight*, *Film camera*, *Parts tree* |
-| *Inspect* | *Parts and materials*, *Wireframe*, *Light and particle markers*, *Bones*, *Dummies, blockers and lights*, *Front and back of surfaces*, *Walls seen from inside*, *Times over the picture*, *Trace slow frames*, *Find what slows it down* |
+| *Inspect* | *Parts and materials*, *Wireframe*, *Light and particle markers*, *Bones*, *Dummies, blockers and lights*, *Front and back of surfaces*, *Sharpness of its pictures*, *Brightness beside the game's*, *Walls seen from inside*, *Times over the picture*, *Trace slow frames*, *Find what slows it down* |
 
 **This object**
 

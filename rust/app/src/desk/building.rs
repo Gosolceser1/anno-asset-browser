@@ -3,7 +3,7 @@
 //! the scene, so that it is saved, undone and arranged as one.
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::field_looks::Built;
 use anno_files::footprints::Rules;
@@ -20,9 +20,11 @@ use super::in_hand::{Plot, Plots};
 use super::list::Chosen;
 use super::look::{Font, Letters, Theme};
 use super::part::{Kind as Shape, Part, Side};
+use super::street_way::Kinds;
+use super::streets::{Hold, Laid};
 use super::town::{Held, Order, Shown, Starts, Thing, Town};
 use super::whole;
-use super::{News, State, leads};
+use super::{News, State, leads, output, piece};
 use crate::Told;
 use crate::journal;
 use crate::plays::Picks;
@@ -35,9 +37,14 @@ const PAUSE_MS: u32 = 700; // clicking on: the scene is made once for all of it
 
 pub const NAME: &str = "Build on one ground";
 const CHOOSE: &str = "Choose a building in the list: it hangs on the mouse · C copies, M moves \
-                      the one under the mouse";
+                      the one under the mouse · A click on a building tells about it";
 const HOW: &str =
     "Click builds · Shift+drag builds many · Right-click takes away · C copies, M moves";
+
+const STREET: &str = "Click begins it, click again lays it, Shift+click sets a point on its way \
+                      · Right-click goes back, or takes a tile away";
+/// Until the pictures of its tiles are laid (`streets::shape`).
+const ONLY_HERE: &str = "Streets are seen as lines, and only while you build";
 
 const MOVES: &str = "Click puts it down there · Right-click leaves it where it was";
 
@@ -81,6 +88,8 @@ pub struct Book {
     placement: Placement,
     starts: Starts,
     pieces: Mutex<HashMap<(i64, String), Arc<Piece>>>,
+    /// Once a street is asked for.
+    streets: OnceLock<Result<Arc<Kinds>, String>>,
 }
 
 impl Book {
@@ -92,7 +101,14 @@ impl Book {
         });
         let (rules, placement) = (rules?, Placement::read(&shelf.game)?);
         let starts = Starts::read(&shelf.game);
-        Ok(Self { rules, spots, placement, starts, pieces: Mutex::default() })
+        Ok(Self {
+            rules,
+            spots,
+            placement,
+            starts,
+            pieces: Mutex::default(),
+            streets: OnceLock::new(),
+        })
     }
 
     /// Where the game lets the building stand, in the words of its data. "": not said.
@@ -186,23 +202,37 @@ impl Book {
         Ok(all)
     }
 
-    fn town(&self, shelf: &Shelf, all: Vec<Stand>) -> Town {
+    /// None: that is no street.
+    fn street(&self, shelf: &Shelf, guid: i64, name: &str) -> Result<Option<Hold>, String> {
+        let read = || Kinds::read(&shelf.game).map(Arc::new);
+        let kinds = self.streets.get_or_init(read).clone()?;
+        let kind = kinds.of(guid).cloned();
+        Ok(kind.map(|kind| Hold { kind, kinds, name: name.into() }))
+    }
+
+    fn town(&self, shelf: &Shelf, all: Vec<Stand>, laid: &Laid) -> Town {
         let piece = |own: Stand| {
             let guid = leads::of(shelf, &own.cfg).guid.unwrap_or(0);
             let piece = self.piece(shelf, guid, &own.cfg);
             (own, piece)
         };
         let all = all.into_iter().map(piece).collect();
-        Town::new(shelf.which(), (self.placement, self.starts), all)
+        Town::new(shelf.which(), (self.placement, self.starts), all, laid)
     }
+}
+
+fn no_ground(name: &str) -> String {
+    format!("{name}: put a building down first, the ground is laid out by it")
 }
 
 /// What a thread read.
 pub enum Read {
-    Holds(Vec<Arc<Thing>>),
+    /// With the file of the first look, when nothing stands there yet: it is the first then.
+    Holds(Vec<Arc<Thing>>, Option<String>),
     /// Picked up from the ground, with where it stood; whether it is moved.
     Stood(Vec<Arc<Thing>>, Stand, bool),
     Ground(Box<Town>),
+    Street(Hold),
 }
 
 pub type Answer = (u32, Arc<Shelf>, Arc<Book>, Read);
@@ -222,9 +252,14 @@ pub struct Building {
     is_there: Cell<bool>,
     /// What was put into the hand last.
     things: RefCell<Vec<Arc<Thing>>>,
+    /// The same, when that was a street.
+    street: RefCell<Option<Hold>>,
     /// What stands there, as the picture has it.
     stands: RefCell<Vec<Stand>>,
+    laid: RefCell<Laid>,
     held: RefCell<Option<Held>>,
+    /// The building that the card tells about.
+    pub(super) clicked: RefCell<Option<Stand>>,
     says: RefCell<String>,
     /// The files whose models are being read for the mouse, and those that cannot be.
     reads: Arc<Mutex<Vec<String>>>,
@@ -258,7 +293,11 @@ impl Building {
             line.end(Shape::Button, "Leave it", does(Act::Drops));
         }
         if let Some(own) = held.as_ref() {
-            line.end(Shape::Button, "Turn (R)", does(Act::Turns(1)));
+            if own.is_street {
+                line.end(Shape::Button, "Put it away", does(Act::Drops));
+            } else {
+                line.end(Shape::Button, "Turn (R)", does(Act::Turns(1)));
+            }
             if own.is_picked {
                 let text = match own.looks {
                     1 => "Next one (V)".into(),
@@ -273,6 +312,7 @@ impl Building {
         let says = self.says.borrow();
         let (text, color) = match (says.as_str(), held.as_ref()) {
             ("", Some(own)) if own.is_moved => (MOVES.into(), theme.soft),
+            ("", Some(own)) if own.is_street => (STREET.into(), theme.soft),
             ("", Some(own)) => (how(&own.needs), theme.soft),
             ("", None) => (CHOOSE.into(), theme.soft),
             (own, _) => (own.to_owned(), theme.text),
@@ -338,42 +378,66 @@ impl State {
     fn first_building(&self, cfg: String) {
         let stand = Stand { cfg, ..Stand::default() };
         self.building.is_coming.set(true);
-        self.changes_scene(vec![stand], NAME);
+        self.changes_scene(vec![stand], Laid::new(), NAME);
         self.asks_ground();
     }
 
     /// What was chosen in the list goes into the hand; whether it does.
     pub(super) fn takes_in_hand(&self, own: &Chosen) -> bool {
         let is_on = self.building.on.get().is_some_and(|own| self.which.get() == Some(own));
-        if !is_on || !own.file.ends_with(".cfg") {
-            return false;
-        }
-        if self.stands().is_empty() {
         if is_on && own.file.ends_with(".prp") {
             // To open it alone would take what was built out of the view.
             self.say(format!("{}: trees cannot be planted by hand here yet", own.lead.name));
             return true;
         }
-            self.first_building(own.file.clone());
+        if !is_on || !own.file.ends_with(".cfg") {
+            return false;
         }
         let Some(shelf) = self.shelf() else { return false };
-        let own = own.clone();
+        let (own, is_first) = (own.clone(), self.stands().is_empty());
         self.say(format!("Taking {} in hand…", own.lead.name));
         self.reads_building(0, shelf, move |shelf, book| {
-            let read = book.things(shelf, &own).map(Read::Holds);
-            read.map_err(|why| format!("{} cannot be built here: {why}", own.lead.name))
+            let name = &own.lead.name;
+            // A street of Anno 117 names a file too: that of one single tile.
+            let street = own.lead.guid.map(|guid| book.street(shelf, guid, name));
+            if let Some(Ok(Some(street))) = street {
+                return if is_first { Err(no_ground(name)) } else { Ok(Read::Street(street)) };
+            }
+            let things = book.things(shelf, &own);
+            let things = things.map_err(|why| format!("{name} cannot be built here: {why}"))?;
+            Ok(Read::Holds(things, is_first.then(|| own.file.clone())))
+        });
+        true
+    }
+
+    /// A row of the build menu without a file was chosen: a street goes into the hand. Whether
+    /// that was tried.
+    pub(super) fn lays_street(&self) -> bool {
+        let Some((guid, name)) = self.list.pulled() else { return false };
+        let is_on = self.building.on.get().is_some_and(|own| self.which.get() == Some(own));
+        let Some(shelf) = self.shelf().filter(|_| is_on) else { return false };
+        if self.stands().is_empty() {
+            self.say(no_ground(&name));
+            return true;
+        }
+        self.say(format!("Taking {name} in hand…"));
+        self.reads_building(0, shelf, move |shelf, book| {
+            let own = book.street(shelf, guid, &name)?;
+            own.map(Read::Street).ok_or(format!("{name} cannot be built here yet"))
         });
         true
     }
 
     /// What stands in the scene is read, each with its ground.
-    fn asks_ground(&self) {
+    pub(super) fn asks_ground(&self) {
         let (Some(shelf), all) = (self.shelf(), self.stands()) else { return };
+        let laid = self.laid();
+        self.building.laid.replace(laid.clone());
         self.building.is_there.set(false);
         self.building.waits.take();
         self.building.stands.replace(all.clone());
         self.reads_building(1, shelf, move |shelf, book| {
-            Ok(Read::Ground(Box::new(book.town(shelf, all))))
+            Ok(Read::Ground(Box::new(book.town(shelf, all, &laid))))
         });
     }
 
@@ -408,15 +472,27 @@ impl State {
             return; // another one was asked for, or it is over
         }
         match read {
-            Read::Holds(things) => {
-                self.say(String::new());
-                own.things.replace(things);
+            Read::Street(hold) => {
+                self.say(ONLY_HERE.into());
+                own.things.take();
+                own.street.replace(Some(hold));
                 if own.is_there.get() {
+                    self.holds_building();
+                }
+            }
+            Read::Holds(things, first) => {
+                self.say(String::new());
+                own.street.take();
+                own.things.replace(things);
+                if let Some(file) = first.filter(|_| self.stands().is_empty()) {
+                    self.first_building(file);
+                } else if own.is_there.get() {
                     self.holds_building();
                 }
             }
             Read::Stood(things, stand, moves) => {
                 self.say(String::new());
+                own.street.take();
                 own.things.replace(things.clone());
                 if own.is_there.get() {
                     let brings = Order::Brings { things, stand, moves };
@@ -434,6 +510,8 @@ impl State {
         let things = self.building.things.borrow().clone();
         if !things.is_empty() {
             self.tells_building(Plots::Town(Order::Holds(things)));
+        } else if let Some(own) = self.building.street.borrow().clone() {
+            self.tells_building(Plots::Town(Order::Street(own)));
         }
     }
 
@@ -459,7 +537,8 @@ impl State {
             return;
         }
         own.is_coming.set(false);
-        if *own.stands.borrow() != self.stands() || is_new && own.is_there.get() {
+        let is_other = *own.stands.borrow() != self.stands() || *own.laid.borrow() != self.laid();
+        if is_other || is_new && own.is_there.get() {
             return self.asks_ground(); // undone, loaded or arranged meanwhile
         }
         self.lays_ground();
@@ -474,7 +553,9 @@ impl State {
             self.building.is_coming.set(false);
             self.building.waits.take();
             self.building.things.take();
+            self.building.street.take();
             self.building.held.take();
+            self.building.clicked.take();
             self.building.says.take();
             self.tells_building(Plots::Shown(None));
             let _ = self.tell.send(Told::Sees(Sees::Grid(self.now.get().wishes.grid)));
@@ -489,19 +570,36 @@ impl State {
         }
         if own.is_dropped {
             its.things.take();
+            its.street.take();
         }
         if let Some((stand, moves)) = own.picks {
             self.takes_up(stand, moves);
         }
         own.wants.into_iter().for_each(|own| self.reads_hand(own));
         its.says.replace(own.says);
+        if let Some(own) = own.clicked {
+            its.clicked.replace(own);
+        }
+        if own.held.is_some() {
+            its.clicked.take();
+        }
         its.held.replace(own.held);
         // The scene with a row comes when the row is laid: it is set down in the one before.
-        if !own.is_pulled && *its.stands.borrow() != own.stands {
+        let is_other = *its.stands.borrow() != own.stands || *its.laid.borrow() != own.streets;
+        if !own.is_pulled && is_other {
             its.stands.replace(own.stands);
+            its.laid.replace(own.streets);
             rings(self.window.get(), PAUSE, PAUSE_MS);
         }
         self.lay_out();
+    }
+
+    /// The card of the building that was clicked, as long as it stands.
+    pub(super) fn card_of_building(&self) -> Option<piece::Shown> {
+        let own = self.building.clicked.borrow().clone()?;
+        let shelf = self.shelf()?;
+        let name = leads::of(&shelf, &own.cfg).name;
+        output::card(&name, &self.building.stands.borrow(), &own)
     }
 
     /// Read the model of that file for the mouse; until it is there the frame shows where it goes.
@@ -540,7 +638,9 @@ impl State {
             return;
         }
         let all = self.building.stands.borrow().clone();
-        let what = match all.len().cmp(&self.stands().len()) {
+        let laid = self.building.laid.borrow().clone();
+        let (many, before) = (all.len() + laid.len(), self.stands().len() + self.laid().len());
+        let what = match many.cmp(&before) {
             std::cmp::Ordering::Less => "Take away",
             std::cmp::Ordering::Equal => "Move",
             _ => "Build",
@@ -549,7 +649,7 @@ impl State {
         if is_over && self.which.get() != self.building.on.get() {
             return;
         }
-        self.changes_scene(all, what);
+        self.changes_scene(all, laid, what);
     }
 }
 
@@ -557,6 +657,7 @@ impl State {
 mod tests {
     use super::super::list::Chosen;
     use super::*;
+    use crate::desk::acts::Act;
 
     /// Each building of the build menu's list in turn: it goes into the hand beside itself.
     #[test]
@@ -572,6 +673,9 @@ mod tests {
     fn copies_and_moves(book: &Book, shelf: &Shelf, town: &mut Town) {
         town.does(Order::Turns(2));
         town.news();
+        let heard =
+            |town: &mut Town| -> Vec<Act> { town.heard().into_iter().map(|own| own.act).collect() };
+        heard(town);
         let picks = |town: &mut Town, at, moves| {
             town.goes(Some(at));
             town.does(Order::Picks { moves });
@@ -599,6 +703,7 @@ mod tests {
         town.does(Order::Drops);
         let own = town.news().unwrap();
         assert!(own.is_dropped && own.held.is_none() && own.stands == said.stands);
+        assert_eq!(heard(town), [Act::Copied, Act::MoveBegun, Act::GivenBack, Act::Left]);
         picks(town, [0.1, 0.1], true);
         town.goes(Some([0.1, 60.1]));
         assert!(town.lays());
@@ -646,7 +751,7 @@ mod tests {
                 slowest = slowest.max(clock.elapsed().as_secs_f64());
                 looks += own[0].looks.len();
                 let first = Stand { cfg: file, farm: 7, ..Stand::default() };
-                let mut town = book.town(&shelf, vec![first]);
+                let mut town = book.town(&shelf, vec![first], &Laid::new());
                 town.does(Order::Holds(own));
                 town.goes(Some([0.1, 0.1]));
                 let said = town.news().unwrap();
@@ -669,12 +774,13 @@ mod tests {
                 assert_eq!(town.carried.sets_down(), two[1..]);
                 assert_eq!([two[1].x.rem_euclid(0.5), two[1].z.rem_euclid(0.5)], [0.0; 2]);
                 assert!(!town.lays(), "twice at one place");
+                assert_eq!(town.heard().last().map(|own| own.act), Some(Act::Refused));
                 // It went beside the first one: not all of it is where the mouse was.
                 town.goes(Some([0.1 - two[1].x, 0.1 + two[1].z]));
-                town.takes();
+                town.takes(false);
                 assert_eq!(town.news().unwrap().stands.len(), 1);
                 town.goes(Some([0.1, 0.1]));
-                town.takes();
+                town.takes(false);
                 let last = town.news().unwrap();
                 assert_eq!(last.stands.len(), 1);
                 assert!(last.says.starts_with("The last building"));
@@ -705,7 +811,7 @@ mod tests {
                     town.carried.brings(&said.stands[1].cfg);
                     assert!(!said.is_pulled && town.carried.sets_down() == said.stands[1..]);
                     town.goes(Some([60.3, 60.3]));
-                    town.takes();
+                    town.takes(false);
                     assert_eq!(town.news().unwrap().stands.len(), 1);
                     town.does(Order::Turns(1));
                 }

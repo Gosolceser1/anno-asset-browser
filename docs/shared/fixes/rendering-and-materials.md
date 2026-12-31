@@ -79,7 +79,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - OPEN, from "View and light directions of decal parallax (decal_pbr.fx, both games) (2026-12-20, eighteenth pass)": the viewer fades decal parallax by camera distance like a 1800 model; `decal_pbr.fx` scales it by HeightMapFade, a value of the decal's instance data whose writer is UNKNOWN. Solved since: 117 models use their own fade (`parallax_rules.py`).
   SETTLED 2026-12-26 (PROVEN, both installed exes): the instance value is clamp((60 - distance) x 0.0625, 0, 1): 1800 0x141cd0b66 to 0x141cd0bab ([0x14550dda4] 60, [0x14550d54c] 0.0625), written as row0.a; 117 0x1424debb5 to 0x1424dec21 ([0x146324468], [0x1463238b0]), packed into the low byte (0x1424decb9), and always 1 when byte +8 of the decal is 1 (0x1424dec4b). That is the rule we draw. CLOSE: the game takes one distance for the whole decal (+0x70; 117 +0x68; who fills it was not followed), we take each dot's.
 - OPEN, from "Edge smoothing (both games) and Anno 117 sharpening (2026-12-20, nineteenth pass)": 117's SMAA is not ported. Not compared with a game screenshot. `GLMeshRenderer.capture` reads the front buffer, which can hold an older frame under the Windows compositor.
-- OPEN, from "User settings against the shaders (investigation, no code changed) (2026-12-20, twentieth pass)": DLSS also sets `cUpscaleMipBias`; its value is not traced. Nothing here was compared with a game screenshot.
+- OPEN, from "User settings against the shaders (investigation, no code changed) (2026-12-20, twentieth pass)": DLSS also sets `cUpscaleMipBias`; its value is not traced. Nothing here was compared with a game screenshot. **[Job 245, confirmed for 117 / corrected for 1800, 2026-12-31: 1800 sets `cUpscaleMipBias=(1-2^(factor-1))*0.5` for FSR factor modes; 117 sets it in `0x142564bd0` for upscaler kinds 1..4 (`[R+0x4e8]`), formula in Job 245.]**
 - OPEN, from "Anno 117 texture level and colour tables (added) (2026-12-20, twenty-first pass)": the second colour table (LUTTextureTwoPath), which the game mixes in by time of day behind an engine switch, is not used. **[Job 199, WRONG/answered 2026-12-29 for day/night mix: switch confirmed 1 in constructor, trapezoid/weights confirmed, Rust mixes both tables by that rule (daylight_117.rs:61-65); still open in Rust: ambient preset weights/area/weather layers, top-3/originalWeight, non-.exr fallback, engine+0x3bc==2; see ANNO117-OBJECT-CONDITION-BITS.md "Job 199".]** Not compared with a game screenshot. Solved since: the light itself follows the time of day. Rule decoded 2026-12-26 (installed exe): the switch renderer+0xF84 is 1 from the constructor, limits 0.18/0.22/0.79/0.81, `<LUTTexturePath>` weight = day trapezoid × preset weight and `<LUTTextureTwoPath>` = complement × preset weight (`0x142519a50`); see `shaders-117-1800.md`, "Colour grading tables". The Rust program mixes both tables by that rule since 2026-12-26 (`rust/files/src/daylight_117.rs`); the Python window still uses the first one only.
 - OPEN, from "Ambient occlusion of Anno 1800 (2026-12-21)": per-sample inputs with MSAA; LOD dither; an AO map on the second UV set (5 materials). Solved since: the parallel view and the alpha limits, see "Alpha limits of props"; the large-scale occlusion, see "Soft darkening around buildings"; 117's own ambient_ssao.fx, see "Fine darkening in corners of Anno 117".
 - OPEN, from "117 lamps shone too far and too bright (2026-12-22)": whether lamps still look faint at night was not checked again. The two causes named then are gone: the game's eye adaptation (`eye_adaptation_117.py`) and its night (world "Game Night") are in, see "No fire on torches: time of day" in `particles-and-effects.md`.
@@ -1140,3 +1140,810 @@ Storage. PROVEN from the shipped files and shader sources, read 2026-12-28; the 
   an angle is cut. Our picture shows just that: three soft, one cut.
 - Left as shipped. INFERRED: that the running game shows it too (nobody looked). Not read again in the exe: the numbers that the engine hands over for a
   beam (sorter 0x142584ec0), so a beam a little longer or wider in the game would move the edge.
+
+## Job 238 — Anno 117: how the water's reflection ray meets the island's heights (2026-12-30; subagent 238; shipped shader sources first + installed exe below 0x1478ed000; static only)
+
+
+**Read again by `checks`, 2026-12-31: confirmed.** The march over the heights stands so in the shipped `functions_terrain.fxh:908-1020`: it begins 0.1 along the ray, at most 20 looks, after look i (from 0) it goes
+0.2 * 1.5^(i + 1) on, it hits when it is below the ground, then `place = p + (p before - p) * dh / (dh - dh before)` with dh = ground - ray; below the sea, or down without a hit: the colour of the ocean; up
+without a hit: nothing; a hit at the first look is half as bright. `ssr.fx:882-895` asks it only where the search in the picture is not sure (below 1) and the pixel is no solid thing. The pyramid of depths is
+built at 0x1426531d0 and bound at 0x14252552f.
+**Mind, for the sea:** `water_ocean.fx` never takes this result. Without ray tracing it samples the picture mirrored at the sea (`cReflectionColorMap`, :631-643), with ray tracing the ray-traced one (:619-628). So the
+march over the heights is seen in rivers, ponds, basins and other clear things, not in the sea. Not read again: the hierarchical search itself, the format of the pyramid.
+
+**Front summary (answer first).**
+- **Two height stores, in this order:** (1) **SSR path — `cHiZBuffer`**: packed-mip **max-reversed-Z depth pyramid of the whole scene depth buffer** (`cDepthBuffer = q[[renderer+0x560]+0x48]`; islands/buildings/everything in depth), single packed-mip `Texture2D<float>` `"HiZ Max Texture"` (`renderer+0x948`), format declared `r32f`, atlas `(floor(3w/4)) × (floor(h/2))`, built by **"Hierarchical Z Generation"** pass id `0x16` MT_POSTEFFECT body `0x1426531d0` (thunk `0x1422ae580`, registered `0x1422ad0cb`) using shipped `depth_occlusion.fx` (`CopyDepth` + `GenerateSubresources`; `cbDepthCulling { uint2 cBackbufferDims; uint cSubresource; }`); created by `0x142643a20` (also `"HiZ Min Texture"` `renderer+0x940`, readback `"HiZ Min Texture Readback {}"`, levelCount `floor(log2(min))+1` at `renderer+0x978`). `ssr.fx` marches it with **`FFX_SSSR_HierarchicalRaymarch`** (screen-UV hierarchical DDA, reversed depth, mip ±1, **max 128** steps, min occupancy 4, most_detailed_mip 1, hiZMaxLevel `max(max(log2 w,log2 h)-4,1)`, LIFT 0.05 UV, uv_offset 0.005·2^mip/screen, behind 1.02, NEAREST_HIT 2 texels, thickness `cSSRDepthThicknessScale=5.0` with `0.8·thickness` smoothstep, border 0.05·aspect, squared confidence, roughness fade `LinearStep(0.325,0.225,roughness)`).
+  (2) **Terrain fallback — `cTerrainHeightTex`**: used only when `confidence < 1` and pixel is not G-buffer (`!isGbuf`: water/transparent-mask). Two-channel packed height `h = r·256 − 128 + (g·4 − 2)` metres, 2 samples/unit (0.5 m texel), texCoord `(xz + 0.25)·cTerrainSize.zw`, coarse displacement `cTerrainCoarseDisplTex` `lerp(-2,+2)` m (×`1−SampleVegetateMask` under `GCF_ALBION_SESSION`). **`RaymarchTerrain`** (`functions_terrain.fxh:908-1020`): start offset **0.1 m**, steps `0.2·1.5^(i+1)` m for i=0..19 (**max 20**; 0.3, 0.45, 0.675, …), hit when `p.y < h`, linear refine `a = dh/(dh−dhPrev)`, `hit = lerp(p,pPrev,a)`, hit below sea → ocean; first-loop hit ×0.5; miss downward → hard-coded ocean colour (`GammaToLinear(0.05,0.05,0.08)` etc), miss upward → false (sky env cube fallback).
+- **Combine:** ocean `water_ocean.fx` has **no `ENABLE_SSR` branch** — `SampleReflection` (`:616-659`) has `ENABLE_RAYTRACED_REFLECTIONS` → `cReflectMap` ReBLUR unpack else planar `cReflectionColorMap`/`cReflectionDepthMap`; **old `ANNO117-RAYTRACE.md` §1.10 water bullet claiming ENABLE_SSR there is WRONG**. Inland/model water (`water_inland_water.fx:1143-1166`, `model_water.fx:372-397`) and `SampleSpecular` (`functions_lighting_base.fxh:647-693`) under `ENABLE_SSR` sample `cReflectMap` and `lerp(envMap, reflSample.rgb, reflSample.a)` where `.a` = SSR confidence × `(1−cReflectionsFadeout)`. Ocean: `reflected = SampleReflection·reflShadow`, `Fresnel = ComputeFresnel(..., ((IOR_AIR−IOR_WATER)/(IOR_AIR+IOR_WATER))², 3.5)`, `water = (1−F)(diffuse+inscatter) + F·specular + F·reflected`, foam, then coast fade `lerp(refractionColor, water, saturate((y−sceneY)·(2+min(30, depth²·20+(1−beach)·20)) + step(1,sceneY)))`; blend ONE/ONE alpha ZERO/ZERO BlendOp MAX.
+- **Exe below boundary:** Hi-Z pass body `0x1426531d0` gates main view `b[engine+0x3c0]`, `b[renderer+0xbe0]`, effect ready, `b[arg1+0x200]`; loads `data/shaders/fx/depth_occlusion.fx` (`0x1425b55ab`, string `0x14559e120`), binds `cDepthSrc +0x210`, `cMaxDepthDst +0x218` ← `renderer+0x948`, `cMinDepthDst +0x220` ← `renderer+0x940`; CopyDepth dispatch w/2×h/2, then loop levels `i=1..levelCount-2` writing `cbDepthCulling` at `0x14265347a` and technique 1 GenerateSubresources. SSR pass `0x142525300` (pass 0x16 MT_LIGHT, thunk `0x1422ae590`) binds `cHiZBuffer ← q[renderer+0x948]` (`0x14252552f`), `cDepthBuffer ← q[q[renderer+0x560]+0x48]`; `SSRReflectionHistory` → `cReflectMap` bound by `0x142582f10` (MT_LIGHT slot +0x50) when main view & `b[ssr+0x1c9]`; `cReflectionsFadeout = 0` under pure SSR; `cSSRDownscale = [settings+0x200]`. Terrain height texture created by `0x1423db610` `"SessionTerrain m_pHeightTexture"` dims `terrain w×2, h×2` (`0x1423db6de`), cleared/bound as `cTerrainHeightTex` (`0x1423dba06`); who writes its texels is UNKNOWN/protected (comment `CSessionTerrain::EncodeHeightTexBlock` has no exe string).
+- **Viewer today:** `rust/render/src/mirror.rs:11` has no `RaymarchTerrain` fallback; `mirror_117.frag`/`mirror_117_pyramid.frag` implement FFX_SSSR hierarchy on own GL mip chain (`u_pyramid`, `u_downscale`), not the engine packed `(3w/4 × h/2)` atlas; no `depth_occlusion.fx` translation; viewer binds its own `u_water_mirror`/`u_wall_mirror`, not shared `cReflectMap`.
+- **Counts:** 8-row address table (11 headline addresses); 5 numbered formulas + 12 shipped constants; old-note marks 3 CONFIRMED groups + 1 WRONG (RAYTRACE water_ocean ENABLE_SSR, lines 948-951, mark 952) + 1 clarification; UNKNOWN 8; protected 0 read.
+
+
+### Job 238 — Anno 117: reflection ray meets island heights (subagent 238)
+
+Scope: installed `Anno117.exe` (build 390), read-only with `anno_research.exe 117`, code at `>= 0x1478ed000` **not read**
+(protected targets recorded UNKNOWN). Shipped sources extracted into `job238\shaders*`:
+`ssr.fx`, `amd_ffx_sssr.fxh`, `functions_terrain.fxh`, `functions_lighting_base.fxh`, `water_ocean.fx`,
+`model_water.fx`, `water_inland_water.fx`, `depth_occlusion.fx`, `generate_mips.fx`, `constants.fxh`,
+`shared_constants.fxh`, `model_water.fxm`. All line numbers below are from those shipped files.
+
+Date: 2026-12-30. Labels: **PROVEN** = read in shipped source or installed code below the boundary; **INFERRED** /
+**UNKNOWN** as marked.
+
+---
+
+## 0. Short answer
+
+There are **two** height stores the water reflection can test against, in this order:
+
+1. **Screen-space scene depth hierarchy — `cHiZBuffer`** (`ssr.fx:40, 505`, `FFX_SSSR_LoadDepth`).
+   It is not a terrain-only height map: it is the **max-reversed-Z depth pyramid of the whole scene depth buffer**
+   (`cDepthBuffer` = `q[[renderer+0x560]+0x48]`), i.e. islands, buildings and everything drawn into depth. It is a single
+   packed-mip `Texture2D<float>` (format **r32f**, `depth_occlusion.fx:7-8`) named **"HiZ Max Texture"**
+   (renderer `+0x948`), built by the **"Hierarchical Z Generation"** pass (`0x1426531d0`, pass id `0x16`, MT_POSTEFFECT)
+   using shipped **`data/shaders/fx/depth_occlusion.fx`** (`CopyDepth` + `GenerateSubresources`).
+   The reflection ray is marched through it by **`FFX_SSSR_HierarchicalRaymarch`** (hierarchical DDA in screen-UV space:
+   screen `[0,1]²`, reversed depth, cell-boundary intersections, mip ±1 per step, at most **128** steps).
+2. **World-space terrain height map — `cTerrainHeightTex`** (coarse session height map, two-channel BC5-like packed
+   height; `functions_terrain.fxh:309-400`), only if the pixel is **not** a G-buffer pixel (`!isGbuf`: water /
+   transparent-mask pixels) and screen-space confidence is `< 1` (or no valid hit).
+   `RaymarchTerrain` (`functions_terrain.fxh:908-1020`) marches the reflected world ray in world metres through the
+   packed terrain height (`p.y < h`), geometric steps `0.2 · 1.5^(i+1)` m, **20** steps max, one linear refinement,
+   and shades the hit with the coarse terrain albedo/tint/grit/normal/sun/ambient.
+
+Fallback if neither hits: if `RaymarchTerrain` also fails and the reflected ray points upward (`rayDirWS.y >= 0`) it
+returns 0; then `ssr.fx` keeps `confidence = 0`, `reflRadiance = 0`, and the water shader falls back to the ambient
+specular cube map `GetAmbientLightSpecularOcean(reflView, mipLevel)` (`water_ocean.fx:646-658`; cube mip by roughness,
+mip forced ≥ 2 and normal flattened beyond 400→800 m). If the ray points downward and misses terrain, the terrain
+march returns a hard-coded rough **ocean colour** (not sky), `RaymarchTerrain:960-971`.
+
+**Important correction (old notes):** shipped ocean `water_ocean.fx` does **not** sample the SSR map (`cReflectMap`)
+directly under `ENABLE_SSR`. Its `SampleReflection` (`water_ocean.fx:616-659`) has only:
+`#if defined(ENABLE_RAYTRACED_REFLECTIONS)` → `cReflectMap` texel fetch + `REBLUR_BackEnd_UnpackRadianceAndNormHitDist`
+(`:620-628`), `#else` → planar reflection maps `cReflectionColorMap` / `cReflectionDepthMap` (`:631-643`).
+In the extracted shipped sources sampled, `ENABLE_SSR` occurs in `functions_lighting_base.fxh:632` (combined gate also at :660), `model_water.fx:380` and `water_inland_water.fx:1151` — not in `water_ocean.fx`. (See §5, WRONG mark at `ANNO117-RAYTRACE.md:948-951`, mark line 952 — not :934.)
+
+The hierarchy is fed from the current frame's scene depth written earlier in the frame; the Hi-Z binding is registered
+before the SSR binding in pass `0x16`; `SSR computation` (`0x142525300`) binds `cHiZBuffer ← q[renderer+0x948]` and
+writes `SSRReflectionHistory` → `cReflectMap`, which is what opaque/water surfaces sample later
+(`0x142582f10`). `cReflectionsFadeout` is 0 under pure SSR (`0x142564bd0`, field `cbPerFrame+0x164`).
+
+---
+
+## 1. Shipped shader sources — exact algorithm
+
+### 1.1 Which texture holds the heights (SSR path)
+
+`ssr.fx`:
+- `:40 Texture2D<float> cHiZBuffer;`
+- `:54 Texture2D_PotentialMS<float> cDepthBuffer;`
+- `:45-46 cTransparentMask`, `cTransparentDepth` (float4; `.r` = depth of the transparent reflector mask).
+- `FFX_SSSR_LoadDepth(int2 texel, int level)` (`ssr.fx:490-506`):
+  ```
+  level += cSSRDownscale
+  if level == 0: return cDepthBuffer[texel].r           (MSAA: sample 0)
+  return cHiZBuffer[ texel + hiZMipOffsets[level] ].r
+  ```
+  The packed mip atlas offsets are built per workgroup in `csTraceSSR` (`ssr.fx:747-772`):
+  ```
+  src = size(cDepthBuffer) >> 1
+  hiZMipOffsets[0] = 0; hiZMipOffsets[1] = 0
+  offset.x += src.x
+  for i = 2..15:
+      hiZMipOffsets[i] = offset
+      src = max(src >> 1, (1,1))
+      offset.y += src.y
+  ```
+  So mip 1 is at (0,0), mip 2 at (w/2, 0), mip 3 at (w/2, h/4), mip 4 at (w/2, h/4+h/8), …
+  `most_detailed_mip = 1` (`ssr.fx:802`); `hiZMaxLevel = max(max(log2(w),log2(h))-4, 1)` (`:791`), where `w,h` are
+  the render-buffer size **before** the `cSSRDownscale` shift of `ssrSize` (`:788-795`). `isGbuf` comes from
+  `SampleSSRData` (`:328-415`): if `cTransparentDepth[texel] > cDepthBuffer[texel]` the surface is the transparent
+  reflector (normal = `normalize(-1+2*mask.rgb)`, roughness = `mask.a`, depth = transparent depth, returns false);
+  else it is a G-buffer pixel (normal from `cNormalsBuffer`, gloss from `cMetallicGlossBuffer.r` or `cNormalsBuffer.a`
+  in forward, roughness = `1 - gloss`, returns true).
+
+`cSSRDownscale` is the cbuffer field (`ssr.fx:82`) = object `+0x1b0` = `[settings+0x200]`, written to `cbSSR` at
+`0x142525979/7c`; it shifts SSR resolution AND the Hi-Z mip index (level = current_mip + downscale), which matches the
+packed layout above because the Hi-Z atlas was built at full-resolution mips 1..N. **PROVEN** (shader text).
+
+### 1.2 Exact screen-space ray-march step formula
+
+Origin/direction (`ssr.fx:795-830`, from shipped source):
+```
+uv  = (coords + 0.5) / ssrSize                       // ssrSize = max(1, renderSize >> cSSRDownscale)
+sample surface from SampleSSRData -> depth z, roughness, normalWS, isGbuf
+screen_origin = float3(uv, depth)
+view_ray      = FFX_DNSR_Reflections_ScreenSpaceToViewSpace(screen_origin)   // VSFromTS
+view_dir      = normalize(view_ray)
+view_normal   = mul(float4(normalize(normalWS),0), cCameraBuffer[CAMERA_JITTERED].MtxView).xyz
+reflected_dir = SampleReflectionVector(view_dir, view_normal, roughness, coords)
+                // blue-noise (cBlueNoiseTexRG, uv = coords + (++seed)*frameCounter*uint2(8821,13487), %64)
+                // GGX VNDF hemisphere, roughness squared, u clamped [0.05,0.95],
+                // reflected_direction = reflect(-view_dir_tbn, sampled_normal_tbn)
+screen_dir = ProjectDirection(view_ray, reflected_dir, screen_origin, cCameraBuffer[CAMERA_JITTERED].MtxProj)
+             // project(origin+dir) - project(origin), clip -> uv (y flipped), z kept
+screen_origin += 0.05 * screen_dir                  // LIFT 0.05 (screen-UV units)
+```
+`ProjectPosition` (`ssr.fx:114-121`): `p = (origin,1)*MtxProj` (row-vector convention via `MUL`), `p.xyz /= p.w`,
+`p.xy = 0.5*p.xy + 0.5`, `p.y = 1 - p.y`. `ProjectDirection` returns `project(origin+dir) - project(origin)`.
+`ScreenSpaceToWorldSpace` (`:620-626`) uses `MtxProjInv * inverse(MtxView)` of `CAMERA_JITTERED`.
+
+**Number of steps and constants** (`ssr.fx:815-817`):
+- `minTraversalOccupancy = 4u`
+- `maxTraversalInterSections = 128`
+- `isMirror = FFX_DNSR_Reflections_NeedsFullResTracing(roughness)` = `roughness <= 0.01` (from
+  `amd_ffx_denoiser_reflections_common.fxh`; also cited in RENDER-CORE §12.6)
+- `most_detailed_mip = 1u`.
+These are compile-time constants in `csTraceSSR`, **not** cbuffer values. **PROVEN** from shipped source.
+
+**March** (`amd_ffx_sssr.fxh:27-165`, `FFX_SSSR_HierarchicalRaymarch`):
+```
+inv_direction = all(direction != 0) ? 1.0/direction : FFX_SSSR_FLOAT_MAX
+current_mip = most_detailed_mip
+current_mip_resolution = screen_size * pow(0.5, current_mip)
+uv_offset = 0.005 * exp2(most_detailed_mip) / screen_size     // signed by direction sign
+floor_offset = (direction.x < 0 ? 0 : 1, direction.y < 0 ? 0 : 1)
+
+InitialAdvanceRay:
+  mip_pos = current_mip_resolution * origin.xy
+  xy_plane = (floor(mip_pos) + floor_offset) / current_mip_resolution + uv_offset
+  t.xy = (xy_plane - origin.xy) * inv_direction.xy
+  current_t = min(t.x, t.y)
+  position = origin + current_t * direction
+
+loop while i < 128 && current_mip >= 1 && !low_occupancy:
+  mip_pos = current_mip_resolution * position.xy
+  surface_z = FFX_SSSR_LoadDepth(mip_pos, current_mip)
+  AdvanceRay:
+    xy_plane = (floor(mip_pos) + floor_offset) / current_mip_resolution + uv_offset
+    boundary_planes = float3(xy_plane, surface_z)
+    t = boundary_planes * inv_direction - origin * inv_direction
+    // inverted depth range: z plane only counts when direction.z < 0
+    t.z = direction.z < 0 ? t.z : FFX_SSSR_FLOAT_MAX
+    t_min = min(t.x, t.y, t.z)
+    above_surface = surface_z < position.z            // inverted depth: larger z = nearer
+    allowBehind   = mostDetailed(mip==1) && surface_z > 1.02 * position.z
+    if !above_surface && allowBehind: t_min = min(t.x, t.y)
+    current_t = (above_surface || allowBehind) ? t_min : current_t
+    position  = origin + current_t * direction
+    if allowBehind && !above_surface: return 0
+    if t_min == t.z && !allowBehind: return -1         // hit depth plane: go to finer mip
+    if above_surface && t_min != t.z: return +1        // crossed xy cell: go coarser
+    return allowBehind ? 0 : -1
+  if skipped_tile != 0:
+      if skipped == -1 || current_mip <= highest_mip:
+          current_mip += skipped
+          current_mip_resolution *= skipped == 1 ? 0.5 : 2
+      // refute fix: condition is skipped_tile == -1 || current_mip <= highest_mip; at current_mip == highest_mip a +1 IS applied (reaches highest_mip+1); -1 clamps
+  ++i
+  low_occupancy = !is_mirror && WaveActiveCountBits(true) <= 4
+  if position.x != saturate(position.x) || position.y != saturate(position.y):
+      broken = true; break
+valid_hit = (i <= 128) && !broken
+```
+Units: `origin`, `position`, `direction` are **screen UV space** (`[0,1]`, depth component is the reversed-Z depth
+buffer value `[0,1]`, where 1 = near and 0 = far; `direction` is `ProjectDirection` in UV/depth, not normalised);
+`current_mip_resolution` is texels; `surface_z` is reversed-Z depth sampled from mip `current_mip` at
+`floor(mip_pos)` (mip 1 = packed mip at (0,0), mips ≥2 at offsets above). `1.02` is the "behind surface" tolerance,
+`0.005` texel overshoot into the next cell, `0.05` origin lift. **PROVEN**.
+
+The alternative `SSR_Raymarch` (`ssr.fx:630-740`, cell-boundary Hi-Z with `behindZThreshold = 0.01`) is **not called**
+— the call is commented out at `ssr.fx:831`; the active call is `FFX_SSSR_HierarchicalRaymarch` at `ssr.fx:830`.
+
+### 1.3 Hit validation, thickness and screen-space confidence
+
+`ssr.fx:833-843`:
+```
+world_origin = ScreenSpaceToWorldSpace(screen_origin)
+world_hit    = ScreenSpaceToWorldSpace(hit)
+world_ray    = world_hit - world_origin
+f            = abs(normalize(world_ray).y)            // computed but NOT used: thickness line is commented out
+thickness    = cSSRDepthThicknessScale                // = object +0x1c0, cbSSR offset 12, 5.0 (ctor address not fully read)
+confidence   = valid_hit ? FFX_SSSR_ValidateHit(hit, uv, world_ray, ssrSize, thickness) : 0
+world_ray_length = length(world_ray)                  // metres, written to cRayLengthsRW[coords]
+```
+`FFX_SSSR_ValidateHit` (`amd_ffx_sssr.fxh:167-216`, **PROVEN**):
+```
+if any(hit.xy < 0) || any(hit.xy > 1): return 0
+manhattan = abs(hit.xy - uv) * pow(2, cSSRDownscale)
+if all(manhattan < 2 / screen_size): return 0           // NEAREST_HIT 2 texels
+texel = int2(screen_size * hit.xy)
+surface_z = FFX_SSSR_LoadDepth(texel / 2, 1)
+if surface_z == 0.0: return 0                           // inverted depth: background
+view_surface = FFX_SSSR_ScreenSpaceToViewSpace(float3(hit.xy, surface_z))   // VSFromTS
+view_hit     = FFX_SSSR_ScreenSpaceToViewSpace(hit)
+distance     = length(view_surface - view_hit)          // view-space metres
+fov    = 0.05 * float2(screen_size.y / screen_size.x, 1) // BORDER 0.05 (x in aspect-corrected units)
+border = smoothstep(0, fov, hit.xy) * (1 - smoothstep(1 - fov, 1, hit.xy))
+vignette = pow(border.x * border.y, 0.5)
+confidence = 1 - smoothstep(0.8 * depth_buffer_thickness, depth_buffer_thickness, distance)
+confidence *= confidence                                // squared
+return vignette * confidence
+```
+- **Thickness / bias**: `THICKNESS_START 0.8` (`0.8 * thickness` inside smoothstep) and `thickness =
+  cSSRDepthThicknessScale = 5.0`; depth compare is **reversed-Z** (`above_surface = surface_z < position.z`,
+  background `surface_z == 0`, "behind" tolerance `surface_z > 1.02*position.z`).
+- **Early exit**: out-of-screen (`broken`), mip < 1, 128 iterations, or wave low occupancy (`!is_mirror` and
+  `WaveActiveCountBits(true) <= 4`). No in-march hit test on a single depth sample happens apart from the
+  `AdvanceRay` return code; hit refinement is only the final ValidateHit test at the reached position (no binary
+  search / secant step in the shipped SSR path).
+- **Refinement** happens in the **terrain** fallback only (§1.4).
+
+### 1.4 Colour fetch and the terrain height fallback
+
+`ssr.fx:845-897`:
+```
+reflRadiance = 0
+if confidence > 0:
+    prevHit = FFX_DNSR_Reflections_WorldSpaceToScreenSpacePrevious(world_hit)  // CAMERA_MAIN Prev matrices
+    lastFrameTexelPos = uint2(ssrSize * prevHit.xy) << cSSRDownscale
+    reflRadiance = cLastFrameColor[lastFrameTexelPos]        // MSAA texel fetch / bilinear cLinearClampSampler
+    if length(reflRadiance) > 5: reflRadiance *= 5 / length(reflRadiance)   // colour clamp BRIGHTEST 5
+    if any isnan(reflRadiance): confidence = 0; reflRadiance = 0
+
+if confidence < 1.0 && !isGbuf:
+    mtxViewInv = inverse(CAMERA_JITTERED.MtxView)
+    reflectedDirPosWS = mul(float4(view_space_ray + view_space_reflected_direction, 1), mtxViewInv).xyz
+    rayStartWS = world_origin
+    rayDirWS   = normalize(reflectedDirPosWS - rayStartWS)
+    if RaymarchTerrain(terrainColor, rayStartWS, rayDirWS, coords):
+        reflRadiance = lerp(terrainColor, reflRadiance, confidence)
+        confidence   = 1.0
+
+confidence *= LinearStep(cSSRRoughnessThreshold, cSSRRoughnessThreshold - 0.1, roughness)
+```
+
+**Terrain height texture** (`functions_terrain.fxh:309-400`, **PROVEN from source**):
+- `cTerrainHeightTex` is a **two-channel packed height** (comment: "Both BC5 texture channels"; `.rg` sampled
+  linear, sampler `cLinearClampSampler`; `UnpackTerrainHeightSample`):
+  ```
+  approx = h.r * 256 - 128
+  error  = h.g * 4.0 - 2.0
+  heightWS = approx + error                 // world units (metres)
+  ```
+- Sampled at `texCoord = (positionWS.xz + 0.5/2) * cTerrainSize.zw`; `COARSE_HEIGHT_MAP_RESOLUTION = 2` samples
+  per world unit (`texelSizeWS = 0.5 m`, half-texel offset 0.25 m; `cTerrainSize.zw` = reciprocal terrain width/depth).
+  `g_UseHighPrecisionTerrainHeightSampling` false in normal shaders → plain `SAMPLETEXTURE2D_LOD(..., 0).rg`.
+- Coarse displacement (`respectCoarseDisplacement = true` in `RaymarchTerrain`): adds
+  `cTerrainCoarseDisplTex[texCoord].r` remapped `lerp(-2, +2)` world units; in the Albion session
+  (`GCF_ALBION_SESSION`) multiplied by `(1 - SampleVegetateMask(positionWS))` (drained marsh).
+
+**`RaymarchTerrain`** (`functions_terrain.fxh:908-1020`, **PROVEN**):
+```
+INITIAL_RAY_OFFSET = 0.1 (m)
+STEP_SIZE_FACTOR   = 0.2
+STEP_SIZE_BASE     = 1.5
+MAX_STEPS          = 20
+p = rayStartWS + rayDirWS * 0.1
+pPrev = rayStartWS
+h = SampleTerrainHeightMap(rayStartWS, true); dh = h - rayStartWS.y; dhPrev = 0
+for i = 0 .. 19:
+    h = SampleTerrainHeightMap(p, true)
+    dhPrev = dh; dh = h - p.y
+    if p.y < h: hit = true; hitInFirstLoop = (i == 0); break
+    pPrev = p
+    p += rayDirWS * 0.2 * 1.5^(i+1)          // step sizes 0.3, 0.45, 0.675, ... m (sum ≈ 665 m)
+if !hit:
+    if rayDirWS.y < 0: resultColor = oceanColor; return true
+    return false                              // fallback leaves confidence < 1 (sky env cube used by water)
+a = dh / (dh - dhPrev)
+hitWS = lerp(p, pPrev, a)                     // linear refinement between previous and current sample
+if hitWS.y < 0: resultColor = oceanColor; return true   // hit below sea level -> water plane
+n = SampleTerrainNormal(hitWS, 1.0, true)     // 3 height samples, offset 0.25*offsetFactor
+albedo = SampleTerrainCoarseAlbedo(hitWS)     // cTerrainCoarseAlbedo, gamma->linear
+nDotL  = saturate(-dot(n, cLgtDirection))
+shadow = 1.0                                  // no shadow lambert term in this rough march
+BlendTerrainGrit(albedo,...); albedo *= SampleTintMap(hitWS)
+resultColor = ((cLightBuffer[0].LgtDiffuse * nDotL * 1.0) + GetAmbientLightDiffuse(n)) * albedo
+if hitInFirstLoop: resultColor *= 0.5         // ray started inside terrain (finer mesh than coarse map)
+return true
+```
+`oceanColor` (`:913-919`): `oceanAlbedo = GammaToLinear(0.05,0.05,0.08)` (comment: TODO real ocean colour),
+`oceanNDotL = saturate(-cLgtDirection.y)`, `oceanReflection = GetAmbientLightSpecular(rayDirWS*(1,-1,1), 0)`,
+`oceanDiffuse = oceanAlbedo * cLightBuffer[0].LgtDiffuse * oceanNDotL`,
+`oceanBaseVisibility = (1 - Pow4(1 - abs(rayDirWS.y))) * 0.3 + 0.7`,
+`oceanColor = lerp(oceanReflection, oceanDiffuse, oceanBaseVisibility)`.
+
+### 1.5 Result stored, denoised, and combined with water colour
+
+- Result per SSR pixel: `cIntersectionResultRW[coords] = float4(reflRadiance, confidence)` and
+  `cRayLengthsRW[coords] = world_ray_length`; copied to quad partners marked in the packed ray coords
+  (`ssr.fx:902-927`; `cSSRSamplesPerQuad = 1` keeps 1 ray per 2×2 quad except mirror surfaces which trace all
+  pixels). Spatial resolve (roughness > 0.01), temporal resolve (`temporalStability = 0.99`, history reprojection),
+  then `SSRTarget0` is copied to `SSRReflectionHistory` (`0x142525e09..26`) = consumer **`cReflectMap`**.
+- **Opaque/water `SampleReflectionMap`** (`functions_lighting_base.fxh:630-641`):
+  ```
+  #if ENABLE_SSR: size = GetTextureSize(cReflectMap) << cReflectionDownscale
+                  return SAMPLETEXTURE2D_LOD(cReflectMap, cLinearClampSampler, float2(pixelPos+0.5)/size, 0)
+  #elif ENABLE_RAYTRACED_REFLECTIONS: return TEXELFETCH2D(cReflectMap, pixelPos, 0)
+  #else: return 0
+  ```
+  `SampleSpecular` (`:647-693`): `envMap = GetAmbientLightSpecular(reflDir, maxLod*roughness)` (times
+  `specOcclusion` unless RT reflections); if `GCF_BACKBUFFER_PASS` and not `BRDF_FLAG_DISABLE_REFLECTIONS`:
+  `depth = ViewZToDepthInf(ProjDesc.x, viewZ)` (viewZ from `CAMERA_JITTERED.MtxView`), `transparentDepth =
+  cReflectTransparentDepth[PixelPos >> cReflectionDownscale].r`; if `depth >= transparentDepth`:
+  `reflSample = SampleReflectionMap(PixelPos); reflSample.a *= (1 - cReflectionsFadeout)`, else `reflSample.a = 0`;
+  returns `lerp(envMap, reflSample.rgb, reflSample.a)`.
+- **Inland water / model water** (`water_inland_water.fx:1143-1166`, `model_water.fx:372-397`, **PROVEN**):
+  under `ENABLE_SSR || ENABLE_RAYTRACED_REFLECTIONS` and `GCF_BACKBUFFER_PASS`:
+  `reflSample = SampleReflectionMap(pixelPos); reflSample.a *= (1 - cReflectionsFadeout); return
+  lerp(envMap, reflSample.rgb, reflSample.a);` (no transparent-depth test; the water pixel itself is the reflector).
+  `reflSample.a` is the **confidence** (0..1) after denoising, not a fixed blend factor.
+- **Ocean** (`water_ocean.fx:616-659, 663-717`, **PROVEN**):
+  ```
+  refl = 0
+  #if ENABLE_RAYTRACED_REFLECTIONS
+      refl = TEXELFETCH2D(cReflectMap, uint2(input.Position.xy), 0)
+      refl = REBLUR_BackEnd_UnpackRadianceAndNormHitDist(refl); refl.a = 1.0 - refl.a
+      refl.a *= 1.0 - cReflectionsFadeout
+  #else  // planar reflection path (no ENABLE_SSR branch here)
+      positionReflectTS = MUL(float4(ws.x, -max(0, ws.y), ws.z, 1), MtxViewProjTex).xyw;
+      positionReflectTS.xy /= positionReflectTS.z
+      reflectionCoord = positionReflectTS.xy + surface.NormalWS.xz * scene.ReflectionOffsetFactor
+      reflectionDepth = SAMPLEDEPTH(cReflectionDepthMap, cPointClampSampler, reflectionCoord)
+      reflectionCoordOffset = float2(0, saturate(dot(CamDirection.xz, NormalWS.xz)) * 0.5 * reflectionDepth)
+      reflectionCoord -= reflectionCoordOffset
+      refl = SAMPLETEXTURE2D_LOD(cReflectionColorMap, cLinearClampSampler, reflectionCoord, surface.Roughness)
+      planarReflection = AbsPow(dot((0,1,0), NormalWS), 128.0)
+      refl.a *= planarReflection
+  #endif
+  maxLod = cPrefilteredSpecCubeSizeLog2; mipLevel = maxLod * surface.Roughness
+  distToPixelWS = length(ws - CamPosition)
+  mipLevel = lerp(mipLevel, max(mipLevel, 2), LinearStep(400, 800, distToPixelWS))
+  normal = lerp(NormalWS, (0,1,0), (1 - Roughness) * LinearStep(400, 800, distToPixelWS))
+  reflView = reflect(normalize(ws - CamPosition), normal)
+  envMap = GetAmbientLightSpecularOcean(reflView, mipLevel) * cAmbientLightFactorOcean  // from cPrefilteredSpecularCube
+  return lerp(envMap, refl.rgb, refl.a)
+  ```
+  `ReflectionOffsetFactor` (`water_ocean.fx:321-336`): `(1 - saturate(distToPixelWS/256)) * 0.2 +
+  Pow8(saturate(-dot(reflectedViewWS, pixelToCamWS))) * 0.5`, wave normal offset in `:634`, refraction offset
+  `NormalWS.xz * ReflectionOffsetFactor * 0.4 * saturate(positionWS.y - scenePositionWS.y)` (`:526`).
+  Ocean combination (`psOcean`, `:691-717`):
+  ```
+  reflected = SampleReflection(input, surface, scene) * reflShadow      // reflShadow = lerp(1, shadow, cWaterShadowReflectionIntensity)
+  fresnel0Sqrt = (IOR_AIR - IOR_WATER) / (IOR_AIR + IOR_WATER)
+  fresnel0 = fresnel0Sqrt * fresnel0Sqrt
+  fresnelPower = 3.5
+  fresnelFactor = ComputeFresnel(CAMERA_JITTERED, positionWS, NormalWS, fresnel0, 3.5)
+  waterColor  = (1 - fresnelFactor) * (diffuse + churn.Inscatter) + fresnelFactor * specular
+  waterColor += fresnelFactor * reflected
+  waterColor  = BlendFoamColor(...)
+  transparency = saturate((positionWS.y - scene.ScenePositionWS.y) *
+                          (2 + min(30, waterInfo.Depth^2 * 20 + (1 - waterInfo.Beach) * 20)))
+  transparency = saturate(transparency + step(1, scene.ScenePositionWS.y))
+  waterColor   = lerp(scene.RefractionColor.rgb, waterColor, transparency)   // coast/edge fade to refraction
+  ```
+  So the reflection is added **weighted by Fresnel × confidence(alpha) × reflShadow**, then foam, then a
+  height/depth-driven coast fade toward refracted scene colour; ocean output `Alpha = output.Color.a` (`:818-819`).
+  Blend state of the ocean pass (`:1115-1120`): `SrcBlend ONE`, `DstBlend ONE`, alpha ZERO/ZERO, `BlendOp MAX`
+  (additive transparent pass); SSR/ocean mask output (`:942-944`): `NormalRoughness = float4(0.5+0.5*n, 0.5+0.5*
+  saturate(roughness))`, comment says roughness remapped `[0.5,1)->[0,1)` later; in `ssr.fx` `SampleSSRData` uses
+  `transparent.a` directly (no remap; see RENDER-CORE §12.9 gap 2, confirmed in shipped text).
+- **SSR off / no hit / roughness fade**:
+  - Roughness fade in `csTraceSSR` (`ssr.fx:900`):
+    `confidence *= LinearStep(cSSRRoughnessThreshold, cSSRRoughnessThreshold - 0.1, roughness)` with
+    `cSSRRoughnessThreshold = 0.325` → confidence 1 at roughness ≤ 0.225, 0 at ≥ 0.325.
+  - `FFX_DNSR_Reflections_HasReflection(r) = r < cSSRRoughnessThreshold` (classification; no rays above 0.325;
+    mirror roughness ≤ 0.01 traces every pixel, others 1 ray / 2×2 quad).
+  - Temporal history `cReflectionHistory` sampled/mixed in temporal resolve; NaN radiance resets confidence to 0.
+  - If SSR is off (`ENABLE_SSR` undefined / `cReflectMap` null), `SampleReflectionMap` returns 0 and
+    `SampleSpecular` returns `envMap` (ambient specular cube) — i.e. sky/probe only, no scene mirror.
+    In `water_inland_water`/`model_water` `lerp(envMap, refl.rgb, refl.a)` with `a = 0` gives `envMap`;
+    `cReflectionsFadeout` (cbPerFrame+0x164, 0 under pure SSR) further scales reflection alpha.
+
+---
+
+## 2. From the exe below `0x1478ed000`
+
+### 2.1 Who fills the Hi-Z depth texture, and when
+
+- **Scene depth source**: `q[[renderer+0x560] + 0x48]` — same handle SSR binds to `cDepthBuffer`
+  (`0x14252538f-3b6` loads `q[renderer+0x560]+0x48` into v4; `0x14252539a` reads `q[renderer+0x948]` for Hi-Z).
+  Renderer singleton `[0x1472e72f0]`.
+- **Hi-Z pass**: **"Hierarchical Z Generation"**, pass id `0x16` (22), MT slot `MT_POSTEFFECT` (38), thunk
+  `0x1422ae580` (`jmp 0x1426531d0`; registered at `0x1422ad0cb`; the same pass id also carries **"SSR computation"**
+  MT_LIGHT slot 9, thunk `0x1422ae590` → `0x142525300`, registered at `0x1422ad0f3`; bytes at both sites are the
+  call to `0x1422b5170`, pass id `0x16` in `dl`/argument). **PROVEN** (bytes + `short 0x1426531d0`, `0x142525300`).
+- **Body `0x1426531d0`** (1392 B, 3 parts; **PROVEN**, bytes in `job238\hiz_code.txt`):
+  - Gates: `q[0x1472e72f0]` renderer; `b[engine+0x3c0]` must be main view (`0x1426531f9: 80 B8 C0 03 00 00 00 cmp
+    byte [rax+3C0h],0; je 0x142653735`); `b[[renderer]+0xbe0] != 0` (`0x14265320b: 80 BF A0 02 00 00 00 cmp byte
+    [rdi+2A0h],0`, rdi=renderer+0x940 → renderer+0xbe0, set to 1 in init `0x1425b510e: c6 87 e0 0b 00 00 01` (ModRM 87 = `[rdi+0xbe0]`; refute byte fix) );
+    effect non-null, both textures non-null, effect ready `b[effect+0x155]`, and `b[arg1+0x200] != 0`.
+  - Effect: `rbx = q[renderer+0xda8]` (`0x142653253: 48 8B 9A A8 0D 00 00`). This is the effect loaded at
+    `0x1425b55ab` in renderer init `0x1425b50d0`: **`"data/shaders/fx/depth_occlusion.fx"`** (`0x14559e120`).
+    `0x1425b50d0` also calls `0x142643a20(renderer+0x940, resolution)` (`0x1425b519e`), creates the two Hi-Z
+    textures and readback buffers, and `0x142644ca0(renderer+0x940)`.
+  - Textures: `r12 = q[renderer+0x940]` (`0x14265325a: 4C 8B 27`), `r13 = q[renderer+0x948]`
+    (`0x14265325d: 4C 8B 6F 08`); depth `r15 = q[q[renderer+0x560]+0x48]` (`0x14265327d/84`).
+  - Binding (effect-ready listener `0x142650bd0` resolves names into the pass object):
+    `cDepthSrc` → `+0x210` (`0x142650c12..c60`), `cMaxDepthDst` → `+0x218` (`0x142650c6c..cbf`),
+    `cMinDepthDst` → `+0x220` (`0x142650ccb..d20`), plus `cbDepthCulling` name check (`0x142650d4d..`).
+    In `0x1426531d0`: `+0x210` ← depth (`0x14265331f`), `+0x220` ← **r12 = renderer+0x940 = HiZ Min Texture**
+    (`0x142653354`), `+0x218` ← **r13 = renderer+0x948 = HiZ Max Texture** (`0x142653389`).
+  - Technique 0 = `CopyDepth` (`csCopyDepthBuffer`, 8×8): dispatched `ceil(w/2/8) × ceil(h/2/8)` groups
+    (`0x1422b54b0`→width, `0x1422b5550`→height; `0x1426533fa` call ctx vt+0xE0 with `(((w+7)>>3)+1)>>1`,
+    `(((h+7)>>3)+1)>>1`). Writes `cMaxDepthDst`/`cMinDepthDst` at the first packed block (w/2 × h/2):
+    `AddSubresource0` = max/min over up to 3×3 source texels per 2×2 block, with a 4-neighbour hole fill
+    (`SampleDepthFixHoles`), MSAA max over samples (`depth_occlusion.fx:18-109, 180-184`).
+  - Level loop: `levelCount = i[renderer+0x978]` (`0x14265340a: 8B 47 38`, rdi=renderer+0x940; set in
+    `0x142643a20` to `floor(log2(min(w,h)))+1` via popcount/log2 table `0x1455729b0` + 1,
+    `0x142643b3a..b61`). Loop `i = 1 .. levelCount-2` (`0x14265340d dec eax`, `0x142653667 inc r12d`, `cmp/jb`):
+    binds r12/r13 at context vt+0x1D0 (`0x142653460`, `0x142653474`), writes cbuffer **`cbDepthCulling`**:
+    12 B {`uint2 cBackbufferDims` = (w,h) at arg1+0x228 (0x142653443/47a), `uint cSubresource` = level i at
+    arg1+0x230 (`0x14265347a: 44 89 A7 30 02 00 00`)} through binding arg1+0x208 (vt+0x48/vt+0x30/vt+0x38/vt+0x50,
+    `0x1426534d8..543`), then technique 1 = `GenerateSubresources` (`csGenerateSubresource`, `AddNextSubresource`,
+    `depth_occlusion.fx:113-176, 189-192`) dispatched with each iteration's halved group dims (`0x1426535d9..5f4`).
+    `AddNextSubresource` for `cSubresource = i` generates packed mip `i+1`: it reads source at subresource-block
+    offsets (mip 1 block at (0,0), mip 2 at (w/2,0), mip 3 at (w/2,h/4)…) and writes min/max of the 2×2 (or 3×3
+    at odd sizes) block at `dstBegin`. So packed mips 1..levelCount-1 are produced; full-res mip 0 is never stored.
+  - After the loop: `0x14265367d..6ff` prepares a post-effect submission (`vt+0x158` on context with
+    arg1+0x288/0x290 readback sizes from `0x142643a20`), **not** part of the march.
+  - Per-frame update `0x1425b62f0` (slot in table `0x145597038`) calls `0x142644e20(renderer+0x940)` at
+    `0x1425b63d2` (Hi-Z readback/update path) and `0x142644ca0` is also called at end of init; the GPU build
+    itself is the registered pass above.
+- **Creation `0x142643a20(renderer+0x940, resolution)`** (**PROVEN**):
+  - `s_5b8/s_5d8 = (arg2 >> 2) + (arg2 >> 1)` = **3/4 of width**, `s_5b6/s_5d6 = height >> 1` = **1/2 of height**
+    (packed mip atlas dimensions; `0x142643c12..c24`, `0x142643c88..c9c`) — matches `hiZMipOffsets` layout exactly.
+  - `"HiZ Min Texture"` (`0x1455a4be8`, 15 chars, `0x142643c88`) created via `[0x1472e7300]` vt+0x34 → stored
+    `q[arg1]` = **renderer+0x940** (`0x142643cc7..d33`).
+  - `"HiZ Max Texture"` (`0x1455a4c08`, 15 chars, `0x142643e41`) created via `0x14af8edb0(texture manager, &desc,
+    &name, 0, 0)` (`0x142643e72`) → stored `q[arg1+8]` = **renderer+0x948**.
+  - Descriptor raw fields (min: `s_5b0 = 0xcfff`, `s_5ae = 2`, `s_5ab = 11`; max: `s_5d0 = 0x2cfff`,
+    `s_5cc = 0x1000b14`, `s_5c6 = -106`): exact DXGI format enum not decoded from the descriptor; the shader
+    declares both UAVs **`RWTEX_FORMAT("r32f")`** (`depth_occlusion.fx:7-8`) and `cHiZBuffer` is
+    `Texture2D<float>` (`ssr.fx:40`). Typed usage: both min/max are UAV-written (`csCopyDepthBuffer` /
+    `csGenerateSubresource`), SRV-read as `cHiZBuffer` (max) in `ssr.fx` and as `cMaxDepthDst/cMinDepthDst` in
+    the readback path (`"HiZ Min Texture Readback {}"`, `0x142643ff6`, buffer size `t15 = w_rb*h_rb*2`,
+    `0x142643f47` where `w_rb/h_rb` = readback tile dims at renderer+0x978? actually arg1+0x290/+0x294).
+    No mip chain on the D3D resource: the "mips" are packed into one 2D atlas of size `(3w/4) × (h/2)`
+    (mips 1..log2(min)+); no DXGI mip levels described (`s_5ae=2`, `s_5ab=11` unknown semantics → **UNKNOWN**).
+- **SSR pass binds it** (`0x142525300`, `short` output): `0x142525425` checks `q[renderer+0x948] != 0`;
+  `0x14252539a` loads it; `0x14252552f` binds `q[ssrObj+0xd0]` ← `q[renderer+0x948]` (`cHiZBuffer`, name resolved in
+  `0x1425232e0` at `0x14252350f`/`0x142523b26` from literal `0x14558ce40 "cHiZBuffer"`). `ssr.fx` uses it in
+  `FFX_SSSR_LoadDepth(level>=1)` and `FFX_SSSR_ValidateHit` (`surface_z = LoadDepth(texel/2, 1)`).
+
+### 2.2 The other height store — terrain height texture
+
+- Creation **`0x1423db610`** (**PROVEN**, CSessionTerrain height texture):
+  - name `"SessionTerrain m_pHeightTexture"` (`0x145582420`, 31 chars) `0x1423db6de`;
+  - descriptor: `s_178 = w[arg1+0x164] * 2`, `s_176 = w[arg1+0x166] * 2` = **terrain width/depth × 2**
+    (matches `COARSE_HEIGHT_MAP_RESOLUTION = 2` samples/unit, `functions_terrain.fxh:23`); `s_16c =
+    u8(arg2) != 0 ? 25 : 42`; `s_16b = 2`; created via `[0x1472e7300].vt34`.
+  - Cleared/uploaded: `0x1423db9c7` calls `0x142431b00` (`ClearTextureT_TempTex`); `0x1423dba06` binds literal
+    `0x1455824b0 "cTerrainHeightTex"` via `0x142564a30` global table; `0x1423db767` etc. The actual height encode
+    is `CSessionTerrain::EncodeHeightTexBlock()` per shipped comment (`functions_terrain.fxh:312-313`) — no such
+    name string exists in the exe below the boundary (`text "EncodeHeightTexBlock"` = 0); who writes the texels
+    per frame is **UNKNOWN/protected**, format from shader = two-channel BC5-like RG (comment says BC5, approx
+    `r*256-128` + error `g*4-2`), dims = terrain grid × 2.
+- Bound as `cTerrainHeightTex` in shaders (`0x1425c44b0`/`0x1425f9630` bind it as `cSessionTerrainHeightTex`/
+  `cTerrainHeightTex` style global names; `0x1423db610` line `0x1423dba06` checks `cTerrainHeightTex` name).
+  `cTerrainCoarseDisplTex` is sampled alongside (`functions_terrain.fxh:384`), content/creation not traced.
+
+### 2.3 Pass order in the frame
+
+- `cDepthBuffer` is written by the depth/scene passes before pass `0x16`; both "Hierarchical Z Generation"
+  (`0x1422ad0cb`, MT_POSTEFFECT) and "SSR computation" (`0x1422ad0f3`, MT_LIGHT) are registered on **pass id
+  `0x16` (22)**, Hi-Z registration first. SSR reads `renderer+0x948` in the same frame after the Hi-Z binding; its
+  target `SSRReflectionHistory` is copied to `cReflectMap` by `MT_LIGHT` slot `+0x50` `0x142582f10` when
+  `b[engine+0x3c0]` main view and `b[ssr+0x1c9] != 0` (`0x14258302f..0x14258309a`; RENDER-CORE §12.8 confirmed
+  in short/source), and `cReflectionDownscale` (cbPerFrame+0x11c) = `u[ssr+0x1b0]` = `[settings+0x200]`
+  (`0x1425653e9..fd`), `cReflectionsFadeout` = 0 when no RT reflection object (`0x1425664dd/e2`).
+- `cReflectTransparentDepth` = `[manager+0x150]+0x48` (TransparentMaskDummy depth, `0x142582f10`), bound in SSR
+  pass from `[manager+0x150]+0x48` (`0x1425253d4`, `0x142525574`).
+- Terrain height texture is a session asset (uploaded when terrain / session pages change, not per-frame pass);
+  the exact upload timing writer is **UNKNOWN** below boundary.
+
+---
+
+## 3. Address / byte table — what the code does · viewer today · finds again
+
+| address (bytes) | what code there does in the engine | viewer today (read-only) | finds again |
+|---|---|---|---|
+| `0x1426531d0` (`4C 8B DC 49 89 4B 08 57 41 56 48 81 EC C8 00 00 00`) | "Hierarchical Z Generation" pass body (pass 0x16, MT_POSTEFFECT): after main-view gate (`b[engine+0x3c0]`) and enabled gate (`b[renderer+0xbe0]`), binds depth `q[q[renderer+0x560]+0x48]` and `renderer+0x940`/`+0x948` to `depth_occlusion.fx`, dispatches CopyDepth at w/2×h/2 and GenerateSubresources for each packed mip 2..N (packed atlas 3w/4 × h/2). | viewer has no Hi-Z pass for this exact packed-atlas build; `rust/render/src/mirror.rs` builds its own GL pyramid (`shaders/mirror_117_pyramid.frag`), `mirror_117.frag:25-27` reads `u_pyramid` at GL mip `level`; `mirror.rs:11` says terrain fallback `RaymarchTerrain` is absent. | `0x1422ad0cb` registration call to `0x1422b5170` (pass 0x16), thunk `0x1422ae580` → `jmp 0x1426531d0`; strings `"data/shaders/fx/depth_occlusion.fx"` (`0x14559e120`), `"cMaxDepthDst"`, `"cMinDepthDst"`, `"cDepthSrc"`, `"cbDepthCulling"`; gate bytes `80 B8 C0 03 00 00 00`, `80 BF A0 02 00 00 00`, `80 BB 55 01 00 00 00`. |
+| `0x142643a20` (creates both) / `0x1425b519e` (`e8 7d e8 08 00` call 0x142643a20 from 0x1425b50d0; refute byte fix) | Creates `"HiZ Min Texture"` (`0x1455a4be8`) → `renderer+0x940`, `"HiZ Max Texture"` (`0x1455a4c08`) → `renderer+0x948`, packed-atlas dims `(w>>2)+(w>>1)` × `(h>>1)`, level count `floor(log2(min))+1` at `renderer+0x978`; readback buffer `"HiZ Min Texture Readback {}"`. | viewer allocates its own mip chain at screen size (`mirror_117_pyramid.frag`), not the engine packed layout; no readback. | call in renderer init `0x1425b50d0` at `0x1425b519e`; name literals and `0x140391720`/`0x14af8edb0` calls; dims formula bytes `8B 47 38` (level count read at `0x14265340a`). |
+| `0x1425b55ab` (loads depth_occlusion.fx) | Renderer init `0x1425b50d0` loads `"data/shaders/fx/depth_occlusion.fx"` through effect loader; listener `0x142650bd0` (called at `0x1425bae4b`) resolves `cDepthSrc`→+0x210, `cMaxDepthDst`→+0x218, `cMinDepthDst`→+0x220 and `cbDepthCulling` on the pass object. | viewer hardcodes equivalent depth compare/raymarch in GLSL `mirror_117.frag:29-80` with its own uniforms; no `depth_occlusion.fx` translation. | literal `0x14559e120`; `0x142650c12/c6c/ccb` name lookups; `0x14265331f/354/389` binding calls `FF 50 10`. |
+| `0x14265347a` (`44 89 A7 30 02 00 00` mov [rdi+230h],r12d) and `0x142653443..47a` | Writes `cbDepthCulling` 12 B = {(w,h) at +0x228, subresource level i at +0x230}; `cbDepthCulling { uint2 cBackbufferDims; uint cSubresource; }` (`depth_occlusion.fx:10-14`); uploaded through binding `arg1+0x208` vt+0x48/0x30/0x38/0x50 (`0x1426534d8..543`). | viewer's pyramid dispatch passes no subresource/backbuffer cbuffer (renders mips with `glGenerateMipmap`/pyramid shader uniform), no equivalent cbuffer. | `depth_occlusion.fx:10-14` field names; `0x14265340a` level loop; dispatch calls `0x1424e9790`(technique 0), `0x1424e9870`(technique 1), ctx `+0xE0` at `0x1426533fa`/`0x1426535f4`. |
+| `0x142525300` (`... 0x142525425` gate `q[renderer+0x948]`, `0x14252552f` bind `+0xd0`) | "SSR computation" pass (pass 0x16, MT_LIGHT): binds `cHiZBuffer` ← `q[renderer+0x948]` (Hi-Z Max Texture), `cDepthBuffer` ← `q[[renderer+0x560]+0x48]`, `cTransparentMask/Depth`, G-buffer normals/gloss/velocity, `cLastFrameColor`; uploads `cbSSR` (24 B, `+0x142..+0x15f`), runs classify/prepare/trace/spatial/temporal/copy/pack, copies `SSRTarget0` → `SSRReflectionHistory` (`0x142525e09..26`). | viewer runs `mirror.rs` passes in GLSL (`mirror_117.frag` etc.); reads back own targets, does not bind the engine's packed Hi-Z name/layout. | thunk `0x1422ae590` jumps `jne 0x142525300` (`0F 85 5C 6D 27 00`); strings `0x14558ce40 "cHiZBuffer"` resolved in `0x1425232e0` (`0x14252350f`, `0x142523b26`); `cbSSR` fields `ssr.fx:60-83` and writes `0x142525912..982`. |
+| `0x142582f10` (MT_LIGHT slot +0x50) | Binds per-frame global `cReflectMap (+0x160)` ← `q[ssr+0x178]` (`SSRReflectionHistory`) and `cReflectTransparentDepth (+0x168)` ← `[manager+0x150]+0x48` when main view & `b[ssr+0x1c9]`; RT reflections object overrides later. | viewer binds its own mirror result directly to water (`u_water_mirror`) / walls (`u_wall_mirror`), not a shared `cReflectMap`. | address and +0x160/+0x168 offsets in RENDER-CORE §12.8 (re-read in short `0x142582f10` earlier by us? we cite RENDER-CORE §12.8 as prior confirmed 2026-12-29/30; this job confirms `ssr+0x178` target copy at `0x142525e09..26`); string `cReflectMap` `0x14558...` in `0x1425232e0`/global tables. |
+| `0x1423db610` (creates `"SessionTerrain m_pHeightTexture"`, dims `w[arg1+0x164]*2`, `w[arg1+0x166]*2`, calls `0x140391720` at `0x1423db6de`, `0x142431b00 ClearTextureT_TempTex` at `0x1423db9c7`, binds `"cTerrainHeightTex"` at `0x1423dba06`) | Creates the session terrain coarse height texture (2 samples per world unit), clears/binds it as `cTerrainHeightTex`; shaders read it in `SampleTerrainHeightMap` / `RaymarchTerrain` with `UnpackTerrainHeightSample` (`r*256-128 + g*4-2`), plus `cTerrainCoarseDisplTex`. | viewer uses its own generated terrain height texture / GL terrain; no `RaymarchTerrain` reflection fallback (`mirror.rs:11`); only the SSR Hi-Z march exists. | strings `0x145582420 "SessionTerrain m_pHeightTexture"`, `0x1455824b0 "cTerrainHeightTex"`, `0x142431b00` name `"ClearTextureT_TempTex"`; shader constants `COARSE_HEIGHT_MAP_RESOLUTION 2`, `UnpackTerrainHeightSample`, `STEP_SIZE_BASE 1.5`, `MAX_STEPS 20` in `functions_terrain.fxh`. |
+| `0x1423e21a0` / `0x1425c44b0` / `0x1425f9630` (strings `cSessionTerrainHeightTex`, `cTerrainHeightTex`) | Effect binding callbacks resolving the terrain height texture for shaders (name lookups in effect maps/global table); `0x1425c44b0` also binds prop visibility textures (unrelated). | not used; viewer binds own terrain textures. | literals `0x145582cb8`, `0x1455824b0`; `0x142564a30` global table lookup pattern. |
+
+### Viewer lines (read-only, exact as of 2026-12-30)
+- `rust/render/src/mirror.rs:11` — `"(RaymarchTerrain), which nothing here has; polished walls mirror in the same"` → **terrain fallback missing**.
+- `rust/render/src/mirror.rs:27-29` — includes `mirror_117_depth.glsl`, `mirror_117_nearest.frag`, `mirror_117_pyramid.frag`.
+- `rust/render/shaders/mirror_117.frag:6` `uniform sampler2D u_pyramid;`, `:25-27` `level += u_downscale - 1;
+  return texelFetch(u_pyramid, clamp(ivec2(texel), ivec2(0), textureSize(u_pyramid, level) - 1), level).r;` — viewer
+  pyramid is a GL mip chain with `u_downscale` level shift, not the engine's packed single 2D atlas `(3w/4 × h/2)` and
+  its `hiZMipOffsets` table; functionally the same level index, different layout/creation.
+- `rust/render/shaders/mirror_117.frag:29` comment "FFX_SSSR_HierarchicalRaymarch with FFX_SSSR_AdvanceRay,
+  inverted depth" — march translated.
+- `rust/render/shaders/mirror_117.frag:115` `ivec2 full = min(texel << u_downscale, textureSize(u_depth, 0) - 1);` —
+  viewer depth fetch uses its GL depth texture at `texel << u_downscale`; engine `FFX_SSSR_LoadDepth` uses
+  `cDepthBuffer` at `texel << cSSRDownscale` for level 0 and `cHiZBuffer[ texel + hiZMipOffsets[level] ]` for level ≥ 1.
+
+---
+
+## 4. Formulas whole (with units / numeric / shipped checks)
+
+1. **Hi-Z packed atlas layout** (shipped `ssr.fx:747-772`, confirmed against creation `0x142643c12..c9c`):
+   ```
+   w_rb = render_w, h_rb = render_h            (pixels, pre-downscale, from 0x1422b54b0/0x1422b5550 in the pass)
+   atlas_w = (w_rb >> 2) + (w_rb >> 1)         = floor(3 w_rb / 4)   [px]
+   atlas_h = h_rb >> 1                           = floor(h_rb / 2)   [px]
+   mip1 block: (0,0), size ceil(w/2) × ceil(h/2)  (depth_occlusion.fx AddSubresource0: dst=max(1,src>>1), reads 2×2 or 3×3 if odd)
+   mip2 block: (w/2, 0), size ceil(w/4) × ceil(h/4)
+   mip k≥2 block: x = w/2, y = sum_{j=2}^{k-1} ceil(h/2^j), size ceil(w/2^k) × ceil(h/2^k)
+   total packed mips: levelCount - 1 = floor(log2(min(w,h)))   (levels 1..floor(log2(min)))
+   value stored: min/max over source block in reversed-Z depth  (depth_occlusion.fx:92-108, 157-174)
+   ```
+2. **SSR ray march step** — see §1.2; key numbers: `LIFT 0.05` UV, `uv_offset 0.005 * 2^most_detailed_mip /
+   screen_size` UV, `most_detailed_mip 1`, `highest_mip max(max(log2 w, log2 h)-4, 1)`, `max 128` iterations,
+   `min occupancy 4`, `behind 1.02 × position.z`, `NEAREST_HIT 2 texels`, `THICKNESS_START 0.8`,
+   `cSSRDepthThicknessScale 5.0` (0.8/5.0 thickness is in **view-space metres**: ValidateHit converts both
+   `view_space_surface` and `view_space_hit` via `VSFromTS`; `distance = length(view_surface - view_hit)` in view space).
+3. **Hit confidence** (`amd_ffx_sssr.fxh:206-215`):
+   `vignette = sqrt(smoothstep(0,0.05*aspect,hit.x)*(1-smoothstep(1-0.05*aspect,1,hit.x)) *
+   smoothstep(0,0.05,hit.y)*(1-smoothstep(1-0.05,1,hit.y)))`, with aspect = screen_size.y/screen_size.x for x;
+   `confidence = vignette * (1 - smoothstep(0.8*thickness, thickness, view_distance))²`; then in `ssr.fx:900`
+   `confidence *= LinearStep(0.325, 0.225, roughness)` (1 below 0.225, linearly 0 at 0.325).
+4. **Terrain height unpack & march** — see §1.4: `h = r*256 - 128 + (g*4 - 2)` [world metres]; coordinate
+   `(xz + 0.25) * (1/terrainWidth, 1/terrainDepth)` (0.5 m texels), coarse displacement `lerp(-2, +2)` m;
+   steps `0.2 * 1.5^(i+1)` m for i=0..19 (first 0.3 m, ratio 1.5, 20 steps max); hit when `p.y < h`; refinement
+   `a = dh/(dh-dhPrev)`, `hit = lerp(p, pPrev, a)`; first-loop hit shaded ×0.5; miss downward → `oceanColor`;
+   miss upward → false (sky env cube fallback).
+5. **Water combination** (`water_ocean.fx:691-717`, `model_water`/`water_inland_water`):
+   `reflected = SampleReflection(...) * lerp(1, shadow, cWaterShadowReflectionIntensity)`;
+   `water = (1 - F) * (diffuse + inscatter) + F * specular + F * reflected`, `F = ComputeFresnel(camera, posWS,
+   NormalWS, ((IOR_AIR-IOR_WATER)/(IOR_AIR+IOR_WATER))², 3.5)`; then foam; then
+   `lerp(refractionColor, water, saturate((y - sceneY)*(2 + min(30, depth²*20 + (1-beach)*20)) + step(1, sceneY)))`.
+   Inland/model water: `result = lerp(envMap, reflSample.rgb, reflSample.a)` where `reflSample.a` = SSR confidence
+   × `(1-cReflectionsFadeout)`.
+
+---
+
+## 5. Old-note confirm / WRONG marks (2026-12-30)
+
+- **CONFIRMED** (re-read in shipped `ssr.fx` / `amd_ffx_sssr.fxh` today): `ANNO117-RENDER-CORE.md` §12.6 items —
+  `SSR_DEPTH_SIGMA 0.1`, `SSR_ROUGH_SIGMA_MIN/MAX 0.01/0.05`, `FFX_SSSR_INVERTED_DEPTH_RANGE`,
+  `most_detailed_mip=1`, `hiZMaxLevel=max(max(log2 w,log2 h)-4,1)`, max 128 steps, min occupancy 4,
+  `ComputeWaterBias() = 10*exp(-5*|CamDirection.y|)` (defined `ssr.fx:298-301` but not called in `csTraceSSR`),
+  `thickness = cSSRDepthThicknessScale` (5.0, the alternative `lerp(4,0.1,f)` line is commented out at `ssr.fx:838-840`),
+  `ValidateHit` border fade `0.05*aspect`, `smoothstep(0.8*thick, thick, distance)²`, terrain fallback only
+  `confidence<1 && !isGbuf`, roughness fade `LinearStep(threshold, threshold-0.1, roughness)`,
+  `SSR_Raymarch` dead (call commented at `ssr.fx:831`), ray length written to `cRayLengthsRW`.
+- **CONFIRMED** §12.5 SSR bindings/cbuffer: `cbSSR` fields `cSSRRoughnessThreshold` (0.325),
+  `cSSRTemporalVarianceEnabled`, `cSSRSamplesPerQuad` (1), `cSSRDepthThicknessScale` (5.0),
+  `cSSREnableOnGBuffer` (1), `cSSRDownscale`; SSR pass binds `cHiZBuffer ← q[renderer+0x948]`.
+- **WRONG (2026-12-30)** `ANNO117-RAYTRACE.md` §1.10 first bullet on water: "`water_ocean.fx:620` … under
+  `ENABLE_SSR || ENABLE_RAYTRACED_REFLECTIONS` sample `cReflectMap` directly". In shipped `water_ocean.fx`
+  (`shaders.rda`, 49737 bytes) `ENABLE_SSR` occurs **nowhere**; `:620` is
+  `#if defined(ENABLE_RAYTRACED_REFLECTIONS)` and `:631-643` is the `#else` planar reflection path using
+  `cReflectionColorMap`/`cReflectionDepthMap`; `SampleReflection` at `:616-659` never fetches `cReflectMap` under
+  SSR. (SSR reflections reach the ocean only if/where the ocean is drawn via another water model or mask pass;
+  shipped `water_ocean.fx` does not read SSR output. `MaskPatch*` techniques in `water_ocean.fx` write the
+  `RTT_REFLECTION_MASK`, they do not read SSR.) This is a correction, not a reimplementation.
+- **Correction/clarification** RENDER-CORE §12.6 says `cHiZBuffer` mip offsets built for 16 levels — confirmed
+  offset table has 16 entries (`hiZMipOffsets[16]`, entries 0..15; entry 0 and 1 = 0), but only entries 1..15 are
+  meaningful packed mip blocks; `hiZMaxLevel` = `max(max(log2 w,log2 h)-4,1)` sets the lower bound (refute fix: the mip rule `skipped_tile == -1 || current_mip <= highest_mip` still allows a +1 at `current_mip == highest_mip`, reaching `highest_mip+1`). Also §12.6 says `SampleSSRData`
+  checks `transparentDepth > gbufDepth`; shipped code additionally has the compiled-out `SSR_NEIGHBOR_WATER_CHECK`
+  (`ssr.fx:345-361`, macro commented at `:345`; engine define entry built at `0x1425230d2` but define vector passed
+  null at `0x14252314f` — RENDER-CORE §12.10 UNKNOWN whether compiled, unchanged).
+- **CONFIRMED** the terrain `cTerrainHeightTex` two-channel packed height and `RaymarchTerrain` steps (`0.2*1.5^(i+1)`,
+  max 20, offset 0.1, linear refine `dh/(dh-dhPrev)`, ocean fallback colour) are in shipped `functions_terrain.fxh`
+  exactly as quoted; exe creation `0x1423db610` ("SessionTerrain m_pHeightTexture", dims terrain*2) matches the
+  shader's `COARSE_HEIGHT_MAP_RESOLUTION 2`.
+
+---
+
+## 6. UNKNOWN / INFERRED / protected / counts
+
+- **UNKNOWN below boundary**: exact DXGI format enums in the Hi-Z descriptor (`0x142643a20` raw fields
+  `0xcfff`/`0x2cfff`/`0x1000b14`, `s_5ae=2`, `s_5ab=11` not decoded; shader says `r32f`); whether
+  `SSR_NEIGHBOR_WATER_CHECK` is compiled in the shipped precompiled `ssr.fx`; who writes terrain height texels
+  (`CSessionTerrain::EncodeHeightTexBlock` only named in shader comment; no string in exe below boundary); exact
+  `cTerrainCoarseDisplTex` creation; meaning of `arg1+0x200` gate in `0x1426531d0`; Hi-Z readback update
+  `0x142644e20` body not read in full; exact DXGI format of `SSRTarget0/1/RayLengths/ReflectionHistory` (shader
+  declares `rgba16f`/`r16f`/`rgba8`); whether `water_inland_water`/`model_water` are the only SSR consumers on water
+  (ocean uses planar/RT as shipped).
+- **Protected (`>= 0x1478ed000`, NOT read)**: none needed for this answer; effect compiler/PSO creation and any
+  protected callers of `0x1423db610` (`0x14a7fec80` call site is protected, not read).
+- **INFERRED**: `renderer+0x940` object is owned by the same renderer/post-effect manager whose ctor names
+  `"CPostEffectManager"` (`0x1425b3b90`) and whose init `0x1425b50d0` loads `smaa.fx`/`depth_occlusion.fx`; exact
+  ordering of MT_POSTEFFECT vs MT_LIGHT callbacks inside pass 0x16 is inferred from registration order
+  (`0x1422ad0cb` before `0x1422ad0f3`) and data flow (SSR consumes `renderer+0x948`), not from the pass-loop
+  scheduling code (not traced this job).
+- **Counts**: 8-row table (11 headline addresses); 5 numbered formulas + 12 shipped constants; old-note marks:
+  3 CONFIRMED groups, 1 WRONG (RAYTRACE.md water_ocean ENABLE_SSR), 1 clarification (mip offsets/hiZMaxLevel,
+  neighbor check); UNKNOWNs 8; protected 0 read.
+
+
+## Job 245 — cUpscaleMipBias (Anno 1800 writer; Anno 117 name, writer, formula) (subagent 245; merged 2026-12-31)
+
+Date: 2026-12-31. Time-box 15 min. Scratch only. All Anno 117 code read is below `0x1478ed000`; the one target above it is named as a call-site only and marked protected/UNKNOWN.
+
+## Answer in short
+
+**(a) Anno 1800 — who writes `renderer+0x328`, from which setting**
+
+- `renderer` in the old formula is `[0x1462bc780]+0x328`, the **CPostEffectManager** object (ctor `0x141e83f50`, name string `"CPostEffectManager"` @ `0x14520b6e0`, stored to global at `0x141e84132`). Old notes called it "renderer"; that is the post-effect manager (`CPostEffectManager`).
+- **Writer = its constructor `0x141e83f50` at `0x141e8411f`: `mov dword ptr [rdi+328h], 3F000000h` = `0.5f`.** It is a **constant**, **not any setting**.
+- **No other writer found.** `1800 writers 0x328` finds no other store to `+0x328` in the class range (`--in 0x141e83f50 0x141e84200` → 1 hit, the ctor constant); no float/vector store to `+0x328` in `0x141c..0x141f` belongs to this class. All 86 code references to `[0x1462bc780]` were inspected: only two reads of `+0x328`, both in `PackPerFrameConstants` `0x141e678a0` (`0x141e683d4`, `0x141e68405`); none writes it. The manager has no vtable setter for it (vtable `0x145207c00`, 18 slots; checked).
+- Therefore in Anno 1800: **`cUpscaleMipBias = (1 - 2^(factor - 1)) * 0.5`** (cbPerFrame `+0x1a8`), `cUpscaleMipBiasGrad = 1 / (log2(1 - (1 - 2^(factor - 1)) * 0.5) + 1)` (cbPerFrame `+0x1ac`); `factor = 0x141ee3200()` from settings `+0x7c` (1.0, 1.3, 1.5, 1.7, 2.0 for modes 1..4; 1.0 for off/5), so bias = 0 (off), −0.1155 (1.3), −0.2071 (1.5), −0.31225 (1.7; refute fix), −0.5 (2.0) mip levels. The **Texture** quality level does **not** enter in Anno 1800.
+
+**(b) Anno 117 — shader constant, writer, formula**
+
+- **Name in shipped shaders:** `cUpscaleMipBias`, declared in `data/shaders/include/constants.fxh:74` inside `shared global_table cbuffer cbPerFrame : register(CB_REG0)` (right after `cUpscaleFactor`, line 73; followed by `cUpscaleMipBiasGrad`, line 75). Layout: `cbPerFrame+0x58` = `cUpscaleFactor`, **`cbPerFrame+0x5c` = `cUpscaleMipBias`**, `cbPerFrame+0x60` = `cUpscaleMipBiasGrad`. Used 33 times in 3 `.fxh` files; 2 files extracted and read: `constants.fxh` (3 mentions) and `constants_bindless_textures.fxh` (11 mentions at lines 397, 402, 407, 412, 419, 430, 439, 455, 460, 465, 470; passed as `SampleBias` bias or added to computed LOD). The third file was not extracted (UNKNOWN which; no impact on the value).
+- **Writer:** `cbPerFrame` fill `0x142564bd0` (block base = `arg1+0x80`): stores **`f[arg1+0xdc]` at `0x14256508e`** (= `cbPerFrame+0x5c` = `cUpscaleMipBias`) and **`f[arg1+0xe0]` at `0x142565176`** (= `cbPerFrame+0x60` = `cUpscaleMipBiasGrad`); also `f[arg1+0xd8]` at `0x142564efb` (= `cbPerFrame+0x58` = `cUpscaleFactor`).
+- `cUpscaleFactor` helper `0x1425b4df0`: returns `1.0` if settings `[0x1472e71b0]+0x80 == 0` (upscaling off) or upscaler kind not 1..4; else `float(i[renderer+0x4e0]) / float(i[renderer+0x4d8])` (`renderer = [0x1472e72f0]`).
+- **Formula for `cUpscaleMipBias` (`0x142564bd0`, PROVEN from `short`):** let
+  - `env = [0x14746f0c8]` (render frame context), `S = [0x1472e71b0]` (engine settings), `R = [0x1472e72f0]` (renderer / CPostEffectManager),
+  - `L = min(i[S+0x1e8], 2)` = Texture quality level capped at 2 (docs `ANNO117-ENGINE-SETTINGS.md:254-258`, level 0 best, 1, 2),
+  - `M = f[R+0x524]` (multiplier, written to `R+0x524` by `0x142572480` at `0x142572948` from `f[R+0xf0]`),
+  - `K = i[R+0x4e8]` (upscaler kind 1..4),
+  - **refute fix:** first branch at `0x142564f13`: if `b[env+0x3bc] == 2` then `bias = 1.0` (`xmm2 = xmm7 = 1.0` at `0x142564f15`, `jmp 0x142565086`) and `grad = 2` (`0x1425650a1`), **bypassing all other guards and the kind switch**. Else if `b[env+0x3c0] == 0` (main view) or `i[S+0x80] == 0` (upscaling on) or `b[R+0x528] == 0` (flag copied at `0x14257296c` from `i[R+0x130]`): `bias = 0` (`0x142565082`), `grad = 1`. Else guards pass: kind branches below (if K not 1..4: bias = 0, grad = min(1, 1/M)).
+  - `K == 1`: dimensions `q[R+0x78]`: `ratio = float(i[d+0x20]) / i[d+0x28]`; `v10 = (log2(ratio) - (1 - 0.5*L) + 1e-5) * M` (order: log2, subtract `1 - 0.5*L`, add `9.99999975e-06`, multiply).
+  - `K == 2`: dimensions `q[R+0x80]`: `ratio = float(i[d+0x10]) / i[d+0x18]`; `v10 = log2(ratio) * M` (no Texture-level term).
+  - **`K == 3`:** dimensions `q[R+0x88]`: `ratio = float(i[d+0x10]) / i[d+0x18]`; `v10 = (log2(ratio) - (1 - 0.5*L)) * M`. **`K == 4` (refute fix):** `ratio = float(u32(i[R+0x3f4])) / float(i[R+0x3fc])` (`0x142564f70`/`0x142564f80`; grad `0x1425650f2`); same `v10 = (log2(ratio) - (1 - 0.5*L)) * M` body as K=3 (not `q[R+0x88]`).
+  - `log2` is computed by the 8-byte helper `0x1451e49ac` (`or edx,-1; jmp 0x1451e481c`, which tail-calls `0x156a47fbd` — **above 0x1478ed000: protected/UNKNOWN, call-site mention only**); its use as `log2(drawn/shown)` matches `ANNO117-ENGINE-SETTINGS.md:258`.
+  - **Override (`0x14256518b..0x1425651ae`):** if `b[env+0x3bd] == 1`: `cUpscaleMipBias += 1`, `cUpscaleMipBiasGrad += 1`; if `== 2`: both `+= 2`; else 0.. no change. (`+0x3bd` meaning not named in code — INFERRED debug/benchmark offset, UNKNOWN.)
+- **`cUpscaleMipBiasGrad` (`f[arg1+0xe0]`):** if `b[env+0x3bc] == 2` → `2`; else if guarded off → `1`; else per kind ratio `ratio = float(i[...+0x10])/i[...+0x18]` (kind 1 uses `+0x20/+0x28`; kind 4 uses `i[R+0x3f4]/i[R+0x3fc]` at `0x1425650f2`), `v14 = min(1, ratio / M)` (`0x14256515b`, divide by `M`); if guards pass but K not 1..4 → `min(1, 1/M)` (refute fix); then the same `+0x3bd` override adds 1 or 2 to both bias and grad.
+- `M` and the flag `R+0x528` come from `R+0xf0` and `R+0x130` via the cloud pass `0x142572480` (renderer vtable slot 14 of table `0x145598b38`). **Who originally writes `R+0xf0` / `R+0x130` was not traced inside the box — UNKNOWN.**
+
+## Evidence table
+
+| # | Game | Address / bytes | What the code does (one sentence) | Viewer use | Finds it again after update |
+|---|---|---|---|---|---|
+| 1 | 1800 | `0x141e83f50` ctor, store `0x141e84132 q[0x1462bc780]=rdi`, `0x141e8411f C7 87 28 03 00 00 00 00 00 3F` (`mov dword [rdi+328h],3F000000h`; refute fix: disp32 `28 03 00 00`, not `28 01`) | Creates the CPostEffectManager object (`"CPostEffectManager"` @ `0x14520b6e0`), publishes it in global `0x1462bc780`, and initialises `+0x328` to `0.5f` — the only writer of the mip-bias strength. | Not used: `rust/render` does not apply `cUpscaleMipBias` yet (tool: rust code nothing). | ctor call at `0x141c3e7da` in `0x141c3dd70`; string `"CPostEffectManager"`; constant `3F000000h` store to `+0x328`; vtable `0x145207c00`. |
+| 2 | 1800 | `0x141e678a0` reads `0x141e683d4` / `0x141e68405` (`mulss xmm1,[rbx+328h]`) | `PackPerFrameConstants` builds `cbPerFrame`: `cUpscaleFactor=0x141ee3200()` at `+0x1a4` (`0x141e683a7`), `cUpscaleMipBias=(1-2^(factor-1))*[0x1462bc780+0x328]` at `+0x1a8` (`0x141e683dc`), `cUpscaleMipBiasGrad=1/(log2(1-(1-2^(factor-1))*[+0x328])+1)` at `+0x1ac` (`0x141e68411..3b`). | Not used (viewer leaves 0 and gradients 1). | call `0x141ee3200` and `0x1443fe4c0` (powf), store `[rdi+1A8h]` / `[rdi+1ACh]`; load `[1462BC780h]` at `0x141e683a0`. |
+| 3 | 1800 | `0x141ee3200` (29 instructions; numbers 1, 1.3, 1.5, 1.7, 2; reads `[0x1462bc5e8]`) | Returns the upscale factor from settings `+0x7c`: 1.0/1.3/1.5/1.7/2.0/1.0 for modes 0..5; mode 0 and 5 give 1.0 ⇒ bias 0. | Not used. | switch on `[settings+0x7c]`, constants `0x14550d868` 1.0, `0x14550d8c8` 1.3, `0x14550d908` 1.5, `0x14550d970` 1.7, `0x14550da48` 2.0 (old doc table confirmed by tool number list; exact disasm of `0x141ee3200` not re-dumped today — label PROVEN per old doc + tool summary). |
+| 4 | 1800 | `writers 0x328` scan, `refs 0x1462bc780` (86 uses) | No store to `+0x328` of CPostEffectManager other than the ctor constant; all users of the global only read `+0x328` in `0x141e678a0`; all direct `movss/movsd/movups/mov dword` stores to `[reg+0x328]` in `0x141c..0x141f` belong to other objects (e.g. cbCamera `0x141e4f49e`, settings `0x141e949c0`, shadow `0x141e9da70`). | Not used. | `anno_research 1800 writers 0x328`, `refs 0x1462bc780`; search near `C7 87 28 01 00 00 00 00 00 3F`. |
+| 5 | 117 | `data/shaders/include/constants.fxh:61-75` (shipped, extracted from `shaders.rda`, 24773 B) | Declares `cbPerFrame` (`register(CB_REG0)`): `cViewportCropFactor` +0x40, `cBackBufferSize` +0x48, `cRenderBufferSize` +0x50, `cUpscaleFactor` +0x58, `cUpscaleMipBias` +0x5c, `cUpscaleMipBiasGrad` +0x60; comment says bias 0.0 when upscaling disabled. | Not used (viewer samples plain textures). | shader text `cUpscaleMipBias` in `constants.fxh`; `shaders.rda` via `117 files maindata constants`. |
+| 6 | 117 | `data/shaders/include/constants_bindless_textures.fxh:397,402,407,412,419,430,439,455,460,465,470` (shipped, 22564 B) | `SAMPLE_BINDLESS_TEXTURE2D_*_UPSCALED` passes `cUpscaleMipBias` to `SampleBias` / adds it to computed LOD; with extra `mipBias + cUpscaleMipBias`. | Not used. | same text search; functions `SAMPLE_BINDLESS_TEXTURE2D_BIAS*`. |
+| 7 | 117 | `0x142564bd0` (cbPerFrame writer; block base `rcx+0x80`), stores `0x142564efb f[arg1+0xd8]`, `0x14256508e f[arg1+0xdc]`, `0x142565176 f[arg1+0xe0]`, override `0x1425651a9/0x1425651ae` | Fills per-frame constants: `cUpscaleFactor` from `0x1425b4df0`; `cUpscaleMipBias` from upscaler-kind switch (`[R+0x4e8]` 1..4) using `log2(float(i[dims+0x10 or 0x20])/i[dims+0x18 or 0x28])`, Texture level `[S+0x1e8]` capped 2, multiplier `f[R+0x524]`; `cUpscaleMipBiasGrad = min(1, ratio / f[R+0x524])` (or 2 when `env+0x3bc==2`, 1 when off); `+0x3bd==1/2` adds 1/2 mip levels to both. | Not used. | guards `[0x14746f0c8]+0x3bc/0x3c0/0x3bd`, `[0x1472e71b0]+0x80`, `[0x1472e72f0]+0x528`, kind switch `+0x4e8`, store at `+0xdc/+0xe0` relative to `rcx` (block `+0x5c/+0x60`). |
+| 8 | 117 | `0x1425b4df0` (89 B) | Returns `cUpscaleFactor`: `1.0` if `[0x1472e71b0]+0x80 == 0` or `i[R+0x4e8]` not 1..4; else `float(i[R+0x4e0]) / float(i[R+0x4d8])`. | Not used. | calls at `0x142564eee` (and `0x142571f53`); tests `[0x1472e71b0]+0x80`, `+0x4e8`, divisions `+0x4e0/+0x4d8`. |
+| 9 | 117 | `0x1451e49ac` (`83 CA FF E9 68 FE FF FF` = `or edx,-1; jmp 0x1451e481c`) | 8-byte wrapper that computes the log2 used in the bias formula; it tail-calls `0x156a47fbd` (above `0x1478ed000` = protected/UNKNOWN; call-site mention only). | Not used. | calls at `0x142564fb3`, `0x14256500e`, `0x142565045`; bytes `83 CA FF E9 68 FE FF FF`. |
+| 10 | 117 | `0x142572480` (renderer vtable table `0x145598b38` slot 14 / cloud pass), copies `0x142572948 f[arg1+0x524]=f[arg1+0xf0]`, `0x14257296c i[arg1+0x528]=i[arg1+0x130]`, `0x142572964 f[arg1+0x52c]=f[arg1+0x134]` | Copies renderer fields into the upscaler-visible block: multiplier `+0x524` from `+0xf0` and enable flag `+0x528` from `+0x130` (also `+0x52c` from `+0x134`). | Not used. | table `0x145598b38`, stores `+524h/+528h/+52ch`, loads `[0x14746f5e0]/[0x1472e7300]/[0x14746f610]`; writer of `+0xf0/+0x130` NOT traced → UNKNOWN. |
+| 11 | 117 | `0x1472e72f0` global, `0x1472e71b0` settings, `0x14746f0c8` env | Globals used by the writer: renderer/CPostEffectManager object `[0x1472e72f0]` (0xff0 B, ctor `0x1425b3b90`), engine settings `[0x1472e71b0]`, render frame context `[0x14746f0c8]`. | Not used. | refs lists; strings in docs `ANNO117-RENDER-CORE.md`, `ANNO117-ENGINE-SETTINGS.md`. |
+
+## Formulas written out (1800)
+
+- Inputs: `mode = i[settings+0x7c]` (0..5, Upscaling menu); `factor = mode==1→1.3, 2→1.5, 3→1.7, 4→2.0, 0/5→1.0` (unitless); `B = 0.5f` (`CPostEffectManager+0x328`, constant from ctor, mip levels).
+- `cUpscaleFactor = factor`.
+- `cUpscaleMipBias = (1 - 2^(factor - 1)) * B` (mip levels; powf `0x1443fe4c0`; range: 0 at factor 1, −0.5 at factor 2; negative = sharper/finer mip).
+- `cUpscaleMipBiasGrad = 1 / (log2(1 - (1 - 2^(factor - 1)) * B) + 1)` (unitless; `0x14499c940`; equals 1 when factor 1 because log2(1)=0).
+
+## Formulas written out (117)
+
+- Inputs: `S=[0x1472e71b0]` settings, `R=[0x1472e72f0]` renderer, `env=[0x14746f0c8]` frame context; `guards = (b[env+0x3c0]!=0 && i[S+0x80]!=0 && b[R+0x528]!=0)`; `L = min(i[S+0x1e8], 2)` (Texture quality level, unitless); `M = f[R+0x524]` (mip levels per log2 unit); `K = i[R+0x4e8]` (upscaler kind); `dims` per kind: K=1 → `q[R+0x78]` (`+0x20` / `+0x28`), K=2 → `q[R+0x80]` (`+0x10` / `+0x18`), K=3 → `q[R+0x88]` (`+0x10` / `+0x18`), K=4 → ratio `float(u32(i[R+0x3f4]))/float(i[R+0x3fc])` (refute fix).
+- `ratio = float(i[dims.num]) / float(i[dims.den])`; `log2ratio = 0x1451e49ac(ratio)`.
+- **refute fix branch order:** `if b[env+0x3bc]==2 { bias = 1.0; grad = 2.0 } else if !guards { bias = 0; grad = 1 } else { K branches }` (the `+0x3bc==2` branch at `0x142564f13..19` bypasses all guards and the kind switch).
+- Else (guards pass): K=1: `bias = (log2ratio - (1 - 0.5*L) + 1e-5) * M`; K=2: `bias = log2ratio * M`; K=3: `bias = (log2ratio - (1 - 0.5*L)) * M`; K=4: same formula with ratio `i[R+0x3f4]/i[R+0x3fc]`; `grad = min(1, ratio / M)`; K not 1..4: `bias = 0`, `grad = min(1, 1/M)`.
+- Override: if `b[env+0x3bd]==1`: `bias += 1`, `grad += 1`; if `==2`: `bias += 2`, `grad += 2` (so with `+0x3bc==2` and `+0x3bd==1`: bias 2, grad 3).
+- `cUpscaleFactor = (i[S+0x80]!=0 && K in 1..4) ? float(i[R+0x4e0]) / float(i[R+0x4d8]) : 1.0` (from `0x1425b4df0`, which checks only `S+0x80` and K, not the other guards; refute fix).
+- Range: bias unbounded small negative/positive by log2(drawn/shown), typically 0..few mip levels; grad ∈ [0,1] normally, 1 when off, 2 only with `env+0x3bc==2`; overrides add 1 or 2.
+
+## Old-note marks (re-read today, 2026-12-31)
+
+- `docs/anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md:1233` "multiplier `renderer+0x328` — **NOT FOUND** (no writer located)" → **WRONG, 2026-12-31:** writer is `CPostEffectManager` ctor `0x141e83f50` at `0x141e8411f` storing constant `0.5f` (`3F000000h`); no setting writes it. Lines 1232/1236/2202/2214/2492: formula and FSR/CAS facts confirmed; `+0x328 NOT FOUND` resolved.
+- `docs/anno1800/engine/rendering/ANNO1800-LIGHTING-MAP.md:117,124,656` calls `0x1462bc780` "renderer" and `+0x328 mip-bias strength` and marks the return UNKNOWN → **confirmed 2026-12-31:** object is `CPostEffectManager` (ctor `0x141e83f50`, string `"CPostEffectManager"`), `+0x328` is constant 0.5f set in ctor; "return UNKNOWN" corrected: constant 0.5f.
+- `docs/anno1800/engine/runtime/ANNO1800-ENGINE-SETTINGS-MAP.md:291` "Texture (mip bias)" → **WRONG for Anno 1800, 2026-12-31:** `cUpscaleMipBias` has no Texture-level term in 1800 (only FSR factor × 0.5); Texture level enters only in Anno 117 (`i[settings+0x1e8]`, docs ANNO117-ENGINE-SETTINGS.md:254-258).
+- `docs/anno1800/engine/runtime/ANNO1800-ENGINE-SETTINGS-MAP.md:316` formula confirmed 2026-12-31 with constant 0.5f; line 317 "Writer of renderer+0x328 — NOT FOUND" → **WRONG, 2026-12-31:** ctor `0x141e83f50` @ `0x141e8411f` = 0.5f.
+- `docs/anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md:1519` "cUpscaleMipBias value not recovered" and 2504 contradiction → **resolved 2026-12-31:** value = `(1-2^(factor-1))*0.5`; 2504 contradiction settled in favour of the settings formula.
+- `docs/shared/fixes/rendering-and-materials.md:82` "DLSS also sets cUpscaleMipBias; its value is not traced" → **confirmed for 117 / corrected for 1800, 2026-12-31:** 1800 sets it for FSR only with factor×0.5; 117 sets it in `0x142564bd0` for upscaler kinds 1..4 (`[R+0x4e8]`), formula above. Line 183 confirmed for 1800 (`constants.fxh` formula; 0.5 constant).
+- `docs/anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md:258` "(log2(drawn / shown) - (1 - 0.5 * level)) * [+524h]" → **confirmed 2026-12-31** by `0x142564bd0`: matches the K=3 branch (`q[R+0x88]`, `0x142564f9f..0x14256508e`) and K=4 has the same formula with ratio `i[R+0x3f4]/i[R+0x3fc]`, with `level = i[settings+0x1e8]` (refute fix wording).
+- `docs/anno117/engine/rendering/ANNO117-06-SHADERS.md:1584` `cUpscaleMipBias` mentioned only via BuildGrid; now the declaration and writer are named.
+
+## Shipped checks
+
+- Anno 117: extracted `data/shaders/include/constants.fxh` (24773 B) and `constants_bindless_textures.fxh` (22564 B) from `shaders.rda` with `anno_research 117 files <maindata> constants --out ...`. `cUpscaleMipBias` found in 2 of 3 shipped files (33 total mentions per tool; 3 + 11 mentions read here); declaration at `constants.fxh:74`, comments at :73-75, sampling sites at `constants_bindless_textures.fxh:397..470`.
+- Anno 1800: `both about cUpscaleMipBias` → settings files: none; `.fxh` 7 mentions; exe has no literal name. `both about 0x1462bc780` → no literal in exe (loaded by address only). Verified `0x145207c00` vtable slots (18) and callers of ctor `0x141e83f50` (1: `0x141c3dd70` at `0x141c3e7da`).
+
+## Counts
+
+- **PROVEN**: 10 (names/addresses/constant writer + no-other-writer scan + 1800 formula + 117 shader name/layout + 117 writer/formula/override + factor helper + copy of +0x524/+0x528).
+- **INFERRED**: 2 (`[0x1472e71b0]+0x80` = Upscaling setting from docs/menu match; `[0x14746f0c8]+0x3bc/+0x3bd` = frame/debug mode condition). (Refute fix: kind 3/4 grouping is not inferred — exe proves K=4 uses `R+0x3f4/0x3fc`.)
+- **UNKNOWN / NOT FOUND**: 5 (original writer of 117 `R+0xf0` and `R+0x130`; meaning of `env+0x3bc/+0x3bd`; which upscaler kind 1..4 is DLSS/XeSS/FSR; third 117 shader file mentioning `cUpscaleMipBias` unextracted; the math routine `0x156a47fbd` is above `0x1478ed000`, protected/UNKNOWN). (Refute fix: list has 5 items.)
+
+
+## Job 246 — Anno 117: sky-cube slot 23 and the portrait-light spring 0x1423188f0 (subagent 246; merged 2026-12-31)
+
+Date: 2026-12-31. Scope: Anno 117 installed exe, plain code only (nothing at/above `0x1478ed000` read; protected bodies named, not read). No repo files changed. No viewer run.
+
+## (a) What slot 23 of the sky-cube target's table holds
+
+**Answer in one paragraph.** At `0x1425f1a3e` the code calls **slot 23 (`+0xB8`) of the primary vtable of the texture/render-target object `TmpHDRITarget`** (`manager+0xa0`), not a member of the sky manager's own `0x145596560` table. The call is `FF 90 B8 00 00 00` (`call qword ptr [rax+0xB8]`, `rax = [r14]`, `rcx = r14`) after `r14` was loaded from `manager+0xa0` (`0x1425f1817 4C 8B B1 A0 00 00 00`; refute fix: `0x1425f1836` is `call 0x1422aa8e0` "CreateReflectionMap", not the load). `TmpHDRITarget` is the 256x256x6, 8-level working cube created through `CTextureManager` (`[0x1472e7300]`, vtable `0x145571020`) slot `+0x110` (`0x142393c90` thunk -> protected `0x14a686520`, body **protected/UNKNOWN**) and stored at `manager+0xa0` (`0x1425ef10e 48 89 9E A0 00 00 00`). The exact slot-23 target function/vtable address was **NOT FOUND** in this pass (the texture object's vtable is assigned in protected code and was not isolated in the public table scan). What is proven is the call itself and its position: after the six faces are drawn into `TmpHDRITarget` (pass 10 `csCreateReflectionMapFromHDR`) and immediately before `0x1425f1a90(manager, TmpHDRITarget, GenCubeMap, 1)` (`ConvolveSpecularCube`, call at `0x1425f1a62 e8 29 00 00 00`), which copies mip 0 face-by-face to `GenCubeMap` and filters levels 1..7. The physical-sky path renders `TmpSkyTarget` (128x128x6, 1 level) and **does not call `+0xB8`** (no `FF 90 B8`/`+0xB8` call in `0x1425f2c30` or `0x1425f11b0`). The engine's only shipped mip-maker shader is `data/shaders/fx/generate_mips.fx` (`0x145588c40`); loaded by `0x14239c500` (table `0x14556fd40` slot 6 = `0x14556fd70`; it calls loader `0x1425deb40` at `0x14239c585`; refute fix wording); the mip-pass class table `0x14556fd40` is created by `0x1423928b0` (80-byte object, `q[obj] = 0x14556fd40`) which is `CTextureManager` vtable slot `+0xE8` (`0x145571108`), and its slot 8 (`+0x40`, `0x14556fd80`) is `0x14239c600` ("GenerateMips", string `0x145580f88`). **No link from the texture slot `+0xB8` to this mipper table was traced.** Therefore:
+
+- **PROVEN:** the call is virtual slot 23 (`+0xB8`) of the `TmpHDRITarget` render-target/texture object; caller, argument (`this` only), position (between face draws and `ConvolveSpecularCube`), cube 8 levels, and absence of the call on the 1-level `TmpSkyTarget` path.
+- **INFERRED (stays INFERRED):** that slot 23 generates the smaller mip levels, each the mean of four (`generate_mips.fx`, `0x14239c600`). Strong circumstantial support: only the 8-level cube gets this call, and the later `csFilterReflection` (per old doc, not re-read today) samples `cSkyTexture` at `lod = 4 + cSkyRoughness*6`, impossible without a filled mip chain. **Refute fix:** the earlier "no barrier call is used on `TmpSkyTarget`" sentence is removed (unsupported): slot `+0x1D0` (vt58) calls exist around both paths (`0x1425f1a32`/`0x1425f1a50` bracket `vt23` on `TmpHDRITarget`; `0x1425f12a9/12d6/131e/1380/13a9`, `0x1425f2cce` on physical path); vt58 semantics are UNKNOWN (tool notes elsewhere call it a bind), so a barrier is neither proven nor disproven.
+- **UNKNOWN / NOT FOUND:** the vtable address of `TmpHDRITarget` (texture object, size 0x198 per old lead) and the address/body of its slot-23 target. Its allocator `0x14a686520` is protected (`>=0x1478ed000`); not read.
+
+What the code/addresses do (for the rule "address + sentence + find again"):
+
+| Address / bytes | What the code does there | Viewer use | Find again |
+|---|---|---|---|
+| `0x1425f1a38 49 8B 06` / `0x1425f1a3b 49 8B CE` / `0x1425f1a3e FF 90 B8 00 00 00` | Loads `TmpHDRITarget`'s vtable from `[r14]`, puts `r14` in `rcx`, calls vtable slot 23 (`+0xB8`): a no-argument method on the working 256x256x6 cube after its 6 faces were drawn | `finished_sky_117.rs` comment only; viewer currently computes its own mip chain | Byte pattern `FF 90 B8 00 00 00` inside `0x1425f17e0` after the face loop, just before call `0x1425f1a90` |
+| `0x1425f1817` (`4C 8B B1 A0 00 00 00 mov r14,[rcx+0xa0]`; refute fix; `0x1425f1836` is `call 0x1422aa8e0` CreateReflectionMap) | Picks the `TmpHDRITarget` object from the sky manager (`+0xa0`) as the working cube | — | offset `+0xa0` in `0x1425f17e0`; manager field table in `ANNO117-SKY-CUBE.md` §10.2 |
+| `0x1425ef021 48 8B CF` + `0x1425ef024 FF 90 10 01 00 00` (`call [rax+0x110]`; refute fix: `0x1425ef021` is `mov rcx,rdi`, table's old `FF 90 10 00 00 00` would be slot `+0x100`), `0x1425ef10e 48 89 9E A0 00 00 00` | Creates the texture object through `[0x1472e7300]` vtable `+0x110` and stores it in `manager+0xa0` (`TmpHDRITarget`) | — | call bytes `FF 90 10 01 00 00` (slot `+0x110`) and store to `+0xA0h` in slot 3 `0x1425eec20` |
+| `0x1425f1a62 E8 29 00 00 00` | Calls `0x1425f1a90` = `ConvolveSpecularCube` after slot 23 (copies mip 0 to `GenCubeMap`, filters dst mips 1..7) | viewer's finished-sky builder | call target `0x1425f1a90`; `csFilterReflection` uses in old doc only |
+| `0x14239c500` (table `0x14556fd40` slot 6), `0x14239c53b` -> `0x140391720` with `0x145588c40`, `0x14239c585` -> `0x1425deb40` | Loads `data/shaders/fx/generate_mips.fx` as the mip-pass effect | not directly used (viewer has its own mip mean) | string `0x145588c40`, effect loader call `0x14239c585` |
+| `0x1423928b0` (manager vtable `0x145571020` slot `+0xE8` at `0x145571108`) | Allocates 80 bytes and sets vtable `0x14556fd40` (the mip-pass object) | not used | bytes/slots at `0x145571108`; `q[r1]=0x14556fd40` in `0x1423928b0` |
+| `0x14239c600` (table `0x14556fd40` slot 8 at `0x14556fd80`) | "GenerateMips": dispatches `generate_mips.fx` (technique 0); only reference is that table slot | viewer mirrors its mean-of-four result | string `0x145580f88`; table slot `0x14556fd80` |
+| `0x1425f2c30`, `0x1425f11b0` | Physical-path sky compute (`TmpSkyTarget`, 1 level) and state machine; **no** texture `+0xB8` call | — | search for `FF 90 B8` in both: none |
+
+**Old-note marks for (a):**
+- `ANNO117-SKY-CUBE.md:1136` ("INFERRED: slot 23 at 0x1425f1a3e makes the smaller levels, each the mean of four (`generate_mips.fx`, `0x14239c600`)"): **still INFERRED (confirmed 2026-12-31 that the call is texture vtable `+0xB8`; mipper/`generate_mips.fx` link NOT proven; old line left open, not confirmed)**.
+- `ANNO117-SKY-CUBE.md:1173` ("what the vt23 call on TmpHDRITarget at 0x1425f1a3e is (mip generation or barrier; INFERRED)"): **confirmed 2026-12-31** that it is slot `+0xB8` of the texture object's vtable (not the sky manager's table); what the target does remains **INFERRED/UNKNOWN**.
+- `ANNO117-05-CONFIG.md:1089` ("`SpringEnabled` of an ANIMATION_TRANSFORM (+0x48) | not read | 1: portrait_light_unrest_scene"): see (b), now read.
+
+## (b) The portrait-light spring: `0x1423188f0`
+
+**Short answer.** `0x1423188f0` is **not a harmonic spring and has no stiffness, damping or time step**. It is the engine's raycast/height-clamp + phase-twist spring (same algorithm as Anno 1800): per evaluation it casts a ray from the transform position along a quaternion-derived direction to the world/terrain, clamps `SpringOffset - hitDistance` into `[SpringMin, SpringMax]` and moves the position along that direction, then advances a phase by the projection of the position delta onto a quaternion axis divided by `SpringOffset`, and rotates the quaternion in place by `-phase` about the normalized axis. Its only state is the previous position (`arg1+0x28..0x30`) and the phase (`arg1+0x34`), both updated at the end; there is no dt read and no stored velocity. `floats 0x1423188f0` has only `-0, 1, -1, 0.5, π, 2π`.
+
+**Call and configuration.**
+- `0x14a471360` (ANIMATION_TRANSFORM runtime evaluator, slot 29 via stub `0x142317f70`) calls `0x1423188f0(arg1, arg2, arg3)` at `0x14a471401`, only if: conditions gate `0x14abba0f0(arg1,arg2)` passes, the object is not skipped (`arg2+0x38 & 0x20`, or object state 5/6), and config byte `+0x48` (`SpringEnabled`) != 0 (`0x14a4713ec`). After the spring it runs alignment (`0x142318f60`), position offset (`0x1423180d0`), rotation (`0x1423184a0`).
+- Reader `0x14a477830` stores `SpringEnabled -> +0x48`, `SpringMin -> +0x4c`, `SpringMax -> +0x50`, `SpringOffset -> +0x54` (confirmed via `anno_research both about SpringEnabled/SpringMin`: fields `+0x48`, `+0x4c`, `+0x50`, `+0x54`; float reader `0x14042e8e0`, bool `0x140400350`).
+- Shipped 117 census: `SpringEnabled` appears 9,127 times in 1,793 `.cfg`; 9,126 are `0`, exactly one is `1`: `data/base/graphics/portrait/hdri/portrait_light_unrest_scene.cfg` (asset 82380 "Portrait Light Unrest", kind PortraitLightSetup; named in `assets.xml` line 216094). `SpringMin` values shipped: `-0.1` (9,091), `1.9` (18), `-0.100000` (9), `0.1` (5), `1.55` (2), `0.100000` (1), `2.9` (1). The exact `SpringEnabled/Min/Max/Offset` values of `portrait_light_unrest_scene.cfg` were **not extracted** in this pass (UNKNOWN; file not extracted to scratch).
+
+**Whole formula (arg1 = state node `rdi`, arg2 = transform state `rbx`, arg3 = config `r8`; all coordinates float32).**
+
+Inputs:
+- `P_prev = (f[arg1+0x28], f[arg1+0x2c], f[arg1+0x30])` — position from the previous evaluation (same space as `P`; world target transform; unit not re-proven, metres expected).
+- `phi_prev = f[arg1+0x34]` — phase in radians.
+- `P = (f[arg2], f[arg2+4], f[arg2+8])` — current transform position; `q = (f[arg2+0xc], f[arg2+0x10], f[arg2+0x14], f[arg2+0x18])` — quaternion `(x,y,z,w)`.
+- `SpringMin = f[arg3+0x4c]`, `SpringMax = f[arg3+0x50]`, `SpringOffset = f[arg3+0x54]` (floats).
+
+Order of steps:
+1. If `arg3 == 0` return (`0x1423188f0 test r8,r8; 0x1423188f3 je 0x142318f53`).
+2. Normalize the quaternion by `inv = 1 / (qx² + qy² + qz² + qw²)` and form the direction vector `d` from `q` (`0x142318949..0x142318aad`); stored at `[rsp+0x38..0x40]`. The exact local axis mapped to `d` was not re-derived today; the old 1800 note says down vector `R(q)·(0,-1,0)` — **INFERRED**, same code structure.
+3. Ground ray: `world = [0x1472e7260]`; if `world+0x20 != 0` and `[world+0x20]+0x60 != 0` (`0x142318ac2/0x142318acf`), call `0x1423d9ae0([world+0x20]+0x60, &P, &d, &hit, 0, &hitDistance)` at `0x142318af6`. If it returns true:
+   - `h = max(min(SpringMax, SpringOffset - hitDistance), SpringMin)` — instructions `vsubss` (`0x142318b08`), `vminss` (`0x142318b17`), `vmaxss` (`0x142318b1b`); range is `[SpringMin, SpringMax]` when `SpringMin <= SpringMax`, else `SpringMin` (max applied last). Units: same length unit as ray/hit distance and SpringOffset (metres expected, not re-proven).
+   - `P := P - d * h` (`0x142318b36`, `0x142318b47`, `0x142318b50`, one component each).
+   Else (no world, no provider, or ray miss) `P` is unchanged (`0x142318b55`).
+4. Normalized twist axis: form vector `a` from `q` (`[rsp+0x130..0x138]` and `xmm9`); `v2 = sqrt(ax² + ay² + az²)` (inline `vsqrtss` when non-negative, else `0x1451e58c8` at `0x142318e0c`); if `v2 > 0`: `n = a / v2`, else `n = (0,0,0)` (`0x142318e23..0x142318e4c`). Which local axis `a` is (old note: local Z) is **INFERRED** today; the rotation matrix of `q` is used.
+5. Phase: `deltaP = P - P_prev` (after step 3); `dot = dot(b, deltaP)` where **`b` is a separate quaternion-derived phase vector** (refute fix: `t31` at `0x142318d41` uses products `t17,t19,t20,t22`; components: for deltaP.y `qw*t20 - qx*t19 + qy*t22 + qz*t17`, for deltaP.x `qw*t17 + qx*t22 + qy*t19 - qz*t20`, for deltaP.z `qw*t19 + qx*t20 - qy*t17 + qz*t22`); it is NOT the normalized twist axis `a` of step 4 (`t32 = qw*t29 + qx*t24 + qy*t30 - qz*t26`, `t33 = qw*t30 + qx*t26 - qy*t24 + qz*t29`, `home_20 = qw*t26 - qx*t30 + qy*t29 + qz*t24`, products `t24,t26,t29,t30`). Then
+   - `phi = phi_prev - dot / SpringOffset` (code computes `dot/(2π·SpringOffset) + dot/(2π·SpringOffset)` = `dot/(π·SpringOffset)`? exact bytes: `xmm0 = 2π * f[arg3+0x54]` at `0x142318d2f`, `xmm1 = dot/xmm0` at `0x142318d45`, `xmm0 = xmm1 + xmm1` at `0x142318d49`, `xmm1 = xmm0 * π` at `0x142318d4d`, `xmm0 = phi_prev - xmm1` at `0x142318d5a`; algebraically `phi_prev - 2·dot/(2π·SpringOffset)·π = phi_prev - dot/SpringOffset`).
+   - `phi_new = fmodf(phi, 2π)` via `0x142318d62 e8 c1 75 ec 02` -> `0x1451e0328`; if `phi_new < 0`: `phi_new = (phi_new + 2π == 2π) ? 0 : phi_new + 2π` (`0x142318d95..0x142318da0`); range `[0, 2π)`. Store `f[arg1+0x34] = phi_new` (`0x142318dae`).
+   - `SpringOffset` is the divisor: if it is 0 the result is inf/NaN (no guard in the code).
+6. Twist: `c = cosf(phi_new * 0.5)` (call `0x14076e070` at `0x142318db3`), `s = sinf(-phi_new * 0.5)` (call `0x14076e2d0` at `0x142318dcc`). Quaternion `q` is rotated in place (`0x142318e6c..0x142318efd`) by angle `-phi_new` about normalized axis `n`: rotation quaternion `r = (n_x·s, n_y·s, n_z·s, c)` combined with `q` by Hamilton product; exact component permutation in the generated code was not fully mapped (see UNKNOWN). Old 1800 note calls this "local Z twist `q * Rz(-phase)`"; **INFERRED axis for 117**.
+7. Store `P_prev = P` (`0x142318f40 vmovsd [rdi+28h]`, `0x142318f4c mov [rdi+30h],eax`) and return.
+
+**Portrait light note.** The shipped single use of `SpringEnabled=1` is `portrait_light_unrest_scene.cfg`. Whether a portrait scene has a world/terrain object under the light so the ray at `0x142318af6` hits is **UNKNOWN** (not traced; old note also says UNKNOWN). If no world/hit, the position stays and only the twist runs if `q`/phase change; in a static portrait nothing changes visually.
+
+**Old-note marks for (b):**
+- `python-to-rust.md:2151` ("PROVEN 0x1423188f0: feels for the ground with a ray (0x142318af6); without a world (0x142318ac2, 0x142318acf) or a hit (0x142318afd) its place stays ... UNKNOWN: whether the game has ground under a portrait; not built: the turn about its own z axis as it travels (0x142318d45 to 0x142318efd)"): **confirmed 2026-12-31** (ray, world checks, miss branch all re-read); "own z axis" stays INFERRED axis identity.
+- `shared/fixes/animation-and-feedback.md:287` (1800 spring formula: raycast `R(q)·(0,-1,0)`, `clamp(SpringOffset - hit, SpringMin, SpringMax)`, phase `fmod(phase - dot(R(q)·(1,0,0), delta_pos)/SpringOffset, 2π)`, local Z twist): **confirmed 2026-12-31 for 117's structure** (clamp and phase formulas match byte-for-byte in algebra); axis names (down / X / Z) for 117 are **INFERRED** from the 1800 note, not re-derived.
+- `shared/fixes/animation-and-feedback.md:295` ("117 spring uses same raycast/phase/local-Z twist formula with config names, runtime prev position +0x28/+0x2c/+0x30, phase +0x34"): **confirmed 2026-12-31** (offsets and operations re-read; "local Z" axis identity INFERRED).
+- `ANNO117-05-CONFIG.md:1089` ("`SpringEnabled` ... not read"): **WRONG, 2026-12-31: `0x14a471360` reads byte `t3+0x48` at `0x14a4713ec` and calls `0x1423188f0` at `0x14a471401`; reader `0x14a477830` stores it; one shipped 1 in `portrait_light_unrest_scene.cfg`**.
+- `ANNO117-ANIMATION-MAP.md:58-59` (evaluator `0x14a471360`, spring call at `0x14a471401`): **confirmed 2026-12-31**.
+- Job wording "with stiffness, damping and the time step": **WRONG/NOT PRESENT** — no stiffness, damping, velocity or time-step field exists in `0x1423188f0`; only `SpringMin/SpringMax/SpringOffset`, cached position and phase.
+
+## Evidence table (spring + call)
+
+| Address / bytes | What the code does there | Viewer use | Find again |
+|---|---|---|---|
+| `0x1423188f0 4D 85 C0` / `0x1423188f3 0F 84 5A 06 00 00` | `test r8,r8; je return` — null config guard for the spring step | `turning.rs` motion math (not cited) | function start; `test r8,r8` |
+| `0x14231890c C4 C1 7A 10 40 4C`; `0x14231891e ...40 50`; `0x14231892a ...40 54` | loads `SpringMin` (+0x4c), `SpringMax` (+0x50), `SpringOffset` (+0x54) from config | same | offsets +0x4c/+0x50/+0x54 in `0x1423188f0` |
+| `0x142318af6 E8 E5 0F 0C 00` | calls `0x1423d9ae0(provider, &P, &d, &hitNormal, 0, &hitDistance)` — ground/world raycast | viewer has no terrain raycast (old note) | call target `0x1423d9ae0`; world global `0x1472e7260` |
+| `0x142318b08` (`vsubss`), `0x142318b17` (`vminss`), `0x142318b1b` (`vmaxss`) | `h = max(min(SpringMax, SpringOffset - hit), SpringMin)` | not built as such | bytes after `0x142318afb test al,al` |
+| `0x142318b36/b47/b50` | stores of `P - d*h` into `P.x/P.y/P.z` (`vmovss [rbx]`, `[rbx+4]`, `[rbx+8]`; refute fix: these are stores, `vsubss` at `0x142318b3a` y and `0x142318b4c` z, x computed before store) | — | three `vmovss [rbx+off]` stores |
+| `0x142318d2f` (`vmulss [rsi+54h]`), `0x142318d45/49/4d/5a`, `0x142318d62 E8 C1 75 EC 02` | phase update `phi - dot/SpringOffset`, wrapped with `0x1451e0328` (fmodf) and 2π correction | — | call `0x1451e0328`; constants `0x1463242b8` (2π), `0x146324188` (π) |
+| `0x142318db3 E8 B8 52 45 FE`; `0x142318dcc E8 FF 54 45 FE` | `cosf(phi/2)`, `sinf(-phi/2)` (calls `0x14076e070`, `0x14076e2d0`) | — | sin/cos call sites; `0x146323af0` = 0.5 |
+| `0x142318e6c..0x142318efd` | in-place quaternion update by axis/angle (`q'` combine with `(n·s, c)`) | `rdm_skin._spring_step` (old) | block before `0x142318f02` load of position |
+| `0x142318f40 vmovsd [rdi+28h]`; `0x142318f4c 89 47 30` | stores current `P` into state node `arg1+0x28..0x30` (prev position) | — | stores at function end |
+| `0x14a4713ec` (`cmp byte [t3+48h],0`), `0x14a471401` call | evaluator calls spring only when `SpringEnabled` (+0x48) is nonzero | — | caller `0x14a471360` |
+| `0x14a477830` | reads `SpringEnabled/SpringMin/SpringMax/SpringOffset` tags into `+0x48/+0x4c/+0x50/+0x54` | `cfg.rs`/turning reader | tag reader address |
+
+## Counts (this job's findings)
+
+- **PROVEN:** 12 items (slot-23 call identity/location; cube 8 levels vs 1-level path no call; allocator/store chain; mipper table/slot + generate_mips.fx loader; spring caller/condition; config offsets/readers; raycast+world guards; clamp+position formula; phase formula+range; twist sin/cos+quaternion update; prev-position store; no stiffness/damping/dt; refute fix count 11→12).
+- **INFERRED:** 4 (slot 23 = mip generation/mean-of-four; `generate_mips.fx` link; spring axis identities down/X/Z and quaternion component permutation; portrait world/terrain hit).
+- **UNKNOWN / NOT FOUND:** 5 (texture object vtable address and slot-23 target body — protected allocator `0x14a686520`; exact `SpringMin/Max/Offset` values of `portrait_light_unrest_scene.cfg`; exact unit of SpringOffset/ray distance; t2 texture object layout beyond old lead; shader `sky.fx` lod formula not re-read today).
+
+## Not checked / protected
+
+- No protected code at/above `0x1478ed000` was read; `0x14a686520` and any target behind the render-target vtable slot are marked protected/UNKNOWN (call-site mention only).
+- `portrait_light_unrest_scene.cfg` was not extracted; only `anno_research both about` counts used.
+- `sky.fx` `csFilterReflection` lod formula comes from old doc, not re-read today.
+- No viewer run; no file outside `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job246\` was written.
+
