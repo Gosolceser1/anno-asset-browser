@@ -11,6 +11,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- A quay, ground pattern or landscaping pattern of Anno 117 opens as an area laid from its pieces, no more as a single tile.
+- Mods: a mod that needs another mod tells which one is missing and whether you have it installed (both games). A mod that only changes which trees grow opens on the building that plants them. A mod with nothing to look at says what it changes in the game.
+- Anno 1800: 52 looping sounds begin somewhere else each time, as in the game.
 - Blender: an object arrives with its smoke and steam, every movement as an action of its own, its sounds as speakers that play with the timeline, depth in stone and brick, rooms behind windows, and what stands only by night in a collection "By night".
 - A scene file keeps its streets. Sounds for ten more moments of building: refused, moving, moved, given back, turned, copied, left, selected and pulling a street.
 - How much ground each lumberjack, hunter or beekeeper has left beside others, and what it makes of it.
@@ -83,6 +86,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- The walls at the edge of a laid quay are not there. A lumberjack shows a tree mod's forest only with "work area" chosen. A missing mod is not opened by itself: open both. Anno 117's looping sounds that begin anywhere are not played yet (332, named by the program).
 - Anno 117: when a building is taken away, its cloth, lights, smoke and ground picture stay until the end.
 - A laid street knows its pieces in both games, but the window still shows lines. In Anno 1800 15 of 72 street kinds have no piece for every shape; slanted crossings and filled squares of Anno 117 have no middle piece. Not in Blender: sparks and trails, the hole a building cuts into the ground, the ways people walk.
 - The streets of a chain are planned but not drawn yet, so carts still seem to drive over open ground. The feet of horses and people still slide a little. Nobody taps resin in Anno 117: the game's files do not say what such a worker plays.
