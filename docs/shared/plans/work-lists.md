@@ -356,6 +356,13 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   keeps every producer in reach of a warehouse over the shortest roads, and per building what the game shows: goods in a minute,
   productivity in percent, and what holds it back (waits for goods, store full, no road). Jobs for files (the numbers), window (the
   card) and shows (the layout) then.
+  **And it must look built, not scattered (user, 2026-12-30, picture of Anno 117's bread chain in v0.0.19: "we have to improve it to
+  build chains beautifully when we are going to get roads placed").** Seen in his picture: four buildings each on its own patch with
+  black between, no common ground; the field runs out in a thin crooked tail; carts drive over nothing; no warehouse; the buildings
+  face any way. Wanted with the roads (jobs 227, 228): one ground of the region under the whole chain (D18 to D20); roads from every
+  door to a warehouse and on to the next building, carts only on them; doors to the road; fields as compact blocks beside their farm
+  (the game's own way of laying fields, decoded, not ours); the order of the chain readable from left to right; work areas apart
+  (S35); the camera's ride along the road. Until the roads are there: the common ground and compact fields can come first.
 
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
