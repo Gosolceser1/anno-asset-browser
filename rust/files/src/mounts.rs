@@ -68,7 +68,9 @@ impl Mounted {
         self.hidden.extend((from..self.all.len()).map(|own| (own, until)));
         self.told.push(match until {
             Until::War => "the flag of war is shown, which the game puts up only in war".into(),
-            Until::Fight => format!("{count} soldiers or weapons are shown that the game hides out of combat"),
+            Until::Fight => {
+                format!("{count} soldiers or weapons are shown that the game hides out of combat")
+            }
         });
     }
 
@@ -279,8 +281,10 @@ impl Mounts {
             own.ships.add(entry.guid, entry.base, &node, files);
         }
         own.ships.finish(game);
-        own.crews = elements_117::read(&text, game).ok_or_else(|| fails("who stands on buildings is"))?;
-        own.gates = elements_117::gates(&text, game).ok_or_else(|| fails("the gates of walls are"))?;
+        own.crews =
+            elements_117::read(&text, game).ok_or_else(|| fails("who stands on buildings is"))?;
+        own.gates =
+            elements_117::gates(&text, game).ok_or_else(|| fails("the gates of walls are"))?;
         Ok(own)
     }
 
@@ -333,12 +337,19 @@ impl Mounts {
         self.quays.lay(&cfg, game, &mut found);
         self.troops.line_up(&cfg, ship, &mut found);
         if let Some(rails) = self.rails.get(&cfg) {
-            found.notes.push(format!("{rails}: it follows a curve of the island, and an object alone has none"));
+            found.notes.push(format!(
+                "{rails}: it follows a curve of the island, and an object alone has none"
+            ));
         }
         // The gate with who stands on it; a gate has none in it itself.
         if let Some(gate) = self.gates.get(&cfg).filter(|own| **own != cfg) {
             let label = "gate in the wall".into();
-            found.all.push(Mount { cfg: gate.clone(), place: Place::default(), joint: None, label });
+            found.all.push(Mount {
+                cfg: gate.clone(),
+                place: Place::default(),
+                joint: None,
+                label,
+            });
             if let Some(crew) = self.crews.get(gate) {
                 self.manned(gate, crew, game, &mut found);
             }
@@ -357,7 +368,11 @@ impl Mounts {
 
     /// Lays the quays and fences under objects of one scene together (`Quays::together`). *all*: the .cfg of each,
     /// where it stands, and what `on` gave for it. What there is to tell, and what is not drawn.
-    pub fn side_by_side(&self, all: &mut [(&str, Place, &mut Vec<Mount>)], game: &Game) -> [Vec<String>; 2] {
+    pub fn side_by_side(
+        &self,
+        all: &mut [(&str, Place, &mut Vec<Mount>)],
+        game: &Game,
+    ) -> [Vec<String>; 2] {
         self.quays.together(all, game)
     }
 
@@ -373,7 +388,9 @@ impl Mounts {
                     let label = format!("element {element} on {name}");
                     found.all.push(Mount { cfg: file.into(), place, joint: None, label });
                 }
-                _ => found.notes.push(format!("no model or place for the element {element} on {name}")),
+                _ => found
+                    .notes
+                    .push(format!("no model or place for the element {element} on {name}")),
             }
         }
         if crew.hides {
@@ -386,7 +403,8 @@ impl Mounts {
 fn rails(text: &[u8], game: &Game) -> Option<HashMap<String, String>> {
     let mut assets = Assets::read(text, b"<AreaPathConfig")?;
     let path = |own: &Node| {
-        let own = down(own, &["values", "workareapath"]).map(|own| own.value("areapathconfig").to_owned());
+        let own = down(own, &["values", "workareapath"])
+            .map(|own| own.value("areapathconfig").to_owned());
         own.into_iter().filter(|own| !own.is_empty()).map(|own| resolved("", &own)).collect()
     };
     let mut found = HashMap::new();
@@ -404,12 +422,16 @@ fn rails(text: &[u8], game: &Game) -> Option<HashMap<String, String>> {
 /// many as there are of both (0x1418e6ab7, 0x1418e6e14, 0x1418e6e1f); one without a file keeps its place (0x1418e6c09).
 fn turrets(cfg: &str, lists: &[turrets_1800::List], game: &Game, found: &mut Mounted) {
     let folder = cfg.rsplit_once('/').map_or(String::new(), |(folder, _)| format!("{folder}/"));
-    let own = |list: &turrets_1800::List| list.all.iter().filter(|turret| turret.starts_with(&folder)).count();
+    let own = |list: &turrets_1800::List| {
+        list.all.iter().filter(|turret| turret.starts_with(&folder)).count()
+    };
     let most = lists.iter().map(own).max();
     let Some(list) = lists.iter().find(|list| Some(own(list)) == most) else { return };
     let turrets = &list.all;
     let ship = list.ship.iter();
-    found.told.extend(ship.map(|own| format!("a skin: its turrets are those of the ship {own}, the first that lists it")));
+    found.told.extend(ship.map(|own| {
+        format!("a skin: its turrets are those of the ship {own}, the first that lists it")
+    }));
     let is_wanted = |name: &str| {
         name.trim_end_matches(|letter: char| letter.is_ascii_digit() || letter == '_')
             .eq_ignore_ascii_case(TURRET)
@@ -456,16 +478,23 @@ mod tests {
 
     #[test]
     fn what_peace_hides_is_told_and_shown() {
-        let one = |label: &str| {
-            Mount { cfg: String::new(), place: Place::default(), joint: None, label: label.into() }
+        let one = |label: &str| Mount {
+            cfg: String::new(),
+            place: Place::default(),
+            joint: None,
+            label: label.into(),
         };
         let mut own = Mounted { all: vec![one("gate"), one("flag")], ..Mounted::default() };
         own.hides(1, Until::War);
         own.all.extend([one("archer"), one("archer")]);
         own.hides(2, Until::Fight);
         own.hides(4, Until::Fight);
-        let hidden: Vec<_> = own.hidden_in_peace().map(|(own, until)| (own.label.as_str(), until)).collect();
-        assert_eq!(hidden, [("flag", Until::War), ("archer", Until::Fight), ("archer", Until::Fight)]);
+        let hidden: Vec<_> =
+            own.hidden_in_peace().map(|(own, until)| (own.label.as_str(), until)).collect();
+        assert_eq!(
+            hidden,
+            [("flag", Until::War), ("archer", Until::Fight), ("archer", Until::Fight)]
+        );
         assert_eq!((own.all.len(), own.told.len()), (4, 2));
     }
 

@@ -44,7 +44,11 @@ pub(super) fn turned(position: [f64; 3], yaw: f64, scale: f64) -> Place {
 impl Timeline {
     fn clock(&self, seconds: f64) -> f64 {
         let (at, lead, length) = (seconds.max(0.0) * SECOND, self.lead as f64, self.length as f64);
-        if at < length || length <= lead { at } else { lead + (at - lead).rem_euclid(length - lead) }
+        if at < length || length <= lead {
+            at
+        } else {
+            lead + (at - lead).rem_euclid(length - lead)
+        }
     }
 
     /// Where it stands on its object after so many seconds.
@@ -96,7 +100,8 @@ impl Timeline {
         self.motion.extend(more);
         let first = begun(&self.clips, lead as f64, |own| own.at);
         let more = self.clips.iter().copied().filter(|own| is_first(own.at));
-        let more: Vec<_> = more.map(|own| Clip { at: own.at + by, since: own.since + by, ..own }).collect();
+        let more: Vec<_> =
+            more.map(|own| Clip { at: own.at + by, since: own.since + by, ..own }).collect();
         self.clips.push(Clip { at: length, since: first.since + by, ..first });
         self.clips.extend(more);
         let first = begun(&self.scales, lead as f64, |own| own.0);
@@ -113,7 +118,9 @@ impl Timeline {
         let last = marks.clone().filter(|own| goes < own.0 && own.0 < length);
         opacity.extend(last.map(|(at, own)| (at, own * share(at, length))));
         opacity.push((length, 0.0));
-        opacity.extend(marks.filter(|own| is_first(own.0)).map(|(at, own)| (at + by, own * share(lead, at))));
+        opacity.extend(
+            marks.filter(|own| is_first(own.0)).map(|(at, own)| (at + by, own * share(lead, at))),
+        );
         opacity.push((length + ms, after));
         self.opacity = opacity;
         (self.lead, self.length) = (until, length + ms);
@@ -130,7 +137,9 @@ impl Timeline {
     /// Each sequence once, in their order.
     pub fn sequences(&self) -> Vec<i64> {
         let mut found = Vec::new();
-        for sequence in self.clips.iter().filter_map(|clip| clip.sequence).filter(|&sequence| sequence > 0) {
+        for sequence in
+            self.clips.iter().filter_map(|clip| clip.sequence).filter(|&sequence| sequence > 0)
+        {
             if !found.contains(&sequence) {
                 found.push(sequence);
             }
@@ -141,7 +150,8 @@ impl Timeline {
     /// The sequence that it plays longest while it repeats.
     pub fn main_sequence(&self) -> Option<i64> {
         let ends = self.clips.iter().skip(1).map(|clip| clip.at).chain([self.length]);
-        let mut totals: Vec<(i64, i64)> = self.sequences().into_iter().map(|sequence| (sequence, 0)).collect();
+        let mut totals: Vec<(i64, i64)> =
+            self.sequences().into_iter().map(|sequence| (sequence, 0)).collect();
         for (clip, end) in self.clips.iter().zip(ends).filter(|(clip, end)| *end > clip.at) {
             if let Some(own) = totals.iter_mut().find(|own| Some(own.0) == clip.sequence) {
                 own.1 += (end - clip.at.max(self.lead)).max(0);
@@ -170,7 +180,12 @@ impl Timeline {
                     runs.extend(current.take().map(|run| Run { end: begin, ..run }));
                 }
                 if let Some(sequence) = plays.filter(|_| is_seen) {
-                    current = Some(Run { start: begin, end: begin, sequence, since: clip.since as f64 / SECOND });
+                    current = Some(Run {
+                        start: begin,
+                        end: begin,
+                        sequence,
+                        since: clip.since as f64 / SECOND,
+                    });
                 }
             }
         }
@@ -226,10 +241,14 @@ mod tests {
 
     #[test]
     fn the_lead_is_seen_once() {
-        let walk = Piece { kind: Kind::Move, end: [4.0, 0.0, 0.0], ..Piece::still(2000, [0.0; 3], 0.0) };
+        let walk =
+            Piece { kind: Kind::Move, end: [4.0, 0.0, 0.0], ..Piece::still(2000, [0.0; 3], 0.0) };
         let own = Timeline {
             motion: vec![(0, 0, walk), (2000, 2000, Piece::still(1000, [4.0, 0.0, 0.0], 0.0))],
-            clips: vec![Clip { at: 0, sequence: Some(7), since: 0 }, Clip { at: 2000, sequence: Some(8), since: 2000 }],
+            clips: vec![
+                Clip { at: 0, sequence: Some(7), since: 0 },
+                Clip { at: 2000, sequence: Some(8), since: 2000 },
+            ],
             opacity: vec![(0, 1.0), (2000, 1.0), (3000, 0.0)],
             scales: vec![(0, 1.0)],
             lead: 1000,
@@ -237,8 +256,14 @@ mod tests {
         };
         assert_eq!([0.5, 1.5, 3.5].map(|at| own.place(at).position[0]), [1.0, 3.0, 3.0]);
         let script = own.script();
-        assert_eq!((script.runs.len(), script.runs[1].start, script.length, script.lead), (2, 2.0, 3.0, 1.0));
-        assert_eq!((own.opacity(2.5), own.clip(2.5), own.main_sequence()), (0.5, (Some(8), 0.5), Some(7)));
+        assert_eq!(
+            (script.runs.len(), script.runs[1].start, script.length, script.lead),
+            (2, 2.0, 3.0, 1.0)
+        );
+        assert_eq!(
+            (own.opacity(2.5), own.clip(2.5), own.main_sequence()),
+            (0.5, (Some(8), 0.5), Some(7))
+        );
         let mut own = own;
         own.motion.insert(1, (1500, 0, walk));
         own.motion[2].2.turn = 1.0;
@@ -247,7 +272,11 @@ mod tests {
 
     #[test]
     fn who_begins_again_is_out_of_sight_then() {
-        let walk = Piece { kind: Kind::Move, end: [10.0, 0.0, 0.0], ..Piece::still(10_000, [0.0; 3], 0.0) };
+        let walk = Piece {
+            kind: Kind::Move,
+            end: [10.0, 0.0, 0.0],
+            ..Piece::still(10_000, [0.0; 3], 0.0)
+        };
         let clip = |at, sequence| Clip { at, sequence: Some(sequence), since: at };
         let plain = Timeline {
             motion: vec![(0, 0, walk)],
@@ -266,7 +295,12 @@ mod tests {
         assert_eq!(seen, [1.0, 1.0, 0.5, 0.0, 0.5, 1.0, 1.0]);
         assert_eq!([10.0, 10.5, 11.0, 11.5].map(x), [2.0, 2.5, 3.0, 3.5]);
         assert_eq!([10.4, 10.6, 11.0].map(|at| own.clip(at).0), [Some(7), Some(8), Some(8)]);
-        assert!([10.4, 10.6, 11.0].iter().zip([2.4, 0.1, 0.5]).all(|(&at, is)| (own.clip(at).1 - is).abs() < 1e-9));
+        assert!(
+            [10.4, 10.6, 11.0]
+                .iter()
+                .zip([2.4, 0.1, 0.5])
+                .all(|(&at, is)| (own.clip(at).1 - is).abs() < 1e-9)
+        );
         assert_eq!(plain.clone().softened(5000), plain, "too short for it");
     }
 }

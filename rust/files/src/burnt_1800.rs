@@ -98,14 +98,19 @@ impl Burnt {
             return Ok(None);
         }
         let program = Program::open(&game.exe())?;
-        let (_, code) = program.located(OPEN.0, OPEN.1).ok_or("in the exe: how many holes damage opens")?;
+        let (_, code) =
+            program.located(OPEN.0, OPEN.1).ok_or("in the exe: how many holes damage opens")?;
         let number = |at: usize| u32::from(code[at]);
         let opening = Opening { most: number(6), shift: number(52), starts: number(43) + 1 };
-        let (_, code) = program.located(SWITCH.0, SWITCH.1).ok_or("in the exe: the switch of burnt holes")?;
-        let bit = 1u32.checked_shl(u32::from(code[8])).ok_or("in the exe: the switch of burnt holes")?;
+        let (_, code) =
+            program.located(SWITCH.0, SWITCH.1).ok_or("in the exe: the switch of burnt holes")?;
+        let bit =
+            1u32.checked_shl(u32::from(code[8])).ok_or("in the exe: the switch of burnt holes")?;
         let picture = |(at, code): (u64, &str)| {
             let found = program.located(at, code).and_then(|(at, code)| place(at, &code, 7, 7));
-            let path = found.and_then(|own| program.wide_text(own)).ok_or("the path of a picture of burnt holes")?;
+            let path = found
+                .and_then(|own| program.wide_text(own))
+                .ok_or("the path of a picture of burnt holes")?;
             let path = game.pick(&path).ok_or(path)?;
             game.bytes(&path).map(|own| (own, path))
         };
@@ -173,7 +178,8 @@ fn holes(file: &[u8], model: &Node, entry: usize) -> Option<Holes> {
 }
 
 fn cells(own: &[Entry]) -> Option<Cells> {
-    let size = four::<3>(bytes(own, "VoxelDimensions"))?.map(|own| u32::from_le_bytes(own) as usize);
+    let size =
+        four::<3>(bytes(own, "VoxelDimensions"))?.map(|own| u32::from_le_bytes(own) as usize);
     let start = four::<3>(bytes(own, "VoxelStartOS"))?.map(f32::from_le_bytes);
     let [wide] = four::<1>(bytes(own, "VoxelSizeOS"))?.map(f32::from_le_bytes);
     let solid = bytes(own, "Voxels")?.to_vec();
@@ -234,7 +240,7 @@ fn layers(file: &[u8]) -> Option<Levels> {
 }
 
 /// A cube of one byte a texel.
-fn cube(file: &[u8]) -> Option<Levels> {
+pub(crate) fn cube(file: &[u8]) -> Option<Levels> {
     let side = word(file, WIDE)?;
     let is_bytes = word(file, 88)? == 8;
     if !is_bytes || side == 0 || word(file, HIGH)? != side || word(file, DEEP)? != side {
@@ -288,9 +294,16 @@ mod tests {
         let own = burnt.of(&game, cfg).unwrap();
         let all: Vec<_> = (0..12).map(|entry| own.holes(entry)).collect();
         for own in all.iter().flatten() {
-            println!("{:?} cells from {:?}, spheres {:?}", own.cells.size, own.cells.start, own.spheres);
+            println!(
+                "{:?} cells from {:?}, spheres {:?}",
+                own.cells.size, own.cells.start, own.spheres
+            );
         }
-        assert!(all.iter().flatten().any(|own| own.cells.size == [20, 28, 52] && own.spheres.len() == 3));
+        assert!(
+            all.iter()
+                .flatten()
+                .any(|own| own.cells.size == [20, 28, 52] && own.spheres.len() == 3)
+        );
     }
 
     /// Counted by the reader of the chat of the archives on 2026-12-27 as well.
@@ -310,12 +323,16 @@ mod tests {
                 println!("no .bfg: {name}");
                 continue;
             };
-            let all: Vec<_> = (0..root.entries("models", "MODEL").count()).filter_map(|at| own.holes(at)).collect();
+            let all: Vec<_> = (0..root.entries("models", "MODEL").count())
+                .filter_map(|at| own.holes(at))
+                .collect();
             whole += u32::from(all.is_empty());
             models += all.iter().filter(|own| own.cells != Cells::none()).count();
             most = most.max(all.iter().map(|own| own.spheres.len()).max().unwrap_or(0));
         }
-        println!("{can} objects, {whole} without a hole, {models} models with a grid, at most {most} holes");
+        println!(
+            "{can} objects, {whole} without a hole, {models} models with a grid, at most {most} holes"
+        );
         assert!(can > 800 && most <= u8::BITS as usize);
     }
 }

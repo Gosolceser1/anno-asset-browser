@@ -1,6 +1,7 @@
 //! What the user chose to see: the light, smooth edges, the ground grid, the camera without
 //! perspective and the wireframe. The twin of ShadingState in app/studio_lighting.py and of the
 //! switches in app/viewer_menu.py; they begin as they do there and stay from model to model.
+use anno_files::style_marks::JudgedBy;
 use anno_render::ground::Look;
 use anno_render::studio::Studio;
 
@@ -77,10 +78,14 @@ pub enum Sees {
     Grid(Option<Look>),
     /// Whether the grid marks the ground that the building takes.
     Plot(bool),
+    /// It stands on the ground of its region (`Picks::on_ground`).
+    Land(bool),
     Perspective(bool),
     Wireframe(bool),
     /// The front of each surface in blue, its back in red.
     Sides(bool),
+    /// What the style check found of each picture, in colours; None: the usual look.
+    Judges(Option<JudgedBy>),
     /// "Fix Sun Position" of both games; off: their sun goes with the camera.
     FixedSun(bool),
     /// The building stands with its fields and modules, as the game ships it.
@@ -130,6 +135,7 @@ impl Sees {
             "blurred" => Self::Blurred(true),
             "no-grid" => Self::Grid(None),
             "no-plot" => Self::Plot(false),
+            "no-land" => Self::Land(false),
             "game-grid" => Self::Grid(Some(Look::Game)),
             "slanted-grid" => Self::Grid(Some(Look::Slanted)),
             "quiet" => Self::Grid(Some(Look::Quiet)),
@@ -137,6 +143,8 @@ impl Sees {
             "parallel" => Self::Perspective(false),
             "wires" => Self::Wireframe(true),
             "sides" => Self::Sides(true),
+            "sharpness" => Self::Judges(Some(JudgedBy::Sharpness)),
+            "brightness" => Self::Judges(Some(JudgedBy::Brightness)),
             "bound-sun" => Self::FixedSun(false),
             "electric" => Self::Electric(true),
             "modules" => Self::Modules(true),
@@ -177,9 +185,11 @@ pub struct Wishes {
     pub blurred: bool,
     pub grid: Option<Look>,
     pub plot: bool,
+    pub land: bool,
     pub perspective: bool,
     pub wireframe: bool,
     pub sides: bool,
+    pub judges: Option<JudgedBy>,
     /// "Fix Sun Position" of both games. Off: the sun goes with the camera.
     pub fixed_sun: bool,
     pub electric: bool,
@@ -215,9 +225,11 @@ impl Default for Wishes {
             blurred: false,
             grid: Some(Look::Game),
             plot: true,
+            land: true,
             perspective: true,
             wireframe: false,
             sides: false,
+            judges: None,
             fixed_sun: true,
             electric: false,
             modules: false,
@@ -272,9 +284,11 @@ impl Wishes {
             Sees::Blurred(own) => self.blurred = own,
             Sees::Grid(own) => self.grid = own,
             Sees::Plot(own) => self.plot = own,
+            Sees::Land(own) => self.land = own,
             Sees::Perspective(own) => self.perspective = own,
             Sees::Wireframe(own) => self.wireframe = own,
             Sees::Sides(own) => self.sides = own,
+            Sees::Judges(own) => self.judges = own,
             Sees::FixedSun(own) => self.fixed_sun = own,
             Sees::Electric(own) => self.electric = own,
             // One of the three at a time.

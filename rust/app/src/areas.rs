@@ -465,7 +465,7 @@ mod tests {
                 // when it is turned.
                 let corner = around(&shelf.game, cfg).unwrap()[0];
                 let stand = |x, z, turn| {
-                    let own = Stand { cfg: cfg.clone(), x, z, turn };
+                    let own = Stand { cfg: cfg.clone(), x, z, turn, ..Stand::default() };
                     let off = there(&own, corner).map(|own| own - own.round());
                     Stand { x: x + off[0], z: z - off[1], ..own }
                 };

@@ -357,6 +357,7 @@ pub fn from_there(stand: &Stand, middle: &Stand) -> Stand {
         x: -(x * cos + z * sin),
         z: z * cos - x * sin,
         turn: stand.turn - middle.turn,
+        ..Stand::default()
     }
 }
 
@@ -669,7 +670,7 @@ mod tests {
     fn put(stand: &Stand, middle: &Stand) -> Stand {
         let [x, z] = there(middle, [-stand.x, stand.z]);
         let turn = stand.turn + middle.turn;
-        Stand { cfg: stand.cfg.clone(), x: -x, z, turn }
+        Stand { cfg: stand.cfg.clone(), x: -x, z, turn, ..Stand::default() }
     }
 
     #[test]

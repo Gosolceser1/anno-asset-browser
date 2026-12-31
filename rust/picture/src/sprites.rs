@@ -257,7 +257,9 @@ impl Sprites {
             now.left = camera.fade.map_or(1.0, |[near, far, here, there]| {
                 let away: [f64; 3] =
                     std::array::from_fn(|axis| middles[number][axis] - camera.place[axis]);
-                let share = ((long(&away) - near) / (far - near)).max(0.0).min(1.0);
+                let share = (long(&away) - near) / (far - near);
+                // Both ends in one place, and it is there: 0 / 0.
+                let share = if share.is_nan() { 0.0 } else { share.clamp(0.0, 1.0) };
                 here + (there - here) * share
             });
         }

@@ -8,7 +8,7 @@ use crate::versions::GLOW_IN_NORMAL;
 /// The texture unit of each picture, as in app/gl_viewer.py. Every one has a place, also when
 /// nothing is in it: two kinds of pictures in one unit, and the card draws nothing.
 #[rustfmt::skip]
-const UNITS: [(&str, u32); 58] = [
+const UNITS: [(&str, u32); 63] = [
     ("u_tex", 0), ("u_shadow_map", 1), ("u_normal_map", 2), ("u_mr_map", 3), ("u_ao_map", 4),
     ("u_dye_map", 5), ("u_glow_map", 6), ("u_bone_tex", crate::bones::UNIT),
     ("u_splat_map", 8), ("u_splat_r", 9), ("u_splat_g", 10), ("u_splat_b", 11), ("u_splat_a", 12),
@@ -25,6 +25,7 @@ const UNITS: [(&str, u32); 58] = [
     ("u_piece_position", 42), ("u_piece_rotation", 43), ("u_places", 44),
     ("u_lamp_atlas", 47), ("u_stone_sun_map", 45), ("u_skin_light", 59),
     ("u_burnt_rows", 50), ("u_burnt_cells", 51), ("u_burnt_noise", 52), ("u_burnt_inside", 53),
+    ("u_fall_pieces", 54), ("u_fall_rows", 55), ("u_fall_small", 56), ("u_fall_many", 57), ("u_fall_cube", 58),
 ];
 
 /// The texture unit that the shader reads the picture *name* from.

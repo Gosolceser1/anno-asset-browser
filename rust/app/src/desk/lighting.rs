@@ -1,10 +1,10 @@
 //! The panel "Light settings": the light of a studio as Blender's viewport lets one set it, and
 //! whether the lamps and the light of the game shine (app/studio_controls.py).
 use std::cell::{Cell, RefCell};
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 
 use super::does::Does;
-use super::fields::SetWindowTheme;
+use super::fields::themes;
 use super::hint::Resting;
 use super::look::{Font, Letters};
 use super::part::{Brush, KNOB, Kind, Part, Side, holds};
@@ -207,7 +207,7 @@ impl Lighting {
     }
 
     fn redraws(&self) {
-        unsafe { InvalidateRect(self.window.get(), null(), 0) };
+        draws_anew(self.window.get(), None, false);
     }
 
     fn part(&self, x: i32, y: i32) -> Option<usize> {
@@ -232,7 +232,7 @@ impl State {
     pub(super) fn sets_light(&self) {
         let own = &self.lighting;
         if own.is_open() {
-            unsafe { SetFocus(own.window.get()) };
+            SetFocus(own.window.get());
             return;
         }
         own.letters.replace(Some(self.own_letters()));
@@ -240,51 +240,32 @@ impl State {
         let mut at = Point { x: picture.left + 12, y: picture.top + 12 };
         let class = class_twice("AnnoLighting", answers);
         let owner = self.window.get();
-        unsafe {
+        {
             ClientToScreen(owner, &mut at);
-            let (none, module) = (null_mut(), GetModuleHandleW(null()));
-            let title = wide("Light settings");
-            let (class, title) = (class.as_ptr(), title.as_ptr());
-            let window = CreateWindowExW(
-                0, class, title, PANEL, at.x, at.y, 10, 10, owner, none, module, none,
-            );
+            let title = "Light settings";
+            let window = makes_window(&class, title, [0, PANEL], [at.x, at.y, 10, 10], owner);
             if window.is_null() {
                 return self.say(crate::window::failed("the light settings"));
             }
             own.window.set(window);
             let is_dark = i32::from(self.theme().name != "light");
-            DwmSetWindowAttribute(window, DARK_TITLE, (&raw const is_dark).cast(), 4);
-            let look = wide(if is_dark == 1 { "DarkMode_Explorer" } else { "Explorer" });
+            sets_frame(window, DARK_TITLE, is_dark);
+            let look = if is_dark == 1 { "DarkMode_Explorer" } else { "Explorer" };
             let kind = wide("EDIT");
             let letters = own.letters.borrow();
             let font = letters.as_ref().map_or(null_mut(), |own| own.font(Font::Usual));
             own.fields.set(std::array::from_fn(|_| {
                 let how = CHILD | EDIT | 2; // ES_RIGHT
-                let field = CreateWindowExW(
-                    0,
-                    kind.as_ptr(),
-                    null(),
-                    how,
-                    0,
-                    0,
-                    0,
-                    0,
-                    window,
-                    none,
-                    module,
-                    none,
-                );
-                SetWindowTheme(field, look.as_ptr(), null());
-                SendMessageW(field, SET_FONT, font as usize, 1);
+                let field = makes_window(&kind, "", [0, how], [0, 0, 0, 0], window);
+                themes(field, look);
+                gives_font(field, font);
                 field
             }));
-            SetWindowLongPtrW(window, USER_DATA, (&raw const *self) as isize);
+            keeps_state(window, &raw const *self);
         }
         self.lays_light();
-        unsafe {
-            SetTimer(own.window.get(), LOOKS, LOOKS_MS, null());
-            ShowWindow(own.window.get(), SHOWN);
-        }
+        rings(own.window.get(), LOOKS, LOOKS_MS);
+        ShowWindow(own.window.get(), SHOWN);
     }
 
     /// The minute of the day, where the clock can be set.
@@ -333,10 +314,8 @@ impl State {
         self.lighting.held.set(None);
         self.lighting.at.set(None);
         self.lighting.parts.take();
-        unsafe {
-            SetWindowLongPtrW(window, USER_DATA, 0);
-            DestroyWindow(window);
-        }
+        forgets_state(window);
+        DestroyWindow(window);
     }
 
     pub(super) fn does_light(&self, act: Act) {
@@ -385,7 +364,7 @@ impl State {
         // As Windows sends them: the second press of a double click has a name of its own.
         let all = [(LEFT_DOWN, 1), (LEFT_UP, 0), (DOUBLE_CLICK, 1), (LEFT_UP, 0)];
         for &(kind, word) in &all[..if twice { 4 } else { 2 }] {
-            unsafe { SendMessageW(window, kind, word, long) };
+            mouse_says(window, kind, word, long);
         }
         let name = SLIDERS.get(number).map_or(CLOCK_NAME, |own| own.name);
         Some(format!("{name}: {before} -> {}", text_of(field)))
@@ -416,9 +395,7 @@ impl State {
         };
         let (x, y) = ((place.left + place.right) / 2, (place.top + place.bottom) / 2);
         for (kind, word) in [(LEFT_DOWN, 1), (LEFT_UP, 0)] {
-            unsafe {
-                SendMessageW(own.window.get(), kind, word, y as isize * 0x1_0000 + x as isize)
-            };
+            mouse_says(own.window.get(), kind, word, y as isize * 0x1_0000 + x as isize);
         }
         true
     }
@@ -426,11 +403,9 @@ impl State {
     /// A tour writes that into the field of a slider and leaves it with Enter.
     pub(super) fn writes_light(&self, number: usize, text: &str) {
         if let Some(&field) = self.lighting.fields.get().get(number).filter(|own| !own.is_null()) {
-            unsafe {
-                SetFocus(field);
-                SetWindowTextW(field, wide(text).as_ptr());
-                PostMessageW(field, KEY_DOWN, ENTER, 0);
-            }
+            SetFocus(field);
+            labels(field, text);
+            posts(field, KEY_DOWN, ENTER, 0);
         }
     }
 
@@ -446,10 +421,7 @@ impl State {
                         || text == clock::of_day(self.lighting.shown.get().unwrap_or(now)) => {}
                 Some(own) => self.sets_clock(own),
                 // The field keeps the keys, so that it is not filled anew by itself.
-                None => {
-                    let text = wide(&clock::of_day(now));
-                    let _ = unsafe { SetWindowTextW(field, text.as_ptr()) };
-                }
+                None => labels(field, &clock::of_day(now)),
             };
         }
         if !own.is_open() || self.wishes().world().is_none() {
@@ -522,7 +494,7 @@ impl State {
         parts.push(Part::new(last, Kind::Button, "Reset", resets));
         own.parts.replace(parts);
         let window = own.window.get();
-        unsafe {
+        {
             let (mut whole, mut inside) = (Rect::default(), Rect::default());
             GetWindowRect(window, &mut whole);
             GetClientRect(window, &mut inside);
@@ -539,13 +511,13 @@ impl State {
         let field = self.lighting.fields.get()[at];
         let top = (place.top + place.bottom - letters.line) / 2;
         let (left, across) = (place.left + 5, place.right - place.left - 10);
-        unsafe {
+        {
             let how = NO_ACTIVATE_NO_ORDER;
             SetWindowPos(field, null_mut(), left, top, across, letters.line, how);
             // A day that runs does not take away what is being typed.
             let is_typed = at == CLOCK && GetFocus() == field;
             if text_of(field) != text && !is_typed {
-                SetWindowTextW(field, wide(&text).as_ptr());
+                labels(field, &text);
             }
             EnableWindow(field, i32::from(is_on));
             ShowWindow(field, 8); // SW_SHOWNA
@@ -558,15 +530,15 @@ impl State {
         field.into_iter().for_each(|own| self.takes_typed(own)); // it can turn "Reset" on
         let all = self.stops();
         let from = field.map(Stop::Field).or(own.at.get().map(Stop::Of));
-        let is_back = unsafe { GetKeyState(SHIFT) } < 0;
+        let is_back = GetKeyState(SHIFT) < 0;
         match next(&all, from, is_back) {
-            Some(Stop::Field(number)) => unsafe {
+            Some(Stop::Field(number)) => {
                 let to = own.fields.get()[number];
                 SetFocus(to);
-                SendMessageW(to, 0xB1, 0, -1); // EM_SETSEL: all of it
-            },
+                marks_letters(to, 0, -1);
+            }
             Some(Stop::Of(act)) => {
-                unsafe { SetFocus(own.window.get()) };
+                SetFocus(own.window.get());
                 own.at.set(Some(act));
                 own.has_frame.set(true);
             }
@@ -607,13 +579,13 @@ impl State {
                     return false;
                 };
                 if number == CLOCK {
-                    let is_far = unsafe { GetKeyState(CONTROL) } < 0;
+                    let is_far = GetKeyState(CONTROL) < 0;
                     let to = self.minute().and_then(|own| clock_keyed(own, message.word, is_far));
                     to.into_iter().for_each(|own| self.sets_clock(own));
                     return to.is_some();
                 }
                 let now = SLIDERS[number].value(self.wishes().controls);
-                let is_far = unsafe { GetKeyState(CONTROL) } < 0;
+                let is_far = GetKeyState(CONTROL) < 0;
                 let Some(value) = keyed(&SLIDERS[number], now, message.word, is_far) else {
                     return false;
                 };
@@ -662,9 +634,13 @@ impl State {
     }
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `State` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let state = unsafe { GetWindowLongPtrW(window, USER_DATA) } as *const State;
-    let Some(state) = (unsafe { state.as_ref() }) else {
+    // SAFETY: `Desk` has the state in a box, and the address is taken back before that goes; it is
+    // changed through its own cells only. What Windows sent goes back to it as it came.
+    let Some(state) = (unsafe { state_of::<State>(window) }) else {
+        // SAFETY: the message goes on to Windows as it came.
         return unsafe { DefWindowProcW(window, kind, word, long) };
     };
     let own = &state.lighting;
@@ -672,13 +648,13 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
     match kind {
         PAINT => paints(window, |device, inside| state.draws_light(device, inside)),
         PAINT_BACKGROUND => return 1,
-        EDIT_COLORS | OFF_COLORS => unsafe {
+        EDIT_COLORS | OFF_COLORS => {
             let theme = state.theme();
             let is_on = kind == EDIT_COLORS;
             SetTextColor(word as Pointer, if is_on { theme.text } else { theme.off });
             SetBkColor(word as Pointer, theme.field);
             return state.field.get() as isize;
-        },
+        }
         COMMAND if word >> 16 & 0xFFFF == ENTERED => {
             own.at.set(None);
             own.redraws();
@@ -689,7 +665,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         MOUSE_MOVE => {
             if word & 1 == 0 && own.held.take().is_some() {
-                unsafe { ReleaseCapture() }; // it was let go elsewhere
+                ReleaseCapture(); // it was let go elsewhere
             }
             if let Some(number) = own.held.get() {
                 state.slides_light(number, x);
@@ -707,14 +683,14 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             own.rests.moves(window, over);
             let size = size_of::<Track>() as u32;
             let mut track = Track { size, flags: 2, window, time: 0 }; // TME_LEAVE
-            unsafe { TrackMouseEvent(&mut track) };
+            TrackMouseEvent(&mut track);
         }
         MOUSE_LEFT => own.rests.moves(window, None),
         TIMER if word == LOOKS => state.looks_at_clock(),
         TIMER if word == Resting::TIMER => state.tells_slider(),
         LEFT_DOWN => {
             own.rests.ends(window);
-            unsafe { SetFocus(window) };
+            SetFocus(window);
             let act = own.act(x, y);
             if act.is_some() {
                 own.at.set(act);
@@ -723,7 +699,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             }
             if let Some(Act::Slide(number)) = act {
                 own.held.set(Some(number));
-                unsafe { SetCapture(window) };
+                SetCapture(window);
                 state.slides_light(number, x);
             }
         }
@@ -738,13 +714,14 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         LEFT_UP => {
             if own.held.take().is_some() {
-                unsafe { ReleaseCapture() };
+                ReleaseCapture();
             } else if let Some(act) = own.act(x, y) {
                 state.does_light(act);
             }
         }
         SCALE_CHANGED => state.scales_light(long),
         CLOSE => state.shuts_light(),
+        // SAFETY: the message goes on to Windows as it came.
         _ => return unsafe { DefWindowProcW(window, kind, word, long) },
     }
     0

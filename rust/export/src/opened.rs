@@ -262,6 +262,16 @@ fn parts(file: &[u8]) -> Option<(Json, &[u8])> {
     Some((own, bytes))
 }
 
+/// What the corners of all meshes in the *file* say under that *name*.
+#[cfg(test)]
+pub(crate) fn said(file: &[u8], name: &str) -> Vec<[f64; 4]> {
+    let (own, bytes) = parts(file).unwrap();
+    let file = File { own: &own, bytes };
+    let pieces = list(&own, "meshes").iter().flat_map(|own| list(own, "primitives"));
+    let numbers = pieces.filter_map(|own| whole(own.get("attributes")?, name));
+    numbers.flat_map(|own| file.rows::<4>(own).unwrap()).collect()
+}
+
 /// All that such a *file* shows.
 pub fn read(file: &[u8]) -> Result<Saved, String> {
     let (own, bytes) = parts(file).ok_or("it is no GLB file, or it is damaged")?;

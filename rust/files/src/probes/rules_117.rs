@@ -38,10 +38,12 @@ pub(super) fn read(game: &Game, look: LookUp) -> Result<ProbeRules, String> {
         Some((float(first.wrapping_add(second).to_le_bytes()), maximum))
     };
     let (strength, maximum) = strength().ok_or_else(|| missing("strength"))?;
-    let fade = written(&program, 0x1_4256_5524, "c78760020000????????c78764020000????????", [6, 16]);
+    let fade =
+        written(&program, 0x1_4256_5524, "c78760020000????????c78764020000????????", [6, 16]);
     let fade = fade.ok_or_else(|| missing("fade"))?.map(float);
     let byte = |at, code, own: usize| Some(program.located(at, code)?.1[own]);
-    let layers = byte(0x1_4245_2D8B, "41ffc44183fc??0f8c????????4c8d9c24", 6).ok_or_else(|| missing("layers"))?;
+    let layers = byte(0x1_4245_2D8B, "41ffc44183fc??0f8c????????4c8d9c24", 6)
+        .ok_or_else(|| missing("layers"))?;
     let skip = "f7433c????????0f85????????c4c17a1086d8000000c5fa595354";
     let [skip] = written(&program, 0x1_4AEC_20DD, skip, [3]).ok_or_else(|| missing("flag"))?;
     let quality = || {
@@ -63,10 +65,10 @@ pub(super) fn read(game: &Game, look: LookUp) -> Result<ProbeRules, String> {
         Some(sum::ground(one(8)?, one(22)?, one(65)?))
     };
     let ground = ground().ok_or_else(|| missing("ground"))?;
-    let [kept, step] =
-        fours(&program, 0x1_4245_1E6E, "c57a6f05????????c5fa6f3d????????").ok_or_else(|| missing("grids"))?;
-    let [steps, ranges] =
-        fours(&program, 0x1_4245_2EAB, "c5fa6f25????????c5fa6f2d????????").ok_or_else(|| missing("packing"))?;
+    let [kept, step] = fours(&program, 0x1_4245_1E6E, "c57a6f05????????c5fa6f3d????????")
+        .ok_or_else(|| missing("grids"))?;
+    let [steps, ranges] = fours(&program, 0x1_4245_2EAB, "c5fa6f25????????c5fa6f2d????????")
+        .ok_or_else(|| missing("packing"))?;
     if kept != ranges || (1.0 / step[0]).round() != steps[0] {
         return Err(missing("grids and volume alike"));
     }

@@ -24,7 +24,8 @@ static TAKEN: Mutex<[Vec<(String, usize)>; 2]> = Mutex::new([const { Vec::new() 
 
 /// Take these levels from now on, for what is read after this.
 pub fn takes(which: Which, levels: Vec<(String, usize)>) {
-    TAKEN.lock().unwrap_or_else(|own| own.into_inner())[usize::from(which == Which::Anno117)] = levels;
+    TAKEN.lock().unwrap_or_else(|own| own.into_inner())[usize::from(which == Which::Anno117)] =
+        levels;
 }
 
 /// All levels that count now: what was read with others is not what would be read today.
@@ -175,21 +176,22 @@ impl Reach {
         let fade = if is_117 { rules_117::FADE } else { rules_1800::FADE };
         let root = Node::read(text);
         let own = root.find("viewdistance")?;
-        let levels = (0..).map_while(|level| own.child(&format!("qualitylevel{level}"))).map(|one| {
-            let number = |name| one.number(name);
-            Some(Distances {
-                view: number("viewdistance")?,
-                objects: number("objectviewdistance")?,
-                clusters_from: number("clusterstartdistance")?,
-                clusters_to: number("clusterviewdistance")?,
-                terrain_cache: number("terraincachesizefactor")?,
-                cluster_cache: number("dclustercachesizefactor")?,
-                smallest: number("minimumobjectsizeinpixels")?,
-                fade: number(fade)?,
-                detail_bias: if is_117 { Some(number("lodbias")?) } else { None },
-                details: five(one, "loddistances")?,
-            })
-        });
+        let levels =
+            (0..).map_while(|level| own.child(&format!("qualitylevel{level}"))).map(|one| {
+                let number = |name| one.number(name);
+                Some(Distances {
+                    view: number("viewdistance")?,
+                    objects: number("objectviewdistance")?,
+                    clusters_from: number("clusterstartdistance")?,
+                    clusters_to: number("clusterviewdistance")?,
+                    terrain_cache: number("terraincachesizefactor")?,
+                    cluster_cache: number("dclustercachesizefactor")?,
+                    smallest: number("minimumobjectsizeinpixels")?,
+                    fade: number(fade)?,
+                    detail_bias: if is_117 { Some(number("lodbias")?) } else { None },
+                    details: five(one, "loddistances")?,
+                })
+            });
         let levels: Vec<Distances> = levels.collect::<Option<_>>()?;
         let (detail_areas, least_details) = match which {
             Which::Anno117 => (Some(five(own, "lodareas")?), Some(five(own, "lodmindistances")?)),
@@ -219,7 +221,8 @@ impl Quality {
             Which::Anno1800 => (rules_1800::DEFAULT, rules_1800::EXTENDED),
             Which::Anno117 => (rules_117::DEFAULT, rules_117::EXTENDED),
         };
-        let reach = |name| Reach::read(&String::from_utf8_lossy(&game.bytes(name).ok()?), game.which);
+        let reach =
+            |name| Reach::read(&String::from_utf8_lossy(&game.bytes(name).ok()?), game.which);
         (own.reach, own.far_reach) = (reach(near), reach(far));
         for (name, reach) in [(near, &own.reach), (far, &own.far_reach)] {
             if reach.is_none() {
@@ -238,12 +241,22 @@ impl Quality {
         self.file = file;
         let count = self.settings.len();
         let (presets, names) = match self.which {
-            Which::Anno1800 => (rules_1800::presets(program, count), rules_1800::preset_names(program)),
-            Which::Anno117 => (rules_117::presets(program, count), rules_117::preset_names(program)),
+            Which::Anno1800 => {
+                (rules_1800::presets(program, count), rules_1800::preset_names(program))
+            }
+            Which::Anno117 => {
+                (rules_117::presets(program, count), rules_117::preset_names(program))
+            }
         };
         let found = presets.zip(names);
-        if let Some(((levels, usual), names)) = found.filter(|((levels, _), names)| levels.len() == names.len()) {
-            self.presets = names.into_iter().zip(levels).map(|(name, levels)| Preset { name, levels }).collect();
+        if let Some(((levels, usual), names)) =
+            found.filter(|((levels, _), names)| levels.len() == names.len())
+        {
+            self.presets = names
+                .into_iter()
+                .zip(levels)
+                .map(|(name, levels)| Preset { name, levels })
+                .collect();
             self.usual = Some(usual).filter(|&usual| usual < self.presets.len());
         }
         for (what, is_there) in [
@@ -281,12 +294,16 @@ impl Quality {
     pub fn choice(&self, file: &Json) -> Option<Choice> {
         let engine = file.get("RenderEngine")?;
         let named = engine.get("QualitySetting").and_then(Json::text);
-        let preset = named.and_then(|name| self.presets.iter().position(|one| one.name == name)).or(self.usual)?;
+        let preset = named
+            .and_then(|name| self.presets.iter().position(|one| one.name == name))
+            .or(self.usual)?;
         let mut levels = self.presets[preset].levels.clone();
         // Anno 1800 reads the levels of every preset (0x140a6f930), Anno 117 only those of the last one.
         let is_read = self.which == Which::Anno1800 || preset + 1 == self.presets.len();
         if let Some(own) = engine.get(&self.presets[preset].name).filter(|_| is_read) {
-            for (level, setting) in levels.all.iter_mut().zip(&self.settings).filter(|(_, setting)| setting.is_own) {
+            for (level, setting) in
+                levels.all.iter_mut().zip(&self.settings).filter(|(_, setting)| setting.is_own)
+            {
                 if let Some(number) = own.get(&setting.name).and_then(Json::number) {
                     *level = (number as u8).min(setting.largest);
                 }
@@ -299,7 +316,8 @@ impl Quality {
             Which::Anno1800 => rules_1800::CAMERA,
             Which::Anno117 => rules_117::CAMERA,
         };
-        let is_camera_extended = file.get(camera).and_then(|own| own.get("ExtendedCameraDistance")).and_then(Json::is);
+        let is_camera_extended =
+            file.get(camera).and_then(|own| own.get("ExtendedCameraDistance")).and_then(Json::is);
         let is_camera_extended = is_camera_extended.unwrap_or(false);
         Some(Choice { preset, levels, is_camera_extended })
     }
@@ -328,7 +346,9 @@ mod tests {
         };
         let choice = |own: &Quality, quality: &str| {
             let levels = "{\"Water\": 9, \"VSYNC\": 0}";
-            let text = format!("{{\"RenderEngine\": {{{quality}\"Low\": {levels}, \"Custom\": {levels}}}}}");
+            let text = format!(
+                "{{\"RenderEngine\": {{{quality}\"Low\": {levels}, \"Custom\": {levels}}}}}"
+            );
             let found = own.choice(&Json::read(&text).unwrap()).unwrap();
             (found.preset, found.levels.all)
         };

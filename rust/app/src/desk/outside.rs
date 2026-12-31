@@ -341,7 +341,8 @@ impl State {
         let kept = Arc::clone(&self.style.borrow());
         self.starts("compare with the style of the game", "", None, move |works| {
             works.cannot_stop();
-            let lines = crate::modded::style(&shelf.game, &from, super::caches::folder().as_deref())?;
+            let lines =
+                crate::modded::style(&shelf.game, &from, super::caches::folder().as_deref())?;
             *kept.lock().unwrap_or_else(|own| own.into_inner()) = lines.join("\n");
             let has_problems = has_faults(&lines);
             Ok(End { lines, has_problems, ..End::default() })

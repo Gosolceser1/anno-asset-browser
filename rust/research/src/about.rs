@@ -113,12 +113,10 @@ fn takers(exe: &Exe, is_117: bool, names: &[String], inside: &[String], told: &m
     };
     let mut good: Vec<(u64, Vec<&Taker>)> = by_function
         .into_iter()
-        .filter(|(_, all)| {
-            all.iter().any(|one| is_own(&one)) || most(all) >= inside.len().clamp(2, 3)
-        })
+        .filter(|(_, all)| all.iter().any(&is_own) || most(all) >= inside.len().clamp(2, 3))
         .collect();
     good.sort_by_key(|(function, all)| {
-        (!all.iter().any(|one| is_own(&one)), std::cmp::Reverse(most(all)), *function)
+        (!all.iter().any(&is_own), std::cmp::Reverse(most(all)), *function)
     });
     for name in names.iter().filter(|name| found.iter().all(|one| one.tag != **name)) {
         let _ = match places.get(name) {

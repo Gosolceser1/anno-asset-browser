@@ -50,7 +50,10 @@ fn the_line_is_there_as_long_as_the_turn() {
     let file = std::env::temp_dir().join(format!("quietly_{}.turn", std::process::id()));
     let own = Holder::at(Some(file.clone()), &["bash", "a.sh"].map(OsString::from));
     let line = said(Some(&file));
-    assert!(line.starts_with("the turn is taken since 20") && line.ends_with(" | bash a.sh"), "{line}");
+    assert!(
+        line.starts_with("the turn is taken since 20") && line.ends_with(" | bash a.sh"),
+        "{line}"
+    );
     drop(own);
     assert!(!file.exists() && said(Some(&file)).ends_with("not known"));
 }

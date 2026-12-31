@@ -25,7 +25,8 @@ impl ParticleShadow {
             Which::Anno117 => ("data/shaders/include/functions_particles.fxh", "GetShadow"),
         };
         let text = words(ShaderText::read(game, file)?.code());
-        let one = |pattern: &str| find(&text, pattern).ok_or_else(|| format!("in {file}: {pattern}"));
+        let one =
+            |pattern: &str| find(&text, pattern).ok_or_else(|| format!("in {file}: {pattern}"));
         let influence = one("define SHADOWMAP_INFLUENCE #")?[0];
         let asked = one(&format!("= {call} ( # , # ,"))?;
         Ok(Self { influence, radius: asked[0], samples: asked[1] as u32 })

@@ -8,7 +8,7 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use crate::{told, window};
 
@@ -103,6 +103,22 @@ pub fn chooses_file(title: &str, from: &Path) -> Option<Option<PathBuf>> {
         tells(&format!("  asks for a file: {title} | {} -> {said}", from.display()));
         own.filter(|own| own != "Cancel").map(PathBuf::from)
     })
+}
+
+/// Where the first pictures of each object go, and how many objects had theirs.
+static FIRSTS: Mutex<Option<(PathBuf, usize)>> = Mutex::new(None);
+
+/// From now on the first pictures of each object that is opened are kept in *folder*; None: no more.
+pub fn keeps_firsts(folder: Option<PathBuf>) {
+    *FIRSTS.lock().unwrap_or_else(PoisonError::into_inner) = folder.map(|own| (own, 0));
+}
+
+/// The folder, and the number of the object that is opened now.
+pub fn next_firsts() -> Option<(PathBuf, usize)> {
+    let mut own = FIRSTS.lock().unwrap_or_else(PoisonError::into_inner);
+    let (folder, many) = own.as_mut()?;
+    *many += 1;
+    Some((folder.clone(), *many))
 }
 
 /// *what* happens outside of the program with *own*: on a tour it is told and not done.

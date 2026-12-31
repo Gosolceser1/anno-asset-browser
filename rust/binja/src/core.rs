@@ -224,8 +224,16 @@ unsafe extern "C" {
     pub fn BNSetAnalysisHold(view: *mut View, hold: bool);
 
     pub fn BNGetAnalysisFunctionList(view: *mut View, count: *mut u64) -> *mut *mut Function;
-    pub fn BNGetAnalysisFunctionsForAddress(view: *mut View, at: u64, count: *mut u64) -> *mut *mut Function;
-    pub fn BNGetAnalysisFunctionsContainingAddress(view: *mut View, at: u64, count: *mut u64) -> *mut *mut Function;
+    pub fn BNGetAnalysisFunctionsForAddress(
+        view: *mut View,
+        at: u64,
+        count: *mut u64,
+    ) -> *mut *mut Function;
+    pub fn BNGetAnalysisFunctionsContainingAddress(
+        view: *mut View,
+        at: u64,
+        count: *mut u64,
+    ) -> *mut *mut Function;
     pub fn BNFreeFunctionList(list: *mut *mut Function, count: u64);
     pub fn BNNewFunctionReference(function: *mut Function) -> *mut Function;
     pub fn BNFreeFunction(function: *mut Function);
@@ -234,7 +242,8 @@ unsafe extern "C" {
     pub fn BNGetFunctionArchitecture(function: *mut Function) -> *mut Architecture;
     pub fn BNGetFunctionAddressRanges(function: *mut Function, count: *mut u64) -> *mut Range;
     pub fn BNFreeAddressRanges(ranges: *mut Range);
-    pub fn BNGetFunctionBasicBlockList(function: *mut Function, count: *mut u64) -> *mut *mut Block;
+    pub fn BNGetFunctionBasicBlockList(function: *mut Function, count: *mut u64)
+    -> *mut *mut Block;
     pub fn BNFreeBasicBlockList(list: *mut *mut Block, count: u64);
     pub fn BNGetBasicBlockStart(block: *mut Block) -> u64;
     pub fn BNGetBasicBlockEnd(block: *mut Block) -> u64;
@@ -253,20 +262,43 @@ unsafe extern "C" {
     pub fn BNGetSymbolType(symbol: *mut Symbol) -> u8;
     pub fn BNFreeSymbol(symbol: *mut Symbol);
     pub fn BNGetSymbolByAddress(view: *mut View, at: u64, space: *const c_void) -> *mut Symbol;
-    pub fn BNGetSymbols(view: *mut View, count: *mut u64, space: *const c_void) -> *mut *mut Symbol;
+    pub fn BNGetSymbols(view: *mut View, count: *mut u64, space: *const c_void)
+    -> *mut *mut Symbol;
     pub fn BNFreeSymbolList(list: *mut *mut Symbol, count: u64);
     pub fn BNCreateSymbol(
-        kind: u8, short: *const c_char, full: *const c_char, raw: *const c_char, at: u64, binding: u8,
-        space: *const c_void, ordinal: u64,
+        kind: u8,
+        short: *const c_char,
+        full: *const c_char,
+        raw: *const c_char,
+        at: u64,
+        binding: u8,
+        space: *const c_void,
+        ordinal: u64,
     ) -> *mut Symbol;
     pub fn BNDefineUserSymbol(view: *mut View, symbol: *mut Symbol);
     pub fn BNBeginBulkModifySymbols(view: *mut View);
     pub fn BNEndBulkModifySymbols(view: *mut View);
 
-    pub fn BNGetCodeReferences(view: *mut View, at: u64, count: *mut u64, limited: bool, most: u64) -> *mut Reference;
+    pub fn BNGetCodeReferences(
+        view: *mut View,
+        at: u64,
+        count: *mut u64,
+        limited: bool,
+        most: u64,
+    ) -> *mut Reference;
     pub fn BNFreeCodeReferences(list: *mut Reference, count: u64);
-    pub fn BNGetCodeReferencesFrom(view: *mut View, from: *mut Reference, count: *mut u64) -> *mut u64;
-    pub fn BNGetDataReferences(view: *mut View, at: u64, count: *mut u64, limited: bool, most: u64) -> *mut u64;
+    pub fn BNGetCodeReferencesFrom(
+        view: *mut View,
+        from: *mut Reference,
+        count: *mut u64,
+    ) -> *mut u64;
+    pub fn BNGetDataReferences(
+        view: *mut View,
+        at: u64,
+        count: *mut u64,
+        limited: bool,
+        most: u64,
+    ) -> *mut u64;
     pub fn BNFreeAddressList(list: *mut u64);
     pub fn BNFreeDataReferences(list: *mut u64);
     pub fn BNGetStringAtAddress(view: *mut View, at: u64, found: *mut Text) -> bool;
@@ -274,7 +306,11 @@ unsafe extern "C" {
     pub fn BNFreeStringReferenceList(list: *mut Text);
 
     pub fn BNGetInstructionText(
-        architecture: *mut Architecture, data: *const u8, at: u64, length: *mut u64, tokens: *mut *mut Token,
+        architecture: *mut Architecture,
+        data: *const u8,
+        at: u64,
+        length: *mut u64,
+        tokens: *mut *mut Token,
         count: *mut u64,
     ) -> bool;
     pub fn BNFreeInstructionText(tokens: *mut Token, count: u64);
@@ -286,33 +322,73 @@ unsafe extern "C" {
     pub fn BNGetMediumLevelILIndexForInstruction(il: *mut Il, instruction: u64) -> u64;
     pub fn BNGetMediumLevelILByIndex(il: *mut Il, expression: u64) -> Instruction;
     pub fn BNGetMediumLevelILExprText(
-        il: *mut Il, architecture: *mut Architecture, expression: u64, tokens: *mut *mut Token, count: *mut u64,
+        il: *mut Il,
+        architecture: *mut Architecture,
+        expression: u64,
+        tokens: *mut *mut Token,
+        count: *mut u64,
         settings: *mut Settings,
     ) -> bool;
     pub fn BNGetMediumLevelILExprValue(il: *mut Il, expression: u64) -> Value;
-    pub fn BNGetMediumLevelILPossibleExprValues(il: *mut Il, expression: u64, options: *const u8, count: u64) -> Values;
+    pub fn BNGetMediumLevelILPossibleExprValues(
+        il: *mut Il,
+        expression: u64,
+        options: *const u8,
+        count: u64,
+    ) -> Values;
     pub fn BNFreePossibleValueSet(values: *mut Values);
-    pub fn BNGetMediumLevelILSSAVarDefinition(il: *mut Il, variable: *const Variable, version: u64) -> u64;
-    pub fn BNMediumLevelILGetOperandList(il: *mut Il, expression: u64, operand: u64, count: *mut u64) -> *mut u64;
+    pub fn BNGetMediumLevelILSSAVarDefinition(
+        il: *mut Il,
+        variable: *const Variable,
+        version: u64,
+    ) -> u64;
+    pub fn BNMediumLevelILGetOperandList(
+        il: *mut Il,
+        expression: u64,
+        operand: u64,
+        count: *mut u64,
+    ) -> *mut u64;
     pub fn BNMediumLevelILFreeOperandList(list: *mut u64);
-    pub fn BNGetAllMediumLevelILBranchDependence(il: *mut Il, instruction: u64, count: *mut u64) -> *mut Branch;
+    pub fn BNGetAllMediumLevelILBranchDependence(
+        il: *mut Il,
+        instruction: u64,
+        count: *mut u64,
+    ) -> *mut Branch;
     pub fn BNFreeILBranchDependenceList(list: *mut Branch);
     pub fn BNFromVariableIdentifier(id: u64) -> Variable;
-    pub fn BNGetVariableNameOrDefault(function: *mut Function, variable: *const Variable) -> *mut c_char;
+    pub fn BNGetVariableNameOrDefault(
+        function: *mut Function,
+        variable: *const Variable,
+    ) -> *mut c_char;
 
     pub fn BNCreateDisassemblySettings() -> *mut Settings;
     pub fn BNSetDisassemblySettingsOption(settings: *mut Settings, option: u8, on: bool);
     pub fn BNFreeDisassemblySettings(settings: *mut Settings);
     pub fn BNCreateLinearViewSingleFunctionLanguageRepresentation(
-        function: *mut Function, settings: *mut Settings, language: *const c_char,
+        function: *mut Function,
+        settings: *mut Settings,
+        language: *const c_char,
     ) -> *mut Object;
-    pub fn BNCreateLinearViewSingleFunctionDisassembly(function: *mut Function, settings: *mut Settings) -> *mut Object;
-    pub fn BNCreateLinearViewSingleFunctionHighLevelIL(function: *mut Function, settings: *mut Settings) -> *mut Object;
-    pub fn BNCreateLinearViewSingleFunctionMediumLevelIL(function: *mut Function, settings: *mut Settings) -> *mut Object;
+    pub fn BNCreateLinearViewSingleFunctionDisassembly(
+        function: *mut Function,
+        settings: *mut Settings,
+    ) -> *mut Object;
+    pub fn BNCreateLinearViewSingleFunctionHighLevelIL(
+        function: *mut Function,
+        settings: *mut Settings,
+    ) -> *mut Object;
+    pub fn BNCreateLinearViewSingleFunctionMediumLevelIL(
+        function: *mut Function,
+        settings: *mut Settings,
+    ) -> *mut Object;
     pub fn BNCreateLinearViewSingleFunctionMediumLevelILSSAForm(
-        function: *mut Function, settings: *mut Settings,
+        function: *mut Function,
+        settings: *mut Settings,
     ) -> *mut Object;
-    pub fn BNCreateLinearViewSingleFunctionLowLevelIL(function: *mut Function, settings: *mut Settings) -> *mut Object;
+    pub fn BNCreateLinearViewSingleFunctionLowLevelIL(
+        function: *mut Function,
+        settings: *mut Settings,
+    ) -> *mut Object;
     pub fn BNFreeLinearViewObject(object: *mut Object);
     pub fn BNCreateLinearViewCursor(object: *mut Object) -> *mut Cursor;
     pub fn BNFreeLinearViewCursor(cursor: *mut Cursor);
@@ -334,16 +410,32 @@ unsafe extern "C" {
     pub fn BNSegmentGetEnd(segment: *mut Segment) -> u64;
     pub fn BNSegmentGetFlags(segment: *mut Segment) -> u32;
     pub fn BNAddUserSection(
-        view: *mut View, name: *const c_char, start: u64, length: u64, semantics: u8, kind: *const c_char, align: u64,
-        entry: u64, linked: *const c_char, info: *const c_char, info_data: u64,
+        view: *mut View,
+        name: *const c_char,
+        start: u64,
+        length: u64,
+        semantics: u8,
+        kind: *const c_char,
+        align: u64,
+        entry: u64,
+        linked: *const c_char,
+        info: *const c_char,
+        info_data: u64,
     );
     pub fn BNRemoveUserSection(view: *mut View, name: *const c_char);
 
     pub fn BNSaveAutoSnapshotWithProgress(
-        view: *mut View, context: *mut c_void, going: Going, settings: *mut SaveSettings,
+        view: *mut View,
+        context: *mut c_void,
+        going: Going,
+        settings: *mut SaveSettings,
     ) -> bool;
     pub fn BNCreateDatabaseWithProgress(
-        view: *mut View, path: *const c_char, context: *mut c_void, going: Going, settings: *mut SaveSettings,
+        view: *mut View,
+        path: *const c_char,
+        context: *mut c_void,
+        going: Going,
+        settings: *mut SaveSettings,
     ) -> bool;
     pub fn BNCreateSaveSettings() -> *mut SaveSettings;
     pub fn BNFreeSaveSettings(settings: *mut SaveSettings);
@@ -352,9 +444,16 @@ unsafe extern "C" {
     pub fn BNRevertUndoActions(file: *mut File, id: *const c_char);
 
     pub fn BNParseTypesString(
-        view: *mut View, text: *const c_char, options: *const *const c_char, option_count: u64,
-        folders: *const *const c_char, folder_count: u64, found: *mut Found, errors: *mut *mut c_char,
-        again: *mut Names, imports: bool,
+        view: *mut View,
+        text: *const c_char,
+        options: *const *const c_char,
+        option_count: u64,
+        folders: *const *const c_char,
+        folder_count: u64,
+        found: *mut Found,
+        errors: *mut *mut c_char,
+        again: *mut Names,
+        imports: bool,
     ) -> bool;
     pub fn BNFreeTypeParserResult(found: *mut Found);
     pub fn BNDefineUserAnalysisType(view: *mut View, name: *const Name, kind: *mut Type);
@@ -362,20 +461,37 @@ unsafe extern "C" {
     pub fn BNGetTypeWidth(kind: *mut Type) -> u64;
     pub fn BNGetAnalysisTypeByName(view: *mut View, name: *const Name) -> *mut Type;
     pub fn BNGetCodeReferencesForTypeField(
-        view: *mut View, name: *const Name, offset: u64, count: *mut u64, limited: bool, most: u64,
+        view: *mut View,
+        name: *const Name,
+        offset: u64,
+        count: *mut u64,
+        limited: bool,
+        most: u64,
     ) -> *mut FieldUse;
     pub fn BNFreeTypeFieldReferences(list: *mut FieldUse, count: u64);
-    pub fn BNGetAllFieldsReferenced(view: *mut View, name: *const Name, count: *mut u64) -> *mut u64;
+    pub fn BNGetAllFieldsReferenced(
+        view: *mut View,
+        name: *const Name,
+        count: *mut u64,
+    ) -> *mut u64;
 
     pub fn BNCreateSettings(schema: *const c_char) -> *mut Options;
     pub fn BNFreeSettings(settings: *mut Options);
     pub fn BNSettingsKeysList(settings: *mut Options, count: *mut u64) -> *mut *mut c_char;
     pub fn BNFreeStringList(list: *mut *mut c_char, count: u64);
     pub fn BNSettingsGetJson(
-        settings: *mut Options, key: *const c_char, view: *mut View, function: *mut Function, scope: *mut u8,
+        settings: *mut Options,
+        key: *const c_char,
+        view: *mut View,
+        function: *mut Function,
+        scope: *mut u8,
     ) -> *mut c_char;
     pub fn BNSettingsSetJson(
-        settings: *mut Options, view: *mut View, function: *mut Function, scope: u8, key: *const c_char,
+        settings: *mut Options,
+        view: *mut View,
+        function: *mut Function,
+        scope: u8,
+        key: *const c_char,
         value: *const c_char,
     ) -> bool;
 
@@ -394,11 +510,30 @@ mod tests {
     #[test]
     fn records_are_as_large_as_binary_ninjas() {
         let sizes = [
-            size_of::<Reference>(), size_of::<Text>(), size_of::<Token>(), size_of::<Highlight>(), size_of::<Line>(),
-            size_of::<LinearLine>(), size_of::<Instruction>(), size_of::<Value>(), size_of::<Span>(), size_of::<Values>(),
-            size_of::<Variable>(), size_of::<Parameters>(), size_of::<Branch>(), size_of::<Progress>(), size_of::<Range>(),
-            size_of::<Name>(), size_of::<Parsed>(), size_of::<Found>(), size_of::<FieldUse>(), size_of::<Names>(),
+            size_of::<Reference>(),
+            size_of::<Text>(),
+            size_of::<Token>(),
+            size_of::<Highlight>(),
+            size_of::<Line>(),
+            size_of::<LinearLine>(),
+            size_of::<Instruction>(),
+            size_of::<Value>(),
+            size_of::<Span>(),
+            size_of::<Values>(),
+            size_of::<Variable>(),
+            size_of::<Parameters>(),
+            size_of::<Branch>(),
+            size_of::<Progress>(),
+            size_of::<Range>(),
+            size_of::<Name>(),
+            size_of::<Parsed>(),
+            size_of::<Found>(),
+            size_of::<FieldUse>(),
+            size_of::<Names>(),
         ];
-        assert_eq!(sizes, [24, 24, 88, 8, 88, 120, 72, 32, 24, 64, 16, 24, 16, 24, 16, 24, 40, 48, 48, 16]);
+        assert_eq!(
+            sizes,
+            [24, 24, 88, 8, 88, 120, 72, 32, 24, 64, 16, 24, 16, 24, 16, 24, 40, 48, 48, 16]
+        );
     }
 }

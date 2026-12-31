@@ -241,7 +241,8 @@ impl Shelf {
         }
         lines.push(String::new());
         for one in own.into_iter().take(most) {
-            let guids: Vec<String> = one.guids.iter().take(MOST_GUIDS).map(i64::to_string).collect();
+            let guids: Vec<String> =
+                one.guids.iter().take(MOST_GUIDS).map(i64::to_string).collect();
             let more = if one.guids.len() > MOST_GUIDS { " ..." } else { "" };
             lines.push(format!("  {}  ({}; GUID {}{more})", one.name, one.group, guids.join(", ")));
             lines.extend(one.files.iter().map(|own| format!("    {own}")));
@@ -267,12 +268,7 @@ impl Shelf {
     }
 
     /// The same with *more* on it and around it than its asset puts there.
-    pub fn model_with(
-        &self,
-        file: &str,
-        picks: Picks,
-        more: Beside,
-    ) -> Result<Model, String> {
+    pub fn model_with(&self, file: &str, picks: Picks, more: Beside) -> Result<Model, String> {
         if project::is_saved(file) {
             let mut model = project::model(self, file)?;
             let source = project::Project::of(Path::new(file)).source;
@@ -302,7 +298,9 @@ impl Shelf {
             let is_bare = land.is_none() && picks.on_ground;
             opening.land = land.or_else(|| {
                 let (gives, comes) = is_bare.then(std::sync::mpsc::channel)?;
-                own.spawn(move || on_ground::paints(self, &[(file, Place::default())], Whose::Own, gives));
+                own.spawn(move || {
+                    on_ground::paints(self, &[(file, Place::default())], Whose::Own, gives)
+                });
                 Some(comes)
             });
             opening_times::took("choosing what it plays");
@@ -496,14 +494,22 @@ impl Shelf {
     /// `Terrain_Including_Beach` in Anno 1800, `NormalLand` in Anno 117. The others there are coast, beach, water, marsh
     /// and embankment.
     pub fn is_for_land(&self, file: &str) -> bool {
-        let read = || footprints::Rules::read(&self.game).inspect_err(|why| say(&format!("NOT FOUND: {why}")));
+        let read = || {
+            footprints::Rules::read(&self.game).inspect_err(|why| say(&format!("NOT FOUND: {why}")))
+        };
         let Ok(all) = self.sites.get_or_init(read) else { return false };
         let is_land = |own: &String| match self.game.which {
             Which::Anno1800 => own == "Terrain" || own == "Terrain_Including_Beach",
             Which::Anno117 => own == "NormalLand",
         };
-        let named = |own: i64| std::iter::once(own).chain(all.skins.get(&own).into_iter().flatten().copied());
-        self.guids(file).into_iter().flat_map(named).filter_map(|own| all.of(own)).any(|own| own.grounds.iter().any(is_land))
+        let named = |own: i64| {
+            std::iter::once(own).chain(all.skins.get(&own).into_iter().flatten().copied())
+        };
+        self.guids(file)
+            .into_iter()
+            .flat_map(named)
+            .filter_map(|own| all.of(own))
+            .any(|own| own.grounds.iter().any(is_land))
     }
 
     /// The region that *file* is shown in, and why there.
@@ -606,7 +612,6 @@ impl Shelf {
     }
 
     /// What the buildings of each region share, and who uses a file. Read once, in some seconds.
-    #[allow(dead_code, reason = "the page of the window is to show it (W35)")]
     pub fn kit(&self) -> Result<&Kit, String> {
         let regions = self.regions.as_ref().ok_or("the regions of the game are not known")?;
         let of = |own: i64| regions.of(own).into_iter().map(String::from).collect();

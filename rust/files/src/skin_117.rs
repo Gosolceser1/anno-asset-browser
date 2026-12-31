@@ -29,9 +29,11 @@ pub struct SkinRules {
 
 impl SkinRules {
     pub fn read(game: &Game) -> Result<Self, String> {
-        let text = |file: &str| Ok::<_, String>(words(&String::from_utf8_lossy(&game.bytes(file)?)));
+        let text =
+            |file: &str| Ok::<_, String>(words(&String::from_utf8_lossy(&game.bytes(file)?)));
         let noise = ShaderText::read(game, RANDOM)?.function("InterleavedGradientNoise")?;
-        Self::of(&text(SKIN)?, &text(BLUR)?, noise).ok_or_else(|| format!("NOT FOUND: the skin ({SKIN}, {BLUR})"))
+        Self::of(&text(SKIN)?, &text(BLUR)?, noise)
+            .ok_or_else(|| format!("NOT FOUND: the skin ({SKIN}, {BLUR})"))
     }
 
     fn of(skin: &[String], blur: &[String], noise: String) -> Option<Self> {

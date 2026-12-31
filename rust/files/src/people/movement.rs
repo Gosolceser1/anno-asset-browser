@@ -165,7 +165,15 @@ impl Planner<'_> {
 
     fn walk(&self, start: Point, end: Point, speed: f64, yaw: f64, target: f64) -> Piece {
         let ms = self.ms(distance(start, end) / speed);
-        Piece { kind: Kind::Move, ms, start, end, yaw, turn: self.short(target - yaw), speeds: [speed; 2] }
+        Piece {
+            kind: Kind::Move,
+            ms,
+            start,
+            end,
+            yaw,
+            turn: self.short(target - yaw),
+            speeds: [speed; 2],
+        }
     }
 
     fn ramp(&self, start: Point, end: Point, speeds: [f64; 2], yaw: f64, target: f64) -> Piece {
@@ -184,7 +192,13 @@ impl Planner<'_> {
         if angle >= self.numbers.two_pi / 2.0 { angle - self.numbers.two_pi } else { angle }
     }
 
-    fn primitive(&self, points: &[Point], start: f64, end: Option<f64>, mover: &Mover) -> Option<Vec<Piece>> {
+    fn primitive(
+        &self,
+        points: &[Point],
+        start: f64,
+        end: Option<f64>,
+        mover: &Mover,
+    ) -> Option<Vec<Piece>> {
         let points = merged(points, self.numbers.primitive_merge);
         if points.len() == 1 {
             return self.stand(points[0], start, end, mover.turn_speed);
@@ -263,16 +277,30 @@ impl Planner<'_> {
         let (mut pieces, first) = self.start(points[0], points[1], start_yaw, start_speed, mover);
         let mut way = vec![first];
         self.corners(&mut way, &points, mover);
-        let lengths: Vec<f64> = way.windows(2).map(|two| distance(two[0].point, two[1].point)).collect();
+        let lengths: Vec<f64> =
+            way.windows(2).map(|two| distance(two[0].point, two[1].point)).collect();
         self.set_speeds(&mut way, &lengths, end_speed, mover);
         self.smooth(&mut way, &lengths, mover);
         for (index, &length) in lengths.iter().enumerate() {
             let (here, there) = (way[index], way[index + 1]);
             if length >= own.short_segment {
                 let usual = if here.is_on_arc { here.speed } else { mover.speed };
-                self.segment(&here, &there, length, here.speed.max(usual).max(there.speed), mover, &mut pieces);
+                self.segment(
+                    &here,
+                    &there,
+                    length,
+                    here.speed.max(usual).max(there.speed),
+                    mover,
+                    &mut pieces,
+                );
             } else if index == lengths.len() - 1 {
-                pieces.push(self.ramp(here.point, there.point, [here.speed, there.speed], here.yaw, there.yaw));
+                pieces.push(self.ramp(
+                    here.point,
+                    there.point,
+                    [here.speed, there.speed],
+                    here.yaw,
+                    there.yaw,
+                ));
             }
         }
         let yaw = way[way.len() - 1].yaw;
@@ -289,12 +317,20 @@ impl Planner<'_> {
     }
 
     /// The first way point. One that may not turn at full movement turns on a short ramp first.
-    fn start(&self, first: Point, second: Point, yaw: f64, speed: f64, mover: &Mover) -> (Vec<Piece>, Step) {
+    fn start(
+        &self,
+        first: Point,
+        second: Point,
+        yaw: f64,
+        speed: f64,
+        mover: &Mover,
+    ) -> (Vec<Piece>, Step) {
         let own = self.numbers;
         let ahead = heading(first, second);
         let angle = self.short(yaw - ahead).abs();
         let flat = (second[0] - first[0]).hypot(second[2] - first[2]);
-        if angle <= own.start_turn_angle || flat <= 0.0 || mover.turn_movement >= own.full_movement {
+        if angle <= own.start_turn_angle || flat <= 0.0 || mover.turn_movement >= own.full_movement
+        {
             return (Vec::new(), Step { point: first, yaw, speed, is_on_arc: false });
         }
         let share = own.movement_floor.max(mover.turn_movement * own.movement_percent);
@@ -322,7 +358,12 @@ impl Planner<'_> {
             let share = angle / mover.turn_speed / seconds;
             if share < own.push_share {
                 let point = between(last.point, step.point, share);
-                way.push(Step { point, yaw: step.yaw, speed: mover.speed, is_on_arc: last.is_on_arc });
+                way.push(Step {
+                    point,
+                    yaw: step.yaw,
+                    speed: mover.speed,
+                    is_on_arc: last.is_on_arc,
+                });
             }
         }
         way.push(step);
@@ -333,7 +374,8 @@ impl Planner<'_> {
         let own = self.numbers;
         for (index, &corner) in points.iter().enumerate().skip(1) {
             let before = way[way.len() - 1].point;
-            let away = |point: Point| -> Point { std::array::from_fn(|axis| point[axis] - corner[axis]) };
+            let away =
+                |point: Point| -> Point { std::array::from_fn(|axis| point[axis] - corner[axis]) };
             let back = away(before);
             let leg = back[0].hypot(back[2]);
             if leg < own.corner_leg {
@@ -368,7 +410,15 @@ impl Planner<'_> {
         }
     }
 
-    fn arc(&self, way: &mut Vec<Step>, corner: Point, [u1, u2]: [Point; 2], dot: f64, cut: f64, mover: &Mover) {
+    fn arc(
+        &self,
+        way: &mut Vec<Step>,
+        corner: Point,
+        [u1, u2]: [Point; 2],
+        dot: f64,
+        cut: f64,
+        mover: &Mover,
+    ) {
         let own = self.numbers;
         let first = [corner[0] + u1[0] * cut, corner[2] + u1[2] * cut];
         let second = [corner[0] + u2[0] * cut, corner[2] + u2[2] * cut];
@@ -399,8 +449,10 @@ impl Planner<'_> {
         let count = (ms / mover.arc_step).max(own.fewest_samples).min(own.most_samples);
         let side = own.quarter_turn.copysign(angle);
         for index in 0..count {
-            let turned = start + angle * ((index as f64 / (count - 1) as f64 * ms as f64).trunc() / ms as f64);
-            let point = [centre[0] + radius * turned.cos(), corner[1], centre[1] + radius * turned.sin()];
+            let turned = start
+                + angle * ((index as f64 / (count - 1) as f64 * ms as f64).trunc() / ms as f64);
+            let point =
+                [centre[0] + radius * turned.cos(), corner[1], centre[1] + radius * turned.sin()];
             let last = way[way.len() - 1].point;
             if (point[0] - last[0]).abs().max((point[2] - last[2]).abs()) >= own.end_turn {
                 let yaw = self.wrapped(turned + side);
@@ -423,11 +475,16 @@ impl Planner<'_> {
             }
             let (now, then) = (way[index].speed, way[index + 1].speed);
             if then > now {
-                let reach = (now * now + 2.0 * mover.acceleration * length).max(0.0).sqrt().min(mover.speed);
+                let reach = (now * now + 2.0 * mover.acceleration * length)
+                    .max(0.0)
+                    .sqrt()
+                    .min(mover.speed);
                 if then > reach {
                     match own.blend_next.filter(|_| index == lengths.len() - 1) {
                         None => way[index + 1].speed = reach,
-                        Some(next) if index > 0 => way[index].speed = then * next + now * own.blend_own,
+                        Some(next) if index > 0 => {
+                            way[index].speed = then * next + now * own.blend_own
+                        }
                         Some(_) => {}
                     }
                 }
@@ -470,10 +527,19 @@ impl Planner<'_> {
     }
 
     /// Speeding up to *top*, going on and braking between two points.
-    fn segment(&self, here: &Step, there: &Step, length: f64, top: f64, mover: &Mover, pieces: &mut Vec<Piece>) {
+    fn segment(
+        &self,
+        here: &Step,
+        there: &Step,
+        length: f64,
+        top: f64,
+        mover: &Mover,
+        pieces: &mut Vec<Piece>,
+    ) {
         let own = self.numbers;
         let (up, down, v0, v1) = (mover.acceleration, mover.deceleration, here.speed, there.speed);
-        let ramp_length = |low: f64, high: f64, rate: f64| (high - low) / rate * (low + high) * own.half;
+        let ramp_length =
+            |low: f64, high: f64, rate: f64| (high - low) / rate * (low + high) * own.half;
         let reached = |rate: f64| (2.0 * rate * length + v0 * v0).max(0.0).sqrt().min(top);
         let whole = |end: f64| self.ramp(here.point, there.point, [v0, end], here.yaw, there.yaw);
         let speeding = ramp_length(v0, top, up);
@@ -489,22 +555,45 @@ impl Planner<'_> {
         }
         let braking = ramp_length(top, v1, down);
         if length > speeding + braking {
-            return self.split(here, there, length, &[(speeding, top), (length - braking, top)], pieces);
+            return self.split(
+                here,
+                there,
+                length,
+                &[(speeding, top), (length - braking, top)],
+                pieces,
+            );
         }
         if (v1 - v0).abs() >= own.end_turn {
             let need = ramp_length(v0, v1, if v1 > v0 { up } else { down });
             if need > length || (need - length).abs() < own.ramp_slack {
-                pieces.push(whole(if v1 > v0 { reached(up).min(v1) } else { v1.max(reached(down)) }));
+                pieces.push(whole(if v1 > v0 {
+                    reached(up).min(v1)
+                } else {
+                    v1.max(reached(down))
+                }));
                 return;
             }
         }
         let square = (v0 * v0 * down - v1 * v1 * up + 2.0 * up * down * length) / (down - up);
         let peak = if square >= 0.0 { square.sqrt() } else { v0.max(v1) };
-        self.split(here, there, length, &[(ramp_length(v0, peak, up).max(0.0).min(length), peak)], pieces);
+        self.split(
+            here,
+            there,
+            length,
+            &[(ramp_length(v0, peak, up).max(0.0).min(length), peak)],
+            pieces,
+        );
     }
 
     /// Ramps, and even stretches, between marks of distance and speed.
-    fn split(&self, here: &Step, there: &Step, length: f64, marks: &[(f64, f64)], pieces: &mut Vec<Piece>) {
+    fn split(
+        &self,
+        here: &Step,
+        there: &Step,
+        length: f64,
+        marks: &[(f64, f64)],
+        pieces: &mut Vec<Piece>,
+    ) {
         let turn = self.short(there.yaw - here.yaw);
         let mut last = (0.0, here.speed);
         for &(to, high) in marks.iter().chain([&(length, there.speed)]) {

@@ -25,6 +25,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [The Hippodrome: what to change next (2026-12-27, from timings)](#the-hippodrome-what-to-change-next-2026-12-27-from-timings)
 - [Opening, told by the program itself (2026-12-27, D2)](#opening-told-by-the-program-itself-2026-12-27-d2)
 - [From the start to a list one can use (F21, F23, 2026-12-28)](#from-the-start-to-a-list-one-can-use-f21-f23-2026-12-28)
+- [Where v0.0.19 is slow (C13, 2026-12-30)](#where-v0019-is-slow-c13-2026-12-30)
 
 ## Open issues
 
@@ -32,6 +33,7 @@ The Rust program:
 
 - SOLVED 2026-12-28 in the installed v0.0.16 (drawing 53bb55f): checks measured +0.79 MB an opening on the mend alone, main +2.81 and -2.68 beside other runs. Was: v0.0.16 (not installed) keeps 3 to 4 MB more with each object that is opened; see "Opening, told by the program itself".
 - MOSTLY SOLVED 2026-12-29: a driver that has none of our shaders in its store: they are built behind the start page (`rust/app/src/ahead.rs`). Who opens an object at once still waits for those that are missing; same section, "Shaders ahead".
+- **OPEN: in one session of v0.0.19 (2026-12-30, 20:56 to 21:29) every opening built all shaders anew, 3 to 11 s each; in the next session it did not, and why is UNKNOWN; see "Where v0.0.19 is slow".**
 - OPEN: the Hippodrome takes longer than 6.25 ms a picture (21.2 ms on 2026-12-26); see "The Hippodrome: what to change next". The 31 ms in "The long first picture" are older.
 - OPEN: why movement in the pass of the normals costs the program 1 to 2 ms more (seen in one start only); see "One depth, smaller pictures and shared work".
 - OPEN: two textures of a gun were told as NOT DRAWN (`onager_height_0.dds`, `default_height_0.dds`, 2026-12-26); not looked at again; see "The long first picture".
@@ -1394,7 +1396,11 @@ built, tested and drew beside all of them, up to four at a time). Private memory
 - First row: from round 2 on one opening adds 1.64 MB of memory (5 allowed), card +0.62 (5), handles -0.04 (1), threads -0.03 (0.3). Rounds 3 and 11, 7,243 and 7,183 MB, show how much of that is chance.
 - In the third row the memory is no higher in round 20 (5,121 MB) than in round 4 (5,098).
 - The Hippodrome needs up to 11.2 GB of private memory and 6.2 GB of the card, and opens in 1.9 to 3.1 s; the Amphitheatre up to 8.3 and 4.2 GB, in 1.1 to 2.6 s.
-- NOT CHECKED: v0.0.17 with the same objects beside it, Anno 1800 with large objects, and an hour in one go.
+- **v0.0.17 with the same six objects, for comparison** (2026-12-30, 16:41 to 16:55; 72 openings, 12 rounds; other chats drew beside it, which alone moves the level by 130 to 200 MB): memory 6,913 MB in round 2 and 7,086 in
+  round 12 (between 6,891 and 7,959), card 3,852 in round 3 and 3,979 in 12 (between 3,852 and 3,993), handles 589 and 582, threads 33.2 and 27.5. One opening adds 0.74 MB of memory, about 1.2 of the card, and no handle or
+  thread. So neither version grows, and the level of v0.0.18 (7,069 and 7,324 MB) is 156 to 238 MB higher, about as much as chance explains: no difference is claimed. The run itself ended with `card MB grow by NaN`: Windows
+  did not tell the card's memory once, at the end of one object in round 2, and the tool made no mean of that round. It now takes the mean of what was told and says how often nothing was (`rust/bench/src/leaks.rs`).
+- NOT CHECKED: Anno 1800 with large objects, and an hour in one go.
 
 **Second mend (D3, 2026-12-28): which corners each block of a model has is found by all cores.** `Reach::new` (`rust/render/src/reach.rs`) sorted the corners of every block; now a list of who was seen last does it
 without sorting, and the blocks are shared out among the cores (`rust/render/src/cores.rs`, from 100,000 corners on; below that one core does it). `Alike::new` (`gather.rs`) goes the same way, without a gain that shows.
@@ -1497,3 +1503,50 @@ The times of the two are the same within what single starts differ by; the memor
   sorting the files by their place in the archives copied two texts for each comparison. What that brings is not in the table.
 
 Taking out files uses the same reader: 8,429 files of Anno 1800's production folder, 416 of them out of such pieces, are the same in every byte, and "Check archives" of Anno 1800 tells the same.
+
+## Where v0.0.19 is slow (C13, 2026-12-30)
+
+**Measured by `checks` in the journal of the program that the user used himself** (`logs/debug.log` of the main folder; lines `OPENED`, `LATE picture`, `AHEAD`), 2026-12-30, 20:57 to 21:29, on the real
+screen, RTX 4090, driver 621.47. Builds of other chats ran beside it on half of the cores, so the seconds are too high by an unknown share. The measurement without a window, alone, follows below when it has run.
+
+| What one feels, the worst first | How often in 32 minutes | How long | Owner |
+| --- | --- | --- | --- |
+| An object or scene takes long to open | 37 of 37 openings | 3.2 to 11.4 s, 5.1 in the middle, 233 s together; 60 % of it is "shaders" (42 to 63 programs, 1.7 to 7.5 s each time) | drawing |
+| The picture before stands still while the next one is made | 81 late pictures | 91 s together, the longest 5.3 s ("drawing" or "to the screen": the driver holds the thread that draws) | drawing |
+| One more stop 1 to 6 s after the first picture | 35 late pictures | 26 s together, 0.6 to 1.1 s for nearly every object; `movement`, wanted at `render/src/early.rs:52` (`Early::begin`) | drawing |
+| All other stops of 50 ms and more | 28 | 4.4 s together, the longest 1.9 s (`early.rs:52` once more) | drawing |
+
+- **PROVEN, by the same journal: nothing that was built is used again.** Four scenes opened one after the other (21:19:18, 21:19:25, 21:19:29, 21:19:33) paid 3,144, 3,162, 3,589 and 3,051 ms for the same number of programs,
+  60. The program before (v0.0.18, 19:17, Anno 1800) paid 83 ms for 31. So "only the first object of all pays" ("Opening, told by the program itself", correction of 2026-12-28) holds for an empty store and NOT here.
+- **PROVEN: Anno 117's shaders were not built ahead** in this version: the only line is `AHEAD Anno1800: 48 shader programs in 19.0 s` (20:57:11). He came to Anno 117 through a mod ("From outside the game", 20:57:18) and opened an
+  object at once; with the first object `ahead.rs` stops for good.
+- **INFERRED: the driver's store takes nothing new, because it is full.** `AppData/Local/NVIDIA/GLCache` holds 1,025 MB, its limit as found on 2026-12-29; its newest file is of 21:00, while programs were built until 21:29. The
+  trial that decides it (the same three objects with a copy of the full store and with an empty one, twice each) waits for its turn.
+  **WRONG, 2026-12-30, 21:43: the full store is not the cause.** The trial ran at 21:31 to 21:38 (v0.0.19, Anno 117, no window on a screen, no mods; ms of shaders for the five openings of one start:
+  `coast_sardines`, `forest_coal`, `coast_mackerels`, then the first two again; other chats' jobs ran beside in the second round):
+  | store | first start | second start |
+  |---|---|---|
+  | copy of the user's, 1,020 MiB | 4,654 · 77 · 66 · 137 · 59 | 107 · 70 · 123 · 272 · 229 |
+  | empty | 9,843 · 105 · 97 · 157 · 57 | 798 · 781 · 382 · 340 · 689 |
+  So with the full store only the first object pays, as "Opening, told by the program itself" says. The user's `forest_coal` paid 3,227 ms at 21:05. PROVEN too, from the user's journal: started anew at 21:41, the same program with
+  the same store (1,020 MiB) paid 1,821 ms for the first tree and then 154, 146, 79 and 136.
+  What is left: in the ONE session from 20:56 to 21:29 nothing built was found again, not even 4 s later in the same process, and the store's newest file was of 21:00. UNKNOWN why. NOT tried: the mods that were laid over in
+  that session (Temple of Jupiter, 117 Immersive Flagship, Roman Quay), and a second program of the same name running beside it.
+- (It is not so, see WRONG above; this holds only for a session in which the driver finds nothing again.) What follows if it is so: "TRIED, no gain, left out" (keeping the built programs ourselves with `glGetProgramBinary`) was measured with a store that worked. Its last sentence, "it helps only where there is no store", names
+  the state in which this PC is.
+- NOT checked: Anno 1800 in v0.0.19 (two openings only, 20:09 and 20:11, 4.1 and 2.6 s of shaders); how much of the time the builds beside it cost.
+
+### A session in which the store works (2026-12-30, 21:41 to 21:56)
+
+The user's own journal, v0.0.19, Anno 117, no mod. Builds of the chats ran beside it on half of the cores (one of mine, 21:45 to 21:56), a second window of the program was open from 21:42 on.
+20 openings: 0.7 to 6.5 s, median 1.7. 96 late pictures, 15.3 s together, of 14 minutes. Sorted by what one feels most:
+
+| What one feels | Numbers | What ran then | Owner |
+|---|---|---|---|
+| The picture stands still while an object of a new kind is made | 2,601, 2,017 and 1,593 ms, one each | the first objects whose shaders the store did not have: `mountain_copper_ore_workarea` (3,192 ms of shaders), `gold_ore_workarea` (2,115), `river_flour_workarea` (2,044); the picture waits in "to the screen" or in "drawing" | drawing |
+| It stutters while nothing is opened | 38 pictures in the minute of 21:51, 4,687 ms, the worst 353; 4,514 of it "to the screen" | UNKNOWN: no object was made; my build ran beside it, so this row is to be measured alone | open |
+| An object with trees on its ground takes 1.7 to 2.8 s, each time again | "still parts and their simpler meshes" 800 to 1,051 ms in all 6 such openings; `forest_wood` (dlc03) three times: 812, 800, 840 | the same meshes are read anew for each opening. `forest_coal` twice within 8 s: 0.9 s without this step, 2.5 s with it. INFERRED that the trees do it | drawing |
+| The first 6 s after an object is there stutter | 36 pictures, 2,709 ms; 2,207 of it "movement" | as in the first table (`Early::begin`) | drawing |
+| The window gives no answer | twice: 1,031 and 121 ms, 1 to 2 s after an opening began | UNKNOWN | window |
+
+NOT measured yet: ms a picture alone, card and processor apart, build mode with a building in the hand, memory at start and end, Anno 1800. All of that waits for the user's program to close.

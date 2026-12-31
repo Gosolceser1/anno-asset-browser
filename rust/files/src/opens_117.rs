@@ -198,7 +198,10 @@ mod tests {
         let text = "<A><Values><Mesh><DefaultSequence><SequenceAction>Work</SequenceAction></DefaultSequence>\
             </Mesh></Values></A>";
         let mut found = Own::of(Node::read(text).find("values"));
-        assert_eq!(found, Own { parts: [Some("Work".into()), None, None], is_object: true, is_fed: false });
+        assert_eq!(
+            found,
+            Own { parts: [Some("Work".into()), None, None], is_object: true, is_fed: false }
+        );
         assert_eq!(found.weight(), Some(false));
         let all = |own: [&str; 3]| own.map(|own| Some(own.into()));
         found.fill(&Own { parts: all(["A", "B", "1"]), is_object: false, is_fed: true });
@@ -212,7 +215,8 @@ mod tests {
             choices: all.iter().map(|&own| (own, 100.0)).collect(),
             usual,
         };
-        let opens = Opens { work: event(&[9], Some(3)), idle: event(&[5, 9], None), ..Opens::default() };
+        let opens =
+            Opens { work: event(&[9], Some(3)), idle: event(&[5, 9], None), ..Opens::default() };
         assert_eq!(opens.of(&Own { is_fed: true, ..Own::default() }), [9, 3, 5]);
         assert_eq!((opens.of(&Own::default()), opens.of_part()), (vec![9], vec![9]));
     }

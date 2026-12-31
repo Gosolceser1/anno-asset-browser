@@ -30,7 +30,9 @@ impl Samples {
             Which::Anno1800 => ("Anti-Aliasing", 0),
             Which::Anno117 => ("AA", 1),
         };
-        let Some(level) = quality::level(game.which, name).filter(|&own| own >= first) else { return Ok(None) };
+        let Some(level) = quality::level(game.which, name).filter(|&own| own >= first) else {
+            return Ok(None);
+        };
         let counts = Program::open(&game.exe()).ok().and_then(|own| counts(&own, game.which));
         let counts = counts.ok_or("the numbers of samples in the exe")?;
         Ok(Some(Self { counts, asks: game.which == Which::Anno1800, level }))
@@ -44,7 +46,8 @@ impl Samples {
 }
 
 fn counts(program: &Program, which: Which) -> Option<Vec<u32>> {
-    let last = |(place, code): (u64, &str)| Some(u32::from(written(program, place, code, [4])?[0][0]));
+    let last =
+        |(place, code): (u64, &str)| Some(u32::from(written(program, place, code, [4])?[0][0]));
     match which {
         Which::Anno1800 => {
             program.located(FROM_NONE.0, FROM_NONE.1)?;

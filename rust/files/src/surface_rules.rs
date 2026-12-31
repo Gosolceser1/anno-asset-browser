@@ -70,7 +70,8 @@ pub struct ReliefRules {
 impl SurfaceRules {
     pub fn read(game: &Game) -> Self {
         let mut own = Self::default();
-        let mut keep = |found: Result<Vec<f64>, String>| found.map_err(|why| own.missing.push(why)).ok();
+        let mut keep =
+            |found: Result<Vec<f64>, String>| found.map_err(|why| own.missing.push(why)).ok();
         let relief = keep(relief(game));
         let sharpness = keep(sharpness(game));
         let gloss = "roughness = pow ( saturate ( max ( dot ( normalWSdx , normalWSdx ) , \
@@ -82,7 +83,8 @@ impl SurfaceRules {
             Which::Anno117 => "{ diffuse = float4 ( # , # , # , # )",
         };
         let plain = keep(one(game, MODEL, plain));
-        let ends = keep(one(game, BAKED, "( cDiffuseTexture , cAnisoClampSampler , input . TexCoord )"));
+        let ends =
+            keep(one(game, BAKED, "( cDiffuseTexture , cAnisoClampSampler , input . TexCoord )"));
         own.paving_ends = ends.is_some();
         own.plain = plain.map(|own| own[0]);
         match crate::mixed_depth::read(game) {
@@ -165,7 +167,7 @@ fn windows(game: &Game) -> Result<[Option<[f64; 3]>; 2], String> {
         Which::Anno117 => (GBUFFER, "BASE_GLOW_COLOR = float3 ( # , # , # )"),
     };
     let own = one(game, file, pattern)?;
-    let mut colors = own.chunks_exact(3).map(|own| [own[0], own[1], own[2]]);
+    let mut colors = own.as_chunks::<3>().0.iter().map(|own| [own[0], own[1], own[2]]);
     Ok([colors.next(), colors.next()])
 }
 
@@ -173,12 +175,20 @@ fn windows(game: &Game) -> Result<[Option<[f64; 3]>; 2], String> {
 /// HIGH_QUALITY_PARALLAX: 20 compiled variants of one effect of Anno 117 have that, no material of a building.
 fn relief(game: &Game) -> Result<Vec<f64>, String> {
     let own = text(game, PARALLAX)?;
-    let shadow = own.iter().position(|own| own == "ParallaxSelfShadowing").ok_or("the shadow of relief")?;
+    let shadow =
+        own.iter().position(|own| own == "ParallaxSelfShadowing").ok_or("the shadow of relief")?;
     let samples = "MIN_SAMPLES = # ; const float MAX_SAMPLES = #";
     let (view, light) = own.split_at(shadow);
-    let mut found = [view, light].map(|own| find(own, samples)).into_iter().flatten().flatten().collect::<Vec<_>>();
+    let mut found = [view, light]
+        .map(|own| find(own, samples))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .collect::<Vec<_>>();
     let ends = match game.which {
-        Which::Anno117 => find(&own, "maxParallaxDistance = # ; const float parallaxFadeDistance = #"),
+        Which::Anno117 => {
+            find(&own, "maxParallaxDistance = # ; const float parallaxFadeDistance = #")
+        }
         Which::Anno1800 => {
             let model = text(game, MODEL_1800)?;
             find(&model, "maxParallaxDistance = # ; const float ParallaxFadeDistance = #")
@@ -201,9 +211,12 @@ fn sharpness(game: &Game) -> Result<Vec<f64>, String> {
     let program = Program::open(&game.exe())?;
     let table = program.read(TABLE, EACH * MANY).ok_or("the table of the samplers")?;
     let mut most = None;
-    for own in table.chunks_exact(EACH) {
+    for own in table.as_chunks::<EACH>().0 {
         let sharp = u16::from_le_bytes([own[6], own[7]]);
-        let fits = own[0] <= 2 && own[1..5].iter().all(|&own| own <= 3) && own[5] <= 7 && (1..=16).contains(&sharp);
+        let fits = own[0] <= 2
+            && own[1..5].iter().all(|&own| own <= 3)
+            && own[5] <= 7
+            && (1..=16).contains(&sharp);
         if !fits {
             return Err("the table of the samplers".into());
         }
@@ -225,7 +238,11 @@ mod tests {
             let Ok(folder) = std::env::var(name) else { continue };
             let own = SurfaceRules::read(&Game::open(std::path::Path::new(&folder)).unwrap());
             assert_eq!(own.missing, Vec::<String>::new(), "{name}");
-            assert_eq!((own.across, own.plain, own.cloth_thins), (across, Some(0.5), thins), "{name}");
+            assert_eq!(
+                (own.across, own.plain, own.cloth_thins),
+                (across, Some(0.5), thins),
+                "{name}"
+            );
             assert_eq!(own.torn_cloth, Some([0.3, 0.01, 0.75, 0.05]), "{name}");
         }
     }

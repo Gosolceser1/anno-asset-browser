@@ -15,7 +15,10 @@ fn whole(word: String) -> String {
 }
 
 fn wait(id: &str, seconds: f64, out: Option<&Path>) -> Result<(), String> {
-    let (answer, job) = (folder().join("answers").join(format!("{id}.txt")), folder().join("waiting").join(format!("{id}.job")));
+    let (answer, job) = (
+        folder().join("answers").join(format!("{id}.txt")),
+        folder().join("waiting").join(format!("{id}.job")),
+    );
     let begun = Instant::now();
     while !answer.exists() {
         if begun.elapsed().as_secs_f64() > seconds {
@@ -29,7 +32,8 @@ fn wait(id: &str, seconds: f64, out: Option<&Path>) -> Result<(), String> {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    let words = std::fs::read_to_string(&answer).map_err(|error| format!("{}: {error}", answer.display()))?;
+    let words = std::fs::read_to_string(&answer)
+        .map_err(|error| format!("{}: {error}", answer.display()))?;
     let _ = std::fs::remove_file(&answer);
     let (state, words) = words.split_once('\n').unwrap_or(("ERROR", ""));
     if state != "OK" {
@@ -51,7 +55,9 @@ fn ask() -> Result<(), String> {
     while let Some(word) = words.peek() {
         match word.split_once('=') {
             Some(("game", name)) => game = name.to_string(),
-            Some(("wait", count)) => seconds = count.parse().map_err(|_| format!("{count}: not a number"))?,
+            Some(("wait", count)) => {
+                seconds = count.parse().map_err(|_| format!("{count}: not a number"))?
+            }
             Some(("out", path)) => out = Some(PathBuf::from(path)),
             _ if word == "background" => background = true,
             _ => break,
@@ -61,15 +67,20 @@ fn ask() -> Result<(), String> {
     let words: Vec<String> = words.map(whole).collect();
     match words.first().map(String::as_str) {
         None | Some("help" | "-h" | "--help") => {
-            println!("{USAGE}\n\n  answer NUMBER                  the answer of a job in the background");
+            println!(
+                "{USAGE}\n\n  answer NUMBER                  the answer of a job in the background"
+            );
             return Ok(());
         }
-        Some("answer") => return wait(words.get(1).ok_or("NUMBER is missing")?, seconds, out.as_deref()),
+        Some("answer") => {
+            return wait(words.get(1).ok_or("NUMBER is missing")?, seconds, out.as_deref());
+        }
         _ => {}
     }
     // It takes minutes, and all short questions of the others would wait behind it.
     background |= words.iter().any(|word| word == "in=all");
-    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |time| time.as_nanos());
+    let now =
+        SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |time| time.as_nanos());
     let id = format!("{now:020}-{}", std::process::id());
     let queue = folder().join("waiting");
     std::fs::create_dir_all(&queue).map_err(|error| format!("{}: {error}", queue.display()))?;

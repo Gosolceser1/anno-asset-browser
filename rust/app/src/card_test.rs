@@ -15,11 +15,12 @@ use crate::window::{Closes, Window};
 use crate::wishes::{Sees, Time, Wishes};
 use crate::{picture, shaders_test, sun_sides_test};
 
-/// Objects that ask for what only the files of a game bring: lamps with shadows, rocks, water, burnt holes, plants.
-const OBJECTS: [&str; 6] = [
+/// Objects that ask for what only the files of a game bring: lamps with shadows, rocks, water, burnt holes, plants, lava.
+const OBJECTS: [&str; 7] = [
     "data/base/graphics/roman_celtic/buildings/production/food/bread/food_bakery.cfg",
     "data/base/graphics/roman/buildings/ornaments/small_bathhouse/small_bathhouse_01.cfg",
     "data/base/graphics/celtic/buildings/production/field/barley/field_barley.cfg",
+    "data/dlc01/graphics/roman/environment/volcano/volcano_main_performance_01.cfg",
     "data/cdlc04/graphics/vehicles/skinpack_airships/airship_01/airships.cfg",
     "data/graphics/buildings/residence/residence_tier04_02/residence_tier04_02.cfg",
     "data/graphics/buildings/ornamental/uplay_props/fountain_01.cfg",
@@ -48,18 +49,25 @@ fn the_card_builds_every_shader_with_the_texts_of_the_games() {
     let window = Window::open(tell, None).unwrap();
     let _closes = Closes(window.place());
     let card = Card::new(window.place()).unwrap();
-    let (mut objects, mut faults) = (0, Vec::new());
+    let (mut objects, mut lavas, mut faults) = (0, 0, Vec::new());
     for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
         let shelf = Shelf::read(folder.as_ref()).unwrap();
         for name in OBJECTS.into_iter().filter(|own| shelf.game.has(own)) {
             let model = shelf.model(name, Picks::default()).unwrap();
-            let (many, found) = picture::Scene::new(&card, model, None).unwrap().tries_all();
+            let has_lava = model.lava.is_some();
+            let mut scene = picture::Scene::new(&card, model, None).unwrap();
+            if has_lava && !scene.has_lava() {
+                faults.push(format!("{name}: no flowing lava"));
+            }
+            lavas += usize::from(has_lava);
+            scene.falls(&shelf.game, 0.5).unwrap(); // with what draws a building that is taken away
+            let (many, found) = scene.tries_all();
             println!("{name}: {many} shaders, {} faults", found.len());
             faults.extend(found.into_iter().map(|own| format!("{name}: {own}")));
             objects += 1;
         }
     }
-    assert_eq!(objects, OBJECTS.len());
+    assert_eq!((objects, lavas), (OBJECTS.len(), 1));
     assert!(faults.is_empty(), "{} faults:\n{}", faults.len(), faults.join("\n"));
 }
 
@@ -244,6 +252,7 @@ fn what_is_left_out_is_counted() {
     let place = Place::new(&card.gl);
     let own = counted::Counts::load().unwrap();
     let mut query = 0;
+    // SAFETY: the context of the Card is current on this thread; one name.
     unsafe { (own.glGenQueries)(1, &mut query) };
     for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
         let shelf = Shelf::read(folder.as_ref()).unwrap();
@@ -264,8 +273,10 @@ fn what_is_left_out_is_counted() {
                     scene.draw_settled().unwrap();
                     scene.draws_all(are); // so the one picture that counts makes the maps anew
                     let mut given = 0;
+                    // SAFETY: the context of the Card is current on this thread; numbers only.
                     unsafe { (own.glBeginQuery)(GIVEN, query) };
                     scene.draw().unwrap();
+                    // SAFETY: the context of the Card is current on this thread; one number.
                     unsafe {
                         (own.glEndQuery)(GIVEN);
                         (own.glGetQueryObjectui64v)(query, RESULT, &mut given);
@@ -291,6 +302,7 @@ fn what_is_left_out_is_counted() {
             }
         }
     }
+    // SAFETY: the context of the Card is current on this thread; one name.
     unsafe { (own.glDeleteQueries)(1, &query) };
 }
 
@@ -374,6 +386,7 @@ fn small_waves_run_with_the_wind() {
     let _closes = Closes(window.place());
     let _card = Card::new(window.place()).unwrap();
     let find = |name: &str| address(name).map_or(std::ptr::null(), |own| own.cast());
+    // SAFETY: the context of the Card is current on this thread until the test ends.
     let (gl, reads) = (unsafe { Gl::load(&find) }.unwrap(), Reads::load().unwrap());
     let mut waves = Ripples::new(&gl, &rules, None).unwrap();
     let wide = rules.size as usize;
@@ -384,6 +397,8 @@ fn small_waves_run_with_the_wind() {
         let mut at = |second: f64| {
             waves.lay(&gl, second, 0);
             let mut found = vec![[0f32; 2]; wide * wide];
+            // SAFETY: the context of the Card is current on this thread; the list has two floats
+            // for each texel.
             unsafe { (reads.glGetTexImage)(LAYERS, 0, RG, FLOAT, found.as_mut_ptr().cast()) };
             [0, 1].map(|axis| found.iter().map(|own| f64::from(own[axis])).collect::<Vec<_>>())
         };
@@ -442,7 +457,8 @@ fn what_leaving_out_saves() {
     let card = Card::new(window.place()).unwrap();
     let mut scene = picture::Scene::new(&card, model, None).unwrap();
     let asked = std::env::var("ANNO_PICTURE").ok();
-    let asked = asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
+    let asked =
+        asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
     let size = asked.map_or([SIZE; 2], |own| own.try_into().unwrap());
     let _place = Place::sized(&card.gl, size);
     scene.camera.takes(Event::Size { wide: size[0], high: size[1] });
@@ -451,23 +467,22 @@ fn what_leaving_out_saves() {
         [scene.camera.yaw, scene.camera.pitch, scene.camera.zoom] = view;
         let mut took = WAYS.map(|_| (Vec::new(), Vec::new()));
         for turn in 0..32 {
-            {
-                // Each way comes as often after each other one, so that none has the better place.
-                let way = [0, 1, 2, 3, 3, 1, 0, 2, 2, 0, 3, 1, 1, 3, 2, 0][turn % 16];
-                let ((_, are), took) = (&WAYS[way], &mut took[way]);
-                scene.draws_all(*are);
-                for picture in 0..12 {
-                    now += 0.02;
-                    scene.camera.yaw += 0.003;
-                    scene.step(now).unwrap();
-                    let begins = std::time::Instant::now();
-                    scene.draw().unwrap();
-                    let program = begins.elapsed().as_secs_f64() * 1000.0;
-                    unsafe { (card.gl.glFinish)() };
-                    if picture > 3 {
-                        took.0.push(program);
-                        took.1.push(begins.elapsed().as_secs_f64() * 1000.0);
-                    }
+            // Each way comes as often after each other one, so that none has the better place.
+            let way = [0, 1, 2, 3, 3, 1, 0, 2, 2, 0, 3, 1, 1, 3, 2, 0][turn % 16];
+            let ((_, are), took) = (&WAYS[way], &mut took[way]);
+            scene.draws_all(*are);
+            for picture in 0..12 {
+                now += 0.02;
+                scene.camera.yaw += 0.003;
+                scene.step(now).unwrap();
+                let begins = std::time::Instant::now();
+                scene.draw().unwrap();
+                let program = begins.elapsed().as_secs_f64() * 1000.0;
+                // SAFETY: the context of the Card is current on this thread.
+                unsafe { (card.gl.glFinish)() };
+                if picture > 3 {
+                    took.0.push(program);
+                    took.1.push(begins.elapsed().as_secs_f64() * 1000.0);
                 }
             }
         }
@@ -483,6 +498,7 @@ fn what_leaving_out_saves() {
                 scene.camera.yaw += 0.003;
                 scene.step(now).unwrap();
                 scene.draw().unwrap();
+                // SAFETY: the context of the Card is current on this thread.
                 unsafe { (card.gl.glFinish)() };
                 scene.trace.iter_mut().for_each(crate::trace::Trace::ends);
             }
@@ -513,7 +529,8 @@ fn what_the_suns_map_costs() {
     let card = Card::new(window.place()).unwrap();
     let mut scene = picture::Scene::new(&card, model, None).unwrap();
     let asked = std::env::var("ANNO_PICTURE").ok();
-    let asked = asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
+    let asked =
+        asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
     let size = asked.map_or([SIZE; 2], |own| own.try_into().unwrap());
     let _place = Place::sized(&card.gl, size);
     scene.camera.takes(Event::Size { wide: size[0], high: size[1] });
@@ -530,6 +547,7 @@ fn what_the_suns_map_costs() {
                 scene.camera.yaw += 0.003;
                 scene.step(now).unwrap();
                 scene.draw().unwrap();
+                // SAFETY: the context of the Card is current on this thread.
                 unsafe { (card.gl.glFinish)() };
                 scene.trace.iter_mut().for_each(crate::trace::Trace::ends);
             }
@@ -558,6 +576,7 @@ impl Place {
 
     fn sized(gl: &Functions, [wide, high]: [i32; 2]) -> Self {
         let (mut target, mut buffers) = (0, [0; 2]);
+        // SAFETY: the context of the Card is current on this thread; there is room for one name and for two.
         unsafe {
             (gl.glGenFramebuffers)(1, &mut target);
             (gl.glBindFramebuffer)(FRAMEBUFFER, target);
@@ -576,6 +595,8 @@ impl Place {
     fn read(&self, gl: &Functions) -> Vec<[u8; 4]> {
         let [wide, high] = self.0;
         let mut pixels = vec![[0_u8; 4]; (wide * high) as usize];
+        // SAFETY: the context of the Card is current on this thread; the list has four bytes for
+        // each pixel.
         unsafe { (gl.glReadPixels)(0, 0, wide, high, RGBA, BYTES, pixels.as_mut_ptr().cast()) };
         pixels
     }

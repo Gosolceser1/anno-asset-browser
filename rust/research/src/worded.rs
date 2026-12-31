@@ -45,7 +45,7 @@ fn whole(value: u64) -> String {
     let own = value as i64;
     match own {
         -9..=9 => format!("{own}"),
-        -0xFFFFF..0 => format!("-{:#x}", -own),
+        -0xFFFFF..=-10 => format!("-{:#x}", -own),
         _ => format!("{value:#x}"),
     }
 }

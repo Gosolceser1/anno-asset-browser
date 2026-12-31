@@ -76,7 +76,8 @@ impl Orders {
             object: own.object + objects,
             ..own
         }));
-        let curves = others.curves.into_iter().map(|own| Curve { result: own.result + curves, ..own });
+        let curves =
+            others.curves.into_iter().map(|own| Curve { result: own.result + curves, ..own });
         self.curves.extend(curves);
         self.worlds.extend(others.worlds);
     }
@@ -98,14 +99,20 @@ impl Compute {
         if [dispatch, barrier, image].iter().any(|own| own.is_null()) {
             return None;
         }
-        // The driver's functions have these shapes: glcorearb.h.
+        // SAFETY: the driver's functions have these shapes: glcorearb.h.
         unsafe {
             Some(Self {
                 dispatch: std::mem::transmute::<
-                    *const c_void, unsafe extern "system" fn(u32, u32, u32)>(dispatch),
-                barrier: std::mem::transmute::<*const c_void, unsafe extern "system" fn(u32)>(barrier),
+                    *const c_void,
+                    unsafe extern "system" fn(u32, u32, u32),
+                >(dispatch),
+                barrier: std::mem::transmute::<*const c_void, unsafe extern "system" fn(u32)>(
+                    barrier,
+                ),
                 image: std::mem::transmute::<
-                    *const c_void, unsafe extern "system" fn(u32, u32, i32, u8, i32, u32, u32)>(image),
+                    *const c_void,
+                    unsafe extern "system" fn(u32, u32, i32, u8, i32, u32, u32),
+                >(image),
             })
         }
     }
@@ -122,6 +129,7 @@ enum Buffer {
     Worlds,
 }
 const BUFFERS: usize = 6;
+const LEAST: usize = 16; // bytes of a buffer
 
 pub struct Poses {
     compute: Compute,
@@ -134,7 +142,13 @@ impl Poses {
     ///
     /// # Safety
     /// As for `Gl::load`.
-    pub unsafe fn new(gl: &Gl, find: Loader, keys: &[[u32; 4]], joints: &[[u32; 4]]) -> Result<Self, String> {
+    pub unsafe fn new(
+        gl: &Gl,
+        find: Loader,
+        keys: &[[u32; 4]],
+        joints: &[[u32; 4]],
+    ) -> Result<Self, String> {
+        // SAFETY: the caller holds what `Gl::load` asks for.
         let compute = unsafe { Compute::load(find) }.ok_or("OpenGL has no compute shaders")?;
         let made = |text: &str| {
             let text = text.replace("//@ unpacked", UNPACKED);
@@ -142,7 +156,7 @@ impl Poses {
         };
         let programs = [made(SAMPLES)?, made(BLENDS)?];
         let mut buffers = [0; BUFFERS];
-        unsafe { (gl.glGenBuffers)(BUFFERS as i32, buffers.as_mut_ptr()) };
+        gl.makes_buffers(&mut buffers);
         let own = Self { compute, programs, buffers };
         // The last frame looks at the one behind it, with a share of 0.
         let keys: Vec<[u32; 4]> = keys.iter().copied().chain([[0; 4]]).collect();
@@ -152,16 +166,20 @@ impl Poses {
     }
 
     fn fill<T: Copy>(&self, gl: &Gl, which: Buffer, all: &[T]) {
-        self.room(gl, which, std::mem::size_of_val(all), all.as_ptr().cast());
+        let bytes = size_of_val(all);
+        if bytes >= LEAST {
+            gl.glBindBuffer(STORAGE_BUFFER, self.buffers[which as usize]);
+            gl.fills_buffer(STORAGE_BUFFER, all, STREAM);
+        } else {
+            self.room(gl, which, bytes);
+            gl.fills_part(STORAGE_BUFFER, 0, all);
+        }
     }
 
     /// A buffer is never empty: the drivers do not bind that.
-    fn room(&self, gl: &Gl, which: Buffer, bytes: usize, from: *const c_void) {
-        let from = if bytes == 0 { std::ptr::null() } else { from };
-        unsafe {
-            (gl.glBindBuffer)(STORAGE_BUFFER, self.buffers[which as usize]);
-            (gl.glBufferData)(STORAGE_BUFFER, bytes.max(16) as isize, from, STREAM);
-        }
+    fn room(&self, gl: &Gl, which: Buffer, bytes: usize) {
+        gl.glBindBuffer(STORAGE_BUFFER, self.buffers[which as usize]);
+        gl.makes_room(STORAGE_BUFFER, bytes.max(LEAST), STREAM);
     }
 
     /// Make *count* matrices in the texture of the *bones*.
@@ -172,35 +190,36 @@ impl Poses {
         self.fill(gl, Buffer::Blends, &orders.blends);
         self.fill(gl, Buffer::Curves, &orders.curves);
         self.fill(gl, Buffer::Worlds, &orders.worlds);
-        self.room(gl, Buffer::Samples, orders.curves.len() * SAMPLE, std::ptr::null());
+        self.room(gl, Buffer::Samples, orders.curves.len() * SAMPLE);
         let texture = bones.room(gl, count);
         let counts = [orders.curves.len(), orders.blends.len()];
-        unsafe {
-            for (at, &own) in self.buffers.iter().enumerate() {
-                (gl.glBindBufferBase)(STORAGE_BUFFER, at as u32, own);
-            }
-            (self.compute.image)(0, texture, 0, 0, 0, READ_WRITE, RGBA32F as u32);
-            for ((program, count), barrier) in
-                self.programs.iter_mut().zip(counts).zip([STORAGE_BARRIER, FETCH_BARRIER])
-            {
-                if count == 0 {
-                    continue;
-                }
-                (gl.glUseProgram)(program.id);
-                program.set_one(gl, "u_commands", &Value::Ints(1, vec![count as i32]));
-                (self.compute.dispatch)(count.div_ceil(GROUP) as u32, 1, 1);
-                (self.compute.barrier)(barrier);
-            }
-            (self.compute.image)(0, 0, 0, 0, 0, READ_WRITE, RGBA32F as u32);
-            (gl.glBindBuffer)(STORAGE_BUFFER, 0);
+        for (at, &own) in self.buffers.iter().enumerate() {
+            gl.glBindBufferBase(STORAGE_BUFFER, at as u32, own);
         }
+        // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+        unsafe { (self.compute.image)(0, texture, 0, 0, 0, READ_WRITE, RGBA32F as u32) };
+        for ((program, count), barrier) in
+            self.programs.iter_mut().zip(counts).zip([STORAGE_BARRIER, FETCH_BARRIER])
+        {
+            if count == 0 {
+                continue;
+            }
+            gl.glUseProgram(program.id);
+            program.set_one(gl, "u_commands", &Value::Ints(1, vec![count as i32]));
+            // SAFETY: the context is current on this thread (`Gl::load`); the six buffers have
+            // room for all commands (`fill`, `room`).
+            unsafe { (self.compute.dispatch)(count.div_ceil(GROUP) as u32, 1, 1) };
+            // SAFETY: the context is current on this thread (`Gl::load`).
+            unsafe { (self.compute.barrier)(barrier) };
+        }
+        // SAFETY: the context is current on this thread (`Gl::load`); numbers only.
+        unsafe { (self.compute.image)(0, 0, 0, 0, 0, READ_WRITE, RGBA32F as u32) };
+        gl.glBindBuffer(STORAGE_BUFFER, 0);
     }
 
     pub fn forget(&mut self, gl: &Gl) {
-        unsafe {
-            (gl.glDeleteBuffers)(BUFFERS as i32, self.buffers.as_ptr());
-            self.programs.iter().for_each(|own| (gl.glDeleteProgram)(own.id));
-        }
+        gl.deletes_buffers(&self.buffers);
+        self.programs.iter().for_each(|own| gl.glDeleteProgram(own.id));
     }
 }
 

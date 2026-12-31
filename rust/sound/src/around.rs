@@ -106,7 +106,8 @@ impl Known {
 mod tests {
     use super::*;
 
-    const META: &str = "<MetaSoundConfig><STRegionConfig><North><State>1</State></North><South><State>2</State>
+    const META: &str =
+        "<MetaSoundConfig><STRegionConfig><North><State>1</State></North><South><State>2</State>
         </South></STRegionConfig><STRegionGroup>3</STRegionGroup></MetaSoundConfig>";
     const SESSION: &str = "<SessionSoundConfig><DaytimePeriod_StateGroup>4</DaytimePeriod_StateGroup>
         <DaytimePeriodMapping><Sunrise><StateChoice>5</StateChoice></Sunrise><Day><StateChoice>6</StateChoice></Day>

@@ -208,9 +208,9 @@ pub struct Jobs {
 pub fn stays_awake() {
     #[link(name = "kernel32")]
     unsafe extern "system" {
-        fn SetThreadExecutionState(how: u32) -> u32;
+        safe fn SetThreadExecutionState(how: u32) -> u32;
     }
-    unsafe { SetThreadExecutionState(0x8000_0001) }; // ES_CONTINUOUS, ES_SYSTEM_REQUIRED
+    SetThreadExecutionState(0x8000_0001); // ES_CONTINUOUS, ES_SYSTEM_REQUIRED
 }
 
 impl Jobs {
@@ -268,7 +268,7 @@ impl Jobs {
         if let Some(now) = &*self.now.borrow()
             && !now.stop.load(Ordering::Relaxed)
         {
-            self.share.set((own.all > 0).then(|| own.done as f32 / own.all as f32));
+            self.share.set((own.all > 0).then_some(own.done as f32 / own.all as f32));
             *self.text.borrow_mut() = report::progress(&now.name, (own, what), now.since.elapsed());
         }
     }

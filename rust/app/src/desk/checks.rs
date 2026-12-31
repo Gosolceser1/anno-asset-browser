@@ -115,7 +115,7 @@ impl State {
             Task::InAssets => {
                 let text = self.entries.text(Field::FindFile);
                 if !text.trim().is_empty() {
-                    unsafe { SetWindowTextW(self.search.get(), wide(text.trim()).as_ptr()) };
+                    labels(self.search.get(), text.trim());
                     self.lists();
                 }
                 self.page.set(Page::Assets);

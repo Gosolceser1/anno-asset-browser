@@ -199,6 +199,15 @@ impl List {
         self.tree.borrow().is_some()
     }
 
+    /// The chosen row of the build menu when it names no file: its number and its name.
+    pub fn pulled(&self) -> Option<(i64, String)> {
+        let (tree, rows) = (self.tree.borrow(), self.rows.borrow());
+        let Some(&Row::Branch(at)) = rows.get(self.chosen.get()?) else { return None };
+        let own = tree.as_ref()?.get(at)?;
+        let is_it = own.file.is_none() && !own.has_rows(at) && own.guid != 0;
+        is_it.then(|| (own.guid, own.name.clone()))
+    }
+
     /// Why nothing opens for the chosen row of the build menu; None: something does, or it is
     /// a title.
     pub fn why_not(&self) -> Option<String> {
@@ -206,7 +215,7 @@ impl List {
         let Some(&Row::Branch(at)) = rows.get(self.chosen.get()?) else { return None };
         let own = tree.as_ref()?.get(at)?;
         let is_empty = own.file.is_none() && !own.has_rows(at);
-        is_empty.then(|| format!("{} has no model: the game's data names no file for it", own.name))
+        is_empty.then(|| format!("{}: a street is laid with Scene > Build on one ground", own.name))
     }
 
     /// The rows that are seen, as they are written.
@@ -758,10 +767,8 @@ impl List {
         let (leads, rows) = (self.leads.borrow(), self.rows.borrow());
         let (tree, step) = (self.tree.borrow(), letters.wide("▸ ", Font::Usual));
         let high = letters.line + 1;
-        unsafe {
-            SaveDC(on.device);
-            IntersectClipRect(on.device, place.left, place.top, place.right, place.bottom);
-        }
+        SaveDC(on.device);
+        IntersectClipRect(on.device, place.left, place.top, place.right, place.bottom);
         let seen = rows.iter().enumerate().skip(self.first.get());
         let mut beyond = 0;
         for (line, (at, row)) in seen.take(self.fits(&place, letters.line) + 1).enumerate() {
@@ -870,19 +877,17 @@ impl List {
             let text = if is_cut { ending(&text, room, measures) } else { text };
             // Not over the pictures of the things.
             let slid = Rect { left: row_place.left + aside - self.across.get(), ..row_place };
-            unsafe {
-                SaveDC(on.device);
-                IntersectClipRect(on.device, row_place.left, top, place.right, row_place.bottom);
-            }
+            SaveDC(on.device);
+            IntersectClipRect(on.device, row_place.left, top, place.right, row_place.bottom);
             on.text(&text, slid, Font::Usual, color, Side::Left);
             if let Some((aside, sign)) = sign {
                 let own = Rect { left: row_place.left + aside - self.across.get(), ..row_place };
                 on.text(&sign, own, Font::Usual, color, Side::Left);
             }
-            unsafe { RestoreDC(on.device, -1) };
+            RestoreDC(on.device, -1);
         }
         self.beyond.set(beyond.max(self.across.get()));
-        unsafe { RestoreDC(on.device, -1) };
+        RestoreDC(on.device, -1);
     }
 }
 
@@ -1200,7 +1205,7 @@ mod tests {
         assert_eq!((own.picked(), own.why_not()), (vec!["data/Mill.cfg".into()], None));
         // One without a file says so and opens nothing.
         assert_eq!(own.press(at(2), &PLACE, 25, false), None);
-        assert!(own.why_not().unwrap().starts_with("Road has no model"));
+        assert!(own.why_not().unwrap().starts_with("Road: a street is laid"));
         assert!(own.picked().is_empty() && own.section_at(at(2), &PLACE, 25).is_none());
         assert_eq!(own.counted(), "6 buildings · 1 chain");
     }

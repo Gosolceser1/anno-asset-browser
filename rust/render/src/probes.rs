@@ -38,33 +38,27 @@ pub struct Probes {
 impl Probes {
     pub fn new(gl: &Gl, mut around: Surroundings) -> Self {
         let texels = std::mem::take(&mut around.texels);
-        let [wide, deep, layers] = around.size;
         let mut texture = 0;
-        unsafe {
-            (gl.glGenTextures)(1, &mut texture);
-            (gl.glActiveTexture)(TEXTURE0 + usual::unit("u_probe").unwrap_or(0));
-            (gl.glBindTexture)(TEXTURE_3D, texture);
-            let data = texels.as_ptr().cast();
-            (gl.glTexImage3D)(TEXTURE_3D, 0, RGBA8_SNORM, wide, deep, layers, 0, RGBA, BYTE, data);
-            for (what, value) in [
-                (TEXTURE_MIN_FILTER, LINEAR),
-                (TEXTURE_MAG_FILTER, LINEAR),
-                (WRAP_S, CLAMP_TO_EDGE),
-                (WRAP_T, CLAMP_TO_EDGE),
-                (WRAP_R, CLAMP_TO_EDGE),
-            ] {
-                (gl.glTexParameteri)(TEXTURE_3D, what, value);
-            }
+        gl.makes_texture(&mut texture);
+        gl.glActiveTexture(TEXTURE0 + usual::unit("u_probe").unwrap_or(0));
+        gl.glBindTexture(TEXTURE_3D, texture);
+        gl.takes_deep(TEXTURE_3D, 0, RGBA8_SNORM, around.size, (RGBA, BYTE), &texels);
+        for (what, value) in [
+            (TEXTURE_MIN_FILTER, LINEAR),
+            (TEXTURE_MAG_FILTER, LINEAR),
+            (WRAP_S, CLAMP_TO_EDGE),
+            (WRAP_T, CLAMP_TO_EDGE),
+            (WRAP_R, CLAMP_TO_EDGE),
+        ] {
+            gl.glTexParameteri(TEXTURE_3D, what, value);
         }
         Self { texture, around }
     }
 
     /// Bind it. *is_lit*: under the light of its game; that of a studio has none of it.
     pub fn settings(&self, gl: &Gl, view: &Matrix, is_lit: bool) -> Settings {
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + usual::unit("u_probe").unwrap_or(0));
-            (gl.glBindTexture)(TEXTURE_3D, self.texture);
-        }
+        gl.glActiveTexture(TEXTURE0 + usual::unit("u_probe").unwrap_or(0));
+        gl.glBindTexture(TEXTURE_3D, self.texture);
         let own = &self.around;
         let [x, _, z] = looked_at(view, own.middle);
         // Without ranges nothing is covered.

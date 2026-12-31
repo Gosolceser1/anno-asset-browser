@@ -44,10 +44,21 @@ impl Cast<'_> {
     pub fn mover(&self, guid: Option<i64>, factor: f64) -> Option<Mover> {
         let own = self.numbers;
         let is_117 = own.own_117.is_some();
-        let Some(Moves { numbers, density, is_primitive }) = guid.and_then(|guid| self.assets.moves(guid, own)) else {
+        let Some(Moves { numbers, density, is_primitive }) =
+            guid.and_then(|guid| self.assets.moves(guid, own))
+        else {
             return is_117.then(|| Mover { arc_step: own.arc_steps[0], ..Mover::default() });
         };
-        let [speed, acceleration, slower, turn, in_place, turn_radius, turn_slowdown, turn_movement] = numbers;
+        let [
+            speed,
+            acceleration,
+            slower,
+            turn,
+            in_place,
+            turn_radius,
+            turn_slowdown,
+            turn_movement,
+        ] = numbers;
         let [turn_speed, in_place] = [turn, in_place].map(|degrees| degrees * own.radians);
         Some(Mover {
             speed: factor * speed,

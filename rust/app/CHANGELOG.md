@@ -11,29 +11,64 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- View > Build on one ground: streets, rails, quays and canals are pulled tile by tile. Anno 1800: one bend, around buildings, way points with Shift, areas for quays. Anno 117: with right angles; walls and hedges too. Right-click takes back, Ctrl+Z undoes.
+- A click on a building there opens a card with its name.
+- "← Dependencies" leads from a picture back to the building's table.
+- The style colours say why no picture of an object was compared (a mod that brings only part files uses the game's own pictures).
 - "Build on one ground": a building that you take away gives way, breaks and comes down with dust; the paving goes last and the neighbours stay. In Anno 1800 with the game's own sound.
 - "Build on one ground": copy a building that stands (C) and move it (M); Undo puts it back.
 - A saved production chain comes back with its carts driving, in both games.
 - Anno 117: "Arrange scene" turns a building by 45 degrees where the game lets it stand so.
 - By the word `--land` a building opened alone, or a whole scene, stands on the ground of its region, in both games (the switch in View follows).
 - Beside a mod's building now stand the game's buildings of its own kind: beside a winery the Vintner first.
+- The style report says beside each remark how many of the game's own buildings get the same one: "(2 of 287 of the game's own get this too.)".
+- "Add to scene" takes a farm with its fields and modules, as the game ships them or as you laid them out. In the scene the farm is one thing: one line in "Arrange scene", moved and turned around its building, removed and saved whole.
+- Anno 117: 69 rows that were missing in the list, with their names: 39 ground patterns (the quay, mosaics, marble tiles), 15 landscaping patterns (gardens, forests, flowers) and 15 drawn fields (wheat, vines, olive grove).
+- A mod that only changes the game's settings is read: what it adds stands in the list by name (a mod with 37 quay patterns shows all 37).
+- View has a switch for the ground of the region.
+- More > Inspect > "The game's kit of its region" lists the textures the buildings of a region share, and "Buildings that use this file" who uses one.
+- "Open in Blender": plants, grass, fields, river plants and rippling cloth of both games move in Blender by the game's own wind.
+- "Open in Blender": an empty "Night" in the scene lights the windows; gusts are brighter and small waves move.
+- "Open in Blender" and the GLB export carry the numbers that say at each corner how wind and ground move it.
 
 ### Changed
+- About 16 sounds of actions left the Sound menu; what no action plays yet stands under More > Inspect > "Sounds of what does not happen here".
 - The style report makes far fewer remarks on buildings that are the game's own: large surfaces are compared with large ones of the same kind of building, and scraps such as ropes no longer count like walls.
 - The ground of a region ends softer, and the grid's lines stop before it.
+- The style report only tells, and no longer blames, a building that does not glow at night or lacks a sequence where more than one in ten of the game's own of that kind lack it too.
+- "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
 
 ### Fixed
+- Ctrl+Z makes a changed chain a chain again, with its name and carts.
+- C, M and clicks take a building also by its roof.
+- A missing Blender file counts once.
+- The Grain Farm is no longer called "Simple Well" in the card and the recent objects.
+- Anno 117: the lava rivers around the volcano are back (they were missing since 2026-12-29).
+- In a collapse, chimneys, window frames and gables fall with the piece they stand on, and nothing hangs below the ground.
 - A mod that names a file outside its own folder ends with "Ended with problems" and names the file.
 - A style report asked for after a new version was installed no longer takes the old version's measurements.
+- A building of Anno 117 that stands at 45 degrees no longer turns straight when you pull it in the picture.
+- A mod whose settings file holds a remark written `<!--> ... -->` is no longer refused (one flagship mod made 12 of its 101 changes).
+- The house of the start page no longer stands in the view while an object opens: the view stays empty until the object is whole.
+- Anno 117: buildings turned by 45 degrees keep to the grid when a row is placed.
+- In the text view of a settings file, a remark written `<!--> words -->` is shown as one remark.
+- Anno 117 mods: of some mods only the props were seen and the building was missing (its material says opacity 0, which the game does not use there).
+- The Blender add-on's import no longer loses pictures of which only a smaller copy was made when Blender saves.
 
 ### Faster
+- The first object after a start opens faster where the graphics driver keeps no shaders: the program keeps them itself (measured in Anno 117 with the driver's store empty: 17.6 s before, 7.4 to 9.6 s now; the second object is unchanged).
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- Pulled streets show only as lines so far, a saved scene does not keep them, and there are no slanted streets, crossings with rails or prices yet. The building card's three numbers say "not counted yet".
+- The lava shows as short lumps that do not lie in the gully yet. A flat sheet stays on the ground after an Anno 1800 farm building has fallen. Small props swell while they burst (the shipped formula).
 - A building that is taken away: the motion is ours for now, not yet the games' own collapse; Anno 117 has no sound for it.
 - The rim of a region's ground is more yellow than the ground inside.
+- The style report does not judge pictures that cover less than 2 of 100 of a building strictly, so the winery's dark grapes are not found.
 - The style report still makes a remark on about one in six of the games' own buildings.
 - In Anno 117, a second building clicked while the first is still landing can leave its place empty for some seconds.
+- A farm in a scene has no people on its fields yet. In "Build on one ground" a building still moves alone and its fields stay.
+- A ground pattern or quay opens as a single piece, not as an area yet. A mod that changes which trees a woodcutter plants is read but not shown yet.
 
 ## v0.0.19, 2026-12-30, about 17:30
 

@@ -2,7 +2,7 @@
 //! (_flash_hint in app/mesh_viewer.py, app/speed_line.py). A window of its own; a click goes
 //! through it.
 use std::cell::{Cell, RefCell};
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 
 use super::look::{Font, Letters, Theme};
 use super::part::{Brush, Side};
@@ -34,16 +34,14 @@ impl Note {
 
     /// Makes its window; this note must stay where it is as long as that is there.
     pub fn make(&self, owner: Pointer) -> Result<(), String> {
-        let (class, none) = (class("AnnoNote", answers), null_mut());
-        unsafe {
-            let (class, module) = (class.as_ptr(), GetModuleHandleW(null()));
+        let class = class("AnnoNote", answers);
+        {
             let style = CHILD & !0x1000_0000; // not to be seen yet
-            let own =
-                CreateWindowExW(0, class, null(), style, 0, 0, 0, 0, owner, none, module, none);
+            let own = makes_window(&class, "", [0, style], [0, 0, 0, 0], owner);
             if own.is_null() {
                 return Err(failed("a line over the picture"));
             }
-            SetWindowLongPtrW(own, USER_DATA, &raw const *self as isize);
+            keeps_state(own, &raw const *self);
             self.window.set(own);
         }
         Ok(())
@@ -62,7 +60,7 @@ impl Note {
     pub fn lay(&self, (theme, letters): (&'static Theme, Letters), picture: Rect) {
         let room = picture.right - picture.left - 2 * EDGE;
         if self.text.borrow().is_empty() || room <= 0 {
-            unsafe { ShowWindow(self.window.get(), 0) };
+            ShowWindow(self.window.get(), 0);
             return;
         }
         let lines = broken(&self.text.borrow(), room - 2 * ASIDE - 2, &letters);
@@ -72,25 +70,25 @@ impl Note {
         self.lines.replace(lines);
         let left = if self.is_right { picture.right - EDGE - across } else { picture.left + EDGE };
         self.look.replace(Some((theme, letters)));
-        unsafe {
+        {
             let (window, top) = (self.window.get(), picture.top + EDGE);
             SetWindowPos(window, null_mut(), left, top, across, high, 0x10); // SWP_NOACTIVATE
             ShowWindow(window, 4); // SW_SHOWNOACTIVATE
-            InvalidateRect(window, null(), 0);
+            draws_anew(window, None, false);
         }
     }
 
     /// It stands over that place of the bar below, its middle at *x*; nothing to say: it is gone.
     pub fn stands_over(&self, (theme, letters): (&'static Theme, Letters), x: i32, bar: Rect) {
         if self.text.borrow().is_empty() {
-            unsafe { ShowWindow(self.window.get(), 0) };
+            ShowWindow(self.window.get(), 0);
             return;
         }
         self.lines.replace(vec![self.text.borrow().clone()]);
         let across = letters.wide(&self.text.borrow(), Font::Usual) + 2 * ASIDE + 2;
         let high = letters.line + 2 * ABOVE;
         self.look.replace(Some((theme, letters)));
-        unsafe {
+        {
             let (window, left) = (self.window.get(), x - across / 2);
             SetWindowPos(
                 window,
@@ -102,7 +100,7 @@ impl Note {
                 0x10,
             );
             ShowWindow(window, 4);
-            InvalidateRect(window, null(), 0);
+            draws_anew(window, None, false);
         }
     }
 
@@ -128,9 +126,19 @@ fn broken(text: &str, room: i32, letters: &Letters) -> Vec<String> {
     letters.lines(text, room)
 }
 
+impl Drop for Note {
+    fn drop(&mut self) {
+        forgets_state(self.window.get());
+    }
+}
+
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `Note` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
+    // SAFETY: `make` gives the address of a note that stays where it is, and `drop` takes it back.
+    // What this does not answer goes on to Windows as it came.
     unsafe {
-        let own = (GetWindowLongPtrW(window, USER_DATA) as *const Note).as_ref();
+        let own = state_of::<Note>(window);
         match (own, kind) {
             (Some(own), PAINT) => paints(window, |device, whole| own.draw(device, whole)),
             (Some(_), PAINT_BACKGROUND) => return 1,

@@ -130,7 +130,9 @@ impl InHand {
     /// the building is drawn as it always is.
     pub fn color(&self, state: u8, seconds: f64, region: Option<Color>) -> Option<Color> {
         let (forbidden, there, full, covers) = match &self.own {
-            Some(own) => (own.forbidden, Some(own.allowed_there), own.full as f32, own.covers as f32),
+            Some(own) => {
+                (own.forbidden, Some(own.allowed_there), own.full as f32, own.covers as f32)
+            }
             None => region.map(|own| (own, None, own[0], own[3]))?,
         };
         let gone = (seconds * 1000.0).floor().rem_euclid(self.lasts) / self.lasts;

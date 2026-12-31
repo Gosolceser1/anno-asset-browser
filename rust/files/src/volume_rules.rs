@@ -54,7 +54,12 @@ impl VolumeRules {
         let (limit, share, [points, corners, tips, rims]) = match game.which {
             Which::Anno1800 => (
                 number(0x1_41D8_ED78, "0f 2f 35 ?? ?? ?? ?? 76", 7, "how large a glow is a ball")?,
-                number(0x1_41D8_DA87, "f3 0f 10 1d ?? ?? ?? ?? f3 0f 59 d3 41 0f 28 c8", 8, "the light in the air")?,
+                number(
+                    0x1_41D8_DA87,
+                    "f3 0f 10 1d ?? ?? ?? ?? f3 0f 59 d3 41 0f 28 c8",
+                    8,
+                    "the light in the air",
+                )?,
                 [
                     short(0x1_41D8_F0E9, "8d 53 ?? 48 8d 4d 90 e8", 2)?,
                     long(0x1_41D8_F123, "ba ?? ?? ?? ?? 48 8d 4c")?,
@@ -63,8 +68,18 @@ impl VolumeRules {
                 ],
             ),
             Which::Anno117 => (
-                number(0x1_4258_52F0, "c5 f8 2f 05 ?? ?? ?? ?? 76 43", 8, "how large a glow is a ball")?,
-                number(0x1_4258_5122, "c5 fa 10 05 ?? ?? ?? ?? c5 32 59 e8", 8, "the light in the air")?,
+                number(
+                    0x1_4258_52F0,
+                    "c5 f8 2f 05 ?? ?? ?? ?? 76 43",
+                    8,
+                    "how large a glow is a ball",
+                )?,
+                number(
+                    0x1_4258_5122,
+                    "c5 fa 10 05 ?? ?? ?? ?? c5 32 59 e8",
+                    8,
+                    "the light in the air",
+                )?,
                 [
                     long(0x1_4258_71D4, "ba ?? ?? ?? ?? 48 8d 4c")?,
                     long(0x1_4258_71F2, "ba ?? ?? ?? ?? 48 8d 4c")?,
@@ -94,7 +109,7 @@ impl VolumeRules {
 pub(crate) fn wide(program: &Program, address: u64) -> Option<String> {
     const MOST: usize = 256;
     let raw = program.read(address, 2 * MOST)?;
-    let letters = raw.chunks_exact(2).map(|own| u16::from_le_bytes([own[0], own[1]]));
+    let letters = raw.as_chunks::<2>().0.iter().map(|own| u16::from_le_bytes([own[0], own[1]]));
     let letters: Vec<u16> = letters.take_while(|&own| own != 0).collect();
     String::from_utf16(&letters).ok().filter(|own| own.starts_with("data/"))
 }
@@ -111,12 +126,18 @@ fn half_sphere(points: usize, indices: usize) -> Option<Vec<Corner>> {
     let (wide, deep) = (1.0 / (turn / 2.0).cos(), 1.0 / (rise / 2.0).cos());
     let corner = |at: usize| {
         let (up, side) = ((at / around) as f64 * rise, (at % around) as f64 * turn);
-        [side.sin() * up.sin() * wide, side.cos() * up.sin() * wide, -up.cos() * deep].map(|own| own as f32)
+        [side.sin() * up.sin() * wide, side.cos() * up.sin() * wide, -up.cos() * deep]
+            .map(|own| own as f32)
     };
     let strip: Vec<usize> = (0..points - around).flat_map(|at| [at, at + around]).collect();
     // Single triangles, all turning the same way.
-    let each = strip.windows(3).enumerate().filter(|(_, own)| own[0] != own[1] && own[1] != own[2] && own[0] != own[2]);
-    let each = each.flat_map(|(at, own)| if at % 2 == 0 { [own[0], own[1], own[2]] } else { [own[1], own[0], own[2]] });
+    let each = strip
+        .windows(3)
+        .enumerate()
+        .filter(|(_, own)| own[0] != own[1] && own[1] != own[2] && own[0] != own[2]);
+    let each = each.flat_map(|(at, own)| {
+        if at % 2 == 0 { [own[0], own[1], own[2]] } else { [own[1], own[0], own[2]] }
+    });
     Some(each.map(corner).collect())
 }
 
@@ -127,7 +148,11 @@ fn cone(points: usize, indices: usize) -> Option<Vec<Corner>> {
     let wide = 1.0 / (turn / 2.0).cos();
     let corner = |at: usize| {
         let side = at as f64 * turn;
-        if at == sides { [0.0; 3] } else { [side.sin() * wide, 1.0, side.cos() * wide].map(|own| own as f32) }
+        if at == sides {
+            [0.0; 3]
+        } else {
+            [side.sin() * wide, 1.0, side.cos() * wide].map(|own| own as f32)
+        }
     };
     let walls = (0..sides).map(|at| [sides, at, (at + 1) % sides]);
     let faces: Vec<_> = walls.chain((1..sides - 1).map(|at| [0, at + 1, at])).collect();

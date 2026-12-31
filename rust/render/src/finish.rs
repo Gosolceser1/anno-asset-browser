@@ -143,6 +143,7 @@ pub struct Finish {
 /// The samples of a pixel that the card can do, the most first.
 pub fn samples(gl: &Gl) -> impl Iterator<Item = i32> {
     let mut most = 0;
+    // SAFETY: the context is current on this thread (`Gl::load`); the driver writes one number.
     unsafe { (gl.glGetIntegerv)(MAX_SAMPLES, &mut most) };
     SMOOTH.into_iter().filter(move |&own| own <= most)
 }
@@ -150,7 +151,7 @@ pub fn samples(gl: &Gl) -> impl Iterator<Item = i32> {
 impl Finish {
     pub fn new(gl: &Gl) -> Self {
         let mut array = 0;
-        unsafe { (gl.glGenVertexArrays)(1, &mut array) };
+        gl.makes_array(&mut array);
         Self {
             frame: Target::marked(RGBA16F, true),
             shown: Target::new(RGBA8, 1, true),
@@ -173,20 +174,15 @@ impl Finish {
 
     /// Use the *noise* of the game *model* from now on, so much of it.
     pub fn take_noise(&mut self, gl: &Gl, noise: &Noise, strength: f32, model: Model) {
-        let [across, down] = noise.size;
         let mut texture = self.noise.map_or(0, |own| own.0);
-        unsafe {
-            if texture == 0 {
-                (gl.glGenTextures)(1, &mut texture);
-            }
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, texture);
-            let texels = noise.texels.as_ptr().cast();
-            let kind = TEXTURE_2D;
-            (gl.glTexImage2D)(kind, 0, R8, across, down, 0, RED, UNSIGNED_BYTE, texels);
-            for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                (gl.glTexParameteri)(TEXTURE_2D, what, NEAREST);
-            }
+        if texture == 0 {
+            gl.makes_texture(&mut texture);
+        }
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, texture);
+        gl.takes_flat(TEXTURE_2D, 0, R8, noise.size, (RED, UNSIGNED_BYTE), &noise.texels);
+        for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
+            gl.glTexParameteri(TEXTURE_2D, what, NEAREST);
         }
         self.noise = Some((texture, strength, model));
     }
@@ -278,11 +274,9 @@ impl Finish {
         ready(gl, &mut self.programs, self.curves.as_ref(), which)?;
         self.frame.ready(gl, size, samples)?;
         self.frame.begin(gl, 2);
-        unsafe {
-            (gl.glDepthMask)(1);
-            (gl.glClearColor)(0.0, 0.0, 0.0, 0.0);
-            (gl.glClear)(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
-        }
+        gl.glDepthMask(1);
+        gl.glClearColor(0.0, 0.0, 0.0, 0.0);
+        gl.glClear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
         self.resume(gl);
         Ok(())
     }
@@ -319,7 +313,7 @@ impl Finish {
     /// The depth of the finished scene, for lines that it hides; *into* takes what is drawn next.
     pub fn depth_after(&mut self, gl: &Gl, into: u32) -> Result<u32, String> {
         let depth = self.copy_depth(gl)?;
-        unsafe { (gl.glBindFramebuffer)(FRAMEBUFFER, into) };
+        gl.glBindFramebuffer(FRAMEBUFFER, into);
         Ok(depth)
     }
 
@@ -328,9 +322,9 @@ impl Finish {
         let is_new = self.last.buffer == 0 || self.last.size != self.frame.size;
         self.last.ready(gl, self.frame.size, 0)?;
         if is_new {
-            unsafe { (gl.glBindTexture)(TEXTURE_2D, self.last.colors[0]) };
+            gl.glBindTexture(TEXTURE_2D, self.last.colors[0]);
             for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                unsafe { (gl.glTexParameteri)(TEXTURE_2D, what, LINEAR) };
+                gl.glTexParameteri(TEXTURE_2D, what, LINEAR);
             }
         }
         let smoothed = self.over_time.as_ref().filter(|_| self.is_smoothed);
@@ -343,9 +337,9 @@ impl Finish {
         let is_new = self.copied.buffer == 0 || self.copied.size != self.frame.size;
         self.copied.ready(gl, self.frame.size, 0)?;
         if is_new {
-            unsafe { (gl.glBindTexture)(TEXTURE_2D, self.copied.colors[0]) };
+            gl.glBindTexture(TEXTURE_2D, self.copied.colors[0]);
             for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                unsafe { (gl.glTexParameteri)(TEXTURE_2D, what, LINEAR) };
+                gl.glTexParameteri(TEXTURE_2D, what, LINEAR);
             }
         }
         Ok(())
@@ -409,7 +403,7 @@ impl Finish {
     /// shift that the scene was drawn with.
     pub fn settle(&mut self, gl: &Gl, more: &More, camera: &Camera) -> Result<(), String> {
         let Some(own) = &mut self.over_time else { return Ok(()) };
-        unsafe { (gl.glBindVertexArray)(self.array) };
+        gl.glBindVertexArray(self.array);
         self.is_smoothed = own.run(gl, more, &self.frame, camera)?;
         Ok(())
     }
@@ -469,7 +463,7 @@ impl Finish {
         let many = frame.samples > 0;
         let model = light.game.as_ref().map(|own| own.model);
         let mut taken = taken.as_mut().filter(|own| model == Some(own.model));
-        unsafe { (gl.glBindVertexArray)(*array) };
+        gl.glBindVertexArray(*array);
         let air = |own: &Shimmering| seen.filter(|one| own.shows(&one.projection, &one.view));
         let air = taken.as_ref().and_then(|own| own.shimmering.as_ref()).and_then(air);
         let has_steps = |own: &&mut Taken| own.sharpening.is_some() || own.bloom.is_some();
@@ -509,28 +503,24 @@ impl Finish {
             averaged.ready(gl, frame.size, 0)?;
             shown.begin(gl, 1);
         } else {
-            unsafe {
-                (gl.glBindFramebuffer)(FRAMEBUFFER, into);
-                (gl.glViewport)(0, 0, frame.size[0], frame.size[1]);
-            }
+            gl.glBindFramebuffer(FRAMEBUFFER, into);
+            gl.glViewport(0, 0, frame.size[0], frame.size[1]);
         }
         let noise = noise.filter(|own| model == Some(own.2));
         let [first, second, dirt] = made.pictures;
         let kind = if many_colors { frame.kind() } else { TEXTURE_2D };
-        unsafe {
-            (gl.glUseProgram)(program.id);
-            for (unit, kind, texture) in [
-                (0, kind, scene),
-                (1, kind, glow),
-                (2, frame.kind(), frame.depth),
-                (4, TEXTURE_2D, first),
-                (5, TEXTURE_2D, second),
-                (6, TEXTURE_2D, dirt),
-                (7, TEXTURE_2D, noise.map_or(0, |own| own.0)),
-            ] {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(kind, texture);
-            }
+        gl.glUseProgram(program.id);
+        for (unit, kind, texture) in [
+            (0, kind, scene),
+            (1, kind, glow),
+            (2, frame.kind(), frame.depth),
+            (4, TEXTURE_2D, first),
+            (5, TEXTURE_2D, second),
+            (6, TEXTURE_2D, dirt),
+            (7, TEXTURE_2D, noise.map_or(0, |own| own.0)),
+        ] {
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(kind, texture);
         }
         program.set(gl, &grade::settings(gl, grade));
         program.set(gl, &made.settings());
@@ -538,23 +528,23 @@ impl Finish {
         let samples = if many_colors { frame.samples } else { 1 };
         let noise = noise.map_or(0.0, |own| own.1);
         program.set(gl, &settings(light, background, samples, frame.size[1], noise, bright));
-        unsafe {
-            (gl.glDisable)(BLEND);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glDisable)(POLYGON_OFFSET_FILL);
-            if averages {
-                (gl.glDisable)(DEPTH_TEST)
-            } else {
-                (gl.glEnable)(DEPTH_TEST)
-            }
-            (gl.glDepthFunc)(ALWAYS);
-            (gl.glDepthMask)(1);
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glBindVertexArray)(0);
-            (gl.glDepthFunc)(LESS);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glActiveTexture)(TEXTURE0);
+        gl.glDisable(BLEND);
+        gl.glDisable(CULL_FACE);
+        gl.glDisable(POLYGON_OFFSET_FILL);
+        if averages {
+            gl.glDisable(DEPTH_TEST)
+        } else {
+            gl.glEnable(DEPTH_TEST)
         }
+        gl.glDepthFunc(ALWAYS);
+        gl.glDepthMask(1);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindVertexArray(0);
+        gl.glDepthFunc(LESS);
+        gl.glEnable(DEPTH_TEST);
+        gl.glActiveTexture(TEXTURE0);
         Ok(())
     }
 
@@ -570,7 +560,7 @@ impl Finish {
 
     fn forget_programs(&mut self, gl: &Gl) {
         for program in self.programs.iter_mut().filter_map(Option::take) {
-            unsafe { (gl.glDeleteProgram)(program.id) };
+            gl.glDeleteProgram(program.id);
         }
     }
 
@@ -581,10 +571,8 @@ impl Finish {
         let Self { frame, shown, averaged, linear, copied, last, .. } = self;
         [frame, shown, averaged, linear, copied, last].into_iter().for_each(|own| own.forget(gl));
         self.forget_programs(gl);
-        unsafe {
-            (gl.glDeleteTextures)(1, &self.noise.take().map_or(0, |own| own.0));
-            (gl.glDeleteVertexArrays)(1, &self.array);
-        }
+        gl.deletes_texture(self.noise.take().map_or(0, |own| own.0));
+        gl.deletes_array(self.array);
         self.array = 0;
     }
 }

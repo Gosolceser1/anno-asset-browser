@@ -36,7 +36,9 @@ struct Numbers {
 fn tables(program: &Program) -> Option<Option<[f64; 4]>> {
     let set = "c783740f0000????????c783780f0000????????c7837c0f0000????????c783800f0000????????66c783840f0000??";
     let (_, code) = program.located(0x1425B41E8, set)?;
-    let limit = |number: usize| Some(f32::from_le_bytes(*code.get(number * 10 + 6..)?.first_chunk()?).into());
+    let limit = |number: usize| {
+        Some(f32::from_le_bytes(*code.get(number * 10 + 6..)?.first_chunk()?).into())
+    };
     let limits = [limit(0)?, limit(1)?, limit(2)?, limit(3)?];
     Some((*code.last()? != 0).then_some(limits))
 }
@@ -60,7 +62,8 @@ fn by_day([comes, there, leaves, gone]: [f64; 4], fraction: f64) -> f64 {
 /// without one keeps the first all day.
 fn color_tables([first, second]: [String; 2], by_day: Option<f64>) -> Vec<(String, f64)> {
     let share = by_day.filter(|_| !second.is_empty()).unwrap_or(1.0);
-    let all = if first.is_empty() { Vec::new() } else { vec![(first, share), (second, 1.0 - share)] };
+    let all =
+        if first.is_empty() { Vec::new() } else { vec![(first, share), (second, 1.0 - share)] };
     all.into_iter().filter(|own| own.1 > 0.0).collect()
 }
 
@@ -76,7 +79,12 @@ impl Numbers {
                 loads(program, 0x142475047, highest, [8])?[0],
             ],
             lowest: f32::from_le_bytes(*lowest.get(6..)?.first_chunk()?).into(),
-            glow_power: loads(program, 0x142584685, "c5fa100d????????c5fa1197a0000000c5fa1083c8040000", [8])?[0],
+            glow_power: loads(
+                program,
+                0x142584685,
+                "c5fa100d????????c5fa1197a0000000c5fa1083c8040000",
+                [8],
+            )?[0],
             air: atmosphere_117::defaults(program)?,
             tables: tables(program)?,
         })
@@ -87,7 +95,13 @@ impl Numbers {
     fn moment(&self, fraction: f64, [low, high]: [f64; 2]) -> Moment {
         if low > 0.0 || high < 0.0 {
             let day = f64::from(u8::from(low > 0.0)); // it never sets, or never rises
-            return Moment { fraction, is_day: low > 0.0, day_ratio: day, day_value: day, night_value: 1.0 - day };
+            return Moment {
+                fraction,
+                is_day: low > 0.0,
+                day_ratio: day,
+                day_value: day,
+                night_value: 1.0 - day,
+            };
         }
         let sunrise = (2.0 * -low / (high - low) - 1.0).asin() / TAU + 0.25;
         let into = (fraction - sunrise).min(1.0 - sunrise - fraction) / self.edge;
@@ -140,7 +154,7 @@ pub struct Kept {
 /// What makes the sky.
 enum Makes {
     /// A finished picture, with the light on the ground.
-    Finished(Box<Finished>, atmosphere_117::Rules, Rgb),
+    Finished(Box<(Finished, atmosphere_117::Rules, Rgb)>),
     Air(Box<Makings>),
 }
 
@@ -184,7 +198,8 @@ impl Kept {
             return Err(vec!["a document of Anno 117".into()]);
         }
         let program = Program::open(&game.exe()).map_err(|error| vec![error])?;
-        let numbers = Numbers::read(&program).ok_or_else(|| vec!["the numbers of the sky in the exe".to_owned()])?;
+        let numbers = Numbers::read(&program)
+            .ok_or_else(|| vec!["the numbers of the sky in the exe".to_owned()])?;
         let text = |path: &str| {
             let bytes = game.bytes(path).map_err(|_| vec![path.to_owned()])?;
             Ok::<_, Vec<String>>(String::from_utf8_lossy(&bytes).into_owned())
@@ -209,7 +224,9 @@ impl Kept {
         let least = globals.need("minimumskylight");
         // The files say where the light goes, not where it comes from.
         let is_fixed = own.number("staticlightdir").is_some_and(|own| own != 0.0);
-        let fixed = is_fixed.then(|| ["sundirection", "moondirection"].map(|tag| from_file(own.need_three(tag, axes))));
+        let fixed = is_fixed.then(|| {
+            ["sundirection", "moondirection"].map(|tag| from_file(own.need_three(tag, axes)))
+        });
 
         let mut without = Vec::new();
         let moonlight = own.numbers("moonlight", axes).unwrap_or_else(|| {
@@ -221,10 +238,17 @@ impl Kept {
             without.extend(found.is_none().then(|| tag.to_owned()));
             found.map_or(0.0, |(own, by)| own.max(0.0).powf(numbers.glow_power) * by)
         };
-        let (glow, night_glow) = (glow("glowbrightness", "glowfactor"), glow("nightglowbrightness", "nightglowfactor"));
-        let [sun_occlusion, shine_occlusion, occlusion, exposure, brightest, white] =
-            ["sunao", "specocclusionintensity", "aointensity", "exposure", "tonemappingmaxlinear", "tonemappingwhite"]
-                .map(|tag| own.need(tag));
+        let (glow, night_glow) =
+            (glow("glowbrightness", "glowfactor"), glow("nightglowbrightness", "nightglowfactor"));
+        let [sun_occlusion, shine_occlusion, occlusion, exposure, brightest, white] = [
+            "sunao",
+            "specocclusionintensity",
+            "aointensity",
+            "exposure",
+            "tonemappingmaxlinear",
+            "tonemappingwhite",
+        ]
+        .map(|tag| own.need(tag));
         let lows = ["tonemaplowedge", "tonemaplowpower"].map(|tag| globals.need(tag));
         own.missing.append(&mut globals.missing);
         if !own.missing.is_empty() {
@@ -232,10 +256,18 @@ impl Kept {
         }
 
         let water = text("data/shaders/include/functions_water.fxh").map(|own| words(&own));
-        let of_water = water.as_ref().ok().and_then(|own| find(own, "- normalize ( cLgtDirectionUncapped + cLgtDirection * # )"));
+        let of_water = water
+            .as_ref()
+            .ok()
+            .and_then(|own| find(own, "- normalize ( cLgtDirectionUncapped + cLgtDirection * # )"));
         let bound = water.and_then(|water| {
-            let one = |is_day: bool| Bound::read(&program, game.which, &own, &water, is_day.then_some(-turn));
-            Ok([Some(one(false).map_err(|why| vec![why])?), Some(one(true).map_err(|why| vec![why])?)])
+            let one = |is_day: bool| {
+                Bound::read(&program, game.which, &own, &water, is_day.then_some(-turn))
+            };
+            Ok([
+                Some(one(false).map_err(|why| vec![why])?),
+                Some(one(true).map_err(|why| vec![why])?),
+            ])
         });
         let bound = bound.unwrap_or_else(|why| {
             without.push(format!("the sun that goes with the camera: {}", why.join(", ")));
@@ -250,18 +282,21 @@ impl Kept {
             let color = own.numbers("lightcolor", axes).ok_or("lightcolor")?;
             Ok::<_, String>((Finished::read(game, &program, &shader, &picture, turn)?, color))
         });
-        let finished =
-            finished.transpose().map_err(|why| without.push(format!("its finished sky, one is worked out: {why}")));
+        let finished = finished
+            .transpose()
+            .map_err(|why| without.push(format!("its finished sky, one is worked out: {why}")));
         if is_finished && picture.is_empty() {
             without.push("its finished sky: it names none, so one is worked out".into());
         }
         let makes = if let Some((own, color)) = finished.ok().flatten() {
             // Its light on the ground is the file's own color: no moon takes part.
             without.retain(|own| own != "moonlight");
-            Makes::Finished(Box::new(own), rules, color)
+            Makes::Finished(Box::new((own, rules, color)))
         } else {
-            let air = Air::read(&own.root, &numbers.air).ok_or_else(|| vec!["physicalatmosphere".to_owned()])?;
-            let cubes = Rules::read(&program).ok_or_else(|| vec!["the size of the sky in the exe".to_owned()])?;
+            let air = Air::read(&own.root, &numbers.air)
+                .ok_or_else(|| vec!["physicalatmosphere".to_owned()])?;
+            let cubes = Rules::read(&program)
+                .ok_or_else(|| vec!["the size of the sky in the exe".to_owned()])?;
             // 13 of the documents with a finished sky are without it.
             let ground = own.numbers("groundcolorambient", axes);
             let ground = ground.ok_or_else(|| vec!["groundcolorambient".to_owned()])?;
@@ -273,7 +308,9 @@ impl Kept {
                 let albedo = own.numbers("cloudalbedo", axes).ok_or("cloudalbedo")?;
                 Clouds::read(game, &program, &weather, albedo)
             });
-            let clouds = clouds.transpose().map_err(|why| without.push(format!("the clouds that shine back: {why}")));
+            let clouds = clouds
+                .transpose()
+                .map_err(|why| without.push(format!("the clouds that shine back: {why}")));
             let clouds = clouds.ok().flatten();
             // The game too works these out only when the document changes (0x1425f1223).
             let tables = Tables::new(&air, &rules);
@@ -308,7 +345,20 @@ impl Kept {
             without,
         };
         let tables = [own.path("luttexturepath"), own.path("luttexturetwopath")];
-        Ok(Self { numbers, heights, turn, fixed, moonlight, makes, factor, share, bound, tables, water: of_water.map(|own| own[0]), plain })
+        Ok(Self {
+            numbers,
+            heights,
+            turn,
+            fixed,
+            moonlight,
+            makes,
+            factor,
+            share,
+            bound,
+            tables,
+            water: of_water.map(|own| own[0]),
+            plain,
+        })
     }
 
     fn lamps(&self, at: Option<f64>) -> Lamps {
@@ -321,7 +371,8 @@ impl Kept {
         let moon_height = blended(numbers.moon.map(angle), 1.0 - lift(fraction));
         let (sun_side, moon_side) = (TAU * fraction + turn, PI - TAU * fraction + turn);
         let is_day = moment.is_none_or(|own| own.is_day);
-        let [sun, moon] = self.fixed.unwrap_or([towards(sun_height, sun_side), towards(moon_height, moon_side)]);
+        let [sun, moon] =
+            self.fixed.unwrap_or([towards(sun_height, sun_side), towards(moon_height, moon_side)]);
         let light = match moment {
             _ if self.fixed.is_some() => shining_of([sun, moon]),
             None => sun,
@@ -342,7 +393,7 @@ impl Kept {
     pub fn at(&self, at: Option<f64>) -> Daylight {
         let own = self.lamps(at);
         let sun_color = match &self.makes {
-            Makes::Finished(_, _, color) => *color,
+            Makes::Finished(own) => own.2,
             Makes::Air(makings) => makings.shining(&own),
         };
         let shares = self.numbers.tables.map(|limits| by_day(limits, at.unwrap_or(0.5)));
@@ -374,8 +425,12 @@ impl Kept {
     /// The sky then. This takes about a tenth of a second on eight cores.
     pub fn sky(&self, at: Option<f64>) -> Seen {
         let (even, shining) = match &self.makes {
-            Makes::Finished(own, rules, _) => {
-                (rules.even_light(own.side() / 2, |towards| own.at(towards)), own.blurred(self.factor))
+            Makes::Finished(own) => {
+                let (own, rules, _) = &**own;
+                (
+                    rules.even_light(own.side() / 2, |towards| own.at(towards)),
+                    own.blurred(self.factor),
+                )
             }
             Makes::Air(own) => own.sky(&self.lamps(at), self.factor),
         };
@@ -413,7 +468,10 @@ impl Makings {
             around: rules.first_kept(&even),
         };
         let whole = clear.behind(|at, behind| clouds.over(&sky, &shines, at, behind));
-        (rules.even_light(side / 2, |towards| whole.at(towards)), whole.blurred(&self.cubes, factor))
+        (
+            rules.even_light(side / 2, |towards| whole.at(towards)),
+            whole.blurred(&self.cubes, factor),
+        )
     }
 }
 
@@ -429,7 +487,9 @@ impl Kept {
         let (mut own, Seen { even, shining }) = (self.at(at), self.sky(at));
         lit(&mut own, even);
         let environment = Environment::made(game, shining);
-        own.environment = environment.map_err(|why| own.without.push(format!("the sky that shines back: {why}"))).ok();
+        own.environment = environment
+            .map_err(|why| own.without.push(format!("the sky that shines back: {why}")))
+            .ok();
         own
     }
 }
@@ -455,17 +515,30 @@ mod tests {
         assert_eq!(high, [-0.6, 0.8, 0.0]);
         let moon = from_file([0.0, -1.0, 0.0]);
         assert_eq!(shining_of([high, moon]), high);
-        assert_eq!([shining_of([low, moon]), shining_of([from_file([1.0, 0.0, 0.0]), moon])], [moon; 2]);
+        assert_eq!(
+            [shining_of([low, moon]), shining_of([from_file([1.0, 0.0, 0.0]), moon])],
+            [moon; 2]
+        );
     }
 
     #[test]
     fn a_day_begins_when_the_sun_crosses_the_horizon() {
         let air = [0.0; 25];
-        let own = Numbers { edge: 0.0625, moon: [0.0; 2], lowest: 0.0, glow_power: 1.0, air, tables: None };
+        let own = Numbers {
+            edge: 0.0625,
+            moon: [0.0; 2],
+            lowest: 0.0,
+            glow_power: 1.0,
+            air,
+            tables: None,
+        };
         let even = [-0.5, 0.5]; // crosses it at a quarter of the day
         let at = |fraction| own.moment(fraction, even);
         assert_eq!((at(0.25).is_day, at(0.25).day_ratio, at(0.5).day_value), (true, 0.5, 1.0));
-        assert_eq!((at(0.21875).night_value, at(0.78125).night_value, at(0.0).is_day), (0.5, 0.5, false));
+        assert_eq!(
+            (at(0.21875).night_value, at(0.78125).night_value, at(0.0).is_day),
+            (0.5, 0.5, false)
+        );
         assert_eq!(own.moment(0.0, [0.1, 0.5]).day_ratio, 1.0);
         assert_eq!(own.moment(0.5, [-0.5, -0.1]).night_value, 1.0);
     }
@@ -475,19 +548,25 @@ mod tests {
     #[ignore = "needs the games"]
     fn the_colour_tables_of_all_lights_are_read() {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
-            let Some(game) = Game::open(folder.as_ref()).ok().filter(|own| own.which == Which::Anno117) else {
+            let Some(game) =
+                Game::open(folder.as_ref()).ok().filter(|own| own.which == Which::Anno117)
+            else {
                 continue;
             };
             let limits = tables(&Program::open(&game.exe()).unwrap()).unwrap();
             println!("limits {limits:?}");
             let names = game.names().filter(|own| own.starts_with(FOLDER) && own.ends_with(".xml"));
-            let (mut kinds, mut wrong) = (std::collections::BTreeMap::<String, usize>::new(), Vec::new());
+            let (mut kinds, mut wrong) =
+                (std::collections::BTreeMap::<String, usize>::new(), Vec::new());
             for name in names {
-                let own = Document::read(&game, name).unwrap_or_else(|why| panic!("{name}: {why:?}"));
+                let own =
+                    Document::read(&game, name).unwrap_or_else(|why| panic!("{name}: {why:?}"));
                 let paths = || [own.path("luttexturepath"), own.path("luttexturetwopath")];
                 for at in [0.5, 0.0, 0.2] {
                     let all = color_tables(paths(), limits.map(|own| by_day(own, at)));
-                    let short = |own: &(String, f64)| format!("{:.2} {}", own.1, own.0.rsplit('/').next().unwrap());
+                    let short = |own: &(String, f64)| {
+                        format!("{:.2} {}", own.1, own.0.rsplit('/').next().unwrap())
+                    };
                     let told = all.iter().map(short).collect::<Vec<_>>().join(" + ");
                     *kinds.entry(format!("{at}: {told}")).or_default() += 1;
                     if let Err(why) = crate::color_table::read(&game, &all) {
@@ -505,7 +584,9 @@ mod tests {
     #[ignore = "needs the games"]
     fn the_sun_of_the_water_lies_between_the_two() {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
-            let Some(game) = Game::open(folder.as_ref()).ok().filter(|own| own.which == Which::Anno117) else {
+            let Some(game) =
+                Game::open(folder.as_ref()).ok().filter(|own| own.which == Which::Anno117)
+            else {
                 continue;
             };
             let own = Kept::open(&game, "amb_roman_01").unwrap();
@@ -524,14 +605,20 @@ mod tests {
     #[test]
     fn the_second_colour_table_is_that_of_the_night() {
         let limits = [0.25, 0.5, 0.75, 0.875];
-        let shares = [0.0, 0.25, 0.375, 0.5, 0.625, 0.75, 0.8125, 0.875, 1.0].map(|at| by_day(limits, at));
+        let shares =
+            [0.0, 0.25, 0.375, 0.5, 0.625, 0.75, 0.8125, 0.875, 1.0].map(|at| by_day(limits, at));
         assert_eq!(shares, [0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 0.5, 0.0, 0.0]);
-        let named = |own: &[(&str, f64)]| own.iter().map(|own| (own.0.to_owned(), own.1)).collect::<Vec<_>>();
+        let named = |own: &[(&str, f64)]| {
+            own.iter().map(|own| (own.0.to_owned(), own.1)).collect::<Vec<_>>()
+        };
         let both = || ["day".to_owned(), "night".to_owned()];
         assert_eq!(color_tables(both(), Some(0.25)), named(&[("day", 0.25), ("night", 0.75)]));
         assert_eq!(color_tables(both(), Some(0.0)), named(&[("night", 1.0)]));
         assert_eq!(color_tables(both(), None), named(&[("day", 1.0)]));
-        assert_eq!(color_tables(["day".to_owned(), String::new()], Some(0.0)), named(&[("day", 1.0)]));
+        assert_eq!(
+            color_tables(["day".to_owned(), String::new()], Some(0.0)),
+            named(&[("day", 1.0)])
+        );
         assert!(color_tables([String::new(), "night".to_owned()], Some(0.0)).is_empty());
     }
 }

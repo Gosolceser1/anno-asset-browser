@@ -17,8 +17,12 @@ pub fn strings(exe: &Exe, text: &str) -> Vec<(u64, String)> {
     }
     let wide: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
     for (address, whole) in around(exe, &wide, 2) {
-        let letters: Vec<u16> =
-            whole.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).collect();
+        let letters: Vec<u16> = whole
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|two| u16::from_le_bytes([two[0], two[1]]))
+            .collect();
         found.insert((address, String::from_utf16_lossy(&letters)));
     }
     found.into_iter().collect()

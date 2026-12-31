@@ -20,6 +20,7 @@ use super::does::Does;
 use super::find::{self, Entry, Runs};
 use super::leads::{self, Lead};
 use super::popup::Line;
+use super::streets::Laid;
 use super::{News, Object, State, Wanted, is, journal};
 use crate::chain_scene::Whole;
 use crate::dialog;
@@ -53,14 +54,24 @@ pub enum Act {
     Undo,
 }
 
-/// The objects of a scene, all of one game.
-type Scene = (Which, Vec<Stand>);
+/// The objects of a scene, all of one game, and the streets between them.
+type Scene = (Which, Vec<Stand>, Laid);
+
+/// What was there before a change.
+struct Before {
+    /// What the change was.
+    what: String,
+    scene: Scene,
+    /// That scene was a chain, with its carts.
+    chain: Option<Chain>,
+    carts: Option<Arc<Carts>>,
+}
 
 #[derive(Default)]
 pub struct Scenes {
     now: RefCell<Option<Scene>>,
     /// What was there before each change, and what that change was.
-    before: RefCell<Vec<(String, Scene)>>,
+    before: RefCell<Vec<Before>>,
     /// What the .ifo files say that were read for it: one of Anno 117 has 102 MB.
     read: RefCell<HashMap<(&'static str, String), Rc<Markers>>>,
     /// The number of the last question where a chain stands.
@@ -148,25 +159,40 @@ impl Scenes {
         now.as_ref().filter(|own| own.0 == which).map_or(Vec::new(), |own| own.1.clone())
     }
 
+    /// The streets of that game.
+    fn laid(&self, which: Which) -> Laid {
+        let now = self.now.borrow();
+        now.as_ref().filter(|own| own.0 == which).map_or(Laid::new(), |own| own.2.clone())
+    }
+
     /// It is so from now on; *what* names the change. Where nothing is another one there is
     /// nothing to undo.
     fn takes(&self, which: Which, all: Vec<Stand>, what: &str) {
-        let old = self.stands(which);
-        if old == all {
+        self.takes_all(which, all, self.laid(which), what);
+    }
+
+    /// The same with other streets. They alone end no chain.
+    fn takes_all(&self, which: Which, all: Vec<Stand>, laid: Laid, what: &str) {
+        let (old, lay) = (self.stands(which), self.laid(which));
+        let is_same = old == all;
+        if is_same && lay == laid {
             return;
         }
         let mut before = self.before.borrow_mut();
-        before.push((what.into(), (which, old)));
+        let (chain, carts) = (self.chain(), self.carts());
+        before.push(Before { what: what.into(), scene: (which, old, lay), chain, carts });
         let extra = before.len().saturating_sub(STEPS);
         before.drain(..extra);
-        self.now.replace((!all.is_empty()).then_some((which, all)));
-        self.ends_chain();
+        self.now.replace((!all.is_empty()).then_some((which, all, laid)));
+        if !is_same {
+            self.ends_chain();
+        }
     }
 
     /// The change that would be undone in that game.
     fn last(&self, which: Which) -> Option<String> {
         let before = self.before.borrow();
-        before.last().filter(|own| own.1.0 == which).map(|own| own.0.clone())
+        before.last().filter(|own| own.scene.0 == which).map(|own| own.what.clone())
     }
 
     /// What its .ifo says, read once.
@@ -176,8 +202,15 @@ impl Scenes {
         read.entry(key).or_insert_with(|| Rc::new(Markers::read(cfg, &shelf.game))).clone()
     }
 
-    fn extent(&self, shelf: &Shelf, cfg: &str, turn: f64) -> Extent {
-        scene::extent(&self.markers(shelf, cfg), turn)
+    /// The extent of *head* and of its modules among *all*. A piece of a drawn field has no ground, and
+    /// is not as wide as a building without one.
+    fn whole(&self, shelf: &Shelf, all: &[Stand], head: &Stand) -> Extent {
+        let its = all.iter().filter(|own| own.farm == head.farm && head.farm > 0).skip(1);
+        let one = |own: &Stand| scene::extent(&self.markers(shelf, &own.cfg), own.turn);
+        let has = |own: &&Stand| !self.markers(shelf, &own.cfg).outlines.is_empty();
+        let its = its.filter(has).map(|own| (own, one(own)));
+        let all: Vec<_> = [(head, one(head))].into_iter().chain(its).collect();
+        scene::whole(&all)
     }
 }
 
@@ -232,6 +265,10 @@ pub(super) fn about(shelf: &Shelf, stands: &[Stand], chain: Option<&Chain>) -> F
 impl State {
     pub(super) fn stands(&self) -> Vec<Stand> {
         self.which.get().map_or(Vec::new(), |which| self.scenes.stands(which))
+    }
+
+    pub(super) fn laid(&self) -> Laid {
+        self.which.get().map_or(Laid::new(), |which| self.scenes.laid(which))
     }
 
     pub(super) fn is_scene(&self) -> bool {
@@ -292,10 +329,12 @@ impl State {
         }
     }
 
-    /// What each of them stands on, as it is turned.
+    /// What each of these heads stands on, as it is turned, with its modules.
     pub(super) fn extents(&self, all: &[Stand]) -> Vec<Extent> {
         let Some(shelf) = self.shelf() else { return Vec::new() };
-        all.iter().map(|own| self.scenes.extent(&shelf, &own.cfg, own.turn)).collect()
+        let all = scene::with_farms(all, &self.stands());
+        let heads = scene::heads(&all);
+        heads.iter().map(|own| self.scenes.whole(&shelf, &all, own)).collect()
     }
 
     /// These are the scene from now on: the panel changed it.
@@ -313,18 +352,27 @@ impl State {
     }
 
     /// The same for what is built on it; *what* names the step to undo.
-    pub(super) fn changes_scene(&self, all: Vec<Stand>, what: &str) {
+    pub(super) fn changes_scene(&self, all: Vec<Stand>, laid: Laid, what: &str) {
         let Some(which) = self.which.get() else { return };
-        self.scenes.takes(which, all, what);
+        let is_same = self.stands() == all;
+        self.scenes.takes_all(which, all, laid, what);
+        if is_same {
+            return self.lay_out(); // only streets: nothing of the picture is read anew
+        }
         self.shows_scene(false);
     }
 
-    /// The user pulled that object so far in the picture.
+    /// The user pulled that object so far in the picture. A farm goes as one.
     pub(super) fn pulls(&self, stand: usize, way: [f64; 2]) {
-        let (Some(which), mut all) = (self.which.get(), self.stands()) else { return };
-        let Some(own) = all.get_mut(stand) else { return };
-        *own = own.moved(way);
-        self.scenes.takes(which, all, "Move");
+        let (Some(which), all) = (self.which.get(), self.stands()) else { return };
+        let Some(own) = all.get(stand) else { return };
+        let mut heads = scene::heads(&all);
+        let is_it = |one: &Stand| if own.farm > 0 { one.farm == own.farm } else { one == own };
+        let Some(at) = heads.iter().position(is_it) else { return };
+        if let Some(one) = self.on_tiles(&heads, &[heads[at].pulled(way)]).pop() {
+            heads[at] = one;
+        }
+        self.scenes.takes(which, scene::with_farms(&heads, &all), "Move");
         self.shows_scene(false);
     }
 
@@ -335,13 +383,20 @@ impl State {
         let own_name = |own: &str| named(shelf.which(), own, |name| shelf.game.has(name));
         let (file, beside) = (own_name(file), beside.map(own_name));
         let first = beside.filter(|own| all.iter().all(|one| one.cfg != *own));
+        // What is on show comes with the modules that one sees there.
+        let shown = self.object.borrow().as_ref().map(|own| own_name(&own.file));
+        let with = super::farms::With::of(&self.now.get().wishes);
         for file in first.iter().chain([&file]) {
-            all = scene::joined(
-                &all,
-                &self.extents(&all),
-                file,
-                self.scenes.extent(&shelf, file, 0.0),
-            );
+            let farm =
+                (shown.as_ref() == Some(file)).then(|| super::farms::stands(&shelf, file, with));
+            let alone = || vec![Stand { cfg: file.clone(), ..Stand::default() }];
+            let mut its = farm.flatten().unwrap_or_else(alone);
+            its.iter_mut().for_each(|own| own.farm = 1);
+            let wide = self.scenes.whole(&shelf, &its, &its[0]);
+            let there = scene::heads(&all);
+            let whole = |own: &Stand| self.scenes.whole(&shelf, &all, own);
+            let there: Vec<Extent> = there.iter().map(whole).collect();
+            all = scene::joined(&all, &there, &its, wide);
         }
         self.scenes.takes(shelf.which(), all, "Add to scene");
         self.shows_scene(true);
@@ -464,7 +519,7 @@ impl State {
                 "This version of the game or of the program lays the chain otherwise.".into()
             })
         });
-        self.scenes.takes(shelf.which(), all, LOADS);
+        self.scenes.takes_all(shelf.which(), all, Laid::new(), LOADS);
         match read {
             Ok(own) => {
                 let its = Chain { asked: Some(chain), ..Chain::of(name, &own.said) };
@@ -501,7 +556,7 @@ impl State {
         let is_chain = !name.ends_with(BESIDE);
         self.rounds.set(!is_chain);
         let what = if is_chain { format!("Show the chain {name}") } else { name.clone() };
-        self.scenes.takes(shelf.which(), stands, &what);
+        self.scenes.takes_all(shelf.which(), stands, Laid::new(), &what);
         let its = Chain { asked: chain, ..Chain::of(name, &said) };
         self.scenes.chain.replace(Some(its));
         self.scenes.carts.replace(Some(Arc::new(Carts { goes, tour })));
@@ -511,13 +566,23 @@ impl State {
     /// The scene as it was before its last change.
     fn undoes_scene(&self) {
         let own = self.undoes().and_then(|_| self.scenes.before.borrow_mut().pop());
-        let Some((what, (which, all))) = own else { return };
+        let Some(Before { what, scene: (which, all, laid), chain, carts }) = own else { return };
         let is_empty = all.is_empty();
+        let is_same = !is_empty && self.stands() == all;
         if is_empty {
             self.ends_building();
         }
-        self.scenes.now.replace((!is_empty).then_some((which, all)));
-        self.scenes.ends_chain();
+        self.scenes.now.replace((!is_empty).then_some((which, all, laid)));
+        if is_same {
+            // Only streets were laid: the picture has the rest.
+            if self.building.is_on() {
+                self.asks_ground();
+            }
+            return self.say(format!("Undone: {what}"));
+        }
+        // One that was a chain is one again, with its carts.
+        self.scenes.chain.replace(chain);
+        self.scenes.carts.replace(carts);
         if !is_empty {
             self.shows_scene(false);
         } else {
@@ -545,7 +610,15 @@ impl State {
         let chain = self.scenes.chain().and_then(|own| own.asked);
         let own = Kept { game: short(which).into(), stands, chain };
         match std::fs::write(&to, own.text()) {
-            Ok(()) => self.saved("Scene saved", &to),
+            Ok(()) => {
+                self.saved("Scene saved", &to);
+                if !self.laid().is_empty() {
+                    self.say(
+                        "Scene saved, but without its streets: the file cannot keep them yet"
+                            .into(),
+                    );
+                }
+            }
             Err(why) => self.tells("The scene was not saved", &format!("{}: {why}", to.display())),
         }
     }
@@ -593,7 +666,7 @@ impl State {
             own.cfg = named(which, &own.cfg, |name| shelf.game.has(name));
         }
         let Some(chain) = chain else {
-            self.scenes.takes(which, all, LOADS);
+            self.scenes.takes_all(which, all, Laid::new(), LOADS);
             return self.shows_scene(true);
         };
         let chains = {
@@ -618,6 +691,12 @@ mod tests {
         assert_eq!(own.last(game).as_deref(), Some("Add to scene"));
         assert_eq!(own.before.borrow().len(), 1);
         assert_eq!(own.last(Which::Anno1800), None);
+        // A street between them is one, and goes with the scene.
+        let (stands, laid) = (own.stands(game), Laid::from([([2, 2], 7)]));
+        own.takes_all(game, stands.clone(), laid.clone(), "Build");
+        assert_eq!((own.before.borrow().len(), own.laid(game)), (2, laid.clone()));
+        own.takes(game, [stands.clone(), stands].concat(), "Add to scene");
+        assert_eq!((own.laid(game), own.laid(Which::Anno1800)), (laid, Laid::new()));
     }
 
     #[test]
@@ -633,6 +712,9 @@ mod tests {
         all.chain.replace(Some(own));
         all.takes(game, vec![Stand { cfg: "data/a.cfg".into(), ..Stand::default() }], "Move");
         assert_eq!(all.chain(), None);
+        // The step back knows it.
+        let before = all.before.borrow();
+        assert_eq!(before[0].chain.as_ref().map(|own| &own.name[..]), Some("Wool"));
     }
 
     #[test]

@@ -71,7 +71,7 @@ fn text(exe: &Exe, address: u64) -> Option<String> {
     if size >= 4 && from.get(size) == Some(&0) {
         return Some(from[..size].iter().map(|&byte| char::from(byte)).collect());
     }
-    let wide = from.chunks_exact(2).take(400);
+    let wide = from.as_chunks::<2>().0.iter().take(400);
     let wide: String = wide
         .take_while(|two| is_plain(&two[0]) && two[1] == 0)
         .map(|two| char::from(two[0]))

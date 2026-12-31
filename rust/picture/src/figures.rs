@@ -683,8 +683,8 @@ impl Tables<'_> {
             mode,
             0.0,
         ]);
-        for (row, layer) in table[first..].chunks_exact_mut(4).zip(&rows.layers) {
-            row.copy_from_slice(&[layer.0 as f32, layer.1 as f32, layer.2 as f32, 0.0]);
+        for (row, layer) in table[first..].as_chunks_mut::<4>().0.iter_mut().zip(&rows.layers) {
+            *row = [layer.0 as f32, layer.1 as f32, layer.2 as f32, 0.0];
         }
         Ok(())
     }

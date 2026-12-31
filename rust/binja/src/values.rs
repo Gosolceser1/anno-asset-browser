@@ -19,7 +19,10 @@ fn described(ask: &Ask, medium: &Medium, part: Part) -> String {
 /// What the call at *at* hands over, or None where the form has no such call.
 fn handed(ask: &Ask, function: &Func, at: u64, only: Option<usize>) -> Option<Vec<String>> {
     let medium = Medium::of(function)?;
-    let (_, parts) = medium.instructions().filter(|(_, one)| one.is.address == at).find_map(|(_, one)| medium.call(one))?;
+    let (_, parts) = medium
+        .instructions()
+        .filter(|(_, one)| one.is.address == at)
+        .find_map(|(_, one)| medium.call(one))?;
     Some(
         parts
             .into_iter()
@@ -40,7 +43,8 @@ pub fn args(ask: &Ask) -> Answer {
         told.push(format!("{at:#x} in {}", from.label()));
         match handed(ask, from, *at, only) {
             Some(parts) => told.extend(parts.into_iter().map(|one| format!("    {one}"))),
-            None => told.push("    not a call in this form (a stored address, or no analysis)".to_string()),
+            None => told
+                .push("    not a call in this form (a stored address, or no analysis)".to_string()),
         }
     }
     Ok(told.join("\n"))
@@ -55,7 +59,11 @@ fn origins(ask: &Ask, medium: &Medium, part: Part) -> Vec<String> {
         let calls = calling(&ask.exe, medium.function);
         for (from, at) in calls.iter().take(CALLERS) {
             let words = handed(ask, from, *at, Some(place)).unwrap_or_default();
-            told.push(format!("    handed over at {at:#x} in {}: {}", from.label(), words.join(" ")));
+            told.push(format!(
+                "    handed over at {at:#x} in {}: {}",
+                from.label(),
+                words.join(" ")
+            ));
         }
         if calls.len() > CALLERS {
             told.push(format!("    and {} more places", calls.len() - CALLERS));
@@ -68,7 +76,9 @@ fn origins(ask: &Ask, medium: &Medium, part: Part) -> Vec<String> {
 
 fn conditions(medium: &Medium, instruction: u64) -> Vec<String> {
     let needed = medium.needed(instruction).into_iter();
-    needed.map(|(condition, side, at)| format!("only where {condition} is {side} @{at:#x}")).collect()
+    needed
+        .map(|(condition, side, at)| format!("only where {condition} is {side} @{at:#x}"))
+        .collect()
 }
 
 pub fn value(ask: &Ask) -> Answer {
@@ -90,7 +100,9 @@ pub fn value(ask: &Ask) -> Answer {
         told.extend(conditions(&medium, place).into_iter().map(|line| format!("  {line}")));
     }
     if told.len() == 1 {
-        return Err(format!("{at:#x}: no instruction of this form comes from there; see text level=ssa"));
+        return Err(format!(
+            "{at:#x}: no instruction of this form comes from there; see text level=ssa"
+        ));
     }
     Ok(told.join("\n"))
 }
@@ -116,7 +128,8 @@ fn around(ask: &Ask, words: &str) -> Result<Vec<Func>, String> {
 }
 
 pub fn field(ask: &Ask) -> Answer {
-    let offsets = ask.each("OFFSET")?.iter().map(|one| number(one)).collect::<Result<Vec<_>, _>>()?;
+    let offsets =
+        ask.each("OFFSET")?.iter().map(|one| number(one)).collect::<Result<Vec<_>, _>>()?;
     let writes = ask.option("writes").is_some();
     let functions = match ask.option("of") {
         Some(words) => around(ask, words)?,
@@ -148,8 +161,12 @@ pub fn field(ask: &Ask) -> Answer {
                     medium.words(one)
                 ));
                 if let (Some(stored), true) = (stored, writes) {
-                    told.extend(origins(ask, &medium, stored).into_iter().map(|line| format!("    {line}")));
-                    told.extend(conditions(&medium, number).into_iter().map(|line| format!("    {line}")));
+                    told.extend(
+                        origins(ask, &medium, stored).into_iter().map(|line| format!("    {line}")),
+                    );
+                    told.extend(
+                        conditions(&medium, number).into_iter().map(|line| format!("    {line}")),
+                    );
                 }
             }
         }
@@ -187,13 +204,23 @@ pub fn flag(ask: &Ask) -> Answer {
                     && at.is_some_and(|at| to == Some(at + byte))
                     && sets(value, mask >> (byte * 8) & 0xff);
                 if whole || alone {
-                    told.push(format!("{:#x}\t{}\t{}", one.is.address, function.label(), medium.words(one)));
+                    told.push(format!(
+                        "{:#x}\t{}\t{}",
+                        one.is.address,
+                        function.label(),
+                        medium.words(one)
+                    ));
                 }
             }
             if let Some((_, parts)) = medium.call(one)
                 && parts.iter().any(|&part| medium.constant(part) == Some(mask))
             {
-                told.push(format!("{:#x}\t{}\thanded over: {}", one.is.address, function.label(), medium.words(one)));
+                told.push(format!(
+                    "{:#x}\t{}\thanded over: {}",
+                    one.is.address,
+                    function.label(),
+                    medium.words(one)
+                ));
             }
         }
         Ok(())

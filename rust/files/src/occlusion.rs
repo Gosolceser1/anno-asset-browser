@@ -145,7 +145,10 @@ impl Rule {
                 // The ground is the game's terrain, which is not here: its decals stand in for it.
                 let casts = match &origin.prop {
                     Some(_) => is_usual || origin.is_first,
-                    None => origin.is_ground || own.shader.is_some_and(|own| models.contains(&own)) && !is_kept_out,
+                    None => {
+                        origin.is_ground
+                            || own.shader.is_some_and(|own| models.contains(&own)) && !is_kept_out
+                    }
                 };
                 Corner {
                     way: casts.then_some(Way::Fills),
@@ -157,7 +160,11 @@ impl Rule {
             // does (functions_pbr.fxh SetModelPbrBrdfFlags).
             Self::Anno117 => {
                 let way = effect.way.filter(|&way| way != Way::Fills || own.alpha != Alpha::Blend);
-                Corner { way, takes: way.is_some() || effect.way.is_none() && effect.takes, limit: None }
+                Corner {
+                    way,
+                    takes: way.is_some() || effect.way.is_none() && effect.takes,
+                    limit: None,
+                }
             }
         }
     }
@@ -171,7 +178,8 @@ pub(crate) fn view_distance(game: &Game, name: &str, level: Option<u8>) -> Resul
         let number: u8 = own.name.to_lowercase().strip_prefix("qualitylevel")?.parse().ok()?;
         Some((number, own.number("viewdistance")?))
     });
-    let found = numbered.filter(|own| level.is_none_or(|level| own.0 == level)).max_by_key(|own| own.0);
+    let found =
+        numbered.filter(|own| level.is_none_or(|level| own.0 == level)).max_by_key(|own| own.0);
     found.map(|own| own.1).ok_or_else(|| format!("ViewDistance in {name}"))
 }
 
@@ -194,7 +202,12 @@ pub(crate) fn turns(dice: &Dice, directions: u32) -> Vec<[f32; 4]> {
 impl Occlusion {
     /// cbSSAOGlobal for a picture of *size*, by name. *scales*: the first and the sixth number of the projection.
     /// *near* and *far* are those of the depth that is read; what shapes the shade keeps the range of the game's camera.
-    pub fn constants(&self, size: [f64; 2], scales: [f64; 2], [near, far]: [f64; 2]) -> Vec<(&'static str, Vec<f64>)> {
+    pub fn constants(
+        &self,
+        size: [f64; 2],
+        scales: [f64; 2],
+        [near, far]: [f64; 2],
+    ) -> Vec<(&'static str, Vec<f64>)> {
         let code = &self.code;
         let [across, down] = scales.map(|own| code.one / own.abs());
         let [wide, high] = size;
@@ -211,7 +224,9 @@ impl Occlusion {
         let sharp = self.sharpness.max(0.0) * code.four;
         let scale = |own: f64| own.clamp(0.0, code.four) * gain;
         let small = scale(self.small_scale);
-        let pixels = |least: f64, share: f64, part: f64| to_screen / code.epsilon.max(least).max(share * reach * part);
+        let pixels = |least: f64, share: f64, part: f64| {
+            to_screen / code.epsilon.max(least).max(share * reach * part)
+        };
         vec![
             ("cInvQuarterRes", vec![code.one / wide * code.four, code.one / high * code.four]),
             ("cInvFullRes", vec![code.one / wide, code.one / high]),
@@ -225,8 +240,14 @@ impl Occlusion {
             ("cPowerExponent", vec![self.power.max(code.one).min(code.power_max)]),
             ("cBlurSharpnessFar", vec![sharp]),
             ("cBlurSharpnessNear", vec![self.near_sharpness.max(code.one) * sharp]),
-            ("cBlurSharpnessNearDepth", vec![(reach - eye) * self.near_depth * code.near_depth_scale + eye]),
-            ("cBlurSharpnessFarDepth", vec![(reach - eye) * self.far_depth * code.fifth + eye + code.epsilon]),
+            (
+                "cBlurSharpnessNearDepth",
+                vec![(reach - eye) * self.near_depth * code.near_depth_scale + eye],
+            ),
+            (
+                "cBlurSharpnessFarDepth",
+                vec![(reach - eye) * self.far_depth * code.fifth + eye + code.epsilon],
+            ),
             ("cSmallScaleAOFac", vec![(small + small) * small_factor]),
             ("cLargeScaleAOFac", vec![scale(self.large_scale) * code.large_factor]),
             ("cForegroundRadiusPixels", vec![pixels(eye, self.foreground, code.fifth)]),
@@ -287,6 +308,9 @@ mod tests {
         let own = turns(&dice, 8);
         assert_eq!(own.len(), 2);
         assert_eq!((own[0][2], own[0][3]), ((7719.0 / 32768.0) as f32, (21238.0 / 32768.0) as f32));
-        assert!((f64::from(own[0][1]) - (38.0 / 32768.0 * std::f64::consts::TAU / 8.0).sin()).abs() < 1e-7);
+        assert!(
+            (f64::from(own[0][1]) - (38.0 / 32768.0 * std::f64::consts::TAU / 8.0).sin()).abs()
+                < 1e-7
+        );
     }
 }

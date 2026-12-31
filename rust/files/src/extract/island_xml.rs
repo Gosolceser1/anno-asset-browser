@@ -343,7 +343,7 @@ mod tests {
 
     fn floats(own: &Node, name: &str) -> usize {
         let all = own.value(name).split(' ').map(|own| own.replace(',', ".").parse::<f32>());
-        all.map(|own| own.unwrap()).count()
+        all.map(Result::unwrap).collect::<Vec<f32>>().len()
     }
 
     fn check_ground(tree: &Node, found: &mut [usize; 3], map: &str) {

@@ -48,7 +48,8 @@ impl<T: Into<Json>> FromIterator<T> for Json {
 impl fmt::Display for Json {
     /// On one line. JSON has no word for what is no number: it is written as null.
     fn fmt(&self, to: &mut fmt::Formatter) -> fmt::Result {
-        let between = |to: &mut fmt::Formatter, at: usize| if at > 0 { to.write_str(",") } else { Ok(()) };
+        let between =
+            |to: &mut fmt::Formatter, at: usize| if at > 0 { to.write_str(",") } else { Ok(()) };
         match self {
             Self::Number(own) if own.is_finite() => write!(to, "{own}"),
             Self::Nothing | Self::Number(_) => to.write_str("null"),
@@ -140,7 +141,9 @@ impl Reader<'_> {
         if depth > DEEPEST {
             return None;
         }
-        for (word, own) in [("null", Json::Nothing), ("true", Json::Is(true)), ("false", Json::Is(false))] {
+        for (word, own) in
+            [("null", Json::Nothing), ("true", Json::Is(true)), ("false", Json::Is(false))]
+        {
             if self.takes(word) {
                 return Some(own);
             }
@@ -222,7 +225,11 @@ impl Reader<'_> {
             return char::from_u32(first.into());
         }
         self.text = self.text.strip_prefix("\\u")?;
-        let four = || self.text.split_at_checked(4).and_then(|(digits, _)| u16::from_str_radix(digits, 16).ok());
+        let four = || {
+            self.text
+                .split_at_checked(4)
+                .and_then(|(digits, _)| u16::from_str_radix(digits, 16).ok())
+        };
         let both = [first, four()?];
         self.text = &self.text[4..];
         char::decode_utf16(both).next()?.ok()
@@ -235,11 +242,21 @@ mod tests {
 
     #[test]
     fn settings_are_read() {
-        let own = Json::read("{\"A\": {\"B\": [1, -2.5e1, true], \"C\": \"x\\\"\\u00e4\\ud83d\\ude00\"}, \"D\": {}}").unwrap();
-        assert_eq!(own.at(&["A", "B"]), Some(&Json::List(vec![Json::Number(1.0), Json::Number(-25.0), Json::Is(true)])));
+        let own = Json::read(
+            "{\"A\": {\"B\": [1, -2.5e1, true], \"C\": \"x\\\"\\u00e4\\ud83d\\ude00\"}, \"D\": {}}",
+        )
+        .unwrap();
+        assert_eq!(
+            own.at(&["A", "B"]),
+            Some(&Json::List(vec![Json::Number(1.0), Json::Number(-25.0), Json::Is(true)]))
+        );
         assert_eq!(own.at(&["A", "C"]).and_then(Json::text), Some("x\"ä😀"));
         assert_eq!(own.get("D"), Some(&Json::Object(Vec::new())));
-        assert!(["{", "{\"a\" 1}", "[1,]", "1 2", "\"\\ud800x\"", ""].iter().all(|text| Json::read(text).is_none()));
+        assert!(
+            ["{", "{\"a\" 1}", "[1,]", "1 2", "\"\\ud800x\"", ""]
+                .iter()
+                .all(|text| Json::read(text).is_none())
+        );
         assert_eq!(Json::read(&"[".repeat(5000)), None);
     }
 }

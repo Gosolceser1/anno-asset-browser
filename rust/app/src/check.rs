@@ -13,8 +13,8 @@ use crate::model::Model;
 use crate::naming;
 use crate::opening::Opens;
 use crate::opening_times;
-use crate::planned::Hold;
 use crate::picture::{GROUND, Scene};
+use crate::planned::Hold;
 use crate::recorder::{Look, records};
 use crate::show;
 use crate::slice_tool::{Slices, With};
@@ -76,6 +76,10 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
     let mut pixels = vec![[0_u8; 4]; (wide * high) as usize];
     opening_times::took("rest of the scene");
     let ready = begins.elapsed().as_secs_f64() * 1000.0;
+    // SAFETY: the card's context is current on this thread (`card` was made on it and is
+    // borrowed here); `buffer`, `depth` and `target` are live locals the calls write one name
+    // each into, and `pixels` holds `wide * high` pixels of four bytes, which is what
+    // glReadPixels writes.
     let error = unsafe {
         (gl.glGenRenderbuffers)(1, &mut buffer);
         (gl.glBindRenderbuffer)(RENDERBUFFER, buffer);
@@ -122,6 +126,7 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
         lives(&mut scene)?;
         parts(&mut scene)?;
         sliced(&mut scene)?;
+        falling(&mut scene)?;
         // One more, only when it is timed: else a picture would no longer be that of older programs.
         if is_timed {
             scene.draw()?;
@@ -144,12 +149,16 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
         if !views.1.is_empty() || crate::told("--glide").next().is_some() {
             let folder = Path::new(&file).with_extension("");
             std::fs::create_dir_all(&folder).map_err(|why| format!("{file}: {why}"))?;
+            // SAFETY: the card's context is current on this thread; `into` is resized to
+            // `wide * high` pixels of four bytes before its pointer is handed over, which is
+            // what glReadPixels writes.
             let read = |into: &mut Vec<[u8; 4]>| unsafe {
                 into.resize(pixels.len(), [0; 4]);
                 let to = into.as_mut_ptr().cast();
                 (gl.glReadPixels)(0, 0, wide, high, RGBA, BYTES, to);
                 (gl.glGetError)()
             };
+            // SAFETY: the card's context is current on this thread; the two calls take no pointer.
             let wait = || unsafe {
                 (gl.glFinish)();
                 (gl.glGetError)()
@@ -181,6 +190,7 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
         let told = [0.35, 4.2, 17.9].map(|now| {
             scene.poses_differ(now).unwrap_or_else(|| "the processor poses the joints".into())
         });
+        // SAFETY: the card's context is current on this thread; glGetError takes no pointer.
         return Ok(format!("{}\nerror {:#x}", told.join("\n"), unsafe { (gl.glGetError)() }));
     }
     // --sounds: what every show lets one hear, in numbers and as pictures beside the file.
@@ -190,6 +200,7 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
     let draws = Instant::now();
     for _picture in 0..PICTURES {
         scene.draw()?;
+        // SAFETY: the card's context is current on this thread; glFinish takes no pointer.
         unsafe { (gl.glFinish)() }; // until the card has drawn it
     }
     let each = draws.elapsed().as_secs_f64() * 1e6 / f64::from(PICTURES);
@@ -219,6 +230,7 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
     }
     let shows = plays_all(&mut scene)?;
     driver.as_mut().map(DriverLog::tells);
+    // SAFETY: the card's context is current on this thread; glGetError takes no pointer.
     let error = error | unsafe { (gl.glGetError)() };
     let behind = GROUND.map(|part| (part * 255.0).round() as u8);
     let drawn = pixels.iter().filter(|own| own[..3] != behind).count();
@@ -327,6 +339,14 @@ fn sliced(scene: &mut Scene) -> Result<(), String> {
     Ok(())
 }
 
+/// --falls <time>: the building is being taken away, at that time of its game's shader, 0 to 1.5.
+fn falling(scene: &mut Scene) -> Result<(), String> {
+    let Some(word) = crate::told("--falls").next() else { return Ok(()) };
+    let time = word.parse().map_err(|_| format!("--falls {word}: no time"))?;
+    let folder = crate::told("--model").next().ok_or("--falls needs the --model of a game")?;
+    scene.falls(&anno_files::game::Game::open(Path::new(&folder))?, time)
+}
+
 /// What the words after --sees ask for.
 fn wanted() -> Result<Wishes, String> {
     let mut wishes = Wishes::default();
@@ -341,6 +361,9 @@ fn times(card: &Card, scene: &mut Scene, (ready, small): (f64, f64)) -> Result<S
     let (gl, [wide, high]) = (&card.gl, SCREEN);
     scene.camera.takes(Event::Size { wide, high });
     let (mut target, mut buffers) = (0, [0; 2]);
+    // SAFETY: the card's context is current on this thread (`card` was made on it and is
+    // borrowed here); `target` and each of `buffers` are live locals the calls write one name
+    // into.
     unsafe {
         (gl.glGenFramebuffers)(1, &mut target);
         (gl.glBindFramebuffer)(FRAMEBUFFER, target);
@@ -373,6 +396,7 @@ fn times(card: &Card, scene: &mut Scene, (ready, small): (f64, f64)) -> Result<S
         scene.draw()?;
         let drawn = took();
         mark(&mut scene.trace, "waits for the card");
+        // SAFETY: the card's context is current on this thread; glFinish takes no pointer.
         unsafe { (gl.glFinish)() }; // until the card has drawn it
         scene.trace.iter_mut().for_each(Trace::ends);
         all.push((took(), many, moved, drawn - moved));
@@ -388,6 +412,7 @@ fn times(card: &Card, scene: &mut Scene, (ready, small): (f64, f64)) -> Result<S
         scene.step(f64::from(picture) / PACE)?;
         scene.draw()?;
     }
+    // SAFETY: the card's context is current on this thread; glFinish takes no pointer.
     unsafe { (gl.glFinish)() };
     let in_a_row = begins.elapsed().as_secs_f64() * 1000.0 / f64::from(PICTURES);
     let fifths = all.chunks(all.len().div_ceil(5).max(1));
@@ -492,7 +517,8 @@ fn in_hand(scene: &mut Scene) -> Result<(), String> {
     let [game, name, x, z, turn, state @ ..] = &words[..] else {
         return if words.is_empty() { Ok(()) } else { Err("--hand: five words at least".into()) };
     };
-    let number = |own: &String| own.parse::<f64>().map_err(|_| format!("--hand {own:?}: no number"));
+    let number =
+        |own: &String| own.parse::<f64>().map_err(|_| format!("--hand {own:?}: no number"));
     let hold = match state.first().map(String::as_str) {
         None | Some("free") => Hold::Free,
         Some("plan") => Hold::Plan,
@@ -532,7 +558,7 @@ fn in_hand(scene: &mut Scene) -> Result<(), String> {
         crate::window::say(&format!("in the hand: held by {held}"));
     }
     crate::window::say(&format!("the building in hand held the picture for {took:.1} ms"));
-    let own = Stand { cfg: name.clone(), x: number(x)?, z: number(z)?, turn: number(turn)? };
+    let own = Stand { cfg: name.clone(), x: number(x)?, z: number(z)?, turn: number(turn)?, farm: 0 };
     scene.moves_hand(&own, hold);
     if is_timed {
         crate::window::say(&format!("in the hand: its pictures {}", pictures(scene, 6)?));
@@ -557,12 +583,11 @@ fn pictures(scene: &mut Scene, many: u32) -> Result<String, String> {
 /// --set-down <x> <z> <degrees> [and more of them] <seconds>: what one holds is set down there,
 /// and the picture is that many seconds later.
 fn sets_down(scene: &mut Scene, name: &str) -> Result<(), String> {
-    let words: Vec<_> = crate::told("--set-down")
-        .map_while(|own| own.parse::<f64>().ok())
-        .collect();
+    let words: Vec<_> =
+        crate::told("--set-down").map_while(|own| own.parse::<f64>().ok()).collect();
     let Some((seconds, places)) = words.split_last() else { return Ok(()) };
-    for own in places.chunks_exact(3) {
-        let own = Stand { cfg: name.into(), x: own[0], z: own[1], turn: own[2] };
+    for own in places.as_chunks::<3>().0 {
+        let own = Stand { cfg: name.into(), x: own[0], z: own[1], turn: own[2], farm: 0 };
         scene.sets_down(&own);
     }
     let from = scene.second();

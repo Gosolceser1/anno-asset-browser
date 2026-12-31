@@ -27,10 +27,12 @@ pub fn read(game: &Game) -> Result<BTreeSet<String>, String> {
 
 /// Nothing is taken for granted: the block has to say so.
 fn writes_depth(effect: &[String], shared: &[String]) -> bool {
-    let second = effect.windows(6).find(|own| own[0] == "SetStateBlock" && own[3] == "," && own[4] == "1");
+    let second =
+        effect.windows(6).find(|own| own[0] == "SetStateBlock" && own[3] == "," && own[4] == "1");
     let Some(name) = second.map(|own| own[2].as_str()) else { return false };
     let block = |text: &[String]| {
-        let first = text.windows(2).position(|own| own[0] == "renderstateblock" && own[1] == name)?;
+        let first =
+            text.windows(2).position(|own| own[0] == "renderstateblock" && own[1] == name)?;
         let own = text[first..].split(|own| own == "}").next()?;
         Some(own.windows(3).any(|own| own[0] == "ZWriteEnable" && own[2] == "TRUE"))
     };

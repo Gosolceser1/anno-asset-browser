@@ -1,6 +1,7 @@
 //! What the jobs write into the Output page: amounts, tables, and how an extraction went, in the
 //! words of the Python program (app/job_bar.py, `_table` and the reports of
 //! app/anno_rda_extract.py).
+use std::collections::HashMap;
 use std::time::Duration;
 
 use anno_files::extract::islands::{FOLDER, Islands};
@@ -36,9 +37,8 @@ fn time_left(seconds: u64) -> String {
 pub fn progress(name: &str, (own, what): (Progress, &str), since: Duration) -> String {
     let mut parts = vec![name.into()];
     parts.push(format!("{} of {} {what}", thousands(own.done), thousands(own.all)));
-    if own.all > 0 {
-        parts.push(format!("{} %", (100 * own.done / own.all).min(100)));
-    }
+    let share = (100 * own.done).checked_div(own.all); // None: of nothing
+    parts.extend(share.map(|own| format!("{} %", own.min(100))));
     let left = since.as_secs_f64() * (own.all - own.done.min(own.all)) as f64;
     if own.done > 0 && left > 0.0 {
         parts.push(time_left((left / own.done as f64).ceil() as u64));
@@ -387,6 +387,20 @@ pub fn compared(own: &Compared) -> Vec<String> {
     lines
 }
 
+/// Each file once, where it stands first, with how often it is named: a second .cfg that names it
+/// makes it no second file.
+fn once(all: &[(String, String)]) -> Vec<(&(String, String), usize)> {
+    let (mut found, mut places) = (Vec::<(&(String, String), usize)>::new(), HashMap::new());
+    for own in all {
+        let place = *places.entry(&own.0).or_insert(found.len());
+        match found.get_mut(place) {
+            Some(one) => one.1 += 1,
+            None => found.push((own, 1)),
+        }
+    }
+    found
+}
+
 pub fn named(own: &Named) -> Vec<String> {
     let names: usize = own.kinds.values().sum();
     let (cfgs, props, names) = (thousands(own.cfgs), thousands(own.props), thousands(names));
@@ -397,12 +411,15 @@ pub fn named(own: &Named) -> Vec<String> {
         format!("  of each kind: {}", kinds.collect::<Vec<_>>().join(", ")),
         format!("  with an .ifo beside them: {ifo}, with an .fc: {fc}"),
     ];
-    let line = |own: &(String, String)| format!("{}   (from {})", own.0, own.1);
-    lines.extend(some("files are missing in this folder", &own.missing, line));
+    let line = |((name, from), many): &(&(String, String), usize)| {
+        let many = if *many > 1 { format!(" ×{many}") } else { String::new() };
+        format!("{name}{many}   (from {from})")
+    };
+    lines.extend(some("files are missing in this folder", &once(&own.missing), line));
     // As the Python report explains them (cmd_blendercheck of app/anno_rda_extract.py).
     let absent = "names are absent from the shipped game too (dev, dummy or source-only names; \
                   extraction cannot provide them)";
-    lines.extend(some(absent, &own.absent, line));
+    lines.extend(some(absent, &once(&own.absent), line));
     lines.extend(problems(&own.unread));
     if own.is_clean() {
         lines.push("  Every file that the game ships for them is there".into());
@@ -502,6 +519,17 @@ pub fn layers(name: &str, all: &[Layer]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_file_stands_once() {
+        let own = |name: &str| (name.to_owned(), "x.cfg".to_owned());
+        let other = ("a.prp".to_owned(), "y.cfg".to_owned());
+        let missing = vec![own("a.prp"), own("b.prp"), other];
+        let lines = named(&Named { missing, ..Named::default() });
+        assert_eq!(lines[4], "2 files are missing in this folder:");
+        assert_eq!(lines[5], "  a.prp ×2   (from x.cfg)");
+        assert_eq!(lines[6], "  b.prp   (from x.cfg)");
+    }
 
     #[test]
     fn how_far_it_is_stands_in_one_line() {

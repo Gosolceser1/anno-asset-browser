@@ -33,6 +33,8 @@ unsafe extern "system" {
 pub fn refresh(window: Pointer) -> Option<f64> {
     let (mut info, mut mode) = ([0_u32; 26], [0_u32; 55]); // MONITORINFOEXW, DEVMODEW
     (info[0], mode[17]) = (size_of_val(&info) as u32, size_of_val(&mode) as u32); // their sizes
+    // SAFETY: both structures have the size that stands in them, and the name in the first ends
+    // with 0.
     let is_known = unsafe {
         GetMonitorInfoW(MonitorFromWindow(window, 2), info.as_mut_ptr().cast()) != 0
             && EnumDisplaySettingsW(info[10..].as_ptr().cast(), u32::MAX, mode.as_mut_ptr()) != 0
@@ -125,6 +127,8 @@ pub fn mark(trace: &mut Option<Trace>, name: &'static str) {
 impl Trace {
     pub fn new(goal: f64) -> Result<Self, String> {
         let (moments, mut free) = (Moments::load()?, vec![0; FREE]);
+        // SAFETY: the context of the Card is current on this thread; the list has room for FREE
+        // names.
         unsafe { (moments.glGenQueries)(FREE as i32, free.as_mut_ptr()) };
         let now = Instant::now();
         let (steps, waiting, done) = (Vec::new(), VecDeque::new(), Vec::new());
@@ -151,6 +155,7 @@ impl Trace {
         }
         let own = self.free.pop().unwrap_or(0);
         if own != 0 {
+            // SAFETY: the context of the Card is current on this thread; numbers only.
             unsafe { (self.moments.glQueryCounter)(own, TIMESTAMP) };
         }
         own
@@ -185,6 +190,8 @@ impl Trace {
     fn reads(&mut self) {
         while let Some(own) = self.waiting.front() {
             let mut is_there = 0;
+            // SAFETY: the context of the Card is current on this thread; the driver writes one
+            // number.
             unsafe { (self.moments.glGetQueryObjectuiv)(own.end, IS_THERE, &mut is_there) };
             if is_there == 0 && own.end != 0 {
                 return;
@@ -192,6 +199,8 @@ impl Trace {
             let Some(own) = self.waiting.pop_front() else { return };
             let read = |query: u32| {
                 let mut found = 0;
+                // SAFETY: the context of the Card is current on this thread; the driver writes one
+                // number.
                 unsafe { (self.moments.glGetQueryObjectui64v)(query, RESULT, &mut found) };
                 found
             };
@@ -211,6 +220,8 @@ impl Trace {
         let waiting = self.waiting.drain(..);
         let own = waiting.flat_map(|own| own.steps.into_iter().map(|own| own.1).chain([own.end]));
         self.free.extend(own);
+        // SAFETY: the context of the Card is current on this thread; the driver reads as many names
+        // as the list has.
         unsafe { (self.moments.glDeleteQueries)(self.free.len() as i32, self.free.as_ptr()) };
         self.free.clear();
     }
@@ -232,6 +243,7 @@ impl Trace {
     /// Wait until the card has nothing left to draw: its driver waits within any call when it lags
     /// behind, which looks like work of the program.
     pub fn waits_for_card(&self) {
+        // SAFETY: the context of the Card is current on this thread.
         unsafe { (self.moments.glFinish)() };
     }
 

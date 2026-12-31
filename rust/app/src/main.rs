@@ -93,13 +93,13 @@ mod joined;
 mod journal;
 mod kept;
 mod laid_grid;
-mod land;
 mod lamplight;
+mod land;
 mod language;
 mod limit;
 mod living;
-mod model;
 mod modded;
+mod model;
 mod models_117;
 mod moves;
 mod named;
@@ -139,8 +139,8 @@ mod show;
 mod shown;
 mod signs;
 mod simpler;
-mod sky_ahead;
 mod site_dust;
+mod sky_ahead;
 mod slice_tool;
 mod slicing;
 mod slow_sounds;
@@ -156,6 +156,7 @@ mod stand_in;
 mod steps;
 mod stills;
 mod strips;
+mod style_view;
 mod sun_goes;
 #[cfg(test)]
 mod sun_sides_test;
@@ -373,7 +374,11 @@ fn run(checks: bool) -> Result<String, String> {
             let _closes = window::Closes(place);
             let mut shelf = None;
             if checks {
-                return check::check(place, || chosen(&mut shelf));
+                return check::check(place, || {
+                    let mut own = chosen(&mut shelf)?;
+                    style_view::told(shelf.as_ref(), &mut own)?;
+                    Ok(own)
+                });
             }
             let model = chosen(&mut shelf)?;
             drop(shelf); // the window reads its own

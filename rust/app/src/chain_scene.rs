@@ -216,6 +216,7 @@ fn block(ground: &mut Ground, module: &Ground, files: &[String], many: usize) ->
         x: left - module.x[0] + wide * (columns - 1 - number % columns) as f64,
         z: back - module.z[0] + deep * (number / columns) as f64,
         turn: 0.0,
+        farm: 0,
     };
     (0..many).map(one).collect()
 }

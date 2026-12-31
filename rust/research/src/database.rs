@@ -192,6 +192,9 @@ struct Cell {
     local: usize,
 }
 
+/// A page with rows of a table, and where its cells begin.
+type Leaf = (Vec<u8>, Vec<usize>);
+
 impl Database {
     pub fn open(path: &Path) -> Result<Self, String> {
         let wrong = || format!("{}: no SQLite file", path.display());
@@ -290,7 +293,7 @@ impl Database {
 
     /// The next page with rows of a table, the last one first, and where its cells begin; *open*
     /// holds the pages that are still to read.
-    fn leaf_back(&mut self, open: &mut Vec<u64>) -> Result<Option<(Vec<u8>, Vec<usize>)>, String> {
+    fn leaf_back(&mut self, open: &mut Vec<u64>) -> Result<Option<Leaf>, String> {
         while let Some(number) = open.pop() {
             let page = self.read(number)?;
             let (kind, cells, right) = Self::cells(&page, number)?;

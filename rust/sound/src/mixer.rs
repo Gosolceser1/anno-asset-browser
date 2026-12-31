@@ -94,8 +94,12 @@ impl Mixer {
         let (start, stop) = (self.frame, self.frame + count as i64);
         let until = stop as f64 / f64::from(RATE);
         self.ears.go_on(count as f64 / f64::from(RATE));
-        let begun = |own: Placed, key| {
-            Active { start: frames(own.start), own, key, loud: None, ends: false }
+        let begun = |own: Placed, key| Active {
+            start: frames(own.start),
+            own,
+            key,
+            loud: None,
+            ends: false,
         };
         // It changes evenly over the block.
         let before = self.volume.replace(volume).unwrap_or(volume);
@@ -103,18 +107,21 @@ impl Mixer {
         for own in &mut self.ambient {
             self.active.extend(own.pull(until).into_iter().map(|own| begun(own, None)));
         }
-        self.live.retain_mut(|live| loop {
-            self.active.extend(live.now.pull(until).into_iter().map(|own| begun(own, Some(live.key))));
-            let Some(end) = live.now.end().filter(|&end| end < until) else { return true };
-            if !live.repeats {
-                return false;
-            }
-            // One that is over where it begins waits for the next block.
-            let is_empty = end <= live.begun;
-            live.begun = if is_empty { until } else { end };
-            live.now = (live.makes)(live.begun);
-            if is_empty {
-                return true;
+        self.live.retain_mut(|live| {
+            loop {
+                self.active
+                    .extend(live.now.pull(until).into_iter().map(|own| begun(own, Some(live.key))));
+                let Some(end) = live.now.end().filter(|&end| end < until) else { return true };
+                if !live.repeats {
+                    return false;
+                }
+                // One that is over where it begins waits for the next block.
+                let is_empty = end <= live.begun;
+                live.begun = if is_empty { until } else { end };
+                live.now = (live.makes)(live.begun);
+                if is_empty {
+                    return true;
+                }
             }
         });
         let mut mix = vec![[0.0_f64; 2]; count];
@@ -142,7 +149,8 @@ impl Mixer {
             let more = [0, 1].map(|one| [0, 1].map(|to| step(one, to)));
             let fades = count.min(FADES);
             let heard = if *is_stopped { fades } else { count };
-            for ((number, to), own) in mix.iter_mut().enumerate().take(heard).skip(at).zip(&sounds) {
+            for ((number, to), own) in mix.iter_mut().enumerate().take(heard).skip(at).zip(&sounds)
+            {
                 let left = if *is_stopped { 1.0 - number as f64 / fades as f64 } else { 1.0 };
                 let volume = volume(number) * left;
                 for side in 0..2 {
@@ -180,7 +188,10 @@ mod tests {
         let ambient = [makes(10_000, 700), makes(10_000, 300)].map(|own| own(0.0));
         let mut own = Mixer::new(ambient.into(), Ears::default());
         let first = own.render(500, 1.0);
-        assert_eq!((first[0], first[299], first[300]), ([20_000, -20_000], [20_000, -20_000], [10_000, -10_000]));
+        assert_eq!(
+            (first[0], first[299], first[300]),
+            ([20_000, -20_000], [20_000, -20_000], [10_000, -10_000])
+        );
         // Half as loud, but not from one sample to the next.
         let next = own.render(500, 0.5);
         assert_eq!((next[0], next[100], next[200]), ([10_000, -10_000], [9_000, -9_000], [0, 0]));

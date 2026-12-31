@@ -30,7 +30,7 @@ impl Rings {
             include_str!("../shaders/rings.frag"),
         )?;
         let mut empty = 0;
-        unsafe { (gl.glGenVertexArrays)(1, &mut empty) };
+        gl.makes_array(&mut empty);
         Ok(Self { program, empty })
     }
 
@@ -42,27 +42,27 @@ impl Rings {
         }
         let three = |own: [f64; 3]| Value::Floats(3, own.map(|own| own as f32).to_vec());
         let one = |own: f64| Value::Floats(1, vec![own as f32]);
-        unsafe {
-            (gl.glUseProgram)(self.program.id);
-            self.program.set(gl, settings);
-            self.program.set_one(gl, "u_picture", &Value::Ints(1, vec![UNIT as i32]));
-            (gl.glActiveTexture)(TEXTURE0 + UNIT);
-            (gl.glBindTexture)(TEXTURE_2D, picture);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDisable)(BLEND);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glDepthMask)(0);
-            (gl.glBindVertexArray)(self.empty);
-            for shot in shots {
-                self.program.set_one(gl, "u_head", &three(shot.place));
-                self.program.set_one(gl, "u_way", &three(shot.way));
-                self.program.set_one(gl, "u_flown", &one(shot.flown));
-                self.program.set_one(gl, "u_thick", &one(shot.thick));
-                (gl.glDrawArraysInstanced)(TRIANGLES, 0, CORNERS, RINGS + 1);
-            }
-            (gl.glBindVertexArray)(0);
-            (gl.glDepthMask)(1);
-            (gl.glActiveTexture)(TEXTURE0);
+        gl.glUseProgram(self.program.id);
+        self.program.set(gl, settings);
+        self.program.set_one(gl, "u_picture", &Value::Ints(1, vec![UNIT as i32]));
+        gl.glActiveTexture(TEXTURE0 + UNIT);
+        gl.glBindTexture(TEXTURE_2D, picture);
+        gl.glEnable(DEPTH_TEST);
+        gl.glDisable(BLEND);
+        gl.glDisable(CULL_FACE);
+        gl.glDepthMask(0);
+        gl.glBindVertexArray(self.empty);
+        for shot in shots {
+            self.program.set_one(gl, "u_head", &three(shot.place));
+            self.program.set_one(gl, "u_way", &three(shot.way));
+            self.program.set_one(gl, "u_flown", &one(shot.flown));
+            self.program.set_one(gl, "u_thick", &one(shot.thick));
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is
+            // bound has no streams, the shader makes the corners from their numbers.
+            unsafe { (gl.glDrawArraysInstanced)(TRIANGLES, 0, CORNERS, RINGS + 1) };
         }
+        gl.glBindVertexArray(0);
+        gl.glDepthMask(1);
+        gl.glActiveTexture(TEXTURE0);
     }
 }

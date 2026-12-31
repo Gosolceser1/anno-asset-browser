@@ -49,7 +49,9 @@ pub(super) fn clips(asked: &[Node]) -> Clips {
     LEVELS.map(|level| {
         KINDS.map(|kind| {
             let number = |path: &[&str], name: &str| {
-                let own = |all: &Node| path.iter().try_fold(all, |own, part| own.child(part))?.number(name);
+                let own = |all: &Node| {
+                    path.iter().try_fold(all, |own, part| own.child(part))?.number(name)
+                };
                 asked.iter().find_map(own)
             };
             let distance = |name: &str| number(&[kind, "clipdistances", level], name);
@@ -89,7 +91,8 @@ impl Assets {
     ) -> Option<Reach> {
         // An actor whose asset is not there is a person (1: 0x140ed7b8d of Anno 1800, 0x143c31665 of Anno 117).
         let own = self.size_category(unit).to_lowercase();
-        let kind = if is_always { 3 } else { KINDS.iter().position(|&kind| kind == own).unwrap_or(1) };
+        let kind =
+            if is_always { 3 } else { KINDS.iter().position(|&kind| kind == own).unwrap_or(1) };
         Some(self.clips[level(which)][kind]?.reach(lot, numbers))
     }
 }
@@ -105,7 +108,9 @@ mod tests {
         let own = Clip { fades: 3.0, least: 100.0, most: 110.0 };
         let ends: Vec<f64> = (0..4).map(|lot| own.reach(lot, &NUMBERS).seen_to.sqrt()).collect();
         assert!(ends.is_sorted_by(|a, b| a < b) && ends[0] > 97.0 && ends[3] < 107.5, "{ends:?}");
-        assert!(own.reach(0, &NUMBERS).is_seen(97.0 * 97.0) && !own.reach(0, &NUMBERS).is_seen(1e4));
+        assert!(
+            own.reach(0, &NUMBERS).is_seen(97.0 * 97.0) && !own.reach(0, &NUMBERS).is_seen(1e4)
+        );
     }
 
     #[test]
@@ -132,16 +137,24 @@ mod tests {
             let people = super::super::People::read(&game, 1).unwrap();
             println!("{:?}: {:?}", game.which, people.numbers.reach);
             for (level, own) in LEVELS.iter().zip(&people.assets.clips) {
-                println!("  {level}: {:?}", own.map(|own| own.map(|own| [own.fades, own.least, own.most])));
+                println!(
+                    "  {level}: {:?}",
+                    own.map(|own| own.map(|own| [own.fades, own.least, own.most]))
+                );
                 assert!(own.iter().all(Option::is_some), "{level}");
             }
             let cfg = match game.which {
-                Which::Anno1800 => "data/dlc09/graphics/buildings/public/monument_05/monument_05_01.cfg",
-                Which::Anno117 => "data/base/graphics/roman/buildings/public/theatre/theatre_01.cfg",
+                Which::Anno1800 => {
+                    "data/dlc09/graphics/buildings/public/monument_05/monument_05_01.cfg"
+                }
+                Which::Anno117 => {
+                    "data/base/graphics/roman/buildings/public/theatre/theatre_01.cfg"
+                }
             };
             let asked = super::super::Asked { state: None, ground: 0.0 };
             let all = people.on(cfg, &asked, &game).unwrap().actors;
-            let reaches = all.iter().enumerate().map(|(lot, own)| people.reach(own, 7 * lot as u32).unwrap());
+            let reaches =
+                all.iter().enumerate().map(|(lot, own)| people.reach(own, 7 * lot as u32).unwrap());
             let reaches: Vec<Reach> = reaches.collect();
             for far in [10.0, 60.0, 90.0, 96.0, 98.0, 100.0, 102.0, 104.0, 106.0, 108.0, 110.0] {
                 let seen = reaches.iter().filter(|own| own.is_seen(far * far)).count();

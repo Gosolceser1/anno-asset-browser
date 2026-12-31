@@ -34,13 +34,18 @@ impl Shake {
         let share = share.max(0.0);
         let ((comes, end), (goes, start)) = (self.comes, self.goes);
         let comes = if end > share { noise.bent(comes, share / end) } else { 1.0 };
-        let goes = if share <= start { 1.0 } else { noise.bent(goes, 1.0 - (share - start) / (1.0 - start)) };
+        let goes = if share <= start {
+            1.0
+        } else {
+            noise.bent(goes, 1.0 - (share - start) / (1.0 - start))
+        };
         comes * goes * self.felt(noise, far)
     }
 
     /// What of it is felt so *far* from where it began.
     pub fn felt(&self, noise: &Noise, far: f64) -> f64 {
-        self.until.map_or(1.0, |(curve, most)| noise.bent(curve, ((most - far) / most).clamp(0.0, 1.0)))
+        self.until
+            .map_or(1.0, |(curve, most)| noise.bent(curve, ((most - far) / most).clamp(0.0, 1.0)))
     }
 }
 
@@ -122,7 +127,8 @@ impl Said<'_> {
     }
 
     fn curve(&self, part: &str, tag: &str) -> Option<Curve> {
-        let name = self.first(part, |own| Some(between(own, &format!("<{tag}>"), "<")?.0.to_vec()))?;
+        let name =
+            self.first(part, |own| Some(between(own, &format!("<{tag}>"), "<")?.0.to_vec()))?;
         Curve::named(std::str::from_utf8(&name).ok()?.trim())
     }
 }
@@ -162,7 +168,11 @@ pub fn read(assets: &[u8], properties: &[u8], noise: Option<Noise>) -> Shakes {
     })
     .find(|own| lasts(own).is_some());
     let of = |tag, inner| shake(assets, most_used(assets, tag, inner)?, usual);
-    Shakes { hit: of("<CameraShakeImpact>", ""), tremor: of("<ActionStartCameraShake>", CONFIG), noise }
+    Shakes {
+        hit: of("<CameraShakeImpact>", ""),
+        tremor: of("<ActionStartCameraShake>", CONFIG),
+        noise,
+    }
 }
 
 #[cfg(test)]
@@ -173,7 +183,11 @@ mod tests {
     fn a_text_is_found_where_it_stands_first() {
         let text = b"<a<ab><abc><abc>";
         for what in ["<abc>", "<", "<ab>", ">", "<abc><abc>", "<abd>", "abc"] {
-            assert_eq!(find(text, what.as_bytes()), std::str::from_utf8(text).unwrap().find(what), "{what}");
+            assert_eq!(
+                find(text, what.as_bytes()),
+                std::str::from_utf8(text).unwrap().find(what),
+                "{what}"
+            );
         }
     }
 
@@ -192,7 +206,10 @@ mod tests {
             </CameraShakeConfig>";
         let found = read(assets, usual, None);
         let hit = found.hit.expect("the shake 8");
-        assert_eq!((hit.lasts, hit.high, hit.cells, hit.until, found.tremor), (0.5, 0.5, 20.0, None, None));
+        assert_eq!(
+            (hit.lasts, hit.high, hit.cells, hit.until, found.tremor),
+            (0.5, 0.5, 20.0, None, None)
+        );
         assert_eq!((hit.turns, hit.turn_cells), (0.3, 10.0));
         let noise = crate::noise_117::tests::noise();
         let of = |seconds| hit.strength(&noise, seconds, 1e9);

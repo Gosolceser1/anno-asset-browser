@@ -405,9 +405,9 @@ impl Sequences {
         let shared =
             if models.iter().any(Option::is_some) { None } else { root.find("animations") };
         let mut clips: Vec<usize> =
-            models.iter().map(|own| own.or(shared).map_or(0, |list| count(list))).collect();
+            models.iter().map(|own| own.or(shared).map_or(0, count)).collect();
         if clips.is_empty() {
-            clips.push(shared.map_or(0, |list| count(list)));
+            clips.push(shared.map_or(0, count));
         }
         let mut conditions = Vec::new();
         gather(root, &mut conditions);
@@ -471,8 +471,7 @@ impl Sequences {
         if let Some(own) = self.chosen(play) {
             return Some(State::of(own, play.placed));
         }
-        self.waits_for(play.fates)
-            .then(|| State::steady(play.placed))
+        self.waits_for(play.fates).then(|| State::steady(play.placed))
     }
 
     /// That of a file mounted on an object that plays the sequence *handed*.
@@ -588,7 +587,10 @@ mod tests {
         assert!(own.puts_away(0, Some(&idle)) && !own.puts_away(2, Some(&idle)));
         // Of two with one number the last plays.
         let twice = Sequences::read(&Node::read(&TEXT.replace("ID>9<", "ID>5<")));
-        assert_eq!(twice.all.iter().map(|own| (own.id, own.clips[0].model)).collect::<Vec<_>>(), [(5, 1)]);
+        assert_eq!(
+            twice.all.iter().map(|own| (own.id, own.clips[0].model)).collect::<Vec<_>>(),
+            [(5, 1)]
+        );
         assert!(twice.puts_away(0, twice.handed(5, &Play::default()).as_ref()));
         let still = Sequences::read(&Node::read("<Config></Config>"));
         assert_eq!(still.handed(6, &Play::default()), None);

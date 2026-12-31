@@ -3,11 +3,13 @@
 //! screen.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use anno_effects::film_camera::Eye;
 use anno_files::scene::Stand;
+use anno_render::gl::{COLOR_BUFFER_BIT, FRAMEBUFFER, Gl};
 
 use crate::card::CARD;
 use crate::choice::{Held, Picked};
@@ -24,12 +26,12 @@ use crate::next_scene::{self, About, Coming, Ready, Wanted, instead};
 use crate::opening::{Kept, Opened};
 use crate::opening_times;
 use crate::pace::{Late, Paced, VSync};
-use crate::saved;
+use crate::saved::{self, Firsts};
 use crate::slice_tool::SliceTool;
 use crate::speed::{self, Speed};
 use crate::surprise::Surprises;
 use crate::trace::{self, Trace, mark};
-use crate::window::{Place, size_of_inside};
+use crate::window::{EMPTY, Place, size_of_inside};
 use crate::wishes::Wishes;
 use crate::{Button, Event, Told};
 
@@ -57,6 +59,19 @@ struct Before {
     dust: InTheAir,
 }
 
+/// The window with nothing in it, in that *color* of Windows.
+fn draws_nothing(gl: &Gl, size: [i32; 2], color: u32) {
+    let [red, green, blue, _] = color.to_le_bytes().map(|own| f32::from(own) / 255.0);
+    // SAFETY: the card is that of this thread, and the calls take numbers only.
+    unsafe {
+        (gl.glBindFramebuffer)(FRAMEBUFFER, 0);
+        (gl.glViewport)(0, 0, size[0], size[1]);
+        (gl.glColorMaski)(0, 1, 1, 1, 1);
+        (gl.glClearColor)(red, green, blue, 1.0);
+        (gl.glClear)(COLOR_BUFFER_BIT);
+    }
+}
+
 /// How the pictures come.
 #[derive(Clone, Debug)]
 pub enum Timed {
@@ -77,7 +92,7 @@ pub enum Timed {
     /// That object of the scene was pulled so far, in x and z.
     Pulled(usize, [f64; 2]),
     /// What is laid around the building, and what is said of the piece at the mouse.
-    Plot(crate::desk::in_hand::Shown),
+    Plot(Box<crate::desk::in_hand::Shown>),
 }
 
 /// Draws until the window is to be closed, one model after the other.
@@ -93,13 +108,20 @@ pub fn run(
         impl Fn(Timed),
     ),
 ) -> Result<String, String> {
-    let (mut waits, mut wishes) = (VSync::default(), Wishes::default());
     let mut next = Wanted::Model(Box::new(model));
     let mut later = Vec::new();
     let mut wanted = crate::told("--show").next();
-    let (mut seen, mut kept, mut speed) = (None, Kept::NOTHING, None);
-    let mut slice = SliceTool::default();
-    let (mut surprises, mut plot) = (Surprises::default(), None);
+    let mut is_first = true;
+    let mut lasting = Lasting {
+        waits: VSync::default(),
+        wishes: Wishes::default(),
+        seen: None,
+        kept: Kept::NOTHING,
+        speed: None,
+        slice: SliceTool::default(),
+        surprises: Surprises::default(),
+        plot: None,
+    };
     loop {
         let is_own = next.is_own();
         match shows(
@@ -107,16 +129,8 @@ pub fn run(
             (told, &mut later),
             next,
             wanted.take(),
-            (
-                &mut waits,
-                &mut wishes,
-                &mut seen,
-                &mut kept,
-                &mut speed,
-                &mut slice,
-                &mut surprises,
-                &mut plot,
-            ),
+            &mut lasting,
+            std::mem::take(&mut is_first),
             (&says, &measured, &picked, &opened, &timed),
         ) {
             Ok(Some(own)) => next = own,
@@ -131,24 +145,28 @@ pub fn run(
     }
 }
 
+/// What goes on from one object to the next, though each is drawn with a context of its own.
+struct Lasting {
+    waits: VSync,
+    wishes: Wishes,
+    seen: Option<Before>,
+    kept: Kept,
+    speed: Option<Speed>,
+    slice: SliceTool,
+    surprises: Surprises,
+    plot: Option<Plot>,
+}
+
 /// Draws that *model* until another one is to be seen, which it gives back; None: the window is
 /// to be closed. Each has a context of the card for itself, so that nothing of the one before stays on it. *later*: the
-/// orders that came for this one while it was made.
+/// orders that came for this one while it was made. *is_first*: nothing was shown before it.
 fn shows(
     place: Place,
     (told, later): (&Receiver<Told>, &mut Vec<Told>),
     next: Wanted,
     show: Option<String>,
-    (waits, wishes, seen, kept, speed, slice, surprises, plot): (
-        &mut VSync,
-        &mut Wishes,
-        &mut Option<Before>,
-        &mut Kept,
-        &mut Option<Speed>,
-        &mut SliceTool,
-        &mut Surprises,
-        &mut Option<Plot>,
-    ),
+    lasting: &mut Lasting,
+    is_first: bool,
     (says, measured, picked, opened, timed): (
         &impl Fn(String),
         &impl Fn([String; 2]),
@@ -157,6 +175,7 @@ fn shows(
         &impl Fn(Timed),
     ),
 ) -> Result<Option<Wanted>, String> {
+    let Lasting { waits, wishes, seen, kept, speed, slice, surprises, plot } = lasting;
     let clicked = seen.as_ref().and_then(|own| own.marks.clicked.as_ref());
     let Ready { card, mut scene, about } = next.ready(place, clicked)?;
     let About { is_own, is_same, is_wider, playing, loops, .. } = about;
@@ -203,9 +222,13 @@ fn shows(
     let mut gone = None;
     opening_times::took("rest of the scene");
     let mut late = Late::new();
+    let mut firsts = is_new.then(Firsts::begins).flatten();
     let mut coming: Option<Coming> = None;
     // Whether what comes is this same object: it goes on with what is laid here.
     let mut comes_same = true;
+    // The games draw nothing of a model before it is whole. The house of the start says that one
+    // cannot be drawn, and only until the next is asked for.
+    let is_empty = |coming: &Option<Coming>| is_own && (is_first || coming.is_some());
     let (mut coming_stands, mut coming_since) = (Arc::<Vec<Stand>>::default(), begins);
     loop {
         let works = Instant::now();
@@ -230,7 +253,15 @@ fn shows(
         }
         late.did(1);
         opening_times::took(opening_times::FIRST[0]);
-        scene.draw_in_window()?;
+        if is_empty(&coming) {
+            let size = scene.camera.size.map(|own| own as i32);
+            draws_nothing(scene.model.gl(), size, EMPTY.load(Relaxed));
+        } else {
+            scene.draw_in_window()?;
+        }
+        if let Some(own) = &mut firsts {
+            own.drawn(&card, scene.camera.size.map(|own| own as i32), now);
+        }
         if let Some(own) = &mut driver {
             own.tells();
         }
@@ -340,7 +371,10 @@ fn shows(
                             let free = card.free();
                             coming = Some(Coming::new(place, next, clicked, free));
                         }
-                        false
+                        if is_own && firsts.is_none() {
+                            firsts = Firsts::begins(); // what is seen until it comes
+                        }
+                        is_own // the house goes
                     }
                     own if coming.is_some() && !next_scene::is_for_the_one_before(&own) => {
                         later.push(own);
@@ -436,6 +470,7 @@ fn shows(
                         says(saved::save(&card, scene.camera.size.map(|own| own as i32), &name));
                         false
                     }
+                    Told::Keeps(_) if is_own => false, // no house on the tile of an object
                     Told::Keeps(to) => {
                         scene.draw_in_window()?;
                         saved::keep(&card, scene.camera.size.map(|own| own as i32), to);
@@ -490,7 +525,7 @@ fn shows(
             scene.told.take().into_iter().for_each(picked);
             scene.lays_tiles();
             let laid = scene.laying.as_mut().and_then(Plot::news);
-            laid.into_iter().for_each(|own| timed(Timed::Plot(own)));
+            laid.into_iter().for_each(|own| timed(Timed::Plot(own.into())));
             scene.piece.take().into_iter().for_each(|own| timed(Timed::About(own)));
             let is_gone = scene.model.is_gone();
             if gone.replace(is_gone) != Some(is_gone) {

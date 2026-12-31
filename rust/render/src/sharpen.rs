@@ -35,10 +35,8 @@ impl Sharpening {
         let size = averaged.size;
         self.edges.ready(gl, size, 0)?;
         self.sharp.ready(gl, size, 0)?;
-        unsafe {
-            for what in [BLEND, DEPTH_TEST, CULL_FACE, POLYGON_OFFSET_FILL] {
-                (gl.glDisable)(what);
-            }
+        for what in [BLEND, DEPTH_TEST, CULL_FACE, POLYGON_OFFSET_FILL] {
+            gl.glDisable(what);
         }
         let [scene, glow] = [source.colors[0], source.colors[1]];
         let many = usize::from(source.samples > 0);
@@ -64,12 +62,10 @@ impl Sharpening {
             *own = Some(Program::new(gl, SCREEN, &source(self.curves.as_ref(), which))?);
         }
         let Some(program) = own else { return Ok(()) };
-        unsafe { (gl.glUseProgram)(program.id) };
+        gl.glUseProgram(program.id);
         for (unit, (name, texture)) in pictures.iter().enumerate() {
-            unsafe {
-                (gl.glActiveTexture)(TEXTURE0 + unit as u32);
-                (gl.glBindTexture)(kind, *texture);
-            }
+            gl.glActiveTexture(TEXTURE0 + unit as u32);
+            gl.glBindTexture(kind, *texture);
             program.set_one(gl, name, &Value::Ints(1, vec![unit as i32]));
         }
         let Sharpen { peak, white_point, edge } = self.numbers;
@@ -79,6 +75,8 @@ impl Sharpening {
             program.set_one(gl, name, &Value::Floats(1, vec![own as f32]));
         }
         program.set_one(gl, "u_size", &Value::Ints(2, size.to_vec()));
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound has
+        // no streams, the shader makes the corners from their numbers.
         unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         Ok(())
     }
@@ -87,7 +85,7 @@ impl Sharpening {
         self.edges.forget(gl);
         self.sharp.forget(gl);
         for program in self.programs.iter_mut().filter_map(Option::take) {
-            unsafe { (gl.glDeleteProgram)(program.id) };
+            gl.glDeleteProgram(program.id);
         }
     }
 }

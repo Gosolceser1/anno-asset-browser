@@ -70,7 +70,7 @@ impl Of {
             let wish = Wish { play, variant: 0, ground, random: &|| dice.roll() };
             let people = opening.people.as_deref().filter(|_| ruin.is_none());
             let state = picks.state;
-            let around = Around { mounts: &mounts, people, state, place, ..Around::default() };
+            let around = Around { mounts: &mounts, people, state, place };
             let mut found =
                 whole(ruin.as_ref().map_or(cfg, |own| &own.file), &around, &wish, &shelf.game);
             if picks.level.is_some() {
@@ -269,7 +269,8 @@ impl State {
 
     /// What the user picked for it in the view: state, sequence, ship, detail level and ground.
     pub(super) fn picks_on_show(&self) -> Picks {
-        Picks { model: None, ..self.plays.borrow().picks } // that is `on_show`
+        // `model` is `on_show`; the ground of the region is no part of the object.
+        Picks { model: None, on_ground: false, ..self.plays.borrow().picks }
     }
 
     pub(super) fn exports_object(&self) {

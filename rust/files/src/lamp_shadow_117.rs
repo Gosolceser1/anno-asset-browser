@@ -104,7 +104,8 @@ impl ShadowRules {
         let program = Program::open(&game.exe())?;
         let mut texts = Texts::read(game)?;
         let cube = cube(&texts).ok_or("how the faces of a lamp lie in SampleLocalShadowAtlas")?;
-        let numbers = Numbers::read(&program, cube).ok_or("the numbers of the lamps' shadows in the exe")?;
+        let numbers =
+            Numbers::read(&program, cube).ok_or("the numbers of the lamps' shadows in the exe")?;
         texts.samples = samples(&program).ok_or("cShadowSampleOffsets in the exe")?;
         Ok(Self { numbers, texts })
     }
@@ -116,16 +117,30 @@ impl Numbers {
                     66c783d40000000100 c783d8000000???????? c783dc000000???????? c783e0000000???????? \
                     c783e4000000???????? c783e8000000???????? c783ec000000???????? c783f0000000???????? \
                     c783f4000000???????? c783f8000000???????? c783fc000000????????";
-        let [scale, least, fall, keep, moving, squares, lamps, comes, goes, moving_comes, moving_goes, faces] =
-            written(program, MANAGER, code, [6, 16, 59, 69, 79, 89, 99, 109, 119, 129, 139, 149])?;
+        let [
+            scale,
+            least,
+            fall,
+            keep,
+            moving,
+            squares,
+            lamps,
+            comes,
+            goes,
+            moving_comes,
+            moving_goes,
+            faces,
+        ] = written(program, MANAGER, code, [6, 16, 59, 69, 79, 89, 99, 109, 119, 129, 139, 149])?;
         let float = |own| f64::from(f32::from_le_bytes(own));
         let bytes = |at, code: &str| Some(program.located(at, code)?.1);
         let levels = u32::from(*bytes(0x1_4247_E366, "4183f8??7224")?.get(3)?); // cmp r8d, 3; jb
         let [of_unit] = written(program, 0x1_4248_0F76, "b8????????412b4424d8", [1])?;
         let shifts = bytes(0x1_4248_0FB7, "c1e3??c1e7??")?;
         let size = bytes(0x1_4AA5_0B95, "c74587????????")?;
-        let [across, down] = [3, 5].map(|at| i32::from(u16::from_le_bytes([size[at], size[at + 1]])));
-        let is_whole = across == down && u32::from_le_bytes(of_unit) + 1 == levels && shifts[2] == shifts[5];
+        let [across, down] =
+            [3, 5].map(|at| i32::from(u16::from_le_bytes([size[at], size[at + 1]])));
+        let is_whole =
+            across == down && u32::from_le_bytes(of_unit) + 1 == levels && shifts[2] == shifts[5];
         let one = |at, code: &str| {
             let [own] = loads(program, at, &format!("{code}????????"), [8])?;
             Some(own)
@@ -166,8 +181,10 @@ impl Numbers {
 /// `offx = face % 3; offy = face / 3;` with as many faces as GetCubemapProjection has.
 fn cube(texts: &Texts) -> Option<[i32; 2]> {
     let own = words(&texts.lookup);
-    let [across, by] = ["offx = face % #", "offy = face / #"].map(|line| find(&own, line).map(|own| own[0] as usize));
-    let across = across.filter(|own| *own > 0 && by == Some(*own) && texts.axes.len().is_multiple_of(*own))?;
+    let [across, by] = ["offx = face % #", "offy = face / #"]
+        .map(|line| find(&own, line).map(|own| own[0] as usize));
+    let across = across
+        .filter(|own| *own > 0 && by == Some(*own) && texts.axes.len().is_multiple_of(*own))?;
     Some([across as i32, (texts.axes.len() / across) as i32])
 }
 
@@ -189,7 +206,8 @@ impl Texts {
         let (lighting, lights) = (read("functions_lighting_base")?, read("functions_light")?);
         let near = lights.define("LOCAL_SHADOW_NEAR_PLANE")?;
         let near = near.split_whitespace().last().and_then(|own| own.parse().ok());
-        let mut lookup = lights.structure("ShadowAtlasSlot")? + &read("functions_random")?.function("RandomFromPos")?;
+        let mut lookup = lights.structure("ShadowAtlasSlot")?
+            + &read("functions_random")?.function("RandomFromPos")?;
         for name in ["GetCubemapProjection", "ViewZToDepth", "SampleLocalShadowAtlas"] {
             lookup.push('\n');
             lookup += &lighting.function(name)?;
@@ -200,9 +218,19 @@ impl Texts {
             let own = lighting.function_giving("SplitLightingResult", light)?;
             let last = |name: &str| {
                 let (_, rest) = own.rsplit_once(name)?;
-                Some(rest.trim_start().strip_prefix('=')?.split_once(';')?.0.trim().trim_end_matches('u').to_owned())
+                Some(
+                    rest.trim_start()
+                        .strip_prefix('=')?
+                        .split_once(';')?
+                        .0
+                        .trim()
+                        .trim_end_matches('u')
+                        .to_owned(),
+                )
             };
-            let both = last(" sampleCount ").or_else(|| last(" sampleCount\t")).zip(last(" sampleRadius "));
+            let both = last(" sampleCount ")
+                .or_else(|| last(" sampleCount\t"))
+                .zip(last(" sampleRadius "));
             both.filter(|own| [&own.0, &own.1].iter().all(|own| own.parse::<f64>().is_ok()))
                 .ok_or(format!("how {light} looks into the maps"))
         };
@@ -213,7 +241,9 @@ impl Texts {
             samples: Vec::new(),
             axes: axes(&lookup).ok_or("the faces of GetCubemapProjection")?,
             lookup,
-            bias: read("model_footer")?.passage("float3 fromLight", "ldir * zBias;")?.replace("const ", ""),
+            bias: read("model_footer")?
+                .passage("float3 fromLight", "ldir * zBias;")?
+                .replace("const ", ""),
         })
     }
 }
@@ -225,7 +255,8 @@ fn axes(text: &str) -> Option<Vec<[[i32; 3]; 3]>> {
         let (across, rest) = own.split_once(',')?;
         let (down, rest) = rest.split_once(')')?;
         let (away, rest) = rest.trim_start().strip_prefix('/')?.split_once(';')?;
-        let face: usize = rest.trim_start().strip_prefix("return ")?.split_once(';')?.0.trim().parse().ok()?;
+        let face: usize =
+            rest.trim_start().strip_prefix("return ")?.split_once(';')?.0.trim().parse().ok()?;
         (face == found.len()).then_some(())?;
         let mut face = [[0; 3]; 3];
         for (own, text) in face.iter_mut().zip([across, down, away]) {
@@ -245,7 +276,11 @@ mod tests {
     #[test]
     fn the_faces_lie_as_the_shader_looks_for_them() {
         let of = |lines: &str, faces: usize| {
-            cube(&Texts { lookup: lines.into(), axes: vec![[[0; 3]; 3]; faces], ..Texts::default() })
+            cube(&Texts {
+                lookup: lines.into(),
+                axes: vec![[[0; 3]; 3]; faces],
+                ..Texts::default()
+            })
         };
         assert_eq!(of("uint offx = face % 3; uint offy = face / 3;", 6), Some([3, 2]));
         assert_eq!(of("uint offx = face % 2; uint offy = face / 2;", 6), Some([2, 3]));

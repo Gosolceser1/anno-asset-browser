@@ -37,7 +37,9 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Stack>> {
     let mut found: HashMap<String, Stack> = HashMap::new();
     for line in assets.with_tag() {
         let looks = assets.looks(&line);
-        let own = assets.first(&line, |own| down(own, &["values", "floorstackowner"]).cloned().into_iter().collect());
+        let own = assets.first(&line, |own| {
+            down(own, &["values", "floorstackowner"]).cloned().into_iter().collect()
+        });
         let Some(own) = own.first() else { continue };
         let looks = looks.into_iter().flat_map(|own| own.into_iter().enumerate());
         for (number, file) in looks.filter(|own| game.has(&own.1)) {
@@ -59,7 +61,9 @@ fn items(node: &Node) -> impl Iterator<Item = &Node> {
 fn stack(own: &Node, number: usize) -> Option<Stack> {
     let count = own.value("floorcount").trim().parse().ok().filter(|own| *own > 0)?;
     let floor = items(down(own, &["components", FIRST, "floorvariations"])?).nth(number)?;
-    let file = |name: &str| Some(floor.value(name)).filter(|own| !own.is_empty()).map(|own| resolved("", own));
+    let file = |name: &str| {
+        Some(floor.value(name)).filter(|own| !own.is_empty()).map(|own| resolved("", own))
+    };
     Some(Stack { count, floor: file("floorcfg")?, roof: file("roofcfg").unwrap_or_default() })
 }
 
@@ -81,7 +85,10 @@ pub fn pile(cfg: &str, stack: &Stack, game: &Game, found: &mut Mounted) {
         found.all.push(Mount { cfg: file.clone(), place, joint: None, label });
         below = file.clone();
     }
-    found.told.push(format!("{} floors, the most it can have; the game draws how large each is, here all are big", stack.count));
+    found.told.push(format!(
+        "{} floors, the most it can have; the game draws how large each is, here all are big",
+        stack.count
+    ));
 }
 
 #[cfg(test)]
@@ -93,7 +100,11 @@ mod tests {
 
     #[test]
     fn each_look_has_its_floors() {
-        let item = |own: &str| format!("<Item><FloorCFG>data/{own}.cfg</FloorCFG><RoofCFG>data/{own}_roof.cfg</RoofCFG></Item>");
+        let item = |own: &str| {
+            format!(
+                "<Item><FloorCFG>data/{own}.cfg</FloorCFG><RoofCFG>data/{own}_roof.cfg</RoofCFG></Item>"
+            )
+        };
         let of = |count: &str| {
             let list = format!("{}{}", item("a"), item("b"));
             let text = format!(
@@ -102,7 +113,10 @@ mod tests {
             Node::read(&text)
         };
         let own = stack(&of("3"), 1).unwrap();
-        assert_eq!(own, Stack { count: 3, floor: "data/b.cfg".into(), roof: "data/b_roof.cfg".into() });
+        assert_eq!(
+            own,
+            Stack { count: 3, floor: "data/b.cfg".into(), roof: "data/b_roof.cfg".into() }
+        );
         assert_eq!((stack(&of("3"), 2), stack(&of("0"), 0), stack(&of(""), 0)), (None, None, None));
     }
 
@@ -119,7 +133,8 @@ mod tests {
         files.sort_unstable_by_key(|own| own.0);
         for (file, stack) in files {
             let found = mounts.on(file, None, &game);
-            let at: Vec<_> = found.all.iter().map(|own| (&own.label, own.place.position[1])).collect();
+            let at: Vec<_> =
+                found.all.iter().map(|own| (&own.label, own.place.position[1])).collect();
             println!("STACK {file}: {} of {}, {at:?} {:?}", stack.count, stack.floor, found.notes);
             assert_eq!(found.all.len(), stack.count + 1, "{file}");
         }

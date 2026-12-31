@@ -7,7 +7,8 @@ use std::collections::HashMap;
 
 /// Numbers from here on are attributes.
 const FIRST_ATTRIBUTE: u16 = 0x8000;
-const MARKS: [[u8; 8]; 2] = [[8, 0, 0, 0, 0xfd, 0xff, 0xff, 0xff], [8, 0, 0, 0, 0xfe, 0xff, 0xff, 0xff]];
+const MARKS: [[u8; 8]; 2] =
+    [[8, 0, 0, 0, 0xfd, 0xff, 0xff, 0xff], [8, 0, 0, 0, 0xfe, 0xff, 0xff, 0xff]];
 const PADDING: usize = 8;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -82,11 +83,7 @@ pub enum Met<'t, 'a> {
 /// file: only what lies in one of the *lists*, at any depth, becomes a tree, one tag after the
 /// other. A list in another list is a part of that. None: these are no FileDB bytes; then nothing
 /// was told.
-pub fn visit<'a>(
-    data: &'a [u8],
-    lists: &[&str],
-    mut tells: impl FnMut(Met<'_, 'a>),
-) -> Option<()> {
+pub fn visit<'a>(data: &'a [u8], lists: &[&str], mut tells: impl FnMut(Met<'_, 'a>)) -> Option<()> {
     let (nodes, names) = parts(data)?;
     if nodes.clone().any(|own| own.is_none()) {
         return None;
@@ -211,7 +208,9 @@ impl<'a> Iterator for Nodes<'a> {
 /// A count, that many numbers, then the names.
 pub(crate) fn table(data: &[u8], at: usize) -> Option<Names> {
     let count = four(data, at)?;
-    let mut names = data.get(at.checked_add(count.checked_mul(2)?)?.checked_add(4)?..)?.split(|&letter| letter == 0);
+    let mut names = data
+        .get(at.checked_add(count.checked_mul(2)?)?.checked_add(4)?..)?
+        .split(|&letter| letter == 0);
     (0..count).map(|index| Some((two(data, at + 4 + 2 * index)?, text(names.next()?)))).collect()
 }
 
@@ -268,7 +267,8 @@ mod tests {
     #[test]
     fn a_marked_file_is_padded() {
         let node = |size: u32, number: u32| [size.to_le_bytes(), number.to_le_bytes()].concat();
-        let mut data = [node(0, 2), node(1, 0x8001), vec![5, 0, 0, 0, 0, 0, 0, 0], node(0, 0)].concat();
+        let mut data =
+            [node(0, 2), node(1, 0x8001), vec![5, 0, 0, 0, 0, 0, 0, 0], node(0, 0)].concat();
         let tags = data.len() as u32;
         data.extend([&1_u32.to_le_bytes()[..], &[2, 0], b"Box\0"].concat());
         let attributes = data.len() as u32;

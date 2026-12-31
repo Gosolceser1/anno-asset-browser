@@ -1,7 +1,7 @@
 //! The card in the corner of an open exploded view: what the game's files say about the object
 //! (app/exploded_card.py, app/goods_line.py). It is a window of its own over the picture.
 use std::cell::{Cell, RefCell};
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 use std::rc::Rc;
 
 use anno_files::facts::{Facts, Good};
@@ -107,16 +107,14 @@ impl Card {
 
     /// Makes its window; this card must stay where it is as long as that is there.
     pub fn make(&self, owner: Pointer) -> Result<(), String> {
-        let (class, none) = (class("AnnoCard", answers), null_mut());
-        unsafe {
-            let (class, module) = (class.as_ptr(), GetModuleHandleW(null()));
+        let class = class("AnnoCard", answers);
+        {
             let style = CHILD & !0x1000_0000; // not to be seen yet
-            let own =
-                CreateWindowExW(0, class, null(), style, 0, 0, 0, 0, owner, none, module, none);
+            let own = makes_window(&class, "", [0, style], [0, 0, 0, 0], owner);
             if own.is_null() {
                 return Err(failed("the card"));
             }
-            SetWindowLongPtrW(own, USER_DATA, &raw const *self as isize);
+            keeps_state(own, &raw const *self);
             self.window.set(own);
         }
         Ok(())
@@ -125,7 +123,7 @@ impl Card {
     pub fn hides(&self) {
         self.taken.set([0; 2]);
         self.rests.ends(self.window.get());
-        unsafe { ShowWindow(self.window.get(), 0) };
+        ShowWindow(self.window.get(), 0);
     }
 
     pub fn takes(&self, number: usize) -> Option<Press> {
@@ -147,7 +145,7 @@ impl Card {
         let is_it = |own: &Spot| own.press.is_some() && fits(&own.text);
         let Some(number) = self.spots.borrow().iter().position(is_it) else { return false };
         // As a click on it does, after the step.
-        unsafe { PostMessageW(GetParent(self.window.get()), PRESSED, number, 0) };
+        posts(GetParent(self.window.get()), PRESSED, number, 0);
         true
     }
 
@@ -305,11 +303,9 @@ impl Card {
         self.look.replace(Some((theme, letters)));
         self.taken.set([edge + across, edge + down]);
         let (window, x, y) = (self.window.get(), picture.left + edge, picture.bottom - edge - down);
-        unsafe {
-            // Over the picture (HWND_TOP is 0), without taking the keyboard.
-            SetWindowPos(window, null_mut(), x, y, across, down, 0x10 | 0x40);
-            InvalidateRect(window, null(), 0);
-        }
+        // Over the picture (HWND_TOP is 0), without taking the keyboard.
+        SetWindowPos(window, null_mut(), x, y, across, down, 0x10 | 0x40);
+        draws_anew(window, None, false);
         true
     }
 
@@ -360,7 +356,7 @@ pub fn plain(summary: &str) -> Option<&str> {
 /// What stands there, and how far it goes across and down.
 fn told(letters: &Letters, own: &Shown, smalls: &Smalls, less: Less) -> (Vec<Spot>, [i32; 2]) {
     let none = |_: &str, _: i32| None;
-    let smalls = Some(smalls).filter(|_| !less.is_brief);
+    let smalls = (!less.is_brief).then_some(smalls);
     let mut left = less.groups;
     let mut rows = Rows::new(letters, &none, less);
     rows.text(&own.title, Font::Bold, true);
@@ -647,9 +643,19 @@ impl<'a> Rows<'a> {
     }
 }
 
+impl Drop for Card {
+    fn drop(&mut self) {
+        forgets_state(self.window.get());
+    }
+}
+
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `Card` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
+    // SAFETY: `make` gives the address of a card that stays where it is, and `drop` takes it back.
+    // What this does not answer goes on to Windows as it came.
     unsafe {
-        let own = (GetWindowLongPtrW(window, USER_DATA) as *const Card).as_ref();
+        let own = state_of::<Card>(window);
         let Some(own) = own else { return DefWindowProcW(window, kind, word, long) };
         match kind {
             PAINT => paints(window, |device, whole| own.draw(device, whole)),
@@ -673,7 +679,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
                 own.rests.ends(window);
                 let (x, y) = (i32::from(long as u16 as i16), i32::from((long >> 16) as u16 as i16));
                 if let Some(number) = own.at(x, y) {
-                    PostMessageW(GetParent(window), PRESSED, number, 0);
+                    posts(GetParent(window), PRESSED, number, 0);
                 }
             }
             _ => return DefWindowProcW(window, kind, word, long),

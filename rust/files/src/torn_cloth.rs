@@ -9,7 +9,8 @@ use crate::shadow::{find, words};
 /// What shows it, as a material names it.
 pub const EFFECT: &str = "cloth.fx";
 /// What is added to the damage twice, and what is taken away after that.
-const DARKER: &str = "clamp ( alpha , 0 , damage + # ) ; l / = damage + # ; l = saturate ( l - # ) ;";
+const DARKER: &str =
+    "clamp ( alpha , 0 , damage + # ) ; l / = damage + # ; l = saturate ( l - # ) ;";
 /// And what more is left than the alpha test asks for: in Anno 1800 that is a number of the material.
 const THINNER_1800: &str = "damage = saturate ( damage - cAlphaRef - # ) ;";
 const THINNER_117: &str = "damage = saturate ( damage - MATERIAL_ALPHA_REF - # ) ;";
@@ -17,7 +18,8 @@ const THINNER_117: &str = "damage = saturate ( damage - MATERIAL_ALPHA_REF - # )
 /// The numbers of both, in this order.
 pub fn read(game: &Game) -> Result<[f64; 4], String> {
     let text = words(&String::from_utf8_lossy(&game.bytes(FILE)?));
-    numbers(game.which, &text).ok_or_else(|| format!("NOT FOUND: what damage does to cloth ({FILE})"))
+    numbers(game.which, &text)
+        .ok_or_else(|| format!("NOT FOUND: what damage does to cloth ({FILE})"))
 }
 
 fn numbers(which: Which, text: &[String]) -> Option<[f64; 4]> {
@@ -34,7 +36,8 @@ mod tests {
 
     #[test]
     fn the_shader_says_the_numbers() {
-        let text = "l = clamp(alpha, 0, damage + 0.5);\n l /= damage + 0.25; l = saturate(l - 0.125);
+        let text =
+            "l = clamp(alpha, 0, damage + 0.5);\n l /= damage + 0.25; l = saturate(l - 0.125);
             damage = saturate(damage - MATERIAL_ALPHA_REF - 2.0);";
         assert_eq!(numbers(Which::Anno117, &words(text)), Some([0.5, 0.25, 0.125, 2.0]));
         // The other game has another limit there.

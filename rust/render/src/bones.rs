@@ -37,21 +37,19 @@ impl Bones {
         self.rows.resize(across * down, [0.0; 16]);
         let size = ((across * TEXELS) as i32, down as i32);
         self.turns();
-        unsafe {
-            if self.texture == 0 {
-                (gl.glGenTextures)(1, &mut self.texture);
+        if self.texture == 0 {
+            gl.makes_texture(&mut self.texture);
+        }
+        self.bind(gl);
+        let (size_now, form) = ([size.0, size.1], (RGBA, FLOAT));
+        if self.size == size {
+            gl.takes_again(TEXTURE_2D, size_now, form, &self.rows);
+        } else {
+            gl.takes_flat(TEXTURE_2D, 0, RGBA32F, size_now, form, &self.rows);
+            for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
+                gl.glTexParameteri(TEXTURE_2D, what, NEAREST);
             }
-            self.bind(gl);
-            let pixels = self.rows.as_ptr().cast();
-            if self.size == size {
-                (gl.glTexSubImage2D)(TEXTURE_2D, 0, 0, 0, size.0, size.1, RGBA, FLOAT, pixels);
-            } else {
-                (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA32F, size.0, size.1, 0, RGBA, FLOAT, pixels);
-                for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                    (gl.glTexParameteri)(TEXTURE_2D, what, NEAREST);
-                }
-                self.size = size;
-            }
+            self.size = size;
         }
     }
 
@@ -81,26 +79,24 @@ impl Bones {
     }
 
     pub fn bind(&self, gl: &Gl) {
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + UNIT);
-            (gl.glBindTexture)(TEXTURE_2D, self.texture);
-        }
+        gl.glActiveTexture(TEXTURE0 + UNIT);
+        gl.glBindTexture(TEXTURE_2D, self.texture);
     }
 
     /// What the card has, for a comparison.
     pub fn read(&self, gl: &Gl) -> Vec<[f32; 16]> {
         let mut found = vec![[0.0f32; 16]; self.size.0 as usize / TEXELS * self.size.1 as usize];
-        let (mut frame, mut before) = (0, 0);
-        unsafe {
-            (gl.glGetIntegerv)(FRAMEBUFFER_BINDING, &mut before);
-            (gl.glGenFramebuffers)(1, &mut frame);
-            (gl.glBindFramebuffer)(FRAMEBUFFER, frame);
-            (gl.glFramebufferTexture2D)(FRAMEBUFFER, COLOR_PLACE, TEXTURE_2D, self.texture, 0);
-            let (across, down) = self.size;
-            (gl.glReadPixels)(0, 0, across, down, RGBA, FLOAT, found.as_mut_ptr().cast());
-            (gl.glBindFramebuffer)(FRAMEBUFFER, before as u32);
-            (gl.glDeleteFramebuffers)(1, &frame);
-        }
+        let (mut frame, before) = (0, gl.bound_frame());
+        gl.makes_frame(&mut frame);
+        gl.glBindFramebuffer(FRAMEBUFFER, frame);
+        gl.glFramebufferTexture2D(FRAMEBUFFER, COLOR_PLACE, TEXTURE_2D, self.texture, 0);
+        let (across, down) = self.size;
+        let into = found.as_mut_ptr().cast();
+        // SAFETY: the context is current on this thread (`Gl::load`); the list has room for across * down
+        // texels of four floats: a matrix is TEXELS of them.
+        unsafe { (gl.glReadPixels)(0, 0, across, down, RGBA, FLOAT, into) };
+        gl.glBindFramebuffer(FRAMEBUFFER, before);
+        gl.deletes_frame(frame);
         found.truncate(self.count as usize);
         found
     }
@@ -117,7 +113,7 @@ impl Bones {
     }
 
     pub fn forget(&mut self, gl: &Gl) {
-        unsafe { (gl.glDeleteTextures)(2, [self.texture, self.before.0].as_ptr()) };
+        gl.deletes_textures(&[self.texture, self.before.0]);
         *self = Self::default();
     }
 }

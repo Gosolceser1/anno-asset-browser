@@ -58,7 +58,8 @@ fn walk(path: &Path, own: &mut Audit) -> Result<(), String> {
         }
         let end = at - if flags & ONE_PIECE != 0 { shape.sizes() } else { 0 };
         let start = end.checked_sub(stored).filter(|&start| start >= free);
-        let start = start.ok_or(format!("the list of the block at {at:#x} begins in the block before"))?;
+        let start =
+            start.ok_or(format!("the list of the block at {at:#x} begins in the block before"))?;
         own.files += start - free;
         own.lists += at - start;
         own.blocks += 1;
@@ -74,7 +75,12 @@ fn walk(path: &Path, own: &mut Audit) -> Result<(), String> {
 }
 
 /// Read all archives of the *game* from the disk again and unpack *samples* files of each.
-pub fn audit(game: &Game, samples: usize, stop: &AtomicBool, told: impl Fn(Progress) + Sync) -> Vec<Audit> {
+pub fn audit(
+    game: &Game,
+    samples: usize,
+    stop: &AtomicBool,
+    told: impl Fn(Progress) + Sync,
+) -> Vec<Audit> {
     // Also those that could not be read when the game was opened.
     let mut archives: Vec<(&str, &Path)> = Vec::new();
     // The files of a mod lie in a folder, which is no archive to be checked.
@@ -97,10 +103,13 @@ pub fn audit(game: &Game, samples: usize, stop: &AtomicBool, told: impl Fn(Progr
                 for entry in all.into_iter().step_by(step).take(samples) {
                     let files = [Live { archive: &own, entry }];
                     let results = archive::with_bytes_until(stop, &files, |file, bytes| {
-                        (bytes.len() as u64 != file.entry.size).then(|| format!("{}: another size", file.entry.name))
+                        (bytes.len() as u64 != file.entry.size)
+                            .then(|| format!("{}: another size", file.entry.name))
                     });
                     found.tried += 1;
-                    found.wrong.extend(results.into_iter().filter_map(|own| own.unwrap_or_else(Some)));
+                    found
+                        .wrong
+                        .extend(results.into_iter().filter_map(|own| own.unwrap_or_else(Some)));
                 }
             }
         }
@@ -160,7 +169,14 @@ mod tests {
 
     #[test]
     fn every_byte_of_a_whole_archive_is_known() {
-        let own = Audit { size: 824 + 100 + 16, blocks: 1, heads: 824, files: 100, lists: 16, ..Audit::default() };
+        let own = Audit {
+            size: 824 + 100 + 16,
+            blocks: 1,
+            heads: 824,
+            files: 100,
+            lists: 16,
+            ..Audit::default()
+        };
         assert!(own.is_good());
         assert_eq!(Audit { size: own.size + 5, ..own }.unexplained(), 5);
     }

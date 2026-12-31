@@ -23,16 +23,21 @@ struct Sha1 {
 
 impl Sha1 {
     fn new() -> Self {
-        Self { state: [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0], rest: Vec::new(), long: 0 }
+        Self {
+            state: [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0],
+            rest: Vec::new(),
+            long: 0,
+        }
     }
 
     fn part(&mut self, part: &[u8]) {
         let mut words = [0_u32; 80];
-        for (word, four) in words.iter_mut().zip(part.chunks_exact(4)) {
+        for (word, four) in words.iter_mut().zip(part.as_chunks::<4>().0.iter()) {
             *word = u32::from_be_bytes([four[0], four[1], four[2], four[3]]);
         }
         for at in 16..80 {
-            words[at] = (words[at - 3] ^ words[at - 8] ^ words[at - 14] ^ words[at - 16]).rotate_left(1);
+            words[at] =
+                (words[at - 3] ^ words[at - 8] ^ words[at - 14] ^ words[at - 16]).rotate_left(1);
         }
         let [mut a, mut b, mut c, mut d, mut e] = self.state;
         for (at, word) in words.iter().enumerate() {
@@ -42,7 +47,12 @@ impl Sha1 {
                 2 => (b & c | b & d | c & d, 0x8F1BBCDC_u32),
                 _ => (b ^ c ^ d, 0xCA62C1D6),
             };
-            let next = a.rotate_left(5).wrapping_add(mix).wrapping_add(e).wrapping_add(own).wrapping_add(*word);
+            let next = a
+                .rotate_left(5)
+                .wrapping_add(mix)
+                .wrapping_add(e)
+                .wrapping_add(own)
+                .wrapping_add(*word);
             (e, d, c, b, a) = (d, c, b.rotate_left(30), a, next);
         }
         for (own, now) in self.state.iter_mut().zip([a, b, c, d, e]) {
@@ -62,9 +72,9 @@ impl Sha1 {
             let rest = std::mem::take(&mut self.rest);
             self.part(&rest);
         }
-        let parts = bytes.chunks_exact(PART);
-        self.rest = parts.remainder().to_vec();
-        parts.for_each(|own| self.part(own));
+        let (parts, rest) = bytes.as_chunks::<PART>();
+        self.rest = rest.to_vec();
+        parts.iter().for_each(|own| self.part(own));
     }
 
     fn text(mut self) -> String {
@@ -75,7 +85,7 @@ impl Sha1 {
             end.push(0);
         }
         end.extend(bits.to_be_bytes());
-        end.chunks_exact(PART).for_each(|own| self.part(own));
+        end.as_chunks::<PART>().0.iter().for_each(|own| self.part(own));
         self.state.iter().map(|own| format!("{own:08x}")).collect()
     }
 }
@@ -122,7 +132,11 @@ impl Sums {
 }
 
 /// Write the list for all files below *folder* into it. When it is stopped, no list is written.
-pub fn write(folder: &Path, stop: &AtomicBool, told: impl Fn(Progress) + Sync) -> Result<Sums, String> {
+pub fn write(
+    folder: &Path,
+    stop: &AtomicBool,
+    told: impl Fn(Progress) + Sync,
+) -> Result<Sums, String> {
     let all: Vec<_> = files(folder)?.into_values().collect();
     let done = AtomicUsize::new(0);
     let results = each(&all, |own| {
@@ -183,7 +197,8 @@ pub fn verify(
     let text = fs::read_to_string(list).map_err(|why| problem(why.to_string()))?;
     let wanted = listed(&text).map_err(problem)?;
     let there = files(folder)?;
-    let both: Vec<_> = there.iter().filter_map(|(name, own)| Some((own, &wanted.get(name)?.1))).collect();
+    let both: Vec<_> =
+        there.iter().filter_map(|(name, own)| Some((own, &wanted.get(name)?.1))).collect();
     let done = AtomicUsize::new(0);
     let results = each(&both, |(own, sum)| {
         if stop.load(Ordering::Relaxed) {
@@ -194,7 +209,8 @@ pub fn verify(
         Some(is)
     });
     let missing = wanted.iter().filter(|own| !there.contains_key(own.0)).map(|own| own.1.0.clone());
-    let extra = there.iter().filter(|own| !wanted.contains_key(own.0)).map(|own| own.1.name.clone());
+    let extra =
+        there.iter().filter(|own| !wanted.contains_key(own.0)).map(|own| own.1.name.clone());
     let (missing, extra) = (missing.collect(), extra.collect());
     let mut found = Sums { listed: wanted.len(), missing, extra, ..Sums::default() };
     for ((own, _), result) in both.iter().zip(results) {

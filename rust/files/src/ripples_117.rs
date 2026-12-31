@@ -42,7 +42,10 @@ const DEFINES: &str = "data/shaders/include/defines.fxh";
 
 /// Shipped statements; an @name stands where a number is read. A changed formula fits none of them.
 const STATEMENTS: [(&str, &str); 21] = [
-    (SIMULATION, "float gamma = @gamma; float sigma = (omega <= omegaP) ? @sigma_below : @sigma_above;"),
+    (
+        SIMULATION,
+        "float gamma = @gamma; float sigma = (omega <= omegaP) ? @sigma_below : @sigma_above;",
+    ),
     (SIMULATION, "float g = @gravity;"),
     (SIMULATION, "return alpha * g2/omega5 * exp(@peak_falloff * frac4) * pow(gamma, r);"),
     (SIMULATION, "if (omega_h <= @shallow_end)"),
@@ -77,15 +80,22 @@ const STATEMENTS: [(&str, &str); 21] = [
         "const float offsetWS = @caustic_step * cBand3PatchDims / (scale * GetTextureSize(cWaveGradients).x \
          * METERS_PER_WORLD_UNIT);",
     ),
-    (MODEL_WATER, "return @caustic_base + @caustic_share * pow(@caustic_top - min(sum / weight, 1), @caustic_power);"),
+    (
+        MODEL_WATER,
+        "return @caustic_base + @caustic_share * pow(@caustic_top - min(sum / weight, 1), @caustic_power);",
+    ),
 ];
 
-const BAND: (u64, &str) =
-    (0x1_4260_B1D7, "c7 02 ?? ?? ?? ?? c7 42 04 ?? ?? ?? ?? c7 42 08 ?? ?? ?? ?? 48 83 44 24 78 0c eb");
+const BAND: (u64, &str) = (
+    0x1_4260_B1D7,
+    "c7 02 ?? ?? ?? ?? c7 42 04 ?? ?? ?? ?? c7 42 08 ?? ?? ?? ?? 48 83 44 24 78 0c eb",
+);
 const SIZE: (u64, &str) = (0x1_4235_325C, "c7 45 c7 ?? ?? ?? ?? 4c 89 41 30 4c 8d 79 18 49 bd");
 const SIZES: (u64, &str) = (0x1_4235_3544, "c7 44 24 20 ?? ?? ?? ?? 41 b1 1e 45 0f b6 c1 b2 1c");
-const START: (u64, &str) =
-    (0x1_4AFA_A0F3, "c7 83 ?? ?? ?? ?? ?? ?? ?? ?? c7 83 ?? ?? ?? ?? ff ff ff ff c5 f8 77 48 8b 5c 24 30");
+const START: (u64, &str) = (
+    0x1_4AFA_A0F3,
+    "c7 83 ?? ?? ?? ?? ?? ?? ?? ?? c7 83 ?? ?? ?? ?? ff ff ff ff c5 f8 77 48 8b 5c 24 30",
+);
 /// A 64-bit store of a number of 32 bits with its sign: x, and y above it.
 const WIND: (u64, &str) = (
     0x1_4257_124F,
@@ -98,7 +108,8 @@ impl Ripples {
         if game.which != Which::Anno117 {
             return Err("the ripples are those of Anno 117".into());
         }
-        let text = |name: &str| Ok::<_, String>(String::from_utf8_lossy(&game.bytes(name)?).into_owned());
+        let text =
+            |name: &str| Ok::<_, String>(String::from_utf8_lossy(&game.bytes(name)?).into_owned());
         let document = text(&format!("{FOLDER}{}.xml", name.to_lowercase()))?;
         let [fetch, wind_speed, directionality, depth, seed] = sea(&document)?;
         let mut numbers = Vec::new();
@@ -107,18 +118,23 @@ impl Ripples {
             if last.0 != file {
                 last = (file, words(&text(file)?));
             }
-            numbers.extend(fits(&last.1, statement).ok_or_else(|| format!("in {file}: {statement}"))?);
+            numbers
+                .extend(fits(&last.1, statement).ok_or_else(|| format!("in {file}: {statement}"))?);
         }
         let program = Program::open(&game.exe())?;
         let one = |(at, code), place, what: &str| {
-            let [found] = written(&program, at, code, [place]).ok_or(format!("{what} in the exe"))?;
+            let [found] =
+                written(&program, at, code, [place]).ok_or(format!("{what} in the exe"))?;
             Ok::<_, String>(found)
         };
-        let [patch, least, most] =
-            written(&program, BAND.0, BAND.1, [2, 9, 16]).ok_or("the band of the waves in the exe")?.map(float);
+        let [patch, least, most] = written(&program, BAND.0, BAND.1, [2, 9, 16])
+            .ok_or("the band of the waves in the exe")?
+            .map(float);
         let wind = one(WIND, 4, "the first way of the wind")?;
         let above = if i32::from_le_bytes(wind) < 0 { [0xFF; 4] } else { [0; 4] };
-        let bands = define(game, b"NUM_OCEAN_BANDS\0").filter(|&own| own >= 1.0).ok_or("NUM_OCEAN_BANDS")?;
+        let bands = define(game, b"NUM_OCEAN_BANDS\0")
+            .filter(|&own| own >= 1.0)
+            .ok_or("NUM_OCEAN_BANDS")?;
         let size = u32::from_le_bytes(one(SIZE, 3, "the size of the waves")?);
         if !(2..=4096).contains(&size) || !size.is_power_of_two() {
             return Err(format!("waves on a grid of {size}"));
@@ -154,7 +170,8 @@ impl Ripples {
 
     /// And how bright that makes the ground.
     pub fn caustic_curve(&self) -> [f64; 4] {
-        ["caustic_base", "caustic_share", "caustic_top", "caustic_power"].map(|name| self.number(name))
+        ["caustic_base", "caustic_share", "caustic_top", "caustic_power"]
+            .map(|name| self.number(name))
     }
 }
 
@@ -162,12 +179,19 @@ impl Ripples {
 fn sea(document: &str) -> Result<[f64; 5], String> {
     let water = document.split_once("<Water>").map_or("", |own| own.1);
     let mut found = [0.0; 5];
-    let tags =
-        ["CoastalWaveFetch", "CoastalWaveWindSpeed", "CoastalWaveDirectionality", "CoastalWaveOceanDepth", "WaveSeed"];
+    let tags = [
+        "CoastalWaveFetch",
+        "CoastalWaveWindSpeed",
+        "CoastalWaveDirectionality",
+        "CoastalWaveOceanDepth",
+        "WaveSeed",
+    ];
     for (own, tag) in found.iter_mut().zip(tags) {
         let rest = water.split_once(&format!("<{tag}>")).map(|own| own.1);
         let text = rest.and_then(|own| own.split('<').next());
-        *own = text.and_then(|own| own.trim().parse().ok()).ok_or_else(|| format!("{tag} of the light document"))?;
+        *own = text
+            .and_then(|own| own.trim().parse().ok())
+            .ok_or_else(|| format!("{tag} of the light document"))?;
     }
     Ok(found)
 }

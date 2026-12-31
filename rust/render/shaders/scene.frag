@@ -328,7 +328,8 @@ bool sun_part(vec3 world, out vec3 at) {
 uniform int u_kind;          // engine shader family: 0 model, 1 water, 2 glass, 3 decal
 uniform float u_time;        // seconds, for water ripples
 uniform float u_color_detail;  // gradient factor of the colour texture (texture_detail_117)
-uniform int u_face_orient;   // 1: Blender face-orientation view (blue front, red back)
+uniform int u_face_orient;   // 1: Blender face-orientation view (blue front, red back); 2: u_verdict as a colour
+uniform int u_verdict;       // of this material (renderer.rs Verdict): 0 none, 1 it fits, 2 too little, 3 too much
 uniform int u_linear_out;    // 1: write scene-linear light for the HDR composite (gl_hdr)
 // model_water.fx (u_kind 1): the material's own settings and textures.
 uniform int u_has_wall_mirror;       // Anno 117: what polished walls mirror (mirror.rs walls)
@@ -1773,6 +1774,13 @@ uniform sampler3D u_burnt_noise;        // cNoiseTex3D
 uniform sampler2DArray u_burnt_inside;  // cDamageInteriorDiffTex
 @BURNT_FUNCTIONS@
 #endif
+#ifdef FALLS
+// A building while it is taken away: ghost.fx, the shipped text (collapse.rs)
+@FALL_FUNCTIONS@
+const bool IS_FALLING = true;
+#else
+const bool IS_FALLING = false;
+#endif
 void drawn() {
     // A faded piece of the exploded view; clicks go through it.
     if (other_chunk() || u_pick == 1 && v_ghost > 0.5) discard;
@@ -1986,9 +1994,9 @@ void drawn() {
         frag = vec4(u_flat_color, 1.0);
         return;
     }
-    if (u_mode == 1 && c.a < hole_below() && u_plan.x < 0.5) discard;
+    if (u_mode == 1 && c.a < hole_below() && u_plan.x < 0.5 && !IS_FALLING) discard;
 #if defined(GL_ARB_sample_shading)
-    if (u_mode == 1 && u_plan.x < 0.5 && u_soft_alpha.y > 0.0 && gl_NumSamples > 1) {
+    if (u_mode == 1 && u_plan.x < 0.5 && !IS_FALLING && u_soft_alpha.y > 0.0 && gl_NumSamples > 1) {
         // functions.fxh:824 SoftwareAlphaToCoverage of lerp(cAlphaRef, alpha, 2) within 0 to 1.
         float shown = clamp(mix(u_soft_alpha.x, c.a, u_soft_alpha.y), 0.0, 1.0);
         if (shown <= 0.0) discard;
@@ -2003,6 +2011,19 @@ void drawn() {
     burns_through();
 #endif
     // @DEPTH_ALONE@
+    if (u_face_orient == 2) {
+        // The viewer's own: what the style check found of the material. Its picture stays to be seen in grey.
+        // Grass has no normal.
+        float turned = dot(v_normal, v_normal) > 0.0 ? abs(dot(normalize(v_normal), normalize(v_view_dir))) : 1.0;
+        vec4 picture = texture(u_tex, uv);
+        float shade = 0.55 + 0.45 * turned;
+        shade *= 0.6 + 0.8 * sqrt(clamp(dot(picture.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0));
+        vec3 base = u_verdict == 1 ? vec3(0.55, 0.62, 0.52)
+            : u_verdict == 2 ? vec3(0.16, 0.42, 0.95)
+            : u_verdict == 3 ? vec3(1.0, 0.45, 0.08) : vec3(0.24);
+        frag = vec4(base * shade, u_kind == 3 ? picture.a : 1.0);
+        return;
+    }
     if (u_face_orient == 1) {
         // Blender's Face Orientation overlay: the side the triangle winding
         // faces is blue, its back is red.  Shade lightly so shape still reads.
@@ -2640,6 +2661,17 @@ void drawn() {
             albedo *= 1.0 - clamp(planned_effect(tex, wn).x, 0.0, 1.0);
         }
     }
+#ifdef FALLS
+    // The picture as it is stored in Anno 1800, in light (.._SRGB) in Anno 117; no gloss, metal or normal of the material.
+    vec4 plain = texture(u_tex, v_uv);
+    if (u_anno_mode == 1) plain.rgb = pow(max(plain.rgb, vec3(0.0)), vec3(SURFACE_STORED));
+    wn = normalize(v_normal);
+    albedo = fall_colors(plain, v_uv, transpose(mat3(u_view)) * normalize(v_view_dir), wn);
+    roughness = 1.0 - FALL_SURFACE.x;
+    metallic = FALL_SURFACE.y;
+    texture_ao = 1.0;
+    self_shadow = 1.0;
+#endif
     if (g_crack > 0.0 || g_rim > 0.0) {     // the light takes the picture's own colour, not c
         albedo = pow(broken(pow(max(albedo, vec3(0.0)), vec3(1.0 / SURFACE_STORED))), vec3(SURFACE_STORED));
         metallic *= 1.0 - max(g_crack, g_rim);
@@ -2711,7 +2743,7 @@ void drawn() {
         float large = probe_darkening(v_world - v_apart, (u_probe_use & 8) != 0 ? geometric : wn);
         float ao = game_occlusion(texture_ao, large);
         // ghost.fx of Anno 117 turns AO and GI off, that of Anno 1800 nothing.
-        bool is_bare = is_117 && u_plan.x > 0.5;
+        bool is_bare = is_117 && (u_plan.x > 0.5 || IS_FALLING);
         if (is_bare) ao = 1.0;
         vec3 irradiance;
         if (is_117) {
@@ -2795,7 +2827,7 @@ void drawn() {
                 float so = mix(spec_occ, ao, roughness);
                 vec3 fres = fresnel_schlick_roughness(ndv, f0, roughness);
                 vec3 mirrored = spec_cube * so;
-                if (u_has_wall_mirror == 1 && u_kind == 0 && u_plan.x < 0.5) {     // SampleSpecular
+                if (u_has_wall_mirror == 1 && u_kind == 0 && u_plan.x < 0.5 && !IS_FALLING) {     // SampleSpecular
                     vec2 size = vec2(textureSize(u_ssao, 0));
                     vec4 own = texture(u_wall_mirror, gl_FragCoord.xy / size);
                     mirrored = mix(mirrored, own.rgb, own.a);
@@ -2880,6 +2912,10 @@ void drawn() {
             stone_frost.x, stone_frost.y, ivec2(gl_FragCoord.xy), v_home, stone_normal,
             stone_own_normal);
     }
+#endif
+#ifdef FALLS
+    frag = vec4(u_linear_out == 1 ? linear_lit : displayed(linear_lit), 1.0);
+    return;
 #endif
     if (u_plan.x > 0.5) {
         frag = planned(linear_lit, tex, wn);

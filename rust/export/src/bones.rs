@@ -38,7 +38,10 @@ fn stand(joint: &Joint) -> Stand {
 fn seen_from(before: &Stand, own: &Stand) -> Stand {
     let ([x, y, z, w], place) = before;
     let back = [-x, -y, -z, *w];
-    (unit(multiplied(back, own.0)), rotated(back, std::array::from_fn(|axis| own.1[axis] - place[axis])))
+    (
+        unit(multiplied(back, own.0)),
+        rotated(back, std::array::from_fn(|axis| own.1[axis] - place[axis])),
+    )
 }
 
 /// The way back from the pose of the mesh, as a skin has it.
@@ -81,20 +84,29 @@ pub struct Held {
 
 impl Bones {
     /// Write the joints of the *model* in the file *name*, moved by what is *playing*.
-    pub fn add(&mut self, model: &Model, name: &str, playing: Option<&Playing>, glb: &mut Glb) -> Held {
+    pub fn add(
+        &mut self,
+        model: &Model,
+        name: &str,
+        playing: Option<&Playing>,
+        glb: &mut Glb,
+    ) -> Held {
         let back = *self.backs.entry(name.to_owned()).or_insert_with(|| {
             let backs: Vec<[f32; 16]> = model.skeleton.iter().map(way_back).collect();
             glb.floats(&backs, None, false)
         });
         let stands: Vec<Stand> = model.skeleton.iter().map(stand).collect();
-        let is_moved = |index: usize| playing.is_none_or(|own| own.rule.is_live() || own.bound.track(index).is_some());
+        let is_moved = |index: usize| {
+            playing.is_none_or(|own| own.rule.is_live() || own.bound.track(index).is_some())
+        };
         let first = glb.nodes.len();
         let (mut roots, mut children) = (Vec::new(), vec![Vec::new(); stands.len()]);
         for (index, joint) in model.skeleton.iter().enumerate() {
-            let before = Some(usize::from(joint.parent)).filter(|_| joint.parent != NO_PARENT);
+            let before = (joint.parent != NO_PARENT).then(|| usize::from(joint.parent));
             // What a clip leaves alone with Rule::Baked stands by itself, and so does what is on it.
             let before = before.filter(|&before| is_moved(index) && is_moved(before));
-            let own = before.map_or(stands[index], |before| seen_from(&stands[before], &stands[index]));
+            let own =
+                before.map_or(stands[index], |before| seen_from(&stands[before], &stands[index]));
             match before {
                 Some(before) => children[before].push(first + index),
                 None => roots.push(first + index),
@@ -107,8 +119,16 @@ impl Bones {
         }
         let joints: Vec<usize> = (first..glb.nodes.len()).collect();
         if let Some(playing) = playing {
-            let key = (name.to_owned(), playing.file.clone(), [playing.start, playing.scale].map(f64::to_bits));
-            let moved = self.moved.entry(key).or_insert_with(|| Rc::new(samplers(joints.len(), playing, glb))).clone();
+            let key = (
+                name.to_owned(),
+                playing.file.clone(),
+                [playing.start, playing.scale].map(f64::to_bits),
+            );
+            let moved = self
+                .moved
+                .entry(key)
+                .or_insert_with(|| Rc::new(samplers(joints.len(), playing, glb)))
+                .clone();
             for (&joint, own) in joints.iter().zip(&*moved) {
                 for (&sampler, path) in own.iter().flatten().zip(["rotation", "translation"]) {
                     glb.moves(sampler, joint, path);

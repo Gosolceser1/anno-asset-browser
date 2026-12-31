@@ -130,6 +130,7 @@ fn stand(cfg: &str, [x, z]: [f32; 2], turn: f32) -> Stand {
         x: -f64::from(x), // the picture is mirrored (`Stand::place`)
         z: f64::from(z),
         turn: f64::from(turn).to_degrees(),
+        farm: 0,
     }
 }
 

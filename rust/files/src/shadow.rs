@@ -10,7 +10,8 @@ const DEFINES: &str = "data/shaders/include/defines.fxh";
 
 /// The code of Anno1800.exe that makes its rows (0x141ea0830): it multiplies each number by the size of a texel of the
 /// map, x in xmm2 and y in xmm3, and stores it at rbx + field. The 8th byte of a row and what follows stay 0.
-const MAKES_1800: (u64, &str) = (0x141EA08BD, "0f28ca f30f590d???????? 0f5bc0 f30f114b78 f30f5ed8 0f28c3 0f28cb");
+const MAKES_1800: (u64, &str) =
+    (0x141EA08BD, "0f28ca f30f590d???????? 0f5bc0 f30f114b78 f30f5ed8 0f28c3 0f28cb");
 const LENGTH_1800: usize = 0x2D0;
 const FIRST_FIELD_1800: u32 = 0x78;
 
@@ -67,9 +68,18 @@ impl ShadowRules {
             ],
             slope_scale: need("ShadowSlopeScale", first(find(&shadow, "maxScaling = #"))),
             slope_power: need("ShadowSlopePower", first(slope_power)),
-            depth_margin: need("ShadowDepthMargin", first(find(&words(MAP_CODE), "float zOffset = #"))),
-            softness: need("BRDF_SHADOW_RADIUS", first(find(&defines, "define BRDF_SHADOW_RADIUS #"))),
-            samples: need("BRDF_SHADOW_SAMPLES", first(find(&defines, "define BRDF_SHADOW_SAMPLES #"))) as u32,
+            depth_margin: need(
+                "ShadowDepthMargin",
+                first(find(&words(MAP_CODE), "float zOffset = #")),
+            ),
+            softness: need(
+                "BRDF_SHADOW_RADIUS",
+                first(find(&defines, "define BRDF_SHADOW_RADIUS #")),
+            ),
+            samples: need(
+                "BRDF_SHADOW_SAMPLES",
+                first(find(&defines, "define BRDF_SHADOW_SAMPLES #")),
+            ) as u32,
             rows: rows(game).unwrap_or_default(),
         };
         if found.rows.is_empty() {
@@ -137,7 +147,8 @@ fn made(start: u64, code: &[u8], number: impl Fn(u64) -> Option<f32>) -> Option<
             _ => return None,
         };
     }
-    let own = |field: u32, size: usize| found.get(&field).filter(|own| own.0 == size).map(|own| own.1);
+    let own =
+        |field: u32, size: usize| found.get(&field).filter(|own| own.0 == size).map(|own| own.1);
     (0..ROWS)
         .map(|row| FIRST_FIELD_1800 + ROW_BYTES * row)
         .map(|field| Some([own(field, X)?, own(field + 4, Y)?]))
@@ -174,7 +185,9 @@ pub(crate) fn words(text: &str) -> Vec<String> {
             left.find('\n').unwrap_or(left.len())
         } else if left.starts_with("/*") {
             left.find("*/").map_or(left.len(), |end| end + 2)
-        } else if first.is_ascii_digit() || (first == '.' && left[1..].starts_with(|own: char| own.is_ascii_digit())) {
+        } else if first.is_ascii_digit()
+            || (first == '.' && left[1..].starts_with(|own: char| own.is_ascii_digit()))
+        {
             left.find(|own: char| !own.is_ascii_alphanumeric() && own != '.').unwrap_or(left.len())
         } else if first.is_ascii_alphabetic() || first == '_' {
             left.find(|own: char| !own.is_ascii_alphanumeric() && own != '_').unwrap_or(left.len())

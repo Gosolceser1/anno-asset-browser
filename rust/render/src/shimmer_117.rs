@@ -194,20 +194,16 @@ impl Shimmering {
         let units = ["cTexture0", "cTexture2", "cPostGlobalDepth", "cNoiseTex3D"];
         settings.extend((0..).zip(units).map(|(unit, name)| (name, Value::Ints(1, vec![unit]))));
         let many = usize::from(frame.samples > 0);
-        unsafe {
-            for what in [BLEND, DEPTH_TEST, CULL_FACE, POLYGON_OFFSET_FILL] {
-                (gl.glDisable)(what);
-            }
-            for (unit, kind, texture) in [
-                (0, TEXTURE_2D, scene),
-                (2, frame.kind(), frame.depth),
-                (3, TEXTURE_3D, self.noise),
-            ] {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(kind, texture);
-            }
-            (gl.glActiveTexture)(TEXTURE0 + 1);
+        for what in [BLEND, DEPTH_TEST, CULL_FACE, POLYGON_OFFSET_FILL] {
+            gl.glDisable(what);
         }
+        for (unit, kind, texture) in
+            [(0, TEXTURE_2D, scene), (2, frame.kind(), frame.depth), (3, TEXTURE_3D, self.noise)]
+        {
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(kind, texture);
+        }
+        gl.glActiveTexture(TEXTURE0 + 1);
         let mut before = 0; // the first pass must not read what it draws into
         for (which, into) in [&self.strength, &self.pushed].into_iter().enumerate() {
             let program = match &mut self.programs[many][which] {
@@ -218,11 +214,9 @@ impl Shimmering {
                 }
             };
             into.begin(gl, 1);
-            unsafe {
-                (gl.glUseProgram)(program.id);
-                (gl.glBindTexture)(TEXTURE_2D, before);
-                (0..2).for_each(|unit| (gl.glBindSampler)(unit, self.smooth));
-            }
+            gl.glUseProgram(program.id);
+            gl.glBindTexture(TEXTURE_2D, before);
+            (0..2).for_each(|unit| gl.glBindSampler(unit, self.smooth));
             for (name, value) in &settings {
                 program.set_one(gl, name, value);
             }
@@ -231,10 +225,10 @@ impl Shimmering {
                 "u_into",
                 &Value::Floats(2, into.size.map(|own| own as f32).to_vec()),
             );
-            unsafe {
-                (gl.glDrawArrays)(TRIANGLES, 0, 3);
-                (0..2).for_each(|unit| (gl.glBindSampler)(unit, 0));
-            }
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is
+            // bound has no streams, the shader makes the corners from their numbers.
+            unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+            (0..2).for_each(|unit| gl.glBindSampler(unit, 0));
             before = into.colors[0];
         }
         Ok(before)
@@ -242,12 +236,10 @@ impl Shimmering {
 
     pub fn forget(&mut self, gl: &Gl) {
         for program in self.programs.iter_mut().flatten().filter_map(Option::take) {
-            unsafe { (gl.glDeleteProgram)(program.id) };
+            gl.glDeleteProgram(program.id);
         }
-        unsafe {
-            (gl.glDeleteTextures)(1, &self.noise);
-            (gl.glDeleteSamplers)(1, &self.smooth);
-        }
+        gl.deletes_texture(self.noise);
+        gl.deletes_sampler(self.smooth);
         (self.noise, self.smooth) = (0, 0);
         self.strength.forget(gl);
         self.pushed.forget(gl);
@@ -258,11 +250,9 @@ fn smooth(gl: &Gl) -> u32 {
     let mut own = 0;
     let edges = [WRAP_S, WRAP_T].map(|what| (what, CLAMP_TO_EDGE));
     let between = [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER].map(|what| (what, LINEAR));
-    unsafe {
-        (gl.glGenSamplers)(1, &mut own);
-        for (what, value) in edges.into_iter().chain(between) {
-            (gl.glSamplerParameteri)(own, what, value);
-        }
+    gl.makes_sampler(&mut own);
+    for (what, value) in edges.into_iter().chain(between) {
+        gl.glSamplerParameteri(own, what, value);
     }
     own
 }
@@ -277,31 +267,15 @@ fn with_depth(gl: &Gl, own: &Volume) -> u32 {
         (TEXTURE_MAG_FILTER, LINEAR),
         (MAX_LEVEL, last),
     ];
-    unsafe {
-        (gl.glGenTextures)(1, &mut texture);
-        (gl.glActiveTexture)(TEXTURE0 + 3);
-        (gl.glBindTexture)(TEXTURE_3D, texture);
-        (gl.glPixelStorei)(UNPACK_ALIGNMENT, 1); // the small ones have rows of one and two bytes
-        for (level, dots) in (0..).zip(&own.levels) {
-            let [across, down, deep] = own.size.map(|one| (one >> level).max(1) as i32);
-            let data = dots.as_ptr().cast();
-            (gl.glTexImage3D)(
-                TEXTURE_3D,
-                level,
-                R8,
-                across,
-                down,
-                deep,
-                0,
-                RED,
-                UNSIGNED_BYTE,
-                data,
-            );
-        }
-        (gl.glPixelStorei)(UNPACK_ALIGNMENT, 4);
-        for (what, value) in around.into_iter().chain(between) {
-            (gl.glTexParameteri)(TEXTURE_3D, what, value);
-        }
+    gl.makes_texture(&mut texture);
+    gl.glActiveTexture(TEXTURE0 + 3);
+    gl.glBindTexture(TEXTURE_3D, texture);
+    for (level, dots) in (0..).zip(&own.levels) {
+        let size = own.size.map(|one| (one >> level).max(1) as i32);
+        gl.takes_deep(TEXTURE_3D, level, R8, size, (RED, UNSIGNED_BYTE), dots);
+    }
+    for (what, value) in around.into_iter().chain(between) {
+        gl.glTexParameteri(TEXTURE_3D, what, value);
     }
     texture
 }
@@ -312,7 +286,7 @@ fn camera(own: &Seen) -> Option<[(&'static str, Value); 6]> {
     let Seen { projection, view, ground, .. } = own;
     let range = [projection[10] - 1.0, projection[10] + 1.0].map(|own| projection[14] / own);
     let mut turned = *view;
-    for column in turned.chunks_exact_mut(4) {
+    for column in turned.as_chunks_mut::<4>().0 {
         column[2] = -column[2];
     }
     let mut home = back(&turned)?;

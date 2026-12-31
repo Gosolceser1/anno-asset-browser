@@ -2,7 +2,6 @@
 //! do it: the processor never waits for what was measured. The numbers land in a uniform block
 //! that the scene shader and the depth shader read (`SunFound`).
 use std::ffi::{CStr, c_void};
-use std::ptr::null;
 
 use crate::bones::UNIT as BONES;
 use crate::gl::*;
@@ -22,18 +21,16 @@ const BYTES: isize = TEXELS as isize * 16;
 /// The buffer behind the block, with nothing in it.
 pub fn buffer(gl: &Gl) -> u32 {
     let (mut own, nothing) = (0, [0_u8; BYTES as usize]);
-    unsafe {
-        (gl.glGenBuffers)(1, &mut own);
-        (gl.glBindBuffer)(UNIFORM_BUFFER, own);
-        (gl.glBufferData)(UNIFORM_BUFFER, BYTES, nothing.as_ptr().cast(), DYNAMIC_COPY);
-    }
+    gl.makes_buffer(&mut own);
+    gl.glBindBuffer(UNIFORM_BUFFER, own);
+    gl.fills_buffer(UNIFORM_BUFFER, &nothing, DYNAMIC_COPY);
     bind(gl, own);
     own
 }
 
 /// The shaders read this one from now on.
 pub fn bind(gl: &Gl, buffer: u32) {
-    unsafe { (gl.glBindBufferBase)(UNIFORM_BUFFER, BLOCK.0, buffer) };
+    gl.glBindBufferBase(UNIFORM_BUFFER, BLOCK.0, buffer);
 }
 
 /// What the ends of one picture are worked out from.
@@ -66,7 +63,7 @@ pub struct Fit {
 impl Fit {
     pub fn new(gl: &Gl) -> Result<Self, String> {
         let mut array = 0;
-        unsafe { (gl.glGenVertexArrays)(1, &mut array) };
+        gl.makes_array(&mut array);
         let mut own = Self {
             ends: Program::new(gl, SCREEN, include_str!("../shaders/sun_ends.frag"))?,
             fit: Program::new(gl, SCREEN, include_str!("../shaders/sun_fit.frag"))?,
@@ -121,6 +118,8 @@ impl Fit {
         ] {
             self.ends.set_one(gl, name, &value);
         }
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound has
+        // no streams, the shader makes the corners from their numbers.
         unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         now.colors[0]
     }
@@ -157,20 +156,24 @@ impl Fit {
         ] {
             self.fit.set_one(gl, name, &value);
         }
-        unsafe {
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glReadBuffer)(COLOR_PLACE);
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, buffer);
-            (gl.glReadPixels)(0, 0, TEXELS, 1, RGBA, FLOAT, std::ptr::null_mut());
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, 0);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindVertexArray)(0);
-        }
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glReadBuffer(COLOR_PLACE);
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, buffer);
+        // SAFETY: the context is current on this thread (`Gl::load`); a buffer is bound for it,
+        // so null is its beginning.
+        unsafe { (gl.glReadPixels)(0, 0, TEXELS, 1, RGBA, FLOAT, std::ptr::null_mut()) };
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindVertexArray(0);
     }
 
     /// The view is another one.
     pub fn moved(&mut self, gl: &Gl) {
         if let Asked::Waits(fence) = std::mem::replace(&mut self.asked, Asked::Nothing) {
+            // SAFETY: the context is current on this thread (`Gl::load`); the driver gave this
+            // fence, and it is deleted only once, when it is taken out.
             unsafe { (gl.glDeleteSync)(fence) };
         }
     }
@@ -178,17 +181,19 @@ impl Fit {
     /// The same view again: whether its ends have arrived, as far as the card has said so.
     pub fn arrived(&mut self, gl: &Gl) -> bool {
         let Asked::Waits(fence) = self.asked else { return self.has_arrived() };
+        // SAFETY: the context is current on this thread (`Gl::load`); the driver gave this fence,
+        // and it is deleted only once, when it is taken out.
         let state = unsafe { (gl.glClientWaitSync)(fence, 0, 0) };
         if ![ALREADY_SIGNALED, CONDITION_SATISFIED].contains(&state) {
             return false;
         }
         self.moved(gl);
         let mut moving = [1.0_f32; 4];
-        unsafe {
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, self.answer);
-            (gl.glGetBufferSubData)(PIXEL_PACK_BUFFER, 0, 16, moving.as_mut_ptr().cast());
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, 0);
-        }
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, self.answer);
+        // SAFETY: the context is current on this thread (`Gl::load`); the list has four floats,
+        // 16 bytes.
+        unsafe { (gl.glGetBufferSubData)(PIXEL_PACK_BUFFER, 0, 16, moving.as_mut_ptr().cast()) };
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
         if moving[0] == 0.0 {
             self.asked = Asked::Arrived;
         }
@@ -204,33 +209,32 @@ impl Fit {
         if !matches!(self.asked, Asked::Nothing) {
             return;
         }
-        unsafe {
-            if self.answer == 0 {
-                (gl.glGenBuffers)(1, &mut self.answer);
-                (gl.glBindBuffer)(PIXEL_PACK_BUFFER, self.answer);
-                (gl.glBufferData)(PIXEL_PACK_BUFFER, 16, null(), STREAM_READ);
-            }
-            (gl.glBindFramebuffer)(READ_FRAMEBUFFER, self.both[0].buffer);
-            (gl.glReadBuffer)(COLOR_PLACE);
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, self.answer);
-            (gl.glReadPixels)(1, 0, 1, 1, RGBA, FLOAT, std::ptr::null_mut());
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, 0);
-            let fence = (gl.glFenceSync)(COMMANDS_COMPLETE, 0);
-            if !fence.is_null() {
-                self.asked = Asked::Waits(fence);
-            }
+        if self.answer == 0 {
+            gl.makes_buffer(&mut self.answer);
+            gl.glBindBuffer(PIXEL_PACK_BUFFER, self.answer);
+            gl.makes_room(PIXEL_PACK_BUFFER, 16, STREAM_READ);
+        }
+        gl.glBindFramebuffer(READ_FRAMEBUFFER, self.both[0].buffer);
+        gl.glReadBuffer(COLOR_PLACE);
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, self.answer);
+        // SAFETY: the context is current on this thread (`Gl::load`); a buffer is bound for it,
+        // so null is its beginning.
+        unsafe { (gl.glReadPixels)(1, 0, 1, 1, RGBA, FLOAT, std::ptr::null_mut()) };
+        gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
+        // SAFETY: the context is current on this thread (`Gl::load`).
+        let fence = unsafe { (gl.glFenceSync)(COMMANDS_COMPLETE, 0) };
+        if !fence.is_null() {
+            self.asked = Asked::Waits(fence);
         }
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         self.moved(gl);
         self.both.iter_mut().chain([&mut self.row]).for_each(|own| own.forget(gl));
-        unsafe {
-            (gl.glDeleteProgram)(self.ends.id);
-            (gl.glDeleteProgram)(self.fit.id);
-            (gl.glDeleteVertexArrays)(1, &self.array);
-            (gl.glDeleteBuffers)(1, &self.answer);
-        }
+        gl.glDeleteProgram(self.ends.id);
+        gl.glDeleteProgram(self.fit.id);
+        gl.deletes_array(self.array);
+        gl.deletes_buffer(self.answer);
     }
 }
 
@@ -240,18 +244,14 @@ fn floats<const N: usize>(own: &[f64; N]) -> Value {
 
 /// Use the *program* for a picture without corners of its own.
 fn begin(gl: &Gl, program: &Program, array: u32) {
-    unsafe {
-        (gl.glUseProgram)(program.id);
-        (gl.glDisable)(DEPTH_TEST);
-        (gl.glDisable)(BLEND);
-        (gl.glDisable)(CULL_FACE);
-        (gl.glBindVertexArray)(array);
-    }
+    gl.glUseProgram(program.id);
+    gl.glDisable(DEPTH_TEST);
+    gl.glDisable(BLEND);
+    gl.glDisable(CULL_FACE);
+    gl.glBindVertexArray(array);
 }
 
 fn texture_at(gl: &Gl, unit: u32, texture: u32) {
-    unsafe {
-        (gl.glActiveTexture)(TEXTURE0 + unit);
-        (gl.glBindTexture)(TEXTURE_2D, texture);
-    }
+    gl.glActiveTexture(TEXTURE0 + unit);
+    gl.glBindTexture(TEXTURE_2D, texture);
 }

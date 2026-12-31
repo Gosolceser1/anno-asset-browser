@@ -76,7 +76,7 @@ impl<'a> Reader<'a> {
         self.at == self.data.len()
     }
 
-    pub fn to_end(&mut self) {
+    pub fn skips_rest(&mut self) {
         self.at = self.data.len();
     }
 }

@@ -64,7 +64,8 @@ impl Program {
         let mut file = File::open(path).map_err(told)?;
         let mut head = Vec::new();
         file.by_ref().take(HEADER as u64).read_to_end(&mut head).map_err(told)?;
-        let (base, sections) = Self::sections(&head).ok_or(format!("{}: not a 64-bit program", path.display()))?;
+        let (base, sections) =
+            Self::sections(&head).ok_or(format!("{}: not a 64-bit program", path.display()))?;
         Ok(Self { file: RefCell::new(file), sections, base })
     }
 
@@ -96,7 +97,10 @@ impl Program {
     }
 
     fn bytes(&self, address: u64, size: usize) -> Option<Vec<u8>> {
-        let own = self.sections.iter().find(|one| (one.start..one.start + one.size).contains(&address))?;
+        let own = self
+            .sections
+            .iter()
+            .find(|one| (one.start..one.start + one.size).contains(&address))?;
         let inside = address - own.start;
         let mut found = Vec::new();
         let mut file = self.file.borrow_mut();
@@ -108,7 +112,8 @@ impl Program {
     /// Lay into *page*, all 0, what of the file is at *address* on; the first page has the headers.
     pub(crate) fn fill(&self, address: u64, page: &mut [u8]) {
         let mut put = |start: u64, offset: u64, size: u64| {
-            let (first, last) = (address.max(start), (address + page.len() as u64).min(start + size));
+            let (first, last) =
+                (address.max(start), (address + page.len() as u64).min(start + size));
             if first >= last {
                 return;
             }
@@ -150,7 +155,9 @@ impl Program {
             for start in (own.start..own.start + own.size).step_by(PIECE) {
                 // Each piece has the beginning of the next, for what lies across their border.
                 let code = self.bytes(start, PIECE + wanted.len() - 1)?;
-                for (at, part) in code.windows(wanted.len()).enumerate().filter(|(_, part)| fits(part, &wanted)) {
+                for (at, part) in
+                    code.windows(wanted.len()).enumerate().filter(|(_, part)| fits(part, &wanted))
+                {
                     if found.replace((start + at as u64, part.to_vec())).is_some() {
                         return None;
                     }
@@ -162,7 +169,12 @@ impl Program {
 
     /// The first *count* addresses in a row, each less than *step* above the one before it, of which *fits* makes
     /// something. All of the file is read for them.
-    pub fn rising<T>(&self, count: usize, step: u64, fits: impl Fn(&[u64]) -> Option<T>) -> Option<T> {
+    pub fn rising<T>(
+        &self,
+        count: usize,
+        step: u64,
+        fits: impl Fn(&[u64]) -> Option<T>,
+    ) -> Option<T> {
         let end = self.sections.iter().map(|own| own.start + own.size).max()?;
         let mut run: Vec<u64> = Vec::new();
         for own in &self.sections {
@@ -170,8 +182,9 @@ impl Program {
             for start in (own.start..own.start + own.size).step_by(PIECE) {
                 let data = self.bytes(start, PIECE)?;
                 // One more that fits nowhere ends what reaches the end of the section.
-                let last = (data.len() < PIECE || start + PIECE as u64 == own.start + own.size).then_some(0);
-                let longs = data.chunks_exact(8).map(|own| u64::from_le_bytes(own.try_into().unwrap_or_default()));
+                let last = (data.len() < PIECE || start + PIECE as u64 == own.start + own.size)
+                    .then_some(0);
+                let longs = data.as_chunks::<8>().0.iter().map(|own| u64::from_le_bytes(*own));
                 for value in longs.chain(last) {
                     if run.last().is_some_and(|&before| value > before && value - before < step) {
                         run.push(value);
@@ -202,7 +215,11 @@ impl Program {
     /// The text of four-byte letters at *address*, as the grammars in the exes have them; it ends with all bits set.
     pub fn long_text(&self, address: u64) -> Option<String> {
         let raw = self.read(address, 256)?;
-        let mut letters = raw.chunks_exact(4).map(|four| u32::from_le_bytes([four[0], four[1], four[2], four[3]]));
+        let mut letters = raw
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|four| u32::from_le_bytes([four[0], four[1], four[2], four[3]]));
         let mut text = String::new();
         loop {
             match letters.next()? {
@@ -214,8 +231,13 @@ impl Program {
 
     /// The text of two-byte letters at *address*.
     pub fn wide_text(&self, address: u64) -> Option<String> {
-        let letters: Vec<u16> =
-            self.read(address, 512)?.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).collect();
+        let letters: Vec<u16> = self
+            .read(address, 512)?
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|two| u16::from_le_bytes([two[0], two[1]]))
+            .collect();
         let end = letters.iter().position(|&letter| letter == 0)?;
         String::from_utf16(&letters[..end]).ok().filter(|text| !text.is_empty())
     }
@@ -234,7 +256,8 @@ fn bytes_of(pattern: &str) -> Option<Vec<Option<u8>>> {
 }
 
 fn fits(code: &[u8], wanted: &[Option<u8>]) -> bool {
-    code.len() == wanted.len() && code.iter().zip(wanted).all(|(byte, own)| own.is_none_or(|own| own == *byte))
+    code.len() == wanted.len()
+        && code.iter().zip(wanted).all(|(byte, own)| own.is_none_or(|own| own == *byte))
 }
 
 #[cfg(test)]
@@ -250,12 +273,20 @@ mod tests {
         code[90..93].copy_from_slice(&[0x11, 0x22, 0x33]);
         std::fs::write(&path, &code).unwrap();
         let section = Section { start: 0x1000, size: code.len() as u64, offset: 0, is_code: true };
-        let own = Program { file: RefCell::new(File::open(&path).unwrap()), sections: vec![section], base: 0 };
-        assert_eq!(own.located(0x1000, "6bca??"), Some((0x1000 + PIECE as u64 - 1, vec![0x6b, 0xca, 7])));
+        let own = Program {
+            file: RefCell::new(File::open(&path).unwrap()),
+            sections: vec![section],
+            base: 0,
+        };
+        assert_eq!(
+            own.located(0x1000, "6bca??"),
+            Some((0x1000 + PIECE as u64 - 1, vec![0x6b, 0xca, 7]))
+        );
         assert_eq!(own.located(0x1000, "11 22 33"), None);
         assert_eq!(own.located(0x1000 + 90, "11 22 33").map(|(at, _)| at), Some(0x1000 + 90));
         assert_eq!((bytes_of("??"), bytes_of("6b c")), (None, None));
-        let run: Vec<u8> = [0x1010_u64, 0x1018, 0x1020].iter().flat_map(|own| own.to_le_bytes()).collect();
+        let run: Vec<u8> =
+            [0x1010_u64, 0x1018, 0x1020].iter().flat_map(|own| own.to_le_bytes()).collect();
         code[PIECE - 16..PIECE + 8].copy_from_slice(&run); // across a border
         std::fs::write(&path, &code).unwrap();
         assert_eq!(own.rising(3, 16, |own| Some(own.to_vec())), Some(vec![0x1010, 0x1018, 0x1020]));

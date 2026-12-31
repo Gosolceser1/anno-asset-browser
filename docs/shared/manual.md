@@ -102,6 +102,8 @@ Pictures, sounds, texts and the XML of a file open in views of their own.
 **The ground.** *View* → *Ground grid* (`G`): *As in the game* is the grid of the game's own build mode; a new user starts with it.
 *As in Anno 117, slanted* is that game's second grid. *Quiet* and *Clear* are ours: a cell is one tile, each fifth line a
 little stronger. *Building plot* marks the ground that the building takes. *Ground height* moves ships and quays against the water.
+*View* → *Ground of its region* lays the land of its region under what stands on plain land (on at first, and kept); quays, coast,
+beach and water have none. It is only in the picture: exports, Blender and the numbers of the card are without it.
 
 **The card in the corner and *Info*** say what a building needs around it:
 
@@ -126,7 +128,8 @@ fields, wings or enclosures.
 1. Choose the piece at the left of the bar below the picture. The number beside it says how many you have and how many the game
    allows.
 2. Click to lay one, or hold `Shift` and drag to lay many. `R` turns the piece, in Anno 117 by an eighth, so it can stand slanted.
-3. A green piece may stand there. At a red one the bar says why not. A right-click takes a piece away, *Take all away* takes all.
+3. The piece hangs on the mouse as its real model. Where it may not stand it turns red, and the bar says why not. A right-click
+   takes a piece away, *Take all away* takes all.
 4. *Done* hides the tiles. What you laid is kept, also after a restart: *View* → *As I laid it out* shows it again.
 
 In Anno 117 you draw the fields of a farm as in the game: hold `Shift`, press beside the building and pull a rectangle. What is green
@@ -170,7 +173,8 @@ is yours again at once. *A random show for each object I open* is on at first: s
 **Several objects.** *Compare with another…* asks for a second object and shows both side by side. A right-click on an object in
 the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and removes the objects and adds more, *Save…* and
 *Load…* keep a scene, and `Ctrl+Z` undoes the last change. A production chain comes back with its carts as long as nothing in it was
-moved. In Anno 117 the turns to choose from have the slanted ones (45°, 135° …) for the buildings that the game lets stand so.
+moved. A farm that is shown with its fields comes into the scene with them, and is moved, turned, removed and saved as one.
+In Anno 117 the turns to choose from have the slanted ones (45°, 135° …) for the buildings that the game lets stand so.
 
 **Build with the mouse.** Switch on *Build on one ground* (above the build menu, or in the menu *Scene*). What you choose in the
 list now hangs on the mouse over the game's tiles instead of opening. A click builds it, a right-click takes a building
@@ -183,7 +187,12 @@ turned the same way and with the same look; `M` moves that one: the next click p
 arrange it, undo each step with `Ctrl+Z`. It is the building itself that
 hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is
 in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
-place), and you may build it anyway.
+place), and you may build it anyway. With nothing in your hand, a click on a building opens its card: goods a minute, productivity and
+what holds it back; these numbers are not counted yet, and the card says so.
+**Streets, rails, quays and canals** are pulled tile by tile: choose one in the build menu while something stands on the ground.
+A click begins it and the next click lays it; `Shift`+drag does both in one. `Shift`+click sets a point that it goes through. It goes around buildings by the own rule of each game;
+in Anno 117 by the one for right angles, slanted streets cannot be laid yet. A right-click goes back by one point or ends it, or takes a laid tile away; `Ctrl+Z` undoes. They are seen as lines on the ground only while you
+build, and a saved scene does not keep them yet. Single trees cannot be planted by hand yet.
 
 ---
 
@@ -242,6 +251,9 @@ A model that you or another modder made opens with the game's own files behind i
 - The program finds out itself for which game the model was made, by the files that it names, and changes to that game.
 - A mod's lists of changes (`<ModOps>`) count, so its buildings stand in the list and in the build menu with their names
   and prices. The list behind the card's line says what was changed, and what could not be.
+- *The game's kit of its region* (*Object* → *Inspect*) lists what the game's buildings of that region share, the most used first: models,
+  textures, effects and props that a building of yours can use to belong there. Under a file, *Buildings that use this file* names
+  the game's buildings that have it.
 - *Stand it beside the game's* puts the building on one ground between the four different buildings of the game that are nearest to
   it (its kind, its region, its size), in the same light, and the camera rides round them once. For a building on land none at
   the water is taken. *Info* says *Kind guessed* when no list of the game knows the building: then they can be the wrong ones.
@@ -394,7 +406,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 
 | Under | Lines |
 |---|---|
-| the menu itself | *Reset camera*, *Perspective*, *One frame back*, *One frame on*, *Ground height*, *Fields and modules*, *Lay out its modules*, *As I laid it out*, *Work area and trees*, *Exploded view*, *Slicing plane and round hole*, *Zoom to the selected part*, *Hide the selected part*, *Show only the selected part*, *Show all parts*, *Save picture (PNG)*, *Copy picture* |
+| the menu itself | *Reset camera*, *Perspective*, *One frame back*, *One frame on*, *Ground of its region*, *Ground height*, *Fields and modules*, *Lay out its modules*, *As I laid it out*, *Work area and trees*, *Exploded view*, *Slicing plane and round hole*, *Zoom to the selected part*, *Hide the selected part*, *Show only the selected part*, *Show all parts*, *Save picture (PNG)*, *Copy picture* |
 | *Detail level* | *Best*, *LOD 0*, *LOD 1*, *LOD 2*, *LOD 3*, *LOD 4* |
 | *Speed* | *0.1x*, *0.25x*, *0.5x*, *1x*, *2x*, *5x* |
 | *Ground grid* | *Off*, *As in the game*, *As in Anno 117, slanted*, *Quiet*, *Clear*, *Building plot* |
@@ -407,7 +419,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 |---|---|
 | the menu itself | *Add to favorites*, *Previous object*, *Next object*, *Compare with another…*, *Open in Blender*, *Export GLB…*, *Still picture (Blender)*, *Show one model* |
 | *What Extract saves* | *Object with models and textures*, *Only its images*, *Textures: full size*, *Textures: medium*, *Textures: small*, *Textures: every size* |
-| *Inspect* | *Dependencies*, *Source XML*, *Debug report*, *List props inside props too*, *Details bar* |
+| *Inspect* | *Dependencies*, *Source XML*, *The game's kit of its region*, *Buildings that use this file*, *Debug report*, *List props inside props too*, *Details bar* |
 
 ---
 

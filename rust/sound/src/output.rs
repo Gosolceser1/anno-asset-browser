@@ -95,7 +95,8 @@ impl Output {
         };
         let mut handle = std::ptr::null_mut();
         // SAFETY: both pointers are to values of this function; without a call back nothing else is kept.
-        let told = unsafe { waveOutOpen(&raw mut handle, DEFAULT_DEVICE, &raw const format, 0, 0, 0) };
+        let told =
+            unsafe { waveOutOpen(&raw mut handle, DEFAULT_DEVICE, &raw const format, 0, 0, 0) };
         match told {
             0 => Ok(Self { handle, blocks: Vec::new(), written: 0 }),
             why => Err(format!("Windows has no sound output (waveOutOpen: {why})")),

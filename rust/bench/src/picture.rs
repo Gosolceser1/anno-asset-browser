@@ -18,13 +18,15 @@ impl Picture {
 
     pub fn read(path: &str) -> Result<Self, String> {
         let file = std::fs::read(path).map_err(|why| format!("{path}: {why}"))?;
-        let own = if file.starts_with(b"\x89PNG") { Self::of_png(&file) } else { Self::of_tga(&file) };
+        let own =
+            if file.starts_with(b"\x89PNG") { Self::of_png(&file) } else { Self::of_tga(&file) };
         own.ok_or(format!("{path}: neither a PNG nor a TGA without compression, or damaged"))
     }
 
     fn of_png(file: &[u8]) -> Option<Self> {
         let own = png_read::read(file)?;
-        let pixels = own.pixels.chunks_exact(own.channels).map(|own| [own[0], own[1], own[2]]).collect();
+        let pixels =
+            own.pixels.chunks_exact(own.channels).map(|own| [own[0], own[1], own[2]]).collect();
         Some(Self { size: own.size, pixels })
     }
 
@@ -32,7 +34,8 @@ impl Picture {
         const COLORS: u8 = 2;
         const FROM_THE_TOP: u8 = 0x20;
         let head: &[u8; 18] = file.first_chunk()?;
-        let [across, down] = [12, 14].map(|at| usize::from(u16::from_le_bytes([head[at], head[at + 1]])));
+        let [across, down] =
+            [12, 14].map(|at| usize::from(u16::from_le_bytes([head[at], head[at + 1]])));
         let each = usize::from(head[16] / 8);
         if head[2] != COLORS || !(3..=4).contains(&each) || across == 0 || down == 0 {
             return None;
@@ -40,13 +43,18 @@ impl Picture {
         let first = head.len() + usize::from(head[0]);
         let bytes = file.get(first..first + across * down * each)?;
         let rows = bytes.chunks_exact(across * each);
-        let rows: Vec<&[u8]> = if head[17] & FROM_THE_TOP == 0 { rows.rev().collect() } else { rows.collect() };
-        let pixels = rows.into_iter().flat_map(|own| own.chunks_exact(each)).map(|own| [own[2], own[1], own[0]]);
+        let rows: Vec<&[u8]> =
+            if head[17] & FROM_THE_TOP == 0 { rows.rev().collect() } else { rows.collect() };
+        let pixels = rows
+            .into_iter()
+            .flat_map(|own| own.chunks_exact(each))
+            .map(|own| [own[2], own[1], own[0]]);
         Some(Self { size: [across, down], pixels: pixels.collect() })
     }
 
     pub fn write(&self, path: &str) -> Result<(), String> {
-        let file = png::packed(self.pixels.as_flattened(), self.size[0], 3).ok_or("an empty picture")?;
+        let file =
+            png::packed(self.pixels.as_flattened(), self.size[0], 3).ok_or("an empty picture")?;
         if let Some(folder) = Path::new(path).parent() {
             std::fs::create_dir_all(folder).map_err(|why| format!("{path}: {why}"))?;
         }
@@ -75,7 +83,10 @@ impl Picture {
         };
         Self {
             size,
-            pixels: (0..size[1]).flat_map(|y| (0..wide).map(move |x| [x, y])).map(|[x, y]| one(x, y)).collect(),
+            pixels: (0..size[1])
+                .flat_map(|y| (0..wide).map(move |x| [x, y]))
+                .map(|[x, y]| one(x, y))
+                .collect(),
         }
     }
 
@@ -105,7 +116,10 @@ mod tests {
 
     #[test]
     fn a_smaller_one_has_the_average() {
-        let own = Picture { size: [4, 2], pixels: [0, 2, 10, 20, 4, 6, 30, 40].map(|own| [own; 3]).to_vec() };
+        let own = Picture {
+            size: [4, 2],
+            pixels: [0, 2, 10, 20, 4, 6, 30, 40].map(|own| [own; 3]).to_vec(),
+        };
         assert_eq!(own.as_wide_as(2), Picture { size: [2, 1], pixels: vec![[3; 3], [25; 3]] });
         assert_eq!(own.as_wide_as(4), own);
         assert_eq!(own.as_wide_as(8).size, [8, 4]);

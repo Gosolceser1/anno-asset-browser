@@ -66,7 +66,8 @@ fn color(node: Option<&Node>, tag: &str) -> Option<u32> {
 /// Anno 1800: one of the `GridDiplayModes`; what it does not say is in *usual*.
 fn mode(own: Option<&Node>, usual: &Node) -> Option<Mode> {
     let from = |tag: &str| own.and_then(|own| own.number(tag)).or_else(|| usual.number(tag));
-    let border = color(own, "buildingradiuslinescolor").or_else(|| color(Some(usual), "buildingradiuslinescolor"));
+    let border = color(own, "buildingradiuslinescolor")
+        .or_else(|| color(Some(usual), "buildingradiuslinescolor"));
     Some(Mode {
         border: border?,
         thick: from("buildingradiuslinesthickness")?,
@@ -95,8 +96,18 @@ fn of_117(own: &Node) -> Option<Colors> {
     let line = own.number("borderthickness")?;
     // 0x1434f7984: that is the width of a line, and twice as much that of the edge; 0x1434f5057: every building has the
     // same number of tiles around it, which is in the exe.
-    let mode = Mode { border: color(own, "bordercolor")?, thick: line + line, more: 0.0, fades: true, line };
-    Some(Colors { fill: color(tile, "fillcolor")?, line: color(tile, "linecolor")?, modes: [mode; 3] })
+    let mode = Mode {
+        border: color(own, "bordercolor")?,
+        thick: line + line,
+        more: 0.0,
+        fades: true,
+        line,
+    };
+    Some(Colors {
+        fill: color(tile, "fillcolor")?,
+        line: color(tile, "linecolor")?,
+        modes: [mode; 3],
+    })
 }
 
 impl Said {
@@ -192,12 +203,17 @@ impl Rules {
             Which::Anno1800 => &OF_1800,
             Which::Anno117 => &OF_117,
         };
-        let names =
-            ["what makes a colour light", "the height of a picture", "the usual radius", "where it fades", "its end"];
+        let names = [
+            "what makes a colour light",
+            "the height of a picture",
+            "the usual radius",
+            "where it fades",
+            "its end",
+        ];
         let mut found = [0.0; 5];
         for ((own, &(address, code, end)), name) in found.iter_mut().zip(places).zip(names) {
-            let [number] =
-                loads(&program, address, code, [end]).ok_or(format!("{name}, for the build grid, in the exe"))?;
+            let [number] = loads(&program, address, code, [end])
+                .ok_or(format!("{name}, for the build grid, in the exe"))?;
             *own = number;
         }
         let whole = |own: [u8; 4]| f64::from(i32::from_le_bytes(own));
@@ -248,7 +264,9 @@ impl Rules {
             Around::Owner(own_radius) => (own.modes[2], Some(own_radius)),
         };
         // 0x140b251c0 and 0x1434f5036: min(20, max(int(width), int(depth)) + so many more)
-        let past = |more: f64| size.map(|[wide, deep]| (wide.trunc().max(deep.trunc()) + more.trunc()).min(self.most));
+        let past = |more: f64| {
+            size.map(|[wide, deep]| (wide.trunc().max(deep.trunc()) + more.trunc()).min(self.most))
+        };
         // 0x140b24ae9 and 0x140b24b33: Anno 1800 takes the radius of the area or of the owner as it is. Anno 117 keeps
         // that one apart (+0x488), and its grid (+0x484) is as large as around any building.
         let radius = match (self.which, reach) {
@@ -295,7 +313,16 @@ mod tests {
 
     fn rules(which: Which) -> Rules {
         let more = if which == Which::Anno117 { 10.0 } else { 0.0 };
-        Rules { which, power: 2.2, height: 1080.0, most: 20.0, usual: 10.0, more, half: 0.5, before: 1.0 }
+        Rules {
+            which,
+            power: 2.2,
+            height: 1080.0,
+            most: 20.0,
+            usual: 10.0,
+            more,
+            half: 0.5,
+            before: 1.0,
+        }
     }
 
     #[test]
@@ -325,7 +352,10 @@ mod tests {
         let missing = |region| own.grid(&said, region, None, Around::Building).is_err();
         assert!(missing(Some("Celtic")) && missing(None));
         let house = own.grid(&said, Some("Roman"), Some([3.0, 4.0]), Around::Building).unwrap();
-        assert_eq!(own.grid(&said, Some("Roman"), Some([3.0, 4.0]), Around::Area(7.0)).unwrap(), house);
+        assert_eq!(
+            own.grid(&said, Some("Roman"), Some([3.0, 4.0]), Around::Area(7.0)).unwrap(),
+            house
+        );
         assert_eq!((house.radius, house.fade), (13.0, [6.5, 13.0]));
         assert_eq!((house.thin, house.thick), (0.5 / 1080.0, 1.0 / 1080.0));
         assert_eq!(own.grid(&said, Some("Roman"), None, Around::Building).unwrap().radius, 9.0);
@@ -352,7 +382,8 @@ mod tests {
                 let [red, green, blue, covers] = parts.map(|own| f64::from(own) / 255.0);
                 [red.powf(2.2), green.powf(2.2), blue.powf(2.2), covers]
             };
-            let wanted: Vec<(&str, [[u8; 4]; 3], [f64; 5])> = match game.which {
+            type Wanted = (&'static str, [[u8; 4]; 3], [f64; 5]);
+            let wanted: Vec<Wanted> = match game.which {
                 // 16777215, -8355712, -8553091
                 Which::Anno1800 => vec![(
                     "",
@@ -368,10 +399,14 @@ mod tests {
             };
             println!("{:?}: {:x?}", game.which, said);
             for (region, colors, numbers) in wanted {
-                let own = own.grid(&said, Some(region), Some([3.0, 4.0]), Around::Building).unwrap();
+                let own =
+                    own.grid(&said, Some(region), Some([3.0, 4.0]), Around::Building).unwrap();
                 println!("{own:?}");
                 for (own, wanted) in [own.fill, own.line, own.border].into_iter().zip(colors) {
-                    let far = own.into_iter().zip(light(wanted)).map(|(own, wanted)| (f64::from(own) - wanted).abs());
+                    let far = own
+                        .into_iter()
+                        .zip(light(wanted))
+                        .map(|(own, wanted)| (f64::from(own) - wanted).abs());
                     assert!(far.into_iter().all(|own| own < 1e-6), "{wanted:?}");
                 }
                 assert_eq!([own.thin, own.thick, own.radius, own.fade[0], own.fade[1]], numbers);

@@ -66,15 +66,21 @@ struct Rules {
 
 impl Rules {
     fn read(program: &Program, sky: &str, clouds: &str) -> Result<Self, String> {
-        let bounds = "c74567????????4c8d4567488d15????????488d4db7e8????????c74567????????4c8d4567488d15";
-        let layer = written(program, 0x1425EEC64, bounds, [3, 30]).ok_or("the heights of the clouds in the exe")?;
+        let bounds =
+            "c74567????????4c8d4567488d15????????488d4db7e8????????c74567????????4c8d4567488d15";
+        let layer = written(program, 0x1425EEC64, bounds, [3, 30])
+            .ok_or("the heights of the clouds in the exe")?;
         let scale = "48c78164010000????????";
-        let scale = written(program, 0x142570DD7, scale, [7]).ok_or("the width of the weather map in the exe")?;
-        let dome = written(program, 0x142570D5A, "c78174010000????????c78178010000????????4889", [16]);
+        let scale = written(program, 0x142570DD7, scale, [7])
+            .ok_or("the width of the weather map in the exe")?;
+        let dome =
+            written(program, 0x142570D5A, "c78174010000????????c78178010000????????4889", [16]);
         let dome = dome.ok_or("the dome of the clouds in the exe")?;
         let [sky, clouds] = [sky, clouds].map(plain_words);
         fn all<const N: usize>(from: &[String], pattern: &str) -> Result<[f64; N], String> {
-            find(from, pattern).and_then(|own| own.try_into().ok()).ok_or_else(|| pattern.to_owned())
+            find(from, pattern)
+                .and_then(|own| own.try_into().ok())
+                .ok_or_else(|| pattern.to_owned())
         }
         // What the shader leaves out is left out here too.
         let _: [f64; 0] = all(&sky, "define CLOUD_CURL_DISABLE")?;
@@ -95,7 +101,8 @@ impl Rules {
             first_share: all::<2>(&sky, "SampleAtmosphere ( ray , l / # , # , atmosFlags )")?[0],
             longest: all::<1>(&sky, "l = min ( l , # )")?[0],
             steps: all::<1>(&sky, "uint numSamples = # ;")?[0],
-            more_steps: all::<3>(&sky, "numSamples + = pow ( # - dir . y , # ) * #").map(|own| [own[1], own[2]])?,
+            more_steps: all::<3>(&sky, "numSamples + = pow ( # - dir . y , # ) * #")
+                .map(|own| [own[1], own[2]])?,
             phases: [
                 all::<1>(&sky, "PhaseOctave0 = ComputeHGPhase ( # ,")?[0],
                 all::<1>(&sky, "PhaseOctave1 = ComputeHGPhase ( # ,")?[0],
@@ -122,10 +129,15 @@ impl Rules {
                 all::<1>(&clouds, "transmittance2 = pow ( transmittanceToSun , # )")?[0],
             ],
             brighter: all::<1>(&clouds, "phaseFn * = #")?[0],
-            back: [all::<1>(&clouds, "minBackscatter = #")?[0], all::<1>(&clouds, "maxBackscatter = #")?[0]],
+            back: [
+                all::<1>(&clouds, "minBackscatter = #")?[0],
+                all::<1>(&clouds, "maxBackscatter = #")?[0],
+            ],
             around: all::<1>(&clouds, "ambientStrength = #")?[0],
             by_height: all(&clouds, "Remap ( sampleHeight , # , # , # , # )")?,
-            shadow: std::array::from_fn(|at| [shadow[3 * at], shadow[3 * at + 1], shadow[3 * at + 2]]),
+            shadow: std::array::from_fn(|at| {
+                [shadow[3 * at], shadow[3 * at + 1], shadow[3 * at + 2]]
+            }),
         })
     }
 }
@@ -173,7 +185,9 @@ fn between(a: f32, b: f32, share: f32) -> f32 {
 impl Picture {
     /// One number a texel, as deep as it is wide.
     fn deep(file: &[u8]) -> Option<Self> {
-        let is_it = file.starts_with(b"DDS ") && file.get(84..88)? == b"DX10" && number(file, 128)? == ONE_NUMBER;
+        let is_it = file.starts_with(b"DDS ")
+            && file.get(84..88)? == b"DX10"
+            && number(file, 128)? == ONE_NUMBER;
         let (side, across, deep) = (number(file, 12)?, number(file, 16)?, number(file, 24)?);
         (is_it && side == across && side == deep && (1..=512).contains(&side)).then_some(())?;
         let mut left = file.get(HEADER..)?;
@@ -204,7 +218,8 @@ impl Picture {
         let is_it = file.starts_with(b"DDS ") && file.get(84..88)? == b"DX10";
         let (side, across) = (number(file, 12)?, number(file, 16)?);
         let is_it = is_it && number(file, 128)? == FOUR_NUMBERS && side == across;
-        (is_it && side.is_power_of_two() && side <= 1 << 13 && coarse < number(file, 28)?).then_some(())?;
+        (is_it && side.is_power_of_two() && side <= 1 << 13 && coarse < number(file, 28)?)
+            .then_some(())?;
         let size = |level: usize| (side >> level).div_ceil(4).pow(2) * 16;
         let read = |level: usize| {
             let (side, before) = (side >> level, (0..level).map(size).sum::<usize>());
@@ -214,7 +229,10 @@ impl Picture {
             Some((side, pixels))
         };
         let of = |(side, pixels): &(usize, Vec<u8>), k: usize| Self {
-            levels: vec![(*side, pixels.as_chunks::<4>().0.iter().map(|own| f32::from(own[k]) / 255.0).collect())],
+            levels: vec![(
+                *side,
+                pixels.as_chunks::<4>().0.iter().map(|own| f32::from(own[k]) / 255.0).collect(),
+            )],
         };
         let (fine, coarse) = (read(0)?, read(coarse)?);
         Some([of(&fine, 0), of(&fine, 1), of(&coarse, 0)])
@@ -231,7 +249,8 @@ impl Picture {
         let level = level.clamp(0.0, (self.levels.len() - 1) as f64);
         let one = |level: usize| {
             let (side, texels) = &self.levels[level];
-            let ((x, right), (y, below), (z, behind)) = (near(x, *side), near(y, *side), near(z, *side));
+            let ((x, right), (y, below), (z, behind)) =
+                (near(x, *side), near(y, *side), near(z, *side));
             let row = |y: usize, z: usize| {
                 let at = (z * side + y) * side;
                 between(texels[at + x[0]], texels[at + x[1]], right)
@@ -241,7 +260,11 @@ impl Picture {
         };
         let share = level.fract() as f32;
         let first = one(level as usize);
-        if share > 0.0 { between(first, one(level as usize + 1), share).into() } else { first.into() }
+        if share > 0.0 {
+            between(first, one(level as usize + 1), share).into()
+        } else {
+            first.into()
+        }
     }
 }
 
@@ -287,9 +310,15 @@ fn phase(g: f64, along: f64) -> f64 {
 
 impl Clouds {
     /// Those of the weather map *weather*. Err: what was not found.
-    pub fn read(game: &Game, program: &Program, weather: &str, albedo: Rgb) -> Result<Self, String> {
+    pub fn read(
+        game: &Game,
+        program: &Program,
+        weather: &str,
+        albedo: Rgb,
+    ) -> Result<Self, String> {
         let bytes = |path: &str| game.bytes(path).map_err(|_| path.to_owned());
-        let text = |path: &str| Ok::<_, String>(String::from_utf8_lossy(&bytes(path)?).into_owned());
+        let text =
+            |path: &str| Ok::<_, String>(String::from_utf8_lossy(&bytes(path)?).into_owned());
         let clouds = text("data/shaders/include/functions_clouds.fxh")?;
         let rules = Rules::read(program, &text("data/shaders/fx/sky.fx")?, &clouds)?;
         let deep = |name: &str| {
@@ -308,7 +337,14 @@ impl Clouds {
         let dense = dense().ok_or(path)?;
         let path = shipped(weather);
         let weather = Picture::weather(&bytes(&path)?, rules.empty_level as usize).ok_or(path)?;
-        Ok(Self { weather, base: deep("base_noise")?, erosion: deep("erosion_noise")?, dense, albedo, rules })
+        Ok(Self {
+            weather,
+            base: deep("base_noise")?,
+            erosion: deep("erosion_noise")?,
+            dense,
+            albedo,
+            rules,
+        })
     }
 
     /// ComputeCloudSampleHeight: 0 at the lower side of the clouds, 1 at the upper one.
@@ -326,7 +362,10 @@ impl Clouds {
         if !(0.0..=1.0).contains(&height) {
             return 0.0;
         }
-        let place = [at[0] / rules.scale + rules.shifted[0], 1.0 - (at[2] / rules.scale + rules.shifted[1])];
+        let place = [
+            at[0] / rules.scale + rules.shifted[0],
+            1.0 - (at[2] / rules.scale + rules.shifted[1]),
+        ];
         let [cover, kind, any] = &self.weather;
         if any.flat(place) < rules.empty {
             return 0.0;
@@ -335,7 +374,8 @@ impl Clouds {
         if cover < rules.least_cover {
             return 0.0;
         }
-        let row = ((kind.flat(place).min(rules.kind_limit[0]) * rules.kind_limit[1]) as usize).min(KINDS - 1);
+        let row = ((kind.flat(place).min(rules.kind_limit[0]) * rules.kind_limit[1]) as usize)
+            .min(KINDS - 1);
         let kind = &rules.kinds[row];
         let own = self.base.at(at.map(|own| own / kind.base), level);
         let own = turned(own, 1.0 - self.dense_at(height, row), 1.0);
@@ -375,7 +415,9 @@ impl Clouds {
         let own = (own * rules.brighter).max(back);
         let [from, to, low, high] = rules.by_height;
         let above = (low + (high - low) * turned(height, from, to)).clamp(0.0, 1.0);
-        each(|k| self.albedo[k] * (PI * light.strength[k] * own + rules.around * light.around[k] * above))
+        each(|k| {
+            self.albedo[k] * (PI * light.strength[k] * own + rules.around * light.around[k] * above)
+        })
     }
 
     /// What the *sky* shows in a direction, *behind*, with the clouds before it.
@@ -392,7 +434,8 @@ impl Clouds {
         at = each(|k| at[k] + towards[k] * gone);
 
         let long = ((rules.layer[1] - rules.layer[0]) / up).min(rules.longest);
-        let count = (rules.steps + (1.0 - up).powf(rules.more_steps[0]) * rules.more_steps[1]).floor();
+        let count =
+            (rules.steps + (1.0 - up).powf(rules.more_steps[0]) * rules.more_steps[1]).floor();
         let along = dot(towards, light.really);
         let phases = rules.phases.map(|g| phase(g, along));
         let length = long / count;
@@ -436,7 +479,9 @@ mod tests {
 
     #[test]
     fn a_picture_goes_on_beyond_its_edges() {
-        let own = Picture { levels: vec![(2, vec![0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0]), (1, vec![0.5])] };
+        let own = Picture {
+            levels: vec![(2, vec![0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0]), (1, vec![0.5])],
+        };
         assert_eq!(own.at([0.25, 0.3, 0.9], 0.0), 0.0);
         assert_eq!(own.at([0.75, 0.3, 0.9], 0.0), 1.0);
         assert_eq!((own.at([1.0, 0.0, 0.0], 0.0), own.at([-0.25, 0.0, 0.0], 0.0)), (0.5, 1.0));
@@ -453,7 +498,9 @@ mod tests {
     #[ignore = "needs the games"]
     fn the_clouds_of_all_lights_are_read() {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
-            let own = Game::open(folder.as_ref()).ok().filter(|own| own.which == crate::game::Which::Anno117);
+            let own = Game::open(folder.as_ref())
+                .ok()
+                .filter(|own| own.which == crate::game::Which::Anno117);
             let Some(game) = own else { continue };
             let program = Program::open(&game.exe()).unwrap();
             let folder = crate::daylight_117::FOLDER;

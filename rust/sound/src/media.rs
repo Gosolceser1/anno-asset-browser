@@ -61,7 +61,7 @@ impl Sound {
             if bits != 16 {
                 return Err(format!("samples of {bits} bits are not read"));
             }
-            data.chunks_exact(2).map(|own| i16::from_le_bytes([own[0], own[1]])).collect()
+            data.as_chunks::<2>().0.iter().map(|own| i16::from_le_bytes([own[0], own[1]])).collect()
         } else {
             return Err(format!("the sound format {kind:#x} is not read"));
         };

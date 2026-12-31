@@ -27,7 +27,8 @@ pub(super) fn settings(program: &Program) -> Option<Vec<Setting>> {
         "41 0f b6 94 b5 ?? ?? ?? ?? 49 8b 4c 24 40 0f b6 04 31 3a c2 0f 43 c2 88 04 31 48 ff c6 48 83 fe ??",
     )?;
     let largest = program.base + u64::from(number(&most, 5)?);
-    let names = names(program, program.base + u64::from(number(&table, 4)?), usize::from(most[32]))?;
+    let names =
+        names(program, program.base + u64::from(number(&table, 4)?), usize::from(most[32]))?;
     let all = names.into_iter().enumerate().map(|(index, name)| {
         let largest = u32::from_le_bytes(program.exactly(largest + 4 * index as u64)?);
         Some(Setting { name, largest: largest.try_into().ok()?, is_own: true })
@@ -55,7 +56,9 @@ fn written(program: &Program, mut at: u64, count: usize) -> Option<Levels> {
                 4
             }
             // The last step: FeedbackQualityLevel.
-            [0xc7, 0x87, ..] => return is_made.then_some(Levels { all, street_life: number(&code, 6)? }),
+            [0xc7, 0x87, ..] => {
+                return is_made.then_some(Levels { all, street_life: number(&code, 6)? });
+            }
             // What only finds the preset in memory.
             [0x48, 0x8d, 0x9f, ..] => 7,
             [0x48, 0x8b, 0x5c, 0x24, _, ..] | [0xe8, ..] => 5,
@@ -69,7 +72,8 @@ fn written(program: &Program, mut at: u64, count: usize) -> Option<Levels> {
 
 /// 0x140a6ee10, which fills the presets, and which of them 0x140a6f1c0 takes for a new game.
 pub(super) fn presets(program: &Program, count: usize) -> Option<(Vec<Levels>, usize)> {
-    let (_, usual) = program.located(0x1_40a6_f254, "c7 43 3c ?? ?? ?? ?? 8b fd 0f 1f 00 40 84 f6")?;
+    let (_, usual) =
+        program.located(0x1_40a6_f254, "c7 43 3c ?? ?? ?? ?? 8b fd 0f 1f 00 40 84 f6")?;
     let (_, code) = program.located(
         0x1_40a6_ee10,
         "83 fa ?? 0f 87 ?? ?? ?? ?? 57 48 83 ec 20 8b c2 48 8b f9 48 8d 0d ?? ?? ?? ?? 48 89 5c 24 30 \

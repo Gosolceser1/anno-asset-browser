@@ -30,6 +30,7 @@ use anno_files::scene::{self, SCENE, Stand};
 use anno_files::sequence::Play;
 use anno_files::shakes_117::Shakes;
 use anno_files::stone_text::stone_text;
+use anno_files::style_marks::Marks;
 use anno_files::surface::Mapping;
 use anno_files::surface_rules::SurfaceRules;
 use anno_files::surface_shader::SurfaceShader;
@@ -39,12 +40,12 @@ use anno_files::unshipped;
 use anno_files::water::Waters;
 use anno_files::water_shader::WaterShader;
 use anno_render::ground::{self, Outline};
+use anno_render::looks;
 use anno_render::matrix::{back, cross, dot, moved, times};
 use anno_render::over_time;
 use anno_render::scene::Block;
 use anno_render::unpacked::Pixels;
 use anno_render::wind_text::WindText;
-use anno_render::looks;
 
 use crate::burns::{Burning, Burns};
 use crate::cast::Opening;
@@ -137,6 +138,8 @@ pub struct Model {
     pub tour: Option<anno_effects::chain_ride::Ride>,
     /// The ground that it works on, for the grid; empty: none, or nobody asked for it (`areas`).
     pub area: ground::Area,
+    /// What the style check found of its pictures, when that was asked for (`style_view`).
+    pub marks: Option<Arc<Marks>>,
     /// Its radius in tiles, as the asset says it.
     pub reach: Option<f64>,
     /// It stands on the ground of its region, which shows how far its area goes.
@@ -272,7 +275,6 @@ fn gathered(name: &str, opening: &Opening, place: Place, game: &Game) -> Parts {
         mounts: mounts.as_deref().unwrap_or(&opening.mounts),
         state: opening.picks.state,
         place,
-        ..Around::default()
     };
     whole(ruin.as_ref().map_or(name, |own| &own.file), &around, &wish, game)
 }
@@ -384,13 +386,16 @@ type LooksOf =
 /// Where it stands, how wide it is by its depth, and for a soft border its half size and turn.
 type PlaceOf = (Option<[u64; 3]>, u64, Option<([u64; 2], bool)>);
 
+/// What covers each simpler level of a cloth.
+type Covering = [Vec<Option<u32>>; LEVELS];
+
 /// What a model is made of while it is read.
 struct Making<'a> {
     game: &'a Game,
     meshes: HashMap<String, Result<Rc<rdm::Model>, String>>,
     /// The simpler ones, by the finest, whether it is a cloth and what covers them: many parts have
     /// the same.
-    simpler: HashMap<(String, bool, Option<[Vec<Option<u32>>; LEVELS]>), Option<stills::Read>>,
+    simpler: HashMap<(String, bool, Option<Covering>), Option<stills::Read>>,
     /// Where the looks of a list of materials begin: parts share them.
     looks: HashMap<(LooksOf, ([u64; 4], bool)), usize>,
     /// How many numbers a model can get (`model_number`); None: not found, and told.
@@ -585,6 +590,7 @@ impl Model {
             reach: None,
             is_on_ground: false,
             cover: Default::default(),
+            marks: None,
             grid: None,
             day: None,
             lamps: None,
@@ -892,12 +898,12 @@ impl Model {
                 |why| crate::journal::tells(&format!("NOT FOUND, no colour of an owner: {why}"));
             self.owner = game.owner_color().map_err(told).ok();
         }
-        if self.looks.iter().any(|own| own.zeros != anno_files::zeros::Zeros::default()) {
-            if let Err(why) = anno_files::zeros::picture(game) {
-                crate::journal::tells(&format!("NOT FOUND, its parts are not drawn: {why}"));
-                let lacks = |own: &&mut Material| own.zeros != anno_files::zeros::Zeros::default();
-                self.looks.iter_mut().filter(lacks).for_each(|own| own.alpha = Alpha::Cut);
-            }
+        if self.looks.iter().any(|own| own.zeros != anno_files::zeros::Zeros::default())
+            && let Err(why) = anno_files::zeros::picture(game)
+        {
+            crate::journal::tells(&format!("NOT FOUND, its parts are not drawn: {why}"));
+            let lacks = |own: &&mut Material| own.zeros != anno_files::zeros::Zeros::default();
+            self.looks.iter_mut().filter(lacks).for_each(|own| own.alpha = Alpha::Cut);
         }
         if self.looks.iter().any(|own| own.thin != Thin::Whole) {
             let pattern = crate::fading::pattern(game);
@@ -1497,7 +1503,12 @@ impl Model {
         }
         let side = if is_mirrored(making.game.which) { -1.0 } else { 1.0 };
         let all = blocks.start..self.blocks.len();
-        stills.add(all, blocks.len(), (game, part, side), Waits { read, worn, stands: making.stands });
+        stills.add(
+            all,
+            blocks.len(),
+            (game, part, side),
+            Waits { read, worn, stands: making.stands },
+        );
         self.stills = Some(stills);
     }
 
@@ -1561,7 +1572,8 @@ impl Model {
     /// The ground that it stands on, but where something cuts a hole. How far the model reaches stays what it was.
     fn lays(&mut self, land: Laid, making: &mut Making) {
         self.is_on_ground = true;
-        self.cover = if is_mirrored(making.game.which) { land.cover.mirrored() } else { land.cover };
+        self.cover =
+            if is_mirrored(making.game.which) { land.cover.mirrored() } else { land.cover };
         let (matrix, mut square) = (land.place.matrix(), flat_square());
         let side = if is_mirrored(making.game.which) { -1.0 } else { 1.0 };
         if let Some(left) = holes::left_of(&matrix, side, &self.holes) {
@@ -1600,7 +1612,6 @@ impl Model {
             }
         }
     }
-
 }
 
 /// How the space of its own, in which the cloth of a *part* that stands still is stepped, comes into the view.

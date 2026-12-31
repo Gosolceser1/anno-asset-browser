@@ -190,10 +190,13 @@ pub fn called(shelf: &Shelf, file: &str) -> String {
     recorded(shelf, file).map_or_else(plain, |own| title::recording(own).into())
 }
 
+/// What the rows are called when each has to tell itself from the others, by their files.
+type Way<'a> = &'a dyn Fn(&[&str]) -> Vec<String>;
+
 /// No two rows of a section read the same: those that would get what tells them apart, first
 /// the folders in which they differ, then the name of the file as it is, at last its whole path.
 fn tells_apart(all: &mut [Lead], which: Which) {
-    let ways: [&dyn Fn(&[&str]) -> Vec<String>; 3] = [
+    let ways: [Way; 3] = [
         &title::apart,
         &|own| {
             own.iter().map(|own| own.rsplit_once('/').map_or(*own, |own| own.1).into()).collect()

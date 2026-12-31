@@ -42,8 +42,10 @@ impl TimeRules {
     pub fn read(game: &Game) -> Result<Self, String> {
         let program = Program::open(&game.exe()).map_err(|_| "Anno117.exe")?;
         let missing = |what: &str| format!("{what} of the edges over several pictures");
-        let (at, code) = program.located(SHIFTS.0, SHIFTS.1).ok_or_else(|| missing("the shifts"))?;
-        let four: [u8; 16] = pointed(&program, at, &code, 13, 13).ok_or_else(|| missing("the shifts"))?;
+        let (at, code) =
+            program.located(SHIFTS.0, SHIFTS.1).ok_or_else(|| missing("the shifts"))?;
+        let four: [u8; 16] =
+            pointed(&program, at, &code, 13, 13).ok_or_else(|| missing("the shifts"))?;
         let one = |at: usize| float([four[at], four[at + 1], four[at + 2], four[at + 3]]);
         let shifts = [[one(0), one(4)], [one(8), one(12)]];
         let number = |(name, at): (&'static str, u64)| {
@@ -51,7 +53,8 @@ impl TimeRules {
             Ok::<_, String>((name, i32::from_le_bytes(own)))
         };
         let numbers = NUMBERS.into_iter().map(number).collect::<Result<_, _>>()?;
-        let white_point = crate::color_table_117::white_point(game).ok_or_else(|| missing("the white point"))?;
+        let white_point =
+            crate::color_table_117::white_point(game).ok_or_else(|| missing("the white point"))?;
         Ok(Self { shifts, numbers, areas: game.bytes(AREAS)?, white_point })
     }
 }
@@ -69,7 +72,10 @@ mod tests {
             if game.which == Which::Anno117 {
                 let own = TimeRules::read(&game).unwrap();
                 assert_eq!(own.shifts, [[-0.25, 0.25], [0.25, -0.25]]);
-                assert_eq!(own.numbers.iter().map(|own| own.1).collect::<Vec<_>>(), [8, 8, 4, 4, 2]);
+                assert_eq!(
+                    own.numbers.iter().map(|own| own.1).collect::<Vec<_>>(),
+                    [8, 8, 4, 4, 2]
+                );
                 assert!(!own.areas.is_empty() && own.white_point > 0.0);
             }
         }

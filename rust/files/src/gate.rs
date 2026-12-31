@@ -156,9 +156,8 @@ impl Gate {
 /// *marked*: what holds the entry has left it.
 fn colors_of(entry: &Node, marked: bool) -> impl Iterator<Item = &Node> {
     let steps = entry.steps().filter(|step| step.is_type("COLOR_TRANSFORM")).enumerate();
-    let counts = move |own: &(usize, &Node)| {
-        own.0 == 0 && !marked || own.1.value("applyalways") == "1"
-    };
+    let counts =
+        move |own: &(usize, &Node)| own.0 == 0 && !marked || own.1.value("applyalways") == "1";
     steps.filter(counts).map(|own| own.1)
 }
 
@@ -378,7 +377,8 @@ mod tests {
                     </State></Config>"
                 )
             };
-            let text = format!("<Transformer>{}{}</Transformer>", step(0.6, "0"), step(0.1, second));
+            let text =
+                format!("<Transformer>{}{}</Transformer>", step(0.6, "0"), step(0.1, second));
             Node::read(&format!("<Config>{text}</Config>")).child("config").unwrap().clone()
         };
         let near = |own: Option<Color>, red: f64, alpha: f64| {

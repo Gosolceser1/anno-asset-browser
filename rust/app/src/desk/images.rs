@@ -701,7 +701,8 @@ impl Images {
         let kind = Kind::Label(Font::Usual, theme.soft, Side::Middle);
         parts.push(Part::new(below, kind, text, None).hinted(card.file.as_str()));
         self.grid.set((1, place.top, side, room));
-        (self.down.take(), self.most.take());
+        self.down.take();
+        self.most.take();
     }
 
     /// One picture, as large as the room: over it the way back, under it the ones beside it.

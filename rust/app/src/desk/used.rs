@@ -23,8 +23,11 @@ const COLUMNS: [(&str, i32, Side); 4] = [
     ("File", 300, Side::Left),
     ("Size", 80, Side::Right),
     ("Folder", 300, Side::Left),
-    ("Archive", 150, Side::Left),
+    ("", 150, Side::Left), // `Used::last`
 ];
+/// The last column: which archive a file is in, how many buildings share it, or the name of the
+/// building.
+pub const LAST: [&str; 3] = ["Archive", "Used by", "Building"];
 const BAR: i32 = 12; // the scroll bar, in pixels at 100 %
 
 #[derive(Clone, Debug, PartialEq)]
@@ -32,13 +35,14 @@ pub struct File {
     pub path: String,
     /// None: it is not in the game.
     pub size: Option<u64>,
-    pub archive: String,
+    /// What stands in the last column.
+    pub last: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Group {
-    title: &'static str,
-    files: Vec<File>,
+    pub title: &'static str,
+    pub files: Vec<File>,
 }
 
 impl Group {
@@ -59,6 +63,20 @@ fn kind_of(path: &str) -> &'static str {
 
 /// Those files in their groups, by name; a group without files is left out.
 pub fn groups(files: Vec<File>) -> Vec<Group> {
+    let mut all = in_order(files);
+    for own in &mut all {
+        own.files.sort_by_key(|own| parted(&own.path).1.to_lowercase());
+    }
+    all
+}
+
+/// All of them in one group.
+pub fn together(title: &'static str, files: Vec<File>) -> Vec<Group> {
+    if files.is_empty() { Vec::new() } else { vec![Group { title, files }] }
+}
+
+/// Those files in their groups; in each they keep their order.
+pub fn in_order(files: Vec<File>) -> Vec<Group> {
     let titles = [NOT_FOUND].into_iter().chain(KINDS.map(|own| own.0)).chain([OTHER]);
     let mut all: Vec<_> = titles.map(|title| Group { title, files: Vec::new() }).collect();
     let mut seen = HashSet::new();
@@ -70,19 +88,17 @@ pub fn groups(files: Vec<File>) -> Vec<Group> {
             own.files.push(file);
         }
     }
-    for own in &mut all {
-        own.files.sort_by_key(|own| parted(&own.path).1.to_lowercase());
-    }
     all.retain(|own| !own.files.is_empty());
     all
 }
 
-/// Only the files whose path has every word of *wanted*.
+/// Only the files whose path or last column has every word of *wanted*.
 fn narrowed(all: &[Group], wanted: &str) -> Vec<Group> {
     let wanted = wanted.to_lowercase();
     let fits = |own: &&File| {
-        let path = own.path.to_lowercase();
-        wanted.split_whitespace().all(|word| path.contains(word))
+        // A building is known by its name, which stands at the end.
+        let own = format!("{} {}", own.path, own.last).to_lowercase();
+        wanted.split_whitespace().all(|word| own.contains(word))
     };
     let narrow = |own: &Group| Group {
         title: own.title,
@@ -116,6 +132,8 @@ enum Row {
 
 #[derive(Default)]
 pub struct Used {
+    /// Of `LAST`.
+    last: Cell<usize>,
     all: RefCell<Vec<Group>>,
     /// What the search left of them.
     found: RefCell<Vec<Group>>,
@@ -137,7 +155,9 @@ fn high(letters: &Letters) -> i32 {
 }
 
 impl Used {
-    pub fn takes(&self, all: Vec<Group>) {
+    /// *last*: what its last column tells, of `LAST`.
+    pub fn takes(&self, all: Vec<Group>, last: usize) {
+        self.last.set(last);
         self.all.replace(all);
         self.narrows("");
     }
@@ -353,12 +373,11 @@ impl Used {
             on.text(&text, place, look.0, look.1, look.2);
         };
         for (own, (name, _, side)) in columns.into_iter().zip(COLUMNS) {
+            let name = if name.is_empty() { LAST[self.last.get()] } else { name };
             line(own, name, title, (Font::Bold, theme.soft, side));
         }
-        unsafe {
-            SaveDC(on.device);
-            IntersectClipRect(on.device, place.left, title.bottom, place.right, place.bottom);
-        }
+        SaveDC(on.device);
+        IntersectClipRect(on.device, place.left, title.bottom, place.right, place.bottom);
         let (rows, found) = (self.rows.borrow(), self.found.borrow());
         let (open, chosen) = (self.open.borrow(), self.chosen.borrow());
         let most = Self::fits(&place, letters) + 2;
@@ -392,7 +411,7 @@ impl Used {
                     let color = if is_chosen { theme.on_accent } else { theme.text };
                     let (folder, name) = parted(&file.path);
                     let many = file.size.map(size).unwrap_or_default();
-                    let texts = [name, &many, folder, &file.archive];
+                    let texts = [name, &many, folder, &file.last];
                     for (at, text) in texts.into_iter().enumerate() {
                         let inside = if at == 0 { letters.scaled(20) } else { 0 };
                         let [left, right] = columns[at];
@@ -402,7 +421,7 @@ impl Used {
                 }
             }
         }
-        unsafe { RestoreDC(on.device, -1) };
+        RestoreDC(on.device, -1);
         if let Some((_, thumb)) = bar {
             on.fill(thumb, if self.is_held() { theme.accent } else { theme.line });
         }
@@ -436,7 +455,7 @@ mod tests {
     use super::*;
 
     fn file(path: &str, size: Option<u64>) -> File {
-        File { path: path.into(), size, archive: String::new() }
+        File { path: path.into(), size, last: String::new() }
     }
 
     #[test]
@@ -458,10 +477,23 @@ mod tests {
     }
 
     #[test]
+    fn a_kit_keeps_its_order_and_a_building_is_found_by_its_name() {
+        let of = |path: &str, last: &str| File { last: last.into(), ..file(path, Some(1)) };
+        let all = in_order(vec![of("a/z.dds", "9 buildings"), of("a/b.dds", "2 buildings")]);
+        assert_eq!(
+            all[0].files.iter().map(|own| &*own.path).collect::<Vec<_>>(),
+            ["a/z.dds", "a/b.dds"]
+        );
+        let all = together("Buildings", vec![of("a/x.cfg", "Bakery"), of("a/y.cfg", "Mill")]);
+        assert_eq!(narrowed(&all, "bakery")[0].files[0].path, "a/x.cfg");
+        assert!(together("Buildings", Vec::new()).is_empty());
+    }
+
+    #[test]
     fn a_long_group_starts_shut_and_a_search_opens_it() {
         let used = Used::default();
         let many = (0..=MANY).map(|own| file(&format!("a/{own:03}.dds"), Some(1))).collect();
-        used.takes(groups(many));
+        used.takes(groups(many), 0);
         assert_eq!(used.rows.borrow().len(), 1);
         used.narrows("00");
         assert_eq!(used.rows.borrow().len(), 11);

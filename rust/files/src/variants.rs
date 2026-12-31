@@ -141,7 +141,8 @@ mod tests {
         let many = wanted.values().filter(|own| **own != 0).count();
         println!("{} files, {many} with variants", wanted.len());
         assert!(many > 0);
-        let other: Vec<_> = wanted.iter().filter(|(name, bits)| own.all.get(*name) != Some(*bits)).collect();
+        let other: Vec<_> =
+            wanted.iter().filter(|(name, bits)| own.all.get(*name) != Some(*bits)).collect();
         assert!(other.is_empty(), "{other:?}");
         // The quick one also has files of assets inside of others; none of those has variants.
         assert!(own.all.iter().all(|(name, bits)| *bits == 0 || wanted.contains_key(name)));

@@ -130,17 +130,13 @@ impl<'a> Pane<'a> {
             scrolled: Cell::new(0),
             whole,
         });
-        unsafe {
-            let module = GetModuleHandleW(null());
-            let (style, none) = (0x8000_0000, null_mut()); // WS_POPUP
-            let (class, name) = (class.as_ptr(), null());
-            own.window = CreateWindowExW(
-                NOT_ACTIVE, class, name, style, x, y, wide, high, owner, none, module, none,
-            );
+        {
+            let style = 0x8000_0000; // WS_POPUP
+            own.window = makes_window(&class, "", [NOT_ACTIVE, style], [x, y, wide, high], owner);
             // It only reads it, as long as the pane is there.
-            SetWindowLongPtrW(own.window, USER_DATA, (&raw const *own).cast::<Pane>() as isize);
+            keeps_state(own.window, &raw const *own);
             let small = 3_i32; // round corners, Windows 11
-            DwmSetWindowAttribute(own.window, ROUND_CORNERS, (&raw const small).cast(), 4);
+            sets_frame(own.window, ROUND_CORNERS, small);
             ShowWindow(own.window, 4); // SW_SHOWNOACTIVATE
         }
         own
@@ -181,7 +177,7 @@ impl<'a> Pane<'a> {
     }
 
     fn redraw(&self) {
-        unsafe { InvalidateRect(self.window, null(), 0) };
+        draws_anew(self.window, None, false);
     }
 
     /// The next line that can be used, round the end.
@@ -250,18 +246,14 @@ impl<'a> Pane<'a> {
 
 impl Drop for Pane<'_> {
     fn drop(&mut self) {
-        unsafe {
-            SetWindowLongPtrW(self.window, USER_DATA, 0);
-            DestroyWindow(self.window);
-        }
+        forgets_state(self.window);
+        DestroyWindow(self.window);
     }
 }
 
 /// What is free for windows on the screen at that place.
 pub fn free_at(x: i32, y: i32) -> Rect {
-    let mut info = Monitor { size: size_of::<Monitor>() as u32, ..Monitor::default() };
-    unsafe { GetMonitorInfoW(MonitorFromPoint(Point { x, y }, 2), &mut info) };
-    info.free
+    screen_at(Point { x, y }).free
 }
 
 type Answers = unsafe extern "system" fn(Pointer, u32, usize, isize) -> isize;
@@ -280,7 +272,7 @@ pub fn class_twice(name: &str, answers: Answers) -> Vec<u16> {
 fn class_of(name: &str, answers: Answers, more: u32) -> Vec<u16> {
     // Made once, as handles: the pointers of Windows may not be shared between threads.
     static ICONS: OnceLock<[usize; 2]> = OnceLock::new();
-    let small = || 16 * unsafe { GetDpiForSystem() } as usize / 96;
+    let small = || 16 * GetDpiForSystem() as usize / 96;
     let icons = ICONS.get_or_init(|| [64, small()].map(|size| emblem::icon(size) as usize));
     let name = wide(name);
     let class = Class {
@@ -289,25 +281,32 @@ fn class_of(name: &str, answers: Answers, more: u32) -> Vec<u16> {
         answers,
         class_extra: 0,
         window_extra: 0,
+        // SAFETY: null: this program itself.
         module: unsafe { GetModuleHandleW(null()) },
         icon: icons[0] as Pointer,
-        cursor: unsafe { LoadCursorW(null_mut(), ARROW) },
+        cursor: LoadCursorW(null_mut(), ARROW),
         background: null_mut(),
         menu: null(),
         name: name.as_ptr(),
         small_icon: icons[1] as Pointer,
     };
+    // SAFETY: the name ends with a 0 and lives through the call, which copies the class; `answers`
+    // is there as long as the program.
     unsafe { RegisterClassExW(&class) };
     name
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `Pane` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
+    // SAFETY: `open` keeps the pane in a box, gives its address, and `drop` takes it back. What
+    // this does not answer goes on to Windows as it came.
     unsafe {
         match kind {
             PAINT => {
-                let pane = GetWindowLongPtrW(window, USER_DATA) as *const Pane;
+                let pane = state_of::<Pane>(window);
                 paints(window, |device, _| {
-                    if let Some(pane) = pane.as_ref() {
+                    if let Some(pane) = pane {
                         pane.draw(device);
                     }
                 });
@@ -336,18 +335,16 @@ pub fn ask(
     if under.least > 0 {
         first.choose(lines.iter().position(Line::is_chosen)); // a list opens on its choice
     }
-    unsafe {
-        SetCapture(first.window);
-        SetTimer(first.window, 1, TICK, null());
-    }
+    SetCapture(first.window);
+    rings(first.window, 1, TICK);
     let mut panes = vec![first];
     let mut rests: Option<Instant> = None;
     let mut before = cursor();
-    let mut message: Message = unsafe { std::mem::zeroed() };
+    let mut message = Message::NONE;
     let taken = loop {
-        if unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } <= 0 {
+        if GetMessageW(&mut message, null_mut(), 0, 0) <= 0 {
             // The program ends: its own loop has to hear of it.
-            unsafe { PostQuitMessage(0) };
+            PostQuitMessage(0);
             break None;
         }
         let at = cursor();
@@ -382,7 +379,7 @@ pub fn ask(
             }
             TIMER => {
                 // Somebody else has the mouse, or another program is in front.
-                if unsafe { GetCapture() } != panes[0].window {
+                if GetCapture() != panes[0].window {
                     break None;
                 }
                 if rests.is_some_and(|own| own.elapsed() >= RESTS) {
@@ -427,13 +424,14 @@ pub fn ask(
                     _ => {}
                 }
             }
+            // SAFETY: GetMessageW has filled in the message, and it goes on as it came.
             _ => unsafe {
                 TranslateMessage(&message);
                 DispatchMessageW(&message);
             },
         }
     };
-    unsafe { ReleaseCapture() };
+    ReleaseCapture();
     while panes.pop().is_some() {} // the innermost goes first
     taken
 }
@@ -464,15 +462,13 @@ fn edge_of(owner: Pointer, under: &Under) -> Option<i32> {
         return None;
     }
     let (mut inside, mut at) = (Rect::default(), Point::default());
-    unsafe {
-        GetClientRect(owner, &mut inside);
-        ClientToScreen(owner, &mut at);
-    }
+    GetClientRect(owner, &mut inside);
+    ClientToScreen(owner, &mut at);
     Some(at.x + inside.right - 4)
 }
 
 fn cursor() -> Point {
     let mut at = Point::default();
-    unsafe { GetCursorPos(&mut at) };
+    GetCursorPos(&mut at);
     at
 }

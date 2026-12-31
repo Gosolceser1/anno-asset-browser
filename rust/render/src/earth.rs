@@ -32,7 +32,7 @@ impl Earth {
             &sun_shadow::within(include_str!("../shaders/earth.frag")),
         )?;
         let mut empty = 0;
-        unsafe { (gl.glGenVertexArrays)(1, &mut empty) };
+        gl.makes_array(&mut empty);
         Ok(Self { program, empty })
     }
 
@@ -72,22 +72,22 @@ impl Earth {
             ("u_shown", floats(1, &[on.shown])),
             ("u_earth", Value::Ints(1, vec![0])),
         ];
-        unsafe {
-            (gl.glUseProgram)(self.program.id);
-            self.program.set(gl, settings);
-            self.program.set(gl, &sun_shadow::settings(sun));
-            sun_shadow::bind(gl, sun);
-            own.iter().for_each(|(name, value)| self.program.set_one(gl, name, value));
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, texture);
-            (gl.glEnable)(BLEND);
-            (gl.glBlendFuncSeparate)(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-            (gl.glDepthMask)(0);
-            (gl.glBindVertexArray)(self.empty);
-            (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, 1);
-            (gl.glBindVertexArray)(0);
-            (gl.glDepthMask)(1);
-            (gl.glDisable)(BLEND);
-        }
+        gl.glUseProgram(self.program.id);
+        self.program.set(gl, settings);
+        self.program.set(gl, &sun_shadow::settings(sun));
+        sun_shadow::bind(gl, sun);
+        own.iter().for_each(|(name, value)| self.program.set_one(gl, name, value));
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, texture);
+        gl.glEnable(BLEND);
+        gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+        gl.glDepthMask(0);
+        gl.glBindVertexArray(self.empty);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, 1) };
+        gl.glBindVertexArray(0);
+        gl.glDepthMask(1);
+        gl.glDisable(BLEND);
     }
 }

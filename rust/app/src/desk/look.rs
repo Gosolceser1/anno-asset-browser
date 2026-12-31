@@ -190,9 +190,10 @@ impl Letters {
             let line = u32::from(matches!(font, Font::Link | Font::CardLink));
             let high = -((points * share).round() * f64::from(dpi) / 72.0).round() as i32;
             let name = wide(name);
+            // SAFETY: the name ends with a 0 and lives through the call.
             unsafe { CreateFontW(high, 0, 0, 0, weight, 0, line, 0, 1, 0, 0, 5, 0, name.as_ptr()) }
         });
-        let device = unsafe { CreateCompatibleDC(null_mut()) };
+        let device = CreateCompatibleDC(null_mut());
         let mut own = Self { fonts, line: 0, high: 0, dpi, share, device };
         own.line = own.size("A", Font::Usual).1;
         own.high = (own.line + 8).max(LEAST_HIGH * dpi / 96 + 1);
@@ -205,6 +206,8 @@ impl Letters {
 
     fn size(&self, text: &str, font: Font) -> (i32, i32) {
         let (letters, mut size) = (wide(text), Point::default());
+        // SAFETY: the call reads as many letters as it is told, all but the 0 at the end, and
+        // writes one SIZE.
         unsafe {
             SelectObject(self.device, self.font(font));
             let many = letters.len() as i32 - 1;
@@ -336,11 +339,9 @@ fn cut(word: &str, has_room: impl Fn(&str) -> bool) -> Vec<String> {
 
 impl Drop for Letters {
     fn drop(&mut self) {
-        unsafe {
-            DeleteDC(self.device); // it holds one of the fonts
-            for own in self.fonts {
-                DeleteObject(own);
-            }
+        DeleteDC(self.device); // it holds one of the fonts
+        for own in self.fonts {
+            DeleteObject(own);
         }
     }
 }

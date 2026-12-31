@@ -37,6 +37,8 @@ fn spoken_in(file: &str) -> String {
         return String::new();
     }
     let (name, mut found) = (wide(&folder.replace('_', "-")), [0_u16; 80]);
+    // SAFETY: the name ends with a 0, and the call writes at most the 80 letters that there is room
+    // for.
     let long = unsafe { GetLocaleInfoEx(name.as_ptr(), ENGLISH_NAME, found.as_mut_ptr(), 80) };
     let own = String::from_utf16_lossy(&found[..(long.max(1) - 1) as usize]);
     if own.is_empty() { folder.into() } else { own }

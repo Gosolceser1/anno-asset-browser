@@ -134,7 +134,22 @@ vec3 over_background(vec3 light, float a, vec3 noise, out float left) {
     vec3 behind = linear(backdrop(a)) * (1.0 - a);
     vec3 both = max(linear(shown) - black * (1.0 - a), vec3(0.0)) + behind;
     left = dot(behind, vec3(1.0)) / max(dot(both, vec3(1.0)), 1e-6);
-    return clamp(pow(both, vec3(1.0 / 2.2)), 0.0, 1.0);
+    vec3 found = clamp(pow(both, vec3(1.0 / 2.2)), 0.0, 1.0);
+    float rim = a > 0.0 ? ground_of_region() : 0.0;
+    if (rim <= 0.0) return found;
+    // Where the ground of a region ends it goes straight over into the background. The curve and the table of a game
+    // give a light that is dimmed first another hue: a yellow band. So they get all of its light, and the share comes
+    // after them. OURS: what is some times brighter than that ground can be (a flame before it) stays as it was.
+    vec3 full = clamp(display_of(light / a, bloom) + noise, 0.0, 1.0);
+    if (u_game_light == 2 && u_graded == 1) {
+        full = color_grade_1800(full);
+        found = mix(color_grade_1800(found), found, left);
+        left = 1.0;                     // `graded_1800` leaves it as it is
+    }
+    vec3 ground = linear(full) * a;
+    float more = dot(max(linear(shown) - black, vec3(0.0)), vec3(1.0)) / max(dot(ground, vec3(1.0)), 1e-6);
+    rim *= 1.0 - smoothstep(3.0, 6.0, more);
+    return mix(found, clamp(pow(ground + behind, vec3(1.0 / 2.2)), 0.0, 1.0), rim);
 }
 // Anno 1800 looks the averaged, tone mapped colour up in its table
 // (default.pfx: posteffect_colorgrade.fx after BloomCombineAA). The background
