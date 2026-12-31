@@ -1522,6 +1522,16 @@ screen, RTX 4090, driver 621.47. Builds of other chats ran beside it on half of 
   object at once; with the first object `ahead.rs` stops for good.
 - **INFERRED: the driver's store takes nothing new, because it is full.** `AppData/Local/NVIDIA/GLCache` holds 1,025 MB, its limit as found on 2026-12-29; its newest file is of 21:00, while programs were built until 21:29. The
   trial that decides it (the same three objects with a copy of the full store and with an empty one, twice each) waits for its turn.
-- What follows if it is so: "TRIED, no gain, left out" (keeping the built programs ourselves with `glGetProgramBinary`) was measured with a store that worked. Its last sentence, "it helps only where there is no store", names
+  **WRONG, 2026-12-30, 21:43: the full store is not the cause.** The trial ran at 21:31 to 21:38 (v0.0.19, Anno 117, no window on a screen, no mods; ms of shaders for the five openings of one start:
+  `coast_sardines`, `forest_coal`, `coast_mackerels`, then the first two again; other chats' jobs ran beside in the second round):
+  | store | first start | second start |
+  |---|---|---|
+  | copy of the user's, 1,020 MiB | 4,654 · 77 · 66 · 137 · 59 | 107 · 70 · 123 · 272 · 229 |
+  | empty | 9,843 · 105 · 97 · 157 · 57 | 798 · 781 · 382 · 340 · 689 |
+  So with the full store only the first object pays, as "Opening, told by the program itself" says. The user's `forest_coal` paid 3,227 ms at 21:05. PROVEN too, from the user's journal: started anew at 21:41, the same program with
+  the same store (1,020 MiB) paid 1,821 ms for the first tree and then 154, 146, 79 and 136.
+  What is left: in the ONE session from 20:56 to 21:29 nothing built was found again, not even 4 s later in the same process, and the store's newest file was of 21:00. UNKNOWN why. NOT tried: the mods that were laid over in
+  that session (Temple of Jupiter, 117 Immersive Flagship, Roman Quay), and a second program of the same name running beside it.
+- (It is not so, see WRONG above; this holds only for a session in which the driver finds nothing again.) What follows if it is so: "TRIED, no gain, left out" (keeping the built programs ourselves with `glGetProgramBinary`) was measured with a store that worked. Its last sentence, "it helps only where there is no store", names
   the state in which this PC is.
 - NOT checked: Anno 1800 in v0.0.19 (two openings only, 20:09 and 20:11, 4.1 and 2.6 s of shaders); how much of the time the builds beside it cost.
