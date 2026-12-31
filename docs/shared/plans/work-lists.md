@@ -342,6 +342,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+
+**v0.0.20 holds everything on these lists (user, 2026-12-30, 21:50: "do all for v.20").** No version is cut before: every open
+and waiting job of every helper, the backlog of the scan, and what DeepSeek's jobs 226 to 232 unblock (streets, rails, the train,
+trees by hand, the clock and speed, feet, radii, chains that look built). Out of it stays only what the user set aside by word (the
+sea under coast buildings: "Not now") and what waits for an answer only he can give (`[?]`). The order inside: speed first (D24,
+C13), then what he reported from his own screen, then the rest. Merges go on as branches are read; the gate runs once, at the end.
 - [w] **Build mode as the games have it, three gaps (user, 2026-12-30: "why i cant plant or paint trees. animations are rough from
   original game ... roads cant build that cart guy needs to carry on the road not on the empty space like a game. research it gamedata
   and engine").** Streets: DeepSeek's jobs 227 (Anno 1800) and 228 (Anno 117); trees by hand: job 229. When checks has read each
