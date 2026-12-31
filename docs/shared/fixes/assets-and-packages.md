@@ -367,7 +367,7 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
     to one function (0x14226e6c0), which names a tile and one of its quarters each time: 0 at +x, 1 at +z, 2 at -x, 3 at -z (bytes at 0x14555fc30). Straight: all four of each tile (0x14226ea00). Slanted: row by
     row, at the border only those inside (0x142271600). The step (a, b) of the slanted grid is the two quarters on both sides of the line between two tiles: a - b even: x = (a - b) / 2, z = (a + b) / 2, the quarter
     0 of (x - 1, z) and 2 of (x, z); a - b odd: x = (a - b - 1) / 2, z = (a + b - 1) / 2, the quarter 1 of (x, z) and 3 of (x, z + 1). Found again by the four bytes 00 01 02 03 that both walks count through.
-  - **INFERRED:** that a shared quarter forbids the place. What the check asks for each quarter (0x143574620) goes on in code that was not read. **UNKNOWN:** the box of tiles around a slanted piece for the
+  - **INFERRED:** that a shared quarter forbids the place. What the check asks for each quarter (0x143574620) goes on in code that was not read. **[Job 242, confirmed 2026-12-31: `0x143574620` is a 5-byte thunk `E9 BB 91 4B 0C` jumping to protected `0x14fa2d7e0` (>=0x1478ed000, body NOT read); per-quarter code still unread; "shared quarter forbids" stays INFERRED; see `docs/shared/fixes/ground-water-and-placement.md` Job 242.]** **UNKNOWN:** the box of tiles around a slanted piece for the
     radius; so its radius is told only where one tile more or less makes no difference.
   - **Without a radius every module has to touch, PROVEN 2026-12-29 (each game in its own exe).** `ModuleBuildRadius` 0 means "modules have to be build adjacent" (the words of properties-toolone.xml). While one
     builds, the game takes the modules of a building into a list and sorts it: Anno 1800 0x14108dcc0, Anno 117 0x143603540. It starts with the building, takes off the list what touches it, then what touches that,
@@ -2367,4 +2367,139 @@ Date: 2026-12-30. Static only; installed `Anno1800.exe` (Steam) read with `anno_
 - **PROVEN**: 15 (no ruin-file tag in 1800; HasRuinState reader/tag/offset/default; Ruin=26→0x02000000; DeactivateToRuinState raise/guards/Destruct branch; SetHitpoints trigger; sound event 22; smoke/explosion/sequence helper fields; smoke/explosion formulas; ActivateFromRuinState clear; residence/harbor/coastal shipped examples; campaign ruin assets separate).
 - **INFERRED**: 2 (that `v15 & 0x20` in `0x141caaf31` is the mapped Ruin draw flag; `v8` module-on-land exception branch exact purpose).
 - **UNKNOWN / not decoded**: 4 (`0x141cbd122` propcontainer bytes not re-disassembled today; exact constant consumed by `ruins::dims` at `0x141c9d7a5` vs pattern site; which of the 4 non-`0x140cf0090` callers of `0x140cf0ed0` corresponds to UI repair vs upgrade; real-time collapse animation length for ruin entry through this path — `0x141caa610` timed-state details are in OBJECT-STATE-MAP job 181/213 and not re-read here).
+
+
+## Job 243 — Anno 117: where a troop's banner and the chariot's wagon come from (subagent 243; merged 2026-12-31)
+
+## Short answer
+
+**(a) Banner and banner bearer.** No shipped Anno 117 tag names a separate "banner bearer" model or a formation place for a
+banner. A troop's banner is named by `Unit/Actor/Values/CompositeUnitActor/BannerConfig/BannerCfg` (3D model `.cfg`;
+`EnableBanner` comes from template `LandUnit` = 1). All 12 `LandUnit` troops set `BannerCfg` (8 distinct `.cfg` files; the
+Celtic Chariot 37501 uses `banner_equites_cavlary.cfg`). The **bearer** is the troop's **leader/officer model**, selected by
+`DetachedElement/BaseElement/Visual/HasLeader` (+0x28) and `LeaderIndex` (+0x2c) on the soldier asset: the leader = element
+index 0 (from Job 198, not re-read today = INFERRED), and if `HasLeader` is set the element visual takes `Models[LeaderIndex]`
+instead of the weighted pick (confirmed today). Its place is formation grid place 0 (`k=0`), which for an odd
+`ElementsPerRowDefault` (Legionary C=11) is the unit origin and for an even one (Chariot C=4) is `0.5*dX` lateral
+(Job 198, not re-read today = INFERRED). 8 of 12 soldier `DetachedElement` visuals set `HasLeader 1, LeaderIndex 1`; the
+Celtic Chariot 37502 does **not** (one model only, `chariot_front.cfg`), so it has no officer bearer model. The leader's
+officer model carries the standard `roman_standard_01.cfg` by `BONELINK_TRANSFORM` (Job 198 lead, not re-read today =
+INFERRED). The 3D `BannerCfg` model (`banner_*.cfg`, own model .rdm at `Position.y = 1.5` m) has **no consumer in plain
+code below 0x1478ed000**; the only second caller of its reader is in the protected region (`0x14cb2cff5` in `0x14cb2cf10`,
+call-site only), so where/whether the `BannerCfg` model floats is **UNKNOWN**.
+
+**(b) Chariot wagon.** The wagon is the `DetachedElement/Visual/Trailer` block of asset 37502 "Soldier Celtic Chariot":
+`HasTrailer 1`, `ModelPath data/base/graphics/celtic/units/army/chariot_01/chariot_rear.cfg`, `Stiffness 0.5`. The front
+(animal + cart) is `BaseElement/Visual/Models[0] = chariot_front.cfg` (weight 1). The hang joints are the shipped `.ifo`
+dummies: **`vehicle_back`** on `chariot_front.ifo` at `(xf -0.30225468, yf 0.0867607, zf 0)` and **`trailer_front`** on
+`chariot_rear.ifo` at `(xf 0.16925102, yf 0.09416115, zf 0)`. **Refute fix:** the element-record builder `0x143597090` calls the thunk `0x1437f74e0` (`jmp 0x150256850`, protected body NOT read) at `0x1435977a3`/`0x1435977c6` with the two model handles and flags 0/1 (no dummy-name pointers passed); that `0x150256850` reads the dummy names `trailer_front`/`vehicle_back` is INFERRED from the shipped `.ifo` and `0x1437f7260`, not proven.
+(call-site only; for the front model and
+the trailer model; results stored as two doubles at record `+0x4cc`/`+0x4d4`), so the exact per-element attach formula is
+**UNKNOWN/protected**. The same two dummy names are used by the plain vehicle-trailer builder `0x1437f7260` (Job 76):
+scale `t3` from `0x14337e220`, offset = `(vehicle_back.x - trailer_front.x, vehicle_back.z - trailer_front.z)*t3` (x,z only;
+dummy y ignored; trailer_front z forced to 0 at `0x1437f745e`), rear origin = `prevPos + R(prevYaw)·offset`, rear yaw =
+`prevYaw` at rest (`arg6=1`); moving follow uses `0x1404eb870` with stiffness. Whether the chariot's element wagon uses that
+same call is not visible in plain code (INFERRED that it does, because the same dummy names and `Stiffness` are shipped and
+the record carries stiffness +0x4c8).
+
+## Shipped data checks (Anno 117 maindata, extracted to job243 scratch)
+
+- `assets.xml` line 24527 ff., asset 37501 "Troop Celtic Chariot" (LandUnit): `ElementAsset 37502`, `Elements 8`,
+  `ElementsPerRowDefault 4`, min 2 max 4, `DistanceSpotToSpotInRowBtB 0.12`, `DistanceRowToRowBtB 0.6`, `Jaggedness 0.12`,
+  `BannerConfig/BannerCfg data/base/graphics/ui/3d_objects/unit_banners/banner_equites_cavlary.cfg`.
+- `assets.xml` line 24816 ff., asset 37502 "Soldier Celtic Chariot" (DetachedElement): `RadiusElementCollision 0.2`;
+  `Visual/Trailer/HasTrailer 1`, `ModelPath .../celtic/units/army/chariot_01/chariot_rear.cfg`, `Stiffness 0.5`;
+  `BaseElement/Visual/Models/Item/ModelPath .../chariot_front.cfg`, `RelativeWeight 1` (no HasLeader/LeaderIndex).
+- `HasTrailer`: exactly 1 element in `assets.xml` (line 24837, asset 37502) — `both about HasTrailer`.
+- `BannerConfig`/`EnableBanner`/`BannerCfg`: `EnableBanner 1` once (templates.xml line 25367, template `LandUnit`);
+  14 `BannerConfig` blocks in assets.xml; 12 `BannerCfg` entries on troops, 8 distinct files (`banner_legionary`,
+  `banner_slinger`, `banner_catapult`, `banner_auxilia`, `banner_equites_cavlary`, `banner_pretorian_cavlary`,
+  `banner_axe_infantery`, `banner_peasant`); 2D `UnitBannerIcon` is separate HUD (Job 198).
+- `properties-meta.xml` (Anno 117): `CompositeUnitActor/BannerConfig` has only `EnableBanner` (Boolean) and `BannerCfg`
+  (FileName); `DetachedElement/Visual/Trailer` has only `HasTrailer`, `ModelPath`, `Stiffness`; `BaseElement/Visual` has
+  `Models`, `HasLeader`, `LeaderIndex`; no tag containing `Bearer`, `Signifer`, `Vexillum`, `Aquila`, `BannerBearer` exists
+  in assets.xml/properties-meta.xml (search: no hit; for `Bearer` only unrelated Torch Bearer/Axe Bearers names).
+- `banner_legionary.cfg` (extracted): one MODEL, ORIENTATION_TRANSFORM `Position (0, 1.5, 0)`, file
+  `data\base\graphics\ui\3d_objects\unit_banners\rdm\banner_legionary.rdm`, no skeleton/bone link.
+- `chariot_front.ifo` dummy `vehicle_back`: Position xf -0.30225468, yf 0.0867607, zf 0 (lines 57-81);
+  `chariot_rear.ifo` dummy `trailer_front`: Position xf 0.16925102, yf 0.09416115, zf 0 (lines 83-107).
+- **Refute fix (WRONG corrected):** `chariot_rear.cfg` has NO `chariot_rear.rdm`; it is a crew/rider cfg (MODELs `resident_tier02_lean_m_01_lod0.rdm` and `warrior_lean_f_01.rdm`) + `Files` `torch_01.cfg` (Conditions 1024, BONELINK BoneHash 3963261774, ModelID 1, SkeletonID 0), `javelin_01.cfg` (Conditions 32, same BoneHash), `chariot_rear_linked.cfg` (a FILE; holds the wagon models `celtic_chariot_rear_body_01`, `celtic_chariot_rear_wheels_01`), `shield_warrior_01.cfg` (Conditions 512, BoneHash 734730020). Original text: model `chariot_rear.rdm` + `Files` `torch_01.cfg`/`javelin_01.cfg` on BONELINK BoneHash 3963261774
+  (ModelID 1, SkeletonID 0), `chariot_rear_linked.cfg`, `shield_warrior_01.cfg` on BoneHash 734730020.
+
+## Formula (whole, from `short` 0x1437f7260 and 0x1404eb870, confirmed today)
+
+For the plain vehicle-trailer path (`0x1437f7260` called from `0x1437f75b0`, `TrailerType == 0` Coach):
+- `scale = f[0x14337e220(actor+8, ...)]` (dimensionless; from 0x1437f72bc).
+- `trailer_front` dummy from the new part model (`0x1437f73a8`): default if absent `(x,z) = (+scale, 0)`; else
+  `(f[dummy+8]*scale, f[dummy+0x10]*scale)` (dummy Position x and z, metres × scale).
+- `vehicle_back` dummy from the previous model (`0x1437f7405`): default if absent `(x,z) = (-scale, 0)`; else
+  `(f[dummy+8]*scale, f[dummy+0x10]*scale)`.
+- `trailer_front.z` is forced to 0 (`0x1437f745e`).
+- **Refute fix:** block at `r3+0x20` layout `{+0x20 stiffness, +0x24 vehicle_back.x, +0x28 vehicle_back.z, +0x2c trailer_front.x, +0x30 trailer_front.z}` (`0x1437f7447 vmovups`, `0x1437f744c`); the clamp `0x1437f7461..7482` reads `[rbx+0x20]` stiffness but writes result to `[rbx+0x24]` (= vehicle_back.x quirk); `0x1404eb870` reads the RAW stiffness at `[arg3]` (`0x1404ebada`) and block+4/+8 as vehicle_back. Shipped stiffness 0/0.5/0.85 never triggers the clamp.
+- Rest placement (`arg6=1`, `0x1437f74b1` → `0x1404eb8be..95f`):
+  `dx = VeB.x - TrF.x`, `dz = VeB.z - TrF.z`;
+  `pos.x = prevPos.x + cos(prevYaw)*dx - sin(prevYaw)*dz`;
+  `pos.y = 0`; `pos.z = prevPos.z + sin(prevYaw)*dx + cos(prevYaw)*dz`; `yaw = prevYaw`.
+  (Equivalently the rear model's `trailer_front` dummy point lands on the front model's `vehicle_back` dummy point.)
+- Shipped example (chariot_front/rear, scale 1, yaw 0): `dx = -0.30225468 - 0.16925102 = -0.4715057 m`,
+  `dz = 0 - 0 = 0` → rear origin 0.4715057 m behind the front origin along local -x; y offset 0 (dummy y 0.0867607 vs
+  0.09416115 is ignored by the x/z formula).
+- Moving follow (`arg6=0`, `0x1404eb870`, `short` 0x1404eb9be..bc31): allowed yaw deviation =
+  `(1-stiffness)*pi + stiffness*0.08726646 rad` (0.5 → 1.61443 rad ≈ 92.5°); correction cap =
+  `(1-stiffness)*3.8397243 + stiffness*0.17453292 rad` (0.5 → 2.00713 rad ≈ 115°); yaw error wrapped with `fmod(..., 6.28318548)`. **Refute fix (WRONG corrected, PROVEN today `short` 0x1404eb870 `0x1404ebb20..0x1404ebb67`):** let `err = wrapped yaw error`, `excess = abs(err) - t9`, `m = min(1, excess/(2π - t9))` (`0x1404ebb20..2c`); `t11 = t9 + ((1 - m)*0.8 + 0.2)*excess` (`0x1404ebb30..48`); `mag = clamp(min(t11, t12), 0)` (`0x1404ebb4c..5d`, `t12 = (1-s)*3.8397243 + s*0.17453292`); `yaw = prevYaw - sign(err)*mag`; position = `prevPos + R(prevYaw)·vehicle_back - R(yaw)·trailer_front` (`0x1404ebbc9..e4`). Factor is 1.0 at m=0 down to 0.2 at m=1, depends on excess fraction beyond the cone, NOT on stiffness (stiffness only in t9/t12); no "position pulled back by the factor". Old INFERRED linear `0.8 - 0.6*stiffness` is WRONG.
+
+## Evidence table (address: what the code does; viewer use; finds again after update)
+
+| Address / bytes | What the code does (caller, inputs, decision) | Viewer use | Finds it again |
+|---|---|---|---|
+| `0x142aaac50` (`0x142aaac62` "EnableBanner"@0x145694b80, `0x142aaaca2` "BannerCfg"@0x145694b70, calls 0x140400350/0x14279fe40) | BannerConfig reader: bool EnableBanner → arg1+0, wide BannerCfg → arg1+8; called from CompositeUnitActor reader 0x142aab0f0 at 0x142aab5b0 and from protected 0x14cb2cf10 at 0x14cb2cff5 (call-site only) | parse notes: troop banner model path comes from here (BannerConfig at CompositeUnitActor value +0xa8, BannerCfg +0xb0) | tag strings "EnableBanner"/"BannerCfg" + calls 0x140400350/0x14279fe40 |
+| `0x142b3b4c0` (table 0x14569d8d8) and `0x142b3ae90` at `0x142b3b657` | DetachedElement property reader (table 0x14569d8d8): Gameplay +0x10 via 0x142b3aa90; Visual at +0x50 via 0x142b3ae90 (HighlightRadius +0x50, SelectionRadius +0x54, SelectionRadiusZoomedOut +0x58, ThresholdSpeed +0x5c/+0x60/+0x64, Trailer +0x68…) | viewer reads DetachedElement/Visual/Trailer for the chariot wagon (troops_117.rs) | table 0x14569d8d8, tag strings "HighlightRadius"/"SelectionRadius"/"Trailer"@0x14563cd80 |
+| `0x14ce102c0` (called at `0x142b3afda` via thunk `0x142b3ad40`), flags +0, +8, +0x10 | DetachedElement Trailer reader: HasTrailer → +0x0 via 0x140400350, ModelPath wide → +0x8 via 0x14279fe40 at 0x14ce10371, Stiffness float → +0x10 via 0x14042e8e0 at 0x14ce1039c | viewer: chariot_rear.cfg path + stiffness 0.5 | tag strings "HasTrailer"/"ModelPath"/"Stiffness"; 51 instructions |
+| `0x143597090` (table entry for element record build; 1296 B = 0x510 stride records) `0x1435975ff`, `0x143597605`, `0x14359762a..714`, `0x143597789..7cf`, `0x1435977a3`, `0x1435977c6` | Builds per-element 1296-byte record from DetachedElement struct r15: HasTrailer → record+0x4c4; +0x508=0; ModelPath → record+0x4f8 wide/string; **refute fix:** +0x4c8 stiffness initially 0 (`0x143597689`) and written `0x143597789` only if BOTH model handles load non-null (main `0x143597714`, trailer `0x14359777c` via global cache [0x1472e6630]/`0x143391670`; null skips to `0x1435977d7`); doubles +0x4cc/+0x4d4 likewise only when both load; calls thunk `0x1437f74e0`→protected `0x150256850` on both handles (dummy names INFERRED) | viewer: the chariot's trailer flag/path/stiffness come from record +0x4c4/+0x4f8/+0x4c8; viewer currently ignores them (troops_117.rs notes "how it hangs not known") | call 0x143391670 with [0x1472e6630], constants 1296/0x510, tags "HasTrailer"/"ModelPath"/"Stiffness" |
+| `0x142995310` (table slot 0x145675018) `0x14299581D..8A1` | BaseElement/Visual + LandUnitSkin reader: Models vector +0x10 (entry +0 path, +8 RelativeWeight), HasLeader +0x28, LeaderIndex +0x2c, TrailerModelPath +0x30, BannerIcon etc. | viewer: leader model choice HasLeader/LeaderIndex (not yet implemented) | tag strings "Models"@0x1454cdca4, "HasLeader", "LeaderIndex", "TrailerModelPath" |
+| `0x1437feb30` (1927 B; callers 0x1435a39a0 @0x1435a3cff, 0x1435b0e20 @0x1435b11a8, 0x1437ff4b0 @0x1437ff753) `0x1437fecd0..e9`, `0x1437fecf5..fe2`, `0x1437fed30..4b`, `0x1437fee33..62` | Creates an element visual model path: v2 = BaseElement visual config (via 0x15018ff70/0x142995b30). **Refute fix:** loop counter `r12b` (0..byte[CPropertyUnit+0x40]−1, `xor r12b` 0x1437fec7a, `cmp r12b,1` 0x1437fecf1, `inc r12b` 0x1437ff1d5) selects the second/trailer slot, NOT arg6==1: v2 and r12b==1 → TrailerModelPath v2+0x30 if nonzero, else EMPTY path (`0x1437fecfe je 0x1437fed7e` sets empty, does not fall to leader); r12b==0 runs leader/weighted pick; arg6 is only passed to 0x143800930 at 0x1437fefc9/0x1437ff107. Leader: is_leader (arg1+0x49 valid && arg1+0x48==element index) && HasLeader (v2+0x28) → Models[LeaderIndex] (v2+0x2c×16 from +0x10) else weighted pick 0x143851610. If v2==0: record branch also gated by r12b==1 (`0x1437fee47`), record+0x508 && +0x4f8 path; `+0x58/+0x48` branch additionally gated by is_leader (`0x1437fee4b..6b`); else weighted pick over record Models. | viewer: implement leader model pick Models[LeaderIndex] and trailer branch; proves banner "bearer" = leader model | bytes `0F B6 46 49` (0x1437fecd0), `84 C0` (0x1437fecdd), `3C 00` (0x1437fece1), `44 38 6E 48`, `41 80 7E 28 00`, `49 63 4E 2C`; call 0x143851610 |
+| `0x1435a39a0` `0x1435a3ab7..adb`, `0x1435a3cf5..cff` | **Refute fix:** if `byte[actor+0x231] != 0` (`0x1435a3ac6`): `CPropertyUnit+0x48 = byte[actor+0x230]` (`0x1435a3ac8`) and `CPropertyUnit+0x49 = literal 1` (`0x1435a3ad3 C6 45 68 01`), written word at `0x1435a3adb`; index only copied, valid byte is literal 1 (not copied). Loops live 424-B elements (stride 0x1a8; alive word +0x19a) and calls 0x1437feb30(CPropertyUnit, index, pos+0xd0/+0xe4, yaw +0xd8, 0x1435b71a0(element)=definition record, …) | viewer: place 0 / leader index 0 source of truth; not implemented | call 0x1437feb30, stride 424/0x1a8, `66 41 89 47 48` |
+| `0x1437f7260` (636 B; called from 0x1437f75b0 @0x1437f7a40) `0x1437f72bc`, `0x1437f7397..d2`, `0x1437f73e6..423`, `0x1437f7447..4b1` | Coach trailer attach helper: scale t3 from 0x14337e220; looks up dummy "trailer_front" on new part model (0x14339c7a0; default (scale,0)), "vehicle_back" on previous/vehicle model (default (-scale,0)); forces trailer_front z=0; stiffness from config+0x48 clamped [0,1]; calls 0x1404eb870(..., prevPos, prevYaw, 1) | viewer: applies to vehicle trailers; same dummy names/formula candidate for chariot wagon (INFERRED) | dummy strings "trailer_front"@0x14544b2d8, "vehicle_back"@0x14544b290, call 0x14339c7a0, call 0x1404eb870 |
+| `0x1404eb870` (211 B) `0x1404eb8be..95f`, `0x1404ebb1e..bbc9` | Trailer follow/placement: arg6=1 → yaw=arg5, pos=prevPos+R(prevYaw)*(arg3[4..8]=vehicle_back − arg3[0xc..0x10]=trailer_front), pos.y=0; arg6=0 → yaw cone and pull-back using stiffness | viewer: rest formula directly usable; moving follow formula for chariot wagon is NOT FOUND used by element code | constants 3.14159274, 0.0872664601, 3.8397243, 0.17453292, 0.8/0.2; sin 0x14076e2d0 cos 0x14076e070 |
+| `0x143851610` (weighted pick; weight getter 0x14386feb0) | Sums RelativeWeight (entry+8), draws uniform roll 0x140458ad0(rng, 0, total), picks first cumulative ≥ roll; zero total → no model | viewer: used for non-leader soldiers | bytes `add rbx,0x10`, call 0x140458ad0 |
+| `0x143391670` (miss creates 3144-B model object), global `[0x1472e6630]` | Model cache lookup used by 0x143597090 for the element's model and trailer model path (record+0x4f8) | viewer: model loading of chariot_front/rear; not tied to viewer cache | global 0x1472e6630, call at 0x143597714/0x14359777c |
+| `0x150256850` (PROTECTED, >= 0x1478ed000; call-site only: called at 0x1435977a3 and 0x1435977c6 via thunk `0x1437f74e0 E9 6B F3 A5 0C jmp 0x150256850`; also protected `lea r8,[0x150256850]` at 0x1493c8b11) | **Refute fix:** takes a model handle + flag 0/1 (raw args: rcx=&model handle, rdx=handle, r8=0 then 1, xmm3=0.5; no dummy-name pointers); returns a double stored at record +0x4cc/+0x4d4. That it reads dummies `trailer_front`/`vehicle_back` is INFERRED from shipped .ifo and 0x1437f7260, not proven | not read (protected); body UNKNOWN — do not cite contents | call sites only; thunk `0x1437f74e0`; do not decode body |
+| `0x14cb2cff5` in `0x14cb2cf10` (PROTECTED) | Calls BannerConfig reader 0x142aaac50; possible banner consumer above boundary, body not read | not used; banner consumer UNKNOWN | call site only |
+
+## Evidence labels and counts
+
+- **PROVEN:** 13 clauses/claims after refute fixes (12 original rows plus moving-follow exact formula; tags BannerConfig/BannerCfg; DetachedElement Trailer schema HasTrailer/ModelPath/Stiffness;
+  reader 0x142b3b4c0/0x142b3ae90 offsets +0x68/+0x70/+0x78; record copy +0x4c4/+0x4f8/+0x4c8; visual reader fields
+  0x142995310 HasLeader/LeaderIndex; 0x1437feb30 leader/trailer branches; 0x1435a39a0 leader word copy; 0x1437f7260 dummy
+  defaults/formula; 0x1404eb870 rest formula and stiffness cone; shipped data of 37501/37502; chariot dummies/positions;
+  no Bearer-signifer tag in assets/properties-meta). Confirmed today, 2026-12-31.
+- **INFERRED:** 5 (leader place = grid place 0 from Job 198 not re-read today; officer cfg's roman_standard BONELINK from Job
+  198 not re-read today; chariot element wagon uses the 0x1404eb870 rest/follow formula; 0x150256850 reads dummy names `trailer_front`/`vehicle_back` (refute fix); whether +0x508 is set anywhere else). (Refute fix: pull-back factor is now PROVEN expression, no longer INFERRED; refute 4 WRONG corrected: moving-follow pull-back formula, 0x1437feb30 r12b loop not arg6==1 + zero TrailerModelPath empty, `80 7E 49 00` byte pattern → `0F B6 46 49`/`84 C0`/`3C 00`, chariot_rear.cfg crew cfg not chariot_rear.rdm; MINOR: clamp writes +0x24 vehicle_back.x while raw stiffness read, +0x49 literal 1, +0x4c8 only if both models load; UNSUPPORTED: dummy assertion INFERRED, BITS 3809 absence claim Job 198 lead not re-read today.)
+- **UNKNOWN:** 5 (where/whether the 3D BannerCfg model is placed — consumer in protected ≥0x1478ed000 or unused; exact
+  address of that consumer; what protected 0x150256850 computes from the two handles; which runtime function
+  spawns/positions the DetachedElement rear actor (record +0x4cc/+0x4d4 reader not found in plain code); meaning of record
+  +0x508 flag and r12b==1 trailer selection in 0x1437feb30).
+
+## Old-note marks (today, 2026-12-31)
+
+- `ANNO117-OBJECT-CONDITION-BITS.md` Job 198 line 3809 "No plain code below 0x1478ed000 reads BannerConfig +0xa8/+0xb0":
+  **confirmed 2026-12-31** (reader 0x142aaac50 has only plain caller 0x142aab0f0 plus protected 0x14cb2cff5; no plain
+  consumer; no new plain reader found). At old place: not edited (scratch-only job).
+- `ANNO117-ENGINE-MAP.md` Job 76 line 1606 "`trailer_front` default `(0, +scale)`": **WRONG already marked at line 1608;
+  confirmed 2026-12-31** it is `(+scale, 0)` in (x,z) (`short` 0x1437f73b4..d2: null → x=t3, z=0); `vehicle_back` default
+  `(-scale, 0)` (`0x1437f740d..423`).
+- `ANNO117-ENGINE-MAP.md` Job 76 line 1606 formula `pos = prevPos + R(yaw)*(vehicle_back − trailer_front)`:
+  **confirmed 2026-12-31** (`0x1404eb954`/`0x1404eb95f`, sin/cos 0x14076e2d0/0x14076e070, y=0).
+- Job 76 line 1609 "z of trailer_front becomes 0 always (`0x1437f7451..e`)": **confirmed 2026-12-31** (0x1437f745c test,
+  0x1437f745e write 0).
+- Job 76 line 1604 DetachedElement Trailer reader 0x14ce102c0 fields (+0 HasTrailer, +8 ModelPath, +0x10 Stiffness; asset
+  37502): **confirmed 2026-12-31**; added nesting at DetachedElement property +0x68/+0x70/+0x78 and record copy
+  +0x4c4/+0x4f8/+0x4c8.
+- BITS Job 198 leader place 0 / leader index 0: not re-read today → INFERRED (lead) in this answer.
+
+## Left over
+
+`banner_equites_cavlary.cfg` is shared by Troop Equites and Troop Celtic Chariot (asset 37501); if the viewer draws a
+`BannerCfg` model, it would show the Equites banner over the chariot troop. Not edited: repo docs (scratch-only job); parent
+to place marks in `ANNO117-OBJECT-CONDITION-BITS.md` / `ANNO117-ENGINE-MAP.md` and `rust/files/src/troops_117.rs`.
 

@@ -56,7 +56,7 @@ runs only on Anno 1800 data, not on 117 data. *Not checked by DeepSeek:* no view
 - **Evaluator and where alignment runs.** `ANIMATION_TRANSFORM` runtime evaluator **`0x14a471360`** (356 B; config
   `q[arg1+0x10]`; reads object flag `b[arg2+0x38] & 0x20` at `0x14a4713bb` to skip alignment; calls alignment
   **`0x142318f60(arg1,arg2,t3)`** at `0x14a471415` when config byte `+0x58 != 0` (`0x14a47140a`), spring `0x1423188f0`
-  at `0x14a471401`, position offset `0x1423180d0` at `0x14a471457`, rotation `0x1423184a0` at `0x14a471490`).
+  at `0x14a471401`, position offset `0x1423180d0` at `0x14a471457`, rotation `0x1423184a0` at `0x14a471490`). **[Job 246, confirmed 2026-12-31: evaluator `0x14a471360` calls spring `0x1423188f0` at `0x14a471401` when SpringEnabled +0x48 != 0 (checked `0x14a4713ec`); spring formula/state in rendering-and-materials.md Job 246.]**
   `0x14a471360` is entered through stub **`0x142317f70`** (`jmp 0x14a471360`, 47 B) which is slot 29 (`+0xe8`) of the
   32-slot class vtable **`0x14556d770`** (slot address `0x14556d858`; referenced at `0x14a46b3ce lea rax,[0x14556d770]`).
   *What it does:* per evaluation of one animated transform, applies its alignment/spring/offset/rotation to the

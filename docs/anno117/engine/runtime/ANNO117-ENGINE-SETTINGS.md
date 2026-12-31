@@ -255,7 +255,7 @@ input (4.0 at levels 2 and 3).
   (`rd3d::CTextureStreaming::UpdateEngineSettings`). What may lie in memory: 1536, 650 or 500 MiB; on a card with more than 8 GiB besides (memory - 8 GiB) / 10, 20
   or 40. Three small numbers follow it: +16C8h = 5, 4, 3 and +16CCh = 2, 3, 4 limit how many sizes finer and coarser than its place a texture may get in one
   step (0x142400a2f), and while memory is short every texture above 4 KiB gets coarser by up to +16CCh sizes, but not beyond size +16D0h = 5, 6, 7 (0x142401987).
-  With upscaling on, it also moves the sharpness: (log2(drawn / shown) - (1 - 0.5 * level)) * [+524h] (0x142564f9f, 0x142565022). So the level opens **no smaller
+  With upscaling on, it also moves the sharpness: (log2(drawn / shown) - (1 - 0.5 * level)) * [+524h] (0x142564f9f, 0x142565022). **[Job 245, confirmed 2026-12-31: this is the K=3 branch of cbPerFrame writer `0x142564bd0` (`q[R+0x88]`); K=4 has the same formula with ratio `i[R+0x3f4]/i[R+0x3fc]` (refute fix); `cUpscaleMipBias` at `cbPerFrame+0x5c` (constants.fxh:74), writer stores `f[arg1+0xdc]` at `0x14256508e`; K=1 adds `+1e-5`, K=2 drops level term; see rendering-and-materials.md Job 245.]** So the level opens **no smaller
   files**, unlike in Anno 1800.
 
 | Lighting level | `+0x140..143` bytes | `+0x143` pass | `+0x144` | `+0x145` | `+0x1ec` | `+0x1ed` | `+0x1ee` | `+0x1fc` |

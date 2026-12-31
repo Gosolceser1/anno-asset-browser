@@ -1230,7 +1230,7 @@ the shipped `.fx` reads from `SHADER_QUALITY`.
 | render scale = `ceil(backbuffer / factor)` | `0x141c41115` / `0x141c41176` | jump tables `0x141c412b8`/`0x141c412d0`; `cvtsi2ss`/`divss`/`call 0x14499c1dc` (ceilf)/`cvttss2si` |
 | `cUpscaleFactor` at `cbPerFrame+0x1a4` | `0x141e683a9` | `call 0x141ee3200`; `movss [rdi+0x1a4],xmm0` |
 | `cUpscaleMipBias = (1 − 2^(factor−1)) · renderer[0x328]` at `+0x1a8` | `0x141e683b4`–`0x141e683dd` | `movss xmm6,[0x14550da48]`; `call 0x141ee3200`; `subss`; `call 0x1443fe4c0` (powf); `mulss xmm1,[rbx+0x328]`; `movss [rdi+0x1a8],xmm1` |
-| multiplier `renderer+0x328` | — | **NOT FOUND** (no writer located) |
+| multiplier `renderer+0x328` | — | **NOT FOUND** (no writer located) **[WRONG, 2026-12-31 (Job 245): writer is `CPostEffectManager` ctor `0x141e83f50` at `0x141e8411f`, store `C7 87 28 03 00 00 00 00 00 3F` = constant `0.5f` (`3F000000h`; disp `28 03` = +0x328; refute fix); no setting writes it; manager object `[0x1462bc780]` (`"CPostEffectManager"` @ `0x14520b6e0`); see `docs/shared/fixes/rendering-and-materials.md` Job 245]** |
 | upscale pass = **CAS**, creates `CPostCAS_ResultTex`, gated on FSR > 0 | `0x141e84a13` | `mov edi,[rax+0x7c]`; `test edi,edi`; `jle 0x141e84a2f`; `lea r8,[0x14520e878]`; `call 0x141ee3c60` |
 | read sites | `0x141c41115`, `0x141e84a13`, `0x141ee3207`, `0x141ee62eb`, `0x141ee63f9` | as above |
 | sharpness | — | **NOT FOUND** (no `cUpscaleSharpness`/`cCASSharpness` string) |
