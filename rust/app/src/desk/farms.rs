@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
 use anno_files::layouts::Layout;
-use anno_files::scene::Stand;
+use anno_files::scene::{SCENE, Stand};
 
 use super::{News, Reporter, plot};
 use crate::fields::Farm;
@@ -22,8 +22,8 @@ pub fn layouts<'a>(shelf: &'a Shelf, cfg: &str) -> Result<Vec<&'a Layout>, &'a s
     Ok(shelf.layouts.of(&shelf.game, shelf.modules()?, cfg))
 }
 
-/// Which file is asked about, and of which game.
-pub type Asked = (Arc<Shelf>, String);
+/// Which file is asked about, and of which game; of a scene with what stands in it.
+pub type Asked = (Arc<Shelf>, String, Vec<Stand>);
 
 /// What is known of the object on show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -173,7 +173,13 @@ pub fn stands(shelf: &Shelf, cfg: &str, with: With) -> Option<Vec<Stand>> {
 /// Answers one after the other. Of all that were asked for meanwhile only the last one counts.
 pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
     while let Ok(first) = asked.recv() {
-        let (shelf, file) = asked.try_iter().last().unwrap_or(first);
+        let (shelf, file, stands) = asked.try_iter().last().unwrap_or(first);
+        if file == SCENE {
+            let is_there = areas::has_any(&shelf, &stands);
+            let ground = if is_there { Ground::There } else { Ground::HasNone };
+            reporter.tell(News::Farm(file, Known::Nothing, ground));
+            continue;
+        }
         let ground = Ground::of(&shelf, &file); // the quick one first
         reporter.tell(News::Farm(file.clone(), Known::Asked, ground));
         let own = Known::of(&shelf, &file);

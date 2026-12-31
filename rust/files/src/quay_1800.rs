@@ -109,6 +109,9 @@ struct Street {
     /// `CfgAdditionAtlas`: the .cfg for each picture, and whether they stand in place of the pictures.
     additions: Vec<String>,
     is_of_cfgs: bool,
+    /// `IsRenderedExternally`: the ground of streets leaves its tiles out (0x140c661d3), and its `DecalMapping` is not even
+    /// read (0x140c6821f). The railway draws it, if anything does.
+    is_elsewhere: bool,
 }
 
 /// What lies under one building: the streets of LAYERS, 0 for none.
@@ -510,6 +513,10 @@ impl Quays {
                 notes.push(format!("the street {guid} is not in assets.xml"));
                 continue;
             };
+            if street.is_elsewhere && street.mapping.is_empty() {
+                notes.push(format!("the street {guid} {ELSEWHERE}"));
+                continue;
+            }
             let Some(mapping) = game.bytes(&street.mapping).ok().filter(|own| own.len() >= 512)
             else {
                 notes.push(format!("the street {guid}: {:?} is not readable", street.mapping));
@@ -718,6 +725,9 @@ impl Stood {
     }
 }
 
+/// Why nothing lies there, of a street whose asset says so.
+const ELSEWHERE: &str = "is not drawn as ground by the game (IsRenderedExternally)";
+
 impl Street {
     fn of(own: &Node) -> Self {
         let number = |name: &str| own.value(name).trim().parse().unwrap_or(0);
@@ -740,6 +750,7 @@ impl Street {
                 .map(|own| resolved("", own.value("cfg")))
                 .collect(),
             is_of_cfgs: is_on(own, "rendercfgadditioninsteadofdecal"),
+            is_elsewhere: is_on(own, "isrenderedexternally"),
         }
     }
 

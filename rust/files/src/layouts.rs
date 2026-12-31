@@ -154,16 +154,15 @@ fn small(node: &[Entry], name: &str) -> usize {
 
 fn floats<const N: usize>(node: &[Entry], name: &str) -> Option<[f32; N]> {
     let raw = bytes(node, name)?;
-    let one = |own: &[u8]| Some(f32::from_le_bytes(own.try_into().ok()?));
-    let mut all = raw.chunks_exact(4).filter_map(one);
+    let mut all = raw.as_chunks().0.iter().map(|own| f32::from_le_bytes(*own));
     let found = std::array::from_fn(|_| all.next().unwrap_or(f32::NAN));
     (raw.len() == 4 * N).then_some(found)
 }
 
 /// Whole tiles of the map.
 fn tiles<const N: usize>(node: &[Entry], name: &str) -> Option<[f32; N]> {
-    let raw = bytes(node, name)?.chunks_exact(4);
-    let all = raw.filter_map(|own| Some(i32::from_le_bytes(own.try_into().ok()?) as f32));
+    let raw = bytes(node, name)?.as_chunks().0.iter();
+    let all = raw.map(|own| i32::from_le_bytes(*own) as f32);
     all.collect::<Vec<_>>().try_into().ok()
 }
 
@@ -181,7 +180,7 @@ fn entries<'t, 'a>(node: &'t [Entry<'a>]) -> impl Iterator<Item = &'t [Entry<'a>
 
 /// The numbers of the modules in a `BinArray`.
 fn steps(raw: &[u8]) -> Vec<u64> {
-    let mut all = raw.chunks_exact(8).filter_map(number);
+    let mut all = raw.as_chunks().0.iter().map(|own| u64::from_le_bytes(*own));
     let mut found: Vec<u64> = all.next().into_iter().collect();
     for step in all {
         let last = found[found.len() - 1];
@@ -265,7 +264,8 @@ impl Standing {
             let count = covers.iter().filter(|own| **own).count();
             let fits = tiles(node, "BoundingRectWS")? == [x, z, ends[0], ends[1]]
                 && count == small(node, "SubTileCount");
-            let is_diagonal = bytes(node, "IsDiagonal").is_some_and(|own| own.first().is_some_and(|own| *own != 0));
+            let is_diagonal = bytes(node, "IsDiagonal")
+                .is_some_and(|own| own.first().is_some_and(|own| *own != 0));
             let own = Drawn { guid, corner: [x, z], size, covers, is_fence: false, is_diagonal };
             fits.then_some(own)
         };
@@ -480,14 +480,21 @@ mod tests {
             let owners = Owners::read(&game).unwrap();
             println!("{:?}", game.which);
             let mut kinds = HashSet::new();
-            let sources: [(&str, fn(&Game, &Owners) -> Vec<Layout>); 3] =
+            type Reads = fn(&Game, &Owners) -> Vec<Layout>;
+            let sources: [(&str, Reads); 3] =
                 [("stamps", stamps), ("cities", cities), ("islands", islands)];
             for (what, read) in sources {
                 let clock = Instant::now();
                 let own = read(&game, &owners);
-                let drawn: Vec<_> = own.iter().flat_map(|own| &own.drawn).filter(|own| !own.is_fence).collect();
-                let slant: Vec<_> = drawn.iter().filter(|own| own.is_diagonal).map(|own| own.guid).collect();
-                println!("  {what}: {} drawn fields, laid slantwise {}: {slant:?}", drawn.len(), slant.len());
+                let drawn: Vec<_> =
+                    own.iter().flat_map(|own| &own.drawn).filter(|own| !own.is_fence).collect();
+                let slant: Vec<_> =
+                    drawn.iter().filter(|own| own.is_diagonal).map(|own| own.guid).collect();
+                println!(
+                    "  {what}: {} drawn fields, laid slantwise {}: {slant:?}",
+                    drawn.len(),
+                    slant.len()
+                );
                 kinds.extend(check(&owners, &own, what, clock));
             }
             println!("  {} of {} owners have a layout of their own", kinds.len(), owners.all.len());
@@ -593,6 +600,8 @@ mod tests {
         }
         let size = size_of::<Counters>() as u32;
         let mut own = Counters { size, faults: 0, numbers: [0; 8] };
+        // SAFETY: *own* lives until the call is over and is as long as *size* says; the handle is the one of this process,
+        // which is always valid.
         assert!(unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut own, size) } != 0);
         [1, 6, 0, 7].map(|at| own.numbers[at] >> 20)
     }

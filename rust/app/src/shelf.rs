@@ -40,6 +40,7 @@ use crate::front::Told;
 use crate::graphics::Graphics;
 use crate::grove::Life;
 use crate::laid_grid;
+use crate::laid_ground;
 use crate::land::{self, Coming, Laid, Rim, Whose};
 use crate::model::{Model, is_mirrored};
 use crate::on_ground;
@@ -266,7 +267,20 @@ impl Shelf {
 
     /// The .rdm or .cfg *file*, in the light of the region that it belongs to.
     /// *picks*: what the user picked for it in the player bar.
+    /// What stands for a ground of Anno 117 is shown as an area of it (`laid_ground`).
     pub fn model(&self, file: &str, picks: Picks) -> Result<Model, String> {
+        if let Some(ground) = self.catalogue.ground(file) {
+            let laid = laid_ground::of(&self.game, ground);
+            let own = laid.and_then(|(stands, lacks)| {
+                lacks.iter().for_each(|own| crate::journal::tells(&format!("NOT DRAWN: {own}")));
+                self.scene(&stands, picks)
+            });
+            match own {
+                Ok(model) => return Ok(model),
+                // Better a single piece than nothing.
+                Err(why) => crate::journal::tells(&format!("NOT DRAWN: {file} as an area: {why}")),
+            }
+        }
         self.model_with(file, picks, Beside::default())
     }
 

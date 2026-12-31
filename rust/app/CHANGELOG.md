@@ -11,6 +11,14 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- Anno 117: around a building with a free work area stand the things that the game puts there (hives, ponies, cockles, hippos ...), and its workers walk from one to the next, work there and go home. The apiary has 8 hives and 2 beekeepers.
+- Build mode: Shift+drag with an empty hand frames buildings and streets; C copies them, M moves them, R turns the whole group.
+- Build mode: a field, wing or enclosure from the list goes to a building of its own that stands there and belongs to it.
+- Build mode: one hears it when a building may not stand there, is taken up, turned, put away or clicked, and when a street gets a way point; in Anno 1800 also for a copy, a moved building that is set down or put back, and a way point taken back.
+- A saved scene keeps its streets, also when it is a chain. View > Work area and trees also works for a scene.
+- A quay, ground pattern or landscaping pattern of Anno 117 opens as an area laid from its pieces, no more as a single tile.
+- Mods: a mod that needs another mod tells which one is missing and whether you have it installed (both games). A mod that only changes which trees grow opens on the building that plants them. A mod with nothing to look at says what it changes in the game.
+- Anno 1800: 52 looping sounds begin somewhere else each time, as in the game.
 - Blender: an object arrives with its smoke and steam, every movement as an action of its own, its sounds as speakers that play with the timeline, depth in stone and brick, rooms behind windows, and what stands only by night in a collection "By night".
 - A scene file keeps its streets. Sounds for ten more moments of building: refused, moving, moved, given back, turned, copied, left, selected and pulling a street.
 - How much ground each lumberjack, hunter or beekeeper has left beside others, and what it makes of it.
@@ -39,6 +47,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Open in Blender" and the GLB export carry the numbers that say at each corner how wind and ground move it.
 
 ### Changed
+- A farm opened with its fields shows the most compact of the arrangements that the game ships for it, as in a production chain, and no longer the first one, which could have notches and tails.
+- The 15 street kinds of Anno 1800 that the game itself draws no ground for say why.
+- The sounds of building left the lists of More > Inspect. Of Anno 117 those for a copy, a finished move and a way point taken back stay there: what plays them is not proven.
 - A building that is taken away goes as in its game, in both games, and the building beside it stays as it is.
 - Anno 117: the farms of a chain take the shipped arrangement of fields with the shortest outline (bread and porridge have no tails and notches any more; olives, grapes, celtic wheat and flax stay as they were).
 - Carts, field hands, tractors, woodcutters and hunters no longer turn on their heel at every corner: carts start slowly, brake before they stop and drive round the bend, each game by its own numbers.
@@ -50,6 +61,12 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
 
 ### Fixed
+- Anno 117: the giant dromedary opened as an empty place; now one sees the animal.
+- Anno 1800: smoke and flames that play once, and that somebody carries who comes into sight later (torches of rioters), begin with that person instead of when the object is opened.
+- A show on a plain piece of ground (plazas of Anno 117, a quay of Anno 1800) no longer loses the camera, which left the picture empty. After "Lifted off" and "Swallowed" things come back sooner.
+- Build mode: Esc or "Put it away" empties your hand first; Esc again, or Done, ends building.
+- "Shelled from far away" on something very small (a person, a newspaper) no longer whirls the camera around.
+- "Floor by floor", "Raining down", "Clockwork" and "Growing" on flat things (fields, plants) begin when there is something to see; after "Lifted off" and "Swallowed" a flat thing comes back from inside the picture.
 - Mods: a mod that only changes the game's settings opens on what it changes (Natura Animalia opens on its peacock) and says how many entries it changes; a mod with many files opens on its building, not on a railing; a great building opens finished, not on its building site.
 - Blender: lamps were 683 times too weak; furnaces, street lamps and braziers light what is around them now. No grey balls on people.
 - In a production chain no building is drawn into the one beside it any more (counted over all chains: Anno 117 60 pairs before, Anno 1800 393; none now).
@@ -81,6 +98,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- "Clockwork" and "Growing" on fields and other flat things still show only a few tips for the first 1 to 2 seconds. In Anno 117's work areas one building names a unit where a class belongs, so nobody goes there, and one has no workers.
+- The walls at the edge of a laid quay are not there. A lumberjack shows a tree mod's forest only with "work area" chosen. A missing mod is not opened by itself: open both. Anno 117's looping sounds that begin anywhere are not played yet (332, named by the program).
 - Anno 117: when a building is taken away, its cloth, lights, smoke and ground picture stay until the end.
 - A laid street knows its pieces in both games, but the window still shows lines. In Anno 1800 15 of 72 street kinds have no piece for every shape; slanted crossings and filled squares of Anno 117 have no middle piece. Not in Blender: sparks and trails, the hole a building cuts into the ground, the ways people walk.
 - The streets of a chain are planned but not drawn yet, so carts still seem to drive over open ground. The feet of horses and people still slide a little. Nobody taps resin in Anno 117: the game's files do not say what such a worker plays.

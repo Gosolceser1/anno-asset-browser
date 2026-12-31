@@ -248,7 +248,12 @@ impl Library {
             ));
             return None;
         };
-        let rule = Rule { live: &self.live, falls_back: self.rules.falls_back(), unsaid };
+        let rule = Rule {
+            live: &self.live,
+            falls_back: self.rules.falls_back(),
+            jumps: self.rules.jumps(),
+            unsaid,
+        };
         let playback = tree::playback(&all, own.event, told, rule);
         notes.extend(playback.notes.iter().map(|own| format!("{name}: {own}")));
         let items: Vec<Item> = playback.items.iter().map(|own| own.1.clone()).collect();
@@ -640,6 +645,11 @@ mod tests {
                 lines.push(format!("{at} C {share:.3}"));
                 inside(&[own], lines);
             }
+            Item::Jumps(to, own) => {
+                let [least, most] = to.range;
+                lines.push(format!("{at} J {:.3}+{least:.3}..{most:.3}", to.base));
+                inside(&[own], lines);
+            }
             Item::Late(range, own) => {
                 lines.push(format!("{at} T {}..{}", range[0], range[1]));
                 inside(&[own], lines);
@@ -720,6 +730,35 @@ mod tests {
                 lines.extend(notes.iter().map(|own| format!("NOTE {guid} {own}")));
             }
             std::fs::write(to.join(format!("events_{game}.txt")), lines.join("\n") + "\n").unwrap();
+        }
+    }
+
+    /// Which sounds of both games begin somewhere in the middle, and which actions of that kind are not played.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn sounds_begin_in_the_middle() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Library::open(Path::new(folder)).unwrap();
+            let is_old = own.game.which == Which::Anno1800;
+            let told = own.told(&Values::default(), &Around::default());
+            let (mut jumping, mut lines) = (Vec::new(), Vec::new());
+            let (mut not_played, mut all) = (0, 0);
+            for &guid in own.rules().index().audio.keys() {
+                let mut notes = Vec::new();
+                let Some(event) = own.event(guid, &told, &mut notes) else { continue };
+                all += 1;
+                let left = |own: &&String| own.contains("0x1e03");
+                let more = event.playback.notes.iter().filter(left).count();
+                not_played += notes.iter().filter(left).count().max(more);
+                let before = lines.len();
+                told_event(guid, Some(&event), &mut lines);
+                let has = lines[before..].iter().any(|own| own.contains(" J "));
+                jumping.extend(has.then(|| event.name.clone()));
+            }
+            jumping.sort_unstable();
+            println!("{folder}: {} of {all} jump, {not_played} not played", jumping.len());
+            jumping.iter().for_each(|own| println!("  {own}"));
+            assert_eq!(!jumping.is_empty(), is_old);
         }
     }
 

@@ -122,11 +122,7 @@ fn part(text: &str, first: &str, last: &str) -> Result<String, NotFound> {
 fn at_the_end(game: &Game, way: u8) -> Result<Finished, NotFound> {
     let effect = code(game, EFFECT, &format!("#define FRAME_BLEND_MODE {way}"))?;
     let basics = code(game, BASICS, "")?;
-    let mut functions = String::new();
-    for name in ["AbsPow"] {
-        functions += &function(&basics, name)?;
-        functions.push('\n');
-    }
+    let functions = function(&basics, "AbsPow")? + "\n";
     // The picture is read as light already.
     let body = inside(&effect, "psFrameCycle")?;
     let from = body.find("float4 diff").ok_or_else(|| NotFound(format!("diff in {EFFECT}")))?;

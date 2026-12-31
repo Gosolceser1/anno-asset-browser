@@ -10,6 +10,7 @@ use anno_files::mods_on::{self, Installed};
 use anno_files::style_looks;
 use anno_files::style_report::{self, With};
 use anno_files::touched::{self, Touched};
+use anno_files::work_area::{Area, Areas, Trees};
 use anno_render::unpacked::Pixels;
 
 use crate::window::say;
@@ -55,10 +56,9 @@ pub fn laid(game: &Path, name: String) -> Result<String, String> {
         let (with, called) = match is_mod.then(|| opens(game, file)).flatten() {
             Some(own) => (file.to_path_buf(), own),
             None => mods::opened(file).map_err(|why| {
-                let only = "it only changes settings of the game: nothing of it can be seen";
                 let brings = is_mod.then(|| mods::read(&[file.into()]).ok()).flatten();
                 let has = brings.iter().flatten().any(|own| !own.changes.is_empty());
-                if has { format!("{}: {only}", file.display()) } else { why }
+                if has { only_settings(game, file) } else { why }
             })?,
         };
         wanted.push(with);
@@ -70,6 +70,33 @@ pub fn laid(game: &Path, name: String) -> Result<String, String> {
         mods::wants(game, wanted);
     }
     Ok(called)
+}
+
+/// How many entries are named in one line.
+const NAMED: usize = 4;
+
+/// What is said of the mod in the folder or .zip *with*, over the *game*, that has nothing to look at: what it changes.
+fn only_settings(game: &Path, with: &Path) -> String {
+    let game = Game::open_with(game, &[with.to_path_buf()]);
+    let all = game.ok().and_then(|own| touched::touched(&own).ok()).unwrap_or_default();
+    settings(&all)
+}
+
+/// The entries that a mod changes which has nothing to look at, in one line for the bar.
+pub fn settings(all: &[Touched]) -> String {
+    let name = |own: &Touched| match own.name.is_empty() {
+        true => own.guid.to_string(),
+        false => own.name.clone(),
+    };
+    let mut names: Vec<_> = all.iter().take(NAMED).map(name).collect();
+    if all.len() > NAMED {
+        names.push(format!("{} more", all.len() - NAMED));
+    }
+    let nothing = "this mod works in the game, but it has nothing to look at here";
+    match names.is_empty() {
+        true => format!("{nothing}: it only changes settings"),
+        false => format!("{nothing}: it changes settings of {}", names.join(", ")),
+    }
 }
 
 /// `1 mod`, `2 mods`.
@@ -97,9 +124,33 @@ fn first(all: &[Touched], wholes: &[String], is_its_own: impl Fn(&str) -> bool) 
 
 /// The same for the mod in the folder or .zip *with*, over the *game*. It is read for this, which takes seconds.
 pub fn opens(game: &Path, with: &Path) -> Option<String> {
+    opens_how(game, with).map(|own| own.0)
+}
+
+/// The same, and whether that is a building of the game that has to be seen with its work area: the mod has nothing of
+/// its own to show but the trees that are planted there.
+pub fn opens_how(game: &Path, with: &Path) -> Option<(String, bool)> {
     let game = Game::open_with(game, &[with.to_path_buf()]).ok()?;
     let all = touched::touched(&game).unwrap_or_default();
-    first(&all, &mods::wholes(game.mods()), |own| game.is_modded(own))
+    let wholes = mods::wholes(game.mods());
+    let own = first(&all, &wholes, |own| game.is_modded(own))?;
+    // It only changes what somebody plants around a building: that one shows them all.
+    let shown = || all.iter().filter(|own| !own.files.is_empty());
+    let is_trees = wholes.is_empty() && shown().all(|own| own.template == TREES);
+    let areas = is_trees.then(|| Areas::read(&game).ok()).flatten();
+    let plants = areas.and_then(|areas| planted_by(&areas.all, &all));
+    let wants_area = plants.is_some();
+    Some((plants.unwrap_or(own), wants_area))
+}
+
+/// The template of the trees that a region has for its work areas (`Region/Trees`).
+const TREES: &str = "Tree";
+
+/// The first building around which one of the trees *changed* is planted.
+fn planted_by(areas: &[Area], changed: &[Touched]) -> Option<String> {
+    let is_changed = |own: &Trees| changed.iter().any(|one| Some(one.guid) == own.guid);
+    let own = areas.iter().find(|own| !own.files.is_empty() && own.trees.iter().any(is_changed))?;
+    own.files.first().cloned()
 }
 
 /// The objects of the game that its mods change, a line for each: by the name that the player knows,
@@ -150,6 +201,7 @@ pub fn tells(game: &Game) {
 pub fn changed(game: &Game) -> Vec<String> {
     let mut lines: Vec<String> =
         game.undone().iter().map(|own| format!("NOT DONE: {own}")).collect();
+    lines.extend(lacking(game));
     for own in game.changed() {
         let told = match own.told() {
             Ok(told) => told,
@@ -173,6 +225,19 @@ pub fn changed(game: &Game) -> Vec<String> {
         }
     }
     lines
+}
+
+/// The mods that those of the *game* need and that are not open with them, and whether the player has them.
+fn lacking(game: &Game) -> Vec<String> {
+    let lacks = mods::lacking(game.mods());
+    let has = if lacks.is_empty() { Ok(Vec::new()) } else { mods::installed(&game.folder) };
+    let has = has.unwrap_or_default();
+    let one = |(title, id): (String, String)| {
+        let is_there = has.iter().any(|own| own.known_as().eq_ignore_ascii_case(&id));
+        let place = if is_there { "it is installed: open both" } else { "it is not installed" };
+        format!("MISSING: {title} needs the mod {id}; {place}")
+    };
+    lacks.into_iter().map(one).collect()
 }
 
 /// Say where the player's lists are, which tell the mods that are on and their options.
@@ -310,6 +375,22 @@ pub fn lines(game: &Game) -> Result<Vec<String>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mod_of_settings_says_what_it_changes() {
+        let one = |guid: i64| Touched {
+            guid,
+            is_new: false,
+            name: if guid == 2 { String::new() } else { format!("Region {guid}") },
+            template: String::new(),
+            files: vec![],
+            whose: String::new(),
+        };
+        let all: Vec<_> = (1..=6).map(one).collect();
+        assert!(settings(&all).ends_with("of Region 1, 2, Region 3, Region 4, 2 more"));
+        assert!(settings(&all[..1]).ends_with("it changes settings of Region 1"));
+        assert!(settings(&[]).ends_with("it only changes settings"));
+    }
 
     #[test]
     fn a_mod_opens_as_the_object_that_it_is_about() {
