@@ -117,8 +117,9 @@ impl Scene {
         let Some(plot) = &mut self.laying else { return false };
         if button == Button::Right {
             // It comes down in this scene; the next one is without it.
-            if let Some(gone) = plot.takes(GetAsyncKeyState(SHIFT) < 0) {
-                self.takes_away(&[gone]);
+            let gone = plot.takes(GetAsyncKeyState(SHIFT) < 0);
+            if !gone.is_empty() {
+                self.takes_away(&gone);
             }
         } else {
             plot.lays();
@@ -156,8 +157,9 @@ impl Scene {
             let cues = plot.heard();
             cues.into_iter().for_each(|own| own.sounds(self.ground));
             // Before `holds_building`: Anno 117 takes another look into the hand after each.
-            for own in plot.sets_down() {
-                self.sets_down(&own);
+            let (all, what) = plot.sets_down();
+            for own in all {
+                self.sets_down_as(&own, what);
             }
         }
         if let Some(own) = self.laying.as_mut().and_then(|own| own.grid(self.side)) {

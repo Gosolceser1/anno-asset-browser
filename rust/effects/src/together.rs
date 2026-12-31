@@ -16,7 +16,7 @@ use crate::manner::Manner;
 use crate::pace::{self, Own};
 use crate::rise::Rise;
 use crate::scene::smooth;
-use crate::shape::{HOME, Pose};
+use crate::shape::{HOME, Pose, Way};
 use crate::twister;
 use crate::weights::{self, Key};
 
@@ -24,6 +24,9 @@ const FLIGHT: f64 = 1.5; // seconds a heavy piece is on its way
 const APART: f64 = 0.13; // seconds between two hits, where all take less than those from the
 const SPREAD: f64 = 6.0; // first piece's start to the last one's hit, at most
 const WIND: [f64; 2] = [0.5, 0.9]; // seconds in which a whirlwind comes and goes
+const ENOUGH: f64 = 0.05; // of all that comes: one notices when so much of it is to be seen,
+const TIPS: f64 = 0.1; // of the points of a piece: what is higher than these is only a few tips
+const WAITS_FOR: f64 = 0.35; // and for so many seconds one does not wait for that
 const LEAVES: f64 = 0.35; // seconds in which the building leaves its place, before all else
 const GROUND: f64 = 0.8; // seconds in which the ground comes up, when there is nothing else
 const RUMBLES: [f64; 2] = [1.2, 0.5]; // seconds until the ground shakes as hard as it does, and
@@ -146,6 +149,7 @@ fn comes(
     beat: Beat,
     (site, scene): (&Site, &Arc<coming::Site>),
     found: Vec<Group>,
+    points: &[Vec<Way>],
 ) -> Option<Arrival> {
     let blocks: Vec<_> = found.iter().map(|own| own.block).collect();
     let held = weights::carriers(&blocks);
@@ -167,10 +171,28 @@ fn comes(
         found.iter().enumerate().map(one).collect()
     };
     let mut ways = come(late)?;
-    if style.kind.from_below() {
-        // The first of it comes out at once, not after a way in the ground that nobody sees.
-        let out = ways.iter().zip(&found).map(|(way, own)| way.comes_out(own.reach.high[1]));
-        let hidden = out.reduce(f64::min).map_or(0.0, |out| out - style.waits);
+    let below = style.kind.from_below();
+    if below || style.kind.from_above() {
+        // The first of it is seen at once, not after a way in the ground or in the sky, and what
+        // one notices comes soon after that: of a field a few stalks are out long before the rest.
+        let mut out: Vec<([f64; 2], f64)> = ways
+            .iter()
+            .zip(&found)
+            .map(|(way, own)| {
+                let reach = [own.reach.low[1], own.reach.high[1]];
+                (way.comes_out(reach, below, bulk(own, points)), own.block.diagonal().powi(2))
+            })
+            .collect();
+        out.sort_by(|one, other| one.0[1].total_cmp(&other.0[1]));
+        let enough = ENOUGH * out.iter().map(|own| own.1).sum::<f64>();
+        let mut seen = 0.0;
+        let noticed = out.iter().find(|own| {
+            seen += own.1;
+            seen >= enough
+        });
+        let first = out.iter().map(|own| own.0[0]).fold(f64::INFINITY, f64::min);
+        let begins = noticed.map_or(first, |own| first.max(own.0[1] - WAITS_FOR));
+        let hidden = if begins.is_finite() { begins - style.waits } else { 0.0 };
         ways = come(late - hidden)?;
     }
     let mut ways: Vec<Option<Box<dyn Coming>>> = ways.into_iter().map(Some).collect();
@@ -193,6 +215,14 @@ fn comes(
         held: order.iter().map(placed).collect(),
         own,
     })
+}
+
+/// How high all of the *group* is but for a few tips, by the *points* of its pieces. None: it has none.
+fn bulk(group: &Group, points: &[Vec<Way>]) -> Option<f64> {
+    let own = group.pieces.iter().filter_map(|own| points.get(*own)).flatten();
+    let mut heights: Vec<f64> = own.map(|own| own[1]).collect();
+    heights.sort_by(|one, other| other.total_cmp(one));
+    heights.get((TIPS * heights.len() as f64) as usize).copied()
 }
 
 fn comer(group: &Group, storey: usize, lifts: f64) -> Comer {
@@ -235,7 +265,7 @@ impl Together {
             model.together.iter().filter(|own| own.iter().all(|a| site.uncut.contains(a)));
         let grounds = site.group(model, grounds.flatten().copied().collect());
         let Arrival { mut groups, mut ways, held, own } =
-            comes(&style, beat, (&site, &scene), found)?;
+            comes(&style, beat, (&site, &scene), found, model.points)?;
         let hits = strikes(&ways);
         let (grounded, mut rises) = (grounds.is_some(), 0.0);
         if let Some(group) = grounds {
@@ -389,6 +419,7 @@ mod tests {
             people: &people,
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         });
     }
 
@@ -432,11 +463,78 @@ mod tests {
                     });
                     tops.fold(f64::NEG_INFINITY, f64::max)
                 };
-                assert!(highest(LEAVES) < 0.1, "{}", style.name);
+                // A tenth of the first piece, 3 high, is out soon, and not much more at once.
+                assert!(highest(LEAVES) < 0.8, "{}", style.name);
                 assert!(highest(LEAVES + 0.1) > 0.0, "{}", style.name);
+                assert!(highest(LEAVES + 0.45) > 0.25, "{}", style.name);
                 assert_eq!(highest(show.seconds() - 1e-6), 8.0, "{}", style.name);
             }
         });
+    }
+
+    /// A field lies flat: what falls on it began over the edge of the picture, which was empty for
+    /// up to 1.7 s.
+    #[test]
+    fn what_falls_on_a_flat_thing_is_in_the_picture_at_once() {
+        let block = |low: f64, high: f64, at: f64| Block {
+            low: [at - 2.0, low, -4.0],
+            high: [at + 2.0, high, 4.0],
+        };
+        let ground = Block { low: [-9.0, -0.5, -9.0], high: [9.0, 0.0, 9.0] };
+        let blocks = [ground, block(0.0, 0.4, -5.0), block(0.0, 0.3, 0.0), block(0.0, 0.4, 5.0)];
+        let model = Model {
+            blocks: &blocks,
+            reaches: &blocks,
+            whole: Block { high: [9.0, 0.4, 9.0], ..ground },
+            together: &[0, 1, 2, 3].map(|own| vec![own]),
+            ground: &BTreeSet::from([0]),
+            people: &BTreeSet::new(),
+            size: None,
+            toward: [0.0, 1.0],
+            points: &[],
+        };
+        for style in STYLES.iter().filter(|own| own.kind.from_above()) {
+            let show = Together::new(style.name, &model, &PLAIN).unwrap();
+            let mut poses = Vec::new();
+            let mut lowest = |seconds: f64| {
+                show.at(seconds, &mut poses);
+                let seen = poses[1..].iter().filter(|own| own.faded < 0.5);
+                seen.map(|own| own.way[1]).fold(f64::INFINITY, f64::min)
+            };
+            let edge = 0.5 * show.site.scene.size;
+            assert!(lowest(LEAVES + 0.25) < edge, "{}", style.name);
+        }
+        // One stalk in the middle, which is out long before the rest: one does not wait for that.
+        let stalk = Block { low: [-0.1, 0.0, -0.1], high: [0.1, 2.0, 0.1] };
+        let blocks = [blocks[0], blocks[1], stalk, blocks[3]];
+        let whole = Block { high: [9.0, 2.0, 9.0], ..ground };
+        let model = Model { blocks: &blocks, reaches: &blocks, whole, ..model };
+        for style in STYLES.iter().filter(|own| own.kind.from_below()) {
+            let show = Together::new(style.name, &model, &PLAIN).unwrap();
+            let mut poses = Vec::new();
+            show.at(LEAVES + WAITS_FOR + 0.1, &mut poses);
+            assert!([1, 3].iter().any(|own| poses[*own].faded < 0.5), "{}", style.name);
+        }
+    }
+
+    /// Stalks of a field are high in one place only: what one notices is the rest.
+    #[test]
+    fn a_few_tips_are_not_the_bulk() {
+        let piece =
+            |high: f64| (0..20).map(move |own| [0.0, if own == 0 { high } else { 0.2 }, 0.0]);
+        let points = [Vec::new(), piece(2.0).collect(), piece(0.2).collect()];
+        let block = Block { low: [0.0; 3], high: [1.0, 2.0, 1.0] };
+        let group = |pieces: &[usize]| Group {
+            pieces: pieces.to_vec(),
+            number: pieces[0],
+            weight: 1.0,
+            block,
+            reach: block,
+        };
+        assert_eq!(bulk(&group(&[1]), &points), Some(0.2));
+        assert_eq!(bulk(&group(&[1, 2]), &points), Some(0.2));
+        assert_eq!(bulk(&group(&[0]), &points), None);
+        assert_eq!(bulk(&group(&[1]), &[]), None);
     }
 
     #[test]

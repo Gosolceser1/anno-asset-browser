@@ -1643,7 +1643,7 @@ The user's own journal, v0.0.19, Anno 117, no mod. Builds of the chats ran besid
 
 What the user feels most, and whose it is:
 
-1. **The first stop after opening, 35 to 82 ms in nearly every object: "rubble comes to the card".** shows and drawing; shows hands it over in pieces since S30, not measured yet.
+1. **The first stop after opening, 35 to 82 ms in nearly every object: "rubble comes to the card".** shows and drawing; shows hands it over in pieces since S30: about half as long, see "The mends measured".
 2. **Anno 117 stays above 6.25 ms a picture** in all but the ship; the Hippodrome four times, its longest stops are "people and moving parts" (80 ms). drawing.
 3. **"waits for the card"**, 11 to 31 ms, a few times in the first second. drawing.
 4. A building in the hand: at most 19 ms (1800) and 28 ms (117). window.
@@ -1657,3 +1657,34 @@ times of `logs/quietly.log`. Anno 1800: 23 of them (51 to 183 ms, nearly all "to
 Before that, in the first 9 s after the object was there: 23 stops of 55 to 124 ms, nearly all "movement". Same as the row above ("The first 6 s after an object is there stutter"); what of it is `Early::begin` was not read again.
 
 NOT measured: card and processor apart, memory at start and end, a pulled row, a farm of Anno 117 (`pasture_wool` has no shipped arrangement), chain 1010257 (not in the build menu), taking buildings away (the run follows).
+
+### The mends measured (2026-12-31, by `checks`)
+
+Two runs each, no window on a screen, other chats' builds beside; a run that `quietly` held back meanwhile is named.
+
+**Rubble in pieces (S30, shows f047c2d): the longest picture with "rubble comes to the card", ms.**
+
+| Object | Before | Now |
+| --- | --- | --- |
+| `residence_tier02_01` (1800) | 39.5 / 29.0 | 20.9 / 25.0 |
+| a farm (1800) | 32.1 / 30.0 | 21.9 / 25.3 |
+| `residence_tier04_02` (117) | 45.3 / 61.7 | 25.3 / 27.9 |
+| `coast_sardines` (117) | 49.4 / 46.7 | 25.2 / 26.0 |
+| chain 3304 (117) | 50.5 / 54.7 | 26.3 / 26.3 |
+
+It is still the longest there; the next one is "shade in corners", 14 to 22 ms (drawing). Taking a building away: longest picture 8.4 / 15.1 ms (before 8.3 / 16.0), memory 1,993 / 2,498 MB (2,036 / 2,525).
+
+**A store of our own for shaders (D24, drawing 9bb2722): three starts on one store, twice, six openings each (`agriculture_colony01_06` and `_07` by turns).** Shaders of the first opening of each start: 3,605 / 110 / 102 ms and
+2,469 / 80 / 60 ms; all later ones 52 to 198 ms, but one of 21,056 ms in the very first start (the job was held back during this run; whether that is the reason was not looked at). The store has 9 and 10 MB after three starts.
+Two windows at once, the second clears the store while the first lives (that one with cbd669b): both end well, and the start after it works. Why the driver found nothing again in the user's session stays UNKNOWN.
+
+**The kept ground of a work area (D24, drawing 291f5f6), two rounds; "now" has shows' f047c2d and other commits too, so not all of the gain is the ground's.**
+
+| Opened again | Before, ms in all | Now |
+| --- | --- | --- |
+| `forest_wood` (117) | 2,077 / 1,918 | 1,348 / 1,372 |
+| the same after `forest_coal` | 2,284 / 1,468 | 1,160 / 1,100 |
+| `forest_wood` of Egypt | 2,273 / 1,587 | 1,186 / 1,237 |
+| `agriculture_colony01_06` (1800) | 2,721 / 3,502 | 524 / 653 |
+
+First openings are about as before. Memory of the program (private): typically 5.3 to 5.9 GB before and 5.6 to 6.3 now in Anno 117, 3.7 to 4.2 and 4.0 to 4.5 in Anno 1800: 0.3 to 0.4 GB more, and no growth from one opening to the next.

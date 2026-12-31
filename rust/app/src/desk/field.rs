@@ -133,9 +133,18 @@ pub fn drawn(
     hanging(&own, others, house)
 }
 
-/// `BuildModeFeature/MultiMove/MaxRectSize` of assets.xml, where that element stands once. None:
-/// NOT FOUND.
-pub fn most(game: &Game) -> Option<i64> {
+/// What the game says of things that are done to many at once, `BuildModeFeature/MultiMove` of
+/// assets.xml.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Many {
+    /// `MaxRectSize`: how many tiles a pulled frame may have on a side.
+    pub most: i64,
+    /// `DestroyInvalidMoves`: what is moved and cannot stand at its new place goes.
+    pub destroys: bool,
+}
+
+/// That element stands once. None: NOT FOUND.
+pub fn many(game: &Game) -> Option<Many> {
     let text = game.bytes(sources(game.which).assets).ok()?;
     let find = |from: usize, what: &[u8]| {
         let at = text[from..].windows(what.len()).position(|own| own == what)?;
@@ -144,8 +153,10 @@ pub fn most(game: &Game) -> Option<i64> {
     let from = find(0, b"<BuildModeFeature>")?;
     let to = find(from, b"</BuildModeFeature>")?;
     let own = Node::read(&String::from_utf8_lossy(&text[from..to]));
-    let own = own.find("multimove")?.value("maxrectsize").trim().parse().ok()?;
-    (own > 0).then_some(own)
+    let own = own.find("multimove")?;
+    let most = own.value("maxrectsize").trim().parse().ok()?;
+    let destroys = own.value("destroyinvalidmoves").trim() == "1";
+    (most > 0).then_some(Many { most, destroys })
 }
 
 /// The tiles that are taken whole.

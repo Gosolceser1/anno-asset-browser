@@ -746,6 +746,7 @@ mod tests {
             people: &none,
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         };
         let volcano = Some(crate::eruption::tests::VOLCANO);
         let weapons = crate::apart::Weapons { volcano, ..Default::default() };

@@ -15,8 +15,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::catalogue::sources;
-use crate::field_looks::Built;
 use crate::cfg::{Node, resolved};
+use crate::field_looks::Built;
 use crate::game::{Game, Which};
 use crate::inherited::{Assets, default, defaults, usual};
 use crate::plans::memmem;
@@ -204,7 +204,19 @@ fn module(assets: &mut Assets, guid: i64, says: &Says, game: &Game) -> Module {
     let diagonal = all(&slantwise);
     files.extend(all(&folder));
     let (name, kind) = (name(assets, guid), kind.unwrap_or_default());
-    Module { guid, name, kind, looks, files, lost, folder, is_directed, diagonal, built, ..Module::default() }
+    Module {
+        guid,
+        name,
+        kind,
+        looks,
+        files,
+        lost,
+        folder,
+        is_directed,
+        diagonal,
+        built,
+        ..Module::default()
+    }
 }
 
 /// The building or module *guid* by itself, and after it those that the key for the next look goes on to
@@ -213,7 +225,8 @@ pub fn pieces(game: &Game, guid: i64) -> Result<Vec<Module>, String> {
     let from = sources(game.which);
     let text = game.bytes(from.assets)?;
     let fails = |path: &str| format!("{path}: not readable");
-    let mut assets = Assets::read(&text, b"<ModuleOwner>\n<ModuleOwner />").ok_or_else(|| fails(from.assets))?;
+    let mut assets =
+        Assets::read(&text, b"<ModuleOwner>\n<ModuleOwner />").ok_or_else(|| fails(from.assets))?;
     let all = defaults(game).ok_or_else(|| fails(from.properties))?;
     let says = Says::new(game, &all, &mut assets)?;
     let first = module(&mut assets, guid, &says, game);
@@ -261,7 +274,8 @@ impl Owners {
         let from = sources(game.which);
         let text = game.bytes(from.assets)?;
         let fails = || format!("{}: not readable", from.assets);
-        let mut assets = Assets::read(&text, b"<ModuleOwner>\n<ModuleOwner />").ok_or_else(fails)?;
+        let mut assets =
+            Assets::read(&text, b"<ModuleOwner>\n<ModuleOwner />").ok_or_else(fails)?;
         let all = defaults(game).ok_or_else(|| format!("{}: not readable", from.properties))?;
         let (owner, own) = (Part::new(OWNER, game, &all)?, Says::new(game, &all, &mut assets)?);
         let mut known: HashMap<i64, Module> = HashMap::new();
@@ -286,18 +300,20 @@ impl Owners {
             guids.extend(numbers(says.child("fertilizermoduledata"), "module"));
             guids.retain(|own| *own != 0 && seen.insert(*own));
             let limits = says.child("modulelimits").into_iter().flat_map(|own| &own.children);
-            let limit = |own: &Node| Some((own.name.clone(), own.value("limit").trim().parse().ok()?));
+            let limit =
+                |own: &Node| Some((own.name.clone(), own.value("limit").trim().parse().ok()?));
             let mut modules = Vec::new();
             for guid in guids {
-                if !known.contains_key(&guid) {
+                let new = || {
                     let mut own = module(&mut assets, guid, &own, game);
                     own.becomes = becomes.remove(&guid).unwrap_or_default();
                     if game.which == Which::Anno117 {
                         found.fences.extend(fences(&mut assets, guid, game));
                     }
-                    known.insert(guid, own);
-                }
-                modules.push(Module { is_added: !chosen.contains(&guid), ..known[&guid].clone() });
+                    own
+                };
+                let own = known.entry(guid).or_insert_with(new).clone();
+                modules.push(Module { is_added: !chosen.contains(&guid), ..own });
             }
             if modules.is_empty() {
                 continue; // settings of the game that only have such a part
@@ -348,7 +364,8 @@ mod tests {
             modules: vec![module_of(1, "main"), module_of(2, "connector"), module_of(3, "main")],
             ..Owner::default()
         };
-        let guids = |own: (Option<u32>, Vec<&Module>)| (own.0, own.1.iter().map(|own| own.guid).collect());
+        let guids =
+            |own: (Option<u32>, Vec<&Module>)| (own.0, own.1.iter().map(|own| own.guid).collect());
         let found: Vec<(Option<u32>, Vec<i64>)> = own.by_limit().into_iter().map(guids).collect();
         assert_eq!(found, [(Some(5), vec![1, 3]), (Some(500), vec![2])]);
         let palace = Owner { modules: vec![module_of(1, "palace")], ..Owner::default() };
@@ -373,7 +390,13 @@ mod tests {
             let none = own.all.iter().filter(|own| own.files.is_empty());
             none.for_each(|own| println!("  has no file itself: {} {}", own.guid, own.name));
             for own in modules.values().filter(|own| own.files.is_empty() || !own.lost.is_empty()) {
-                println!("  module {} {}: {} files, lost {:?}", own.guid, own.name, own.files.len(), own.lost);
+                println!(
+                    "  module {} {}: {} files, lost {:?}",
+                    own.guid,
+                    own.name,
+                    own.files.len(),
+                    own.lost
+                );
             }
             for own in &own.all {
                 for (limit, all) in own.by_limit() {

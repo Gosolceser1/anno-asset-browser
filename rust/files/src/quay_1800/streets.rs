@@ -64,6 +64,9 @@ fn rim(program: &Program) -> Option<f64> {
     Some(f64::from(texels) / f64::from(1_u32.checked_shl(bits.into())?))
 }
 
+/// Why nothing is seen of a street without a .cfg.
+const UNSEEN: &str = "has no picture: the game draws nothing of it";
+
 /// The turn of a tile as one of an object: a quarter against the clock from above (0x141dc7523).
 fn turned(turn: u32) -> [f64; 4] {
     let half = -f64::from(turn) * std::f64::consts::FRAC_PI_4;
@@ -147,8 +150,9 @@ impl Streets {
                     ));
                 }
             } else if street.cfg.is_empty() {
-                // The game leaves such a tile out (0x140c662cf).
-                found.notes.push(format!("the street {} has no .cfg", own.street));
+                // The tile gets the look 0, that of no .cfg (0x140c662cf), and what sets a look up does nothing for that one
+                // (0x141dc8077). So it is with the ground under bridges and courtyards: what one sees is the bridge.
+                found.notes.push(format!("the street {} {UNSEEN}", own.street));
             } else {
                 piece.cell = self.rim.and_then(|rim| street.cell(picture, rim));
                 let props = props.entry(own.street).or_insert_with(|| street.props(game));
@@ -171,6 +175,7 @@ mod tests {
     use super::*;
     use crate::catalogue;
     use crate::game::Which;
+    use crate::quay_1800::ELSEWHERE;
     use std::path::Path;
 
     #[test]
@@ -245,13 +250,15 @@ mod tests {
             let own = Streets::read(&text, &game).unwrap();
             println!("{} streets, rim {:?}", own.all().len(), own.rim);
             let mut faults = HashMap::<String, usize>::new();
-            let (mut good, mut flat, mut stands) = (0, 0, 0);
+            let (mut good, mut flat, mut stands, mut unseen) = (0, 0, 0, 0);
             for street in own.all() {
-                let mut is_good = true;
+                let (mut is_good, mut is_told) = (true, true);
                 for (name, tiles) in shapes() {
                     let all: HashMap<_, _> = tiles.iter().map(|own| (*own, street)).collect();
                     let way = own.lay(&all, &game);
                     is_good &= way.pieces.len() == all.len() && way.notes.is_empty();
+                    let is_why = |own: &String| own.ends_with(ELSEWHERE) || own.ends_with(UNSEEN);
+                    is_told &= !way.notes.is_empty() && way.notes.iter().all(is_why);
                     way.notes.into_iter().for_each(|own| *faults.entry(own).or_default() += 1);
                     flat += way.pieces.iter().filter(|own| own.cell.is_some()).count();
                     stands += way.pieces.iter().filter(|own| own.stands.is_some()).count();
@@ -264,6 +271,7 @@ mod tests {
                     }
                 }
                 good += usize::from(is_good);
+                unseen += usize::from(is_told);
                 // Two whose pieces nothing changes by chance: a shape turned by quarters has the same pieces, turned as far.
                 if [1000178, 1010136].contains(&street) {
                     for (name, tiles) in shapes() {
@@ -277,7 +285,8 @@ mod tests {
             let mut faults: Vec<_> = faults.into_iter().collect();
             faults.sort();
             faults.iter().for_each(|own| println!("  {} times: {}", own.1, own.0));
-            assert!(good > 0);
+            // Each is laid, or the game itself draws nothing of it.
+            assert!(good > 0 && good + unseen == own.all().len(), "{good} and {unseen}");
         }
     }
 }

@@ -5,7 +5,9 @@ pub const LASTS: f64 = 0.45; // of the way back: so long each piece is on its wa
 const GROUND: f64 = 0.5; // and the ground with all that stands on it, which goes first
 const ARC: f64 = 0.12; // of how far it goes over the ground: so high it is lifted over the others
 const SEEN: f64 = 0.35; // of its way: until then all of what had faded is there
-const FROM: f64 = 0.45; // sizes: what had vanished up in the sky comes back from no higher
+const FROM: f64 = 0.3; // sizes: what had vanished up in the sky comes back from no higher,
+const UNDER: f64 = 0.03; // and in the ground with its top no deeper than that,
+const AHEAD: f64 = 0.15; // and nobody sees how it sets off: so much of its time is over then
 
 /// 0 to 1 without any jerk.
 pub fn soft(share: f64) -> f64 {
@@ -16,11 +18,17 @@ pub fn soft(share: f64) -> f64 {
 /// When each way begins to go home, a share of the time that all of it takes.
 pub struct WayHome {
     begins: Vec<f64>,
+    /// Which of them nobody sees when it begins.
+    unseen: Vec<bool>,
 }
 
 impl WayHome {
     /// *weights*: of each way; *pieces*: (the way, the box) of each piece that has one.
-    pub fn new(weights: &[f64], pieces: impl Iterator<Item = (usize, Block)>) -> Self {
+    pub fn new(
+        weights: &[f64],
+        unseen: Vec<bool>,
+        pieces: impl Iterator<Item = (usize, Block)>,
+    ) -> Self {
         let mut low = vec![f64::INFINITY; weights.len()];
         let mut large = vec![0.0_f64; weights.len()];
         let mut own = Vec::new();
@@ -46,23 +54,27 @@ impl WayHome {
             begins[way] = (1.0 - LASTS) * before / until;
             before += large[way];
         }
-        Self { begins }
+        Self { begins, unseen }
     }
 
     /// How far a piece with that way is home after the share *gone*; None: with the ground.
     pub fn share(&self, way: Option<usize>, gone: f64) -> f64 {
-        way.map_or_else(|| soft(gone / GROUND), |way| soft((gone - self.begins[way]) / LASTS))
+        let Some(way) = way else { return soft(gone / GROUND) };
+        let share = (gone - self.begins[way]) / LASTS;
+        soft(if self.unseen[way] && share > 0.0 { AHEAD + (1.0 - AHEAD) * share } else { share })
     }
 }
 
 /// The *pose* of something from which it comes back. Once it had faded nobody saw how far away it
-/// went, so it need not come back from there: one would look at an empty place meanwhile.
-pub fn nearer(pose: Pose, size: f64) -> Pose {
+/// went, so it need not come back from there: one would look at an empty place meanwhile. *top*:
+/// how high it reaches over the ground where it belongs.
+pub fn nearer(pose: Pose, size: f64, top: f64) -> Pose {
     let high = pose.way[1];
-    if pose.faded < 1.0 || high <= FROM * size {
+    let most = if high > 0.0 { FROM * size } else { top.max(0.0) + UNDER * size };
+    if pose.faded < 1.0 || high.abs() <= most {
         return pose;
     }
-    Pose { way: pose.way.map(|own| own * FROM * size / high), ..pose }
+    Pose { way: pose.way.map(|own| own * most / high.abs()), ..pose }
 }
 
 /// What is left of the *pose* in which something lay after that *share* of its way.
@@ -91,12 +103,17 @@ mod tests {
     fn all_are_home_at_the_end_and_none_before_it_begins() {
         let block = |low: f64| Block { low: [0.0, low, 0.0], high: [1.0, low + 1.0, 1.0] };
         let pieces = [(0, block(3.0)), (1, block(0.0)), (1, block(0.5))];
-        let home = WayHome::new(&[0.5, 0.2], pieces.into_iter());
+        let home = WayHome::new(&[0.5, 0.2], vec![false; 2], pieces.into_iter());
         for way in [None, Some(0), Some(1)] {
             assert_eq!(home.share(way, 0.0), 0.0);
             assert!((home.share(way, 1.0) - 1.0).abs() < 1e-12);
         }
         assert!(home.share(Some(1), 0.5) > home.share(Some(0), 0.5)); // the lowest first
+        // What nobody sees sets off at once, and is not seen more than a little by that.
+        let unseen = WayHome::new(&[0.5, 0.2], vec![true; 2], pieces.into_iter());
+        let first = unseen.share(Some(1), 1e-9);
+        assert!(first > 0.02 && soft(first / SEEN) < 0.01, "{first}");
+        assert!((unseen.share(Some(1), 1.0) - 1.0).abs() < 1e-12);
     }
 
     #[test]
@@ -110,9 +127,12 @@ mod tests {
     #[test]
     fn only_what_had_vanished_comes_back_from_nearer() {
         let pose = |high: f64, faded: f64| Pose { way: [4.0, high, 0.0], faded, ..HOME };
-        assert_eq!(nearer(pose(20.0, 1.0), 10.0).way, [0.9, 4.5, 0.0]);
-        for own in [pose(20.0, 0.9), pose(4.0, 1.0), pose(-20.0, 1.0)] {
-            assert_eq!(nearer(own, 10.0), own);
+        assert_eq!(nearer(pose(20.0, 1.0), 10.0, 2.0).way, [0.6, 3.0, 0.0]);
+        for own in [pose(20.0, 0.9), pose(2.0, 1.0), pose(-20.0, 0.9), pose(-2.0, 1.0)] {
+            assert_eq!(nearer(own, 10.0, 2.0), own);
         }
+        // Its top is just under the ground.
+        let deep = nearer(pose(-20.0, 1.0), 10.0, 2.0).way[1];
+        assert!((deep + 2.3).abs() < 1e-9, "{deep}");
     }
 }

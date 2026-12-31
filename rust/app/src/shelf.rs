@@ -11,6 +11,7 @@ use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
 use anno_files::field_hands::FieldHands;
 use anno_files::footprints;
+use anno_files::free_area::FreeAreas;
 use anno_files::game::{Game, Which};
 use anno_files::hunters::Hunters;
 use anno_files::layouts::Layouts;
@@ -40,6 +41,7 @@ use crate::front::Told;
 use crate::graphics::Graphics;
 use crate::grove::Life;
 use crate::laid_grid;
+use crate::laid_ground;
 use crate::land::{self, Coming, Laid, Rim, Whose};
 use crate::model::{Model, is_mirrored};
 use crate::on_ground;
@@ -101,6 +103,7 @@ pub struct Shelf {
     woodcutters: OnceLock<Result<Woodcutters, String>>,
     hunters: OnceLock<Result<Hunters, String>>,
     streets: OnceLock<Result<Streets, String>>,
+    free_areas: OnceLock<Result<FreeAreas, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -184,6 +187,7 @@ impl Shelf {
             woodcutters: OnceLock::new(),
             hunters: OnceLock::new(),
             streets: OnceLock::new(),
+            free_areas: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -267,7 +271,20 @@ impl Shelf {
 
     /// The .rdm or .cfg *file*, in the light of the region that it belongs to.
     /// *picks*: what the user picked for it in the player bar.
+    /// What stands for a ground of Anno 117 is shown as an area of it (`laid_ground`).
     pub fn model(&self, file: &str, picks: Picks) -> Result<Model, String> {
+        if let Some(ground) = self.catalogue.ground(file) {
+            let laid = laid_ground::of(&self.game, ground);
+            let own = laid.and_then(|(stands, lacks)| {
+                lacks.iter().for_each(|own| crate::journal::tells(&format!("NOT DRAWN: {own}")));
+                self.scene(&stands, picks)
+            });
+            match own {
+                Ok(model) => return Ok(model),
+                // Better a single piece than nothing.
+                Err(why) => crate::journal::tells(&format!("NOT DRAWN: {file} as an area: {why}")),
+            }
+        }
         self.model_with(file, picks, Beside::default())
     }
 
@@ -413,6 +430,12 @@ impl Shelf {
     /// Who goes out from its buildings to hunt; read once.
     pub fn hunters(&self) -> Result<&Hunters, &str> {
         self.hunters.get_or_init(|| Hunters::read(&self.game)).as_ref().map_err(String::as_str)
+    }
+
+    /// What stands in the free ground of its buildings; read once.
+    pub fn free_areas(&self) -> Result<&FreeAreas, &str> {
+        let own = self.free_areas.get_or_init(|| FreeAreas::read(&self.game));
+        own.as_ref().map_err(String::as_str)
     }
 
     /// How buildings of this game break; read once.

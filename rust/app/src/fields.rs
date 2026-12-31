@@ -7,6 +7,7 @@ use anno_files::modules::Owners;
 use anno_files::program::Program;
 use anno_files::scene::Stand;
 
+use crate::chain_scene::arrangement;
 use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
@@ -25,13 +26,11 @@ pub struct Farm {
 }
 
 impl Farm {
-    /// That of the building with the file *cfg*: of all that the game ships the one with the most
-    /// modules. None: it has no modules, or the game ships no arrangement of it.
+    /// That of the building with the file *cfg*, the same as in a chain (`chain_scene::arrangement`):
+    /// of those with the most modules the compact one. None: it has no modules, or the game ships no
+    /// arrangement of it.
     pub fn of(game: &Game, owners: &Owners, layouts: &Layouts, cfg: &str) -> Option<Self> {
-        let all = layouts.of(game, owners, cfg);
-        let many = |own: &&Layout| own.placed.len() + own.drawn.len();
-        let most = all.iter().map(many).max()?;
-        let own = all.into_iter().find(|own| many(own) == most)?;
+        let own = arrangement(game, owners, layouts, cfg)?;
         Some(Self::of_drawn(game, owners, own, cfg))
     }
 
@@ -148,6 +147,27 @@ fn placed(field: &Drawn, piece: &Piece) -> Placed {
     let ([x, z], [right, down]) = (field.corner, piece.place);
     let turn = f32::from(piece.eighths) * std::f32::consts::FRAC_PI_4;
     Placed { guid: field.guid, place: [x + right, 0.0, z + down], turn, ..Placed::default() }
+}
+
+/// A ground laid from the pieces *files* over the parts that *covers* names (`Field`), *wide* tiles in a row, with its
+/// middle in the middle. Also how many tiles stay without a piece. The rule is that of a farm's field
+/// (0x142637630 has one caller, which goes through quays, patterns and fields alike: `assets-and-packages.md`).
+pub fn ground(
+    game: &Game,
+    files: &[String],
+    is_directed: bool,
+    covers: &[bool],
+    wide: usize,
+) -> Result<(Vec<Stand>, usize), String> {
+    let rules = Program::open(&game.exe()).and_then(|exe| Rules::read(&exe))?;
+    let (found, bare) = Folder::new(&rules, is_directed, files).laid(covers, wide, [0, 0]);
+    let tiles = wide / 4;
+    let middle = [tiles, covers.len() / wide].map(|own| own as f32 / 2.0);
+    let one = |piece: &Piece| {
+        let turn = f32::from(piece.eighths) * std::f32::consts::FRAC_PI_4;
+        stand(&files[piece.file], [0, 1].map(|at| piece.place[at] - middle[at]), turn)
+    };
+    Ok((found.iter().map(one).collect(), bare))
 }
 
 /// That building with it, for --fields and for a test.

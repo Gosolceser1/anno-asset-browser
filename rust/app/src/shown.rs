@@ -342,6 +342,11 @@ impl Shown {
         self.renderer.collapses(&all)
     }
 
+    /// The same for exactly these: whoever moves the small things says of each whether it falls too.
+    pub fn falls_alone(&mut self, all: &[Collapse]) -> bool {
+        self.renderer.collapses(all)
+    }
+
     #[cfg(test)]
     pub fn has_lava(&self) -> bool {
         self.lava.is_some()

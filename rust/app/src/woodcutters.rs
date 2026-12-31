@@ -210,12 +210,17 @@ pub(crate) fn kept(legs: Vec<Leg>, before: f64, lasts: f64) -> Vec<Leg> {
 }
 
 /// All that one does in that time; seen only on the way and at the tree, and coming and going within
-/// *fades*. None: nothing.
-pub(crate) fn told(trips: &[Vec<Leg>], lasts: f64, fades: i64) -> Option<Timeline> {
+/// *fades*. *yaw*: where they look before they first go; None: along the first way. None: nothing.
+pub(crate) fn told(
+    trips: &[Vec<Leg>],
+    lasts: f64,
+    fades: [i64; 2],
+    yaw: Option<f64>,
+) -> Option<Timeline> {
     let place = |[x, z]: [f64; 2]| [x, 0.0, z];
     let first = trips.iter().flatten().next()?;
     let (start, look) = (first.ends[0], first.ends[1]);
-    let yaw = (look[1] - start[1]).atan2(look[0] - start[0]);
+    let yaw = yaw.unwrap_or_else(|| (look[1] - start[1]).atan2(look[0] - start[0]));
     // In whole thousandths, as the timeline counts, so that nothing drifts from the trees.
     let (mut steps, mut opacity, mut now) = (Vec::new(), vec![(0, 0.0)], 0.0);
     for legs in trips {
@@ -238,10 +243,10 @@ pub(crate) fn told(trips: &[Vec<Leg>], lasts: f64, fades: i64) -> Option<Timelin
             now = until;
         }
         let (from, until) = (from as i64, last.until.round() as i64);
-        let fades = fades.min((until - from) / 2);
+        let [appears, vanishes] = fades.map(|own| own.min((until - from) / 2));
         // Who is on the way when everything begins is there at once.
         let comes = if from == 0 { 1.0 } else { 0.0 };
-        opacity.extend([(from, comes), (from + fades, 1.0), (until - fades, 1.0)]);
+        opacity.extend([(from, comes), (from + appears, 1.0), (until - vanishes, 1.0)]);
         let goes = if until as f64 >= lasts.round() { 1.0 } else { 0.0 };
         opacity.push((until, goes));
     }
@@ -293,7 +298,7 @@ pub fn of(
             legs
         });
         let trips: Vec<Vec<Leg>> = trips.collect();
-        let told = told(&trips, lasts, FADES);
+        let told = told(&trips, lasts, [FADES; 2], None);
         if let Some(told) = told.and_then(|own| fitted(game, *unit, own)) {
             found.push((Actor::going(file.clone(), told.sized(size)), Place::default()));
         }
@@ -359,7 +364,7 @@ mod tests {
     fn they_are_there_before_the_tree_falls_and_leave_when_it_does() {
         let tree = Felled { worker: 0, tree: [5.0, 0.0], falls: 60_000.0 };
         let legs = kept(trip(&HUT, &tree, &DOES), 0.0, 100_000.0);
-        let own = told(&[legs], 100_000.0, FADES).unwrap();
+        let own = told(&[legs], 100_000.0, [FADES; 2], None).unwrap();
         assert_eq!(own.length, 100_000);
         // 3.35 tiles at 0.3 a second.
         let out = 55_000.0 - 3.35 / 0.3 * 1000.0;
@@ -398,11 +403,11 @@ mod tests {
         let trips = trees.map(|(tree, falls)| {
             kept(trip(&HUT, &Felled { worker: 0, tree, falls }, &DOES), 0.0, 100_000.0)
         });
-        let own = told(&trips, 100_000.0, FADES).unwrap();
+        let own = told(&trips, 100_000.0, [FADES; 2], None).unwrap();
         assert_eq!((own.opacity(0.0), own.length), (1.0, 100_000));
         assert!(far(at(&own, 0.0), HUT.gate) > 2.0);
         // Still on the way home when it begins again.
         assert_eq!(own.opacity(99.99), 1.0);
-        assert_eq!(told(&[], 100_000.0, FADES), None);
+        assert_eq!(told(&[], 100_000.0, [FADES; 2], None), None);
     }
 }

@@ -250,6 +250,10 @@ pub struct Placed {
     pub entry: usize,
     /// The PROPCONTAINER that a prop stands in; None: a FILE names it.
     pub container: Option<usize>,
+    /// The .prp of a prop; "" for all else.
+    pub prop: String,
+    /// Where it stands, as the viewer has it.
+    pub origin: [f64; 3],
     /// A sail that makes its own wind (`Sheet::blows_itself`).
     pub blows_itself: bool,
 }
@@ -1185,6 +1189,11 @@ impl Model {
                 kind: own.kind,
                 entry: own.entry,
                 container: own.container,
+                prop: own.prop.clone(),
+                origin: {
+                    let [x, y, z] = own.place.position;
+                    [if is_mirrored(game.which) { -x } else { x }, y, z]
+                },
                 blows_itself: own.sheet.as_ref().is_some_and(|own| own.blows_itself),
             })
             .collect();

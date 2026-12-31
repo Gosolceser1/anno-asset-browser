@@ -29,7 +29,8 @@ const WAITS: f64 = 0.7; // seconds until the first one goes
 const SPREAD: f64 = 5.5; // from the first piece's start to the last one's end, at most
 const RESTS: f64 = 1.5; // seconds what fell lies there, while the dust settles
 const UNDER: f64 = 0.1; // so far under all of it the card cuts nothing yet,
-const EMPTY: f64 = 0.3; // seconds the place is empty
+const EMPTY: f64 = 0.15; // seconds the place is empty,
+const EMPTY_HOLE: f64 = 0.3; // and while the black hole shuts
 const RUNS_BACK: f64 = 0.42; // of the time it took all of it runs back: it is there again,
 const BACK: [f64; 2] = [1.8, 5.5]; // but in so many seconds at least and at the most
 const SHUTS: f64 = 0.12; // seconds before the end of that it shuts
@@ -325,9 +326,10 @@ impl Apart {
         flight.throws = taking_part::thrown(style.kind, &scene, &flight.ways, &missed);
         flight.shakes();
         let ends = if site.uncut.is_empty() { ends } else { ends.max(flight.ground.is_gone()) };
+        let empty = if style.kind == Kind::Sucked { EMPTY_HOLE } else { EMPTY };
         // The rest at the end is not shown again when it runs back.
         let falls = flight.ways.iter().any(|way| way.core().stays);
-        let last = ends + if falls { ground::CALMS } else { EMPTY };
+        let last = ends + if falls { ground::CALMS } else { empty };
         let whole = site.scene.whole;
         let hits: Vec<f64> = match &fire {
             Fire::Shells(barrage) => barrage.shells.iter().map(|shell| shell.hits).collect(),
@@ -342,7 +344,7 @@ impl Apart {
             Clock::new(&pace::apart(name, &flight.ways, &hits), pace::longer(whole.diagonal()));
         let still = clock.shown(ends);
         let calm = still + if falls { RESTS } else { 0.0 };
-        let returns = still + if falls { RESTS } else { EMPTY };
+        let returns = still + if falls { RESTS } else { empty };
         let back = (RUNS_BACK * returns).clamp(BACK[0], BACK[1]);
         let heaviest = largest(0..groups.len(), |&own| groups[own].weight);
         let shuts = heaviest.map(|own| {
@@ -679,6 +681,7 @@ mod tests {
             people: &people,
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         });
     }
 
@@ -747,6 +750,7 @@ mod tests {
             people: &BTreeSet::new(),
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         };
         let all = [
             "Carried off by a whirlwind",
@@ -797,6 +801,7 @@ mod tests {
                 people: &people,
                 size: None,
                 toward: [0.0, 1.0],
+                points: &[],
             };
             let show =
                 Apart::new("Collapsing into a heap", &model, &PLAIN, Weapons::default(), None)
@@ -844,6 +849,7 @@ mod tests {
             people: &BTreeSet::new(),
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         };
         let show =
             Apart::new("Shaken down by an earthquake", &model, &PLAIN, Weapons::default(), None)
@@ -870,6 +876,7 @@ mod tests {
             people: &BTreeSet::new(),
             size: None,
             toward: [0.0, 1.0],
+            points: &[],
         };
         let of = |name| Apart::new(name, &model, &PLAIN, Weapons::default(), None).unwrap();
         let show = of("Into a black hole");

@@ -2,7 +2,7 @@
 //! the hand, over the tiles of the game; the picture holds it (`town`), and what stands there is
 //! the scene, so that it is saved, undone and arranged as one.
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::field_looks::Built;
@@ -16,6 +16,7 @@ use anno_files::whole_building::Spots;
 
 use super::bars::Line as Row;
 use super::does::Does;
+use super::homes::Home;
 use super::in_hand::{Plot, Plots};
 use super::list::Chosen;
 use super::look::{Font, Letters, Theme};
@@ -37,7 +38,8 @@ const PAUSE_MS: u32 = 700; // clicking on: the scene is made once for all of it
 
 pub const NAME: &str = "Build on one ground";
 const CHOOSE: &str = "Choose a building in the list: it hangs on the mouse · C copies, M moves \
-                      the one under the mouse · A click on a building tells about it";
+                      the one under the mouse · Shift+drag chooses several · A click on a building \
+                      tells about it";
 const HOW: &str =
     "Click builds · Shift+drag builds many · Right-click takes away · C copies, M moves";
 
@@ -47,6 +49,7 @@ const STREET: &str = "Click begins it, click again lays it, Shift+click sets a p
 const ONLY_HERE: &str = "Streets are seen as lines, and only while you build";
 
 const MOVES: &str = "Click puts it down there · Right-click leaves it where it was";
+const GROUP: &str = "Click builds all that have room there · Right-click puts them away";
 
 /// `TerrainType` of Anno 1800 (one name) and `TerrainType2` of Anno 117 (one or more, of which
 /// 0x142a78c40 makes bits), as words: "water including coast", "coast or normal land".
@@ -88,6 +91,8 @@ pub struct Book {
     placement: Placement,
     starts: Starts,
     pieces: Mutex<HashMap<(i64, String), Arc<Piece>>>,
+    /// By the file of the building. None: it has no modules, or the log says what is not found.
+    homes: Mutex<HashMap<String, Option<Arc<Home>>>>,
     /// Once a street is asked for.
     streets: OnceLock<Result<Arc<Kinds>, String>>,
 }
@@ -107,6 +112,7 @@ impl Book {
             placement,
             starts,
             pieces: Mutex::default(),
+            homes: Mutex::default(),
             streets: OnceLock::new(),
         })
     }
@@ -132,8 +138,38 @@ impl Book {
         own.has_ground().then_some(own)
     }
 
-    /// The building that was chosen, and those that the key for the next look goes on to.
-    fn things(&self, shelf: &Shelf, own: &Chosen) -> Result<Vec<Arc<Thing>>, String> {
+    /// The buildings among *there* that have modules, each file once.
+    fn homes(&self, shelf: &Shelf, there: &[Stand]) -> Result<Vec<Arc<Home>>, String> {
+        let owners = shelf.modules()?;
+        let files: BTreeSet<_> = there.iter().map(|own| own.cfg.as_str()).collect();
+        let read = |cfg: &str| {
+            let owner = owners.of(cfg)?;
+            let fails = |why: &String| journal::tells(&format!("{cfg}: its modules: {why}"));
+            let by = (&self.rules, &self.placement);
+            Home::read(&shelf.game, owner, cfg, by).inspect_err(fails).ok().map(Arc::new)
+        };
+        let known = || self.homes.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(files
+            .into_iter()
+            .filter_map(|cfg| {
+                let own = known().get(cfg).cloned();
+                own.unwrap_or_else(|| {
+                    let own = read(cfg);
+                    known().insert(cfg.to_owned(), own.clone());
+                    own
+                })
+            })
+            .collect())
+    }
+
+    /// The building that was chosen, and those that the key for the next look goes on to. *there*:
+    /// what stands on the ground.
+    fn things(
+        &self,
+        shelf: &Shelf,
+        own: &Chosen,
+        there: &[Stand],
+    ) -> Result<Vec<Arc<Thing>>, String> {
         let read = |guid| modules::pieces(&shelf.game, guid);
         let named = own.lead.guid.map_or(Ok(Vec::new()), read)?;
         let is_of = named.first().is_some_and(|its| its.looks.contains(&own.file));
@@ -149,10 +185,12 @@ impl Book {
                 needs: String::new(),
                 built: Built::default(),
                 asked: None,
+                homes: Vec::new(),
             };
             return Ok(vec![Arc::new(thing)]);
         }
         let mut all = Vec::new();
+        let homes = self.homes(shelf, there)?;
         for (at, its) in named.into_iter().enumerate() {
             let look = |cfg: &String| {
                 let piece = its.files.contains(cfg).then(|| self.piece(shelf, its.guid, cfg));
@@ -180,17 +218,28 @@ impl Book {
                 needs: self.needs(its.guid),
                 built: its.built.clone(),
                 asked,
+                homes: homes.iter().filter(|own| own.has(its.guid)).cloned().collect(),
             }));
         }
         Ok(all)
     }
 
     /// What stands there, to go into the hand as it is.
-    fn stood(&self, shelf: &Shelf, stand: &Stand) -> Result<Vec<Arc<Thing>>, String> {
-        let (lead, file) = (leads::of(shelf, &stand.cfg), stand.cfg.clone());
+    fn stood(
+        &self,
+        shelf: &Shelf,
+        stand: &Stand,
+        there: &[Stand],
+    ) -> Result<Vec<Arc<Thing>>, String> {
+        let (mut lead, file) = (leads::of(shelf, &stand.cfg), stand.cfg.clone());
+        if let Some(own) = self.module(shelf, stand, there)? {
+            let called = shelf.catalogue.things.iter().find(|one| one.guids.contains(&own));
+            lead.name = called.map_or(lead.name, |own| own.name.clone());
+            lead.guid = Some(own);
+        }
         let name = lead.name.clone();
         let fails = |why| format!("{name} cannot be taken up: {why}");
-        let mut all = self.things(shelf, &Chosen { lead, file }).map_err(fails)?;
+        let mut all = self.things(shelf, &Chosen { lead, file }, there).map_err(fails)?;
         let has_look = |own: &Arc<Thing>| own.looks.iter().flatten().any(|own| own.0 == stand.cfg);
         if !all.first().is_some_and(has_look) {
             return Err(fails("its file names no ground".into()));
@@ -200,6 +249,17 @@ impl Book {
             own.asked = None;
         }
         Ok(all)
+    }
+
+    /// Which module of its building it is. An ornament can have the same file, as with the wings
+    /// of the palace: that one belongs to no building.
+    fn module(&self, shelf: &Shelf, stand: &Stand, there: &[Stand]) -> Result<Option<i64>, String> {
+        if stand.farm == 0 {
+            return Ok(None);
+        }
+        let its: Vec<_> = there.iter().filter(|own| own.farm == stand.farm).cloned().collect();
+        let homes = self.homes(shelf, &its)?;
+        Ok(homes.iter().find_map(|own| own.module(&stand.cfg)))
     }
 
     /// None: that is no street.
@@ -293,9 +353,11 @@ impl Building {
             line.end(Shape::Button, "Leave it", does(Act::Drops));
         }
         if let Some(own) = held.as_ref() {
-            if own.is_street {
-                line.end(Shape::Button, "Put it away", does(Act::Drops));
-            } else {
+            if !own.is_moved {
+                let text = if own.is_group { "Put them away" } else { "Put it away" };
+                line.end(Shape::Button, text, does(Act::Drops));
+            }
+            if !own.is_street {
                 line.end(Shape::Button, "Turn (R)", does(Act::Turns(1)));
             }
             if own.is_picked {
@@ -312,6 +374,7 @@ impl Building {
         let says = self.says.borrow();
         let (text, color) = match (says.as_str(), held.as_ref()) {
             ("", Some(own)) if own.is_moved => (MOVES.into(), theme.soft),
+            ("", Some(own)) if own.is_group => (GROUP.into(), theme.soft),
             ("", Some(own)) if own.is_street => (STREET.into(), theme.soft),
             ("", Some(own)) => (how(&own.needs), theme.soft),
             ("", None) => (CHOOSE.into(), theme.soft),
@@ -336,15 +399,16 @@ impl State {
         }
     }
 
-    /// Whether a building is in hand that still stands somewhere.
-    pub(super) fn is_moving(&self) -> bool {
-        self.building.held.borrow().as_ref().is_some_and(|own| own.is_moved)
+    /// Whether something is in the hand: Esc puts that away before it ends building.
+    pub(super) fn is_holding(&self) -> bool {
+        self.building.held.borrow().is_some()
     }
 
     fn takes_up(&self, stand: Stand, moves: bool) {
         let Some(shelf) = self.shelf() else { return };
+        let there = self.stands();
         self.reads_building(0, shelf, move |shelf, book| {
-            book.stood(shelf, &stand).map(|all| Read::Stood(all, stand, moves))
+            book.stood(shelf, &stand, &there).map(|all| Read::Stood(all, stand, moves))
         });
     }
 
@@ -394,7 +458,8 @@ impl State {
             return false;
         }
         let Some(shelf) = self.shelf() else { return false };
-        let (own, is_first) = (own.clone(), self.stands().is_empty());
+        let (own, there) = (own.clone(), self.stands());
+        let is_first = there.is_empty();
         self.say(format!("Taking {} in hand…", own.lead.name));
         self.reads_building(0, shelf, move |shelf, book| {
             let name = &own.lead.name;
@@ -403,7 +468,7 @@ impl State {
             if let Some(Ok(Some(street))) = street {
                 return if is_first { Err(no_ground(name)) } else { Ok(Read::Street(street)) };
             }
-            let things = book.things(shelf, &own);
+            let things = book.things(shelf, &own, &there);
             let things = things.map_err(|why| format!("{name} cannot be built here: {why}"))?;
             Ok(Read::Holds(things, is_first.then(|| own.file.clone())))
         });
@@ -669,6 +734,207 @@ mod tests {
         assert!(how("coast").ends_with("it stands on coast: not checked here"));
     }
 
+    /// Shift+drag over the ground with an empty hand.
+    fn frames(town: &mut Town, from: [f64; 2], to: [f64; 2]) -> Shown {
+        town.goes(Some(from));
+        town.lays_on(true);
+        town.lays();
+        town.goes(Some(to));
+        town.lays_on(false);
+        town.news().unwrap()
+    }
+
+    /// One building stands there, over the middle: with another it is framed, and both are copied,
+    /// moved, turned and taken away.
+    fn frames_and_moves(book: &Book, shelf: &Shelf, town: &mut Town) {
+        let stand = town.news().map_or_else(|| town.all_stands(), |own| own.stands).remove(0);
+        let things = book.stood(shelf, &stand, &[]).unwrap();
+        town.does(Order::Brings { things, stand, moves: false });
+        town.goes(Some([40.1, 0.1]));
+        assert!(town.lays());
+        town.does(Order::Drops);
+        assert!(frames(town, [-90.5, -90.5], [-85.5, -85.5]).says.starts_with("Nothing stands"));
+        let own = frames(town, [-0.4, -0.4], [40.4, 0.4]);
+        assert!(own.says.starts_with("Chosen: 2 ") && own.stands.len() == 2 && !own.is_pulled);
+        // A copy of both, far away, stands as they stand to each other.
+        town.does(Order::Picks { moves: false });
+        town.goes(Some([20.1, 100.1]));
+        let held = town.news().unwrap().held.unwrap();
+        assert_eq!(
+            (held.name.as_str(), held.is_group, held.is_moved),
+            ("2 buildings", true, false)
+        );
+        assert!(town.lays());
+        let four = town.news().unwrap().stands;
+        assert_eq!(four.len(), 4);
+        let way = |a: &Stand, b: &Stand| [b.x - a.x, b.z - a.z];
+        assert_eq!(way(&four[0], &four[1]), way(&four[2], &four[3]));
+        assert_eq!([four[2].turn, four[3].turn], [four[0].turn, four[1].turn]);
+        assert!(!town.lays(), "there is no room twice");
+        // A quarter further round.
+        town.goes(Some([120.1, 100.1]));
+        town.does(Order::Turns(if shelf.which() == Which::Anno1800 { 1 } else { 2 }));
+        assert!(town.lays());
+        let six = town.news().unwrap().stands;
+        let [[x, z], [a, b]] = [way(&six[0], &six[1]), way(&six[4], &six[5])];
+        // On the map x goes the other way round.
+        assert!((a - z).abs() < 1e-9 && (b + x).abs() < 1e-9, "{x} {z} to {a} {b}");
+        assert_eq!((six[4].turn - six[0].turn).rem_euclid(360.0), 90.0);
+        assert!(town.takes(false).is_empty() && town.is_empty_hand());
+        // The first two go together, over a place that is partly their own.
+        town.news();
+        frames(town, [-0.4, -0.4], [40.4, 0.4]);
+        town.does(Order::Picks { moves: true });
+        town.goes(Some([20.6, 3.1]));
+        let own = town.news().unwrap();
+        assert!(own.held.is_some_and(|own| own.is_moved) && own.says.is_empty(), "{}", own.says);
+        assert!(town.lays() && town.is_empty_hand());
+        let own = town.news().unwrap();
+        assert!(own.is_dropped && own.stands.len() == 6 && own.stands[2..] == six[2..]);
+        assert_eq!(way(&own.stands[0], &own.stands[1]), way(&six[0], &six[1]));
+        assert_ne!(own.stands[0], six[0]);
+        // The first copy is taken away.
+        frames(town, [-0.4, 60.4], [60.4, 130.4]);
+        town.goes(Some([-own.stands[2].x, own.stands[2].z]));
+        assert_eq!(town.takes(false).len(), 2);
+        assert_eq!(town.news().unwrap().stands.len(), 4);
+    }
+
+    /// A module in hand has to lie at its building, and belongs to it then.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn a_module_goes_to_its_building() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let (book, mut many) = (Book::read(&shelf).unwrap(), 0);
+            let owners = shelf.modules().unwrap();
+            for house in shelf.catalogue.things.iter().flat_map(|own| &own.files) {
+                let Some(owner) = owners.of(house).filter(|_| many < 12) else { continue };
+                // Another one like it, far away.
+                let there =
+                    [0.0, 300.0].map(|z| Stand { cfg: house.clone(), z, ..Stand::default() });
+                let there = there.to_vec();
+                let first = |own: &&modules::Module| own.folder.is_none() && !own.files.is_empty();
+                let Some(module) = owner.modules.iter().find(first) else { continue };
+                let stand = Stand { cfg: module.files[0].clone(), ..Stand::default() };
+                let Ok(things) = book.stood(&shelf, &stand, &there) else { continue };
+                if things[0].homes.is_empty() {
+                    continue;
+                }
+                let mut town = book.town(&shelf, there, &Laid::new());
+                town.does(Order::Holds(things));
+                town.goes(Some([400.1, 0.1]));
+                let own = town.news().unwrap();
+                let is_far = own.says.contains("building");
+                assert!(is_far && !town.lays(), "{house}: {}", own.says);
+                // From the building outwards until it may lie there.
+                let steps = (0..60).map(|own| [f64::from(own) * 0.5 + 0.1, 0.1]);
+                let is_laid = steps.into_iter().any(|at| {
+                    town.goes(Some(at));
+                    town.lays()
+                });
+                assert!(is_laid, "{house}: {} has no place", module.name);
+                let all = town.news().unwrap().stands;
+                let farms: Vec<_> = all.iter().map(|own| own.farm).collect();
+                assert_eq!(farms, [1, 0, 1], "{house}");
+                moves_onto_the_other(&mut town, &all, shelf.which());
+                println!("  {} at {}", module.name, owner.name);
+                many += 1;
+            }
+            assert!(many > 5, "{many}");
+        }
+    }
+
+    /// A building and its module are moved so that the building lies on *all*[1], another like it:
+    /// it has no room, and its module has.
+    fn moves_onto_the_other(town: &mut Town, all: &[Stand], which: Which) {
+        town.does(Order::Drops);
+        let places = [&all[0], &all[2]].map(|own| [-own.x, own.z]);
+        let end = |axis: usize| {
+            let own = places.map(|own| own[axis]);
+            [own[0].min(own[1]), own[0].max(own[1])]
+        };
+        let ([low, high], [near, far]) = (end(0), end(1));
+        frames(town, [low - 0.6, near - 0.6], [high + 0.6, far + 0.6]);
+        town.does(Order::Picks { moves: true });
+        town.goes(Some([0.5 * (low + high), 0.5 * (near + far) + 300.0]));
+        let own = town.news().unwrap();
+        assert!(own.held.is_some_and(|own| own.name == "2 buildings"));
+        assert!(!town.lays(), "it asks first");
+        assert!(town.news().unwrap().says.starts_with("1 of 2 cannot"));
+        let is_laid = town.lays();
+        let now = town.news().map_or_else(|| town.all_stands(), |own| own.stands);
+        if which == Which::Anno117 {
+            return assert!(!is_laid && now == all, "there all must have a place");
+        }
+        let module = Stand { z: all[2].z + 300.0, farm: 0, ..all[2].clone() };
+        assert!(is_laid && now == [all[1].clone(), module], "{now:?}");
+    }
+
+    /// A frame that has only a street in it takes that away and no building.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn a_street_alone_is_framed_and_goes() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let book = Book::read(&shelf).unwrap();
+            let mut files = shelf.catalogue.things.iter().flat_map(|own| &own.files);
+            let house = files.find(|own| shelf.modules().unwrap().of(own).is_some()).unwrap();
+            let there = vec![Stand { cfg: house.clone(), ..Stand::default() }];
+            // On the map one lies at 30, 0 and one at 0, 200.
+            let laid = Laid::from([([-122, 2], 7), ([-2, 802], 7)]);
+            let mut town = book.town(&shelf, there.clone(), &laid);
+            let town = &mut town;
+            frames(town, [29.6, -0.6], [31.6, 0.9]);
+            town.goes(Some([30.5, 0.5]));
+            assert!(town.takes(false).is_empty());
+            let own = town.news().unwrap();
+            assert_eq!((own.stands.len(), own.streets.len()), (1, 1));
+        }
+    }
+
+    /// The palace has sides that no wing may touch: somewhere around it one may lie. A wing that
+    /// belongs to it is taken up as a wing, the ornament with the same file as that.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn a_wing_goes_to_the_palace() {
+        let folders = std::env::var("ANNO_GAMES").unwrap();
+        let folder = folders.split(';').next().unwrap();
+        let shelf = Shelf::read(folder.as_ref()).unwrap();
+        assert_eq!(shelf.which(), Which::Anno1800);
+        let book = Book::read(&shelf).unwrap();
+        let owners = shelf.modules().unwrap();
+        let files = || shelf.catalogue.things.iter().flat_map(|own| &own.files);
+        let house = files().find(|own| own.ends_with("/palace_main_building.cfg")).unwrap();
+        let owner = owners.of(house).unwrap();
+        for module in owner.modules.iter().filter(|own| !own.looks.is_empty()) {
+            let there = vec![Stand { cfg: house.clone(), farm: 1, ..Stand::default() }];
+            let alone = Stand { cfg: module.looks[0].clone(), ..Stand::default() };
+            if let Ok(own) = book.stood(&shelf, &alone, &there) {
+                println!("WING {}: by itself it is {}", module.name, own[0].guid);
+            }
+            let stand = Stand { farm: 1, ..alone };
+            let things = book.stood(&shelf, &stand, &there).unwrap();
+            assert_eq!((things[0].guid, things[0].homes.len()), (module.guid, 1));
+            let mut town = book.town(&shelf, there, &Laid::new());
+            town.does(Order::Holds(things));
+            let mut now = String::new();
+            let mut says = std::collections::BTreeMap::<String, (usize, [i32; 2])>::new();
+            for _ in 0..4 {
+                for at in (0..81 * 81).map(|own| [own % 81 - 40, own / 81 - 40]) {
+                    town.goes(Some(at.map(|own| f64::from(own) * 0.5 + 0.1)));
+                    if let Some(own) = town.news() {
+                        now = own.says;
+                    }
+                    says.entry(now.clone()).or_insert((0, at)).0 += 1;
+                }
+                town.does(Order::Turns(1));
+            }
+            println!("WING {}: {says:?}", module.name);
+            assert!(says.len() > 1 && says.contains_key(""), "{}", module.name);
+        }
+    }
+
     /// One building stands there, over the middle: another like it, then that one goes elsewhere.
     fn copies_and_moves(book: &Book, shelf: &Shelf, town: &mut Town) {
         town.does(Order::Turns(2));
@@ -681,7 +947,7 @@ mod tests {
             town.does(Order::Picks { moves });
             let (stand, is_moved) = town.news().unwrap().picks.unwrap();
             assert_eq!(is_moved, moves);
-            let things = book.stood(shelf, &stand).unwrap();
+            let things = book.stood(shelf, &stand, &[]).unwrap();
             town.does(Order::Brings { things, stand: stand.clone(), moves });
             stand
         };
@@ -741,7 +1007,7 @@ mod tests {
                 let file = own.files[0].clone();
                 let lead = leads::of(&shelf, &file);
                 let clock = std::time::Instant::now();
-                let own = match book.things(&shelf, &Chosen { lead, file: file.clone() }) {
+                let own = match book.things(&shelf, &Chosen { lead, file: file.clone() }, &[]) {
                     Ok(own) => own,
                     Err(why) => {
                         println!("  {}: {why}", own.name);
@@ -823,6 +1089,8 @@ mod tests {
                 let after = town.lines(-1.0, 0.0);
                 assert_eq!(lines.len(), after.len());
                 copies_and_moves(&book, &shelf, &mut town);
+                let mut town = book.town(&shelf, vec![last.stands[0].clone()], &Laid::new());
+                frames_and_moves(&book, &shelf, &mut town);
                 built += 1;
             }
             println!("  {built} built, {looks} looks, slowest read {slowest:.2} s");

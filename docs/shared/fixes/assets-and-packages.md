@@ -33,7 +33,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
-- OPEN, Anno 117: a quay, a ground pattern or a landscaping pattern opens as one of its pieces, not as an area; see "Mods that only change settings, and the grounds of Anno 117 in the list".
+- OPEN, Anno 117: a quay opens without the walls at its edge (`FencePath`); see "Mods that only change settings, and the grounds of Anno 117 in the list".
 - OPEN, Anno 1800: what a mod changes in the tooltips (`export.bin.xml`) is not made, as that file is no text; nothing in the viewer reads it. See "The mods that are installed here, and mods in the viewer".
 - OPEN, both games: the modules of a building (fields, wings, enclosures) are named on the card and in the Debug report, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". Layouts from the games' own files can be read for 8 of 61 buildings of Anno 1800 and 21 of 45 of Anno 117. How the game lays them by itself waits for jobs 96 and 97.
 - OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
@@ -655,7 +655,7 @@ raster of the map, whatever object they belong to: 0x140c68f00 (called at 0x140c
 `arg1 + 8` and sets `mask |= 1 << n` for neighbour n when it has the same street, or one whose groups are among those the street adapts to; `mask` is the
 number of the entry in `DecalMapping`. `Shelf::scene` now lays the tiles of all its objects together by that rule. One that stands off the raster of the
 others (more than 0.01 of a tile, or turned by less than a quarter) keeps its own edge. A street with `CheckComplexID` (read at 0x1420eb914 into +0x67, bit 0
-of +0x36, asked at 0x140c68fa7) also wants the neighbour to be of the same farm: only 101064 has it, which lies under nothing that is shown; not built.
+of +0x36, asked at 0x140c68fa7) also wants the neighbour to be of the same farm: only 101064 has it, which lies under nothing that is shown; not built. **[Job 253, confirmed 2026-12-31: CheckComplexID count 1 in assets.xml (101064), no referrer in assets/assetspc, no cfg → style 0 → nothing drawn; `0x140c68f00` at `0x140c68fa7` tests +0x36&1 and calls `0x140c610e0` in AdaptGroups path when rec+0x18!=0; see `docs/shared/fixes/ground-water-and-placement.md` Job 253.]**
 Test `fields_side_by_side_have_one_fence`: 25 fields in a square have 16 pieces of fence, all at the edge, before it were 25; the same when each is turned
 another way. All 359 objects with such a ground have the same tiles as before when they stand alone. Not known: the place on the map, by which the game picks
 among the variations of a picture.
@@ -1362,7 +1362,7 @@ NOT DONE, and told where it shows:
 - `export.bin.xml` of Anno 1800 (11 mods): the tooltips lie in a file that is no text. Told as NOT DONE when the mods are open.
 - Anno 1800: mods that were switched off in the menu of the game, and those that mod.io brings into its own folder. The game keeps
   that choice in an object in memory (`[0x14640f1e8]+0x138`); in which file it lies is UNKNOWN, so nothing is guessed.
-- `ModDependencies` that are missing are not told.
+- ~~`ModDependencies` that are missing are not told~~ (told since 2026-12-31, both games: `mods::lacking`; "MISSING: A needs the mod B"). Not loaded by itself.
 - `$auto` in the lists of an `.fc`: the text is in neither exe, so it belongs to the loader of the community and not to the games. Left out.
 - Mods in a `.zip` that lie among the installed ones: not found by themselves; a .zip opens when it is named (F52).
 - NOT THE SAME: a mod's change is made in the file as it lies when all mods are there; the game makes it in the file as the
@@ -1755,8 +1755,12 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
   `PolygonObject`, in 69 rows of the groups Cultivation Area (15), Ground Patterns (39) and Landscaping Patterns (15). Anno 1800 has no
   such tag; its list keeps its 4,080 rows.
 - An asset that names a .cfg keeps it, and one that says no folder takes the pieces of its base as it takes files.
-- OPEN: one opens a single piece, not a ground. The rule that lays pieces over an area is built (`rust/app/src/fields/pieces.rs`), but it
-  is only called for a farm's fields. What speaks for one rule for all of them, read in today's exe on 2026-12-30:
+- **FIXED 2026-12-31: a ground opens as an area, no more as a single piece.** The first .cfg of its folder stands for it
+  (`Catalogue::ground`), and `rust/app/src/laid_ground.rs` lays the pieces over 14 by 15 tiles by the rule of a farm's fields. The shape is
+  the viewer's own: a slanted corner, a point, a notch and a hole, so that each kind of piece has a place. Any other .cfg of the folder still
+  opens alone. All 70 rows: no tile stays bare; the game's Quay shows 9 of its 9 files, the rest are variants that chance did not choose.
+  Looked at: the mod's quay, without a seam. "Open in Blender" and the export still take the single piece. What follows is how it was found: the rule that lays pieces over an area is built (`rust/app/src/fields/pieces.rs`), and
+  was only called for a farm's fields. What speaks for one rule for all of them, read in today's exe on 2026-12-30:
   - 0x1438c7f30 (once for each region of the running game, from 0x1438c7a00; found again by its request for block 426, which is
     `Polygon`) goes through EVERY asset that has a `Polygon` and hands its `Path`, `FencePath` and `IsDirected` to the drawing. It asks
     for `Category` (+0x2a) only to choose one of three numbers: 0 for Quay, 1 for Field and Fence, 2 for Plaza and Garden.
@@ -1765,7 +1769,9 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
   - The names of the nine quay pieces (`x000`, `x00x`, `x0x0`, `x0xx`, `01x01`, `02x02`, `04x04`, `tri02`, `tri04`) are those that
     `pieces.rs` reads (its rule: 0x142640ba0).
   That a quay's edge has walls (`FencePath`, folder `quay_01/walls`) and how those are laid was NOT read.
-- OPEN: the lumberjack with the trees of the mod is not looked at.
+- **DONE 2026-12-31: a mod that changes only the trees of a region opens on the building that plants them** (`modded::opens`, `planted_by`), no
+  longer on one tree. Its work area grows the mod's list: 224 tiles of Production Forest Roman Celtic Wood, one kind of tree without the
+  mod, many with it (two pictures, looked at). OPEN: the window shows the area only where "with its work area" is chosen.
 
 #### Two mods of the user opened to nothing (F65, 2026-12-30)
 
@@ -1795,7 +1801,7 @@ Every mod of the table was opened by itself without a window (`--check`):
 | Natura Animalia | with a picture | the peacock |
 | celtic-lumberjack-trees | with a picture | the first of its 60 trees |
 | Community_Patch (Anno 1800) | with a picture | a house with its clay pits |
-| latium-rain | refused, with the reason | nothing: it only changes settings, and the bar says so |
+| latium-rain | nothing to look at | it only changes settings; what is said names the entries that it changes (`modded::settings`) |
 
 All twelve were opened again on 2026-12-31 with the rule for what opens first. NOT checked: the window itself was not opened.
 
@@ -1812,9 +1818,13 @@ All twelve were opened again on 2026-12-31 with the rule for what opens first. N
 - Checked: each such building alone and two at one radius from each other; Anno 1800's 27 buildings counted a second time by the formula, no
   difference; 16 of them make less beside another (lumberjack 94.2 %). None of the 19 of Anno 117 does at that distance: they need 45 to 180 tiles and
   have more left. NOT here: water, rock, the edge of the island, items.
-- **`scene::torn_down`** gives the order in which a farm goes: its modules as the farm lists them, then the building; a module goes alone. *In the game*
+- **[WRONG, 2026-12-31; `scene::torn_down` is taken out again, see the next point]** **`scene::torn_down`** gives the order in which a farm goes: its modules as the farm lists them, then the building; a module goes alone. *In the game*
   the function that destroys an object calls itself for each module first when bit 15 of its flags is set, as the tool for tearing down does: Anno 1800
   0x140c16b80 (`shr eax,0Fh; test al,1`, flags from 0x14027ef60) and Anno 117 0x143382190 (`bt edx,0Fh`), both confirmed 2026-12-31.
+- **What becomes of the modules when a farm is torn down is UNKNOWN in both games** (found by `window`, read again on 2026-12-31). The function that destroys an object does walk through
+  the modules when bit 15 (0x8000) of its flags is set, but the calls of the tools do not set it: Anno 1800 0x14027ef72 hands over 0x37FF0 or 0x37FD0, the group move 0x140b4806a 0x37FF0; Anno 117 0x142fe0525
+  0x37FB0 or 0x37F90. It is set only at 0x1408eeb99 of Anno 1800 (0x3FFF0) and 0x142ce0182 of Anno 117 (0x3FFB0); who calls those was not read. Whether something else takes the modules once their owner is gone was not read
+  either. In our build mode the modules stay.
 
 #### Whole buildings of two mods were missing: which fields of a material Anno 117 takes (2026-12-30)
 

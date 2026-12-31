@@ -15,8 +15,8 @@ use std::sync::Arc;
 
 use crate::around::Situation;
 use crate::bank::{
-    Added, Bank, By, Change, Cone, Object, Placing, Prop, Reach, Source, Steps, Turns, Unsaid,
-    What, object,
+    Added, Bank, By, Change, Cone, Jump, Object, Placing, Prop, Reach, Source, Steps, Turns,
+    Unsaid, What, object,
 };
 use crate::curves::{Curve, Drives, Filter, Values, sum};
 use crate::filter::{PASSES, Take, Takes, joined};
@@ -130,6 +130,8 @@ pub enum Item {
     Chance(f64, Box<Item>),
     /// After a drawn time between these, in whole milliseconds.
     Late([i64; 2], Box<Item>),
+    /// What of it sounds first begins somewhere else than at its start.
+    Jumps(Jump, Box<Item>),
 }
 
 impl Item {
@@ -147,7 +149,7 @@ impl Item {
                 own.choices.iter().filter_map(|own| own.1.as_ref()).for_each(|own| own.gather(all));
             }
             Self::Layer(_, own) => own.iter().for_each(|own| own.gather(all)),
-            Self::Chance(_, own) | Self::Late(_, own) => own.gather(all),
+            Self::Chance(_, own) | Self::Late(_, own) | Self::Jumps(_, own) => own.gather(all),
         }
     }
 
@@ -170,6 +172,7 @@ impl Item {
             }
             Self::Chance(share, own) => Some(Self::Chance(*share, own.only(recording)?.into())),
             Self::Late(wait, own) => Some(Self::Late(*wait, own.only(recording)?.into())),
+            Self::Jumps(to, own) => Some(Self::Jumps(*to, own.only(recording)?.into())),
         }
     }
 
@@ -228,6 +231,8 @@ struct Tree<'a> {
     /// Of several values for a filter the highest counts.
     is_highest: bool,
     rule: Rule<'a>,
+    /// Where what the running action starts jumps to, by the node.
+    jumps: Vec<(u32, Jump)>,
     notes: Vec<String>,
 }
 
@@ -238,6 +243,8 @@ pub struct Rule<'a> {
     pub live: &'a [u32],
     /// A container without an entry for the switch that is on plays the usual one.
     pub falls_back: bool,
+    /// An action that jumps goes to a share of the length: known for this game.
+    pub jumps: bool,
     /// What counts for what the banks do not say.
     pub unsaid: Unsaid,
 }
@@ -253,14 +260,20 @@ pub fn playback(banks: &[&Bank], id: u32, told: &Situation, rule: Rule) -> Playb
     let follows = settings().flat_map(|own| &own.follows).map(|own| (*own.0, own.1)).collect();
     let quietest = settings().find_map(|own| own.quietest).unwrap_or(f64::NEG_INFINITY);
     let is_highest = settings().any(|own| own.is_highest);
-    let mut tree = Tree { banks, told, follows, quietest, is_highest, rule, notes: Vec::new() };
+    let mut tree =
+        Tree { banks, told, follows, quietest, is_highest, rule, jumps: vec![], notes: vec![] };
     let Some(What::Event(actions)) = object(banks, id).map(|own| &own.what) else {
         return Playback {
             items: vec![],
             notes: vec![format!("event {id} not in the loaded banks")],
         };
     };
-    let items = actions.iter().filter_map(|&action| tree.action(action)).collect();
+    let mut items = Vec::new();
+    for (at, &action) in actions.iter().enumerate() {
+        // Only what plays already can jump: the actions behind this one.
+        tree.jumps = actions[at + 1..].iter().filter_map(|&own| tree.jump(own)).collect();
+        items.extend(tree.action(action));
+    }
     Playback { items, notes: tree.notes }
 }
 
@@ -313,12 +326,23 @@ impl<'a> Tree<'a> {
         all
     }
 
+    /// The node that the action *id* makes jump at once, and where to.
+    fn jump(&self, id: u32) -> Option<(u32, Jump)> {
+        let own = object(self.banks, id)?;
+        let What::Action { target, jump: Some(jump), .. } = own.what else { return None };
+        let is_now = own.props.get(Prop::Delay).unwrap_or(0.0) == 0.0;
+        (self.rule.jumps && jump.is_share && is_now).then_some((target, jump))
+    }
+
     fn action(&mut self, id: u32) -> Option<(f64, Item)> {
         let own = object(self.banks, id);
-        let Some((own, What::Action { kind, target })) = own.map(|own| (own, &own.what)) else {
+        let Some((own, What::Action { kind, target, .. })) = own.map(|own| (own, &own.what)) else {
             self.notes.push(format!("action {id} missing"));
             return None;
         };
+        if self.jump(id).is_some() {
+            return None; // the action before it has it
+        }
         if kind & 0xff00 != PLAYS {
             self.notes.push(format!("action type {kind:#06x} not played"));
             return None;
@@ -339,6 +363,15 @@ impl<'a> Tree<'a> {
     /// None: nothing of it plays. *seen*: what it lies in. *faded*: also what the curves make silent, as a container
     /// picks that like any other.
     fn item(&mut self, id: u32, seen: &[u32], faded: bool) -> Option<Item> {
+        let own = self.node(id, seen, faded)?;
+        let to = self.jumps.iter().rev().find(|own| own.0 == id).map(|own| own.1);
+        Some(match to {
+            Some(to) => Item::Jumps(to, own.into()),
+            None => own,
+        })
+    }
+
+    fn node(&mut self, id: u32, seen: &[u32], faded: bool) -> Option<Item> {
         let Some(own) = object(self.banks, id) else {
             self.notes.push(format!("node {id} not in the loaded banks"));
             return None;
@@ -552,7 +585,7 @@ impl<'a> Tree<'a> {
                 let mut told = self.told.clone();
                 told.values.insert(name, value);
                 let (follows, notes) = (self.follows.clone(), Vec::new());
-                let mut tree = Tree { told, follows, notes, ..*self };
+                let mut tree = Tree { told, follows, notes, jumps: vec![], ..*self };
                 tree.voice(own, source).most() > self.quietest
             };
             let tried = [0.0, 0.5, 1.0, 5.0, 12.0, 25.0, 50.0, 75.0, 100.0];
@@ -622,7 +655,10 @@ mod tests {
     }
 
     fn event(target: u32) -> [Object; 2] {
-        [made(EVENT, What::Event(vec![2])), made(2, What::Action { kind: PLAYS, target })]
+        [
+            made(EVENT, What::Event(vec![2])),
+            made(2, What::Action { kind: PLAYS, target, jump: None }),
+        ]
     }
 
     #[test]
@@ -651,7 +687,12 @@ mod tests {
     }
 
     fn plays(bank: &Bank, told: &Situation, falls_back: bool) -> (Vec<u32>, usize) {
-        let own = playback(&[bank], EVENT, told, Rule { live: &[], falls_back, unsaid: UNSAID });
+        let own = playback(
+            &[bank],
+            EVENT,
+            told,
+            Rule { live: &[], falls_back, jumps: true, unsaid: UNSAID },
+        );
         (own.voices().iter().map(|own| own.id).collect(), own.notes.len())
     }
 
@@ -664,7 +705,7 @@ mod tests {
             &[&bank],
             EVENT,
             &told(None, None),
-            Rule { live: &[], falls_back: false, unsaid: UNSAID },
+            Rule { live: &[], falls_back: false, jumps: true, unsaid: UNSAID },
         );
         let voice = |media| {
             let own = own.voices()[0].clone();
@@ -741,7 +782,7 @@ mod tests {
                 &[&bank],
                 EVENT,
                 &told(state, None),
-                Rule { live: &[], falls_back: false, unsaid: UNSAID },
+                Rule { live: &[], falls_back: false, jumps: true, unsaid: UNSAID },
             )
         };
         let loud = |state| of(state).voices().first().map(|own| (own.volume, own.pitch));
@@ -801,7 +842,7 @@ mod tests {
         let takes = |is_highest| {
             let all = event(100).into_iter().chain(all.clone()).collect();
             let bank = Bank::made(all, Settings { is_highest, ..Settings::default() });
-            let rule = Rule { live: &[AWAY], falls_back: false, unsaid: UNSAID };
+            let rule = Rule { live: &[AWAY], falls_back: false, jumps: true, unsaid: UNSAID };
             let own = playback(&[&bank], EVENT, &told(Some(10), Some(20.0)), rule);
             assert!(own.notes.is_empty(), "{:?}", own.notes);
             own.voices()[0].takes.clone()
@@ -844,8 +885,12 @@ mod tests {
                 made(12, What::Attenuation(vec![far], None)),
             ]);
             let bank = Bank::made(all.collect(), Settings::default());
-            let rule =
-                Rule { live: &[AWAY], falls_back: false, unsaid: Unsaid { stretch, ..UNSAID } };
+            let rule = Rule {
+                live: &[AWAY],
+                falls_back: false,
+                jumps: true,
+                unsaid: Unsaid { stretch, ..UNSAID },
+            };
             let own = playback(&[&bank], EVENT, &told(None, None), rule);
             own.voices()[0]
                 .live

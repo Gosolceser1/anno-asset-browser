@@ -206,7 +206,7 @@ impl Site {
             }
         }
         let is_drawn = kinds.iter().any(|own| own.is_drawn);
-        let most = if is_drawn { field::most(game) } else { None };
+        let most = if is_drawn { field::many(game).map(|own| own.most) } else { None };
         if most.is_none() {
             let drawn = kinds.iter_mut().filter(|own| own.is_drawn);
             drawn.for_each(|own| own.why_not = Some("NOT FOUND: how large a field may be"));
