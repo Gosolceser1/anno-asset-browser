@@ -2,6 +2,7 @@
 //! building for the ground of the scene (`town`). The picture asks both the same.
 use anno_files::scene::Stand;
 
+use super::acts::Cue;
 use super::{plot, town};
 use crate::ifo_lines::Colored;
 use crate::laid_grid;
@@ -132,6 +133,28 @@ impl Plot {
         }
     }
 
+    /// The mouse is at that point of the picture.
+    pub fn is_at(&mut self, at: [i32; 2]) {
+        if let Self::Town(own) = self {
+            own.at = Some(at);
+        }
+    }
+
+    /// The point of the picture where it matters which building is drawn; None: it does not.
+    pub fn looks_at(&self) -> Option<[i32; 2]> {
+        match self {
+            Self::Town(own) if own.is_empty_hand() => own.at,
+            _ => None,
+        }
+    }
+
+    /// That one is drawn there.
+    pub fn sees_stand(&mut self, own: Option<Stand>) {
+        if let Self::Town(town) = self {
+            town.seen = own;
+        }
+    }
+
     /// Put down what is held.
     pub fn lays(&mut self) {
         match self {
@@ -141,13 +164,13 @@ impl Plot {
     }
 
     /// Take away what lies under the mouse; the building that this was.
-    pub fn takes(&mut self) -> Option<Stand> {
+    pub fn takes(&mut self, with_shift: bool) -> Option<Stand> {
         match self {
             Self::Modules(own) => {
                 own.takes();
                 None
             }
-            Self::Town(own) => own.takes(),
+            Self::Town(own) => own.takes(with_shift),
         }
     }
 
@@ -242,6 +265,14 @@ impl Plot {
                 own.carried.sees(is_there);
             }
             Self::Town(own) => own.sees(is_there),
+        }
+    }
+
+    /// What was done with it since the last call and is to be heard.
+    pub fn heard(&mut self) -> Vec<Cue> {
+        match self {
+            Self::Modules(_) => Vec::new(),
+            Self::Town(own) => own.heard(),
         }
     }
 

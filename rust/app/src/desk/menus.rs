@@ -276,8 +276,8 @@ pub fn main(now: Now) -> Vec<Line> {
 }
 
 /// "More" beside the object. *saves*: what "Extract" saves; *models*: which
-/// of them can be seen alone.
-pub fn more(now: Now, saves: Vec<Line>, models: Vec<Line>) -> Vec<Line> {
+/// of them can be seen alone; *rare*: `Sounds::rare`.
+pub fn more(now: Now, saves: Vec<Line>, models: Vec<Line>, rare: Line) -> Vec<Line> {
     let of_object = |own: Line| only(now.has_object, own);
     let of_cfg = |own: Line| only(now.is_cfg, own);
     let of_model = |own: Line| only(now.saves_model, own);
@@ -306,6 +306,7 @@ pub fn more(now: Now, saves: Vec<Line>, models: Vec<Line>) -> Vec<Line> {
                 of_cfg(Line::new("The game's kit of its region", "", Does::Text(What::Kit))),
                 of_object(Line::new("Buildings that use this file", "", Does::Text(What::Users))),
                 act("Debug report", "", Act::Looks(Task::Object)),
+                rare,
                 Line::Rule,
                 Line::switch("List props inside props too", "", now.deep, Does::Deep),
                 Line::switch("Details bar", "", now.has_details, Does::Details),
@@ -614,7 +615,10 @@ mod tests {
     }
 
     fn of(now: Now) -> [Vec<Line>; 2] {
-        [more(now, Vec::new(), Vec::new()), view(now, Vec::new(), &Picked::default(), [false; 4])]
+        [
+            more(now, vec![], vec![], Line::Rule),
+            view(now, Vec::new(), &Picked::default(), [false; 4]),
+        ]
     }
 
     #[test]

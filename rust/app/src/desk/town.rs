@@ -48,9 +48,13 @@ use anno_files::placement::Placement;
 use anno_files::plot::{Piece, Quarter, Why, eighths};
 use anno_files::program::Program;
 use anno_files::scene::{self, Stand};
+use anno_sound::happens::Whose;
 
+use super::acts::{Act, Cue};
 use super::in_hand::Carried;
 use super::plot::{ABOVE, HOUSE, LAID, MAY, MAY_NOT, outline, raised, text};
+use super::street_way::Tile;
+use super::streets::{Hold, Laid, Streets};
 use crate::dice::Dice;
 use crate::ifo_lines::Colored;
 use crate::laid_grid;
@@ -84,7 +88,9 @@ pub enum Order {
         stand: Stand,
         moves: bool,
     },
-    /// The one that is moved stays where it was.
+    /// That street goes into the hand (`streets`).
+    Street(Hold),
+    /// The one that is moved stays where it was; a street is put away.
     Drops,
 }
 
@@ -190,6 +196,7 @@ struct Row {
 #[derive(Clone, Debug)]
 pub struct Shown {
     pub stands: Vec<Stand>,
+    pub streets: Laid,
     /// The last of them are a row that the user still pulls.
     pub is_pulled: bool,
     pub says: String,
@@ -200,6 +207,8 @@ pub struct Shown {
     pub picks: Option<(Stand, bool)>,
     /// The hand was emptied, and stays so.
     pub is_dropped: bool,
+    /// Clicked with nothing in hand: the building there, or none.
+    pub clicked: Option<Option<Stand>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -213,6 +222,7 @@ pub struct Held {
     pub needs: String,
     /// It stands somewhere until it is put down.
     pub is_moved: bool,
+    pub is_street: bool,
 }
 
 pub struct Town {
@@ -221,6 +231,10 @@ pub struct Town {
     /// Where the middle of the picture lies on the map, so that the first building is on its tiles.
     off: [f64; 2],
     all: Vec<Standing>,
+    /// Those that lie there, and the one in hand; then no building is.
+    streets: Streets,
+    /// What was done and is to be heard.
+    cues: Vec<Cue>,
     /// The building in hand, and those that the game goes on to after its last look.
     things: Vec<Arc<Thing>>,
     held: usize,
@@ -238,6 +252,9 @@ pub struct Town {
     fresh: Option<[f64; 2]>,
     /// Where the mouse was then.
     clicked: Option<[f64; 2]>,
+    /// The mouse, in the picture, and the building that is drawn there.
+    pub at: Option<[i32; 2]>,
+    pub seen: Option<Stand>,
     pub is_laying: bool,
     row: Option<Row>,
     /// On the mouse in the picture; of a pulled row it is told all when that ends.
@@ -247,6 +264,8 @@ pub struct Town {
     /// For `Shown`.
     picks: Option<(Stand, bool)>,
     is_dropped: bool,
+    /// For `Shown`.
+    asks: Option<Option<Stand>>,
     pub(super) is_new: bool,
     is_grid_new: bool,
     said: String,
@@ -264,11 +283,12 @@ fn turn_of(own: &Stand) -> i32 {
 }
 
 impl Town {
-    /// *all*: what stands there, each with what its file says of its ground.
+    /// *all*: what stands there, each with what its file says of its ground. *laid*: the streets.
     pub fn new(
         which: Which,
         (placement, starts): (Placement, Starts),
         all: Vec<(Stand, Option<Arc<Piece>>)>,
+        laid: &Laid,
     ) -> Self {
         let all: Vec<_> = all.into_iter().map(|(own, piece)| Standing { own, piece }).collect();
         let there: Vec<_> = all.iter().map(|own| (&own.own, own.piece.as_deref())).collect();
@@ -278,6 +298,8 @@ impl Town {
             placement,
             off,
             all,
+            streets: Streets::new(laid, off),
+            cues: Vec::new(),
             things: Vec::new(),
             held: 0,
             look: 0,
@@ -289,12 +311,15 @@ impl Town {
             waits: None,
             fresh: None,
             clicked: None,
+            at: None,
+            seen: None,
             is_laying: false,
             row: None,
             carried: Carried::default(),
             moved: None,
             picks: None,
             is_dropped: false,
+            asks: None,
             is_new: true,
             is_grid_new: true,
             said: String::new(),
@@ -322,9 +347,16 @@ impl Town {
             Order::Looks(by) => self.looks(by),
             Order::Picks { moves } => self.picks(moves),
             Order::Brings { things, stand, moves } => self.takes_up(things, stand, moves),
-            Order::Drops => self.drops(),
+            Order::Street(own) => {
+                self.drops();
+                self.is_dropped = false;
+                self.streets.holds(Some(own));
+                self.goes_with_street();
+            }
+            Order::Drops => self.gives_up(),
             Order::Turns(by) => {
                 self.turns(by);
+                self.cues(Act::Turned);
                 // Anno 1800 keeps it at each turn (0x14f4e822a).
                 if let Some(guid) = self.thing().map(|own| own.guid).filter(|_| self.is_1800()) {
                     self.turned.insert(guid, (self.turn, Instant::now()));
@@ -340,6 +372,7 @@ impl Town {
     /// The ground was read anew: what was in hand stays there, as it was turned.
     pub fn goes_on(&mut self, before: &Self) {
         if self.which == before.which {
+            self.streets.goes_on(&before.streets);
             self.things.clone_from(&before.things);
             self.turned.clone_from(&before.turned);
             self.carried.goes_on(&before.carried);
@@ -361,6 +394,7 @@ impl Town {
         let is_same = things.len() == self.things.len()
             && things.iter().zip(&self.things).all(|(own, its)| Arc::ptr_eq(own, its));
         (self.fresh, self.is_new) = (None, true);
+        self.streets.holds(None);
         if !is_same {
             (self.things, self.held, self.moved) = (things, 0, None);
             self.look = self.thing().map_or(0, |own| own.starts(self.which, &self.dice));
@@ -375,13 +409,20 @@ impl Town {
 
     /// What the mouse is over.
     fn under(&self) -> Option<usize> {
+        if let Some(own) = self.seen.as_ref().and_then(|own| self.place_of(own)) {
+            return Some(own);
+        }
         let there = quarter(self.over?);
         self.all.iter().rposition(|own| self.tiles_of(own).contains(&there))
     }
 
+    pub fn is_empty_hand(&self) -> bool {
+        self.things.is_empty() && self.streets.hand.is_none()
+    }
+
     fn picks(&mut self, moves: bool) {
         if self.moved.is_some() {
-            return self.drops();
+            return self.gives_up();
         }
         self.picks = self.under().map(|own| (self.all[own].own.clone(), moves));
         self.note = self.picks.is_none().then_some(NONE_THERE);
@@ -398,15 +439,41 @@ impl Town {
             |own: &Option<(String, Arc<Piece>)>| own.as_ref().is_some_and(|own| own.0 == stand.cfg);
         let look = things.first().and_then(|own| own.looks.iter().position(is_it));
         (self.things, self.held, self.look) = (things, 0, look.unwrap_or(0));
+        self.streets.holds(None);
         self.turn = turn_of(&stand).rem_euclid(8);
         self.moved = moves.then_some(stand);
         self.fresh = None;
         self.changed();
+        self.cues(if moves { Act::MoveBegun } else { Act::Copied });
+    }
+
+    /// What is in the hand is heard doing that, where the mouse is.
+    fn cues(&mut self, act: Act) {
+        let street = self.streets.hand.as_ref().map(|own| Whose::Asset(own.kind.guid));
+        let house = self.piece().map(|own| Whose::File(own.0.replace('\\', "/")));
+        let Some((whose, over)) = street.or(house).zip(self.over) else { return };
+        let place = [self.off[0] - over[0], over[1] - self.off[1]];
+        self.cues.push(Cue { act, whose, place });
+    }
+
+    /// What was done since the last call.
+    pub fn heard(&mut self) -> Vec<Cue> {
+        std::mem::take(&mut self.cues)
+    }
+
+    /// The user puts away what is in the hand.
+    fn gives_up(&mut self) {
+        if self.moved.is_some() {
+            self.cues(Act::GivenBack);
+        }
+        self.cues(Act::Left);
+        self.drops();
     }
 
     /// The hand is empty.
     fn drops(&mut self) {
         self.things.clear();
+        self.streets.holds(None);
         (self.held, self.look, self.moved, self.is_dropped) = (0, 0, None, true);
         self.fresh = None;
         self.changed();
@@ -415,6 +482,18 @@ impl Town {
     /// What can be in the way: all but the one that is moved.
     fn others(&self) -> impl Iterator<Item = &Standing> {
         self.all.iter().filter(|own| self.moved.as_ref() != Some(&own.own))
+    }
+
+    /// The tiles of the buildings: no street goes over them.
+    fn taken(&self) -> HashSet<Tile> {
+        let all = self.all.iter().flat_map(|own| self.tiles_of(own));
+        all.map(|own| own.0.map(|own| own as i32)).collect()
+    }
+
+    /// The street in hand goes to where the mouse is; whether the picture changes.
+    fn goes_with_street(&mut self) -> bool {
+        let taken = self.taken();
+        self.streets.goes(self.over, &taken)
     }
 
     /// How it is turned when it goes into the hand; R is its `BuildModeRandomRotation`, r one of 0
@@ -503,6 +582,14 @@ impl Town {
     /// Whether all on the way of the mouse is laid; a row keeps its direction to its end.
     pub fn lays_on(&mut self, is_on: bool) {
         self.is_laying = is_on;
+        if self.streets.hand.is_some() {
+            let taken = self.taken();
+            if !is_on && self.streets.lets_go(&taken) {
+                self.is_new = true;
+                self.cues(Act::Laid);
+            }
+            return;
+        }
         let was = self.row.take().filter(|own| self.all.len() > own.before);
         if let Some(row) = was.filter(|_| !is_on) {
             self.carried.puts(self.all[row.before..].iter().map(|own| own.own.clone()));
@@ -738,13 +825,34 @@ impl Town {
     /// The mouse is over that place of the map; whether the picture changes.
     pub fn goes(&mut self, to: Option<[f64; 2]>) -> bool {
         self.over = to.map(|own| [0, 1].map(|axis| own[axis] + self.off[axis]));
-        self.note = None;
+        (self.note, self.seen) = (None, None);
+        if self.streets.hand.is_some() {
+            return self.goes_with_street();
+        }
         let is_new = self.asks(true);
         self.is_laying && self.pulls() || is_new
     }
 
     /// Put it down; whether that was done.
     pub fn lays(&mut self) -> bool {
+        if self.streets.hand.is_some() {
+            let taken = self.taken();
+            let act = self.streets.clicks(&taken, self.is_laying);
+            let is_laid = act == Some(Act::Laid);
+            self.is_new |= is_laid;
+            act.into_iter().for_each(|own| self.cues(own));
+            return is_laid;
+        }
+        if self.thing().is_none() {
+            let own = self.under().map(|own| self.all[own].own.clone());
+            if let Some(own) = &own {
+                let whose = Whose::File(own.cfg.replace('\\', "/"));
+                self.cues.push(Cue { act: Act::Selected, whose, place: [own.x, own.z] });
+            }
+            self.asks = Some(own);
+            self.is_new = true;
+            return false;
+        }
         self.fresh = None; // a second click there says why not
         let Some(place) = self.waits.map(|own| own.place) else { return false };
         if self.is_laying && self.moved.is_none() {
@@ -754,6 +862,7 @@ impl Town {
             return self.pulls();
         }
         if !self.puts(place) {
+            self.cues(Act::Refused);
             return false;
         }
         // It still belongs to its farm; one that is a copy belongs to none.
@@ -786,9 +895,22 @@ impl Town {
     }
 
     /// Take away what stands under the mouse; what that was.
-    pub fn takes(&mut self) -> Option<Stand> {
+    /// *with_shift*: a street in hand ends at once.
+    pub fn takes(&mut self, with_shift: bool) -> Option<Stand> {
         if self.moved.is_some() {
-            self.drops();
+            self.gives_up();
+            return None;
+        }
+        if self.streets.is_pulled() {
+            let taken = self.taken();
+            self.cues(Act::PointGone);
+            self.streets.goes_back(&taken, with_shift);
+            self.streets.looks(&taken);
+            self.is_new = true;
+            return None;
+        }
+        if self.seen.is_none() && self.over.is_some_and(|own| self.streets.takes(own)) {
+            self.is_new = true;
             return None;
         }
         let own = self.under()?;
@@ -820,7 +942,10 @@ impl Town {
     /// What the window has to know, if that is something else than before.
     pub fn news(&mut self) -> Option<Shown> {
         let why = || self.waiting().and_then(|own| own.why).map_or(String::new(), text);
-        let says = self.note.map_or_else(why, String::from);
+        let mut says = self.note.map_or_else(why, String::from);
+        if says.is_empty() {
+            says = self.streets.says().into();
+        }
         let is_new = std::mem::take(&mut self.is_new) || says != self.said;
         self.said.clone_from(&says);
         let held = self.thing().map(|own| Held {
@@ -830,7 +955,18 @@ impl Town {
             is_picked: own.is_picked(self.which) && (own.looks.len() > 1 || self.things.len() > 1),
             needs: own.needs.clone(),
             is_moved: self.moved.is_some(),
+            is_street: false,
         });
+        let street = self.streets.hand.as_ref().map(|own| Held {
+            name: own.name.clone(),
+            look: 0,
+            looks: 1,
+            is_picked: false,
+            needs: String::new(),
+            is_moved: false,
+            is_street: true,
+        });
+        let held = held.or(street);
         let stands = || self.all.iter().map(|own| own.own.clone()).collect();
         let is_pulled = self.row.is_some();
         if !is_new {
@@ -838,7 +974,8 @@ impl Town {
         }
         let (stands, wants) = (stands(), self.carried.wants(self.cfg()));
         let (picks, is_dropped) = (self.picks.take(), std::mem::take(&mut self.is_dropped));
-        Some(Shown { stands, is_pulled, says, held, wants, picks, is_dropped })
+        let (clicked, streets) = (self.asks.take(), self.streets.laid(self.off));
+        Some(Shown { stands, streets, is_pulled, says, held, wants, picks, is_dropped, clicked })
     }
 
     /// The file of what is in hand.
@@ -935,6 +1072,7 @@ impl Town {
             all.push((if is_free { MAY } else { MAY_NOT }, lines));
         }
         all.retain(|own| !own.1.is_empty());
+        all.extend(self.streets.lines(side, off));
         all.iter_mut().flat_map(|own| &mut own.1).for_each(|own| own[1] += level as f32);
         all
     }

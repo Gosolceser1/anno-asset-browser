@@ -113,10 +113,11 @@ impl Scene {
     /// Whether that click lays a module of the building, or takes one away.
     fn lays(&mut self, button: Button, at: [i32; 2]) -> bool {
         self.goes_over_plot(at);
+        self.sees_stand();
         let Some(plot) = &mut self.laying else { return false };
         if button == Button::Right {
             // It comes down in this scene; the next one is without it.
-            if let Some(gone) = plot.takes() {
+            if let Some(gone) = plot.takes(GetAsyncKeyState(SHIFT) < 0) {
                 self.takes_away(&[gone]);
             }
         } else {
@@ -125,8 +126,25 @@ impl Scene {
         true
     }
 
+    /// With nothing in hand the building is meant that is drawn under the mouse, also by its roof,
+    /// and not the one whose tiles lie behind it there.
+    fn sees_stand(&mut self) {
+        let Some(at) = self.laying.as_ref().and_then(Plot::looks_at) else { return };
+        let (projection, view) = self.camera.matrices();
+        let spot = Spot { size: self.camera.size.map(|own| own as i32), at };
+        let found = self.model.pick(&mut self.marks, (&projection, &view), spot).ok().flatten();
+        let own = found.and_then(|own| self.choice.stand(own));
+        let own = own.and_then(|own| self.all_stands().get(own)).cloned();
+        if let Some(plot) = &mut self.laying {
+            plot.sees_stand(own);
+        }
+    }
+
     /// The mouse is there, over the tiles; whether the picture changes.
     fn goes_over_plot(&mut self, at: [i32; 2]) -> bool {
+        if let Some(plot) = &mut self.laying {
+            plot.is_at(at);
+        }
         let to = self.ground_at(at).map(|[x, z]| [self.side * x, z]);
         self.laying.as_mut().is_some_and(|own| own.goes(to))
     }
@@ -135,6 +153,8 @@ impl Scene {
     pub(super) fn lays_tiles(&mut self) {
         if let Some(plot) = &mut self.laying {
             plot.sees(self.held.is_some());
+            let cues = plot.heard();
+            cues.into_iter().for_each(|own| own.sounds(self.ground));
             // Before `holds_building`: Anno 117 takes another look into the hand after each.
             for own in plot.sets_down() {
                 self.sets_down(&own);
@@ -204,6 +224,7 @@ impl Scene {
                 }
             }
             own => {
+                self.sees_stand();
                 if let Some(plot) = &mut self.laying {
                     plot.does(own);
                 }

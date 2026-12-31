@@ -2,6 +2,7 @@
 //! bar of the object, the list at the left, the picture (window.rs) and the bar under it. Reading
 //! goes on in other threads, so that it always answers.
 mod about;
+mod acts;
 mod arrange;
 mod ask;
 mod asked;
@@ -51,6 +52,7 @@ mod mounted;
 mod near;
 mod note;
 mod outline;
+mod output;
 mod outside;
 pub mod owner;
 mod pages;
@@ -75,6 +77,9 @@ mod shortcuts;
 mod sounds;
 mod speeds;
 mod status;
+mod street_way;
+mod street_way_117;
+mod streets;
 mod strip;
 mod tagged;
 mod texts;
@@ -520,7 +525,7 @@ struct State {
     /// The last comparison of a mod with the style of the game.
     style: RefCell<Arc<Mutex<String>>>,
     /// The picture that is seen was opened from that list.
-    from_table: Cell<Option<What>>,
+    from_table: RefCell<Option<(What, Chosen)>>,
     /// What the object plays first that is opened now.
     starts: Cell<Option<i64>>,
     /// The object that the animation on show belongs to, and its sequence.
@@ -895,7 +900,7 @@ impl Desk {
             has_thumbs: Cell::new(false),
             has_text: Cell::new(None),
             outside: RefCell::default(),
-            from_table: Cell::new(None),
+            from_table: RefCell::default(),
             starts: Cell::default(),
             clip_on: RefCell::default(),
             owner: RefCell::default(),
@@ -1183,8 +1188,9 @@ impl Desk {
                     && (key == ESCAPE || state.images.alone().is_some()) =>
             {
                 let left = state.images.alone().filter(|_| state.sees_pictures());
-                state.does(match state.from_table.take() {
-                    Some(own) if state.has_thumbs.get() => Does::Text(own),
+                let from_table = state.from_table.borrow().is_some();
+                state.does(match from_table {
+                    true if state.has_thumbs.get() => Does::Table,
                     _ if state.images.is_of_part() => Does::Model,
                     _ if state.images.path().is_some() => Does::Images,
                     _ => Does::Model,
@@ -1656,8 +1662,8 @@ impl State {
         if self.images.is_of_part() {
             return Some(("← 3D view".into(), Does::Model));
         }
-        if let Some(own) = self.from_table.get() {
-            return Some((format!("← {}", own.title()), Does::Text(own)));
+        if let Some((own, _)) = &*self.from_table.borrow() {
+            return Some((format!("← {}", own.title()), Does::Table));
         }
         if self.has_thumbs.get() {
             let is_one = object.is_some_and(|own| images::is_picture(&own.file));
@@ -1800,8 +1806,12 @@ impl State {
         if self.shows_alone(&file) {
             return;
         }
-        self.from_table.set(images::is_picture(&file).then(|| self.has_text.get()).flatten());
+        // A picture becomes the object: the way back leads to the one that has the table.
+        let what = self.has_text.get().filter(|_| images::is_picture(&file));
+        let own = self.object.borrow().as_ref().map(|own| (own.lead.clone(), own.file.clone()));
+        let own = own.map(|(lead, file)| Chosen { lead, file });
         self.shows(Some(Chosen { lead: leads::of(&shelf, &file), file }));
+        self.from_table.replace(what.zip(own));
     }
 
     /// A key while the table is seen, for it; whether it was one of its own.
@@ -1896,6 +1906,10 @@ impl State {
 
     /// The card stands in the picture while the exploded view is on.
     fn lay_card(&self, picture: Rect) {
+        if let Some(own) = self.card_of_building().filter(|_| picture.right > picture.left) {
+            let look = (self.theme(), self.own_letters());
+            return self.card.tells(look, picture, &own, &self.smalls);
+        }
         let object = self.object.borrow();
         let now = self.now.get();
         let is_seen = now.is_exploded && now.wishes.facts && picture.right > picture.left;
@@ -2945,6 +2959,9 @@ impl State {
         if own.as_ref().is_some_and(|own| self.takes_in_hand(own)) {
             return self.lay_out();
         }
+        if own.is_none() && self.lays_street() {
+            return self.lay_out();
+        }
         self.asks_no_more(); // nor a chain
         if own.is_none() {
             if let Some(why) = self.list.why_not() {
@@ -2955,6 +2972,7 @@ impl State {
         self.redraw();
         let (Some(Chosen { mut lead, file }), Some(shelf)) = (own, self.shelf()) else { return };
         self.is_empty.set(false);
+        self.from_table.take(); // `opens_used` says it anew
         // Opened from elsewhere: what is marked in the list, and Extract selected with it, may not
         // stay with the one before.
         if self.list.marks(&file) {
@@ -3050,8 +3068,10 @@ impl State {
                 }
                 News::Site(file, own) => self.hears_site(&file, own),
                 News::Building(own) => self.hears_building(*own),
-                News::Timed(Timed::Plot(in_hand::Shown::Modules(own))) => self.hears_plot(own),
-                News::Timed(Timed::Plot(in_hand::Shown::Town(own))) => self.hears_town(own),
+                News::Timed(Timed::Plot(own)) => match *own {
+                    in_hand::Shown::Modules(own) => self.hears_plot(own),
+                    in_hand::Shown::Town(own) => self.hears_town(own),
+                },
                 News::BuildMenu(shelf, own) => self.hears_menu(&shelf, own),
                 News::Chains(shelf, own) => self.hears_chains(&shelf, own),
                 News::ChainStands(own) => self.hears_chain(own),
@@ -3582,8 +3602,8 @@ impl State {
     fn called_now(&self, mut all: Vec<Marked>) -> Vec<Marked> {
         let Some(shelf) = self.shelf() else { return all };
         for (file, name) in &mut all {
-            if let Some(now) = shelf.name_of(file) {
-                *name = now.into();
+            if shelf.name_of(file).is_some() {
+                *name = leads::of(&shelf, file).name;
             }
         }
         all
@@ -3894,6 +3914,9 @@ impl State {
             }
             Does::Built(at) => {
                 let chosen = self.list.goes_in(at);
+                if chosen.is_none() && self.lays_street() {
+                    return self.lay_out();
+                }
                 if chosen.is_none()
                     && let Some(why) = self.list.why_not()
                 {
@@ -4003,7 +4026,8 @@ impl State {
                 }
             }
             Does::More => {
-                let lines = menus::more(now, self.picture_lines(), self.model_lines());
+                let (saves, rare) = (self.picture_lines(), self.sounds.rare());
+                let lines = menus::more(now, saves, self.model_lines(), rare);
                 self.asks(does, &lines);
             }
             Does::Neighbour(is_next) => {
@@ -4076,10 +4100,17 @@ impl State {
             Does::Text(what) => {
                 self.goes_to_edited(what);
                 self.texts.is_report.set(false);
-                self.from_table.set(None);
+                self.from_table.take();
                 let is_there = self.object.borrow().is_some();
                 self.has_text.set(is_there.then_some(what));
                 self.lay_out();
+            }
+            Does::Table => {
+                let Some((what, own)) = self.from_table.take() else { return };
+                if self.object.borrow().as_ref().is_none_or(|now| now.file != own.file) {
+                    self.shows(Some(own));
+                }
+                self.does(Does::Text(what));
             }
             Does::Deep => {
                 now.deep = !now.deep;
@@ -4986,7 +5017,8 @@ impl State {
             all.push(("Light", menus::light(now, self.plays.borrow().at_night)));
             let (levels, has_lines) = (self.level_lines(), self.has_lines());
             all.push(("View", menus::view(now, levels, &self.picked.borrow(), has_lines)));
-            let more = menus::more(now, self.picture_lines(), self.model_lines());
+            let (saves, rare) = (self.picture_lines(), self.sounds.rare());
+            let more = menus::more(now, saves, self.model_lines(), rare);
             all.push(("This object", more));
         }
         all
@@ -5044,6 +5076,9 @@ impl State {
             }
             let chosen = self.list.press(y, &place, line, is_twice);
             if chosen.is_none() {
+                if self.lays_street() {
+                    return self.lay_out();
+                }
                 if let Some(why) = self.list.why_not() {
                     self.say(why);
                 }
