@@ -2917,16 +2917,16 @@ turning of asset 140832 is read, `files/src/wind.rs`).
 
 ### Anno 117
 
-Anno 117 **has weather**; the word `weather` only does not stand in its settings (first guess of main on 2026-12-30 was wrong).
+Anno 117 **has weather**; the word `weather` only does not stand in its settings (first guess of main on 2026-12-30 was wrong). **[Job 225, WRONG for the settings, 2026-12-30: `WeatherMap` stands in 100 ambient XML files (81 non-empty), `WeatherFeature` asset 140832/template and `EnableWeatherEffects` AccountSetting 21334 exist; see "Job 225" below.]**
 **1. Seasons:** assets of the kind `Season` in a `SeasonPool`: 150490 "DrySeason" (`SeasonDuration` 10,800,000 ms), 150491
-  "FloodSeason" (`SeasonType FloodSeason`, 7,200,000 ms), four in all; `SeasonType` is `DrySeason` or `FloodSeason`. Each has
+  "FloodSeason" (`SeasonType FloodSeason`, 7,200,000 ms), four in all; `SeasonType` is `DrySeason` or `FloodSeason`. Each has **[Job 225, imprecise 2026-12-30: 2 Season assets (150490, 150491), 1 SeasonPool 150492 and 1 SeasonFeature 150493 — four related assets, not four Seasons; see "Job 225" below.]**
   `SeasonEffects` and a `VisualEffectConfiguration`: an array by `EnvironmentEffectType` (`SnowDensity`, `RainDensity`, `RainGusts`, **[Job 225, WRONG for shipped values, 2026-12-30: 0 shipped Season assets set `VisualEffectConfiguration`; only the template default `SnowDensity` empty item exists; schema in properties-meta lines 19355/19418; see "Job 225" below.]**
   `AirQuality`, `SoilQuality`, `WaterQuality`, `Wetness`) with `ActivateVisualEffect`, `EffectStrengthSeasonEnter`,
   `EffectStrengthSeasonExit`, `AdditionalEffectStrengths`. Readers named by the tool: `0x1427f94e0`, `0x1427fa170`.
 **2. The volcano's phases** (DLC 1): `VolcanoPhase > EnvironmentSettings > EnvironmentEffect`, by `EnvironmentEffectType2`
   (`FoliageDensity`, `AshDensity`, `RainDensity`) with `IsActive`, `FadeStartEffectStrength`, `FadeEndEffectStrength`, `MaximumValue` **[Job 225, WRONG reader, 2026-12-30: `0x1439b9ad0` is only the Lua enum registrar; the real asset reader is `0x142bcbc10` called from `0x142bcc300` at `0x142bcc9e3`/`ad1`/`bd4` with offsets +0x48/+0x70/+0x98 and from `0x142bcd090` at `0x142bcd4c2`; see "Job 225" below.]**
   and points in time (`AdditionalStrengthPoints`: `Strength`, `AtPhaseTime` ms): 144837 "Phase 2 - Eruption" (ash to 0.4), 145212
-  "Phase 3 - Winter", 145213 "Phase 4 - Bloom". Reader: `0x1439b9ad0`.
+  "Phase 3 - Winter", 145213 "Phase 4 - Bloom". Reader: `0x1439b9ad0`. **[Job 225, 2026-12-30: the reader is `0x142bcbc10`, not `0x1439b9ad0` (Lua enum registrar); see "Job 225" below.]**
 **3. What a region's light file says** (`data/base/config/engine/ambientsettings/amb_*.xml`): `RainParticles`, `RainWetness`,
   `RainGust`, `Snow`, `SnowInfo` (`Speed` and more), `SnowDrift` (`Color` and more), `UseAsh`, `AshGlowBrightness`, `AshGlowChance`,
   `MinWetness`, `MaxTerrainGrassGlossiness`, `MaxTerrainNonGrassGlossiness`, `WindStrength`. About 70 files; `Snow` is 0 in nearly
@@ -2946,7 +2946,7 @@ Anno 117 **has weather**; the word `weather` only does not stand in its settings
   `snowdrift.dds`; `data/base/graphics/library/effects/water/snow.cfg` with `rdp/snow_flakes_slow_fall.rdp`. A manager of its own
   is named in the game's scripts: `rdgs.CWeatherManager` (`data/script/types/generated/rdgs/cweathermanagerluabindings.lua`).
 **NOT FOUND in the files of either game:** lightning or thunder as weather (Anno 117: 0 files named `thunder`; `lightning` only a
-  menu picture and a statue's mesh; Anno 1800 not searched for these two yet). **[Job 224, partly WRONG/refined 2026-12-30: Anno 1800 has a lightning state machine `0x141e74d10` driven by rain density and `W+0xd0..+0xe0` (ctor defaults 15/300/6000/3000/-1) with flash `W+0x1c4`; no shipped WeatherFeature tag read for it, whether normal play raises it UNKNOWN; Anno 1800 was not searched for thunder. See "Job 224" below.]**
+  menu picture and a statue's mesh; Anno 1800 not searched for these two yet). **[Job 224, partly WRONG/refined 2026-12-30: Anno 1800 has a lightning state machine `0x141e74d10` driven by rain density and `W+0xd0..+0xe0` (ctor defaults 15/300/6000/3000/-1) with flash `W+0x1c4`; no shipped WeatherFeature tag read for it, whether normal play raises it UNKNOWN; Anno 1800 was not searched for thunder. See "Job 224" below.]** **[Job 225, WRONG for Anno 117, 2026-12-30: 97 ambient XMLs carry `LightningStrength` (1 nonzero), `LightningTimeOfDay` 96, and the exe has a lightning ramp `0x1425735f0` called from `0x142571f40` at `0x142572427`; see "Job 225" below.]**
 
 
 ## Job 225 — Anno 117: is there weather, and what moves the sky (2026-12-30; 225A + parent own piece; installed `Anno117.exe` build 390 only below `0x1478ed000` + shipped files)
@@ -3412,7 +3412,6 @@ wholesale.
 | `0x143bfc830` (459 B) / `0x143bfca00` (417 B) | WeatherFeature wind scheduler: Wait/angle-delta schedule (`0x143bfc830`) and shortest-arc blend (`0x143bfca00`) using session clock ms | viewer `wind.rs` reads the frozen numbers but not scheduler runtime | manager tick `0x142d388e0` slots 51; `WindFeature` block `0x142a01b50` |
 | `0x1422f5d20` (5081 B) | Ambient light XML reader: RainGust +0x200, Snow +0x204, RainParticles +0x37c, RainWetness +0x37d, LightningStrength +0xa94, LightningTimeOfDay +0xa98, WeatherMap +0x844 | not used (only static weather map texture via clouds_117) | caller protected `0x14a3ca0a4`; tag strings listed in 225A |
 | `0x142cd2fe0` (891 B) / `0x142cd37e0` (1516 B) / `0x142cd0150` (1426 B) | CSeasonManager switch/start/serialize: OnSeasonChanged event `0x1456d61e0`; SeasonStartTime +0x50, SeasonEndTime +0x58, pools, effects, current/next season | not used | names `rdgs::CSeasonManager::SwitchToNextSeason`/`StartNextSeason`; serializer tags |
-| `0x14257adb0` (456 B; kind 18 at `0x14257aeff`) | Ghost kind→technique list (kind 18→23 `GhostMovingHighlight`; kind 15→18+20) | not used | caller `0x14257a8d0`; Job 223 |
 
 ## Job 224 — Anno 1800: the weather, from its data to what one sees (2026-12-30; 224A data side + 224B draw/effects + parent own ambient checks; installed `Anno1800.exe` + shipped files)
 
