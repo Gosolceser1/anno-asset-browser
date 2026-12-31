@@ -395,7 +395,7 @@ Merged from the docs-migration extracts (`work/engine/docs-migration/extract/bat
 - GritMap2 / SlushMap / TintsMap / BaseTextureData / ActiveMap / CoarseHeightMap sizes (see TERRAIN-MAP Resource delivery) — [PROVEN data / LEAD] — src: T10:1014-1017, T10:1469-1477
 - PropGrid: FileNames[i] + Instances/None/{Index,Position,Rotation,Scale,Color}; every tree is a PropGrid record; one island 1,848 instances / 99 FileNames — [PROVEN data] — src: V11:52-54, V11:146-150, V11:199-202
 - gamedata.data GameSessionManager/SessionSettings/VegetationPropSetName (string 0x145150d40, 21-byte std::string) read at 0x141171990 (`141171bc3`, `141171f67`), used as lookup key via FUN_1443d8d00 (3 sites) — [PROVEN] — src: V11:154-165
-- .tmc ground objects carry one <Coverages> byte each; engine stores coverage in scale.y (`prop_grass.fx:18`, `prop_pebble.fx:16-18`) — [PROVEN shader + data] — src: V11:1012-1016
+- .tmc ground objects carry one <Coverages> byte each; engine stores coverage in scale.y (`prop_grass.fx:18`, `prop_pebble.fx:16-18`) — [PROVEN shader + data] — src: V11:1012-1016 **[Job 261, naming WRONG if read as alpha/coverage, 2026-12-31: the stored value is the plant's HEIGHT `scale.y = Coverages/255` (0x141ddfb4e/b5f; prop_grass.fx ENABLE_PROP_Y_SCALING); old word "coverage" means height, not alpha.]**
 - Every PropGrid placement has Color=(1,1,1,1) (distinctColours=1 over 2,082,706 placements) — [PROVEN data] — src: V11:922-927
 
 ### PropGrid in rd3d.data

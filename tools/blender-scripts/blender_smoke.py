@@ -6,6 +6,9 @@ then a point for each frame of each life. Geometry nodes work out from the time 
 particle is and how it looks, by the steps of the games' vertex shader
 (``rust/render/shaders/particles.vert``), and put a picture there. So every frame can be shown at
 once, forward and backward. All pictures face the camera of the scene.
+
+Falling water, sparks and tall flames are lines: each particle is a ribbon back along its way, by the
+steps of ``rust/render/shaders/streams.vert``. Its mesh is made here, and the nodes place its corners.
 """
 import sys
 
@@ -20,7 +23,7 @@ BY_NIGHT = "By night"                   # as `rust/export/src/lib.rs` calls its 
 MARK = "anno_smoke"                     # an object made here: no part of the model
 SAME = 1e-6
 PLACE, NEXT, LIGHT, COVER = "anno_place", "anno_next", "anno_light", "anno_cover"
-STANDS = "anno_stands"
+STANDS, ALONG = "anno_stands", "anno_along"
 _GAMMA = 2.2                            # GammaToLinear of both games
 
 
@@ -45,7 +48,8 @@ def configure_anno_smoke(glb, is_native=False):
                     if key not in meshes:
                         meshes[key] = _mesh(glb, effect, part)
                         materials[key] = _material(glb, effect, part, run, images)
-                    tree = _Tree(effect, part, run, stand, materials[key], told["leastAlpha"])
+                    kind = _Lines if "line" in part else _Tree
+                    tree = kind(effect, part, run, stand, materials[key], told["leastAlpha"])
                     _puts(effect["name"], meshes[key], tree.tree, run["isNight"])
                     made += 1
                 except (KeyError, LookupError, TypeError, ValueError, RuntimeError) as exc:
@@ -156,9 +160,22 @@ def _mesh(glb, effect, part):
     import numpy
     lives, others = _rows(glb, part["lives"], 4), _rows(glb, part["others"], 2)
     ticks = _rows(glb, effect["ticks"], 16)
-    many = len(lives)
     mesh = bpy.data.meshes.new(effect["name"])
+    pieces = int(part["line"]["pieces"]) if "line" in part else None
+    if pieces:                          # two corners at each end of each piece
+        row = 2 * (pieces + 1)
+        ends, particles = numpy.tile(numpy.arange(row), len(lives)), len(lives)
+        lives, others = lives.repeat(row, axis=0), others.repeat(row, axis=0)
+    many = len(lives)
     mesh.vertices.add(many + len(ticks))
+    if pieces:
+        first = (numpy.arange(particles)[:, None] * row + numpy.arange(pieces) * 2).ravel()
+        corners = (first[:, None] + (0, 1, 3, 2)).astype(numpy.int32).ravel()
+        mesh.loops.add(len(corners))
+        mesh.loops.foreach_set("vertex_index", corners)
+        mesh.polygons.add(len(first))
+        mesh.polygons.foreach_set("loop_start", numpy.arange(len(first), dtype=numpy.int32) * 4)
+        mesh.update(calc_edges=True)
 
     def give(name, kind, particles, rows):
         wide = 1 if kind == "FLOAT" else 3
@@ -180,6 +197,9 @@ def _mesh(glb, effect, part):
     give("size", "FLOAT_VECTOR", None, ticks[:, 8:11])
     give("color", "FLOAT_VECTOR", None, ticks[:, 12:15])
     give("alpha", "FLOAT", None, ticks[:, 15:])
+    if pieces:
+        give("piece", "FLOAT", (ends // 2)[:, None], None)
+        give("side", "FLOAT", (ends % 2 * 2 - 1)[:, None], None)
     mesh["particles"] = many
     return mesh
 
@@ -272,9 +292,10 @@ class _Tree(_Nodes):
         since = seconds if run["goesOn"] else self.math("SUBTRACT", now, run["from"])
         self.since = self.math("ADD", since, run["later"])
         gone = self.math("DIVIDE", self.since, run["period"])
+        self.gone = gone
         there = [self.math("GREATER_THAN", since, -SAME)]
         if self.effect["isLooped"]:
-            gone = self.math("FRACT", gone)
+            gone = self.gone = self.math("FRACT", gone)
         else:
             there.append(self.math("LESS_THAN", gone, 1.0))
         frame = self.math("MULTIPLY", gone, frames)
@@ -282,7 +303,8 @@ class _Tree(_Nodes):
         self.moment = self.math("SUBTRACT", frame, self.math("SUBTRACT", 1.0,
                                                              self._of("late", "FLOAT")))
         self.age = self.math("FLOORED_MODULO", self.math("SUBTRACT", self.moment, start), frames)
-        there.append(self.math("LESS_THAN", self.age, self.span))
+        if "line" not in self.part:     # what is left of a line fades behind its particle
+            there.append(self.math("LESS_THAN", self.age, self.span))
         born = self.math("SUBTRACT", now, self.math("MULTIPLY", self.age, run["period"] / frames))
         if not run["isFull"]:
             there.append(self.math("GREATER_THAN", born, run["from"] - SAME))
@@ -483,6 +505,123 @@ class _Tree(_Nodes):
         self.put(placed.outputs[0], end.inputs[0])
 
 
+class _Lines(_Tree):
+    """The same for a part whose particles are lines."""
+
+    def _row(self):
+        """The two moments between which this end of a piece lies, as shares of the run."""
+        line = self.part["line"]
+        step = line["step"]
+        piece = self._of("piece", "FLOAT")
+        base = self.math("MULTIPLY", self.math("FLOOR", self.math("DIVIDE", self.gone, step)), step)
+        now = self.math("SUBTRACT", base, self.math("MULTIPLY", self.math("SUBTRACT", piece, 1.0),
+                                                    step))
+        now = self.mixed_number(now, self.gone, self.math("LESS_THAN", piece, 0.5))
+        behind = self.math("SUBTRACT", base, self.math("MULTIPLY", piece, step))
+        far = self.math("ABSOLUTE", self.math("SUBTRACT", self.gone, now))
+        far = self.math("DIVIDE", far, (line["pieces"] - 1) * step)
+        self.far = self.math("MINIMUM", far, 1.0)
+        self.at, size, self.color, self.alpha = self._between(now, True)
+        self.wide = self.parts(size)[0]
+        self.behind = self._between(behind, False)
+
+    def _column(self, frame, is_whole):
+        """What a frame says of its particle; outside its life the nearer end of its way."""
+        frames = float(self.effect["frames"])
+        start = self.parts(self._of("lives"))[0]
+        away = self.math("FLOORED_MODULO", self.math("SUBTRACT", frame, start), frames)
+        lives = self.math("LESS_THAN", away, self.math("SUBTRACT", self.life, 0.5))
+        last = self.math("SUBTRACT", self.life, 1.0)
+        is_late = self.math("GREATER_THAN", self.math("SUBTRACT", frames, away),
+                            self.math("SUBTRACT", self.math("SUBTRACT", away, last), 0.5))
+        row = self.mixed_number(self.math("MULTIPLY", last, is_late), away, lives)
+        row = self.math("ADD", self._of("first", "FLOAT"), row)
+        place = self._at("at", row)
+        if not is_whole:
+            return place
+        return (place, self.scaled(self._at("size", row), lives),
+                self.scaled(self._at("color", row), lives),
+                self.math("MULTIPLY", self._at("alpha", row, "FLOAT"), lives))
+
+    def _between(self, share, is_whole):
+        frame = self.math("MULTIPLY", share, float(self.effect["frames"]))
+        first, between = self.math("FLOOR", frame), self.math("FRACT", frame)
+        one = self._column(first, is_whole)
+        other = self._column(self.math("ADD", first, 1.0), is_whole)
+        if not is_whole:
+            return self.mixed(one, other, between)
+        vectors = [self.mixed(a, b, between) for a, b in zip(one[:3], other[:3])]
+        return (*vectors, self.mixed_number(one[3], other[3], between))
+
+    def _places(self):
+        info = self.node("GeometryNodeObjectInfo", self.stand, transform_space="ORIGINAL")
+        stands = info.outputs["Transform"]
+        camera = self.node("GeometryNodeInputActiveCamera").outputs[0]
+        sees = self.node("GeometryNodeObjectInfo", camera, transform_space="ORIGINAL")
+
+        def goes(own):
+            return self.node("FunctionNodeTransformPoint", self._to_blender(own), stands).outputs[0]
+
+        def looks(way):
+            own = self.node("FunctionNodeTransformDirection", way, sees.outputs["Transform"])
+            return self.vector("NORMALIZE", own.outputs[0])
+
+        size = None
+        for way in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
+            own = self.node("FunctionNodeTransformDirection", way, stands).outputs[0]
+            long = self.vector("LENGTH", own)
+            size = long if size is None else self.math("MAXIMUM", size, long)
+        middle = goes(self.at)
+        way = self.vector("SUBTRACT", middle, goes(self.behind))
+        self.moves = self.math("GREATER_THAN", self.vector("LENGTH", way), 1e-9)
+        ahead = self.vector("NORMALIZE", way)
+        right, up = looks((1.0, 0.0, 0.0)), looks((0.0, 1.0, 0.0))
+        across = self.vector("SUBTRACT",
+                             self.scaled(right, self.vector("DOT_PRODUCT", ahead, up)),
+                             self.scaled(up, self.vector("DOT_PRODUCT", ahead, right)))
+        side = self.math("MULTIPLY", self._of("side", "FLOAT"), self.math("MULTIPLY", self.wide,
+                                                                          size))
+        self.middle = self.vector("ADD", middle, self.scaled(across, side))
+
+    def _pictures(self):
+        """How far along its picture this corner lies, which begins again and again, and across."""
+        along = self.math("MULTIPLY", self.far, -self.part["line"]["tiling"])
+        across = self.math("MULTIPLY_ADD", self._of("side", "FLOAT"), -0.5, 0.5)
+        self.shown = self.whole(along, across, 0.0)
+
+    def _ends(self, material, least_alpha):
+        brightest = self.part["line"]["brightest"]
+        comes = self.math("DIVIDE", self.far, brightest)
+        goes = self.math("DIVIDE", self.math("SUBTRACT", 1.0, self.far), 1.0 - brightest)
+        red, green, blue, alpha = self.run["tint"]
+        cover = self.math("MULTIPLY", self.alpha, alpha)
+        cover = self.math("MINIMUM", self.math("MAXIMUM", cover, 0.0), 1.0)
+        cover = self.math("MULTIPLY", cover, self.math("MINIMUM", comes, goes))
+        boost = self.part["boost"]
+        light = self.vector("MULTIPLY", self.color, (red * boost, green * boost, blue * boost))
+        shown = self.moves
+        # The rows behind the ribbons are none themselves.
+        for own in (*self.there, self.math("GREATER_THAN", self.life, 0.5)):
+            shown = self.math("MULTIPLY", shown, own)
+        keep = self.all
+        for name, value, kind in ((ALONG, self.shown, "FLOAT_VECTOR"),
+                                  (LIGHT, light, "FLOAT_VECTOR"), (COVER, cover, "FLOAT"),
+                                  (PLACE, self.middle, "FLOAT_VECTOR"), (NEXT, shown, "FLOAT")):
+            keep = self._keeps(keep, name, value, kind)
+        # A piece is there when both of its ends are.
+        keep = self.node("GeometryNodeSeparateGeometry", keep,
+                         self.math("GREATER_THAN", self._of(NEXT, "FLOAT"), 0.5),
+                         domain="POINT").outputs[0]
+        moved = self.node("GeometryNodeSetPosition")
+        self.put(keep, moved.inputs["Geometry"])
+        self.put(self._of(PLACE), moved.inputs["Position"])
+        dressed = self.node("GeometryNodeSetMaterial")
+        self.put(moved.outputs[0], dressed.inputs["Geometry"])
+        self.put(material, dressed.inputs["Material"])
+        end = self.node("NodeGroupOutput")
+        self.put(dressed.outputs[0], end.inputs[0])
+
+
 def _material(glb, effect, part, run, images):
     """How its picture is drawn: it covers what is behind it, or adds its light to it."""
     own = bpy.data.materials.new(f"{SMOKE}: {effect['name']}")
@@ -492,9 +631,18 @@ def _material(glb, effect, part, run, images):
     make = _Nodes(own.node_tree)
 
     def said(name):
-        return make.node("ShaderNodeAttribute", attribute_name=name, attribute_type="INSTANCER")
+        kind = "GEOMETRY" if is_line else "INSTANCER"
+        return make.node("ShaderNodeAttribute", attribute_name=name, attribute_type=kind)
 
-    corner = make.node("ShaderNodeUVMap", uv_map="UVMap").outputs[0]
+    is_line = "line" in part
+    if is_line:
+        along, across = make.parts(said(ALONG).outputs["Vector"])[:2]
+        corner = make.whole(make.math("FRACT", along), make.math("SUBTRACT", 1.0, across), 0.0)
+        begins = make.whole(*part["crop"][:2], 0.0)
+        after = None
+    else:
+        corner = make.node("ShaderNodeUVMap", uv_map="UVMap").outputs[0]
+        begins, after = said(PLACE).outputs["Vector"], said(NEXT).outputs["Vector"]
     if part["film"] == "still":
         wide, high = part["crop"][2:]
         inset = 0.0, 0.0
@@ -502,8 +650,7 @@ def _material(glb, effect, part, run, images):
         wide, high = 1.0 / part["grid"][0], 1.0 / part["grid"][1]
         size = _glb_texture_image(glb, int(part["texture"]), images).size
         inset = 0.5 / size[0], 0.5 / size[1]
-    after = said(NEXT).outputs["Vector"]
-    share = make.parts(after)[2]
+    share = make.parts(after)[2] if after is not None else None
 
     def picture(number, place):
         """Its colour as light, and how much it covers. The games count a picture's rows from above."""
@@ -520,7 +667,7 @@ def _material(glb, effect, part, run, images):
         found = make.node("ShaderNodeTexImage", at, image=image, extension="EXTEND").outputs
         return _light(make, found["Color"]), found["Alpha"]
 
-    color, cover = picture(part["texture"], said(PLACE).outputs["Vector"])
+    color, cover = picture(part["texture"], begins)
     if part["film"] != "still":
         other, other_cover = picture(part["texture"], after)
         mixed = make.mixed_number(cover, other_cover, share)
@@ -540,6 +687,8 @@ def _material(glb, effect, part, run, images):
         color, _alpha = _strip(make, glb, part["ramp"], stored[0], images)
     color = make.vector("MULTIPLY", color, said(LIGHT).outputs["Vector"])
     cover = make.math("MULTIPLY", cover, said(COVER).outputs["Fac"])
+    if is_line:
+        cover = make.math("MULTIPLY", cover, _over_the_ground(make))
     clear = make.node("ShaderNodeBsdfTransparent").outputs[0]
     if part["adds"]:
         shine = make.scaled(color, part["light"])
@@ -561,6 +710,17 @@ def _material(glb, effect, part, run, images):
         shown = make.node("ShaderNodeMixShader", cover, clear, body).outputs[0]
     make.node("ShaderNodeOutputMaterial", shown)
     return own
+
+
+def _over_the_ground(make):
+    """1, or 0 for what is lower than the object while one looks from above. Water falls on into the
+    ground; in the games the terrain hides that part, and there is none here (particles.rs)."""
+    here = make.node("ShaderNodeNewGeometry").outputs
+    height = make.parts(here["Position"])[2]
+    away = make.node("ShaderNodeCameraData").outputs["View Distance"]
+    eye = make.math("MULTIPLY_ADD", make.parts(here["Incoming"])[2], away, height)
+    return make.math("MAXIMUM", make.math("GREATER_THAN", height, 0.0),
+                     make.math("LESS_THAN", eye, 0.0))
 
 
 def _light(make, color):

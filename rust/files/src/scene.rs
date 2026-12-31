@@ -239,6 +239,8 @@ pub struct Kept {
     /// The streets: the middle of each tile in quarters of a tile, x and z as those of a stand, with the
     /// number of the street that lies there.
     pub streets: BTreeMap<[i64; 2], i64>,
+    /// The painted trees, kept in the same way, each with the number of its asset (`brush::Tree`).
+    pub trees: BTreeMap<[i64; 2], i64>,
 }
 
 /// What `Added` is called in the file.
@@ -268,13 +270,15 @@ impl Kept {
             format!("  \"chain\": {{ \"building\": {building}, \"with\": [{with}] }},\n")
         });
         let chain = chain.unwrap_or_default();
-        let one = |([x, z], street): (&[i64; 2], &i64)| format!("    [{x}, {z}, {street}]");
-        let streets = self.streets.iter().map(one).collect::<Vec<_>>().join(",\n");
-        let streets = if streets.is_empty() {
-            streets
-        } else {
-            format!(",\n  \"streets\": [\n{streets}\n  ]")
+        let one = |([x, z], own): (&[i64; 2], &i64)| format!("    [{x}, {z}, {own}]");
+        let list = |name: &str, all: &BTreeMap<[i64; 2], i64>| match all.is_empty() {
+            true => String::new(),
+            false => {
+                let all = all.iter().map(one).collect::<Vec<_>>().join(",\n");
+                format!(",\n  \"{name}\": [\n{all}\n  ]")
+            }
         };
+        let streets = list("streets", &self.streets) + &list("trees", &self.trees);
         format!(
             "{{\n  \"format\": \"{FORMAT}\",\n  \"version\": {VERSION},\n  \"game\": {},\n{chain}  \"assets\": {all}{streets}\n}}",
             Json::from(self.game.as_str())
@@ -319,17 +323,18 @@ impl Kept {
             let own = own.number().filter(|own| own.fract() == 0.0 && own.abs() < 1e12)?;
             Some(own as i64)
         };
-        let street = |own: &Json| {
+        let tile = |own: &Json| {
             let Json::List(own) = own else { return None };
-            let [x, z, street] = &own[..] else { return None };
-            Some(([whole(x)?, whole(z)?], whole(street).filter(|own| *own > 0)?))
+            let [x, z, asset] = &own[..] else { return None };
+            Some(([whole(x)?, whole(z)?], whole(asset).filter(|own| *own > 0)?))
         };
-        let streets = match root.get("streets") {
-            Some(Json::List(all)) => all.iter().filter_map(street).collect(),
+        let tiles = |name: &str| match root.get(name) {
+            Some(Json::List(all)) => all.iter().filter_map(tile).collect(),
             _ => BTreeMap::new(),
         };
+        let (streets, trees) = (tiles("streets"), tiles("trees"));
         let stands = all.iter().filter_map(one).collect();
-        Ok(Self { game: of("game").into(), stands, chain, streets })
+        Ok(Self { game: of("game").into(), stands, chain, streets, trees })
     }
 }
 
@@ -437,6 +442,18 @@ mod tests {
         ];
         assert_eq!(read(&kept("117", &all)), Ok(("117".into(), all)));
         assert!(read("{}").is_err() && read("x").is_err());
+    }
+
+    #[test]
+    fn the_painted_trees_come_back() {
+        let streets = BTreeMap::from([([2, 2], 1_010_136)]);
+        let trees = BTreeMap::from([([-6, 2], 133_885), ([10, -2], 27_744)]);
+        for streets in [BTreeMap::new(), streets] {
+            let own =
+                Kept { game: "1800".into(), streets, trees: trees.clone(), ..Kept::default() };
+            assert_eq!(Kept::read(&own.text()).unwrap(), own);
+        }
+        assert!(!kept("1800", &[stand(1.0, 2.0, 0.0)]).contains("trees"));
     }
 
     #[test]

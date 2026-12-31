@@ -5,14 +5,11 @@
 //! in assets.xml (Egypt, in the profile of the rivals).
 //!
 //! How it is drawn is not here: that is one way for these and for the streets that somebody lays.
-use std::collections::BTreeMap;
-
 use anno_files::catalogue::sources;
 use anno_files::cfg::Node;
 use anno_files::game::{Game, Which};
 
-/// The middle of each tile in quarters of a tile, and which street it has.
-pub type Tiles = BTreeMap<[i64; 2], i64>;
+use crate::streets::Tiles;
 
 /// The elements *name* of the *text*, one after the other. None lies in another one of that name.
 fn parts<'a>(text: &'a str, name: &str) -> impl Iterator<Item = Node> + 'a {
@@ -52,7 +49,7 @@ fn street(game: &Game, assets: &str, region: &str) -> Option<i64> {
 }
 
 /// The street of the *region* on these tiles, the middles of which are *roads*: each in quarters of a tile, x and z of
-/// the scene, as the window keeps the streets that somebody lays (`desk::streets::Laid`). Err: what was NOT FOUND.
+/// the scene, as the window keeps the streets that somebody lays. Err: what was NOT FOUND.
 pub fn tiles(game: &Game, region: &str, roads: &[[f64; 2]]) -> Result<Tiles, String> {
     if roads.is_empty() {
         return Ok(Tiles::new());

@@ -3323,7 +3323,8 @@ These are the live files of the archives. Test: `most_sound_files_have_a_name`, 
 
 What each side says is played was written as lines and compared: which list, which sound, when it starts, loop or once, and the whole tree
 of each sound with file, volume, pitch, repeats, pauses, weights and waits. Python: its own `SoundLibrary`, without a window; Rust: the
-ignored test `what_objects_play_line_by_line` (`rust/sound/src/library.rs`). Neither side was told a region, a time of day or a camera.
+ignored test `what_objects_play_line_by_line` (`rust/sound/src/library.rs`; TAKEN OUT 2026-12-31: it only wrote the lists of this one
+comparison and checked nothing). Neither side was told a region, a time of day or a camera.
 
 | | Anno 1800 | Anno 117 |
 |---|---|---|
@@ -4734,6 +4735,8 @@ voice slots 6..10 (props 0x13..0x17) to aux-bus send stays **UNKNOWN** (engine s
 - UNKNOWN: 5 (consumer of slots 6..10 as aux-bus sends; binding of the 5 dwords at node+0xA0/+0xB4; multi-channel input path `0x144a37791` and downmix `0x144a33f50` / upmix `0x144a359f0` equations; plug-in DSP semantics beyond bank bytes).
 
 ## Job 257 — Anno 117: where the share of a Seek action (`0x1E03`) becomes a sample position (subagent 257; merged 2026-12-31)
+
+**Read again by `checks`, confirmed 2026-12-31:** 0x1450a3450 reads the record as written here; the table 0x1453b7de8 names 0x1450a3250 for carrying it out, and that is only a jump to 0x15651d370 in the protected part. It ends there: what becomes of the value stays UNKNOWN.
 
 Scope: Anno 117 only, installed `Anno117.exe` below `0x1478ed000` + shipped `3951764496.bnk` (en_us parsed; 4 language copies listed; 6,407,524 B each) and `docs/shared/fixes/sound.md` Job 237. Protected targets named as call targets only; bodies NOT read/cited. No repo code edited; no game/viewer run.
 

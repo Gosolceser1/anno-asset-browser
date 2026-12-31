@@ -72,8 +72,8 @@ follows on the Rust program (section 8).
 version in the bar (`rust/app/CHANGELOG.md` says what each has). Its window is laid out 1:1 as the Python one (user rule, 2026-12-25;
 `desk/`): bars, tabs, list, panels, menus. It draws whole models of both games with what the game mounts on them, plays about 50
 shows with the film camera, breaking, collisions, dust, people, sound and the light of the region; it extracts, converts textures,
-exports GLB files, checks archives and hands objects to Blender. Still Python only: Anno 2070's archives and the maps as XML for
-Blender's island import. The Python program (`app/`) still starts (`launcher.cmd`) and calls Rust parts as libraries
+exports GLB files, checks archives and hands objects to Blender. Anno 2070 is not moved to Rust and not needed (user, 2026-12-31: "i dont have that game so dont need it"); the maps as XML for
+Blender's island import are Rust since 2026-12-29 (`--islands-xml`). The Python program (`app/`) still starts (`launcher.cmd`) and calls Rust parts as libraries
 (`tools/bin/anno_*.dll`, loaded by `app/rust_library.py`); it stays until the double check is through:
 `docs/shared/plans/python-to-rust.md` lists it row by row, with what no tour has shown yet. For a look while you work build with
 `--profile quick`, and `--check <file> --short` ends after one picture. The crates and what each is for: the head of
