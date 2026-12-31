@@ -28,6 +28,7 @@ pub mod cloth_sheen;
 pub mod cloud_shadow_1800;
 pub mod clouds_117;
 pub mod coarser;
+pub mod collapse;
 pub mod color_table;
 mod color_table_117;
 mod color_table_1800;

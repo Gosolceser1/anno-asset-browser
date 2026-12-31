@@ -23,6 +23,8 @@ use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
 
+mod arranged;
+
 /// OURS: between two buildings one street, which is one tile wide in both games: see the test
 /// `a_street_is_one_tile_wide`.
 const STREET: f64 = 1.0;
@@ -224,14 +226,16 @@ fn block(ground: &mut Ground, module: &Ground, files: &[String], many: usize) ->
 /// One building with what is built for it, and what is to be said of that.
 fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<String>), String> {
     let owners = shelf.modules()?;
-    if let Some(own) = Farm::of(&shelf.game, owners, &shelf.layouts, look) {
+    let farm = Stand { cfg: look.into(), ..Stand::default() };
+    let ground = Ground::of_all(std::slice::from_ref(&farm), shelf);
+    let shipped = shelf.layouts.of(&shelf.game, owners, look);
+    if let Some(own) = arranged::chosen(&shipped, owners, [ground.x, ground.z]) {
+        let own = Farm::of_drawn(&shelf.game, owners, own, look);
         let lacks = own.lacks.iter().map(|own| format!("NOT DRAWN: {own}"));
         let from = format!("{} modules, arranged as in {}", own.stands.len() - 1, own.from);
         return Ok((own.stands, std::iter::once(from).chain(lacks).collect()));
     }
-    let mut stands = vec![Stand { cfg: look.into(), ..Stand::default() }];
-    let mut said = Vec::new();
-    let mut ground = Ground::of_all(&stands, shelf);
+    let (mut stands, mut said, mut ground) = (vec![farm], Vec::new(), ground);
     for (limit, modules) in owners.numbered(guid).map(|own| own.by_limit()).unwrap_or_default() {
         // What is added once is a choice of the player: a tractor, a silo.
         let Some(module) = modules.into_iter().find(|own| !own.is_added) else { continue };
@@ -595,6 +599,126 @@ mod tests {
                 let file = files.into_iter().find(|own| own.contains("/street_")).unwrap();
                 println!("STREET 117: {tag} {file}");
                 assert!(game.has(file));
+            }
+        }
+    }
+
+    /// How many buildings of the chains reach below the ground, and how far: posts and foundations
+    /// for the slopes of an island. They are the games' own models and stay.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn what_reaches_below_the_ground() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(Path::new(folder)).unwrap();
+            let chains = Chains::read(&shelf.game).unwrap();
+            let (mut all, mut below) = (std::collections::BTreeSet::new(), Vec::new());
+            for own in chains.all() {
+                let chain = chains.whole(own.guid).unwrap();
+                let looks = chain.stages.iter().chain(&chain.help).filter_map(|own| own.look);
+                all.extend(looks.filter(|own| shelf.game.has(own)).map(String::from));
+            }
+            for own in &all {
+                let markers = Markers::read(own, &shelf.game);
+                let mesh = markers.boxes.iter().find(|own| own.kind == "MeshBoundingBox");
+                let Some(mesh) = mesh else { continue };
+                below.push((mesh.place[1] - mesh.half[1], own));
+            }
+            below.sort_by(|one, other| one.0.total_cmp(&other.0));
+            let deep = |least: f64| below.iter().filter(|own| own.0 < -least).count();
+            let which = shelf.game.which;
+            println!(
+                "BELOW {which:?}: {} buildings, {} with a box, {} below 0.1, {} below 0.5: {:?}",
+                all.len(),
+                below.len(),
+                deep(0.1),
+                deep(0.5),
+                &below[..below.len().min(8)]
+            );
+            assert!(deep(0.5) > 0);
+        }
+    }
+
+    /// The shipped arrangements of each farm of the chains: how large and how ragged their fields are.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn how_ragged_the_fields_are() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(Path::new(folder)).unwrap();
+            let chains = Chains::read(&shelf.game).unwrap();
+            let owners = shelf.modules().unwrap();
+            let mut seen = std::collections::BTreeSet::new();
+            for own in chains.all() {
+                let chain = chains.whole(own.guid).unwrap();
+                println!("CHAIN {} {}", own.guid, own.name);
+                for own in chain.stages.iter().chain(&chain.help) {
+                    let Some(look) = own.look.filter(|own| shelf.game.has(own)) else { continue };
+                    if !seen.insert(own.building.guid) {
+                        continue;
+                    }
+                    let limits = owners
+                        .numbered(own.building.guid)
+                        .map(|own| own.by_limit().iter().map(|own| own.0).collect::<Vec<_>>());
+                    let all = shelf.layouts.of(&shelf.game, owners, look);
+                    let farm = Stand { cfg: look.into(), ..Stand::default() };
+                    let ground = Ground::of_all(&[farm], &shelf);
+                    let chosen = arranged::chosen(&all, owners, [ground.x, ground.z]);
+                    let mut rows = Vec::new();
+                    for own in &all {
+                        let fields = own.drawn.iter().filter(|own| !own.is_fence);
+                        let mut tiles = std::collections::HashSet::new();
+                        let mut parts = 0;
+                        for field in fields.clone() {
+                            for (at, _) in field.covers.iter().enumerate().filter(|own| *own.1) {
+                                let (row, tile) = (at / field.size[0], at % field.size[0] / 4);
+                                let to =
+                                    [field.corner[0] + tile as f32, field.corner[1] + row as f32];
+                                tiles.insert(to.map(|own| (own * 2.0).round() as i32));
+                                parts += 1;
+                            }
+                        }
+                        let sides = [[2, 0], [-2, 0], [0, 2], [0, -2]];
+                        let open = |own: &[i32; 2]| {
+                            let is_open =
+                                |by: &&[i32; 2]| !tiles.contains(&[own[0] + by[0], own[1] + by[1]]);
+                            sides.iter().filter(is_open).count()
+                        };
+                        let border: usize = tiles.iter().map(open).sum();
+                        let many = tiles.len().max(1) as f64;
+                        // 1 is a square.
+                        let ragged = border as f64 / (4.0 * many.sqrt());
+                        rows.push((
+                            ragged,
+                            tiles.len(),
+                            parts as f64 / 4.0,
+                            fields.count(),
+                            own.placed.len(),
+                            own.from.clone(),
+                        ));
+                    }
+                    if rows.is_empty() {
+                        println!("RAGGED {} {look}: none shipped {limits:?}", own.building.guid);
+                        continue;
+                    }
+                    let taken = all.iter().position(|own| std::ptr::eq(*own, chosen.unwrap()));
+                    let taken = &rows[taken.unwrap()];
+                    println!(
+                        "TAKEN {} {look} before {:?} now {:?}",
+                        own.building.guid,
+                        (rows[0].0, rows[0].2),
+                        (taken.0, taken.2)
+                    );
+                    println!(
+                        "RAGGED {} {look} {limits:?} {} shipped, taken {taken:?}",
+                        own.building.guid,
+                        rows.len()
+                    );
+                    rows.sort_by(|one, other| other.1.cmp(&one.1).then(one.0.total_cmp(&other.0)));
+                    for (ragged, tiles, whole, fields, placed, from) in rows.iter().take(6) {
+                        println!(
+                            "   {ragged:.2} ragged, {tiles} tiles ({whole}), {fields} fields, {placed} placed, {from}"
+                        );
+                    }
+                }
             }
         }
     }

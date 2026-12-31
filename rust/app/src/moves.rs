@@ -75,12 +75,7 @@ struct Base {
 
 /// The rows of a table in which only the numbers *stay*, at their places, and only up to *high*.
 /// How far each has faded: *leaves*.
-fn standing(
-    stay: &BTreeSet<u32>,
-    high: f64,
-    rows: usize,
-    leaves: &BTreeMap<u32, f64>,
-) -> Vec<f32> {
+fn standing(stay: &BTreeSet<u32>, high: f64, rows: usize, leaves: &BTreeMap<u32, f64>) -> Vec<f32> {
     let row = |number: usize| {
         // The minus says that it is the ground itself: the height of the cut is no matter to it.
         let faded = number.checked_sub(1).and_then(|own| leaves.get(&(own as u32)));
@@ -100,7 +95,7 @@ fn grown(table: &[f32], size: f64, rows: &(usize, Range<usize>), into: &mut Vec<
     if size == 1.0 {
         return;
     }
-    for (number, row) in into.chunks_exact_mut(NUMBERS).enumerate() {
+    for (number, row) in into.as_chunks_mut::<NUMBERS>().0.iter_mut().enumerate() {
         // The way and the heights; the way of turning and the place; the low end and the steps.
         let lengths: &[usize] = match number {
             _ if number < rows.0 => &[0, 1, 2, 4, 5],
@@ -164,12 +159,12 @@ impl Moves {
     pub fn grows(&mut self, gl: &Gl, size: f64) {
         if self.on && size != self.size {
             self.size = size;
-            self.to_card(gl);
+            self.tables_to_card(gl);
             self.base_to_card(gl);
         }
     }
 
-    fn to_card(&mut self, gl: &Gl) {
+    fn tables_to_card(&mut self, gl: &Gl) {
         for (texture, table) in self.textures.iter_mut().zip(&self.tables) {
             grown(table, self.size, &self.rows, &mut self.grown);
             brings(gl, texture, &self.grown);
@@ -256,7 +251,9 @@ impl Moves {
         };
         let mut tables: Vec<&mut [f32]> = self.tables.iter_mut().map(Vec::as_mut_slice).collect();
         shown.write(&mut tables).ok_or("the pieces do not fit into their table")?;
-        for &number in &self.deep {
+        // The ground of a building that is taken away sinks with it, so the floor cuts it, too.
+        let sinks = ruins.into_iter().flat_map(|own| own.leaves.keys()).map(|own| *own as usize);
+        for number in self.deep.iter().copied().chain(sinks) {
             // The minus says that it is the ground itself.
             if let Some(own) = tables[0].get_mut((number + 2) * NUMBERS - 1) {
                 *own = own.abs();
@@ -264,7 +261,7 @@ impl Moves {
         }
         std::mem::swap(&mut self.textures, &mut self.before);
         self.rows = (poses.len() + self.hosts.len() + 1, rows - grids.len()..rows);
-        self.to_card(gl);
+        self.tables_to_card(gl);
         self.stands(gl, split, floor, ruins.map(|own| &own.leaves));
         // So deep under it is the foundation of what stands.
         let deep = around(&split.boxes).as_ref().map_or(0.0, |own| DEEP * diagonal(own));
@@ -292,11 +289,11 @@ impl Moves {
             let is_whole = |own: u32| {
                 let on = (own as usize).checked_sub(split.boxes.len());
                 let host = on.map_or(own, |at| self.hosts[at]);
-                self.uncut.contains(&host) && !self.deep.contains(&(own as usize))
+                let sinks = self.deep.contains(&(own as usize)) || leaves.contains_key(&own);
+                self.uncut.contains(&host) && !sinks
             };
             let goes = |own: &u32| leaves.get(own).is_some_and(|faded| *faded >= 1.0);
-            let under =
-                rooms.filter(|(own, room)| room[1] < high && !is_whole(*own) && !goes(own));
+            let under = rooms.filter(|(own, room)| room[1] < high && !is_whole(*own) && !goes(own));
             let stay: BTreeSet<u32> = under.map(|own| own.0).collect();
             let within = self.within.iter().filter(|(_, within)| !within.is_disjoint(&stay));
             let mut blocks: Vec<u32> = within.map(|own| own.0).collect();
@@ -347,9 +344,8 @@ impl Moves {
     pub fn rounds(&self) -> Vec<Round> {
         let before = if self.fits { &self.before } else { &self.textures };
         let own = self.textures.iter().zip(before).zip(&self.shows).filter(|_| self.on);
-        let own = own.map(|((&table, &before), blocks)| {
-            Round { table, before, blocks: blocks.clone() }
-        });
+        let own =
+            own.map(|((&table, &before), blocks)| Round { table, before, blocks: blocks.clone() });
         let base = self.base.iter().filter(|own| self.on && !own.blocks.is_empty());
         let table = self.base_texture;
         own.chain(base.map(|own| Round { table, before: table, blocks: Some(own.blocks.clone()) }))
@@ -376,6 +372,9 @@ fn is_deep(room: &Ends, host: &Ends, deepest: f64) -> bool {
 /// The *table* into that *texture* of the card, which is made if there is none.
 fn brings(gl: &Gl, texture: &mut u32, table: &[f32]) {
     let (wide, high) = (2 * IN_ROW as i32, (table.len() / (IN_ROW * NUMBERS)) as i32);
+    // SAFETY: `gl` holds the functions of the context that is current on this thread. `texture` is
+    // one name to write to, and `from` points at the whole `table`, which lives through the call:
+    // the picture is `high` rows of `IN_ROW` times `NUMBERS` numbers, and `high` is rounded down.
     unsafe {
         if *texture == 0 {
             (gl.glGenTextures)(1, texture);
@@ -389,8 +388,13 @@ fn brings(gl: &Gl, texture: &mut u32, table: &[f32]) {
     }
 }
 
+/// The *texture* at the place that the shaders read the moves of the pieces from.
+///
+/// # Safety
+/// The context that `gl` was loaded from is current on this thread, and *texture* is one of its own.
 unsafe fn bind(gl: &Gl, texture: u32) {
     let unit = usual::unit("u_piece_moves").unwrap_or_default();
+    // SAFETY: the caller has the context current; both calls take numbers only.
     unsafe {
         (gl.glActiveTexture)(TEXTURE0 + unit);
         (gl.glBindTexture)(TEXTURE_2D, texture);
