@@ -8,8 +8,8 @@ Env:
     ANNO_RDA_SAVE_BLEND    the .blend open_model.py saved (re-opened here)
     ANNO_RDA_CHECK_EXPORT  folder for the io_annocfg .cfg export test
 
-Checks: every object local and editable, materials and images resolvable
-(packed or on disk), armatures/actions, save -> reopen gives the same scene,
+Checks: nothing missing (what the add-on told, the meshes of the GLB), every object local
+and editable, materials and images resolvable (packed or on disk), armatures/actions, save -> reopen gives the same scene,
 no missing files after reopen, native CFG export writes outside the temp dir.
 """
 import json
@@ -50,6 +50,28 @@ def snapshot():
         "actions": len(bpy.data.actions),
         "collections": len(bpy.data.collections),
     }
+
+
+def check_nothing_is_missing():
+    """What the add-on could not bring in, and what a GLB has that the scene does not."""
+    lost, others = [], []
+    for level, text in bpy.app.driver_namespace.get("anno_addon_told", ()):
+        told = others if level == "WARNING" else lost
+        if text not in told:            # a prop that stands there often is told each time
+            told.append(text)
+    result["checks"]["addon_lost"] = len(lost)
+    if lost:
+        problem(f"{len(lost)} parts are missing: {lost[:5]}")
+    if others:
+        warn(f"{len(others)} warnings of the add-on: {others[:5]}")
+    model = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv[:-1] else ""
+    if result["import_mode"] != "glb" or not os.path.isfile(model):
+        return
+    from glb_io import read_glb_file
+    wanted = sum("mesh" in node for node in read_glb_file(model).doc.get("nodes", ()))
+    result["checks"]["glb_meshes"] = wanted
+    if result["opened"]["meshes"] < wanted:
+        problem(f"the file has {wanted} meshes, the scene {result['opened']['meshes']}")
 
 
 def check_local_and_editable():
@@ -177,6 +199,7 @@ def run():
     result["import_mode"] = "io_annocfg" if any(o.name.startswith("MAIN_FILE_") for o in bpy.data.objects) else "glb"
     if not result["opened"]["meshes"]:
         problem("no meshes imported")
+    check_nothing_is_missing()
     check_local_and_editable()
     check_materials_and_images()
     check_animation()

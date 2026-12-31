@@ -139,7 +139,7 @@ def _import_model_to_scene(data_path: Union[str, Path, None]) -> BlenderObject:
         return add_empty_to_scene()
     fullpath = data_path_to_absolute_path(data_path).with_suffix(".rdm")
     if not fullpath.is_file() and not fullpath.with_suffix(".glb").is_file():
-        log.warning("Anno model source is missing: %s", fullpath)
+        log.error("Anno model source is missing: %s", fullpath)
         return None
     copy = model_copies.again(fullpath)
     if copy is not None:
@@ -148,15 +148,15 @@ def _import_model_to_scene(data_path: Union[str, Path, None]) -> BlenderObject:
     with tempfile.TemporaryDirectory(prefix="anno-rdm-import-") as folder:
         glb_path = convert_to_glb_if_required(fullpath, Path(folder))
         if glb_path is None or not glb_path.is_file():
-            log.warning("Could not find or convert GLB for Anno model %s", data_path)
+            log.error("Could not find or convert GLB for Anno model %s", data_path)
             return None
         ret = bpy.ops.import_scene.gltf(filepath=str(glb_path), **without_balls())
     if not ret or "FINISHED" not in ret:
-        log.warning("Blender did not import GLB for Anno model %s", data_path)
+        log.error("Blender did not import GLB for Anno model %s", data_path)
         return None
     obj = bpy.context.active_object
     if obj is None:
-        log.warning("Blender import created no active object for Anno model %s", data_path)
+        log.error("Blender import created no active object for Anno model %s", data_path)
         return None
     Transform.mirror_imported_mesh(obj)
     if len(bpy.data.objects) == objects_before + 1:
@@ -299,11 +299,11 @@ def import_animated_model_to_scene(model_data_path: Union[str, Path, None], anim
         if temp_folder is not None:
             temp_folder.cleanup()
     if "FINISHED" not in ret:
-        log.warning("Blender did not import animation GLB %s", glb_path)
+        log.error("Blender did not import animation GLB %s", glb_path)
         return None
     obj = bpy.context.active_object
     if obj is None:
-        log.warning("Blender animation import created no active object for %s", model_data_path)
+        log.error("Blender animation import created no active object for %s", model_data_path)
         return None
     Transform.mirror_imported_mesh(obj)
     return obj
@@ -1202,7 +1202,7 @@ class SubFile(AnnoObject):
         try:
             tree = parseStrippedXML(fullpath)
         except (ET.ParseError, OSError) as exc:
-            log.warning("Failed to parse subfile %s: %s", data_path, exc)
+            log.error("Failed to parse subfile %s: %s", data_path, exc)
             return None
         root = tree.getroot()
         if root is None:
@@ -1355,6 +1355,7 @@ class Prop(AnnoObject):
 
         prop_file = data_path_to_absolute_path(prop_filename)
         if not prop_file.exists() or prop_file.suffix != ".prp":
+            log.error("Anno prop is missing: %s", prop_file)
             return (None, None)
 
         print(prop_file)
@@ -1365,19 +1366,19 @@ class Prop(AnnoObject):
             else:
                 filedb = IO_AnnocfgPreferences.get_path_to_filedb_reader()
                 if not filedb.is_file():
-                    log.warning("FileDBReader not found; cannot decode PRP %s", prop_file)
+                    log.error("FileDBReader not found; cannot decode PRP %s", prop_file)
                     return (None, None)
                 with tempfile.TemporaryDirectory(prefix="anno-prp-import-") as folder:
                     root = parseStrippedXML(
                         convert_prp_to_xml(filedb, prop_file, folder)).getroot()
         except (OSError, RuntimeError, ET.ParseError) as exc:
-            log.warning("Could not decode PRP %s: %s", prop_file, exc)
+            log.error("Could not decode PRP %s: %s", prop_file, exc)
             return (None, None)
 
         # get prop node
         prop_node = root if root.tag == "Prop" else root.find("Prop")
         if prop_node is None:
-            print("Could not load Prop: " + prop_filename)
+            log.error("Anno prop names no model: %s", prop_file)
             return (None, None)
 
         # todo: determine type of material based on PropType 
