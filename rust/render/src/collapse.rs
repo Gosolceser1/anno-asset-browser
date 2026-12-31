@@ -8,7 +8,7 @@
 //! Who shows it hides the pieces from all other passes by the share in their row of the table of pieces (scene.vert,
 //! `v_ghost`; 1 in Anno 1800, in Anno 117 how far the building has faded): only these passes do not ask for that. How far, how long, sinking and leaning are not of the shader, but in that table too.
 //!
-//! OURS: the ground is flat at one height. `PositionOS`, by which the noise and the rooms lie, is measured from where the
+//! OURS: the ground is flat at one height, and what falls is cut off there, where the terrain of the games hides it. `PositionOS`, by which the noise and the rooms lie, is measured from where the
 //! building stands and not from each of its models. Nothing tells the smoothing over time how these walls move.
 use std::collections::BTreeSet;
 
@@ -114,8 +114,8 @@ bool falls(inout vec3 at, vec3 normal, vec3 rest) {
     fall_moves(where, fall_game(normal));
     where.y -= FALL_GROUND - fall_row(1).w;
     at = fall_game(where);
-    // What sinks into the ground is hidden by it.
-    gl_ClipDistance[7] = u_floor.y > 0.0 ? at.y - u_floor.x : 1.0;
+    // The ground hides what is below it. There is none in the picture, so it is cut off there.
+    gl_ClipDistance[7] = at.y - fall_row(1).w;
     return true;
 }
 ";

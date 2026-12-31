@@ -220,6 +220,8 @@ pub struct Shown {
     /// How many materials there are.
     looks: usize,
     moves: Moves,
+    /// The small things on the pieces: the number of the first, and the piece of each.
+    things: (u32, Vec<u32>),
     /// The first corner of each block, and how far its middle is from its place now.
     away: HashMap<u32, Way>,
     begins: Vec<u32>,
@@ -330,8 +332,14 @@ impl Shown {
     }
 
     /// These fall in the pictures that follow, until the next call; false: `has_collapse` was not called or failed.
+    /// The small things on their pieces (chimneys, window frames) go with them.
     pub fn collapses(&mut self, all: &[Collapse]) -> bool {
-        self.renderer.collapses(all)
+        let whole = |own: &Collapse| Collapse {
+            pieces: with_things(&own.pieces, &self.things),
+            ..own.clone()
+        };
+        let all: Vec<Collapse> = all.iter().map(whole).collect();
+        self.renderer.collapses(&all)
     }
 
     #[cfg(test)]
@@ -576,6 +584,8 @@ impl Shown {
         };
         let blocks = model.blocks.iter().filter(has_corners).map(own);
         let moves = turns::beside(|| Moves::new(split, blocks));
+        let hosts = split.things.iter().map(|own| own.piece as u32).collect();
+        let things = (split.boxes.len() as u32, hosts);
         renderer.shades = shade.as_ref().map(|own| own.which);
         renderer.stone_text = model.rocks;
         renderer.wind_text = model.winds;
@@ -752,6 +762,7 @@ impl Shown {
             open_holes: HashMap::new(),
             looks: count,
             moves,
+            things,
             away: HashMap::new(),
             begins,
         };
@@ -2092,4 +2103,22 @@ fn dirty(own: &Dirt) -> [(String, Value); 3] {
         ("u_dirt_grows".into(), Value::Floats(3, floats(&own.grows))),
         ("u_dirt_color".into(), Value::Floats(3, floats(&own.color))),
     ]
+}
+
+/// Those *pieces* and the small *things* on them, which have numbers of their own.
+fn with_things(pieces: &BTreeSet<u32>, (first, hosts): &(u32, Vec<u32>)) -> BTreeSet<u32> {
+    let things = (*first..).zip(hosts).filter(|own| pieces.contains(own.1)).map(|own| own.0);
+    pieces.iter().copied().chain(things).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_falls_takes_the_small_things_on_it_along() {
+        // Three pieces, 0 to 2; the things 3 to 6 are on 1, 0, 1 and 2.
+        let found = with_things(&BTreeSet::from([1, 2]), &(3, vec![1, 0, 1, 2]));
+        assert_eq!(found, BTreeSet::from([1, 2, 3, 5, 6]));
+    }
 }
