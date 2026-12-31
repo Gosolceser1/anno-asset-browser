@@ -10,7 +10,7 @@ use anno_files::mounts::Mount;
 use anno_files::people::Actor;
 use anno_files::planted::Planted;
 use anno_files::scene::Stand;
-use anno_files::work_area::{Area, Areas, Tile, Trees, Works, is_whole};
+use anno_files::work_area::{Area, Areas, Near, Tile, Trees, Works, is_whole};
 use anno_files::{felling_117, felling_1800, woodcutters as woodcutters_of};
 use anno_render::ground;
 
@@ -24,7 +24,7 @@ use crate::model::{Model, is_mirrored};
 use crate::plays::Picks;
 use crate::shelf::{Beside, Shelf};
 use crate::woodcutters::{self, Felled, Hut};
-use crate::{grove_117, grove_1800, hunt, land};
+use crate::{free_area, grove_117, grove_1800, hunt, land};
 
 /// Which tile of a session the middle of the building lies on, and the seed of that session: by
 /// these the game decides where trees stand. Both are the viewer's own choice: a player builds where they like, and a
@@ -237,6 +237,46 @@ fn hunters(
     found
 }
 
+/// What stands in the free ground around a building, and who goes there. *at*: where that stands,
+/// x and z; *free*: the tiles on which nothing else does, *near*: the areas of its neighbours.
+fn free_things(
+    shelf: &Shelf,
+    (areas, area): (&Areas, &Area),
+    markers: &Markers,
+    at: [f64; 2],
+    free: &[Tile],
+    near: &[Near],
+) -> Vec<(Actor, Place)> {
+    let own = match shelf.free_areas() {
+        Ok(own) if own.of(area.guid).is_some() => own,
+        Ok(_) => return Vec::new(),
+        Err(why) => {
+            tells(&format!("NOT DRAWN: what stands in a free area: {why}"));
+            return Vec::new();
+        }
+    };
+    let Some(whole) = is_whole(markers) else { return Vec::new() };
+    let is_taken = |[x, z]: [f64; 2]| {
+        let is_it =
+            |own: &&Tile| (own.middle[0] - x).abs() <= 0.5 && (own.middle[1] - z).abs() <= 0.5;
+        !free.iter().any(|own| is_it(&own))
+    };
+    let Some(counted) = areas.counted(area, whole, is_taken, near) else {
+        tells(&format!("NOT DRAWN: {}: it does not say how much ground it needs", area.name));
+        return Vec::new();
+    };
+    let ground = free_area::Ground {
+        hut: &Hut::of(markers),
+        all: &areas.tiles(area, whole),
+        free,
+        feeds: [counted.free, counted.needed],
+        at,
+    };
+    let (found, said) = free_area::of(&shelf.game, own, area.guid, &ground);
+    said.iter().for_each(|own| tells(own));
+    found
+}
+
 /// A building of a scene that sends somebody to trees, with the tiles around it.
 struct Fells<'a> {
     /// Its number in the scene.
@@ -256,9 +296,19 @@ impl<'a> Fells<'a> {
     }
 }
 
-/// Whether `in_scene` has trees for any of these *stands*, also while the switch is off.
+/// Whether `in_scene` has trees for any of these *stands*, a hunter or things in its free ground,
+/// also while the switch is off.
 pub fn has_any(shelf: &Shelf, stands: &[Stand]) -> bool {
-    let is_one = |areas| stands.iter().any(|own| Fells::of(&shelf.game, areas, 0, own).is_some());
+    let is_one = |areas: &Areas| {
+        stands.iter().any(|own| {
+            let guid = areas.of(&own.cfg).map(|own| own.guid);
+            Fells::of(&shelf.game, areas, 0, own).is_some()
+                || guid.is_some_and(|own| {
+                    shelf.hunters().is_ok_and(|all| all.of(own).is_some())
+                        || shelf.free_areas().is_ok_and(|all| all.of(own).is_some())
+                })
+        })
+    };
     shelf.areas().is_ok_and(is_one)
 }
 
@@ -346,6 +396,30 @@ pub fn in_scene(
         let who = hunters(shelf, area, &Markers::read(&middle.cfg, game), &is_free);
         goes.extend(who.into_iter().map(|(one, _)| (one, middle.place())));
     }
+    let has_things = |own: &i64| shelf.free_areas().is_ok_and(|all| all.of(*own).is_some());
+    for (at, middle) in there_are.iter().enumerate() {
+        let area = areas.of(&middle.cfg).filter(|own| has_things(&own.guid));
+        let Some(area) = area else { continue };
+        let markers = Markers::read(&middle.cfg, game);
+        let Some(whole) = is_whole(&markers) else { continue };
+        let others = || there_are.iter().enumerate().filter(|one| one.0 != at).map(|own| own.1);
+        let taken: Vec<_> = others().map(|own| taken(game, own, middle)).collect();
+        let mut free = beside(&markers, &areas.tiles(area, whole));
+        free.retain(|tile| {
+            let is_street = is_on(&streets, there(middle, tile.middle));
+            !is_street && !taken.iter().any(|own| own(tile.middle))
+        });
+        let near = |own: &Stand| {
+            Some(Near {
+                middle: there(&from_there(own, middle), [0.0; 2]),
+                area: areas.number(&own.cfg)?,
+            })
+        };
+        let near: Vec<_> = others().filter_map(near).collect();
+        let stands = [middle.x, middle.z].map(|own| own + f64::from(STANDS_ON));
+        let who = free_things(shelf, (areas, area), &markers, stands, &free, &near);
+        goes.extend(who.into_iter().map(|(one, _)| (one, middle.place())));
+    }
     goes
 }
 
@@ -365,6 +439,8 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
     } else {
         let mut goes = fellers(shelf, area, &markers, &wood);
         goes.extend(hunters(shelf, area, &markers, &|_| true));
+        let (at, free) = ([f64::from(STANDS_ON); 2], beside(&markers, &tiles));
+        goes.extend(free_things(shelf, (areas, area), &markers, at, &free, &[]));
         goes
     };
     let (gives, land) = std::sync::mpsc::channel();

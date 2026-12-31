@@ -73,6 +73,7 @@ mod flung;
 mod flying;
 mod follows;
 mod framing;
+mod free_area;
 mod front;
 mod glide_film;
 mod graphics;

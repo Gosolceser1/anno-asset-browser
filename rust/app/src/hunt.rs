@@ -24,7 +24,7 @@ const BEFORE: f64 = 600_000.0;
 const TRIES: usize = 100;
 
 /// A way that somebody is on.
-struct Way {
+pub(crate) struct Way {
     points: Vec<[f64; 2]>,
     began: f64,
     /// Tiles in a thousandth of a second.
@@ -55,30 +55,30 @@ impl Way {
 }
 
 /// Somebody there: what they did, and what they do since when.
-struct Body {
-    at: [f64; 2],
+pub(crate) struct Body {
+    pub at: [f64; 2],
     since: f64,
-    way: Option<Way>,
+    pub way: Option<Way>,
     plays: i64,
-    legs: Vec<Leg>,
+    pub legs: Vec<Leg>,
 }
 
 impl Body {
-    fn new(at: [f64; 2], since: f64, plays: i64) -> Self {
+    pub(crate) fn new(at: [f64; 2], since: f64, plays: i64) -> Self {
         Self { at, since, way: None, plays, legs: Vec::new() }
     }
 
-    fn place(&self, now: f64) -> [f64; 2] {
+    pub(crate) fn place(&self, now: f64) -> [f64; 2] {
         let last = self.way.as_ref().and_then(|own| own.legs(now, 0).pop());
         last.map_or(self.at, |own| own.ends[1])
     }
 
-    fn is_there(&self, now: f64) -> bool {
+    pub(crate) fn is_there(&self, now: f64) -> bool {
         self.way.as_ref().is_none_or(|own| own.ends() <= now)
     }
 
     /// Writes down what they did until *now*.
-    fn ends(&mut self, now: f64) {
+    pub(crate) fn ends(&mut self, now: f64) {
         let place = self.place(now);
         match self.way.take() {
             Some(own) => {
@@ -98,13 +98,13 @@ impl Body {
         (self.at, self.since) = (place, now);
     }
 
-    fn stands(&mut self, now: f64, plays: i64) {
+    pub(crate) fn stands(&mut self, now: f64, plays: i64) {
         self.ends(now);
         self.plays = plays;
     }
 
     /// *speed*: in tiles a second.
-    fn goes(&mut self, now: f64, to: [f64; 2], hut: &Hut, (plays, speed): (i64, f64)) {
+    pub(crate) fn goes(&mut self, now: f64, to: [f64; 2], hut: &Hut, (plays, speed): (i64, f64)) {
         self.ends(now);
         let points = Hut { gate: self.at, ..*hut }.way(to);
         (self.way, self.plays) = (Some(Way { points, began: now, speed: speed / 1000.0 }), plays);
@@ -360,7 +360,7 @@ pub fn of(
             LASTS / 60_000.0
         ));
         for (look, lives) in [hunter, animal].into_iter().zip(&lives) {
-            let told = told(lives, LASTS, rules.fades as i64);
+            let told = told(lives, LASTS, [rules.fades as i64; 2], None);
             if let Some(told) = told.and_then(|own| fitted(game, look.unit, own)) {
                 found.push((Actor::going(look.file.clone(), told.sized(size)), Place::default()));
             }
@@ -492,7 +492,7 @@ mod tests {
         let ground = Ground { hut: &hut, side: 11.0, is_free: &|_| true, dice: &dice };
         let [one, prey] = hunts(&ground, &rules, [&able, &able]);
         assert!(one.len() > 3 && one.len() == prey.len());
-        let own = told(&one, LASTS, 1300).unwrap();
+        let own = told(&one, LASTS, [1300; 2], None).unwrap();
         assert_eq!(own.length, LASTS as i64);
         // No place at all: nobody comes, and nothing hangs.
         let ground = Ground { is_free: &|_| false, ..ground };

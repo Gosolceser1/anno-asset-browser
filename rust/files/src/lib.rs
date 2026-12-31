@@ -68,6 +68,7 @@ mod floors_1800;
 mod followed;
 pub mod footprints;
 pub mod frames;
+pub mod free_area;
 pub mod game;
 pub mod gate;
 pub mod gbuffer_117;
