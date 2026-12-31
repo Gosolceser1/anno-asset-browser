@@ -2021,6 +2021,15 @@ DeepSeek's own text for this place is not in the repository; its short form stan
 
 ## Job 222 — Anno 1800 and Anno 117: how a farm and its fields belong together in the game's own stamps and saves (2026-12-30; 222A Anno 1800 + parent Anno 117)
 
+**[`checks`, 2026-12-30: job 222, the places that carry the answer read again in both exes of today.** Confirmed, Anno 1800: where the owner's number of a copied object comes from, all three ways (`0x140b45130`
+to `0x140b45158`: the module's owner `q[part+0x10]`, else its own number when it has modules, else none), its place in the entry (`0x140b451e3`) and its tag (`0x140b4cadb`); a building that is torn down
+first sends away what stands in its list of modules, with bit 15 cleared (`0x140c16b9d` to `0x140c16bf3`). Confirmed, Anno 117: the tag's place in both kinds of entry (`0x14357b1e0`, `0x143519bb6`), the
+field record's 16 bytes (`0x142c7605f`), modules first when a building goes (`0x14338219f` to `0x1433821e7`), only polygons of category 3 left out of a copy (`0x14351945a`), a laid field finds its building by the
+same number (`0x14351c8e0` to `0x14351c955`). **WRONG in the Anno 117 part, "Moved": `ComplexOwnerID +0x44 = own object ID`.** That is one of three ways, as in the head of the job: a module gets its owner's number
+(`0x1435191f6` to `0x14351920a`, through `0x143707a40`, of which only the beginning was read), a building that has modules its own (`0x143519220`), all others the constant for none. **What it means for us:** our `farm` in a scene (0: none, one number for
+the building and its modules) is made as both games do it. On moving they differ: Anno 1800 takes only what was picked, Anno 117 takes the fields along by itself (`0x143519420` to `0x143519491`).
+NOT read by me: the counts in the shipped stamps, the new numbers at set-down, everything above `0x1478ed000`.**]**
+
 ### Job 222A — Anno 1800: how a farm and its fields belong together in the game's own stamps and saves (2026-12-30; installed `Anno1800.exe` (`Steam\steamapps\common\Anno 1800\Bin\Win64\Anno1800.exe`) raw `about`/`short`/`code`/`bytes`/`callers`, plus shipped `data27.rda` default stamps and `scenario03_l_04.a7m` (`data26.rda` → `gamedata.data`); static only, no game/viewer run; nothing of Anno 117 used or carried; scratch `job222a` deleted)
 
 **Short answer (Anno 1800 only).**
