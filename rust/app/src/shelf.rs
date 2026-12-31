@@ -430,7 +430,7 @@ impl Shelf {
         let mut all: Vec<_> = stands.iter().map(one).collect();
         self.lays_the_ground(&mut all);
         let hands = field_workers::in_scene(self, stands);
-        let out = areas::in_scene(self, &mut all);
+        let out = if picks.area { areas::in_scene(self, &mut all, goes) } else { Vec::new() };
         // Nobody works at a ruin.
         let own: &[&[_]] = if picks.is_ruin { &[] } else { &[&hands, &out] };
         let goes = [&[goes], own].concat().concat();

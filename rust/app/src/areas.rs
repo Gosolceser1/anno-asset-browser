@@ -1,6 +1,8 @@
 //! A building with the ground that it works on (`anno_files::work_area`): its tiles are marked on
 //! the ground grid, and the trees stand there that the game plants for its region. In a scene, as in
 //! the build mode, those who fell trees have theirs, wherever nothing else stands.
+use std::collections::BTreeSet;
+
 use anno_files::cfg::Place;
 use anno_files::game::{Game, Which};
 use anno_files::markers::{BUILDS, Markers};
@@ -8,7 +10,7 @@ use anno_files::mounts::Mount;
 use anno_files::people::Actor;
 use anno_files::planted::Planted;
 use anno_files::scene::Stand;
-use anno_files::work_area::{Area, Tile, Trees, Works, is_whole};
+use anno_files::work_area::{Area, Areas, Tile, Trees, Works, is_whole};
 use anno_files::{felling_117, felling_1800};
 use anno_render::ground;
 
@@ -32,6 +34,33 @@ use crate::{grove_117, grove_1800, land};
 /// draws the same way: NOT CHECKED.
 const STANDS_ON: i32 = 200;
 const SEED: u32 = 1800;
+/// Points nearer than that count as one.
+const STEP: f64 = 0.05;
+
+/// OURS: the middle of a tile is so far, along x or z, from where a cart drives: half a tile, and
+/// the quarter that it drives beside the middle of its street.
+const CLEAR: f64 = 0.75;
+/// Where a cart is, so often: it drives about a tile a second.
+const EACH: f64 = 0.25;
+
+/// Where those who *goes* are on their ways, each point once, as in the files of the game.
+fn driven(goes: &[(Actor, Place)]) -> Vec<[f64; 2]> {
+    let mut found = BTreeSet::new();
+    for (own, _) in goes {
+        let steps = (own.timeline.length as f64 / 1000.0 / EACH).ceil() as usize;
+        for step in 0..=steps {
+            let [x, _, z] = own.timeline.place(step as f64 * EACH).position;
+            found.insert([x, z].map(|own| (own / STEP).round() as i64));
+        }
+    }
+    found.into_iter().map(|own| own.map(|own| own as f64 * STEP)).collect()
+}
+
+/// Whether the tile about *at* lies on one of these *ways*.
+fn is_on(ways: &[[f64; 2]], [x, z]: [f64; 2]) -> bool {
+    let near = |one: f64, other: f64| (one - other).abs() < CLEAR - STEP;
+    ways.iter().any(|own| near(own[0], x) && near(own[1], z))
+}
 
 /// Whether *at* lies in one of the outlines: there stands the building.
 fn is_built(outlines: &[&Vec<[f64; 2]>], [x, z]: [f64; 2]) -> bool {
@@ -194,6 +223,22 @@ struct Fells<'a> {
     tiles: Vec<Tile>,
 }
 
+impl<'a> Fells<'a> {
+    /// None: that *stand*, number *at* of its scene, has no area with trees that a scene shows.
+    fn of(game: &Game, areas: &'a Areas, at: usize, stand: &Stand) -> Option<Self> {
+        let area = areas.of(&stand.cfg).filter(|own| own.cuts)?;
+        let markers = Markers::read(&stand.cfg, game);
+        let tiles = areas.tiles(area, is_whole(&markers)?);
+        Some(Self { at, area, markers, tiles })
+    }
+}
+
+/// Whether `in_scene` has trees for any of these *stands*, also while the switch is off.
+pub fn has_any(shelf: &Shelf, stands: &[Stand]) -> bool {
+    let is_one = |areas| stands.iter().any(|own| Fells::of(&shelf.game, areas, 0, own).is_some());
+    shelf.areas().is_ok_and(is_one)
+}
+
 /// The ground that a *stand* takes, as one sees it who stands in *middle*; a piece of a drawn field
 /// says it by its name.
 fn taken(game: &Game, stand: &Stand, middle: &Stand) -> impl Fn([f64; 2]) -> bool + use<> {
@@ -214,7 +259,11 @@ fn taken(game: &Game, stand: &Stand, middle: &Stand) -> impl Fn([f64; 2]) -> boo
 
 /// The trees around those in a scene who fell them, put to what each building has; and who goes
 /// out to them. OURS: a tile that two of them reach has a tree of the nearer one.
-pub fn in_scene(shelf: &Shelf, all: &mut [(Stand, Opening)]) -> Vec<(Actor, Place)> {
+pub fn in_scene(
+    shelf: &Shelf,
+    all: &mut [(Stand, Opening)],
+    goes: &[(Actor, Place)],
+) -> Vec<(Actor, Place)> {
     let game = &shelf.game;
     let areas = match shelf.areas() {
         Ok(own) => own,
@@ -224,17 +273,17 @@ pub fn in_scene(shelf: &Shelf, all: &mut [(Stand, Opening)]) -> Vec<(Actor, Plac
         }
     };
     let there_are: Vec<Stand> = all.iter().map(|own| own.0.clone()).collect();
-    let one = |(at, stand): (usize, &Stand)| {
-        let area = areas.of(&stand.cfg).filter(|own| own.cuts)?;
-        let markers = Markers::read(&stand.cfg, game);
-        let tiles = areas.tiles(area, is_whole(&markers)?);
-        Some(Fells { at, area, markers, tiles })
-    };
+    if !has_any(shelf, &there_are) {
+        return Vec::new();
+    }
+    let one = |(at, stand)| Fells::of(game, areas, at, stand);
     let fells: Vec<Fells> = there_are.iter().enumerate().filter_map(one).collect();
+    let streets = driven(goes);
     let mut goes = Vec::new();
     for own in &fells {
         let middle = &there_are[own.at];
         let mut free = beside(&own.markers, &own.tiles);
+        free.retain(|tile| !is_on(&streets, there(middle, tile.middle)));
         for (_, other) in there_are.iter().enumerate().filter(|one| one.0 != own.at) {
             let is_taken = taken(game, other, middle);
             free.retain(|tile| !is_taken(tile.middle));
@@ -304,7 +353,11 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
 #[cfg(test)]
 mod tests {
 
+    use anno_files::helps::Added;
+    use anno_files::whole_chain::Chains;
+
     use super::*;
+    use crate::chain_scene::with_carts;
     use crate::field_workers::around;
 
     /// Every building of the games that fells trees: at each that falls stands somebody who fells it.
@@ -377,7 +430,7 @@ mod tests {
                 let there_are = [stand(40.0, -30.0, 90.0), stand(48.0, -30.0, 0.0)];
                 let none = |own: &Stand| (own.clone(), Opening::default());
                 let mut all: Vec<_> = there_are.iter().map(none).collect();
-                let goes = in_scene(&shelf, &mut all);
+                let goes = in_scene(&shelf, &mut all, &[]);
                 let mut trees: Vec<[f64; 2]> = Vec::new();
                 for (stand, opening) in &all {
                     // One tile has many in turn: a tree, its stump and the next one.
@@ -410,6 +463,56 @@ mod tests {
                 assert!(least > 0.2, "{cfg}");
             }
         }
+    }
+
+    /// All chains of both games: the trees keep off the ways of the carts.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn no_tree_stands_where_a_cart_drives() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let chains = Chains::read(&shelf.game).unwrap();
+            let (mut with_trees, mut nearest, mut longest) = (0, f64::INFINITY, 0.0_f64);
+            for own in chains.all() {
+                let Ok(whole) = with_carts(&shelf, &chains, own.guid, Added::default()) else {
+                    continue;
+                };
+                let from = std::time::Instant::now();
+                let has = has_any(&shelf, &whole.stands);
+                longest = longest.max(from.elapsed().as_secs_f64() * 1000.0);
+                let none = |own: &Stand| (own.clone(), Opening::default());
+                let mut all: Vec<_> = whole.stands.iter().map(none).collect();
+                in_scene(&shelf, &mut all, &whole.goes);
+                let trees = all.iter().flat_map(|(stand, own)| {
+                    let at = |mount: &Mount| {
+                        let [x, _, z] = mount.place.position;
+                        there(stand, [x, z])
+                    };
+                    own.mounts.iter().map(at).collect::<Vec<_>>()
+                });
+                let trees: Vec<_> = trees.collect();
+                assert!(has || trees.is_empty(), "{}", own.guid);
+                with_trees += usize::from(!trees.is_empty() && !whole.goes.is_empty());
+                let ways = driven(&whole.goes);
+                for tree in &trees {
+                    let far = ways.iter().map(|own| (own[0] - tree[0]).hypot(own[1] - tree[1]));
+                    nearest = far.fold(nearest, f64::min);
+                }
+            }
+            println!(
+                "{with_trees} chains have trees and carts, the nearest are {nearest:.2} apart"
+            );
+            println!("whether a scene has any took up to {longest:.1} ms");
+            assert!(with_trees > 0 && nearest > 0.2, "{nearest}");
+        }
+    }
+
+    #[test]
+    fn a_tile_beside_the_street_is_free() {
+        // A cart a quarter of a tile beside the middle of its street, which lies at z = 0.
+        let way = [[3.0, 0.25]];
+        assert!(is_on(&way, [3.0, 0.0]) && is_on(&way, [3.5, -0.4]));
+        assert!(!is_on(&way, [3.0, 1.0]) && !is_on(&way, [4.0, 0.25]) && !is_on(&[], [3.0, 0.0]));
     }
 
     #[test]

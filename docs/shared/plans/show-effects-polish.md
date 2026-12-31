@@ -1277,9 +1277,11 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
 - **OURS:** they go straight, only round their own hut and through the trees; 0.3 s to appear and to be gone; they come out where the carts begin (`transporter_spawn` in the `.ifo`).
 - **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin or gathers without felling.
 
-- **In a scene, too (S26, 2026-12-30):** in a production chain and in the build mode each hut has its trees and its people (`areas::in_scene`), on the
+- **In a scene, too (S26, 2026-12-30):** in a production chain and in the build mode each hut has its trees and its people, with View > "Work area and
+  trees" on, as a hut alone (`areas::in_scene`), on the
   tiles of its work area on which no other building and no field stands. OURS: a tile that two huts reach has a tree of the nearer one.
-  They go straight, also through a neighbour.
+  They go straight, also through a neighbour. No tree stands on
+  a tile where a cart drives (OURS: its middle is 0.75 from there, along x or z, or more; the tree itself stands a little off that middle).
 - **Seen (2026-12-29):** `reports/screenshots/shows/woodcutters.png`, a hut of each game 0.3 s before the fall, 1 s and 5 s after it: the man strikes at the trunk, it goes over, he walks away; Anno 117 leaves the stump. To aim at one: the log names the first six falls with their second and place; an object opens some seconds into that clock (`Figure::opens_at`), so `--second` is the second of the fall less the one that the line `view_1` says at `--second 0`; the place in `--views` is `yaw,pitch,3m,-x,0.4,zt`.
 
 ## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)

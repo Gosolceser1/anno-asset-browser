@@ -321,7 +321,8 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             let sequence = told("--sequence").next().and_then(|own| own.parse().ok());
             // On the ground of its region.
             let on_ground = std::env::args().any(|own| own == "--land");
-            let picks = plays::Picks { ground, sequence, on_ground, ..Default::default() };
+            let area = std::env::args().any(|own| own == "--area");
+            let picks = plays::Picks { ground, sequence, on_ground, area, ..Default::default() };
             // The whole production chain with that number, instead of the object.
             if std::env::args().any(|own| own == "--chain") {
                 let word = told("--chain").next().unwrap_or_default();
@@ -332,8 +333,8 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             if std::env::args().any(|own| own == "--fields") {
                 return fields::opened(shelf, &name, picks);
             }
-            // With the ground that it works on.
-            if std::env::args().any(|own| own == "--area") {
+            // With the ground that it works on; a scene brings its trees by itself.
+            if area && !name.ends_with(scene::SUFFIX) {
                 return areas::opened(shelf, &name, picks);
             }
             if !name.ends_with(scene::SUFFIX) {
