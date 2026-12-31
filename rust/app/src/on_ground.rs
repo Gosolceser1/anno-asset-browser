@@ -8,6 +8,7 @@ use std::sync::mpsc::Sender;
 
 use anno_files::cfg::Place;
 use anno_files::footprints::Ground;
+use anno_files::mounts::Mount;
 use anno_files::scene::Stand;
 use anno_files::work_area::Tile;
 
@@ -89,13 +90,23 @@ impl Built {
     }
 }
 
+/// What stands on the ground.
+pub struct Stood<'a> {
+    /// The objects, and where.
+    pub all: &'a [(&'a str, Place)],
+    /// The middle of each tile of a street.
+    pub streets: &'a [[f64; 2]],
+    /// The painted trees.
+    pub trees: &'a [Mount],
+}
+
 /// Paint the ground under *all*, where each stands, and send it; for a thread of its own, as the first time in a region
 /// takes a second or two. The region is that of the first.
 /// On what is left free grow the small plants of the region, not where a plot or a street is, whose tiles have their
-/// middle at *streets*.
+/// middle at *streets*, and thicker beside the *trees*.
 pub fn paints(
     shelf: &Shelf,
-    (all, streets): (&[(&str, Place)], &[[f64; 2]]),
+    Stood { all, streets, trees }: Stood,
     whose: Whose,
     gives: Sender<Laid>,
 ) {
@@ -108,6 +119,11 @@ pub fn paints(
         if !tiles.is_empty() {
             let one = |own: &[f64; 2]| Tile { middle: *own, quarters: [true; 4] };
             tiles.extend(streets.iter().map(one));
+            let under = |own: &Mount| {
+                let [x, _, z] = own.place.position;
+                [x, z].map(|own| own.floor() + 0.5)
+            };
+            tiles.extend(trees.iter().map(under).map(|own| one(&own)));
         }
         tiles = with_all_between(&tiles);
     }
@@ -117,7 +133,7 @@ pub fn paints(
     };
     match shelf.land(cfg, (&tiles, OF_PLOT), whose) {
         Ok(mut own) => {
-            own.grows(&shelf.game, (&tiles, OF_PLOT), &[], &|at| built.is_on(at));
+            own.grows(&shelf.game, (&tiles, OF_PLOT), trees, &|at| built.is_on(at));
             drop(gives.send(own));
         }
         Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
@@ -125,12 +141,17 @@ pub fn paints(
 }
 
 /// The same for a scene.
-pub fn paints_scene(shelf: &Shelf, stands: &[Stand], streets: &Tiles, gives: Sender<Laid>) {
+pub fn paints_scene(
+    shelf: &Shelf,
+    stands: &[Stand],
+    (streets, trees): (&Tiles, &[Mount]),
+    gives: Sender<Laid>,
+) {
     let all: Vec<_> = stands.iter().map(|own| (own.cfg.as_str(), own.place())).collect();
     // The picture has x the other way round.
     let streets: Vec<_> =
         streets.keys().map(|[x, z]| [-*x as f64 / 4.0, *z as f64 / 4.0]).collect();
-    paints(shelf, (&all, &streets), Whose::Scene, gives);
+    paints(shelf, Stood { all: &all, streets: &streets, trees }, Whose::Scene, gives);
 }
 
 #[cfg(test)]

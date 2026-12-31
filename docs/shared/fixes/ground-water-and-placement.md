@@ -70,6 +70,11 @@ Inside a section, entries are in the order they were written; a later one can co
     A bush may hang over a street: by the exe a plant stays while 0.33 of the tiles under it are free (`small_plants.rs`, Room).
   - OPEN, Anno 117: a street two tiles wide has bare corners, and a slanted crossing a bare middle: the fan of kind 9 is in protected code.
   - NOT there: the wedge at a building's door (117), HidePropsAfterBuilding (1800), the light over a street being built.
+- ADDED 2026-12-31, painted trees in a scene, both games (`rust/app/src/painted_trees.rs`, used by `scene_with_trees` in `rust/app/src/shelf.rs`): full grown and still, nobody fells them.
+  Which files a tree has: `rust/files/src/brush.rs`. Where it stands on its tile, its turn and its size: the rules of each game for a woodcutter's trees (`rust/files/src/planted.rs`), which
+  Anno 1800's brush shares (`0x1408d44a0`, which plants one tree, called by `0x140298f60`, the planting of a whole stroke; jobs 176 and 229 in cloth-and-plants.md, not read again here).
+  OURS: the games throw dice for look, turn and size, here the tile does, so that no tree changes when the next is planted; and that Anno 117 has them at all, as its brush plants nothing.
+  The ground lies under them, and the small plants grow by the cones round them.
 - ADDED 2026-12-31, grass and small plants on the ground of a region (`rust/files/src/small_plants.rs` holds the rules, `rust/app/src/land.rs` `plants` uses them): under a work
   area, round a single building and between the buildings of a scene. Both games strew them by their own prop_sets.xml, prop_generate.fx and exe; each was read again
   for itself on 2026-12-31. The formulas are written out at the head of `small_plants.rs`; the addresses, what stands there and the bytes that find it again are its two tables `OF_1800`
