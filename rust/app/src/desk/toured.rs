@@ -661,7 +661,11 @@ impl State {
             "write" => {
                 let (name, text) = rest.split_once(' ').unwrap_or((rest, ""));
                 match Field::named(name) {
-                    Some(own) => self.entries.set(own, text),
+                    Some(own) => {
+                        self.entries.set(own, text);
+                        // Whoever types there has the keys there.
+                        SetFocus(self.entries.window(own));
+                    }
                     None => fails("there is no such field"),
                 }
             }

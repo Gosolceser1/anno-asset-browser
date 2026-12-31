@@ -182,7 +182,7 @@ impl Fields {
         Ok(())
     }
 
-    fn window(&self, field: Field) -> Pointer {
+    pub fn window(&self, field: Field) -> Pointer {
         self.0[field as usize].get()
     }
 

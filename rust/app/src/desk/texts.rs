@@ -281,7 +281,9 @@ fn kit(shelf: &Shelf, region: Option<&str>) -> Result<Read, String> {
 fn users(shelf: &Shelf, file: &str) -> Result<Read, String> {
     let all = shelf.kit()?.users(file);
     if all.is_empty() {
-        return Err("no building of the game uses this file".into());
+        let text = "No building of the game uses this file.".into();
+        let about = String::new();
+        return Ok(Read { text, spans: Vec::new(), about, files: Vec::new() });
     }
     let mut lines = vec![format!("{file} is used by {}:", buildings(all.len())), String::new()];
     lines.extend(all.iter().map(|(name, cfg)| format!("{name}: {cfg}")));
