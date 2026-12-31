@@ -10,7 +10,8 @@ use crate::targets::{Sight, way_down};
 use crate::volley::{Shot, Strikes};
 use crate::weights::turned_over;
 
-const FAR: f64 = 12.0; // how far away the guns are
+const FAR: f64 = 12.0; // diagonals of the building: so far away the guns are,
+const FAR_OF_GUN: f64 = 30.0; // or sizes of a gun, if that is more
 const ANGLE: f64 = 27.5; // degrees at which they shoot when the game does not say it
 const MUZZLE: f64 = 0.2; // of the building's height: from so high then
 const RAISES: f64 = 2.6; // seconds until the first shot: the gun gets ready
@@ -72,10 +73,15 @@ pub fn level(whole: &Block, ground: f64) -> f64 {
     if ground < 0.0 && 0.0 < whole.high[1] { 0.0 } else { ground }
 }
 
+/// How far a gun of that *size* stands from what has that *diagonal*.
+pub fn far(diagonal: f64, size: f64) -> f64 {
+    (FAR * diagonal).max(FAR_OF_GUN * size)
+}
+
 /// Where the gun of that *number*, so large, stands: from the model in the direction *toward* (x,
 /// z). The first is in the middle of the row.
 fn stands(whole: &Block, ground: f64, toward: [f64; 2], number: usize, size: f64) -> Way {
-    let ([x, _, z], far) = (whole.middle(), FAR * whole.diagonal());
+    let ([x, _, z], far) = (whole.middle(), far(whole.diagonal(), size));
     let side = if number % 2 == 1 { -1.0 } else { 1.0 };
     let aside = ROW * size * number.div_ceil(2) as f64 * side;
     [x + toward[0] * far + toward[1] * aside, ground, z + toward[1] * far - toward[0] * aside]
@@ -197,7 +203,12 @@ impl Barrage {
             }
             let place = self.along(shell, share);
             let way = unit(minus(self.along(shell, share + 1e-3), place));
-            Some(Shot { place, way, flown: FAR * self.diagonal * share, thick: shell.thick })
+            Some(Shot {
+                place,
+                way,
+                flown: far(self.diagonal, self.size) * share,
+                thick: shell.thick,
+            })
         };
         self.shells.iter().filter_map(flies).collect()
     }

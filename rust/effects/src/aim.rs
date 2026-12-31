@@ -2,6 +2,7 @@
 use std::f64::consts::{FRAC_PI_8, TAU};
 use std::sync::Arc;
 
+use crate::barrage;
 use crate::flown::Flown;
 use crate::home::soft;
 use crate::inside::Room;
@@ -32,7 +33,6 @@ const WIDE: f64 = 1.6; // times as wide as high is a picture, about: so much of 
 const FEW: f64 = 0.02; // and with less of the pieces in it there is nothing to see
 pub const GETS_CLOSE: f64 = 0.2; // of the time of that way: then it is inside
 const NO_GUN: f64 = 0.25; // diagonals of the model: so large a gun counts that is not there
-const FAR: f64 = 12.0; // diagonals of the model from it to the guns
 
 /// Half of the height of the picture, one unit away from the camera.
 pub fn picture_edge() -> f64 {
@@ -103,10 +103,13 @@ impl Stage {
             return own;
         }
         let (whole, ground) = self.shelled();
-        let ([x, _, z], far) = (whole.middle(), FAR * whole.diagonal());
-        let place = [x + toward[0] * far, ground, z + toward[1] * far];
-        let own = self.gun.as_ref().map(|gun| gun(place, toward.map(|value| -value)));
-        let gun = own.unwrap_or_else(|| Gun::missing(place, whole.diagonal()));
+        let ([x, _, z], diagonal) = (whole.middle(), whole.diagonal());
+        let at = |far: f64| [x + toward[0] * far, ground, z + toward[1] * far];
+        let there = |place| self.gun.as_ref().map(|gun| gun(place, toward.map(|value| -value)));
+        // It is as large wherever it stands.
+        let size = there(at(0.0)).map_or(0.0, |own| own.size);
+        let place = at(barrage::far(diagonal, size));
+        let gun = there(place).unwrap_or_else(|| Gun::missing(place, diagonal));
         beside(place, gun.middle, gun.muzzle, gun.size, toward)
     }
 

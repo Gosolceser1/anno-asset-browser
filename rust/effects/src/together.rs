@@ -167,9 +167,11 @@ fn comes(
         found.iter().enumerate().map(one).collect()
     };
     let mut ways = come(late)?;
-    if style.kind.from_below() {
-        // The first of it comes out at once, not after a way in the ground that nobody sees.
-        let out = ways.iter().zip(&found).map(|(way, own)| way.comes_out(own.reach.high[1]));
+    let below = style.kind.from_below();
+    if below || style.kind.from_above() {
+        // The first of it is seen at once, not after a way in the ground or in the sky.
+        let reach = |own: &Group| [own.reach.low[1], own.reach.high[1]];
+        let out = ways.iter().zip(&found).map(|(way, own)| way.comes_out(reach(own), below));
         let hidden = out.reduce(f64::min).map_or(0.0, |out| out - style.waits);
         ways = come(late - hidden)?;
     }
@@ -432,11 +434,46 @@ mod tests {
                     });
                     tops.fold(f64::NEG_INFINITY, f64::max)
                 };
-                assert!(highest(LEAVES) < 0.1, "{}", style.name);
+                // A tenth of the first piece, 3 high, is out soon, and not much more at once.
+                assert!(highest(LEAVES) < 0.8, "{}", style.name);
                 assert!(highest(LEAVES + 0.1) > 0.0, "{}", style.name);
+                assert!(highest(LEAVES + 0.45) > 0.25, "{}", style.name);
                 assert_eq!(highest(show.seconds() - 1e-6), 8.0, "{}", style.name);
             }
         });
+    }
+
+    /// A field lies flat: what falls on it began over the edge of the picture, which was empty for
+    /// up to 1.7 s.
+    #[test]
+    fn what_falls_on_a_flat_thing_is_in_the_picture_at_once() {
+        let block = |low: f64, high: f64, at: f64| Block {
+            low: [at - 2.0, low, -4.0],
+            high: [at + 2.0, high, 4.0],
+        };
+        let ground = Block { low: [-9.0, -0.5, -9.0], high: [9.0, 0.0, 9.0] };
+        let blocks = [ground, block(0.0, 0.4, -5.0), block(0.0, 0.3, 0.0), block(0.0, 0.4, 5.0)];
+        let model = Model {
+            blocks: &blocks,
+            reaches: &blocks,
+            whole: Block { high: [9.0, 0.4, 9.0], ..ground },
+            together: &[0, 1, 2, 3].map(|own| vec![own]),
+            ground: &BTreeSet::from([0]),
+            people: &BTreeSet::new(),
+            size: None,
+            toward: [0.0, 1.0],
+        };
+        for style in STYLES.iter().filter(|own| own.kind.from_above()) {
+            let show = Together::new(style.name, &model, &PLAIN).unwrap();
+            let mut poses = Vec::new();
+            let mut lowest = |seconds: f64| {
+                show.at(seconds, &mut poses);
+                let seen = poses[1..].iter().filter(|own| own.faded < 0.5);
+                seen.map(|own| own.way[1]).fold(f64::INFINITY, f64::min)
+            };
+            let edge = 0.5 * show.site.scene.size;
+            assert!(lowest(LEAVES + 0.25) < edge, "{}", style.name);
+        }
     }
 
     #[test]

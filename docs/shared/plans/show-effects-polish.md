@@ -61,9 +61,7 @@ Only what is open in the Rust program on 2026-12-28; the older remarks "OPEN" fu
 **Seen, not mended**
 
 - After "Blown up" small bits, mostly tiles and window panes, still hang over the heap; counted on eight objects (section "Nothing is a spectator, the new parts").
-- "Shelled from far away" on very small things (a person, a newspaper): the camera turns too fast 0.9 s after the shot.
-- "Floor by floor", "Raining down", "Clockwork", "Growing" on flat things (fields, plants): up to 1.9 s with an empty picture at the beginning.
-- "Lifted off", "Swallowed" on flat things: the place is empty for 1.0 to 1.8 s before they come back.
+- Mended 2026-12-31 by tests, not yet looked at on the objects: "Shelled from far away" on very small things, the empty beginning of "Floor by floor", "Raining down", "Clockwork" and "Growing" on flat things, and (made shorter) the empty place after "Lifted off" and "Swallowed". See "Faults that are left".
 - "Bombed from an airship" on flat things: the hull fills the picture for a moment.
 - All of Assemble on a house: at 0.12 and 0.25 s much of the picture changes at once (late pictures or shadow; a question for `drawing`).
 
@@ -1015,10 +1013,10 @@ from chosen sides, and `lies.txt`: where each body lies).
 |---|---|---|---|
 | Losing its weight, then crashing down | 1800 house, 6.8 to 8.7 s | a strip of wall with a window and a window frame hang 1.3 house heights up after the crash (pieces 1, 3, 4, 6, things 18, 35, 37) | the limit of 256 bodies is **not** the reason (the house has fewer); only some of these have no falling body (`SHOW … without one: piece …` in the numbers); next: `looks.sh` at 8.7 s with the view `hunt`, and `lies.txt` |
 | Torn away by a storm; Felled; Blown up (all four kinds); Under fire; Shaken | the same house, when all lies still | 7, 7, 3, 3 and 2 pieces count as hanging; Collapsing 0 | not looked at from close by: some may lie on others |
-| Shelled from far away | very small things (people, a window, a newspaper): 11 of 120 objects | the camera turns with 80 to 207 degrees a second 0.9 s after the shot | `shell_ride.rs`, `past_the_smoke`: it swings aside by 1.05 sizes of the gun, which has its real size, while the shell's way is 12 diagonals of the thing; limit that by the way, or give small things more than the 1.5 s of `PULLED` |
-| Floor by floor, Raining down | 19 of 120, up to 1.7 s | an empty picture at the beginning | the first piece begins 0.7 sizes up (`HIGH`), over the edge of the picture; start the show when it comes into the picture, as `together.rs`, `comes` already does for what grows out of the ground |
-| Clockwork, Growing | 16 of 120, all flat (fields, plants), up to 1.9 s | the same | the first jerk lifts what is flat too slowly; start no more than 0.35 s before a tenth of its height is out |
-| Lifted off, Swallowed | 14 of 120 | the place is empty for 1.0 to 1.8 s before the building comes back | `apart.rs` `EMPTY`, `home.rs` `FROM`: from 0.45 sizes up it is over the picture's edge for what is flat |
+| Shelled from far away | very small things (people, a window, a newspaper): 11 of 120 objects | the camera turns with 80 to 207 degrees a second 0.9 s after the shot | Mended 2026-12-31, proven by a test on made-up shapes, not yet measured on the 120 objects again: the gun stands 12 diagonals of the thing away or 30 sizes of the gun, whichever is more (`barrage.rs`, `far`); the test: 37 degrees a second for things 0.3 and 2 large, 51 for one 12 large |
+| Floor by floor, Raining down | 19 of 120, up to 1.7 s | an empty picture at the beginning | Mended 2026-12-31, proven by a test on made-up shapes, not yet measured on the 120 objects again: the show starts when the first piece comes into the picture (`coming/mod.rs`, `comes_out`) |
+| Clockwork, Growing | 16 of 120, all flat (fields, plants), up to 1.9 s | the same | Mended 2026-12-31, proven by a test on made-up shapes, not yet measured on the 120 objects again: it starts no more than 0.35 s before a tenth of the first piece is out (`comes_out`) |
+| Lifted off, Swallowed | 14 of 120 | the place is empty for 1.0 to 1.8 s before the building comes back | `home.rs` `FROM` is 0.3 sizes instead of 0.45 since 2026-12-31, so it comes back inside the picture sooner; how long the place is empty now was not measured |
 | Bombed from an airship | 4 flat things | the hull fills the whole picture for a moment (20 to 26 s) | `raid_ride.rs` |
 | several | `residence_tier04_07_03_roof`, `agriculture_02_field_01` | the camera turns with 27 to 38 degrees a second and jerks once at 2.2 s | not looked at |
 | all | five objects without a place for the camera: four grounds of Anno 117 without a corner over the ground, and `quay_system_02_element_03_var_02` of Anno 1800, which has corners | the check stops | the quay may be a real fault of the film camera: the next run prints the eye ("no place for") |
