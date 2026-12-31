@@ -1,6 +1,6 @@
 //! The window: it hands on what the user does and draws nothing itself.
 use std::ptr::null_mut;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Sender;
 
 use crate::camera::OPPOSITE;
@@ -8,6 +8,10 @@ use crate::desk::{CONTROL, FULL_SCREEN};
 use crate::hover::ON_NAME;
 use crate::system::*;
 use crate::{Button, Event, Told, tour};
+
+/// The colour of the view while nothing is in it, as Windows has it (red in the lowest byte): that
+/// of the window around it.
+pub static EMPTY: AtomicU32 = AtomicU32::new(0);
 
 const WIDE: i32 = 1280; // when it opens, at a scale of 100 %
 const HIGH: i32 = 800;

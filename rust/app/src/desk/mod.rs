@@ -1577,6 +1577,7 @@ impl State {
             self.listen.closes(); // something else is there now
         }
         self.sounds.hides(self.sees_images());
+        crate::window::EMPTY.store(self.theme().back, Relaxed);
         let inside = self.inside();
         let (mut parts, mut places) = (Vec::new(), Places::default());
         let (mut entries, mut bar) = (Vec::new(), 0);
