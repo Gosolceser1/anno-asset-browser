@@ -157,7 +157,7 @@ impl Scene {
         self.model.moves_into(moved);
         let is_smooth = self.wishes.smooth && self.model.without != Some(Without::SmoothEdges);
         let samples = if is_smooth && !settles { self.samples } else { 0 };
-        self.model.has_samples(Some(samples).filter(|_| !self.wishes.is_plain()));
+        self.model.has_samples((!self.wishes.is_plain()).then_some(samples));
         let (is_shown, is_plain) = (self.wishes.dust, self.wishes.is_plain());
         self.model.holds_sun = (self.holds_sun(), self.last.unwrap_or(0.0));
         let flying = self.debris.poses().filter(|_| is_shown && !is_plain);
@@ -328,7 +328,7 @@ impl Scene {
                 dust,
                 night: light.game.as_ref().and_then(|own| own.night_sprites),
                 night_glow: light.game.as_ref().map_or(1.0, |own| f64::from(own.night_glow)),
-                bright: f64::from(bright),
+                bright,
                 stored: false,
                 lamps: self.model.on_smoke(),
                 waves: (&self.model.blasts.0, self.model.blasts.1),

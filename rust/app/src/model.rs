@@ -275,7 +275,6 @@ fn gathered(name: &str, opening: &Opening, place: Place, game: &Game) -> Parts {
         mounts: mounts.as_deref().unwrap_or(&opening.mounts),
         state: opening.picks.state,
         place,
-        ..Around::default()
     };
     whole(ruin.as_ref().map_or(name, |own| &own.file), &around, &wish, game)
 }
@@ -386,13 +385,16 @@ type LooksOf =
 /// Where it stands, how wide it is by its depth, and for a soft border its half size and turn.
 type PlaceOf = (Option<[u64; 3]>, u64, Option<([u64; 2], bool)>);
 
+/// What covers each simpler level of a cloth.
+type Covering = [Vec<Option<u32>>; LEVELS];
+
 /// What a model is made of while it is read.
 struct Making<'a> {
     game: &'a Game,
     meshes: HashMap<String, Result<Rc<rdm::Model>, String>>,
     /// The simpler ones, by the finest, whether it is a cloth and what covers them: many parts have
     /// the same.
-    simpler: HashMap<(String, bool, Option<[Vec<Option<u32>>; LEVELS]>), Option<stills::Read>>,
+    simpler: HashMap<(String, bool, Option<Covering>), Option<stills::Read>>,
     /// Where the looks of a list of materials begin: parts share them.
     looks: HashMap<(LooksOf, ([u64; 4], bool)), usize>,
     /// How many numbers a model can get (`model_number`); None: not found, and told.
@@ -895,12 +897,12 @@ impl Model {
                 |why| crate::journal::tells(&format!("NOT FOUND, no colour of an owner: {why}"));
             self.owner = game.owner_color().map_err(told).ok();
         }
-        if self.looks.iter().any(|own| own.zeros != anno_files::zeros::Zeros::default()) {
-            if let Err(why) = anno_files::zeros::picture(game) {
-                crate::journal::tells(&format!("NOT FOUND, its parts are not drawn: {why}"));
-                let lacks = |own: &&mut Material| own.zeros != anno_files::zeros::Zeros::default();
-                self.looks.iter_mut().filter(lacks).for_each(|own| own.alpha = Alpha::Cut);
-            }
+        if self.looks.iter().any(|own| own.zeros != anno_files::zeros::Zeros::default())
+            && let Err(why) = anno_files::zeros::picture(game)
+        {
+            crate::journal::tells(&format!("NOT FOUND, its parts are not drawn: {why}"));
+            let lacks = |own: &&mut Material| own.zeros != anno_files::zeros::Zeros::default();
+            self.looks.iter_mut().filter(lacks).for_each(|own| own.alpha = Alpha::Cut);
         }
         if self.looks.iter().any(|own| own.thin != Thin::Whole) {
             let pattern = crate::fading::pattern(game);

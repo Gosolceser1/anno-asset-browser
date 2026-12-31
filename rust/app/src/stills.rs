@@ -80,7 +80,7 @@ impl Cut {
     ) {
         let Self { numbers, first_like, colors, sways, .. } = self;
         let corners = numbers.len() / EACH;
-        for (into, own) in room.numbers.chunks_exact_mut(each).zip(numbers.chunks_exact(EACH)) {
+        for (into, own) in room.numbers.chunks_exact_mut(each).zip(numbers.as_chunks::<EACH>().0) {
             into[..EACH].copy_from_slice(own);
             if each > WEIGHT {
                 into[WEIGHT] = 1.0; // all on the first bone
@@ -156,13 +156,16 @@ pub struct Stills {
     pub said: String,
 }
 
+/// What the file of an object says, and what it plays.
+type Root = Rc<(Node, Sequences)>;
+
 impl Stills {
     /// *roots*: what the file of each object says, and where it stands. None is given when a value
     /// is NOT FOUND, which is told.
-    pub fn read(game: &Game, roots: &[Option<(Rc<(Node, Sequences)>, Matrix)>]) -> Option<Self> {
+    pub fn read(game: &Game, roots: &[Option<(Root, Matrix)>]) -> Option<Self> {
         let rules = Rules::read(game)?;
         let table = Table::read(game).inspect_err(|why| crate::journal::tells(why)).ok()?;
-        let of = |own: &(Rc<(Node, Sequences)>, Matrix)| Some((table.measured(&own.0.0)?, own.1));
+        let of = |own: &(Root, Matrix)| Some((table.measured(&own.0.0)?, own.1));
         let objects = roots.iter().map(|own| own.as_ref().and_then(of)).collect();
         let is_1800 = game.which == Which::Anno1800;
         let plants = PlantShadows::read(game)
@@ -378,7 +381,7 @@ impl Stills {
                     self.rules.level(&own.meshes, (middle, radius), projection, flat)
                 }
             };
-            if std::mem::replace(&mut own.level, Some(level)) != Some(level) {
+            if own.level.replace(level) != Some(level) {
                 let casts = if finest { 0 } else { Rules::coarser(&own.meshes, level, own.step) };
                 own.blocks.clone().for_each(|block| change(block, [level, casts]));
             }

@@ -44,10 +44,13 @@ fn format(name: &str) -> i32 {
     }
 }
 
+/// What a pass draws into, and what it reads: the names in the effect and the textures.
+type Pass<'a> = (Vec<u32>, Vec<(&'a str, u32)>);
+
 /// The *projection* with its picture *shifted*, by so much of half its width and height.
 fn shifted(projection: &Matrix, [right, up]: [f64; 2]) -> Matrix {
     let mut own = *projection;
-    for column in own.chunks_exact_mut(4) {
+    for column in own.as_chunks_mut::<4>().0 {
         column[0] += right * column[3];
         column[1] += up * column[3];
     }
@@ -310,7 +313,7 @@ impl OverTime {
         let scene =
             [("u_scene", one(frame)), ("u_depth", frame.depth), ("u_moved", one(&self.moved))];
         // By the names in the effect, in the order of `PASSES`.
-        let work: [(Vec<u32>, Vec<(&str, u32)>); 6] = [
+        let work: [Pass; 6] = [
             (vec![color, depth, moved, stencil, cover], scene.to_vec()),
             (vec![edges, farthest], vec![("cColorBufferRO", color), ("cDepthBuffer", depth)]),
             (vec![weights], vec![("cEdgeTextureRO", edges), ("cAreaLUT", self.areas)]),

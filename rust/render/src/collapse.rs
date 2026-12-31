@@ -470,6 +470,9 @@ impl Falls {
         let mut one = |own: &[u8]| textures.shipped(gl, own).ok_or("a picture of noise");
         let (small, many) = (one(&noise.small)?, one(&noise.many)?);
         let mut own = [0; 3];
+        // SAFETY: `gl` holds the functions of the context that is current on this thread; `own` has
+        // room for the three names; `cube` has checked that each level has side * side * side bytes,
+        // which the driver copies before the call ends.
         unsafe {
             (gl.glGenTextures)(3, own.as_mut_ptr());
             (gl.glActiveTexture)(TEXTURE0);
@@ -519,6 +522,8 @@ impl Falls {
         if all.is_empty() {
             return true;
         }
+        // SAFETY: the context is current on this thread; *data* points at *count* texels of that *form*
+        // in a list that lives until the call is over, and no more than *count* are read.
         let fill = |texture: u32, inside: i32, form: u32, wide: usize, count: usize, data| unsafe {
             (gl.glActiveTexture)(TEXTURE0);
             (gl.glBindTexture)(TEXTURE_2D, texture);
@@ -538,6 +543,7 @@ impl Falls {
     pub fn bind(&self, gl: &Gl) {
         for (name, own) in NAMES.into_iter().zip(self.pictures) {
             let kind = if name == "u_fall_cube" { TEXTURE_3D } else { TEXTURE_2D };
+            // SAFETY: the context is current on this thread; no call takes a pointer.
             unsafe {
                 (gl.glActiveTexture)(TEXTURE0 + usual::unit(name).unwrap_or(0));
                 (gl.glBindTexture)(kind, own);
@@ -546,6 +552,7 @@ impl Falls {
     }
 
     pub fn forget(&self, gl: &Gl) {
+        // SAFETY: the context is current on this thread; the pointer and the length are of one array.
         unsafe { (gl.glDeleteTextures)(self.pictures.len() as i32, self.pictures.as_ptr()) };
     }
 }

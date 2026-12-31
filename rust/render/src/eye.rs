@@ -165,7 +165,7 @@ impl Eye {
 fn covered(pixels: &[f32]) -> impl Iterator<Item = [f64; 3]> {
     pixels.as_chunks::<4>().0.iter().map(|own| own.map(f64::from)).filter_map(
         |[red, green, blue, share]| {
-            (share > 0.5).then(|| [red / share, green / share, blue / share])
+            (share > 0.5).then_some([red / share, green / share, blue / share])
         },
     )
 }

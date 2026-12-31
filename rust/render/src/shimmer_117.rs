@@ -312,7 +312,7 @@ fn camera(own: &Seen) -> Option<[(&'static str, Value); 6]> {
     let Seen { projection, view, ground, .. } = own;
     let range = [projection[10] - 1.0, projection[10] + 1.0].map(|own| projection[14] / own);
     let mut turned = *view;
-    for column in turned.chunks_exact_mut(4) {
+    for column in turned.as_chunks_mut::<4>().0 {
         column[2] = -column[2];
     }
     let mut home = back(&turned)?;

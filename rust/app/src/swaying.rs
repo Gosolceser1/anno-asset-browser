@@ -232,7 +232,7 @@ impl Swaying {
     /// The *colors* of all corners (`model::COLORED`) go into the same attributes: the corners that no wind moves take
     /// them. Those of plants have their own already.
     pub fn takes(&mut self, colors: &[f32]) {
-        for (own, color) in self.0.chunks_exact_mut(EACH).zip(colors.as_chunks().0) {
+        for (own, color) in self.0.as_chunks_mut::<EACH>().0.iter_mut().zip(colors.as_chunks().0) {
             let [leaf, mode, last @ ..]: [f32; COLORED_EACH] = *color;
             if own[MODE] == 0.0 {
                 (own[MODE - 1], own[MODE]) = (leaf, mode);
@@ -484,8 +484,8 @@ mod tests {
             }
             let Some((_, shelf)) = &last else { continue };
             let Ok(mut model) = shelf.model(file, Default::default()) else { continue };
-            let is_plant = |own: &&[f32]| own[MODE] != 0.0;
-            let plants = model.swaying.0.chunks_exact(EACH).filter(is_plant).count();
+            let is_plant = |own: &&[f32; EACH]| own[MODE] != 0.0;
+            let plants = model.swaying.0.as_chunks::<EACH>().0.iter().filter(is_plant).count();
             if model.living.is_none() {
                 continue;
             }
@@ -501,7 +501,8 @@ mod tests {
             let asks = count(&|own| anno_render::layered::asks_for_colors(own));
             model.swaying.ends(model.numbers.len() / model.each, &[]);
             model.swaying.takes(&model.colors);
-            let colored = model.swaying.0.chunks_exact(EACH).filter(|own| own[MODE] == 8.0);
+            let colored =
+                model.swaying.0.as_chunks::<EACH>().0.iter().filter(|own| own[MODE] == 8.0);
             println!(
                 "{moved} moved, {asks} ask, {} coloured, {plants} of plants: {file}",
                 colored.count()

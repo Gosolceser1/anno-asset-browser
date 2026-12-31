@@ -25,7 +25,9 @@ const LOOKS: Duration = Duration::from_millis(5); // from one question to the dr
 const ROOM: usize = 8 << 20; // bytes of the stack: a scene is made in one piece
 
 /// The window that pictures are drawn in with the driver that draws there, and the game that waits for there being one.
-static WINDOW: Mutex<(Option<(Place, String)>, Option<Waits>)> = Mutex::new((None, None));
+static WINDOW: Mutex<(Option<Drawn>, Option<Waits>)> = Mutex::new((None, None));
+/// Where pictures are drawn, and the driver.
+type Drawn = (Place, String);
 /// The game, the folder of the file that tells what is done, and how many objects were opened when the game was read.
 type Waits = (Arc<Shelf>, Option<PathBuf>, u32);
 /// The game that is chosen; None: the program is closed.

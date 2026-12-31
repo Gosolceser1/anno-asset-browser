@@ -62,8 +62,16 @@ pub struct Mirror {
 }
 
 enum Passes {
-    Anno1800 { trace: Program, smooth: Program, traced: Target, across: Target },
+    Anno1800(Box<Traced>),
     Anno117(Box<Chances>),
+}
+
+/// The mirror of Anno 1800: its two programs and what they draw into.
+struct Traced {
+    trace: Program,
+    smooth: Program,
+    traced: Target,
+    across: Target,
 }
 
 struct Chances {
@@ -95,13 +103,13 @@ impl Mirror {
         let (format, passes) = match rules.size {
             Size::Anno1800 { factor, .. } => {
                 let trace = TRACE_1800.replace("@SIZE_FACTOR@", &format!("{factor:?}"));
-                let passes = Passes::Anno1800 {
+                let passes = Traced {
                     trace: made(&trace)?,
                     smooth: made(SMOOTH_1800)?,
                     traced: Target::new(RGBA16F, 2, false),
                     across: Target::new(RGBA16F, 1, false),
                 };
-                (RGBA32F, passes) // places in metres
+                (RGBA32F, Passes::Anno1800(Box::new(passes))) // places in metres
             }
             Size::Anno117 { .. } => {
                 let chance = rules.chance.as_ref().ok_or("the chances of the mirror")?;
@@ -226,7 +234,8 @@ impl Mirror {
             vec![("u_proj".into(), matrix(seen.projection)), ("u_view".into(), matrix(seen.view))];
         let mut using = [0.0; 4];
         match &mut self.passes {
-            Passes::Anno1800 { trace, smooth, traced, across } => {
+            Passes::Anno1800(own) => {
+                let Traced { trace, smooth, traced, across } = &mut **own;
                 let Size::Anno1800 { factor, range, .. } = self.rules.size else {
                     return Err("the rules of another game".into());
                 };
@@ -354,7 +363,8 @@ impl Mirror {
         self.mask.forget(gl);
         self.result.forget(gl);
         let programs = match &mut self.passes {
-            Passes::Anno1800 { trace, smooth, traced, across } => {
+            Passes::Anno1800(own) => {
+                let Traced { trace, smooth, traced, across } = &mut **own;
                 traced.forget(gl);
                 across.forget(gl);
                 vec![trace.id, smooth.id]

@@ -327,7 +327,7 @@ impl Burnt {
     pub fn opens(&mut self, gl: &Gl, open: impl Fn(usize) -> u32) -> bool {
         let mut is_new = false;
         self.is_open = false;
-        for (at, row) in self.rows.chunks_exact_mut(WIDE).enumerate() {
+        for (at, row) in self.rows.as_chunks_mut::<WIDE>().0.iter_mut().enumerate() {
             let open = open(at) as f32;
             is_new |= row[3][0] != open;
             self.is_open |= open > 0.0;

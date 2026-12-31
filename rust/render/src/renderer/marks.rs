@@ -27,7 +27,7 @@ pub struct Spot {
 
 impl Spot {
     /// The pixel as the card counts it.
-    fn from_below(self) -> [i32; 2] {
+    fn counted_from_below(self) -> [i32; 2] {
         [self.at[0], self.size[1] - 1 - self.at[1]]
     }
 
@@ -35,7 +35,8 @@ impl Spot {
     /// the picture that is.
     fn in_world(self, depth: f64, into: &Matrix) -> Option<Point> {
         let middle = |axis: usize| {
-            2.0 * (f64::from(self.from_below()[axis]) + 0.5) / f64::from(self.size[axis]) - 1.0
+            2.0 * (f64::from(self.counted_from_below()[axis]) + 0.5) / f64::from(self.size[axis])
+                - 1.0
         };
         let seen = [middle(0), middle(1), 2.0 * depth - 1.0];
         let [x, y, z, share] = moved(&back(into)?, seen);
@@ -86,7 +87,7 @@ impl Marks {
     ) -> Result<Option<usize>, String> {
         let size = spot.size;
         self.piece = 0;
-        let [across, down] = spot.from_below();
+        let [across, down] = spot.counted_from_below();
         if !(0..size[0]).contains(&across) || !(0..size[1]).contains(&down) {
             return Ok(None);
         }
@@ -118,7 +119,8 @@ impl Marks {
             return Ok(None);
         }
         let mut depth = 0.0_f32;
-        let ([across, down], (gl, buffer)) = (spot.from_below(), (&own.gl, self.mask.buffer));
+        let ([across, down], (gl, buffer)) =
+            (spot.counted_from_below(), (&own.gl, self.mask.buffer));
         beside(gl, || unsafe {
             (gl.glBindFramebuffer)(FRAMEBUFFER, buffer);
             let into = (&raw mut depth).cast();

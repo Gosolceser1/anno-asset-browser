@@ -696,6 +696,9 @@ struct Run {
     is_copied: bool,
 }
 
+/// The settings and the sight of each face of the lamps, and what each reaches.
+type FacesOfLamps<'a> = (&'a [(Settings, Sees)], Option<&'a Reach>);
+
 impl DepthPass<'_> {
     fn sorted(
         &mut self,
@@ -854,7 +857,7 @@ impl DepthPass<'_> {
         into: &Matrix,
         light: Option<Light>,
         faces: bool,
-        faces_of_lamps: Option<(&[(Settings, Sees)], Option<&Reach>)>,
+        faces_of_lamps: Option<FacesOfLamps>,
     ) {
         self.begin(into, light.as_ref(), faces);
         let Self { gl, program, things, rounds, given, .. } = self;
@@ -926,7 +929,7 @@ impl DepthPass<'_> {
                 }
                 cull(gl, false);
             }
-            *given = Some(own).filter(|_| is_part);
+            *given = is_part.then_some(own);
         }
         for round in rounds::all(rounds).filter(|_| table.is_none() || reach.is_some()) {
             rounds::begin(gl, round, things.cuts);
@@ -3041,7 +3044,7 @@ fn fits_too(simpler: &Simpler, corners: &Corners, many: usize) -> bool {
 /// Whether nothing would be read past an end: the driver does not look.
 fn fits(corners: &Corners, blocks: &[Block], materials: &[Material]) -> Result<(), String> {
     let count = corners.numbers.len() / corners.each();
-    let whole = corners.numbers.len() % corners.each() == 0
+    let whole = corners.numbers.len().is_multiple_of(corners.each())
         && corners.more.iter().all(|stream| stream.numbers.len() == count * stream.each());
     let named = corners.first_like.iter().all(|&number| (number as usize) < count);
     let inside = |part: &std::ops::Range<u32>, length: usize| {

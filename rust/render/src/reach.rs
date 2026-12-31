@@ -280,7 +280,8 @@ impl Reach {
                         [block.corners.start as usize..block.corners.end as usize];
                     let span = list
                         .iter()
-                        .fold(u32::MAX..0, |span, &own| span.start.min(own)..span.end.max(own + 1));
+                        .fold((u32::MAX, 0), |(low, high), &own| (low.min(own), high.max(own + 1)));
+                    let span = span.0..span.1;
                     let behind = levels.get(&at).into_iter().flat_map(|own| own.iter());
                     let behind = behind
                         .flat_map(|own| &simpler.first_like[own.start as usize..own.end as usize]);
@@ -379,7 +380,8 @@ impl Reach {
             let mut figure: Option<Option<Room>> = None;
             let own = hung.iter().map(|own| own.bone).filter(|&own| own != NO_BONE);
             let own =
-                own.fold(usize::MAX..0, |own, bone| own.start.min(bone)..own.end.max(bone + 1));
+                own.fold((usize::MAX, 0), |(low, high), bone| (low.min(bone), high.max(bone + 1)));
+            let own = own.0..own.1;
             for thing in self.first[at]..self.first[at + 1] {
                 let stands = &self.stands[thing];
                 // What hangs on bones that lie as they did is where it was.

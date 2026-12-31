@@ -190,11 +190,11 @@ impl RunningSky {
             self.even = mixed(&self.from.1, to, share);
             self.skies = Skies { first: 0, second: 1, share };
             is_over = share >= 1.0 || gone / whole < 0.0 || whole * way < 0.0;
-            self.is_of = Some(*key).filter(|_| share >= 1.0);
+            self.is_of = (share >= 1.0).then_some(*key);
         }
         let wanted = match rests {
-            true => Some(part).filter(|_| !self.is_at(part)),
-            false => Some((part + FURTHER.copysign(way)).rem_euclid(1.0)).filter(|_| is_over),
+            true => (!self.is_at(part)).then_some(part),
+            false => is_over.then_some((part + FURTHER.copysign(way)).rem_euclid(1.0)),
         };
         if let Some(own) = wanted.filter(|_| !self.waits) {
             self.waits = self.asks.send(own).is_ok();

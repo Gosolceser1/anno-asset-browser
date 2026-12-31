@@ -283,6 +283,9 @@ fn farther(place: Point) -> f64 {
     from.map_or(1.0, |own| own / crate::simpler::length(place).max(1e-9))
 }
 
+/// The way of the wind, how strong it is, and the most that it can be.
+pub type Blows = ([f64; 2], f64, f64);
+
 impl Shown {
     /// Whether is drawn too what no part of the sun's map shows, and what no picture does.
     #[cfg(test)]
@@ -1271,7 +1274,7 @@ impl Shown {
     }
 
     /// The second that explosions go by, the hour and the wind that they stand in.
-    pub fn burns_in(&self, wind: Option<&mut Wind>) -> (f64, &Hour, Option<([f64; 2], f64, f64)>) {
+    pub fn burns_in(&self, wind: Option<&mut Wind>) -> (f64, &Hour, Option<Blows>) {
         let wind = wind.map(|own| {
             let (way, strong) = own.at(self.lived);
             (way, strong, own.rules.limit)

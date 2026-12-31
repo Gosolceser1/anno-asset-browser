@@ -151,7 +151,7 @@ impl Table {
         let high = places.len().div_ceil(IN_ROW);
         let mut found = vec![0.0_f32; high * IN_ROW * NUMBERS];
         for (into, (place, colors)) in
-            found.chunks_exact_mut(NUMBERS).zip(places.iter().zip(colors))
+            found.as_chunks_mut::<NUMBERS>().0.iter_mut().zip(places.iter().zip(colors))
         {
             into[..12].copy_from_slice(place);
             into[12..].copy_from_slice(colors);
