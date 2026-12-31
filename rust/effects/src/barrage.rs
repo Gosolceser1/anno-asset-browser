@@ -219,7 +219,11 @@ fn unit(way: Way) -> Way {
 
 /// (a group, all that comes down with it) for the small shells: what one of them can knock off,
 /// from the top down, one time more to the left, one time more to the right.
-pub(crate) fn chosen(groups: &[Group], held: &[Vec<usize>], scene: &Scene) -> Vec<(usize, Vec<usize>)> {
+pub(crate) fn chosen(
+    groups: &[Group],
+    held: &[Vec<usize>],
+    scene: &Scene,
+) -> Vec<(usize, Vec<usize>)> {
     let carried = turned_over(held);
     let above = |number: usize| {
         let (mut found, mut next) = (BTreeSet::new(), carried[number].clone());

@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 
-use crate::chain_ride;
 use crate::aim::{Aim, EYES, GETS_CLOSE, LOOKS, Stage, along, axes, off, picture_edge};
+use crate::chain_ride;
 use crate::flown::Flown;
 use crate::home::soft;
 use crate::inside::Inside;

@@ -11,7 +11,9 @@ use anno_files::cfg::{Place as Stands, rotated};
 use anno_files::cloth::{Gust, Kind, Rules, Shape, Sheet as Says};
 
 use crate::mesh::Sheet;
-use crate::solver::{Carry, Cloth, Collider, Form, Mesh, Place, Point, Step, add, cross, dot, times};
+use crate::solver::{
+    Carry, Cloth, Collider, Form, Mesh, Place, Point, Step, add, cross, dot, times,
+};
 
 /// The viewer's: how much of its speed a cloth feels as wind, and the most metres a second that a blow changes that
 /// in one step.
@@ -86,7 +88,8 @@ pub fn carry(own: &Stands) -> Carry {
 /// What brings the game into the space of what stands so, by rows; None: that is flat, and nothing of it is seen.
 fn inverse([a, b, c, _]: &Carry) -> Option<[Point; 3]> {
     let size = dot(*a, cross(*b, *c));
-    (size != 0.0).then(|| [cross(*b, *c), cross(*c, *a), cross(*a, *b)].map(|own| times(own, 1.0 / size)))
+    (size != 0.0)
+        .then(|| [cross(*b, *c), cross(*c, *a), cross(*a, *b)].map(|own| times(own, 1.0 / size)))
 }
 
 /// A *way* of what stands so, as the game sees it.
@@ -146,7 +149,13 @@ fn cloth(sheet: &Sheet, says: &Says, rules: &Rules) -> Option<Cloth> {
 impl Moving {
     /// The cloth *sheet* of a CLOTH that *says* so and stands at *stands* in the game (`carry`). *is_shared*: other
     /// pieces show it too. None: it cannot move.
-    pub fn of(sheet: &Sheet, says: &Says, stands: &Carry, rules: &Rules, is_shared: bool) -> Option<Self> {
+    pub fn of(
+        sheet: &Sheet,
+        says: &Says,
+        stands: &Carry,
+        rules: &Rules,
+        is_shared: bool,
+    ) -> Option<Self> {
         let back = if is_shared { None } else { Some(inverse(stands)?) };
         let all = || sheet.coarser.iter().chain([sheet]);
         let levels: Vec<Cloth> = all().map(|own| cloth(own, says, rules)).collect::<Option<_>>()?;
@@ -254,7 +263,8 @@ impl Moving {
         let (now, normals) = (self.levels[last].now.clone(), self.levels[last].normals.clone());
         let mut old = std::mem::take(&mut self.levels);
         let (low, high) = old.split_at_mut(from.max(to));
-        let (own, other) = if to > from { (&mut high[0], &low[from]) } else { (&mut low[to], &high[0]) };
+        let (own, other) =
+            if to > from { (&mut high[0], &low[from]) } else { (&mut low[to], &high[0]) };
         own.takes_over(other, &now, &normals);
         self.levels = old;
         self.level = to;
@@ -304,7 +314,8 @@ impl Moving {
                 let over_x = (ox / own.wide[0] + own.drift * now).sin().abs();
                 let over_z = (oz / own.wide[1] + own.drift * now).cos().abs();
                 let first = (nx * ox + nz * oz + own.gust.pace * now).sin().abs();
-                let gust = 1.0 + own.share * gust(&own.gust, first, (own.gust.beat * now).sin().abs());
+                let gust =
+                    1.0 + own.share * gust(&own.gust, first, (own.gust.beat * now).sin().abs());
                 let all = gust * strong * own.scale;
                 ([0.0, -self.gravity, 0.0], [over_x * nx * all, 0.0, over_z * nz * all])
             }
@@ -358,7 +369,13 @@ impl Moving {
     }
 
     /// `Cloth::show`.
-    pub fn show(&mut self, place: &Place, corners: &[u32], stride: usize, data: &mut [f32]) -> Option<()> {
+    pub fn show(
+        &mut self,
+        place: &Place,
+        corners: &[u32],
+        stride: usize,
+        data: &mut [f32],
+    ) -> Option<()> {
         let last = self.finest();
         self.levels[last].show(Some(place), corners, stride, data)
     }
@@ -394,7 +411,13 @@ mod tests {
             half: 0.5,
             ease: 0.5,
             ease_rate: 30.0,
-            blowing: anno_files::cloth::Blowing { drift: 1.0, wide: [5.0; 2], scale: 1.0, gust, share: 0.4 },
+            blowing: anno_files::cloth::Blowing {
+                drift: 1.0,
+                wide: [5.0; 2],
+                scale: 1.0,
+                gust,
+                share: 0.4,
+            },
             own: (1.0, gust),
             fades: [0.05, -0.01],
             faded: 1.0,
@@ -433,12 +456,20 @@ mod tests {
         let positions = [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0; 3]];
         let (pin, free) = ([255; 4], [0; 4]);
         let faces = [[0, 1, 2], [0, 2, 3]];
-        let sheet = Sheet::of(&positions, &faces, &[pin, pin, free, free], &rules().limits(), (&MARKS, 257));
+        let sheet = Sheet::of(
+            &positions,
+            &faces,
+            &[pin, pin, free, free],
+            &rules().limits(),
+            (&MARKS, 257),
+        );
         let at = [0.5, 0.4, -2.0];
         let shape = Shape { kind: Kind::Sphere, at, turn: [0.0, 0.0, 0.0, 1.0], scale: 0.2 };
         let says = Says { gravity: 9.0, wind: 1.0, shapes: vec![shape], ..Says::default() };
-        let mut own = Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
-        let carry = |far: f64| Some([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, far]]);
+        let mut own =
+            Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
+        let carry =
+            |far: f64| Some([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, far]]);
         // It comes from behind, a hand's breadth in each step, and stops where the cloth hung.
         for step in 0..60 {
             let far = (0.1 * f64::from(step)).min(2.0);
@@ -464,8 +495,10 @@ mod tests {
         let sheet = Sheet::of(&positions, &faces, &colors, &rules().limits(), (&MARKS, 257));
         let kind = Kind::Cylinder { length: 3.0, radius: 0.1 };
         let shape = Shape { kind, at: [0.5, 0.5, 3.0], turn: [0.0, 0.0, 0.0, 1.0], scale: 1.0 };
-        let says = Says { gravity: 9.0, wind: 1.0, tears: true, shapes: vec![shape], ..Says::default() };
-        let mut own = Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
+        let says =
+            Says { gravity: 9.0, wind: 1.0, tears: true, shapes: vec![shape], ..Says::default() };
+        let mut own =
+            Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
         let carry = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, -3.05]];
         let axes = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]];
         let felt = Felt { push: [0.0; 3], speed: [0.0; 3], axes, lies: true };
@@ -483,7 +516,13 @@ mod tests {
     fn hanging() -> Sheet {
         let positions = [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0; 3]];
         let (pin, free) = ([255; 4], [0; 4]);
-        Sheet::of(&positions, &[[0, 1, 2], [0, 2, 3]], &[pin, pin, free, free], &rules().limits(), (&MARKS, 257))
+        Sheet::of(
+            &positions,
+            &[[0, 1, 2], [0, 2, 3]],
+            &[pin, pin, free, free],
+            &rules().limits(),
+            (&MARKS, 257),
+        )
     }
 
     /// How far its particles are off its plane now, in the middle.
@@ -496,7 +535,8 @@ mod tests {
         let says = Says { gravity: 9.0, wind: 1.0, tears: true, ..Says::default() };
         let mut sheet = hanging();
         sheet.tears.fill(100); // the damage that each pin stands
-        let mut own = Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
+        let mut own =
+            Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
         let rest = own.particles().to_vec();
         let off = |own: &Moving| {
             let all = own.particles().iter().zip(&rest);
@@ -517,7 +557,10 @@ mod tests {
         (0..60).for_each(|_| own.step(0.016, [0.0; 2], None));
         let is_pin = |own: &Point| [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0]].contains(own);
         for (at, rest) in own.particles().iter().zip(&rest).filter(|own| is_pin(own.1)) {
-            assert!(length(add(*at, times(*rest, -1.0))) < 1e-6, "a pin at {at:?}, not at {rest:?}");
+            assert!(
+                length(add(*at, times(*rest, -1.0))) < 1e-6,
+                "a pin at {at:?}, not at {rest:?}"
+            );
         }
         assert!(off(&own) < 0.6, "it hangs: {}", off(&own));
     }
@@ -529,12 +572,19 @@ mod tests {
     fn the_wind_blows_on_it_from_where_its_object_stands_now() {
         let says = Says { gravity: 9.0, wind: 1.0, ..Says::default() };
         let straight = carry(&Stands::default());
-        let of = |stands: &Carry, is_shared: bool| Moving::of(&hanging(), &says, stands, &rules(), is_shared).unwrap();
+        let of = |stands: &Carry, is_shared: bool| {
+            Moving::of(&hanging(), &says, stands, &rules(), is_shared).unwrap()
+        };
         let blows = |own: &mut Moving| (0..40).for_each(|_| own.step(0.016, [9.0, 0.0], None));
         let (mut along, mut turned) = (of(&straight, false), of(&TURNED, false));
         (blows(&mut along), blows(&mut turned));
         // Along its plane it catches nothing.
-        assert!(off(&along).abs() < 1e-9 && off(&turned) > 0.02, "{} {}", off(&along), off(&turned));
+        assert!(
+            off(&along).abs() < 1e-9 && off(&turned) > 0.02,
+            "{} {}",
+            off(&along),
+            off(&turned)
+        );
         // Its object turns, and what is not seen stays as it was.
         along.stands(&TURNED);
         along.stands(&[[0.0; 3]; 4]);
@@ -565,7 +615,8 @@ mod tests {
     #[test]
     fn what_blows_by_itself_goes_with_the_weather_when_its_object_is_badly_hurt() {
         let direction = std::f64::consts::FRAC_PI_2;
-        let says = Says { gravity: 9.0, wind: 1.0, direction, blows_itself: true, ..Says::default() };
+        let says =
+            Says { gravity: 9.0, wind: 1.0, direction, blows_itself: true, ..Says::default() };
         let mut own = Moving::of(&hanging(), &says, &TURNED, &rules(), false).unwrap();
         let (fall, blows) = own.forces(0.01, [0.0, 5.0]);
         assert_eq!(fall, [0.0; 3]);
@@ -583,9 +634,16 @@ mod tests {
         let positions = [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0; 3]];
         let (pin, free) = ([255; 4], [0; 4]);
         let faces = [[0, 1, 2], [0, 2, 3]];
-        let sheet = Sheet::of(&positions, &faces, &[pin, pin, free, free], &rules().limits(), (&MARKS, 257));
+        let sheet = Sheet::of(
+            &positions,
+            &faces,
+            &[pin, pin, free, free],
+            &rules().limits(),
+            (&MARKS, 257),
+        );
         let says = Says { gravity: 9.0, wind: 1.0, ..Says::default() };
-        let mut own = Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
+        let mut own =
+            Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
         let blows = |own: &mut Moving| (0..20).for_each(|_| own.step(0.016, [0.5, 3.0], None));
         blows(&mut own);
         let finest = own.particles().to_vec();
