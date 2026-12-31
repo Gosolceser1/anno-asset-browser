@@ -74,7 +74,15 @@ mod tests {
     fn a_felled_tree_leaves_a_stump_and_then_a_small_one() {
         let game = Game::open(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
         let felling = Felling::read(&game).unwrap();
-        let own = of(190, 8.0, 60_000.0, [1_800_000.0, 0.15], felling, Does::Fells, &Dice::fixed("grove"));
+        let own = of(
+            190,
+            8.0,
+            60_000.0,
+            [1_800_000.0, 0.15],
+            felling,
+            Does::Fells,
+            &Dice::fixed("grove"),
+        );
         println!("{}; {} lives", own.told(), own.lives.len());
         own.each_tile_has_one(190);
         let lasts = own.lasts;
