@@ -299,6 +299,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+- [w] **Build mode as the games have it, three gaps (user, 2026-12-30: "why i cant plant or paint trees. animations are rough from
+  original game ... roads cant build that cart guy needs to carry on the road not on the empty space like a game. research it gamedata
+  and engine").** Streets: DeepSeek's jobs 227 (Anno 1800) and 228 (Anno 117); trees by hand: job 229. When checks has read each
+  answer again: jobs for window (the tool in the build menu, dragging), files (reading the street's files, the path), drawing (the
+  street's picture) and shows (the cart follows the path). Animations "rough": asked the user which ones; then checks measures the
+  viewer against the game's own timing for that case.
 
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
