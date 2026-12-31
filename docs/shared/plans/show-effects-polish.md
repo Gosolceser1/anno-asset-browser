@@ -61,9 +61,7 @@ Only what is open in the Rust program on 2026-12-28; the older remarks "OPEN" fu
 **Seen, not mended**
 
 - After "Blown up" small bits, mostly tiles and window panes, still hang over the heap; counted on eight objects (section "Nothing is a spectator, the new parts").
-- "Shelled from far away" on very small things (a person, a newspaper): the camera turns too fast 0.9 s after the shot.
-- "Floor by floor", "Raining down", "Clockwork", "Growing" on flat things (fields, plants): up to 1.9 s with an empty picture at the beginning.
-- "Lifted off", "Swallowed" on flat things: the place is empty for 1.0 to 1.8 s before they come back.
+- Mended 2026-12-31 by tests, not yet looked at on the objects: "Shelled from far away" on very small things, the empty beginning of "Floor by floor", "Raining down", "Clockwork" and "Growing" on flat things, and (made shorter) the empty place after "Lifted off" and "Swallowed". See "Faults that are left".
 - "Bombed from an airship" on flat things: the hull fills the picture for a moment.
 - All of Assemble on a house: at 0.12 and 0.25 s much of the picture changes at once (late pictures or shadow; a question for `drawing`).
 
@@ -1015,10 +1013,10 @@ from chosen sides, and `lies.txt`: where each body lies).
 |---|---|---|---|
 | Losing its weight, then crashing down | 1800 house, 6.8 to 8.7 s | a strip of wall with a window and a window frame hang 1.3 house heights up after the crash (pieces 1, 3, 4, 6, things 18, 35, 37) | the limit of 256 bodies is **not** the reason (the house has fewer); only some of these have no falling body (`SHOW … without one: piece …` in the numbers); next: `looks.sh` at 8.7 s with the view `hunt`, and `lies.txt` |
 | Torn away by a storm; Felled; Blown up (all four kinds); Under fire; Shaken | the same house, when all lies still | 7, 7, 3, 3 and 2 pieces count as hanging; Collapsing 0 | not looked at from close by: some may lie on others |
-| Shelled from far away | very small things (people, a window, a newspaper): 11 of 120 objects | the camera turns with 80 to 207 degrees a second 0.9 s after the shot | `shell_ride.rs`, `past_the_smoke`: it swings aside by 1.05 sizes of the gun, which has its real size, while the shell's way is 12 diagonals of the thing; limit that by the way, or give small things more than the 1.5 s of `PULLED` |
-| Floor by floor, Raining down | 19 of 120, up to 1.7 s | an empty picture at the beginning | the first piece begins 0.7 sizes up (`HIGH`), over the edge of the picture; start the show when it comes into the picture, as `together.rs`, `comes` already does for what grows out of the ground |
-| Clockwork, Growing | 16 of 120, all flat (fields, plants), up to 1.9 s | the same | the first jerk lifts what is flat too slowly; start no more than 0.35 s before a tenth of its height is out |
-| Lifted off, Swallowed | 14 of 120 | the place is empty for 1.0 to 1.8 s before the building comes back | `apart.rs` `EMPTY`, `home.rs` `FROM`: from 0.45 sizes up it is over the picture's edge for what is flat |
+| Shelled from far away | very small things (people, a window, a newspaper): 11 of 120 objects | the camera turns with 80 to 207 degrees a second 0.9 s after the shot | Mended 2026-12-31, proven by a test on made-up shapes, not yet measured on the 120 objects again: the gun stands 12 diagonals of the thing away or 30 sizes of the gun, whichever is more (`barrage.rs`, `far`); the test: 37 degrees a second for things 0.3 and 2 large, 51 for one 12 large |
+| Floor by floor, Raining down | 19 of 120, up to 1.7 s | an empty picture at the beginning | Mended 2026-12-31, proven by a test on made-up shapes, not yet measured on the 120 objects again: the show starts when the first piece comes into the picture (`coming/mod.rs`, `comes_out`) |
+| Clockwork, Growing | 16 of 120, all flat (fields, plants), up to 1.9 s | the same | Mended 2026-12-31, proven by a test on made-up shapes, not yet measured on the 120 objects again: it starts no more than 0.35 s before a tenth of the first piece is out (`comes_out`) |
+| Lifted off, Swallowed | 14 of 120 | the place is empty for 1.0 to 1.8 s before the building comes back | `home.rs` `FROM` is 0.3 sizes instead of 0.45 since 2026-12-31, so it comes back inside the picture sooner; how long the place is empty now was not measured |
 | Bombed from an airship | 4 flat things | the hull fills the whole picture for a moment (20 to 26 s) | `raid_ride.rs` |
 | several | `residence_tier04_07_03_roof`, `agriculture_02_field_01` | the camera turns with 27 to 38 degrees a second and jerks once at 2.2 s | not looked at |
 | all | five objects without a place for the camera: four grounds of Anno 117 without a corner over the ground, and `quay_system_02_element_03_var_02` of Anno 1800, which has corners | the check stops | the quay may be a real fault of the film camera: the next run prints the eye ("no place for") |
@@ -1270,14 +1268,14 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
   `sets off = falls - waits - way / speed`, `arrives = falls - waits`, `leaves = falls`, all in ms.
 - **Who gathers (S28, 2026-12-30):** where a building cuts no tree he goes to it all the same, works there and goes home, and the tree stays (`woodcutters::Does::Gathers`): in Anno 1800
   by the switches `CutTree` 0 and `ShowCollectFeedback` 1 of the building, in Anno 117 by the events 39 on the way and 48 at the tree.
-- LEFT OUT in Anno 117: who taps resin (31752, 31761; events 184 and 183): `GlobalBalancing` gives these two events no sequence, so the game's files do not say what he plays.
+- LEFT OUT in Anno 117: who taps resin (31752, 31761; events 184 and 183): `GlobalBalancing` gives these two events no sequence, so the game's files do not say what he plays. **[Job 254, confirmed 2026-12-31 for the data fact; add: the game spawns a worker actor and handler timers (class 93866/93897, 6 unit cfgs, T=38,333 ms, 15,000 ms at tree, walk 184/work 183 default 1000 absent in cfgs); what the actor visibly draws when sequence 1000 is absent is UNKNOWN (vt13); see `docs/shared/fixes/animation-and-feedback.md` Job 254.]**
 - **Switched on 2026-12-29** (`areas::opened`: the work area in the window, `--area`): 19 buildings of Anno 1800 and 9 of Anno 117 have people who go out
   (`files/src/woodcutters.rs`). `woodcutters::felled` takes from drawing's `Round`s which tree falls when; `woodcutters::of` makes the walk of each man;
   `Opening::goes` brings them into the picture of a single object, as `scene_with` does for a scene. Trees and people run by the same clock.
 - For a tree that is too young when a worker would arrive nobody is seen: Anno 1800 sends nobody there (0x140d61500).
 - Anno 117 counts a worker free as soon as the tree falls. With us he is seen going home first, and somebody else goes meanwhile.
 - **OURS:** they go straight, only round their own hut and through the trees; 0.3 s to appear and to be gone; they come out where the carts begin (`transporter_spawn` in the `.ifo`).
-- **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin.
+- **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin. **[Job 254, confirmed 2026-12-31 for viewer (`woodcutters.rs` L217 Err; app logs NOT DRAWN); game itself spawns a worker actor (actor spawn `0x143d419b0`, walk/waits/works by 0x143d4… timers), visible clip UNKNOWN (vt13); see Job 254.]**
 
 - **In a scene, too (S26, 2026-12-30):** in a production chain and in the build mode each hut has its trees and its people, with View > "Work area and
   trees" on, as a hut alone (`areas::in_scene`), on the
@@ -1311,7 +1309,7 @@ The numbers are read at run time by `files/src/hunters.rs`; the walks are made o
   from one sequence to the next, which the game adds to the shot.
 - **Anno 117** has no list of hunters.
 
-**What the games' files do not say** (each has a work area and nobody is seen): the resin tappers of Anno 117, 31752 and 31761; in Anno 1800 the buildings whose switches are both 0, and 100806, 100807, 24860,
+**What the games' files do not say** (each has a work area and nobody is seen): the resin tappers of Anno 117, 31752 and 31761; **[Job 254, refined 2026-12-31 (files/viewer fact confirmed; not whole-line WRONG): the game spawns a worker actor and handler timers for 31752/31761 (WoodcutterConfig→class 93866/93897→6 unit cfgs; queue scan `0x143d5fc00` creates INTERNAL_Woodcutter handler, actor spawn `0x143d419b0`, walks/waits/works by 0x143d4… timers); what he visibly draws when sequence 1000 is absent (events 184/183 default) is UNKNOWN (vt13), viewer draws nobody; see Job 254.]** in Anno 1800 the buildings whose switches are both 0, and 100806, 100807, 24860,
 2396 and 24657, for which the game names nobody. The tree planters 132933 and 133010 have no trees as long as no ground is chosen.
 
 ## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)
@@ -1392,6 +1390,14 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
      else 1; in the middle of the way the clip plays as its .cfg says (0x141885396). So in the game itself hooves slide a little in the middle of a long way: kept so. Measured: 505 carts of all
      chains, at the ends 1.04 to 2.47 times as fast. Who goes as fast as the .cfg says (woodcutters, field hands) stays at 1. Anno 117: the clip never follows the speed (0x1424ceffc), as ours.
      NOT built: a cart that another one slows or hurries by more than a fifth follows its speed in the middle too; the share of a slower sequence below the factor 1 (0x1408f9914).
+   - **Fields without tails and notches (S35, third part, 2026-12-31).** The shapes are the game's: Anno 117 ships up to 102 arrangements of a farm, in the three cities of its benchmark, each drawn
+     around what stood there. Which one was ours and wrong: `Farm::of` takes the first with the most modules, and in the chains of Anno 117 every farm has one drawn field, so always the first of the file. Now
+     `app/src/chain_scene/arranged.rs`: as large as the limit of the asset says, then the shortest outline together with the farm (OURS). Outline against a square (1.00): wheat 2.45 to 1.23, oats 1.84 to 1.12,
+     flax 2.44 to 1.61, reed 1.74 to 1.23, hemp 1.30 to 1.01. Five are no smoother, because the smoother ones ship only in another size: olives 1.32 to 1.42, grapes 1.43 to 1.70, celtic wheat
+     1.47 to 1.59 and flax 1.82 to 2.15; herbs ship once (2.00). A farm opened alone still takes the first (`fields.rs`, `desk/farms.rs`). Tests: `how_ragged_the_fields_are`, `the_field_without_notches_and_gaps_is_taken`.
+   - **Posts below the ground (2026-12-31).** The games' own models, for slopes: the porridge kitchen's `MeshBoundingBox` goes from 0.89 below its ground to 0.88 above it (food_porridge.ifo). So do 181 of 202
+     buildings of the chains of Anno 1800 (91 by more than half a tile) and 195 of 204 of Anno 117 (136); test `what_reaches_below_the_ground`. Nothing is changed. A ground at height 0 that one cannot see
+     through hides them from above; the grid does not.
    - **Only on streets (S36, first part, 2026-12-30; user: "that cart guy needs to carry on the road not on the empty space like a game").** Anno 1800 enters no tile whose kind of street has not bit 0
      at +0x34 (`IsLogicRoad`; 0x140c8570a `test byte [rax+34h],1`, read 2026-12-30; found again by the four sides at 0x1452a4708 that the same loop reads). `chain_ways.rs` now lays the tiles of
      each way as street, and a tile without one costs a cart 1 more (OURS), so that carts share theirs: `Laid::roads`, 8,319 tiles in the 115 chains of Anno 1800, 5,066 in the 128 of Anno 117.
@@ -1549,31 +1555,59 @@ What is left is one call of the driver for one shader, which cannot be cut. NOT 
 
 ### Taking a building away (S27, 2026-12-30)
 
-**What one sees is OURS, APPROXIMATE:** both games have a look of their own for it, a collapse by their `ghost.fx` (job 213, in
-`ANNO1800-OBJECT-STATE-MAP.md` and `ANNO117-OBJECT-CONDITION-BITS.md`); it comes with S31 and takes the place of this one. Until then the building
-gives way under its own weight while cracks run over it (0.24 s), breaks, and comes down, what is low a little before what is high (0.08 of the
-fall: with 0.4, as first built, halls and chimneys hung in the air over a gap). All of it is gone in the ground; the paving fades last. What is lower than a tenth of the building counts as paving, too (`LOW`, OURS): the steps of a pavement sank out of sight at the click (found by checks). A fall takes `0.4 s + 0.12 s * sqrt(height in tiles)`, so a
-large one looks slow. `effects/src/razed.rs` has the motion and its numbers, `app/src/picture/taken_away.rs` the rest.
+**How it goes is each game's own since S31** (the section "The games' own look of a building taken away" below). The first look, a fall of our own with
+cracks and rubble (`effects/src/razed.rs`), went with it. What stands here is how the program calls it.
 
 - **Who calls it:** the build mode, `Scene::takes_away(&[Stand])`, one stand for each building; its modules, lamps and people go with it.
   The scene without it may be shown when `is_setting_down()` is false. Not for one module, Undo or Clear.
 - **The others stay as they are:** also their small things that lie on a piece of the one that goes.
-- **What is under the ground goes last, with the paving** (`Ruins::leaves`): foundation, the low side of a pavement with steps. It stays as it is
-  until the fall is over and fades then. At first it was left out from the click on, and the pavement of a residence vanished with it (found by
-  `checks`); that of a show's ruin stays in the ground.
 - **The last building of a scene** shows nothing of this: with one building alone the parts have no owner in `Scene::takes_away`.
-- **Dust:** that which the game raises when it builds there (`site_dust.rs`), at the moment of the break; bits as from a breaking floor.
 - **Sound:** Anno 1800 plays the `DestroySounds` of a building that is taken away alone. 0x14027ef72 hands the bits 37FF0h to 0x140c16b80,
   and bit 5 of them lets 0x140c14892 play event 7 (`mov edx,7; call 0x140db8630`). With more than one at [r15+0E8h] the bits are 37FD0h,
   without bit 5 (0x14027ef5a to 0x14027ef6c), so of several none is heard here; `checks` read the
-  same two values as one and several (job 207). Confirmed 2026-12-30 in today's exe; what finds it again: `BA D0 7F 03 00 49 83 BF E8 00 00 00 01`. **Anno 117: silent**, what
-  starts a sound there is NOT FOUND (protected code); by its name it could be `OBJ_DestroyOrKill`, and a name is no proof.
-- **The ground:** its plot, with the soft shade that our ground has under it, goes at the break, while the paving and the dust hide it.
-- **Measured** (`--take-away 1 2.6 --steps 1`, 1920 x 1080 and 4K, quick build): the click holds 0.2 ms; the longest picture 14.0 ms in Anno
-  1800 (heavy_06) and 17.1 in Anno 117 (forest_wood), one run each; the fall itself takes 0.1 to 0.3 ms of a picture.
-- **Bits that break off before the rubble is on the card** are not seen: that is 0.5 s (Anno 1800) to 2.5 s (Anno 117) after a scene opens.
+  same two values as one and several (job 207). Confirmed 2026-12-30 in today's exe; what finds it again: `BA D0 7F 03 00 49 83 BF E8 00 00 00 01`. Anno 117 has its sound
+  since S31, below.
+- **The ground:** its plot, with the soft shade that our ground has under it, goes as the collapse begins.
 - **NOT there:** its water, pools and holes in the ground stay until the new scene comes; the one sound that Anno 1800
   plays for several at once (0x14027f0f6, not read again).
+
+### The games' own look of a building taken away (S31, 2026-12-30)
+
+Takes the place of S27's motion. `files/src/collapse.rs` reads every number at run time from the exe of the game or its settings (the instruction
+bytes stand beside each); `app/src/collapsing.rs` says which part takes which formula and when; `app/src/picture/taken_away.rs` plays it. `t` is
+the share of a part's time that is over, `(x, z)` where its model stands in the world, in tiles.
+
+- **When** (Anno 1800 `0x14106bba0`, Anno 117 `0x143760880`, which start it for each building): after `int(30 * d)` ms, `d` the distance in tiles
+  to the place that the build mode keeps (`0x141064a90`, `0x143759c40`). OURS: that place is the first building that was taken away.
+- **Its own tilt** (Anno 1800 `0x141caa990`, Anno 117 `0x143760880` and `0x1424bb985`): `(p, q) = (2 frac(|x|/2) - 1, 2 frac(|z|/2) - 1)`, made
+  1 long; `a, b = k * pi/2 * w * 0.5 * (p, q)`, with `w = 0.1`, `k = clamp(3.5 t, 0, 1)` in Anno 1800 and `w = 0.05`,
+  `k = clamp((t - 0.1) / 0.9, 0, 1)` in Anno 117; the turn, before the model's own, is the quaternion
+  `(-sin a cos b, sin a sin b, -cos a sin b, cos a cos b)` (a and b are half angles).
+- **Sinking and fading:** Anno 117 sinks by `0.1 clamp(t / 0.05, 0, 1)^2 + 3 t^3` tiles and is seen by `1 - clamp((t - 0.7) / 0.3, 0, 1)`. In
+  Anno 1800 neither happens: `CollapseAnimate` of its ghost.fx has the lines that let the walls sink commented out, so they crumble where they stand.
+- **The walls that give way** are the shipped `GhostCollapse` of each game's `ghost.fx`, with `1.5 t` as its time: `render/src/collapse.rs` (drawing, D22). In Anno 1800 it draws all of them, in Anno 117 what bursts off
+  while the building itself sinks and fades. It asks for half of the sides of the building (`cGhostParam1`): INFERRED that this is the box of what is drawn.
+- **A skyscraper of Anno 1800** goes from the top (`0x140d59a20`): the roof, then the storeys from the end of their list, the building last;
+  each 100 ms later and 75 ms shorter than the one before, as the assets say.
+- **What stands beside the walls, Anno 1800:** a prop (`0x141cbd034`, `0x141cbc606`) has `h = min(2 t^2, 1)`: it falls over by `h * pi/2`, sinks
+  `2 h^2` tiles and is seen by `1 - h^10`; one of the type Grass or Pebble does not fall over. What lies on the ground is seen by `1 - sqrt(u)`,
+  `u` from 0 to 1 in what is left after `1 / 1.5` of the time (`0x141c9d75c`); cloth, lights and particles the same after half of it.
+- **Only fades:** a building with `ForbidCollapseEffect`, by `1 - t` in half the time. A model with `IgnoreRuinState` does none of this.
+- **What stands beside the walls, Anno 117** (job 220, read again 2026-12-30): a prop or another small thing is a file of its own in the
+  building's; `0x1424d22be` hands the collapse on to each such file, and only a model takes it (`0x1424b43e6`, the one caller of the formula), so
+  it goes as the walls do, about its own place, and does not fall over. After the time all of it is left out (`0x1424d3110`).
+- **NOT FOUND, so not done:** how the ground, cloth, lights and particles of Anno 117 fade: protected code (`0x14ab99120`). They stay until the end.
+- **Sound, Anno 117:** a building taken away alone plays its own `OBJ_SelfDestroy`: `0x14337ff3d` tells event 50 at the click, before the look
+  begins, and `0x14366258e` takes that list for it (job 217). INFERRED: that the protected code between them hands on the building itself. What
+  several at once sound like is not known.
+- **What is under the ground** is hidden by it in the games; our grid hides nothing. So the floor cuts what has sunk under it, also the ground of
+  the building itself (`moves.rs`), and what lies under it from the beginning fades in the first 0.3 of the time (OURS).
+- **Lamps, smoke and cloth** go by the rule of their game and not with their piece (`Ruins::carries`, `app/src/carried.rs`): the piece is hidden at once in Anno 1800, they are not.
+- **NOT there, by name:** the sound of several at once in Anno 1800; that props get darker; water, pools and holes in the ground stay until the new
+  scene comes. A wall on which something of a neighbour hangs goes without the shader.
+- **Looked at, 2026-12-31** (4K, both games, a neighbour beside it, which stays as it is): the wine press of Anno 117 at 0.02, 1.0, 1.8 and 2.6 s, heavy_06 of Anno 1800 at 0.02 to 3.2 s.
+- **OURS:** the people fade in 0.5 s; the middle of the scene stands for the corner of the island from which the tilt counts its tiles; a piece
+  of several entries goes with the one that has the most triangles in it.
 
 ### The rubble comes to the card in pieces (S30, 2026-12-30)
 

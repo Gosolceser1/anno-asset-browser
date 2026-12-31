@@ -482,8 +482,11 @@ impl Rules for Sounds {
             What::Ruined if self.index.has_ruin(guid) => &["obj_ruinedowned", DESTROYED],
             What::Shot if self.index.has_ruin(guid) => &["obj_ruinedbycombat", DESTROYED],
             What::Ruined | What::Shot => &[DESTROYED],
-            // NOT FOUND: what starts a sound then stands in protected code. By its name it could be DESTROYED.
-            What::Removed => &[],
+            // 0x14337ff3d tells 50 then (bit 5 of 37FB0h, which one building alone has: 0x142fe0508), and for 50
+            // 0x14366258e takes the list at +0x40, into which the reader puts `OBJ_SelfDestroy` (0x142844d83; job 217,
+            // confirmed 2026-12-30). INFERRED: that the protected code between them hands on the building itself.
+            // Whoever tells this leaves out more than one, as in Anno 1800.
+            What::Removed => &["obj_selfdestroy"],
             // The table has this list (21), but no asset fills it.
             What::Explodes => &["incidentsounds/bld_explosiononeshot"],
             What::Burns => &["incidentsounds/bld_incidentfire"],

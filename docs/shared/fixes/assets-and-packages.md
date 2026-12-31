@@ -655,7 +655,7 @@ raster of the map, whatever object they belong to: 0x140c68f00 (called at 0x140c
 `arg1 + 8` and sets `mask |= 1 << n` for neighbour n when it has the same street, or one whose groups are among those the street adapts to; `mask` is the
 number of the entry in `DecalMapping`. `Shelf::scene` now lays the tiles of all its objects together by that rule. One that stands off the raster of the
 others (more than 0.01 of a tile, or turned by less than a quarter) keeps its own edge. A street with `CheckComplexID` (read at 0x1420eb914 into +0x67, bit 0
-of +0x36, asked at 0x140c68fa7) also wants the neighbour to be of the same farm: only 101064 has it, which lies under nothing that is shown; not built.
+of +0x36, asked at 0x140c68fa7) also wants the neighbour to be of the same farm: only 101064 has it, which lies under nothing that is shown; not built. **[Job 253, confirmed 2026-12-31: CheckComplexID count 1 in assets.xml (101064), no referrer in assets/assetspc, no cfg → style 0 → nothing drawn; `0x140c68f00` at `0x140c68fa7` tests +0x36&1 and calls `0x140c610e0` in AdaptGroups path when rec+0x18!=0; see `docs/shared/fixes/ground-water-and-placement.md` Job 253.]**
 Test `fields_side_by_side_have_one_fence`: 25 fields in a square have 16 pieces of fence, all at the edge, before it were 25; the same when each is turned
 another way. All 359 objects with such a ground have the same tiles as before when they stand alone. Not known: the place on the map, by which the game picks
 among the variations of a picture.

@@ -5,7 +5,7 @@ pub const LASTS: f64 = 0.45; // of the way back: so long each piece is on its wa
 const GROUND: f64 = 0.5; // and the ground with all that stands on it, which goes first
 const ARC: f64 = 0.12; // of how far it goes over the ground: so high it is lifted over the others
 const SEEN: f64 = 0.35; // of its way: until then all of what had faded is there
-const FROM: f64 = 0.45; // sizes: what had vanished up in the sky comes back from no higher
+const FROM: f64 = 0.3; // sizes: what had vanished up in the sky comes back from no higher
 
 /// 0 to 1 without any jerk.
 pub fn soft(share: f64) -> f64 {
@@ -110,8 +110,8 @@ mod tests {
     #[test]
     fn only_what_had_vanished_comes_back_from_nearer() {
         let pose = |high: f64, faded: f64| Pose { way: [4.0, high, 0.0], faded, ..HOME };
-        assert_eq!(nearer(pose(20.0, 1.0), 10.0).way, [0.9, 4.5, 0.0]);
-        for own in [pose(20.0, 0.9), pose(4.0, 1.0), pose(-20.0, 1.0)] {
+        assert_eq!(nearer(pose(20.0, 1.0), 10.0).way, [0.6, 3.0, 0.0]);
+        for own in [pose(20.0, 0.9), pose(2.0, 1.0), pose(-20.0, 1.0)] {
             assert_eq!(nearer(own, 10.0), own);
         }
     }

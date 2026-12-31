@@ -53,9 +53,12 @@ pub struct Ruins {
     /// The small things that fall on their own now, and what each does beside its piece
     /// (`outlying`).
     pub beside: Vec<(usize, Pose)>,
-    /// The pieces and small things whose part under the ground goes, too (`razed`), and how far it
+    /// The pieces and small things whose part under the ground goes, too (a building taken away), and how far it
     /// has faded, 1: gone. That of all others stays.
     pub leaves: BTreeMap<u32, f64>,
+    /// How much is seen of the lamps, smoke and cloth on such a piece, 1: all. They stay where they
+    /// are, whatever becomes of the piece.
+    pub carries: BTreeMap<usize, f64>,
 }
 
 /// Its row for `Shards::at`.
@@ -124,7 +127,7 @@ impl Ruins {
         };
         let homes = breaks.pieces.iter().map(middles).collect();
         let (now, beside, leaves) = Default::default();
-        Self { breaks, homes, hits: None, lay: None, now, beside, leaves }
+        Self { breaks, homes, hits: None, lay: None, now, beside, leaves, carries: BTreeMap::new() }
     }
 
     /// The card has worked out how they hit each other: the numbers of the *film*, for that many

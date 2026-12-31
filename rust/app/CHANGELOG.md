@@ -39,6 +39,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Open in Blender" and the GLB export carry the numbers that say at each corner how wind and ground move it.
 
 ### Changed
+- A building that is taken away goes as in its game, in both games, and the building beside it stays as it is.
+- Anno 117: the farms of a chain take the shipped arrangement of fields with the shortest outline (bread and porridge have no tails and notches any more; olives, grapes, celtic wheat and flax stay as they were).
 - Carts, field hands, tractors, woodcutters and hunters no longer turn on their heel at every corner: carts start slowly, brake before they stop and drive round the bend, each game by its own numbers.
 - In a production chain the carts share their ways, every tile a cart drives over is planned as street, and carts go round quays.
 - About 16 sounds of actions left the Sound menu; what no action plays yet stands under More > Inspect > "Sounds of what does not happen here".
@@ -48,6 +50,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
 
 ### Fixed
+- "Shelled from far away" on something very small (a person, a newspaper) no longer whirls the camera around.
+- "Floor by floor", "Raining down", "Clockwork" and "Growing" on flat things (fields, plants) begin when there is something to see; after "Lifted off" and "Swallowed" a flat thing comes back from inside the picture.
 - Mods: a mod that only changes the game's settings opens on what it changes (Natura Animalia opens on its peacock) and says how many entries it changes; a mod with many files opens on its building, not on a railing; a great building opens finished, not on its building site.
 - Blender: lamps were 683 times too weak; furnaces, street lamps and braziers light what is around them now. No grey balls on people.
 - In a production chain no building is drawn into the one beside it any more (counted over all chains: Anno 117 60 pairs before, Anno 1800 393; none now).
@@ -73,10 +77,13 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The Blender add-on's import no longer loses pictures of which only a smaller copy was made when Blender saves.
 
 ### Faster
+- Shaders are built once and kept in a store of the program's own: 2.5 to 3.6 s at the first opening after an install, 60 to 110 ms from the second start on.
+- The ground of a work area is kept between openings: the same building opens again in 1.2 to 1.4 s (1.5 to 2.3 before), an Anno 1800 farm in 0.5 to 0.7 s (2.7 to 3.5 before). It costs 0.3 to 0.4 GB of memory.
 - The first object after a start opens faster where the graphics driver keeps no shaders: the program keeps them itself (measured in Anno 117 with the driver's store empty: 17.6 s before, 7.4 to 9.6 s now; the second object is unchanged).
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- Anno 117: when a building is taken away, its cloth, lights, smoke and ground picture stay until the end.
 - A laid street knows its pieces in both games, but the window still shows lines. In Anno 1800 15 of 72 street kinds have no piece for every shape; slanted crossings and filled squares of Anno 117 have no middle piece. Not in Blender: sparks and trails, the hole a building cuts into the ground, the ways people walk.
 - The streets of a chain are planned but not drawn yet, so carts still seem to drive over open ground. The feet of horses and people still slide a little. Nobody taps resin in Anno 117: the game's files do not say what such a worker plays.
 - With "Ground of its region" on, the ground is a hard grey rectangle in the two new inspect views.

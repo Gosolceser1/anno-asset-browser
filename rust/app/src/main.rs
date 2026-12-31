@@ -48,6 +48,7 @@ mod cloth;
 mod cloud;
 mod cloudy;
 mod collider;
+mod collapsing;
 mod colors;
 mod cuts;
 mod daylight;
@@ -356,6 +357,7 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
 }
 
 fn run(checks: bool) -> Result<String, String> {
+    card::driver_store::begins(); // before any other thread
     let (tell, told) = mpsc::channel();
     // The desk is the window with the list beside the picture; a check has none.
     let test = if checks { None } else { test_place::Place::wanted() };

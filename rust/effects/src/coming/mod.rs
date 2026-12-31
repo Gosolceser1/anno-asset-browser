@@ -18,6 +18,10 @@ const DOWN: Way = [0.0, -1.0, 0.0];
 const HIGH: f64 = 0.7; // from how high up a piece falls from the sky
 const HOPS: f64 = 0.022; // how high the lightest piece hops once it has hit;
 const STIFF: f64 = 0.25; // what weighs more than this does not hop at all
+const SEEN_OVER: f64 = 0.45; // sizes over the middle of all of it: there the picture ends,
+const SEEN_ABOVE: f64 = 0.1; // or so much over its top, if that is higher
+const NOTICED: f64 = 0.1; // of the height of what comes from below: so much one notices,
+const WAITS_FOR: f64 = 0.35; // and for so many seconds one does not wait for it
 const LOOKS: usize = 250; // at so many moments of its way: when is it over the ground
 
 /// Which one it is; the numbers are those of app/rust_flight.py.
@@ -77,6 +81,11 @@ impl Kind {
     /// It is pushed up out of the ground, under which nobody sees it.
     pub fn from_below(self) -> bool {
         matches!(self, Self::Grow | Self::Clockwork)
+    }
+
+    /// It falls from the sky, over the edge of the picture.
+    pub fn from_above(self) -> bool {
+        matches!(self, Self::Drop | Self::Rain)
     }
 
     /// It comes in several, which close up as it arrives.
@@ -180,12 +189,25 @@ pub trait Coming: Send + Sync {
         self.core().hits + self.core().hopping
     }
 
-    /// The second at which the first of it is over the ground; *top*: how high it reaches there.
-    fn comes_out(&self, top: f64) -> f64 {
+    /// The second at which one sees the first of it: of what comes from below, when it is over the
+    /// ground, but no more than `WAITS_FOR` before a part of it is out that one notices; of what
+    /// falls, when it comes into the picture. *reach*: how low and how high it reaches there.
+    fn comes_out(&self, [low, high]: [f64; 2], from_below: bool) -> f64 {
         let core = self.core();
+        let scene = &core.site.scene;
         let at = |look: usize| core.starts + core.lasts * look as f64 / LOOKS as f64;
-        let is_out = |at: &f64| top + self.at(*at).way[1] > core.site.scene.ground;
-        (0..LOOKS).map(at).find(is_out).unwrap_or(core.hits)
+        let first = |is_out: &dyn Fn(f64) -> bool| {
+            let mut all = (0..LOOKS).map(at);
+            all.find(|at| is_out(self.at(*at).way[1])).unwrap_or(core.hits)
+        };
+        if !from_below {
+            let edge = (scene.whole.middle()[1] + SEEN_OVER * scene.size)
+                .max(scene.whole.high[1] + SEEN_ABOVE * scene.size);
+            return first(&|up| low + up < edge);
+        }
+        let out = first(&|up| high + up > scene.ground);
+        let more = NOTICED * (high - scene.ground);
+        out.max(first(&|up| high + up - more > scene.ground) - WAITS_FOR)
     }
 
     /// The Pose at that *share* of the highest hop.

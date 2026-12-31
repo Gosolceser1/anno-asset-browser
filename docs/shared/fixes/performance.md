@@ -1536,6 +1536,58 @@ screen, RTX 4090, driver 621.47. Builds of other chats ran beside it on half of 
   the state in which this PC is.
 - NOT checked: Anno 1800 in v0.0.19 (two openings only, 20:09 and 20:11, 4.1 and 2.6 s of shaders); how much of the time the builds beside it cost.
 
+### The mend: a store of our own for what the driver builds (D24, 2026-12-30, by `drawing`)
+
+**The cause: INFERRED, and one trial speaks against it.** NVIDIA's driver (621.47) keeps what it built for all OpenGL programs in one store of at most 1,025 MB. My reading: when the store reaches that while a program runs, nothing that this program builds from then on is found again, not even
+by its next object; at the next start the driver throws out old files, and it works until it is full once more. That is the session of 20:56 to 21:29. Seen in one trial, not proven in the driver: a copy of the user's store filled up to
+1,292 MB (first start: cut down to 1,025; from then on `agriculture_colony01_06` and `_07`, one after the other, 4,999 and 4,341 ms of shaders, first pictures 2,585 and 2,177; second start, 1,021 MB: 155 and 82 ms). The trial above that
+said "the full store is not the cause" had a copy of 1,020 MiB, which was not yet at the limit.
+**Against it (`checks`, 2026-12-31):** a store that v0.0.19 had filled itself to its limit (1,024 and 1,025 MB) lost nothing: 64 to 164 ms of shaders in the first start, 59 to 132 in the second. And the program with the mend built the 30 programs of
+`agriculture_colony01_06` once more after 52 s, 2,681 ms, with 14 MB in its store. So WHY the driver finds nothing again in some sessions is UNKNOWN, and whether the mend cures the user's case is not proven. What it does for sure: our
+shaders no longer share a store with other programs.
+
+**The mend** (`rust/app/src/card/driver_store.rs`): the driver looks for its store in `AppData/Local/NVIDIA` below USERPROFILE when the first context of a program is made. For that moment USERPROFILE leads to `AppData/Local/anno-rda-extract/driver`,
+then it is what it was. That first context is made at the very start, in a window never shown, before the program has a second thread: otherwise the window could ask for the folder of the user in that moment and get ours (found by `checks`). With it (2026-12-31, the usual store closed to the driver, tour `kept`): first start 2,985 ms of shaders for the first object of Anno 117
+and 2,248 for that of Anno 1800, second and third start 51 to 87 ms for all seven openings; the store has 17 MB after three starts. Above 400 MB the store begins anew at a start. Other makers' drivers: not looked at, nothing changes for them.
+
+Same trial, the same store of 1,292 MB beside it (which the new program leaves as it is), ms in all / shaders / first picture; other chats' jobs ran beside, no window on a screen:
+
+| Object | Before, 1st start | Before, 2nd | Now, 1st start | Now, 2nd |
+| --- | --- | --- | --- | --- |
+| `food_bakery` (117) | 8,588 / 2,402 / 1,310 | 1,973 / 71 / 90 | 9,938 / 2,767 / 1,895 | 3,629 / 163 / 108 |
+| `tavern_01` (117) | 9,018 / 5,281 / 1,765 | 5,656 / 4,439 / 156 | 7,525 / 5,684 / 442 | 1,215 / 104 / 133 |
+| `forest_coal` (117) | 1,260 / 147 / 260 | 770 / 203 / 70 | 1,605 / 295 / 678 | 611 / 134 / 69 |
+| `food_bakery` again | 2,728 / 261 / 173 | 815 / 128 / 75 | 699 / 56 / 121 | 1,066 / 89 / 211 |
+| `agriculture_colony01_06` (1800) | 13,681 / 4,999 / 2,585 | 5,203 / 3,317 / 84 | 6,622 / 4,174 / 956 | 2,005 / 70 / 106 |
+| `agriculture_colony01_07` (1800) | 7,790 / 4,341 / 2,177 | 537 / 155 / 94 | 633 / 153 / 68 | 696 / 90 / 83 |
+
+- The store has 14 MB after both starts. The stop 1 to 6 s after the first picture (`early.rs:52`) is one more program that is built once; it is gone with the second object that asks for it.
+- Still so: the first object of a new kind after the first start of a version pays 2.4 to 5.7 s of shaders, when it is opened before `ahead.rs` is through (15 to 26 s a game).
+- **TRIED, HALF A MEND, left out:** keeping the built programs ourselves (`glGetProgramBinary`, files of our own). With a driver that keeps nothing: shaders 126, 79 and 315 ms instead of 7,745, 5,478 and 6,645, but the first picture still
+  takes 3 to 4 s and stops of 1 to 1.6 s stay: the driver ends a program only when it is first drawn, and what it hands out does not have that part, also when it is asked again after 400 pictures (first picture 3,137 and 3,266 ms).
+
+### The ground of a work area was made anew at each opening (D24, 2026-12-31, by `drawing`)
+
+The "still parts and their simpler meshes" of 800 to 1,051 ms for an object with trees were not the trees: that step waits for the ground of the region (`app/src/land.rs`). Each opening looked through 12 islands (0.3 to 0.9 s), painted
+the piece (0.3 to 0.9 s) and cut it to the area on one core (0.3 s). Now `land::Pieces` keeps the last two of each: the island's land by region, the painted pieces, and the finished ground of single buildings; the cut runs on all cores.
+Tour `area`, no window on a screen, other chats' jobs beside; ms in all / of that "still parts":
+
+| Opened | Before | Now |
+| --- | --- | --- |
+| `forest_coal` (117), its region known already | 4,345 / 1,661 | 2,351 / 890 |
+| `forest_wood` (117), again | 1,905 / 358 | 4,866 / 72 (the rest is not this step; the next time 1,275 / 98) |
+| `agriculture_colony01_06` (1800), again | 2,250 / 1,360 | 922 / 19 (the run before: 652 / 23) |
+| the first of a region: `agriculture_05` (1800) | 3,263 / 1,758 | 3,141 / 1,108 |
+
+- It costs memory: two grounds of about 47 MB each and two lands (not measured). The first object of a region still waits 0.9 to 1.7 s.
+- Pictures: 14 views of 7 objects compared pixel by pixel, 13 the same; `forest_wood` of Egypt has two pictures that differ in 298 pixels, and the program before gives both of them, too (UNKNOWN what moves there).
+
+### Scenes: "corners and shaders onto the card" of 1.0 to 1.1 s (D24, 2026-12-31, by `drawing`): no mend found
+
+In the user's journal two scenes (22:24 and 22:25, 3.1 million triangles) had that step at 1,001 and 1,083 ms. Reproduced alone, the olive farm with its fields (Anno 117, `--fields`): 251 ms, of which 173 are `Mesh::new`, the plain copy of the corners to the
+card; a town of 592 MB: 52 ms alone, 70 to 84 in the window beside the running picture. What made it four times as long at the user's is UNKNOWN (INFERRED: the builds of other chats at that time). The journal now names three steps instead of one:
+"corners onto the card", "waiting for shaders", "what is drawn together". A town opened again takes 1.4 s, 0.35 to 0.4 of it its textures; the first scene of a region waits 2.3 s for its ground of 64 metres, later ones 0.03 s.
+
 ### A session in which the store works (2026-12-30, 21:41 to 21:56)
 
 The user's own journal, v0.0.19, Anno 117, no mod. Builds of the chats ran beside it on half of the cores (one of mine, 21:45 to 21:56), a second window of the program was open from 21:42 on.
@@ -1570,7 +1622,7 @@ The user's own journal, v0.0.19, Anno 117, no mod. Builds of the chats ran besid
 
 What the user feels most, and whose it is:
 
-1. **The first stop after opening, 35 to 82 ms in nearly every object: "rubble comes to the card".** shows and drawing; shows hands it over in pieces since S30, not measured yet.
+1. **The first stop after opening, 35 to 82 ms in nearly every object: "rubble comes to the card".** shows and drawing; shows hands it over in pieces since S30: about half as long, see "The mends measured".
 2. **Anno 117 stays above 6.25 ms a picture** in all but the ship; the Hippodrome four times, its longest stops are "people and moving parts" (80 ms). drawing.
 3. **"waits for the card"**, 11 to 31 ms, a few times in the first second. drawing.
 4. A building in the hand: at most 19 ms (1800) and 28 ms (117). window.
@@ -1584,3 +1636,34 @@ times of `logs/quietly.log`. Anno 1800: 23 of them (51 to 183 ms, nearly all "to
 Before that, in the first 9 s after the object was there: 23 stops of 55 to 124 ms, nearly all "movement". Same as the row above ("The first 6 s after an object is there stutter"); what of it is `Early::begin` was not read again.
 
 NOT measured: card and processor apart, memory at start and end, a pulled row, a farm of Anno 117 (`pasture_wool` has no shipped arrangement), chain 1010257 (not in the build menu), taking buildings away (the run follows).
+
+### The mends measured (2026-12-31, by `checks`)
+
+Two runs each, no window on a screen, other chats' builds beside; a run that `quietly` held back meanwhile is named.
+
+**Rubble in pieces (S30, shows f047c2d): the longest picture with "rubble comes to the card", ms.**
+
+| Object | Before | Now |
+| --- | --- | --- |
+| `residence_tier02_01` (1800) | 39.5 / 29.0 | 20.9 / 25.0 |
+| a farm (1800) | 32.1 / 30.0 | 21.9 / 25.3 |
+| `residence_tier04_02` (117) | 45.3 / 61.7 | 25.3 / 27.9 |
+| `coast_sardines` (117) | 49.4 / 46.7 | 25.2 / 26.0 |
+| chain 3304 (117) | 50.5 / 54.7 | 26.3 / 26.3 |
+
+It is still the longest there; the next one is "shade in corners", 14 to 22 ms (drawing). Taking a building away: longest picture 8.4 / 15.1 ms (before 8.3 / 16.0), memory 1,993 / 2,498 MB (2,036 / 2,525).
+
+**A store of our own for shaders (D24, drawing 9bb2722): three starts on one store, twice, six openings each (`agriculture_colony01_06` and `_07` by turns).** Shaders of the first opening of each start: 3,605 / 110 / 102 ms and
+2,469 / 80 / 60 ms; all later ones 52 to 198 ms, but one of 21,056 ms in the very first start (the job was held back during this run; whether that is the reason was not looked at). The store has 9 and 10 MB after three starts.
+Two windows at once, the second clears the store while the first lives (that one with cbd669b): both end well, and the start after it works. Why the driver found nothing again in the user's session stays UNKNOWN.
+
+**The kept ground of a work area (D24, drawing 291f5f6), two rounds; "now" has shows' f047c2d and other commits too, so not all of the gain is the ground's.**
+
+| Opened again | Before, ms in all | Now |
+| --- | --- | --- |
+| `forest_wood` (117) | 2,077 / 1,918 | 1,348 / 1,372 |
+| the same after `forest_coal` | 2,284 / 1,468 | 1,160 / 1,100 |
+| `forest_wood` of Egypt | 2,273 / 1,587 | 1,186 / 1,237 |
+| `agriculture_colony01_06` (1800) | 2,721 / 3,502 | 524 / 653 |
+
+First openings are about as before. Memory of the program (private): typically 5.3 to 5.9 GB before and 5.6 to 6.3 now in Anno 117, 3.7 to 4.2 and 4.0 to 4.5 in Anno 1800: 0.3 to 0.4 GB more, and no growth from one opening to the next.

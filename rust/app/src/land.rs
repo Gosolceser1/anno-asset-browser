@@ -188,6 +188,24 @@ impl Inside {
     }
 }
 
+/// Where a piece begins on its island, x and z, and how wide it is, in metres.
+#[derive(Clone, Copy, Debug)]
+struct Square {
+    start: [f64; 2],
+    wide: f64,
+}
+
+impl Square {
+    /// The materials of that *land* that can be on it, a bit each by their numbers.
+    fn materials(&self, land: &Land) -> u32 {
+        let many = (self.wide * STEPS as f64) as usize;
+        let at = |own: usize, axis: usize| self.start[axis] + own as f64 / STEPS as f64;
+        (0..=many)
+            .flat_map(|z| (0..=many).map(move |x| [x, z]))
+            .fold(0, |all, [x, z]| all | land.may_be([at(x, 0), at(z, 1)]))
+    }
+}
+
 /// What is painted at one place.
 #[derive(Clone, Copy, Default)]
 struct Painted {
@@ -203,6 +221,9 @@ struct Painted {
 
 struct Baker<'a> {
     land: &'a Land,
+    /// The piece of it that is painted.
+    square: Square,
+    sharpest: f64,
     rules: LandRules,
     all: Vec<Own<'a>>,
     tints: Vec<([f64; 2], Pixels)>,
@@ -218,7 +239,9 @@ fn of_table(table: &[f64], at: f64) -> f64 {
 }
 
 impl<'a> Baker<'a> {
-    fn new(game: &'a Game, land: &'a Land, fine: f64) -> Result<Self, String> {
+    fn new(game: &'a Game, land: &'a Land, square: Square, fine: f64) -> Result<Self, String> {
+        let there = square.materials(land);
+        let paints = || land.paints.iter().filter(|own| there >> own.number & 1 == 1);
         let rules = LandRules::read(game)?;
         let picture = |name: &Option<String>, most: u32| {
             let Some(name) = name else { return Ok(None) };
@@ -237,19 +260,28 @@ impl<'a> Baker<'a> {
             }
         };
         let all = std::thread::scope(|scope| {
-            let own: Vec<_> = land.paints.iter().map(|own| scope.spawn(move || of(own))).collect();
+            let own: Vec<_> = paints().map(|own| scope.spawn(move || of(own))).collect();
             let done = own
                 .into_iter()
                 .map(|own| own.join().map_err(|_| "a picture of the ground".to_string())?);
             done.collect::<Result<Vec<_>, String>>()
         })?;
+        // Those that the piece lies on.
+        let is_under = |own: &&anno_files::land::Page| {
+            let on = |axis: usize| {
+                own.at[axis] <= square.start[axis] + square.wide
+                    && own.at[axis] + land.page_wide >= square.start[axis]
+            };
+            on(0) && on(1)
+        };
         let tint =
             |own: &anno_files::land::Page| Some((own.at, Pixels::read(&own.file, u32::MAX)?));
-        let tints = land.pages.iter().filter_map(tint).collect();
+        let tints = land.pages.iter().filter(is_under).filter_map(tint).collect();
         let shaders = game.shaders();
         let light = |own: usize| shaders.linear([own as f64 / LIGHTS as f64; 3])[0];
         let lights = (0..=BRIGHTEST * LIGHTS).map(light).collect();
-        Ok(Self { land, rules, all, tints, lights })
+        let sharpest = paints().map(|own| own.sharpness).fold(1.0, f64::max);
+        Ok(Self { land, square, sharpest, rules, all, tints, lights })
     }
 
     /// A stored colour as light.
@@ -335,10 +367,10 @@ fn unit([x, y]: [f64; 2], up: f64) -> [f64; 2] {
 
 /// The *side* times *side* pixels of the picture of the colours, with the alpha of the ground there, and of that of the
 /// shape: normals in red and green, the gloss in the alpha, and in blue how sharply it ends, as a share of
-/// `Land::sharpest`. *inside*: only that part is needed.
+/// `Baker::sharpest`. *inside*: only that part is needed.
 fn baked(baker: &Baker, inside: Option<&Inside>, side: usize) -> [Vec<u8>; 2] {
-    let sharpest = sharpest(baker.land);
-    let pixel = baker.land.wide / side as f64;
+    let Baker { sharpest, square: Square { start, wide }, .. } = *baker;
+    let pixel = wide / side as f64;
     // Light is a power of what is stored: the table back holds the bytes over the root, as dark colours lie close.
     let gamma = baker.light(0.5).log(0.5);
     let stored: Vec<f64> =
@@ -349,7 +381,7 @@ fn baked(baker: &Baker, inside: Option<&Inside>, side: usize) -> [Vec<u8>; 2] {
         |x: i64, row: i64| [(x as f64 + 0.5) * pixel, (side as f64 - row as f64 - 0.5) * pixel];
     let paints = |x: i64, row: i64| {
         let [x, z] = place(x, row);
-        baker.paints([baker.land.start[0] + x, baker.land.start[1] + z])
+        baker.paints([start[0] + x, start[1] + z])
     };
     let row_of = |row: usize,
                   three: &mut VecDeque<Vec<Painted>>,
@@ -450,11 +482,6 @@ fn painted(game: &Game) -> Result<Material, String> {
     Ok(own)
 }
 
-/// The sharpest end that a material of that ground has.
-fn sharpest(land: &Land) -> f64 {
-    land.paints.iter().map(|own| own.sharpness).fold(1.0, f64::max)
-}
-
 /// A square of the ground of a region, painted whole.
 pub struct Piece {
     rules: LandRules,
@@ -467,29 +494,28 @@ pub struct Piece {
 }
 
 impl Piece {
-    /// *inside*: only that part is needed. *is_of*: whether the path of a map names the region.
+    /// The middle of that *land*, *wide* metres. *inside*: only that part is needed.
     fn of(
         game: &Game,
-        region: &str,
+        (region, land): (&str, &Land),
         wide: f64,
-        is_of: impl Fn(&str) -> bool,
         inside: Option<&Inside>,
     ) -> Result<Self, String> {
         let begins = std::time::Instant::now();
-        let land = Land::of(game, region, wide, is_of)?;
-        let read = begins.elapsed().as_millis();
+        // As `Land::of` lays a piece into the middle of a broad one.
+        let start = land.start.map(|own| own + ((land.wide - wide) / 2.0).floor());
         let side = ((wide * FINEST as f64) as usize).min(WIDEST);
-        let baker = Baker::new(game, &land, side as f64 / wide)?;
+        let baker = Baker::new(game, land, Square { start, wide }, side as f64 / wide)?;
         let opened = begins.elapsed().as_millis();
         let [colors, shapes] = baked(&baker, inside, side);
         crate::journal::tells(&format!(
-            "the ground of {region}: {wide} m of {} from {:?} on, {} materials, {side} pixels, {read} ms to find, {opened} with its pictures, {} in all",
+            "the ground of {region}: {wide} m of {} from {:?} on, {} materials, {side} pixels, {opened} ms for its pictures, {} in all",
             land.island,
-            land.start,
-            land.paints.len(),
+            start,
+            baker.all.len(),
             begins.elapsed().as_millis()
         ));
-        Ok(Self { rules: baker.rules, wide, side, sharpest: sharpest(&land), colors, shapes })
+        Ok(Self { rules: baker.rules, wide, side, sharpest: baker.sharpest, colors, shapes })
     }
 
     /// The square that *inside* covers, *wide* metres, ending as that says. *from*: where that begins in the piece, in
@@ -509,9 +535,7 @@ impl Piece {
         });
         let [colors, shapes] = &mut found;
         let pixel = wide / side as f64;
-        for (at, (color, shape)) in
-            colors.as_chunks_mut::<4>().0.iter_mut().zip(shapes.as_chunks_mut::<4>().0).enumerate()
-        {
+        let ends = |at: usize, color: &mut [u8; 4], shape: &mut [u8; 4]| {
             // The rows of a picture on the ground go against z.
             let place = [at % side, side - 1 - at / side].map(|own| (own as f64 + 0.5) * pixel);
             let left = inside.at([0, 1].map(|axis| place[axis] + inside.start[axis]));
@@ -519,7 +543,20 @@ impl Piece {
             let ends = (left + self.rules.blend(alpha, left, sharp * self.sharpest)) / 2.0;
             color[3] = if left > 0.0 { (ends.clamp(0.0, 1.0) * 255.0).round() as u8 } else { 0 };
             shape[2] = 0; // no glow
-        }
+        };
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        let part = (side * side).div_ceil(cores).max(1);
+        let (colors, shapes) = (colors.as_chunks_mut::<4>().0, shapes.as_chunks_mut::<4>().0);
+        std::thread::scope(|scope| {
+            for (number, own) in colors.chunks_mut(part).zip(shapes.chunks_mut(part)).enumerate() {
+                let ends = &ends;
+                scope.spawn(move || {
+                    for (at, (color, shape)) in own.0.iter_mut().zip(own.1).enumerate() {
+                        ends(number * part + at, color, shape);
+                    }
+                });
+            }
+        });
         let half = wide / 2.0;
         let place = Place {
             position: [inside.start[0] + half, 0.0, inside.start[1] + half],
@@ -543,12 +580,73 @@ impl Piece {
     }
 }
 
-/// The pieces that were painted last, by their regions.
+/// What was made last: the same ground is there at once when it is wanted again.
 #[derive(Default)]
-pub struct Pieces(Mutex<VecDeque<(String, Arc<Piece>)>>);
+pub struct Pieces {
+    /// By their regions, and how wide they were asked for. Err: no island there has so much, which is not looked for
+    /// again either.
+    lands: Kept<(String, u64), Result<Land, String>>,
+    /// By the same.
+    whole: Kept<(String, u64), Piece>,
+    /// The grounds of single buildings, by the region, the tiles and the rim.
+    laid: Kept<(String, Vec<u64>), Laid>,
+}
 
-/// So many of them are kept: 52 MB for one of `KEPT`, 134 MB for one of a scene.
+/// So many of each are kept: 52 MB for a piece of `KEPT`, 134 MB for one of a scene, about 47 MB for a ground of 19
+/// metres.
 const MOST: usize = 2;
+
+/// The last `MOST` of something, the newest first.
+struct Kept<K, T>(Mutex<VecDeque<(K, Arc<T>)>>);
+
+impl<K, T> Default for Kept<K, T> {
+    fn default() -> Self {
+        Self(Mutex::default())
+    }
+}
+
+impl<K: PartialEq, T> Kept<K, T> {
+    /// The one with that *key*, made if it is not there. Who wants the same meanwhile waits for it.
+    fn get(&self, key: K, make: impl FnOnce() -> Result<T, String>) -> Result<Arc<T>, String> {
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let own = match all.iter().position(|own| own.0 == key).and_then(|at| all.remove(at)) {
+            Some(own) => own,
+            None => (key, Arc::new(make()?)),
+        };
+        let found = Arc::clone(&own.1);
+        all.push_front(own);
+        all.truncate(MOST);
+        Ok(found)
+    }
+}
+
+impl Pieces {
+    /// The land from whose middle a piece of *wide* metres is painted: for all that fit into it the same one, so that
+    /// the islands of the region are looked through once.
+    fn land(
+        &self,
+        game: &Game,
+        region: &str,
+        wide: f64,
+        is_of: impl Fn(&str) -> bool,
+    ) -> Result<Arc<Result<Land, String>>, String> {
+        let get = |wide: f64| {
+            let begins = std::time::Instant::now();
+            self.lands.get((region.to_owned(), wide.to_bits()), || {
+                let own = Land::of(game, region, wide, &is_of);
+                let island = own.as_ref().map_or_else(String::as_str, |own| &own.island);
+                let took = begins.elapsed().as_millis();
+                crate::journal::tells(&format!(
+                    "the land of {region}, {wide} m: {island}, looked for in {took} ms"
+                ));
+                Ok(own)
+            })
+        };
+        let broad = get(wide.max(OF_SCENE))?;
+        // No island of the region may have dry land that broad.
+        if broad.is_err() && wide < OF_SCENE { get(wide) } else { Ok(broad) }
+    }
+}
 
 /// The ground under these *tiles* in a *region*, with that *rim*. *is_of*: whether the path of a map names it.
 /// Err: what was NOT FOUND.
@@ -571,29 +669,35 @@ pub fn laid(
     let inside = Inside::of(tiles, rim, start, wide);
     // The middle of a piece lies where the middle of the building or of the scene does.
     let far = start.iter().map(|own| own.abs().max((own + wide).abs())).fold(0.0, f64::max);
-    let mut whole = if whose == Whose::Scene { OF_SCENE } else { KEPT };
-    if whose == Whose::Own && 2.0 * far > whole {
-        return Piece::of(game, region, wide, is_of, Some(&inside))?
-            .cut(game, &inside, wide, [0.0; 2]);
-    }
-    while 2.0 * far > whole {
-        whole *= 2.0;
-    }
-    let from = start.map(|own| own + whole / 2.0);
-    let mut all = pieces.0.lock().unwrap_or_else(PoisonError::into_inner);
-    let known =
-        all.iter().find(|own| own.0 == region && own.1.wide == whole).map(|own| Arc::clone(&own.1));
-    let piece = match known {
-        Some(own) => own,
-        None => {
-            let own = Arc::new(Piece::of(game, region, whole, is_of, None)?);
-            all.push_front((region.to_owned(), Arc::clone(&own)));
-            all.truncate(MOST);
-            own
+    let of_kept = |mut whole: f64| {
+        while 2.0 * far > whole {
+            whole *= 2.0;
         }
+        let from = start.map(|own| own + whole / 2.0);
+        let piece = pieces.whole.get((region.to_owned(), whole.to_bits()), || {
+            let land = pieces.land(game, region, whole, &is_of)?;
+            Piece::of(game, (region, Result::as_ref(&land)?), whole, None)
+        })?;
+        piece.cut(game, &inside, wide, from)
     };
-    drop(all);
-    piece.cut(game, &inside, wide, from)
+    if whose == Whose::Scene {
+        return of_kept(OF_SCENE);
+    }
+    let bits = |own: &Tile| {
+        let quarters = own.quarters.iter().fold(0, |all, own| all << 1 | u64::from(*own));
+        [own.middle[0].to_bits(), own.middle[1].to_bits(), quarters]
+    };
+    let rim = [rim.grown, rim.half].map(f64::to_bits);
+    let key = rim.into_iter().chain(tiles.iter().flat_map(bits)).collect();
+    let own = pieces.laid.get((region.to_owned(), key), || {
+        if 2.0 * far <= KEPT {
+            return of_kept(KEPT);
+        }
+        let land = pieces.land(game, region, wide, &is_of)?;
+        Piece::of(game, (region, Result::as_ref(&land)?), wide, Some(&inside))?
+            .cut(game, &inside, wide, [0.0; 2])
+    })?;
+    Ok(Laid::clone(&own))
 }
 
 #[cfg(test)]
@@ -620,7 +724,8 @@ mod tests {
                     land.start,
                     land.paints.len()
                 );
-                let baker = Baker::new(&game, &land, 128.0).unwrap();
+                let square = Square { start: land.start, wide: land.wide };
+                let baker = Baker::new(&game, &land, square, 128.0).unwrap();
                 println!("  the middle: {:?}", baker.tint(land.start.map(|own| own + 16.0)));
                 let mut means = Vec::new();
                 for own in &baker.all {
@@ -649,6 +754,24 @@ mod tests {
                 assert!(mean.iter().all(|own| *own < -0.4), "{region}: {mean:?}");
             }
         }
+    }
+
+    #[test]
+    fn what_was_made_last_is_not_made_again() {
+        let (kept, made) = (Kept::default(), std::cell::Cell::new(0));
+        let get = |key: i32| {
+            let make = || {
+                made.set(made.get() + 1);
+                if key < 0 { Err("NOT FOUND".to_string()) } else { Ok(key * 10) }
+            };
+            kept.get(key, make).map(|own| *own)
+        };
+        assert_eq!([get(1), get(2), get(1), get(2)], [Ok(10), Ok(20), Ok(10), Ok(20)]);
+        assert_eq!(made.get(), 2);
+        // The one that was wanted longest ago goes.
+        assert_eq!([get(3), get(2), get(1)], [Ok(30), Ok(20), Ok(10)]);
+        assert_eq!(made.get(), 4);
+        assert!(get(-1).is_err() && get(1) == Ok(10));
     }
 
     #[test]
