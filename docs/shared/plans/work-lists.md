@@ -207,6 +207,17 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## files
 
+- [ ] **F65 Two mods of the user open to nothing in v0.0.19 (user, 2026-12-31, two pictures: "nope and nope and nothing works").
+  FIRST, before F64.** (1) The mod with ModID-name "Natura Animalia" (Anno 117): the bar says "0 files · 1 list of changes · there
+  is no .cfg in it to open" and the start page stays. A mod that only changes settings must end in something one sees: its
+  changes laid over the game and the list opened on what it adds or changes (F61's reading is on main since v0.0.20: prove it on
+  THIS mod, and where a mod adds nothing new, show what it changed, each row by name, and open the first changed object).
+  (2) An object named "Railing edit 1" (Anno 117) opens with an empty 3D view: title, tabs and grid, no model, no message. Find the
+  mod it comes from among the archives in the user's Downloads (read-only, each in its own empty folder, nothing run), find why
+  nothing is drawn (no mesh named? a ground pattern with only a decal? a file the reader refuses?) and make it either draw or say
+  in the bar what is missing: an empty view without a word is the fault (section 2: what is not drawn is counted and printed).
+  Then run all mods in Downloads through `--check` and list for each: opened with picture, opened empty, refused, with the reason.
+  Check: both of the user's cases as pictures; the table of all mods in the commit. Who: main, then the user.
 - [ ] **F64 A laid street knows its pieces, both games, each its own way (user, 2026-12-30: "roads cant build ... research it
   gamedata and engine"; main read the leads again on 2026-12-30).** One function a game: from the tiles (Anno 1800) or the way
   (Anno 117) of a street asset to the list of pieces with place, turn and file. Anno 1800: `DecalMapping` `*.txt.bin` = 512 bytes,
@@ -414,7 +425,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## Main (the lead)
 
-**v0.0.20 is an in-between version of what was on main on 2026-12-30, 22:40 (user, at the house still shown while an object opens in v0.0.19: "Install it now"); everything else on these lists is v0.0.21.** Before that: **v0.0.21 holds everything on these lists (user, 2026-12-30, 21:50: "do all for v.20", moved by one number).** No version is cut before: every open
+**v0.0.20 is built when these lists are done, not before (user, 2026-12-30, 22:50: "stop building .20. you have to fix all todo list and themn build v20. im tired you do small ujustments and building").** No in-between version: the build begun at 22:40 was stopped, nothing was installed. Every helper works its list to the end; main merges on checks' OK and builds once.
 and waiting job of every helper, the backlog of the scan, and what DeepSeek's jobs 226 to 232 unblock (streets, rails, the train,
 trees by hand, the clock and speed, feet, radii, chains that look built). Out of it stays only what the user set aside by word (the
 sea under coast buildings: "Not now") and what waits for an answer only he can give (`[?]`). The order inside: speed first (D24,
