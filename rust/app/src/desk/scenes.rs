@@ -90,8 +90,8 @@ struct Waits {
     number: u32,
     /// Its last building, and what helps there.
     chain: (i64, Added),
-    /// It is that of a file, where these stand.
-    loaded: Option<Vec<Stand>>,
+    /// It is that of a file, where these stand and lie.
+    loaded: Option<(Vec<Stand>, Laid)>,
 }
 
 /// The carts of a chain, and the ride of the camera with them.
@@ -490,7 +490,7 @@ impl State {
         shelf: Arc<Shelf>,
         chains: Option<Arc<Chains>>,
         chain: (i64, Added),
-        loaded: Option<Vec<Stand>>,
+        loaded: Option<(Vec<Stand>, Laid)>,
     ) {
         self.say("Working out where the buildings of the chain stand…".into());
         let (number, reporter) = (self.asks_no_more(), self.reporter.clone());
@@ -510,7 +510,7 @@ impl State {
     fn hears_loaded_chain(
         &self,
         shelf: &Shelf,
-        (chain, all): ((i64, Added), Vec<Stand>),
+        (chain, (all, streets)): ((i64, Added), (Vec<Stand>, Laid)),
         (name, read): (String, Result<Whole, String>),
     ) {
         let read = read.and_then(|own| {
@@ -519,7 +519,7 @@ impl State {
                 "This version of the game or of the program lays the chain otherwise.".into()
             })
         });
-        self.scenes.takes_all(shelf.which(), all, Laid::new(), LOADS);
+        self.scenes.takes_all(shelf.which(), all, streets, LOADS);
         match read {
             Ok(own) => {
                 let its = Chain { asked: Some(chain), ..Chain::of(name, &own.said) };
@@ -608,17 +608,9 @@ impl State {
             return self.say("Nothing is written into the folder of the game".into());
         }
         let chain = self.scenes.chain().and_then(|own| own.asked);
-        let own = Kept { game: short(which).into(), stands, chain, ..Kept::default() };
+        let own = Kept { game: short(which).into(), stands, chain, streets: self.laid() };
         match std::fs::write(&to, own.text()) {
-            Ok(()) => {
-                self.saved("Scene saved", &to);
-                if !self.laid().is_empty() {
-                    self.say(
-                        "Scene saved, but without its streets: the file cannot keep them yet"
-                            .into(),
-                    );
-                }
-            }
+            Ok(()) => self.saved("Scene saved", &to),
             Err(why) => self.tells("The scene was not saved", &format!("{}: {why}", to.display())),
         }
     }
@@ -633,10 +625,11 @@ impl State {
         };
         let read = std::fs::read_to_string(&file);
         let read = read.map_err(|own| format!("{}: {own}", file.display()));
-        let Kept { game, stands: mut all, chain, .. } = match read.and_then(|own| Kept::read(&own)) {
-            Ok(own) => own,
-            Err(why) => return self.tells("The scene was not opened", &why),
-        };
+        let Kept { game, stands: mut all, chain, streets } =
+            match read.and_then(|own| Kept::read(&own)) {
+                Ok(own) => own,
+                Err(why) => return self.tells("The scene was not opened", &why),
+            };
         if !game.is_empty() && game != short(which) {
             let title = format!("This scene is for Anno {game}");
             let what = "Choose that game at the top right, then load the scene again.";
@@ -666,7 +659,7 @@ impl State {
             own.cfg = named(which, &own.cfg, |name| shelf.game.has(name));
         }
         let Some(chain) = chain else {
-            self.scenes.takes_all(which, all, Laid::new(), LOADS);
+            self.scenes.takes_all(which, all, streets, LOADS);
             return self.shows_scene(true);
         };
         let chains = {
@@ -674,7 +667,7 @@ impl State {
             let own = known.iter().find(|own| own.0 == which).and_then(|own| own.1.as_ref());
             own.and_then(|own| own.as_ref().ok()).cloned()
         };
-        self.lays_chain(shelf, chains, chain, Some(all));
+        self.lays_chain(shelf, chains, chain, Some((all, streets)));
     }
 }
 

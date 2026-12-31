@@ -197,7 +197,7 @@ what holds it back; these numbers are not counted yet, and the card says so.
 **Streets, rails, quays and canals** are pulled tile by tile: choose one in the build menu while something stands on the ground.
 A click begins it and the next click lays it; `Shift`+drag does both in one. `Shift`+click sets a point that it goes through. It goes around buildings by the own rule of each game;
 in Anno 117 by the one for right angles, slanted streets cannot be laid yet. A right-click goes back by one point or ends it, or takes a laid tile away; `Ctrl+Z` undoes. They are seen as lines on the ground only while you
-build, and a saved scene does not keep them yet. Single trees cannot be planted by hand yet.
+build; a saved scene keeps them. Single trees cannot be planted by hand yet.
 
 ---
 

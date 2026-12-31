@@ -49,9 +49,9 @@ use anno_files::placement::Placement;
 use anno_files::plot::{Piece, Quarter, Why, eighths};
 use anno_files::program::Program;
 use anno_files::scene::{self, Stand};
-use anno_sound::happens::Whose;
+use anno_sound::happens::{What, Whose};
 
-use super::acts::{Act, Cue};
+use super::acts::{self, Act, Cue};
 use super::field::{self, Many, Rect};
 use super::group::{self, Group, Member};
 use super::homes::{self, Home, Near};
@@ -254,6 +254,8 @@ pub struct Town {
     streets: Streets,
     /// What was done and is to be heard.
     cues: Vec<Cue>,
+    /// What the picture sets down next was moved.
+    is_put_back: bool,
     /// The building in hand, and those that the game goes on to after its last look.
     things: Vec<Arc<Thing>>,
     held: usize,
@@ -328,6 +330,7 @@ impl Town {
             all,
             streets: Streets::new(laid, off),
             cues: Vec::new(),
+            is_put_back: false,
             things: Vec::new(),
             held: 0,
             look: 0,
@@ -565,6 +568,7 @@ impl Town {
                 self.all.push(Standing { own: stand, piece: its.piece.clone() });
             }
         }
+        self.is_put_back = own.moves;
         self.carried.puts(downs); // the picture sets each down, with its weight and its sound
         if own.moves {
             self.streets.leaves(own.streets.iter().map(|own| &own.0));
@@ -646,7 +650,12 @@ impl Town {
         let first = first.map(|own| Whose::File(own.own.cfg.replace('\\', "/")));
         let Some((whose, over)) = street.or(house).or(first).zip(self.over) else { return };
         let place = [self.off[0] - over[0], over[1] - self.off[1]];
-        self.cues.push(Cue { act, whose, place });
+        self.cues.push(Cue { act, which: self.which, whose, place });
+    }
+
+    /// What is heard of the buildings that the picture sets down now.
+    pub fn set_down(&mut self) -> What {
+        acts::set_down(self.which, std::mem::take(&mut self.is_put_back))
     }
 
     /// What was done since the last call.
@@ -1117,7 +1126,8 @@ impl Town {
             let own = self.under().map(|own| self.all[own].own.clone());
             if let Some(own) = &own {
                 let whose = Whose::File(own.cfg.replace('\\', "/"));
-                self.cues.push(Cue { act: Act::Selected, whose, place: [own.x, own.z] });
+                let (act, place) = (Act::Selected, [own.x, own.z]);
+                self.cues.push(Cue { act, which: self.which, whose, place });
             }
             self.asks = Some(own);
             self.is_new = true;
@@ -1141,6 +1151,7 @@ impl Town {
         if let (Some(before), Some(own), false) = (&self.moved, self.all.last_mut(), is_module) {
             own.own.farm = before.farm;
         }
+        self.is_put_back = self.moved.is_some();
         self.carried.puts(self.all.last().map(|own| own.own.clone()));
         if let Some(before) = self.moved.take() {
             // It takes the place in the list too: the first one gives the scene its region.

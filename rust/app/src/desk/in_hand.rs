@@ -1,6 +1,7 @@
 //! What the mouse holds over the tiles of the game: a module of the open building (`plot`), or a
 //! building for the ground of the scene (`town`). The picture asks both the same.
 use anno_files::scene::Stand;
+use anno_sound::happens::What;
 
 use super::acts::Cue;
 use super::{plot, town};
@@ -276,16 +277,21 @@ impl Plot {
         }
     }
 
-    pub fn sets_down(&mut self) -> Vec<Stand> {
+    /// With what is heard of them.
+    pub fn sets_down(&mut self) -> (Vec<Stand>, What) {
         let all = self.carried().sets_down();
+        let mut what = What::Built;
         if !all.is_empty() {
+            if let Self::Town(own) = self {
+                what = own.set_down();
+            }
             // Another model is needed now: the window has to hear of it.
             match self {
                 Self::Modules(own) => own.is_new = true,
                 Self::Town(own) => own.is_new = true,
             }
         }
-        all
+        (all, what)
     }
 
     /// Where the model on the mouse stands, and whether it may stand there.
