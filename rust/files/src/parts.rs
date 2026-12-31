@@ -654,6 +654,9 @@ fn is_switched_on(entry: &Node, name: &str) -> bool {
     entry.child(name).is_some_and(|own| own.text != "0")
 }
 
+/// The number of an effect or a lamp, and the runs of the sequence in which it is there.
+type Shown = (usize, Vec<Run>);
+
 /// The mesh of a prop, which of its levels that is (`mesh_levels`), and its materials.
 type PropMesh = ((String, usize), Rc<Vec<Material>>);
 
@@ -807,9 +810,8 @@ impl Walk<'_> {
     /// files say an object opens with (`Play::preferred`). In Anno 1800 it is ours to show a building at work.
     fn hands(&mut self, cfg: &str) {
         let file = self.file(cfg);
-        let handed = |play: &Play| {
-            file.as_ref().map_or((None, false), |file| self.handing(file, play))
-        };
+        let handed =
+            |play: &Play| file.as_ref().map_or((None, false), |file| self.handing(file, play));
         let was = self.play_before().map_or((None, false), |own| handed(&own));
         ((self.handed, self.is_guess), self.was) = (handed(&self.wish.play), was);
     }
@@ -819,7 +821,8 @@ impl Walk<'_> {
         let is_117 = self.is_117();
         let plays = file.sequences.playing(play).and_then(|own| own.sequence);
         let is_said = |id: i64| {
-            play.sequence == Some(id) || is_117 && play.preferred.iter().any(|own| own.contains(&id))
+            play.sequence == Some(id)
+                || is_117 && play.preferred.iter().any(|own| own.contains(&id))
         };
         let is_guess = !plays.is_some_and(is_said);
         (plays.or_else(|| file.sequences.hands(play).filter(|_| !is_117)), is_guess)
@@ -901,8 +904,7 @@ impl Walk<'_> {
         let (hidden, missing) = (self.found.hidden, self.found.missing.len());
         let (not_drawn, left_out) = (self.found.not_drawn.len(), self.found.left_out.len());
         let (first_effect, first_lamp) = (self.found.effects.len(), self.found.lamps.len());
-        let (mut effects, mut lamps): (Vec<(usize, Vec<Run>)>, Vec<(usize, Vec<Run>)>) =
-            Default::default();
+        let (mut effects, mut lamps): (Vec<Shown>, Vec<Shown>) = Default::default();
         for (number, run) in script.runs.iter().enumerate() {
             if script.runs[..number].iter().any(|other| other.sequence == run.sequence) {
                 continue;
@@ -1106,7 +1108,13 @@ impl Walk<'_> {
             (!lets && !above.casts_none).then(|| Above { casts_none: true, ..above.clone() });
         let above = dark.as_ref().unwrap_or(above);
         let play = &self.wish.play;
-        let state = self.state((cfg, &file), above.state.as_ref(), depth, play, (self.handed, self.is_guess));
+        let state = self.state(
+            (cfg, &file),
+            above.state.as_ref(),
+            depth,
+            play,
+            (self.handed, self.is_guess),
+        );
         if self.acting.is_none() && self.walked.insert(cfg.into()) {
             let plays = state.as_ref().and_then(|own| own.sequence);
             self.found.timed.push(Timed { object: 0, cfg: cfg.into(), plays });
@@ -1326,7 +1334,7 @@ impl Walk<'_> {
         let materials = layers::sized(&materials, own.place.scale).map_or(materials, Rc::new);
         self.found.all.push(Part {
             kind,
-            level: Some(level).filter(|_| !mesh.is_empty()),
+            level: (!mesh.is_empty()).then_some(level),
             mesh,
             object: 0,
             cfg: cfg.into(),
@@ -2002,8 +2010,10 @@ mod tests {
             let found = parts(cfg, &wish, &game).effects.into_iter();
             found.filter(|own| own.cfg == held).map(|own| (own.entry, own.place.scale[0])).collect()
         };
-        let (alone, inside) =
-            (scales(&held), scales(&format!("{folder}/3rd_party_03_kontor/3rd_party_03_kontor.cfg")));
+        let (alone, inside) = (
+            scales(&held),
+            scales(&format!("{folder}/3rd_party_03_kontor/3rd_party_03_kontor.cfg")),
+        );
         assert!(!alone.is_empty() && !inside.is_empty(), "{alone:?} {inside:?}");
         for (entry, scale) in &inside {
             let own = alone.iter().find(|own| own.0 == *entry).unwrap().1;

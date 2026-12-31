@@ -10,6 +10,7 @@ use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
 use anno_files::field_hands::FieldHands;
 use anno_files::footprints;
+use anno_files::free_area::FreeAreas;
 use anno_files::game::{Game, Which};
 use anno_files::hunters::Hunters;
 use anno_files::layouts::Layouts;
@@ -99,6 +100,7 @@ pub struct Shelf {
     standing: OnceLock<Result<(footprints::Rules, Placement), String>>,
     woodcutters: OnceLock<Result<Woodcutters, String>>,
     hunters: OnceLock<Result<Hunters, String>>,
+    free_areas: OnceLock<Result<FreeAreas, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -181,6 +183,7 @@ impl Shelf {
             standing: OnceLock::new(),
             woodcutters: OnceLock::new(),
             hunters: OnceLock::new(),
+            free_areas: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -423,6 +426,12 @@ impl Shelf {
     /// Who goes out from its buildings to hunt; read once.
     pub fn hunters(&self) -> Result<&Hunters, &str> {
         self.hunters.get_or_init(|| Hunters::read(&self.game)).as_ref().map_err(String::as_str)
+    }
+
+    /// What stands in the free ground of its buildings; read once.
+    pub fn free_areas(&self) -> Result<&FreeAreas, &str> {
+        let own = self.free_areas.get_or_init(|| FreeAreas::read(&self.game));
+        own.as_ref().map_err(String::as_str)
     }
 
     /// How buildings of this game break; read once.

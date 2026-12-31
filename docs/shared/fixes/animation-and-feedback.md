@@ -6397,6 +6397,24 @@ CollectableWork`, datasets Ids 203 to 207, point 5 above). Our program: `rust/fi
 trees" set nothing for them yet (job S37). UNKNOWN until job 235: where the things are set (what "deterministic positions" means),
 how many of the maximum, when a worker goes, how long each step lasts. Finds it again: the tag `FreeAreaConfig` in `assets.xml`. **[Job 235 2026-12-30 answered: reader `0x142912570` rows +0x00..+0x1c (10 tags, `CollectionDistance` default 0.25); deterministic placement seed `trunc(z)+trunc(x)+existingCount` else session counter; rules >√3 from building, ≥1.0 apart, ≤10 draws/≤3 kept; max collectables/collectors = round_half_to_even(amount×min(1,usable/needed)) (Apiary 2/8); collector round events 189→191 (5000 ms)→190; collectable idle 15–30 s events 192/193 (movers 75/76); hide/move manager slots 8/9/6/5; cfg clips UNKNOWN; second event is `FreeAreaWalkFromCollect`, not `FromCollect`; see Job 235.]**
 
+**Built 2026-12-31 (S37).** `rust/files/src/free_area.rs` reads the rows and the rules at run time, `rust/app/src/free_area.rs`
+sets the things and sends the workers; one sees them with View > "Work area and trees" and in scenes. Read again that day in today's
+exe with `code`, each **confirmed 2026-12-31**; what the place does, and what finds it again (its bytes stand beside each in our reader):
+
+- `0x143d4d610`, how many: `n = round_half_to_even(most * min(1, free / needed))`, tiles; needed <= 0: `n = most`.
+- `0x143d4dd10`, where a thing stands: up to 10 points `x = U(int(x0), int(x1))`, `z = U(int(z0), int(z1))` in the box of the area;
+  one counts if its tile is free ground of the area, `dx^2 + dz^2 > 3` from the building and `>= 1` from every other thing of it
+  (tiles squared); the first 3 are kept, one of them taken by chance. The seed is `int(z) + int(x) + count`.
+- `0x143e35cb0`, a thing's event: 192 at rest, 193 while somebody comes; one that may move has 75 for both and waits
+  `int(U(15, 30) * 1000)` ms, less 100 at each look (`0x143e35c55`), then goes with 76 to one of 3 points (`0x143e35d50`).
+- `0x143e36380`, 189 on the way out; `0x143e36190`, there when `CollectionDistance^2 > dx^2 + dz^2`; `0x143e36530`, 191 for 5000 ms;
+  `0x143e36870`, 190 on the way home. `0x143e36292`: a thing of a row with `ShouldCollectableDespawnAfterCollection` is taken away then.
+- `0x143d644b0`, how much of somebody is seen: `clamp((now - since) / T, 0, 1)`, T = 700 ms appearing, 1300 ms vanishing (then 1 less that).
+
+CLOSE, not EXACT: the places keep these rules with our own numbers (the game's come from protected code). INFERRED: the row 152279
+names a unit where a class belongs, so nobody goes there. OURS: workers come from the gate, straight, round their own building only,
+and the next one comes at once. NOT BUILT: `ShouldFadeOutFeedbackWhenFlooded` (152064; its reader is not known).
+
 **Anno 1800: NOT PRESENT (main, 2026-12-30).** `anno_research 1800 about FreeAreaConfig` and `about MaxAmountCollectables`: in no
 settings file, in no text file, and no such word in `Anno1800.exe`. Anno 1800 sets nothing of this kind into a work area by this
 way; what its free-area buildings show (trees, animals of a pasture) comes by other ways ("Job 179", ANNO1800-FEEDBACK-MAP.md).

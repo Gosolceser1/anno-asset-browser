@@ -12,7 +12,7 @@ use anno_files::effect_afar::{self, EffectAfar};
 use anno_files::effect_run::Habits;
 use anno_files::effect_size::EffectSize;
 use anno_files::emitter::{Emitter, Run};
-use anno_files::game::Game;
+use anno_files::game::{Game, Which};
 use anno_files::gate::{self, Running};
 use anno_files::particle_rules::ParticleRules;
 use anno_files::parts::Parts;
@@ -84,6 +84,8 @@ pub struct Smoke {
     gone: Vec<Gone>,
     /// After so many seconds those that play once begin again; 0: they do not.
     again: f64,
+    /// Anno 1800: what plays once begins when whoever has it comes into sight (Job 191). Not proven for Anno 117.
+    waits: bool,
     /// How they thin out from far away, with the numbers of `unit_scale::camera`; None: they do not.
     afar: Option<(EffectAfar, [f64; 2])>,
     /// Where the camera stands in the view, and its `unit_scale::scale`; None: all of them are wanted whole.
@@ -102,6 +104,12 @@ fn half_of(line: i64, tick: &Tick) -> f64 {
         0 => 0.5 * tick.scale.map(f64::abs).into_iter().fold(0.0, f64::max),
         _ => tick.scale[0].abs(),
     }
+}
+
+/// The seconds that an effect has run which no part of a sequence starts, at its second *now*, when what has it has been
+/// seen for *there* seconds. *waits*: it began only then.
+fn runs_for(waits: bool, now: f64, there: f64) -> f64 {
+    if waits { there } else { now }
 }
 
 /// How many times larger that place makes something, along the axis where it is most.
@@ -229,6 +237,7 @@ impl Smoke {
             carriers: Vec::new(),
             gone,
             again: 0.0,
+            waits: game.which == Which::Anno1800,
             afar,
             eye: None,
         })
@@ -498,20 +507,24 @@ impl Smoke {
                 matches!(&own.emitter.run, Run::Windows { clock, .. } if clock.is_looped);
             let begins_again = self.again > 0.0 && !is_looped && !rdp.looped;
             let is_there = |slice: i64| around.hour.shows(slice);
-            let (stands, mut now, seen) = match &own.hook {
+            let (stands, mut now, seen, there) = match &own.hook {
                 // Whoever has it is not seen now.
                 Some(hook) => match place_of(hook) {
-                    Some(own) => (mirrored(own.matrix, self.side), own.now, own.share),
+                    Some(own) => (mirrored(own.matrix, self.side), own.now, own.share, own.there),
                     None => continue,
                 },
-                None if begins_again => (own.matrix, around.now.rem_euclid(self.again), 1.0),
-                None => (own.matrix, around.now, 1.0),
+                None if begins_again => {
+                    let now = around.now.rem_euclid(self.again);
+                    (own.matrix, now, 1.0, now)
+                }
+                None => (own.matrix, around.now, 1.0, around.now),
             };
             if !own.is_placed {
                 (own.is_placed, own.matrix) = (true, stands);
             }
             // One that no part of a sequence starts runs on through all of the script.
-            let own_run = matches!(own.emitter.run, Run::Own).then_some(now);
+            let own_run = matches!(own.emitter.run, Run::Own)
+                .then(|| runs_for(self.waits && !rdp.looped, now, there));
             // What somebody has with them begins with each part of their script.
             if let Some(script) = &own.with {
                 match script.at(now) {
@@ -609,6 +622,15 @@ mod tests {
 
     use super::*;
     use crate::shelf::Shelf;
+
+    /// Somebody comes into sight after 4 s: their smoke that plays once begins with them. Of one who is there from the
+    /// beginning, of what is looped, and in Anno 117 nothing is another than before.
+    #[test]
+    fn what_plays_once_begins_with_whoever_has_it() {
+        assert_eq!(runs_for(true, 5.0, 1.0), 1.0);
+        assert_eq!(runs_for(true, 5.0, 5.0), 5.0);
+        assert_eq!(runs_for(false, 5.0, 1.0), 5.0);
+    }
 
     /// Reads the installed games: an effect whose sequence nothing starts opens with it, and what
     /// bends the picture does not send the camera away.

@@ -25,6 +25,7 @@ const ASIDE: f64 = 0.1; // radians aside at a time,
 const ASIDES: usize = 8; // and so many times at the most
 const AHEAD: f64 = 0.06; // of the time of a way through it: so far ahead it looks,
 const TURNS_BACK: [f64; 2] = [-0.12, 0.26]; // and so long after the middle it turns to look back
+pub const NEAREST: f64 = 0.05; // tiles: the camera of a show is no nearer to anything
 pub const LOOKS: usize = 180; // so many looks along it are found before,
 const EVENS: f64 = 0.11; // each the mean of those so far around it: it never turns at once
 const LOOKS_DOWN: f64 = 0.45; // radians, in the middle of that turn
@@ -233,7 +234,8 @@ impl Aim {
                 }
             }
         }
-        far
+        // What has no size, as a ground all of whose parts are under it, is looked at from there.
+        far.max(NEAREST)
     }
 
     /// *shot* where one has to see the floor inside: so high, or else so far beside, that nothing

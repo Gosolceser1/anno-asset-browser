@@ -96,7 +96,7 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
   Output").
 - Anno 2070 ("Partly there", "Archives,
   extraction, names, sounds, export").
-- `studio_worlds_from_blender.py` and `tools/dev/film/encode.py` run inside Blender: whether they stay Python ("Missing", "What a user would
+- `studio_worlds_from_blender.py` runs inside Blender: whether it stays Python ("Missing", "What a user would
   notice").
 
 **Not in Rust**
@@ -126,7 +126,7 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
 7. **Effects**: nothing known (those on joints and people are drawn, 2026-12-26).
 8. **Colours**: done; an owner's flag of Anno 1800 follows cloth.fx 591-611, picture looked at 2026-12-26.
 9. **Extraction**: Anno 2070 (the user decides); a few switches left out on purpose (row `app/anno_rda_extract.py`).
-10. `tools/blender-scripts/studio_worlds_from_blender.py` and `tools/dev/film/encode.py` run inside Blender: ask the user.
+10. `tools/blender-scripts/studio_worlds_from_blender.py` runs inside Blender: ask the user. (`film/encode.py` is `anno_film` in Rust since 2026-12-31.)
     The scripts under `tools/dev`, each with what took its place: "The Python scripts under `tools/dev` (F50)".
 11. Gone from the project since 2026-12-26 (backup: `reports/tools-before-2026-12-26.zip`): `tools/audits/`, `tools/bake_sky_117.py`,
     `tools/dev/{audit_*,stage_blender_bundle,quietly}.py` and their tests. Their rows stay, to say what took their place.
@@ -2101,14 +2101,14 @@ program is for Windows). `find-python.cmd` is not needed any more.
 
 ## The Python scripts under `tools/dev` (F50, 2026-12-29)
 
-**Taken out on 2026-12-29:** the 13 of the advice below. `film/encode.py` and `anno1800_radius_uncap.py` are left. Of the tests, `test_test_places.py`
+**Taken out on 2026-12-29:** the 13 of the advice below. `film/encode.py` and `anno1800_radius_uncap.py` are left (the first went on 2026-12-31: `anno_film`). Of the tests, `test_test_places.py`
 went whole; `test_debug_summary.py` and `test_debug_traceability.py` keep what they test of `app/`. "Starts it": looked for in the sources of Rust and Python, the start files, the tests and `.claude/`.
 No program, start file or hook starts any of them; the README of `tools/dev` and `AGENTS.md` (section 8, `python -m tools.dev.tracing`)
 name them. All but the first, `anno1800_radius_uncap.py` and `debug_summary.py` drive the Python program and mean nothing without it.
 
 | Script | What it does | Rust part today | Starts it | Left without it |
 |---|---|---|---|---|
-| `film/encode.py` | joins numbered pictures into one H.264 video, inside Blender | none | nobody, by hand | **a video**: no Rust part writes one. The pictures come from `--record <folder> --sheet` |
+| `film/encode.py` | joins numbered pictures into one H.264 video, inside Blender | none | nobody, by hand | **in Rust since 2026-12-31**: `rust/export/src/bin/anno_film` (Media Foundation). The pictures come from `--record <folder> --sheet` |
 | `film/film.py` | records the showcase of the Python window, with captions | pictures of any second: `--check --record --show` | nobody, by hand | captions over the pictures |
 | `film/tile.py` | puts a test window into a free quarter of the screen | `app/src/test_place.rs` (`--test`) | `film/xvbase.py` | nothing |
 | `film/xvbase.py` | opens the Python program for still pictures | `--check` | `film/film.py` | nothing |
@@ -2126,9 +2126,8 @@ name them. All but the first, `anno1800_radius_uncap.py` and `debug_summary.py` 
 
 **Advice.** Can go with their two tests: the eight of `tracing/`, `film/tile.py`, `film/xvbase.py`, `film/film.py`, `debug_summary.py` and
 `verify_static_render.py`; with them the names in `AGENTS.md` and `tools/dev/README.md`, and the remarks in `rust/app` that name the Python
-file. Wait: `anno1800_radius_uncap.py`, until `anno_radius.exe` was used once in the running game. To decide: `film/encode.py`. It is the
-only one that does something no Rust part does; whoever wants videos needs it or a Rust part, which Windows can do without a new crate
-(Media Foundation; not tried).
+file. Wait: `anno1800_radius_uncap.py`, until `anno_radius.exe` was used once in the running game. Done on 2026-12-31: `film/encode.py` is `anno_film`. It was the
+only one that did something no Rust part did; Windows writes the video (Media Foundation), without a new crate.
 
 ## Missing (1)
 
@@ -2311,7 +2310,7 @@ hash (sha1, `_checksums.sha1`); `--out` of info (an extraction looks for room it
 | `tools/dev/audit_cloth_1800.py` | `anno_research both sweep cloth <game> <out.tsv>` steps every cloth of a .cfg for two seconds in wind: 117 539 and 1800 1,236; what is held stays, except where a mast pushes it (79 and 296 meshes). 7 begin anew: a tent 3.12 times as large as its .rdm, as in the game |
 | `tools/dev/audit_mesh_coverage.py` | `anno_research both sweep materials` counts every kind of entry that names a .rdm in all .cfg files and lists those that are not drawn: none in either game (MODEL, CLOTH, ANIMATION only). The kinds in .ifo files are not counted |
 | `tools/dev/audit_shader_coverage.py` | `anno_research both sweep materials` counts every ShaderID with the effect that draws it, and lists those without one: none in either game (19,444 and 7,927 .cfg files) |
-| `tools/dev/film/encode.py` | runs inside Blender (bpy), can only be Python; only joins the frames of film.py |
+| `tools/dev/film/encode.py` | replaced on 2026-12-31 by `anno_film` (Rust, without Blender) |
 | `tools/dev/film/tile.py` | places a Python test window; superseded by tracing/places.py |
 | `tools/dev/film/xvbase.py` | opens the Python app for before/after stills; app/src/main.rs --check draws a picture without a window |
 | `tools/dev/verify_static_render.py` | end-to-end audit of the Python still-picture render and its PNG validator |
