@@ -79,6 +79,16 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## drawing
 
+- [ ] **D26 The ground in a building's radius is bare: no grass, no plants, only the flat green picture (user, 2026-12-30, picture
+  of Anno 117's Apiary in v0.0.19: "empty field no grass no nothing just green terrain?").** Find first what the game itself puts
+  on that ground, each game apart, and say it before building: (a) the terrain's own grass and small plants (which file of the
+  region or island names them, how dense, which shader, how the wind moves them); (b) what belongs to the building's kind of work
+  area (Anno 117 Beehive type of job 134: does the game set hives, flowers or anything into the free area, or does it only count
+  free tiles?); (c) what our View > "Work area and trees" already sets (shows, c4fad8a) and why the Apiary got nothing. Then (a)
+  is yours: the game's grass on the radius ground, read from the game's files, nothing typed; (b) goes to shows with one message.
+  What is not decoded: one message to main for a job to DeepSeek (which file of ours waits, what one sees then). Check: the
+  Apiary, a lumberjack and a pasture of each game, pictures from near, and the count of grass instances against the file's
+  density worked out by hand. After D24's three speed cases.
 - [ ] **D25 A laid street is drawn, both games (after D24's shader mend).** Anno 1800: a street tile is a decal of the style's
   atlas cell (insets 2.5/(cols*256), 0x141dc8010; cell = picture / StyleCols, picture % StyleCols, 0x141dcade0), props by
   `CfgFileName`, `HidePropsAfterBuilding`; "Job 227" (c). Anno 117: the pieces are .cfg models of the tile set, on the terrain;
