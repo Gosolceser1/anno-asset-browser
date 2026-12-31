@@ -2,7 +2,7 @@
 //! the model. The report itself sets them where it chooses its words, so the two never differ.
 use std::collections::BTreeMap;
 
-/// JudgedBy which measure a picture is judged.
+/// By which measure a picture is judged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JudgedBy {
     Sharpness,

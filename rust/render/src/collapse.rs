@@ -103,7 +103,10 @@ const FALLS: &str = "
 void fall_moves(inout vec3 at, vec3 normal);
 bool falls(inout vec3 at, vec3 normal, vec3 rest) {
     int piece = int(a_shifts.z + 0.5);
-    v_fall = g_fall = int(texelFetch(u_fall_pieces, ivec2(piece % 512, piece / 512), 0).r + 0.5);
+    // The rows end with the last piece that falls.
+    bool is_told = piece / 512 < textureSize(u_fall_pieces, 0).y;
+    v_fall = g_fall = is_told
+        ? int(texelFetch(u_fall_pieces, ivec2(piece % 512, piece / 512), 0).r + 0.5) : 0;
     v_fall_at = v_fall_way = vec3(0.0);
     if (g_fall == 0) return false;
     v_fall_at = fall_into(rest - fall_row(0).xyz);
