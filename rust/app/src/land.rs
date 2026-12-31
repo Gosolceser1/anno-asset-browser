@@ -23,7 +23,7 @@
 //! session; and the decals and props of the island.
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::cfg::{Node, Place};
 use anno_files::game::{Game, Which};
@@ -610,7 +610,7 @@ impl Piece {
 pub struct Pieces {
     /// By their regions, and how wide they were asked for. Err: no island there has so much, which is not looked for
     /// again either.
-    lands: Kept<(String, u64), Result<Land, String>>,
+    lands: Kept<(String, u64), Result<Land, String>, REGIONS>,
     /// By the same.
     whole: Kept<(String, u64), Piece>,
     /// The grounds of single buildings, by the region, the tiles and the rim.
@@ -620,32 +620,71 @@ pub struct Pieces {
 /// So many of each are kept: 52 MB for a piece of `KEPT`, 134 MB for one of a scene, about 47 MB for a ground of 19
 /// metres.
 const MOST: usize = 2;
+/// Of the lands: one for each region of a game, looked for before the first object of it is opened.
+const REGIONS: usize = 6;
 
-/// The last `MOST` of something, the newest first.
-struct Kept<K, T>(Mutex<VecDeque<(K, Arc<T>)>>);
+/// The last `MANY` of something, the newest first.
+struct Kept<K, T, const MANY: usize = MOST>(Mutex<Newest<K, T>>);
 
-impl<K, T> Default for Kept<K, T> {
+/// Each with its key.
+type Newest<K, T> = VecDeque<(K, Making<T>)>;
+
+/// What is being made, or is: who wants the same waits for it, and who wants another does not.
+type Making<T> = Arc<OnceLock<Result<Arc<T>, String>>>;
+
+impl<K, T, const MANY: usize> Default for Kept<K, T, MANY> {
     fn default() -> Self {
         Self(Mutex::default())
     }
 }
 
-impl<K: PartialEq, T> Kept<K, T> {
+impl<K: PartialEq, T, const MANY: usize> Kept<K, T, MANY> {
     /// The one with that *key*, made if it is not there. Who wants the same meanwhile waits for it.
     fn get(&self, key: K, make: impl FnOnce() -> Result<T, String>) -> Result<Arc<T>, String> {
-        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let own = match all.iter().position(|own| own.0 == key).and_then(|at| all.remove(at)) {
-            Some(own) => own,
-            None => (key, Arc::new(make()?)),
+        let making = {
+            let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let own = all.iter().position(|own| own.0 == key).and_then(|at| all.remove(at));
+            let own = own.unwrap_or_else(|| (key, Making::default()));
+            let making = Arc::clone(&own.1);
+            all.push_front(own);
+            all.truncate(MANY);
+            making
         };
-        let found = Arc::clone(&own.1);
-        all.push_front(own);
-        all.truncate(MOST);
-        Ok(found)
+        making.get_or_init(|| make().map(Arc::new)).clone()
     }
 }
 
 impl Pieces {
+    /// Get the ground of that *region* ready before an object is opened: its land and, for the `MOST` that come
+    /// first, *number* by number, the painted piece too. Those are the two long parts of making it.
+    pub fn gets_ready(
+        &self,
+        game: &Game,
+        (number, region): (usize, &str),
+        is_of: impl Fn(&str) -> bool,
+    ) {
+        // What is not there is told with the first object that wants it.
+        if number < MOST {
+            let _ = self.piece(game, region, KEPT, is_of);
+        } else {
+            let _ = self.land(game, region, KEPT, is_of);
+        }
+    }
+
+    /// The painted piece of *wide* metres of that *region*.
+    fn piece(
+        &self,
+        game: &Game,
+        region: &str,
+        wide: f64,
+        is_of: impl Fn(&str) -> bool,
+    ) -> Result<Arc<Piece>, String> {
+        self.whole.get((region.to_owned(), wide.to_bits()), || {
+            let land = self.land(game, region, wide, is_of)?;
+            Piece::of(game, (region, &land), wide, None)
+        })
+    }
+
     /// The land from whose middle a piece of *wide* metres is painted: for all that fit into it the same one, so that
     /// the islands of the region are looked through once.
     fn land(
@@ -699,11 +738,7 @@ pub fn laid(
             whole *= 2.0;
         }
         let from = start.map(|own| own + whole / 2.0);
-        let piece = pieces.whole.get((region.to_owned(), whole.to_bits()), || {
-            let land = pieces.land(game, region, whole, &is_of)?;
-            Piece::of(game, (region, &land), whole, None)
-        })?;
-        piece.cut(game, &inside, wide, from)
+        pieces.piece(game, region, whole, &is_of)?.cut(game, &inside, wide, from)
     };
     if whose == Whose::Scene {
         return of_kept(OF_SCENE);
@@ -843,6 +878,29 @@ fn plants(
 mod tests {
     use super::*;
 
+    /// Who opens an object while the land of another region is looked for does not wait for that.
+    #[test]
+    fn who_wants_another_does_not_wait() {
+        let kept: Kept<u8, u8> = Kept::default();
+        let (begun, told) = std::sync::mpsc::channel();
+        let (go, goes) = std::sync::mpsc::channel::<()>();
+        std::thread::scope(|scope| {
+            let slow = scope.spawn(|| {
+                let make = move || {
+                    begun.send(()).unwrap();
+                    goes.recv().unwrap();
+                    Ok(1)
+                };
+                *kept.get(1, make).unwrap()
+            });
+            told.recv().unwrap();
+            assert_eq!(*kept.get(2, || Ok(2)).unwrap(), 2);
+            go.send(()).unwrap();
+            assert_eq!(slow.join().unwrap(), 1);
+        });
+        assert_eq!(*kept.get(1, || Err("made twice".into())).unwrap(), 1);
+    }
+
     /// The normal maps lean away from what rises in the heights beside them: red along a row, green down the rows. So
     /// the slopes that are taken from heights here lean the same way.
     #[test]
@@ -897,7 +955,7 @@ mod tests {
 
     #[test]
     fn what_was_made_last_is_not_made_again() {
-        let (kept, made) = (Kept::default(), std::cell::Cell::new(0));
+        let (kept, made) = (Kept::<_, _>::default(), std::cell::Cell::new(0));
         let get = |key: i32| {
             let make = || {
                 made.set(made.get() + 1);

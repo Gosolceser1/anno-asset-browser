@@ -1584,6 +1584,25 @@ Tour `area`, no window on a screen, other chats' jobs beside; ms in all / of tha
 - It costs memory: two grounds of about 47 MB each and two lands (not measured). The first object of a region still waits 0.9 to 1.7 s.
 - Pictures: 14 views of 7 objects compared pixel by pixel, 13 the same; `forest_wood` of Egypt has two pictures that differ in 298 pixels, and the program before gives both of them, too (UNKNOWN what moves there).
 
+### The first object of a region waited for its ground (2026-12-31, by `drawing`)
+
+FASTER: behind the start page the program gets the grounds ready that the list of the game needs (`ahead.rs` begins it, `Shelf::readies_grounds` says for which regions, `land.rs` `gets_ready` does it).
+The regions come in the order of how many entries of the list belong to them. For each the island and the place on it are chosen (300 to 970 ms a region), and for the first two the piece of 20 metres is painted
+too. It ends when an object is opened. `Kept` holds its lock only for a moment now: who wants a ground that is just being made waits for that one alone, who wants another one does not wait.
+All of this is OURS; the games load a whole island.
+
+MEASURED 2026-12-31, tours without a window, before and after by turns, ms for the first object that is opened 3 s after the choice of the game:
+
+| object | before | after |
+|---|---|---|
+| `agriculture_05` (Anno 1800) | 2829, 2933 | 1893, 1936 |
+| `pasture_wool` (Anno 117) | 2810, 2718 | 1480, 1427 |
+| `residence_tier04_02` (Anno 1800) | 2713 | 2198 |
+| `food_bakery` (Anno 117) | 2601 | 1815 |
+
+The later objects of the same run are as fast as before (within what differs from run to run). Memory at its most: 2.36 to 2.43 GB before, 2.58 to 2.60 GB after.
+NOT helped: an object that is opened while its ground is still being made, a region beyond the first two (its island is chosen, its piece is not painted), a ground wider than 20 metres.
+
 ### Scenes: "corners and shaders onto the card" of 1.0 to 1.1 s (D24, 2026-12-31, by `drawing`): no mend found
 
 In the user's journal two scenes (22:24 and 22:25, 3.1 million triangles) had that step at 1,001 and 1,083 ms. Reproduced alone, the olive farm with its fields (Anno 117, `--fields`): 251 ms, of which 173 are `Mesh::new`, the plain copy of the corners to the

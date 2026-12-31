@@ -1,5 +1,6 @@
 //! A game that is open: all that is in it, and its models in the light where they belong.
 //! What the list shows of it: desk/leads.rs.
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
@@ -516,6 +517,25 @@ impl Shelf {
         let (region, _) = self.placed(file).ok_or("its region")?;
         let is_of = |map: &str| regions.choose(&[], map).is_some_and(|own| own.0 == region);
         land::laid(&self.game, &self.lands, region, under, whose, is_of)
+    }
+
+    /// Get the grounds of the regions ready that the list has something of, those with the most first, while
+    /// *goes_on*.
+    pub fn readies_grounds(&self, goes_on: impl Fn() -> bool) {
+        let (Some(regions), Some((_, all))) = (&self.regions, self.whole.get()) else { return };
+        let mut many = BTreeMap::new();
+        for own in all.iter() {
+            let (Some(guid), Some(file)) = (own.guid, own.files.first()) else { continue };
+            if let Some((region, _)) = regions.choose(&[guid], file) {
+                *many.entry(region).or_insert(0) += 1;
+            }
+        }
+        let mut order: Vec<_> = many.into_iter().collect();
+        order.sort_by_key(|own| std::cmp::Reverse(own.1));
+        for (number, (region, _)) in order.into_iter().enumerate().take_while(|_| goes_on()) {
+            let is_of = |map: &str| regions.choose(&[], map).is_some_and(|own| own.0 == region);
+            self.lands.gets_ready(&self.game, (number, region), is_of);
+        }
     }
 
     /// Whether an asset with that *file* is a building that may stand on plain land: `Terrain` and
