@@ -229,6 +229,10 @@ User: "make the flowing lava river work too". Anno 117 only (`lava_scene_117.py`
   the terrain hides them; splashes thrown up at random along the rivers (SpawnPercentage, TickTime); the lava fading out
   after 600 s of Winter (145212), which names no sequence; volcanoes that stand turned (none ships; logged).
 - TESTS: `test_lava_rivers_117` (22).
+- CHECKED 2026-12-31 (`checks` saw two short lumps with hard ends across a gully, `volcano_main_performance_01.cfg`): the rivers lie where the island has them. All points of the seven rivers were set against the triangles of the volcano
+  below them: rivers 3, 4 and 6 lie mostly within a metre of the surface, mirrored along x they are mostly 5 to 18 off. While no phase plays only rivers marked as lasting show: that is river 6 alone (9 points, about 30 metres long, offset -9999), and
+  what one sees are its parts above our surface (from 3.0 over it to 0.8 below). In the game the island's own ground lies there and not this mesh, whose heights differ from it in places by up to 10 metres (rivers 2 and 5).
+  UNKNOWN: how that river looks in the game; the ground of the island is not drawn here.
 
 ## Broken pieces that fly apart, Anno 117 (2026-12-24)
 

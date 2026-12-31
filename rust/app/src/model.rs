@@ -21,6 +21,7 @@ use anno_files::material::{Alpha, Dye, Material, Thin};
 use anno_files::mesh_levels::LEVELS;
 use anno_files::mirror_rules::{self, MirrorRules};
 use anno_files::model_number;
+use anno_files::mounts::Mount;
 use anno_files::parts::{Around, Kind, Part, Parts, Wish, together, walkers, whole};
 use anno_files::people::Actor;
 use anno_files::probes::Standing;
@@ -74,6 +75,7 @@ use crate::putting::Putting;
 use crate::smoke::Smoke;
 use crate::steps::{self, Step};
 use crate::stills::{self, Stills, Tinted, Waits};
+use crate::streets;
 use crate::surround::Surround;
 use crate::swaying::Swaying;
 use crate::thrown::Thrown;
@@ -144,6 +146,8 @@ pub struct Model {
     pub reach: Option<f64>,
     /// It stands on the ground of its region, which shows how far its area goes.
     pub is_on_ground: bool,
+    /// The pictures of the streets of a scene, until they are laid.
+    pub streets: Vec<streets::Flat>,
     /// Where that lies on the grid.
     pub cover: ground::Cover,
     /// The grid that its game lays on the ground while one builds.
@@ -292,6 +296,14 @@ fn sent(name: &str, opening: &Opening, goes: &[(Actor, Place)], game: &Game) -> 
     walkers(goes, &wish, game)
 }
 
+/// What stands on the streets of a scene: an object of its own, which has no file.
+fn street(stands: &[Mount], opening: &Opening, game: &Game) -> Parts {
+    let own = Opening { mounts: stands.to_vec(), picks: opening.picks, ..Opening::default() };
+    let mut found = gathered("", &own, Place::default(), game);
+    found.missing.retain(|own| !own.is_empty());
+    found
+}
+
 fn told_still(why: &&str) {
     crate::journal::tells(&format!("NOT FOUND: {why}: they stand still"));
 }
@@ -401,7 +413,8 @@ struct Making<'a> {
     /// the same.
     simpler: HashMap<(String, bool, Option<Covering>), Option<stills::Read>>,
     /// Where the looks of a list of materials begin: parts share them.
-    looks: HashMap<(LooksOf, ([u64; 4], bool)), usize>,
+    /// With the list whose address is in the key: while it is kept no other list gets that address.
+    looks: HashMap<(LooksOf, ([u64; 4], bool)), (usize, Rc<Vec<Material>>)>,
     /// How many numbers a model can get (`model_number`); None: not found, and told.
     numbers: Option<u32>,
     /// Which of its windows are lit at night.
@@ -503,7 +516,7 @@ impl Model {
     /// The .rdm or .cfg *name* of the *game*, in the light of a studio.
     /// *opening*: what it plays at first and who is at it.
     pub fn of(game: &Game, name: &str, opening: &Opening) -> Result<Self, String> {
-        Self::made(game, name, opening, &[], &[])
+        Self::made(game, name, opening, &[], (&[], None))
     }
 
     /// These objects of the *game*, each as it appears of itself and where it stands. What all of
@@ -514,11 +527,12 @@ impl Model {
         goes: &[(Actor, Place)],
         picks: Picks,
         land: Option<Coming>,
+        streets: Option<streets::Laid>,
     ) -> Result<Self, String> {
         opening_times::starts();
         let picks = Picks { level: picks.level, ..Picks::default() };
         let opening = Opening { picks, land, ..Opening::default() };
-        let mut own = Self::made(game, SCENE, &opening, all, goes)?;
+        let mut own = Self::made(game, SCENE, &opening, all, (goes, streets))?;
         (own.plays.sequences, own.plays.models) = Default::default();
         own.plays.stands = Arc::new(all.iter().map(|own| own.0.clone()).collect());
         Ok(own)
@@ -593,6 +607,7 @@ impl Model {
             area: ground::Area::default(),
             reach: None,
             is_on_ground: false,
+            streets: Vec::new(),
             cover: Default::default(),
             marks: None,
             grid: None,
@@ -648,12 +663,13 @@ impl Model {
         name: &str,
         opening: &Opening,
         scene: &[(Stand, Opening)],
-        goes: &[(Actor, Place)],
+        (goes, streets): (&[(Actor, Place)], Option<streets::Laid>),
     ) -> Result<Self, String> {
         opening_times::took("before the parts");
         steps::goes(Step::Finds, 0, 0);
         let mut making = Making::new(game);
         let mut found = Self::none(game, name);
+        found.streets = streets.iter().flat_map(|own| own.flats.iter().cloned()).collect();
         let mut early = Files::new();
         making.numbers = model_number::count(game)
             .map_err(|why| {
@@ -676,7 +692,10 @@ impl Model {
                         |(at, own): &(Stand, Opening)| gathered(&at.cfg, own, at.place(), game);
                     // Those who go between the objects come last: the number of an object stays.
                     let last = (!goes.is_empty()).then(|| sent(name, opening, goes, game));
-                    together(all.iter().map(one).chain(last).collect())
+                    let stands = streets.iter().map(|own| own.stands.as_slice());
+                    let stands = stands.filter(|own| !own.is_empty());
+                    let streets = stands.map(|own| street(own, opening, game));
+                    together(all.iter().map(one).chain(last).chain(streets).collect())
                 }
             };
             let own = parts.all.iter().flat_map(|own| own.materials.iter());
@@ -1042,6 +1061,11 @@ impl Model {
             making.part = found.all.len();
             self.lays(own, making);
         }
+        making.part = found.all.len();
+        for own in std::mem::take(&mut self.streets) {
+            let place = Place { scale: own.scale, ..Place::default() };
+            self.add(("", &own.mesh), &Rc::new(own.materials), &place.matrix(), making);
+        }
         for (number, part) in found.all.iter().enumerate() {
             steps::goes(Step::Prepares, number, found.all.len());
             making.slices.clone_from(&part.time_slices);
@@ -1393,7 +1417,7 @@ impl Model {
             let place = (place, shade, burnt);
             let key = (Rc::as_ptr(materials), making.slices.clone(), (windows, number), place);
             let key = (key, making.tone.bits());
-            *making.looks.entry(key).or_insert_with(|| {
+            let make = || {
                 let first = self.looks.len();
                 let finest = first..first + materials.len();
                 let only = (finest.end..).take(more.len());
@@ -1427,8 +1451,9 @@ impl Model {
                 if has_colors {
                     making.dyes.wear(&mut self.looks[first..], number, making.game);
                 }
-                first
-            })
+                (first, materials.clone())
+            };
+            making.looks.entry(key).or_insert_with(make).0
         };
         self.files.resize(self.looks.len(), file.into());
         self.objects.resize(self.looks.len(), making.object);
@@ -1735,6 +1760,20 @@ pub fn flat_square() -> rdm::Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A list of materials that was made for one part alone is gone after it; the next one lies at the same address.
+    #[test]
+    #[ignore = "needs the installed game: ANNO_1800"]
+    fn each_short_lived_material_has_a_look_of_its_own() {
+        let game = Game::open(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
+        let (mut own, mut making) = (Model::none(&game, ""), Making::new(&game));
+        for number in 0..20 {
+            let look = Material { name: number.to_string(), ..plain(PLAIN) };
+            let at = Place::default().matrix();
+            let worn = own.add(("", &flat_square()), &Rc::new(vec![look]), &at, &mut making);
+            assert_eq!(own.looks[worn.start].name, number.to_string());
+        }
+    }
 
     #[test]
     fn a_plain_wall_does_not_move_and_a_belt_does() {
