@@ -747,7 +747,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
         let read = match file == SCENE {
             true => {
                 let goes = carts.as_ref().map_or(&[][..], |own| &own.goes);
-                shelf.scene_with(&stands, goes, picks).map(|mut model| {
+                shelf.scene_with(&stands, goes, Picks { area: with == farms::With::Area, ..picks }).map(|mut model| {
                     model.tour = carts.as_ref().and_then(|own| own.tour.clone());
                     model
                 })

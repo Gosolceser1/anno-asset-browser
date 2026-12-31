@@ -16,12 +16,18 @@ use anno_files::cfg::{Node, Place};
 use anno_files::field_hands::{FieldHands, Hands, Rules, Wanders};
 use anno_files::game::Game;
 use anno_files::markers::{BUILDS, Markers};
+use anno_files::modules::{Module, Owner, Owners};
 use anno_files::people::{Actor, Step, Timeline};
 use anno_files::scene::Stand;
 use anno_files::sequence::Sequences;
 
+use crate::cast;
 use crate::chain_carts::picked;
 use crate::dice::Dice;
+use crate::farm_drivers;
+use crate::fields::pieces;
+use crate::journal::tells;
+use crate::shelf::Shelf;
 use crate::woodcutters::{Hut, far};
 
 /// OURS, thousandths of a second: what one does begins anew after at least this time.
@@ -37,12 +43,14 @@ pub struct Fields {
     pub owner: i64,
     /// Fields that are objects.
     pub stands: Vec<Stand>,
+    /// Anno 1800: the tractor barn and the silo, each with the kind of the module.
+    pub added: Vec<(String, Stand)>,
     /// Anno 117: fields with a drawn border, by the parts of their tiles.
     pub drawn: Vec<Vec<Triangle>>,
 }
 
 /// The rectangle around the ground that an object takes, unturned. None: it has none.
-fn around(game: &Game, cfg: &str) -> Option<[[f64; 2]; 4]> {
+pub fn around(game: &Game, cfg: &str) -> Option<[[f64; 2]; 4]> {
     let markers = Markers::read(cfg, game);
     let points = markers.outlines.iter().filter(|own| own.0 == BUILDS).flat_map(|own| &own.1);
     let points: Vec<_> = points.collect();
@@ -56,7 +64,7 @@ fn around(game: &Game, cfg: &str) -> Option<[[f64; 2]; 4]> {
 }
 
 /// Where a point of an object is in the space of the game, as `Stand::place` puts it.
-fn there(stand: &Stand, [x, z]: [f64; 2]) -> [f64; 2] {
+pub fn there(stand: &Stand, [x, z]: [f64; 2]) -> [f64; 2] {
     let (sin, cos) = stand.turn.to_radians().sin_cos();
     [x * cos - z * sin - stand.x, x * sin + z * cos + stand.z]
 }
@@ -70,7 +78,7 @@ fn side(a: [f64; 2], b: [f64; 2], point: [f64; 2]) -> f64 {
     (b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0])
 }
 
-fn covers([a, b, c]: &Triangle, point: [f64; 2]) -> bool {
+pub fn covers([a, b, c]: &Triangle, point: [f64; 2]) -> bool {
     let sides = [side(*a, *b, point), side(*b, *c, point), side(*c, *a, point)];
     let (least, most) = (-1e-9, 1e-9);
     sides.iter().all(|own| *own >= least) || sides.iter().all(|own| *own <= most)
@@ -190,6 +198,18 @@ impl Told {
         seen.extend(late.into_iter().map(|own| (own.0 - begins, own.1)));
         seen.extend(early.into_iter().map(|own| (own.0 - begins + all, own.1)));
         Self { legs: after, seen }
+    }
+
+    /// The same from about there: from the next halt on, so that no way is cut in two.
+    fn begun(&self, begins: f64) -> Self {
+        let mut now = 0.0;
+        let halts = self.legs.iter().filter_map(|own| {
+            now += own.lasts;
+            (own.ends[0] == own.ends[1]).then_some(now - own.lasts)
+        });
+        let halts: Vec<f64> = halts.collect();
+        let next = halts.iter().find(|own| **own >= begins).or(halts.first());
+        self.from(next.copied().unwrap_or(begins))
     }
 
     fn timeline(&self) -> Option<Timeline> {
@@ -322,19 +342,143 @@ fn does(game: &Game, file: &str, hands: &Hands, rules: &Rules, size: f64) -> Opt
     (own.speed > 0.0).then_some(own)
 }
 
-/// Those who work on the *fields* of the farm with that file, for `Shelf::scene_with`, and what
-/// is to be said of them.
-pub fn of(
+/// The kind of the modules that are fields.
+const MAIN: &str = "main";
+/// The kinds of the tractor barn and of the silo.
+const BARN: &str = "additionalmodule";
+const ADDED: [&str; 2] = [BARN, "fertilizermodule"];
+
+/// The *stand* as somebody sees it who stands in *middle* and looks the way it does.
+pub fn from_there(stand: &Stand, middle: &Stand) -> Stand {
+    let (sin, cos) = middle.turn.to_radians().sin_cos();
+    let [x, z] = [middle.x - stand.x, stand.z - middle.z]; // the picture is mirrored
+    Stand {
+        cfg: stand.cfg.clone(),
+        x: -(x * cos + z * sin),
+        z: z * cos - x * sin,
+        turn: stand.turn - middle.turn,
+        ..Stand::default()
+    }
+}
+
+/// The farms among the *stands* that somebody works for, each with its fields as it sees them.
+/// OURS: a field belongs to the nearest farm that has such fields, since no stand says whose it is.
+fn farms(owners: &Owners, all: &FieldHands, stands: &[Stand]) -> Vec<(usize, Fields)> {
+    let is_one =
+        |own: &&Owner| !all.of(own.guid).is_empty() || !all.vehicles(own.guid).0.is_empty();
+    let farm = |(at, own): (usize, &Stand)| Some((at, owners.of(&own.cfg).filter(is_one)?));
+    let farms: Vec<(usize, &Owner)> = stands.iter().enumerate().filter_map(farm).collect();
+    let mut found: Vec<_> = farms
+        .iter()
+        .map(|&(at, own)| (at, Fields { owner: own.guid, ..Fields::default() }))
+        .collect();
+    for (at, stand) in stands.iter().enumerate() {
+        if farms.iter().any(|own| own.0 == at) {
+            continue;
+        }
+        let is_it = |own: &String| own.eq_ignore_ascii_case(&stand.cfg);
+        // Drawn: its files are pieces that are laid beside each other.
+        let kind = |own: &Module| {
+            let is_drawn = own.folder.is_some();
+            let mut files = own.files.iter().chain(&own.diagonal);
+            let added = ADDED.into_iter().find(|kind| own.kind == *kind);
+            let is_its = is_drawn || own.kind == MAIN || added.is_some();
+            (is_its && files.any(is_it)).then_some((is_drawn, added))
+        };
+        let way = |own: &usize| far([stands[*own].x, stands[*own].z], [stand.x, stand.z]);
+        let its = farms.iter().enumerate().filter_map(|(number, (at, own))| {
+            Some((number, *at, own.modules.iter().find_map(kind)?))
+        });
+        let Some((number, farm, (is_drawn, added))) =
+            its.min_by(|a, b| way(&a.1).total_cmp(&way(&b.1)))
+        else {
+            continue;
+        };
+        let (own, fields) = (from_there(stand, &stands[farm]), &mut found[number].1);
+        if let Some(kind) = added {
+            fields.added.push((kind.to_owned(), own));
+            continue;
+        }
+        match pieces::covered(&stand.cfg).filter(|_| is_drawn) {
+            Some(parts) => {
+                let put = |part: Triangle| part.map(|point| there(&own, point));
+                fields.drawn.push(parts.into_iter().map(put).collect());
+            }
+            None => fields.stands.push(own),
+        }
+    }
+    found
+}
+
+/// Those who work on the fields of all farms that stand there, for `Shelf::scene_with`.
+pub fn in_scene(shelf: &Shelf, stands: &[Stand]) -> Vec<(Actor, Place)> {
+    if stands.len() < 2 {
+        return Vec::new(); // no field beside it
+    }
+    let fails = |why: &str| {
+        tells(&format!("NOT DRAWN: who works on the fields: {why}"));
+        Vec::new()
+    };
+    let (owners, all) = match (shelf.modules(), shelf.field_hands()) {
+        (Ok(owners), Ok(all)) => (owners, all),
+        (Err(why), _) | (_, Err(why)) => return fails(why),
+    };
+    let mut found = Vec::new();
+    for (at, fields) in farms(owners, all, stands) {
+        if fields.stands.is_empty() && fields.drawn.is_empty() {
+            continue;
+        }
+        let cfg = &stands[at].cfg;
+        // Two farms of a kind side by side do not work in step.
+        let dice = Dice::of(&format!("fields of {cfg} {at}"));
+        let (hands, said) = of(&shelf.game, all, &fields, cfg, dice);
+        said.iter().for_each(|own| tells(own));
+        let dice = Dice::of(&format!("vehicles of {cfg} {at}"));
+        let (drivers, said) = drivers(&shelf.game, all, &fields, cfg, &dice);
+        said.iter().for_each(|own| tells(own));
+        let all = hands.into_iter().chain(drivers);
+        found.extend(all.map(|own| (own, stands[at].place())));
+    }
+    found
+}
+
+/// What drives on the *fields* of the farm, and what is to be said of it.
+fn drivers(
     game: &Game,
     all: &FieldHands,
     fields: &Fields,
     cfg: &str,
-) -> (Vec<(Actor, Place)>, Vec<String>) {
+    dice: &Dice,
+) -> (Vec<Actor>, Vec<String>) {
+    let (vehicles, limits) = all.vehicles(fields.owner);
+    if vehicles.is_empty() {
+        return (Vec::new(), Vec::new());
+    }
+    let (Some(drives), Some(rules), Some(size)) = (&all.drives, &all.rules, all.size) else {
+        let lost = all.lost.iter().map(|own| format!("NOT DRAWN: what drives there: {own}"));
+        return (Vec::new(), lost.collect());
+    };
+    let (Some(&walks), Some(&rests)) = (rules.walks.first(), rules.works.first()) else {
+        return (Vec::new(), Vec::new());
+    };
+    let mounts = cast::mounts(game);
+    let mounts = mounts.as_deref();
+    let rules = farm_drivers::Rules { drives, limits, plays: [walks, rests], size, mounts };
+    let yard = farm_drivers::Yard { cfg, fields: &fields.stands, added: &fields.added };
+    farm_drivers::of(game, vehicles, &yard, &rules, dice)
+}
+
+/// Those who work on the *fields* of the farm with that file, as it sees them, and what is to be
+/// said of them.
+fn of(
+    game: &Game,
+    all: &FieldHands,
+    fields: &Fields,
+    cfg: &str,
+    dice: Dice,
+) -> (Vec<Actor>, Vec<String>) {
     let hands = all.of(fields.owner);
     let mut said: Vec<String> = Vec::new();
-    for own in all.vehicles(fields.owner) {
-        said.push(format!("NOT DRAWN: what drives on these fields in the game: {own}"));
-    }
     if hands.is_empty() {
         said.push("no farm hands come here in the game: who is on a pasture belongs to it".into());
         return (Vec::new(), said);
@@ -357,24 +501,34 @@ pub fn of(
     let farm = around(game, cfg);
     let farm = farm.map(|own| [[own[0][0], own[2][0]], [own[0][1], own[2][1]]]);
     let ground = Ground { fields: grounds, farm };
-    let chance = Chance(Dice::of(&format!("fields of {cfg}")));
+    let chance = Chance(dice);
     // Anno 117: all kinds together, and which one each is by how many of each there are.
     let mixed: Vec<Look> = hands
         .iter()
         .enumerate()
-        .map(|(at, own)| Look { guid: at as i64, file: String::new(), weight: own.many.into() })
+        .map(|(at, own)| Look {
+            guid: at as i64,
+            file: String::new(),
+            weight: own.many.into(),
+            unit: None,
+        })
         .collect();
     let mut found = Vec::new();
     // The file of each look is read once, however many of them there are.
     let mut does_as = HashMap::new();
+    // With a tractor barn others come, in another number (0x140beee60).
+    let has_barn = fields.added.iter().any(|own| own.0 == BARN);
     for (at, own) in hands.iter().enumerate() {
-        for _ in 0..own.many {
+        let many = own.with_tractor.filter(|_| has_barn).unwrap_or(own.many);
+        for _ in 0..many {
             let kind = match rules.wanders {
                 Some(_) => picked(&mixed, chance.0.roll()).map_or(at, |own| own.guid as usize),
                 None => at,
             };
             let own = &hands[kind];
-            let Some(Look { file, .. }) = picked(&own.looks, chance.0.roll()) else { continue };
+            let Some(Look { file, unit, .. }) = picked(&own.looks, chance.0.roll()) else {
+                continue;
+            };
             let does = does_as
                 .entry((kind, file.clone()))
                 .or_insert_with(|| does(game, file, own, rules, size));
@@ -387,9 +541,10 @@ pub fn of(
                 None => ground.rounds(does, own.works_for, &chance),
             };
             // Not all at once: each somewhere in its round.
-            let told = told.map(|own| own.from((own.lasts() * chance.share()).floor()));
-            if let Some(told) = told.and_then(|own| own.timeline()) {
-                found.push((Actor::going(file.clone(), told.sized(size)), Place::default()));
+            let told =
+                told.and_then(|own| own.begun((own.lasts() * chance.share()).floor()).timeline());
+            if let Some(told) = told.and_then(|own| cast::smoothed(game, *unit, own)) {
+                found.push(Actor::going(file.clone(), told.sized(size)));
             }
         }
     }
@@ -401,6 +556,7 @@ pub fn of(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use anno_files::layouts::{Drawn, Layout};
 
     const WANDERS: Wanders = Wanders { least: 0.5, most: 3.0, tries: 5, of: 101, each: 5 };
 
@@ -509,24 +665,105 @@ mod tests {
         let mean = ways.iter().sum::<f64>() / 4000.0;
         assert!((mean - 1.75 * 2.0 / 3.0).abs() < 0.04, "{mean}");
     }
+
+    /// Where a *stand* that is seen from *middle* is in the scene.
+    fn put(stand: &Stand, middle: &Stand) -> Stand {
+        let [x, z] = there(middle, [-stand.x, stand.z]);
+        let turn = stand.turn + middle.turn;
+        Stand { cfg: stand.cfg.clone(), x: -x, z, turn, ..Stand::default() }
+    }
+
+    #[test]
+    fn a_field_is_where_its_farm_sees_it() {
+        let middle = Stand { x: 12.0, z: -5.0, turn: 90.0, ..Stand::default() };
+        let own = Stand { x: 3.0, z: 1.5, turn: 45.0, ..Stand::default() };
+        let again = from_there(&put(&own, &middle), &middle);
+        assert!((again.x - own.x).abs() + (again.z - own.z).abs() < 1e-9 && again.turn == 45.0);
+        // Somebody at that field is there in the scene, too, when he stands where the farm does.
+        let seen = there(&own, [0.5, 0.25]);
+        let mut place = middle.place();
+        let position = [seen[0], 0.0, seen[1]];
+        place.then(Place { position, ..Place::default() });
+        let [x, z] = there(&put(&own, &middle), [0.5, 0.25]);
+        let [a, _, b] = place.position;
+        assert!((a - x).abs() + (b - z).abs() < 1e-9, "{a} {b} {x} {z}");
+    }
+
+    /// The ground of a drawn field in a layout, by its parts: `fences` says how they lie.
+    fn parts(own: &Layout, field: &Drawn) -> Vec<Triangle> {
+        let covered = field.covers.iter().enumerate().filter(|own| *own.1);
+        let parts = covered.map(|(at, _)| {
+            let (row, tile, part) = (at / field.size[0], at % field.size[0] / 4, at % 4);
+            let [x, z] = [field.corner[0] + tile as f32, field.corner[1] + row as f32];
+            let corner = |at: usize| [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]][at % 4];
+            [corner(part + 1), corner(part + 2), [0.5, 0.5]].map(|[right, down]| {
+                let [x, _, z] = own.seen([x + right, 0.0, z + down]);
+                [f64::from(x), f64::from(z)]
+            })
+        });
+        parts.collect()
+    }
+
+    /// All farms that the games ship an arrangement of, two of each beside each other and turned.
     /// Every farm that the games ship with fields, over two minutes: who is where, by the rule.
     #[test]
     #[ignore = "needs the installed games: ANNO_GAMES"]
     fn the_farms_of_the_games_are_worked_on() {
+        let size = |own: &[Triangle]| {
+            own.iter().map(|[a, b, c]| side(*a, *b, *c).abs() / 2.0).sum::<f64>()
+        };
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let shelf = crate::shelf::Shelf::read(folder.as_ref()).unwrap();
-            let hands = FieldHands::read(&shelf.game).unwrap();
+            let hands = shelf.field_hands().unwrap();
             let owners = shelf.modules().unwrap();
+            let ways = &hands.rules.as_ref().unwrap().walks;
             for cfg in owners.all.iter().filter_map(|own| own.files.first()) {
                 let farm = crate::fields::Farm::of(&shelf.game, owners, &shelf.layouts, cfg);
                 let Some(farm) = farm else { continue };
-                let wanted: u32 = hands.of(farm.fields.owner).iter().map(|own| own.many).sum();
-                let (found, said) = of(&shelf.game, &hands, &farm.fields, cfg);
-                let [stands, drawn] = [farm.fields.stands.len(), farm.fields.drawn.len()];
+                let layouts = shelf.layouts.of(&shelf.game, owners, cfg);
+                let layout = layouts.into_iter().find(|own| own.from == farm.from).unwrap();
+                let drawn = layout.drawn.iter().filter(|own| !own.is_fence);
+                let drawn: Vec<Triangle> = drawn.flat_map(|own| parts(layout, own)).collect();
+                let middles = [
+                    Stand { x: 100.0, z: -40.0, turn: 90.0, ..Stand::default() },
+                    Stand { x: -100.0, z: 30.0, turn: 0.0, ..Stand::default() },
+                ];
+                let stands: Vec<Stand> = middles
+                    .iter()
+                    .flat_map(|to| farm.stands.iter().map(move |own| put(own, to)))
+                    .collect();
+                let own = owners.of(cfg).unwrap();
+                let wanted: u32 = hands.of(own.guid).iter().map(|own| own.many).sum();
+                let found = farms(owners, hands, &stands);
+                let name = cfg.rsplit('/').next().unwrap();
+                if wanted == 0 {
+                    assert!(found.is_empty(), "{cfg}");
+                    continue;
+                }
+                assert_eq!(found.len(), 2, "{cfg}");
+                for (_, fields) in &found {
+                    let laid = fields.drawn.concat();
+                    let away = (size(&laid) - size(&drawn)).abs();
+                    let hidden = drawn.iter().filter(|[a, b, c]| {
+                        let middle = [0, 1].map(|axis| (a[axis] + b[axis] + c[axis]) / 3.0);
+                        !laid.iter().any(|own| covers(own, middle))
+                    });
+                    let hidden = hidden.count();
+                    println!(
+                        "{:?} {name}: {} fields, {} pieces on {:.2} tiles, {away:.4} away from \
+                         the layout, {hidden} parts missed",
+                        shelf.game.which,
+                        fields.stands.len(),
+                        fields.drawn.len(),
+                        size(&laid),
+                    );
+                    assert!(away < 0.01 && hidden == 0, "{cfg}");
+                }
+                let clock = std::time::Instant::now();
+                let all = in_scene(&shelf, &stands);
+                let took = clock.elapsed().as_secs_f64() * 1000.0;
                 let (mut walks, mut works, mut unseen) = (0, 0, 0);
-                let ways: std::collections::HashSet<i64> =
-                    hands.rules.as_ref().unwrap().walks.iter().copied().collect();
-                for (one, _) in &found {
+                for (one, _) in &all {
                     for ms in (0..120_000).step_by(1000) {
                         let now = ms % one.timeline.length;
                         unseen += usize::from(one.timeline.opacity(now as f64 / 1000.0) < 1.0);
@@ -535,15 +772,14 @@ mod tests {
                         *(if is_going { &mut walks } else { &mut works }) += 1;
                     }
                 }
-                let name = cfg.rsplit('/').next().unwrap();
                 println!(
-                    "{:?} {name}: {stands} + {drawn} fields, {} of {wanted} workers; of their \
-                     seconds {works} at work, {walks} on the way, {unseen} fading; {said:?}",
-                    shelf.game.which,
-                    found.len(),
+                    "  {} of 2 x {wanted} workers, {took:.0} ms; of their seconds {works} at \
+                     work, {walks} on the way, {unseen} fading",
+                    all.len()
                 );
-                if stands + drawn > 0 {
-                    assert_eq!(found.len(), wanted as usize, "{cfg}");
+                let some = &found[0].1;
+                if !some.stands.is_empty() || !some.drawn.is_empty() {
+                    assert_eq!(all.len(), 2 * wanted as usize, "{cfg}");
                 }
             }
         }

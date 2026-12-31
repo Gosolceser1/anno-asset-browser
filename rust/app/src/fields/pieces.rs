@@ -93,7 +93,7 @@ impl Rules {
             |at: u64, own: &[u8]| Some((at + 7).wrapping_add_signed(number(own, 3)? as i32 as i64));
         let table = |at: u64| {
             let own = exe.read(at, ROWS * ROW).filter(|own| own.len() == ROWS * ROW)?;
-            let row = |(at, own): (usize, &[u8])| {
+            let row = |(at, own): (usize, &[u8; ROW])| {
                 let name = u64::from_le_bytes(own[8..16].try_into().ok()?);
                 // The name says which parts are there, so an exe with another table is noticed.
                 let name = exe.text(name)?;
@@ -105,7 +105,7 @@ impl Rules {
                 let turn = number(own, 24)? as i32;
                 fits.then_some(Row { list: number(own, 0)? as usize, turn })
             };
-            own.chunks_exact(ROW).enumerate().map(row).collect::<Option<Vec<_>>>()
+            own.as_chunks::<ROW>().0.iter().enumerate().map(row).collect::<Option<Vec<_>>>()
         };
         let tables = [table(leads(first, &code)?)?, table(leads(second, &other)?)?];
         let (_, own) = exe.located(MIXES.0, MIXES.1)?;
@@ -196,6 +196,21 @@ fn named(path: &str) -> Option<(usize, [usize; 2])> {
     let size = own.starts_with(b"tr").then(|| number(&own[3..])).flatten()?;
     let lies = usize::from(own[2].eq_ignore_ascii_case(&b'v'));
     Some((TRIANGLES[lies], [size, size]))
+}
+
+/// The ground under the piece with that file as it lies unturned, from its place: what `Folder`
+/// takes of the field for it, told by its name alone. None: it is no such piece.
+pub fn covered(file: &str) -> Option<Vec<[[f64; 2]; 3]>> {
+    let (row, [wide, deep]) = named(file)?;
+    let [x, z] = [wide, deep].map(|own| own as f64);
+    if TRIANGLES.contains(&row) {
+        return Some(vec![[[0.0, 0.0], [x, 0.0], [0.0, z]]]);
+    }
+    let [x, z] = [x / 2.0, z / 2.0];
+    let corners = [[-x, -z], [x, -z], [x, z], [-x, z]];
+    // The first part of a tile lies between its second corner and the third.
+    let part = |at: usize| [corners[(at + 1) % 4], corners[(at + 2) % 4], [0.0, 0.0]];
+    Some((0..PARTS).filter(|at| row >> at & 1 == 1).map(part).collect())
 }
 
 impl<'a> Folder<'a> {
@@ -347,8 +362,9 @@ struct Field {
 impl Field {
     fn new(covers: &[bool], wide: usize) -> Self {
         let wide = wide / PARTS;
-        let bits = |own: &[bool]| own.iter().rev().fold(0, |sum, own| 2 * sum + usize::from(*own));
-        let tiles: Vec<usize> = covers.chunks_exact(PARTS).map(bits).collect();
+        let bits =
+            |own: &[bool; PARTS]| own.iter().rev().fold(0, |sum, own| 2 * sum + usize::from(*own));
+        let tiles: Vec<usize> = covers.as_chunks().0.iter().map(bits).collect();
         Self { wide, rows: tiles.len().checked_div(wide).unwrap_or(0), tiles }
     }
 
@@ -408,6 +424,17 @@ pub mod tests {
     fn files() -> Vec<String> {
         let own = ["01x01_v1", "02x02_v1", "02x02_v2", "tri02_v1", "x000_v1", "x00x", "x0xx_v2"];
         own.map(|own| format!("data/barley_ground_{own}.cfg")).into()
+    }
+
+    #[test]
+    fn a_piece_tells_the_ground_under_it() {
+        let of = |own: &str| covered(&format!("data/barley_ground_{own}.cfg"));
+        let size = |own: &str| of(own).map(|own| own.len());
+        // Of one tile the last part, at its upper side; and a whole one has four, however large.
+        assert_eq!(of("x000_v1"), Some(vec![[[-0.5, -0.5], [0.5, -0.5], [0.0, 0.0]]]));
+        assert_eq!([size("x00x"), size("x0xx_v2"), size("02x04_v1")], [Some(2), Some(3), Some(4)]);
+        assert_eq!(of("tri02_v1"), Some(vec![[[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]]));
+        assert_eq!(of("fence"), None);
     }
 
     /// The numbers are what the game's own function gave (`anno_research 117 run 0x142641f70`).

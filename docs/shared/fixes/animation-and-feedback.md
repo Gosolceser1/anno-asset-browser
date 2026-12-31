@@ -1513,7 +1513,7 @@ Record: 0x20 bytes in vector `area+0x28..0x30`, cap `area+0x40=32`; `+0` state i
   - Walk event passed to `0x143d3c2f0(arg4)` (used by `0x143d618a0`→`0x1438c3db0` event resolver): **24 CitylifeWalkWorker** for Woodcutter/CoalWorker cut task; **39 CitylifeHunterWalking** when task kind +0x78==2 (collect); **184 CitylifeWoodworkerBucketWalk** for WoodworkerType 1 (ResinWorker). Event resolver filter accepts only CFG_Sequences present in the model cfg, else GlobalBalancing Default.
 - **Work event chosen by `0x143d40b20` (`0x143d40b3e..b89`):** if actor state == 3 return; if `handler+0x70 == 1` (ResinWorker) → event **183** (`CitylifeWoodworkerBucketInteract`); else if `+0x70` in {0,2}: `+0x78==0` → **50 Plant**, `==1` → **49 Cut**, `==2` → **48 Collect**; default → 1; calls `0x151093d70(actor, eventId, 0)`, sets state 4. Constants bytes: `BA B7 00 00 00` (183), `BA 30 00 00 00` (48), `BA 31 00 00 00` (49), `BA 32 00 00 00` (50), `C6 43 74 04`.
 - **Shipped sequence resolution by `SequenceEvents` (GlobalBalancing 2001270, datasets counted by place):**
-  - Event places: 48 `CitylifeWoodcutterCollect` (Id 85), 49 `CitylifeWoodcutterCut` (Id 86), 50 `CitylifeWoodcutterPlant` (Id 87), 24 `CitylifeWalkWorker` (Id 37), 39 `CitylifeHunterWalking` (Id 51), 183 `CitylifeWoodworkerBucketInteract` (Id 182), 184 `CitylifeWoodworkerBucketWalk` (Id 183). GlobalBalancing entries: assets.xml L178569-178617 (Collect/Cut/Plant); 183/184/39 have **no** GlobalBalancing entry (job 152 note lists them absent) → fallback ContainerValues `ActionTag Legacy / InfoTag LegacyIdle / Variant 1` = packed `(0<<24)|(0<<8)|1 = 1`.
+  - Event places: 48 `CitylifeWoodcutterCollect` (Id 85), 49 `CitylifeWoodcutterCut` (Id 86), 50 `CitylifeWoodcutterPlant` (Id 87), 24 `CitylifeWalkWorker` (Id 37), 39 `CitylifeHunterWalking` (Id 51), 183 `CitylifeWoodworkerBucketInteract` (Id 182), 184 `CitylifeWoodworkerBucketWalk` (Id 183). GlobalBalancing entries: assets.xml L178569-178617 (Collect/Cut/Plant); 183/184/39 have **no** GlobalBalancing entry (**WRONG for 39, 2026-12-30: it has one, assets.xml line 178457, 100694785; 183 and 184 have none**) (job 152 note lists them absent) → fallback ContainerValues `ActionTag Legacy / InfoTag LegacyIdle / Variant 1` = packed `(0<<24)|(0<<8)|1 = 1`.
   - Packed ID formula `(actionId<<24)|(infoId<<8)|variant` from shipped `SequenceAction`/`SequenceInfo` Ids (Neutral 6, Transport 12, Work 15; Legacy 0; LegacyWork 2, Idle 110, Walk 123, Farm 126, Neutral 131, Axe 300; dataset places vs Ids: see tables). Resolved sequences in all checked worker cfgs (Roman `worker_lean_m_01.cfg`/`m_02`, `resident_tier01_muscular_m_01`, `resident_tier01_lean_f_01`; Celtic `worker_lean_m_01`/`worker_muscular_m_01`; Egypt `worker_lean_m_01/m_02` etc.; values shown for Roman `worker_lean_m_01.cfg`):
     - **Cut (event 49):** Sequences item 513 (`Legacy/LegacyWork/1`) absent in worker cfgs; Default `Work/Axe/1` = **251,735,041** present: Looped 1, Speed 1, max EndTime 2099 ms (some cfgs 2144), AnimationID 42 `work_hack_stone_01.rdm` (some cfgs ID 40 same name), Track Type 2 `0..2070 Condition 16384` → `axe_02` visible, Track Type 1 particle `1100..2099`.
     - **Collect (event 48):** item 515 (`Legacy/LegacyWork/3`) absent; item `Work/Farm/1` = **251,690,497** present: Looped 1, Speed 1, max EndTime 6000 ms (Roman lean 01; 13333 in `worker_lean_m_02`/Celtic muscular), AnimationID 46 `work_pick_bushes_01.rdm`, Type 2 `0..6000 Condition 67108864` → `basket_02` visible. Default `Transport/Neutral/3` packed 201360131 absent in all checked cfgs.
@@ -1581,7 +1581,7 @@ Record: 0x20 bytes in vector `area+0x28..0x30`, cap `area+0x40=32`; `+0` state i
 ### UNKNOWN / not checked
 
 - Command 177 handler `0x14a366210` lies in protected/obfuscated `0x14a364828` (27,656 B): how it places/sets the tree prop scale/growth flag is unread; only its 5-dword payload `(4, x, z, scale f32, int)` (`0x1422c5570`) and the subsequent readable byte-5 prop-helper ramp are proven.
-- Events 183/184 (`CitylifeWoodworkerBucketInteract/Walk`) and 39 (`CitylifeHunterWalking`) have no GlobalBalancing entries; fallback packed `1` (`Legacy/LegacyIdle/1`) is absent in the checked worker cfgs → what clip plays for ResinWorker and collect walks is UNKNOWN. Plant event 50 is unreachable from this round path (task kinds only 1/2).
+- Events 183/184 (`CitylifeWoodworkerBucketInteract/Walk`) and 39 (`CitylifeHunterWalking`; **WRONG, 2026-12-30: 39 has an entry, assets.xml line 178457, 100694785**) have no GlobalBalancing entries; fallback packed `1` (`Legacy/LegacyIdle/1`) is absent in the checked worker cfgs → what clip plays for ResinWorker and collect walks is UNKNOWN. Plant event 50 is unreachable from this round path (task kinds only 1/2).
 - Writer of `i[area+0x94]` (WoodworkerType/gate initialized to 3 in ctor `0x1433c59b0`) not found; with 3 no records/feedback; how it becomes 0/1/2 (presumably region WoodcutterConfig/WoodworkerType) UNKNOWN.
 - Exact actor state machine behind `0x1510b9f30` (states 1..4 etc.), `0x143d40fb0` scatter spot near building, exact visible walk speed/path length vs 15 s lead, and whether the visible worker reaches the tile exactly at timer are not fully decoded (marked INFERRED/UNKNOWN). **[Job 162, 2026-12-29: walk speed factor resolved via 0x143d618a0 (property 466 SpeedSource: default 0.25 / cfg sequence Speed 0.3 for walk seq 100694785); W_out = i[q[handler+0x20]+0x20] ms from planner; progress advances by 100 ms per handler update (or 100×ticks since last actor tick, max 10) × half[handler+0x28]=1.0; state 5 vanishes at progress >= W; BaseSpeed of the copied Movement descriptor remains INFERRED (properties default 1 × 0.3); see "Job 162".]**
 - Per-frame delta value `i[q[q[0x14746f610]+0x3dc8]+0x34]` units presumed ms (matches 5000/1000 constants); no game frame observed.
@@ -2744,7 +2744,7 @@ if FertilizerModule GUID (block+0x78) != 0 and its BuffFactory block found:
     s_1fc = int( float(basePct + prodPct) / 100 · float(MainLimit) )
 record+0x40 = MainLimit; record+0x44 = s_204; record+0x48 = 0; record+0x4C = s_1fc
 ```
-Shipped: AdditionalModule 269848 (tractor barn) `Motorizable Tractor`; buffs `269980 TractorBuff_Fields` ModuleLimitPercent 50, `269979 TractorBuff_Normal` 0 → bonusA = `50·144/100 = 72` for Cotton (MainLimit 144 → cap 216). FertilizerModule 25241 BuffFactory ProductionBuffs 25713 with empty ModuleOwnerUpgrade → bonusB = 0.
+**[WRONG, 2026-12-30: not the barn has `Motorizable`. `0x140ee653e` asks the asset in `ebx` for its `ModuleOwner` (`0x14200c590`) and `0x140ee6586` the same `ebx` for its `Motorizable`: the farm itself; so in the shipped files, where 45 farms and no module say it.]** Shipped: AdditionalModule 269848 (tractor barn) `Motorizable Tractor`; buffs `269980 TractorBuff_Fields` ModuleLimitPercent 50, `269979 TractorBuff_Normal` 0 → bonusA = `50·144/100 = 72` for Cotton (MainLimit 144 → cap 216). FertilizerModule 25241 BuffFactory ProductionBuffs 25713 with empty ModuleOwnerUpgrade → bonusB = 0.
 
 ### F4. Spawner tick — `0x140bef4e0` (vtable slot 0 of area spawner)
 ```
@@ -5532,6 +5532,94 @@ Viewer facts are read-only from current `rust/`; no viewer code changed. `rust/f
 - **Not run:** no game frame, no viewer frame, no picture, no Binary Ninja; static exe/data only. No Anno 1800 value used.
 
 **Ran 2026-12-30:** `117 about`/`short`/`code`/`bytes`/`field` on all addresses above (all below `0x1478ed000`; `about`/`short` callee notes touching protected code marked as leads only), `both about DeconstructionEffectDuration` etc. not needed here; repository read-only checks in `rust/app/src/next_scene.rs`, `simpler.rs`, `rust/files/src/game.rs`, `rust/files/src/mesh_levels.rs`, `rust/render/src/textures.rs`, `rust/render/src/looks.rs`. Scratch working files in `job221parent` under Temp; no repo file edited except this merge and old-doc marks.
+
+## S33: how carts and people take their way between the buildings (2026-12-30, read in today's exes)
+
+The user: "animations are rough from original game", "People and carts". Our carts, field hands, drivers, woodcutters and hunters went at
+one speed, began and stopped at once and turned at each corner in one picture. The games plan each way first.
+
+**What the game does.** The unit gets the points of its way, copies the block of numbers of its `UnitType`, puts its own speed in, and
+calls the planner that people of a building use, too.
+
+| | Anno 1800 | Anno 117 |
+| --- | --- | --- |
+| makes the way of one unit from its points | `0x141883e30` | `0x143d3cec0` |
+| writes the blocks when the manager is made | `0x140ee1610` (person from `0x140ee165c`, vehicle from `0x140ee1747`), 0x98 bytes each from +0x624e8 | `0x143c46aa0` (from `0x143c46ab6`), 0x74 bytes each from +0x6430 |
+| planner that speeds up, brakes, rounds corners | `0x141c17090`, called at `0x14188460e` | `0x1404ed6f0`, called at `0x143d3d56b` |
+| plain planner, one speed | not called here | `0x1404ec3d0`, called at `0x143d3d530` when bit 1 at +0x29 is set |
+
+Used by us: `rust/files/src/people/unit_ways.rs` reads the blocks at run time and calls our `Planner` (`movement.rs`); one sees soft
+starts and halts and round corners. Found again after a game update by the instruction bytes in that file.
+
+| Number (place in the block, 1800 / 117) | 1800 person | 1800 vehicle | 117 person | 117 vehicle |
+| --- | --- | --- | --- | --- |
+| speeding up, tiles/s² (+0x2c / +8) | 1 | 1 | 1 | 1 |
+| braking (+0x30 / +0xc) | -1 | -1 | -1 | -1 |
+| turning, radians/s (+0x34 / +0x10) | 1.571 | 1.571 | 2.356 | 1.571 |
+| turning on the spot (+0x38 / +0x14) | 1.571 | 1.571 | 1.571 | 1.571 |
+| radius of a corner, tiles (+0x3c / +0x18) | 0.4 | 0.5 | 0.4 | 0.5 |
+| how much slower in a corner (+0x44 / +0x20) | 0.4 | 0.4 | 0.4 | 0.4 |
+| how far one may go while turning at first, percent (+0x48 / +0x24) | 100 | 100 | 100 | 100 |
+| how close the points of an arc lie (+0x4c / +0x28) | 0 | 1 | 0 | 1 |
+| the plain planner (+0x29, bit 1) | no such choice here | no | **yes** (`0x143c46b5b` `0c 02`) | no |
+
+The numbers are a record: our program reads them from the exe. `UnitType` is a tag of the unit's own asset (`TrafficFeedbackUnit`),
+`Person` where it says nothing (properties.xml).
+
+**Formula of the speed in a corner (117, `0x1404ee31a`; 1800's twin in `0x141c17090`):**
+`speed = max(0.1, (1 - c) * min(d / radius, 1) * slower + (1 - slower)) * own speed`, c and d from the angle and the lengths beside the
+corner; the planner in `movement.rs` has it whole.
+
+**A cart's place in time (1800, `0x14188e6d4`):** `ms on the way = all ms of the planned way * share of the trip's time that is over`. So
+the planned way is stretched to the time the game reckoned for the trip; a cart that waits behind another loses share and catches up (S32).
+
+**How long a walk takes.** People and drivers take the time of the planned way: speeding up, braking and turning on the spot come on top
+of length / speed. Woodcutters and hunters are OURS here: their ways are fitted into the time told, because a tree or an animal waits.
+
+**Measured** (`how_evenly_all_walk_and_drive`, 60 pictures a second, 240 s each; how many carts of Anno 117 there are goes by the dice,
+504 to 632, before as after):
+
+| | turns over 5 degrees in one picture, before | after | whole speed at once, before | after |
+| --- | --- | --- | --- | --- |
+| Anno 1800 carts (505) | 44,428 | 2,336 | 2,298 | 282 |
+| Anno 1800 field hands (1,444) | 5,387 | 40 | 5,794 | 523 |
+| Anno 117 carts | 17,537 to 21,965 | 939 to 1,167 | 1,656 to 2,137 | 540 to 840 |
+| Anno 117 field hands (540) | 4,346 | 853 | 1,631 | 1,727 |
+
+Anno 117's people keep one speed in the game itself (the plain planner), so they still start and stop at once. What turns at once now: a
+cart that begins its way (it looks along the way at once, as in the game) and the place where a round begins again. NOT mended: the feet;
+a cart of Anno 1800 goes 2 to 5.8 times what its feet cover (job 231).
+
+## Who is on the fields of a farm: every one drawn for itself (S34, 2026-12-30)
+
+User: "on the farm fields feedbacks are incorrect. they look the same in the game all different".
+
+- **What was wrong (ours).** `People` remembered its random source by the name of the file, so all fields of a farm
+  with the same file got the same people and animals, with the same sequences, in step. Now it remembers it by file and
+  place (`People::on_at`): each field draws its own, and the same place keeps them when it is drawn again.
+- **How the games do it:** one random source, from which every object draws in turn. For the hands who walk about:
+  - Anno 1800, the spawner's step `0x140bef4e0` (its call at `0x140bef99e`) makes one unit at a time with `0x141888b90`.
+    That draws a number from 0 to 1 (`0x141888c74`, `0x141fa9690(rng, 0, 1)`) and takes the first unit of the class at
+    which the sum of the shares, `sum(RelativeProbability of the units up to it) / sum of all`, reaches it
+    (`0x141888c90` to `0x141888cb1`; at most 8 units, and the last one needs no comparison). It then writes the class
+    into the unit (`+0x54`). Our program: `chain_carts::picked` in `rust/app/src/field_workers.rs`, for each hand.
+  - Anno 117, the spawner's step `0x143d4a440` asks `0x143d4a280` for the class: a list of (class, how many of it), of
+    which one is drawn by that number as its weight (`0x143d6df20` with the sum of all). `0x143d419b0` then makes the
+    unit. Our program: `mixed` in the same file.
+  - Both were right in our program already: a hand has its own model, work and moment. A unit is one model
+    (`TrafficFeedbackUnit/CfgPath`); it has no variations of its own.
+
+| Farm, all farms counted: 0 copies after | who belongs to the fields | had a copy in step before |
+|---|---|---|
+| Anno 1800 agriculture_04 | 15 | 15, up to 8 the same |
+| Anno 1800 agriculture_colony01_08 | 48 | 48, up to 24 the same |
+| Anno 1800 agriculture_colony01_09 | 96 | 80, up to 5 the same |
+| Anno 117 pasture_wool | 26 | 16, up to 2 the same |
+| Anno 117 pasture_pigs | 44 | 27, up to 3 the same |
+| Anno 117 marsh_aurochs | 70 | 70, up to 5 the same |
+
+The hands who walk about had no copy in step before either (6 to 18 a farm). Counted by
+`how_alike_those_on_the_fields_are` in `rust/app/src/smooth.rs`.
 
 ## Job 231 — Anno 1800 and Anno 117, each in its own exe: how fast a street unit's walking clip plays (2026-12-30; 231A Anno 1800 clip speed + writers, 231B Anno 1800 cart/horse/wheels, 231C Anno 117 own exe)
 

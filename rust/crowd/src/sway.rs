@@ -186,8 +186,10 @@ impl Sway {
     /// Go on to the *moment*; *found* gets where each lamp is.
     ///
     /// # Safety
-    /// The list is as long as it says.
+    /// The list is as long as it says and stays unchanged during the call.
     pub unsafe fn step(&mut self, moment: &Moment, found: &mut [Swung]) -> Option<()> {
+        // SAFETY: the caller promises that the list is as long as it says and unchanged during the
+        // call.
         self.step_all(moment.seconds, unsafe { moment.hosts.read() }?, found)
     }
 

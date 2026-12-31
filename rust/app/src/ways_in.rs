@@ -34,7 +34,7 @@ impl WaysIn {
         let (from, each) =
             if model.rest.is_empty() { (&model.numbers, model.each) } else { (&model.rest, 3) };
         let triangles = || {
-            model.first_like.chunks_exact(3).map(|own| -> [Way; 3] {
+            model.first_like.as_chunks::<3>().0.iter().map(|own| -> [Way; 3] {
                 [0, 1, 2].map(|corner| {
                     let at = own[corner] as usize * each;
                     [0, 1, 2].map(|axis| f64::from(from[at + axis]))

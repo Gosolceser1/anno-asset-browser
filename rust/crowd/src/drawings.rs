@@ -87,7 +87,13 @@ mod tests {
 
     /// Two pieces, the first cut at 3 into itself and number 2.
     fn split() -> Split {
-        let thing = |piece| Thing { room: [0.0; 6], triangles: Vec::new(), piece, like: None, base: [0.0; 6] };
+        let thing = |piece| Thing {
+            room: [0.0; 6],
+            triangles: Vec::new(),
+            piece,
+            like: None,
+            base: [0.0; 6],
+        };
         Split {
             piece_of: Vec::new(),
             numbers: Vec::new(),

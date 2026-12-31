@@ -34,7 +34,7 @@ pub struct Hook {
 enum On {
     /// The bone of the figure, where its joint is while the mesh stands as it was made, how large
     /// what is around both is, and the way back from what the joint is in.
-    Joint { bone: usize, bind: Matrix, scale: [f64; 3], out: Matrix },
+    Joint { bone: usize, bind: Box<Matrix>, scale: [f64; 3], out: Box<Matrix> },
     /// Whose way it goes.
     Role(usize),
     /// It only turns by itself, or grows with the object that is open.
@@ -71,7 +71,8 @@ impl Figure {
         let bind = own.skeleton.as_ref()?.stand(&still, joint)?;
         let parent = hung.parent.matrix();
         let (scale, out) = (sizes(&parent), back(&parent)?);
-        let on = On::Joint { bone: own.first + joint, bind, scale, out };
+        let on =
+            On::Joint { bone: own.first + joint, bind: Box::new(bind), scale, out: Box::new(out) };
         Some(Hook { root: Some(own.root), on, place, turns })
     }
 

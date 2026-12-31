@@ -1,6 +1,8 @@
 //! What breaks in an effect, and what its pieces hit: they go their own ways then, whole or in
 //! chunks, with who stands on them (exploded_motion._broken, shards.Shards.place and
 //! collisions.Collisions.poses).
+use std::cmp::Ordering;
+
 use crate::effect_calls::{BreakCalls, Breaks, Chunk, Leaves, Row, Show, parts, turned};
 use crate::lists::List;
 use crate::turning::{Point, axis_angle};
@@ -71,8 +73,10 @@ impl ApartTold {
     }
 
     /// # Safety
-    /// The lists are as long as they say.
+    /// The lists are as long as they say and stay unchanged during the call.
     unsafe fn read(&self, pieces: &[Piece]) -> Option<Apart> {
+        // SAFETY: the caller promises that both lists are as long as they say and unchanged during
+        // the call; what is kept is copied.
         let (numbers, mut poses) = unsafe { (self.numbers.read()?, self.poses.read()?) };
         let mut found = Apart::default();
         for &number in numbers {
@@ -176,9 +180,13 @@ fn turn_of(pose: &Pose) -> [f64; 4] {
 
 impl Broken<BreakCalls> {
     /// # Safety
-    /// The lists are as long as they say.
+    /// The lists are as long as they say and stay unchanged during the call.
     pub unsafe fn new(told: &Told, count: usize) -> Option<Self> {
+        // SAFETY: the caller of this function promises that the lists of *told* are as long as they
+        // say and stay unchanged during the call; `Broken` keeps copies.
         let (pieces, homes) = unsafe { (told.pieces.read()?, told.homes.read()?) };
+        // SAFETY: as above; the numbers in it are checked below before anything is looked up by
+        // them.
         let riders = unsafe { told.riders.read() }?;
         let known = |number: u32| pieces.iter().find(|own| own.number == number);
         let many: usize = pieces.iter().map(|own| own.count as usize).sum();
@@ -191,6 +199,7 @@ impl Broken<BreakCalls> {
                     && known(own.piece)
                         .is_some_and(|piece| own.chunk == NOWHERE || own.chunk < piece.count)
             });
+        // SAFETY: as above: that promise is for the lists within these two as well.
         let (now, lay) = unsafe { (told.now.read(pieces)?, told.lay.read(pieces)?) };
         fits.then(|| Broken {
             calls: told.calls,
@@ -243,7 +252,7 @@ impl<B: Breaks> Broken<B> {
     /// still stands.
     fn in_film(&self, own: &Piece, first: usize, now: f64, row: &Row) -> Option<Option<Vec<Pose>>> {
         // No number, or not yet: both are no "later".
-        if !(now > own.falls) {
+        if now.partial_cmp(&own.falls) != Some(Ordering::Greater) {
             return Some(None);
         }
         let homes = &self.homes[first..first + own.count as usize];

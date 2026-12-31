@@ -107,8 +107,9 @@ pub struct Round {
     pub tile: usize,
     pub leaves: f64,
     pub arrives: f64,
-    /// When the tree falls; None: it was too young, and they left it.
-    pub fells: Option<f64>,
+    /// Until when they are at work there, and then the tree falls, unless they only gather; None: it
+    /// was too young, and they left it.
+    pub works: Option<f64>,
     /// Anno 117 knows no way home: it is when they arrive.
     pub home: f64,
 }
@@ -149,9 +150,15 @@ impl Grove {
 
     /// For the log.
     pub fn told(&self) -> String {
-        let cuts = self.rounds.iter().filter_map(|own| own.fells);
+        let cuts = self.rounds.iter().filter_map(|own| own.works);
         let cuts = cuts.filter(|own| (0.0..self.lasts).contains(own));
         let first = cuts.clone().fold(self.lasts, f64::min) / 1000.0;
+        if self.lives.iter().all(|own| own.life.cut.is_none()) {
+            let (many, minutes) = (cuts.count(), self.lasts / 60_000.0);
+            return format!(
+                "{many} trees are gathered from in {minutes:.0} minutes, the first until {first:.0} s"
+            );
+        }
         let at_first = |own: &&Stands| own.life.large(0.0).is_some_and(|own| own < 0.75);
         let (stumps, trees) = self.lives.iter().partition::<Vec<_>, _>(|own| own.is_stump);
         let small = trees.into_iter().filter(at_first).count();
@@ -176,7 +183,8 @@ impl Grove {
         for tile in 0..tiles {
             let own: Vec<_> = self.lives.iter().filter(|own| own.tile == tile).collect();
             for now in (0..(self.lasts / 1000.0) as u32).map(|own| f64::from(own) * 1000.0) {
-                let there: Vec<_> = own.iter().filter(|own| own.life.large(now).is_some()).collect();
+                let there: Vec<_> =
+                    own.iter().filter(|own| own.life.large(now).is_some()).collect();
                 // Beside its stump a tree still falls.
                 let falls = |own: &Stands| own.life.cut.is_some_and(|own| own.at < now);
                 let is_well = match there[..] {

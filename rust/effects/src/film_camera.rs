@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 
-use crate::chain_ride;
 use crate::aim::{Aim, EYES, GETS_CLOSE, LOOKS, Stage, along, axes, off, picture_edge};
+use crate::chain_ride;
 use crate::flown::Flown;
 use crate::home::soft;
 use crate::inside::Inside;
@@ -499,7 +499,7 @@ impl Films {
         let near = turns
             + (self.from.zoom - there.zoom).abs()
             + apart(self.from.shift, there.shift) / away;
-        (TURNS_TO * turns).max(shot.comes * (near / NEAR).max(SHORT).min(1.0))
+        (TURNS_TO * turns).max(shot.comes * (near / NEAR).clamp(SHORT, 1.0))
     }
 
     /// Around the model, from where it is now to before its front; then those shots. When it

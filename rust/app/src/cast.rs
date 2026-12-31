@@ -10,7 +10,7 @@ use anno_files::catalogue::Catalogue;
 use anno_files::cfg::{Node, Place};
 use anno_files::game::{Game, Which};
 use anno_files::mounts::{Mount, Mounts};
-use anno_files::people::{Actor, People};
+use anno_files::people::{Actor, People, Timeline, Unit, UnitWays};
 use anno_files::program::Program;
 use anno_files::sequence::{Play, Sequences, Turns};
 
@@ -24,6 +24,8 @@ thread_local! {
     static READ: RefCell<HashMap<PathBuf, Option<Rc<People>>>> = RefCell::default();
     /// What the assets of each game put on their objects: guns, parts of ships, an audience.
     static MOUNTS: RefCell<HashMap<PathBuf, Option<Rc<Mounts>>>> = RefCell::default();
+    /// How the carts and people of each game go on their ways.
+    static UNITS: RefCell<HashMap<PathBuf, Option<Rc<UnitWays>>>> = RefCell::default();
 }
 
 /// An asset, and its name where assets.xml says it.
@@ -57,6 +59,35 @@ pub fn mounts(game: &Game) -> Option<Rc<Mounts>> {
         MOUNTS.with_borrow_mut(|read| read.insert(game.folder.clone(), own.clone()));
         own
     })
+}
+
+/// How carts and people on their ways go in the game, read once. None: not readable, and told.
+pub fn units(game: &Game) -> Option<Rc<UnitWays>> {
+    let known = UNITS.with_borrow(|read| read.get(&game.folder).cloned());
+    known.unwrap_or_else(|| {
+        let tells = |why| say(&format!("NOT DRAWN: who goes between the buildings: {why}"));
+        let own = UnitWays::read(game).map_err(tells).ok().map(Rc::new);
+        UNITS.with_borrow_mut(|read| read.insert(game.folder.clone(), own.clone()));
+        own
+    })
+}
+
+/// All that a *unit* does, each way in it as its game goes it. None: not known how, and told.
+pub fn smoothed(game: &Game, unit: Option<Unit>, told: Timeline) -> Option<Timeline> {
+    let Some(unit) = unit else {
+        say("NOT DRAWN: one between the buildings: it is of a kind whose ways are not known");
+        return None;
+    };
+    Some(units(game)?.smooths(unit, told))
+}
+
+/// `smoothed` for whom something else waits, a tree or an animal: each way takes as long as told.
+pub fn fitted(game: &Game, unit: Option<Unit>, told: Timeline) -> Option<Timeline> {
+    let Some(unit) = unit else {
+        say("NOT DRAWN: one between the buildings: it is of a kind whose ways are not known");
+        return None;
+    };
+    Some(units(game)?.fits(unit, told))
 }
 
 /// What the asset of *file* puts on it, and what it can be: the ships that are built on that hull,

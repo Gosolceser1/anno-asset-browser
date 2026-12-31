@@ -11,6 +11,7 @@ use anno_files::extract::{self, Named, named_by};
 use anno_files::field_hands::FieldHands;
 use anno_files::footprints;
 use anno_files::game::{Game, Which};
+use anno_files::hunters::Hunters;
 use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
 use anno_files::mounts::Mount;
@@ -26,12 +27,14 @@ use anno_files::woodcutters::Woodcutters;
 use anno_files::work_area::{Areas, Tile};
 use anno_sound::names::Names;
 
+use crate::areas;
 use crate::card_facts::CardFacts;
 use crate::cast;
 use crate::daylight::Day;
 use crate::desk::leads::{Lead, Limits};
 use crate::desk::owner::Owners;
 use crate::explosions::Files;
+use crate::field_workers;
 use crate::front::Told;
 use crate::graphics::Graphics;
 use crate::grove::Life;
@@ -94,6 +97,7 @@ pub struct Shelf {
     /// What says how buildings may stand.
     standing: OnceLock<Result<(footprints::Rules, Placement), String>>,
     woodcutters: OnceLock<Result<Woodcutters, String>>,
+    hunters: OnceLock<Result<Hunters, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -175,6 +179,7 @@ impl Shelf {
             kit: OnceLock::new(),
             standing: OnceLock::new(),
             woodcutters: OnceLock::new(),
+            hunters: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -401,6 +406,11 @@ impl Shelf {
         own.as_ref().map_err(String::as_str)
     }
 
+    /// Who goes out from its buildings to hunt; read once.
+    pub fn hunters(&self) -> Result<&Hunters, &str> {
+        self.hunters.get_or_init(|| Hunters::read(&self.game)).as_ref().map_err(String::as_str)
+    }
+
     /// How buildings of this game break; read once.
     fn thrown(&self) -> &Thrown {
         self.thrown.get_or_init(|| Thrown::read(&self.game))
@@ -425,13 +435,18 @@ impl Shelf {
         };
         let mut all: Vec<_> = stands.iter().map(one).collect();
         self.lays_the_ground(&mut all);
+        let hands = field_workers::in_scene(self, stands);
+        let out = if picks.area { areas::in_scene(self, &mut all, goes) } else { Vec::new() };
+        // Nobody works at a ruin.
+        let own: &[&[_]] = if picks.is_ruin { &[] } else { &[&hands, &out] };
+        let goes = [&[goes], own].concat().concat();
         let mut model = std::thread::scope(|own| {
             let land = picks.on_ground.then(|| {
                 let (gives, comes) = std::sync::mpsc::channel();
                 own.spawn(move || on_ground::paints_scene(self, stands, gives));
                 comes
             });
-            Model::of_scene(&self.game, &all, goes, picks, land)
+            Model::of_scene(&self.game, &all, &goes, picks, land)
         })?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();

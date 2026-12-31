@@ -40,10 +40,10 @@ impl Movement {
         let (high, wide) = (long(12)?, long(16)?);
         let size = wide.checked_mul(high)?.checked_mul(8)?;
         let raw = dds.get(128..128usize.checked_add(size)?).filter(|own| !own.is_empty())?;
-        let texel = |raw: &[u8]| {
+        let texel = |raw: &[u8; 8]| {
             std::array::from_fn(|at| half(u16::from_le_bytes([raw[2 * at], raw[2 * at + 1]])))
         };
-        Some(Self { wide, high, texels: raw.chunks_exact(8).map(texel).collect() })
+        Some(Self { wide, high, texels: raw.as_chunks().0.iter().map(texel).collect() })
     }
 
     /// That of a column and a row, both of which it has.

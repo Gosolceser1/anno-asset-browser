@@ -59,8 +59,10 @@ fn row(show: &Show, name: &str, whole: &Block) -> String {
         flaps = show.flaps(at).iter().fold(flaps, |most, own| most.max(own[3]));
     }
     let groups = 0..show.groups().len();
-    let hits: Vec<f64> =
-        groups.flat_map(|own| show.landings(own, 0.0, show.seconds())).map(|own| own.hard).collect();
+    let hits: Vec<f64> = groups
+        .flat_map(|own| show.landings(own, 0.0, show.seconds()))
+        .map(|own| own.hard)
+        .collect();
     let hardest = hits.iter().copied().fold(0.0, f64::max);
     let many = moved.iter().filter(|own| **own).count();
     let of = feet.len();
