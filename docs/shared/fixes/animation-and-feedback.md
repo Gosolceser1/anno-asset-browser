@@ -7079,10 +7079,10 @@ Scope: Anno 117 only, installed `Anno117.exe` build 390 below `0x1478ed000` + sh
 - L4097: **confirmed 2026-12-31** for 183 (`0x143d61740`→protected `0x151093d70`); partly answered for 184 (resolver `0x14497a740` + Legacy decode read below limit → 1000, speed 0.25).
 - L1513/1514/1521/1571/1584: **confirmed 2026-12-31** event choice bytes (`BA B7 00 00 00` at `0x143d40b62`, `B8 B8 00 00 00` at `0x143d408fb`/`0x143d40533`/`0x143d40eda`); no GlobalBalancing entry 183/184; "UNKNOWN which clip" narrowed (walk 184 default 1000 absent in cfg; no clip named).
 - L1838/L1840: **confirmed 2026-12-31** for data + walk resolver; work protected/UNKNOWN.
-- `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` L1198: **lead only, NOT confirmed 2026-12-31** (address ≥ boundary body not read; below-limit thunk `0x143d61740` and readable `0x143d61640` parts confirmed).
-- `docs/shared/plans/show-effects-polish.md` L1273: **confirmed 2026-12-31** data fact; add worker actor/timers exist (class 93866/93897, T=38,333 ms, 15,000 ms at tree).
-- `show-effects-polish.md` L1314: **WRONG, 2026-12-31** — game sends visible worker for 31752/31761 (WoodcutterConfig→class 93866/93897→6 unit cfgs; queue scan creates INTERNAL_Woodcutter handler, actor spawn `0x143d419b0`, walks/waits/works by 0x143d4… timers); only resolvable clip for 184/183 missing (default 1000 absent in all cfgs).
-- `show-effects-polish.md` L1280: **confirmed 2026-12-31** for viewer (`woodcutters.rs` L217 Err; app logs NOT DRAWN); game itself has the worker.
+- `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` L1198: **WRONG as citation / protected body UNKNOWN, 2026-12-31** (old row's protected-body details at/above boundary not readable evidence; below-limit thunk `0x143d61740` and readable `0x143d61640` parts confirmed).
+- `docs/shared/plans/show-effects-polish.md` L1273: **confirmed 2026-12-31** data fact; add game spawns worker actor/timers (class 93866/93897, T=38,333 ms, 15,000 ms at tree); visible clip UNKNOWN (vt13).
+- `show-effects-polish.md` L1314: **refined 2026-12-31 (files/viewer fact confirmed; not whole-line WRONG)** — game spawns a worker actor and handler timers for 31752/31761 (WoodcutterConfig→class 93866/93897→6 unit cfgs; queue scan creates INTERNAL_Woodcutter handler, actor spawn `0x143d419b0`, walks/waits/works by 0x143d4… timers); what he visibly draws when sequence 1000 is missing (events 184/183 default) is UNKNOWN (vt13); viewer draws nobody.
+- `show-effects-polish.md` L1280: **confirmed 2026-12-31** for viewer (`woodcutters.rs` L217 Err; app logs NOT DRAWN); game spawns a worker actor, visible clip UNKNOWN.
 - L4005/L4085: **confirmed 2026-12-31** FreeAreaConfig 10 buildings list; resin uses WoodcutterConfig path, not FreeAreaConfig.
 
 ### Counts
