@@ -25,6 +25,7 @@ use super::acts::Act;
 use super::field::Rect;
 use super::group;
 use super::plot::{ABOVE, LAID, MAY, MAY_NOT};
+use super::street_price::Length;
 use super::street_way::{Ground, Kind, Kinds, Tile, Way};
 use crate::ifo_lines::Colored;
 
@@ -254,7 +255,30 @@ impl Streets {
     }
 
     /// What is told of the one in hand; "": nothing.
-    pub fn says(&self) -> &'static str {
+    pub fn says(&self) -> String {
+        [self.notes().into(), self.costs()]
+            .into_iter()
+            .filter(|own: &String| !own.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
+    /// What the pulled one costs.
+    fn costs(&self) -> String {
+        let Some(hold) = self.hand.as_ref().filter(|_| self.is_pulled()) else {
+            return String::new();
+        };
+        let (guid, by_steps) = (hold.kind.guid, hold.kinds.by_steps);
+        let Some(price) = hold.kinds.prices.get(&guid) else { return String::new() };
+        let there = |own: &Tile| self.all.get(own).copied();
+        let long = match by_steps {
+            true => Length::of_steps(&self.waits, guid, there),
+            false => Length::of_tiles(&self.waits, guid, there),
+        };
+        long.says(price, by_steps)
+    }
+
+    fn notes(&self) -> &'static str {
         let Some(hold) = &self.hand else { return "" };
         match self.refused.is_empty() {
             _ if self.is_refused() => NO_TILE,
@@ -360,7 +384,7 @@ mod tests {
         assert_eq!(own.tile([4.5, 5.2], &taken), [4, 4]);
         assert_eq!(own.tile([4.5, 9.5], &taken), [4, 9]);
         own.goes(Some([4.5, 9.5]), &taken);
-        assert_eq!((own.waits.len(), own.says()), (0, NO_TILE));
+        assert_eq!((own.waits.len(), own.says().as_str()), (0, NO_TILE));
     }
 
     #[test]
