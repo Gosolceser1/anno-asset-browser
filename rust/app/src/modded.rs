@@ -168,6 +168,7 @@ pub fn tells(game: &Game) {
 pub fn changed(game: &Game) -> Vec<String> {
     let mut lines: Vec<String> =
         game.undone().iter().map(|own| format!("NOT DONE: {own}")).collect();
+    lines.extend(lacking(game));
     for own in game.changed() {
         let told = match own.told() {
             Ok(told) => told,
@@ -191,6 +192,19 @@ pub fn changed(game: &Game) -> Vec<String> {
         }
     }
     lines
+}
+
+/// The mods that those of the *game* need and that are not open with them, and whether the player has them.
+fn lacking(game: &Game) -> Vec<String> {
+    let lacks = mods::lacking(game.mods());
+    let has = if lacks.is_empty() { Ok(Vec::new()) } else { mods::installed(&game.folder) };
+    let has = has.unwrap_or_default();
+    let one = |(title, id): (String, String)| {
+        let is_there = has.iter().any(|own| own.known_as().eq_ignore_ascii_case(&id));
+        let place = if is_there { "it is installed: open both" } else { "it is not installed" };
+        format!("MISSING: {title} needs the mod {id}; {place}")
+    };
+    lacks.into_iter().map(one).collect()
 }
 
 /// Say where the player's lists are, which tell the mods that are on and their options.

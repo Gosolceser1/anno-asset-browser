@@ -1362,7 +1362,7 @@ NOT DONE, and told where it shows:
 - `export.bin.xml` of Anno 1800 (11 mods): the tooltips lie in a file that is no text. Told as NOT DONE when the mods are open.
 - Anno 1800: mods that were switched off in the menu of the game, and those that mod.io brings into its own folder. The game keeps
   that choice in an object in memory (`[0x14640f1e8]+0x138`); in which file it lies is UNKNOWN, so nothing is guessed.
-- `ModDependencies` that are missing are not told.
+- ~~`ModDependencies` that are missing are not told~~ (told since 2026-12-31, both games: `mods::lacking`; "MISSING: A needs the mod B"). Not loaded by itself.
 - `$auto` in the lists of an `.fc`: the text is in neither exe, so it belongs to the loader of the community and not to the games. Left out.
 - Mods in a `.zip` that lie among the installed ones: not found by themselves; a .zip opens when it is named (F52).
 - NOT THE SAME: a mod's change is made in the file as it lies when all mods are there; the game makes it in the file as the
