@@ -10,8 +10,6 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
-## v0.0.20, 2026-12-30, about 22:37
-
 ### Added
 - "Build on one ground": a building that you take away gives way, breaks and comes down with dust; the paving goes last and the neighbours stay. In Anno 1800 with the game's own sound.
 - "Build on one ground": copy a building that stands (C) and move it (M); Undo puts it back.

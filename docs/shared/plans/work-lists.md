@@ -425,7 +425,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## Main (the lead)
 
-**v0.0.20 is an in-between version of what was on main on 2026-12-30, 22:40 (user, at the house still shown while an object opens in v0.0.19: "Install it now"); everything else on these lists is v0.0.21.** Before that: **v0.0.21 holds everything on these lists (user, 2026-12-30, 21:50: "do all for v.20", moved by one number).** No version is cut before: every open
+**v0.0.20 is built when these lists are done, not before (user, 2026-12-30, 22:50: "stop building .20. you have to fix all todo list and themn build v20. im tired you do small ujustments and building").** No in-between version: the build begun at 22:40 was stopped, nothing was installed. Every helper works its list to the end; main merges on checks' OK and builds once.
 and waiting job of every helper, the backlog of the scan, and what DeepSeek's jobs 226 to 232 unblock (streets, rails, the train,
 trees by hand, the clock and speed, feet, radii, chains that look built). Out of it stays only what the user set aside by word (the
 sea under coast buildings: "Not now") and what waits for an answer only he can give (`[?]`). The order inside: speed first (D24,
