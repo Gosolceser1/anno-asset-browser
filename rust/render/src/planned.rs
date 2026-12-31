@@ -97,27 +97,24 @@ impl PlanLines {
         if self.made.is_none() {
             let (program, mut array, mut buffer) = (Program::new(gl, VERTEX, FRAGMENT)?, 0, 0);
             unsafe {
-                (gl.glGenVertexArrays)(1, &mut array);
-                (gl.glGenBuffers)(1, &mut buffer);
-                (gl.glBindVertexArray)(array);
-                (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
+                gl.makes_array(&mut array);
+                gl.makes_buffer(&mut buffer);
+                gl.glBindVertexArray(array);
+                gl.glBindBuffer(ARRAY_BUFFER, buffer);
                 for (at, from) in [(0, 0), (1, 12_usize)] {
-                    (gl.glEnableVertexAttribArray)(at);
+                    gl.glEnableVertexAttribArray(at);
                     (gl.glVertexAttribPointer)(at, 3, FLOAT, 0, 24, from as *const _);
-                    (gl.glVertexAttribDivisor)(at, 1);
+                    gl.glVertexAttribDivisor(at, 1);
                 }
             }
             self.made = Some((program, array, buffer));
         }
         let Some((_, _, buffer)) = &self.made else { return Ok(()) };
         self.count = lines.len() as i32;
-        unsafe {
-            (gl.glBindBuffer)(ARRAY_BUFFER, *buffer);
-            let bytes = size_of_val(lines) as isize;
-            (gl.glBufferData)(ARRAY_BUFFER, bytes, lines.as_ptr().cast(), STATIC_DRAW);
-            (gl.glBindBuffer)(ARRAY_BUFFER, 0);
-            (gl.glBindVertexArray)(0);
-        }
+        gl.glBindBuffer(ARRAY_BUFFER, *buffer);
+        gl.fills_buffer(ARRAY_BUFFER, lines, STATIC_DRAW);
+        gl.glBindBuffer(ARRAY_BUFFER, 0);
+        gl.glBindVertexArray(0);
         Ok(())
     }
 
@@ -141,7 +138,7 @@ impl PlanLines {
         let mut spot = [0; 4];
         unsafe {
             (gl.glGetIntegerv)(VIEWPORT, spot.as_mut_ptr());
-            (gl.glUseProgram)(program.id);
+            gl.glUseProgram(program.id);
             program.set(gl, settings);
             program.set_one(
                 gl,
@@ -152,36 +149,32 @@ impl PlanLines {
             program.set_one(gl, "u_thick", &Value::Floats(4, thick));
             let is_held = look == Look::Held;
             begin(gl, if is_held { LEQUAL as u32 } else { LESS }, !is_held);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glBindVertexArray)(*array);
+            gl.glDisable(CULL_FACE);
+            gl.glBindVertexArray(*array);
             (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, self.count);
-            (gl.glBindVertexArray)(0);
-            (gl.glDepthMask)(1);
-            (gl.glDepthFunc)(LESS);
-            (gl.glDisable)(BLEND);
+            gl.glBindVertexArray(0);
+            gl.glDepthMask(1);
+            gl.glDepthFunc(LESS);
+            gl.glDisable(BLEND);
         }
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         if let Some((program, array, buffer)) = self.made.take() {
-            unsafe {
-                (gl.glDeleteProgram)(program.id);
-                (gl.glDeleteVertexArrays)(1, &array);
-                (gl.glDeleteBuffers)(1, &buffer);
-            }
+            gl.glDeleteProgram(program.id);
+            gl.deletes_array(array);
+            gl.deletes_buffer(buffer);
         }
     }
 }
 
 /// PREMULT_ALPHA_BLEND_STATES of both games.
 pub(crate) fn begin(gl: &Gl, nearer: u32, keeps_depth: bool) {
-    unsafe {
-        (gl.glEnable)(DEPTH_TEST);
-        (gl.glDepthFunc)(nearer);
-        (gl.glDepthMask)(keeps_depth.into());
-        (gl.glEnable)(BLEND);
-        (gl.glBlendFuncSeparate)(ONE, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-    }
+    gl.glEnable(DEPTH_TEST);
+    gl.glDepthFunc(nearer);
+    gl.glDepthMask(keeps_depth.into());
+    gl.glEnable(BLEND);
+    gl.glBlendFuncSeparate(ONE, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
 }
 
 #[cfg(test)]

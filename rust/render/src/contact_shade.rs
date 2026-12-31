@@ -95,7 +95,7 @@ impl ContactShade {
         if self.program.is_none() {
             let made = early.take(gl, [SCREEN.to_owned(), self.source.clone()]);
             self.program = Some(made.map_err(|error| format!("contact shadows: {error}"))?);
-            unsafe { (gl.glGenVertexArrays)(1, &mut self.array) };
+            gl.makes_array(&mut self.array);
         }
         let Some(program) = &mut self.program else { return Ok(0) };
         self.target.ready(gl, size, 0)?;
@@ -124,29 +124,29 @@ impl ContactShade {
             ("cMaxDistanceFadeOutFactor", one(own.fade_left)),
         ];
         unsafe {
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(BLEND);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glBindVertexArray)(self.array);
-            (gl.glUseProgram)(program.id);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, depth);
+            gl.glDisable(DEPTH_TEST);
+            gl.glDisable(BLEND);
+            gl.glDisable(CULL_FACE);
+            gl.glBindVertexArray(self.array);
+            gl.glUseProgram(program.id);
+            gl.glActiveTexture(TEXTURE0);
+            gl.glBindTexture(TEXTURE_2D, depth);
             for (name, value) in &settings {
                 program.set_one(gl, name, value);
             }
             (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glBindVertexArray)(0);
-            (gl.glEnable)(DEPTH_TEST);
+            gl.glBindVertexArray(0);
+            gl.glEnable(DEPTH_TEST);
         }
         Ok(self.target.colors[0])
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         if let Some(program) = self.program.take() {
-            unsafe { (gl.glDeleteProgram)(program.id) };
+            gl.glDeleteProgram(program.id);
         }
         self.target.forget(gl);
-        unsafe { (gl.glDeleteVertexArrays)(1, &self.array) };
+        gl.deletes_array(self.array);
         self.array = 0;
     }
 }

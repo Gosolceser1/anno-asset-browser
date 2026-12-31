@@ -21,9 +21,9 @@ impl DepthTarget {
         self.forget(gl);
         let smooth = if compares { LINEAR } else { NEAREST };
         let good = unsafe {
-            (gl.glGenTextures)(1, &mut self.texture);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, self.texture);
+            gl.makes_texture(&mut self.texture);
+            gl.glActiveTexture(TEXTURE0);
+            gl.glBindTexture(TEXTURE_2D, self.texture);
             let [across, down] = size;
             (gl.glTexImage2D)(
                 TEXTURE_2D,
@@ -42,18 +42,18 @@ impl DepthTarget {
                 (WRAP_S, CLAMP_TO_EDGE),
                 (WRAP_T, CLAMP_TO_EDGE),
             ] {
-                (gl.glTexParameteri)(TEXTURE_2D, what, value);
+                gl.glTexParameteri(TEXTURE_2D, what, value);
             }
             if compares {
-                (gl.glTexParameteri)(TEXTURE_2D, COMPARE_MODE, COMPARE_REF_TO_TEXTURE);
-                (gl.glTexParameteri)(TEXTURE_2D, COMPARE_FUNC, LEQUAL);
+                gl.glTexParameteri(TEXTURE_2D, COMPARE_MODE, COMPARE_REF_TO_TEXTURE);
+                gl.glTexParameteri(TEXTURE_2D, COMPARE_FUNC, LEQUAL);
             }
-            (gl.glGenFramebuffers)(1, &mut self.buffer);
-            (gl.glBindFramebuffer)(FRAMEBUFFER, self.buffer);
-            (gl.glFramebufferTexture2D)(FRAMEBUFFER, DEPTH_PLACE, TEXTURE_2D, self.texture, 0);
-            (gl.glDrawBuffer)(NONE);
-            (gl.glReadBuffer)(NONE);
-            (gl.glCheckFramebufferStatus)(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
+            gl.makes_frame(&mut self.buffer);
+            gl.glBindFramebuffer(FRAMEBUFFER, self.buffer);
+            gl.glFramebufferTexture2D(FRAMEBUFFER, DEPTH_PLACE, TEXTURE_2D, self.texture, 0);
+            gl.glDrawBuffer(NONE);
+            gl.glReadBuffer(NONE);
+            gl.glCheckFramebufferStatus(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
         };
         if good {
             self.size = size;
@@ -65,22 +65,18 @@ impl DepthTarget {
 
     /// Draw into it from now on, with nothing in it.
     pub fn begin(&self, gl: &Gl) {
-        unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, self.buffer);
-            (gl.glViewport)(0, 0, self.size[0], self.size[1]);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDepthFunc)(LESS);
-            (gl.glDepthMask)(1);
-            (gl.glDisable)(BLEND);
-            (gl.glClear)(DEPTH_BUFFER_BIT);
-        }
+        gl.glBindFramebuffer(FRAMEBUFFER, self.buffer);
+        gl.glViewport(0, 0, self.size[0], self.size[1]);
+        gl.glEnable(DEPTH_TEST);
+        gl.glDepthFunc(LESS);
+        gl.glDepthMask(1);
+        gl.glDisable(BLEND);
+        gl.glClear(DEPTH_BUFFER_BIT);
     }
 
     pub fn forget(&mut self, gl: &Gl) {
-        unsafe {
-            (gl.glDeleteFramebuffers)(1, &self.buffer);
-            (gl.glDeleteTextures)(1, &self.texture);
-        }
+        gl.deletes_frame(self.buffer);
+        gl.deletes_texture(self.texture);
         *self = Self::default();
     }
 }
@@ -129,26 +125,26 @@ impl Target {
         (self.size, self.samples) = (size, samples);
         let kind = self.kind();
         let good = unsafe {
-            (gl.glGenFramebuffers)(1, &mut self.buffer);
-            (gl.glBindFramebuffer)(FRAMEBUFFER, self.buffer);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glGenTextures)(self.colors.len() as i32, self.colors.as_mut_ptr());
+            gl.makes_frame(&mut self.buffer);
+            gl.glBindFramebuffer(FRAMEBUFFER, self.buffer);
+            gl.glActiveTexture(TEXTURE0);
+            gl.makes_textures(&mut self.colors);
             for (place, &texture) in (COLOR_PLACE..).zip(&self.colors) {
                 let is_mark = self.has_mark && place > COLOR_PLACE;
                 self.shape(gl, texture, if is_mark { R8 } else { self.format }, RGBA);
                 for (what, from) in (SWIZZLE_R..).zip([NONE, NONE, NONE, RED]) {
                     if is_mark {
-                        (gl.glTexParameteri)(kind, what, from as i32);
+                        gl.glTexParameteri(kind, what, from as i32);
                     }
                 }
-                (gl.glFramebufferTexture2D)(FRAMEBUFFER, place, kind, texture, 0);
+                gl.glFramebufferTexture2D(FRAMEBUFFER, place, kind, texture, 0);
             }
             if self.has_depth {
-                (gl.glGenTextures)(1, &mut self.depth);
+                gl.makes_texture(&mut self.depth);
                 self.shape(gl, self.depth, DEPTH24, DEPTH_COMPONENT);
-                (gl.glFramebufferTexture2D)(FRAMEBUFFER, DEPTH_PLACE, kind, self.depth, 0);
+                gl.glFramebufferTexture2D(FRAMEBUFFER, DEPTH_PLACE, kind, self.depth, 0);
             }
-            (gl.glCheckFramebufferStatus)(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
+            gl.glCheckFramebufferStatus(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
         };
         if good {
             return Ok(());
@@ -164,10 +160,10 @@ impl Target {
     unsafe fn shape(&self, gl: &Gl, texture: u32, format: i32, given: u32) {
         let ([across, down], samples) = (self.size, self.samples);
         unsafe {
-            (gl.glBindTexture)(self.kind(), texture);
+            gl.glBindTexture(self.kind(), texture);
             if samples > 0 {
                 let kind = TEXTURE_2D_SAMPLES;
-                (gl.glTexImage2DMultisample)(kind, samples, format as u32, across, down, 1);
+                gl.glTexImage2DMultisample(kind, samples, format as u32, across, down, 1);
                 return;
             }
             (gl.glTexImage2D)(TEXTURE_2D, 0, format, across, down, 0, given, FLOAT, null());
@@ -177,7 +173,7 @@ impl Target {
                 (WRAP_S, CLAMP_TO_EDGE),
                 (WRAP_T, CLAMP_TO_EDGE),
             ] {
-                (gl.glTexParameteri)(TEXTURE_2D, what, value);
+                gl.glTexParameteri(TEXTURE_2D, what, value);
             }
         }
     }
@@ -185,24 +181,20 @@ impl Target {
     /// Draw into the first *count* of its pictures from now on.
     pub fn begin(&self, gl: &Gl, count: usize) {
         let places: Vec<u32> = (0..count as u32).map(|at| COLOR_PLACE + at).collect();
-        unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, self.buffer);
-            (gl.glDrawBuffers)(count as i32, places.as_ptr());
-            (gl.glViewport)(0, 0, self.size[0], self.size[1]);
-        }
+        gl.glBindFramebuffer(FRAMEBUFFER, self.buffer);
+        gl.draws_into(&places);
+        gl.glViewport(0, 0, self.size[0], self.size[1]);
     }
 
     /// Copy the first picture into the framebuffer *into*, the average of its samples.
     pub fn copy(&self, gl: &Gl, into: u32) {
         let [across, down] = self.size;
-        unsafe {
-            (gl.glBindFramebuffer)(READ_FRAMEBUFFER, self.buffer);
-            (gl.glReadBuffer)(COLOR_PLACE);
-            (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, into);
-            let (what, how) = (COLOR_BUFFER_BIT, NEAREST as u32);
-            (gl.glBlitFramebuffer)(0, 0, across, down, 0, 0, across, down, what, how);
-            (gl.glBindFramebuffer)(FRAMEBUFFER, into);
-        }
+        gl.glBindFramebuffer(READ_FRAMEBUFFER, self.buffer);
+        gl.glReadBuffer(COLOR_PLACE);
+        gl.glBindFramebuffer(DRAW_FRAMEBUFFER, into);
+        let (what, how) = (COLOR_BUFFER_BIT, NEAREST as u32);
+        gl.glBlitFramebuffer(0, 0, across, down, 0, 0, across, down, what, how);
+        gl.glBindFramebuffer(FRAMEBUFFER, into);
     }
 
     /// Copy the depth into that of *into*, which has its size: one sample of each pixel.
@@ -214,11 +206,9 @@ impl Target {
     pub fn gives_depth(&self, gl: &Gl, into: u32) {
         let [across, down] = self.size;
         let (what, how) = (DEPTH_BUFFER_BIT, NEAREST as u32);
-        unsafe {
-            (gl.glBindFramebuffer)(READ_FRAMEBUFFER, self.buffer);
-            (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, into);
-            (gl.glBlitFramebuffer)(0, 0, across, down, 0, 0, across, down, what, how);
-        }
+        gl.glBindFramebuffer(READ_FRAMEBUFFER, self.buffer);
+        gl.glBindFramebuffer(DRAW_FRAMEBUFFER, into);
+        gl.glBlitFramebuffer(0, 0, across, down, 0, 0, across, down, what, how);
     }
 
     /// Average the samples of each of its pictures into the same one of *into*, which has their
@@ -226,23 +216,19 @@ impl Target {
     pub fn average(&self, gl: &Gl, into: &Target) {
         let [across, down] = self.size;
         for place in (COLOR_PLACE..).take(self.colors.len()) {
-            unsafe {
-                (gl.glBindFramebuffer)(READ_FRAMEBUFFER, self.buffer);
-                (gl.glReadBuffer)(place);
-                (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, into.buffer);
-                (gl.glDrawBuffers)(1, &place);
-                let (what, how) = (COLOR_BUFFER_BIT, NEAREST as u32);
-                (gl.glBlitFramebuffer)(0, 0, across, down, 0, 0, across, down, what, how);
-            }
+            gl.glBindFramebuffer(READ_FRAMEBUFFER, self.buffer);
+            gl.glReadBuffer(place);
+            gl.glBindFramebuffer(DRAW_FRAMEBUFFER, into.buffer);
+            gl.draws_into(&[place]);
+            let (what, how) = (COLOR_BUFFER_BIT, NEAREST as u32);
+            gl.glBlitFramebuffer(0, 0, across, down, 0, 0, across, down, what, how);
         }
     }
 
     pub fn forget(&mut self, gl: &Gl) {
-        unsafe {
-            (gl.glDeleteFramebuffers)(1, &self.buffer);
-            (gl.glDeleteTextures)(self.colors.len() as i32, self.colors.as_ptr());
-            (gl.glDeleteTextures)(1, &self.depth);
-        }
+        gl.deletes_frame(self.buffer);
+        gl.deletes_textures(&self.colors);
+        gl.deletes_texture(self.depth);
         let has_mark = self.has_mark;
         *self = Self::new(self.format, self.colors.len(), self.has_depth);
         self.has_mark = has_mark;
@@ -275,9 +261,7 @@ impl Bound {
 
     pub fn again(&self, gl: &Gl) {
         let [x, y, across, down] = self.place;
-        unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, self.buffer as u32);
-            (gl.glViewport)(x, y, across, down);
-        }
+        gl.glBindFramebuffer(FRAMEBUFFER, self.buffer as u32);
+        gl.glViewport(x, y, across, down);
     }
 }

@@ -97,7 +97,7 @@ impl Marks {
         let mut pixel = [0_u8; 4];
         let (gl, buffer) = (&own.gl, self.mask.buffer);
         beside(gl, || unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, buffer);
+            gl.glBindFramebuffer(FRAMEBUFFER, buffer);
             let into = pixel.as_mut_ptr().cast();
             (gl.glReadPixels)(across, down, 1, 1, RGBA, UNSIGNED_BYTE, into);
         });
@@ -122,7 +122,7 @@ impl Marks {
         let ([across, down], (gl, buffer)) =
             (spot.counted_from_below(), (&own.gl, self.mask.buffer));
         beside(gl, || unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, buffer);
+            gl.glBindFramebuffer(FRAMEBUFFER, buffer);
             let into = (&raw mut depth).cast();
             (gl.glReadPixels)(across, down, 1, 1, DEPTH_COMPONENT, FLOAT, into);
         });
@@ -147,11 +147,11 @@ impl Marks {
         let line = match &mut self.line {
             Some(own) => own,
             none => {
-                unsafe { (gl.glGenVertexArrays)(1, &mut self.array) };
+                gl.makes_array(&mut self.array);
                 none.insert(Program::new(gl, VERTEX, FRAGMENT)?)
             }
         };
-        unsafe { (gl.glUseProgram)(line.id) };
+        gl.glUseProgram(line.id);
         let width = (f64::from(size[1]) * SHARE).round_ties_even().clamp(NARROWEST, WIDEST);
         line.set_one(gl, "u_mask", &Value::Ints(1, vec![0]));
         line.set_one(gl, "u_color", &Value::Floats(3, COLOR.to_vec()));
@@ -161,18 +161,18 @@ impl Marks {
         }
         line.set_one(gl, "u_width", &Value::Ints(1, vec![width as i32]));
         unsafe {
-            (gl.glViewport)(0, 0, size[0], size[1]);
-            (gl.glBindVertexArray)(self.array);
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glEnable)(BLEND);
-            (gl.glBlendFuncSeparate)(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, self.mask.colors[0]);
+            gl.glViewport(0, 0, size[0], size[1]);
+            gl.glBindVertexArray(self.array);
+            gl.glDisable(DEPTH_TEST);
+            gl.glDisable(CULL_FACE);
+            gl.glEnable(BLEND);
+            gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+            gl.glActiveTexture(TEXTURE0);
+            gl.glBindTexture(TEXTURE_2D, self.mask.colors[0]);
             (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glDisable)(BLEND);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glBindVertexArray)(0);
+            gl.glDisable(BLEND);
+            gl.glEnable(DEPTH_TEST);
+            gl.glBindVertexArray(0);
         }
         Ok(())
     }
@@ -196,35 +196,29 @@ impl Marks {
         let ready = self.mask.ready(&own.gl, size, 0);
         let drawn = ready.and_then(|()| {
             self.mask.begin(&own.gl, 1);
-            unsafe {
-                (own.gl.glEnable)(DEPTH_TEST);
-                (own.gl.glDepthFunc)(LESS);
-                (own.gl.glDepthMask)(1);
-                (own.gl.glDisable)(BLEND);
-                (own.gl.glClearColor)(0.0, 0.0, 0.0, 0.0);
-                (own.gl.glClear)(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
-            }
+            own.gl.glEnable(DEPTH_TEST);
+            own.gl.glDepthFunc(LESS);
+            own.gl.glDepthMask(1);
+            own.gl.glDisable(BLEND);
+            own.gl.glClearColor(0.0, 0.0, 0.0, 0.0);
+            own.gl.glClear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
             let frame = Frame { settings: &settings, scrolled: frame.scrolled };
             own.draw_numbers(blocks, &frame)
         });
         for program in own.programs.values_mut() {
-            unsafe { (own.gl.glUseProgram)(program.id) };
+            own.gl.glUseProgram(program.id);
             program.set_one(&own.gl, PICKS, &Value::Ints(1, vec![0]));
         }
-        unsafe {
-            (own.gl.glBindFramebuffer)(FRAMEBUFFER, before as u32);
-            (own.gl.glViewport)(place[0], place[1], place[2], place[3]);
-        }
+        own.gl.glBindFramebuffer(FRAMEBUFFER, before as u32);
+        own.gl.glViewport(place[0], place[1], place[2], place[3]);
         drawn.map(|_| ())
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         self.mask.forget(gl);
         if let Some(own) = self.line.take() {
-            unsafe {
-                (gl.glDeleteProgram)(own.id);
-                (gl.glDeleteVertexArrays)(1, &self.array);
-            }
+            gl.glDeleteProgram(own.id);
+            gl.deletes_array(self.array);
         }
     }
 }

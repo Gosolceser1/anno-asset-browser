@@ -10,7 +10,6 @@
 //! What differs: the ground is flat, where the games ask their terrain. Anno 117 pulls the lines 0.02 towards the camera
 //! before the division by w; how much that is hangs on the near plane of its camera, which is NOT FOUND, so it is left out.
 use std::collections::BTreeSet;
-use std::ffi::c_void;
 
 use anno_files::build_grid::Grid;
 use anno_files::game::Which;
@@ -204,12 +203,12 @@ impl BuildGrid {
             none => {
                 let (program, mut array, mut buffer) = (Program::new(gl, VERTEX, FRAGMENT)?, 0, 0);
                 unsafe {
-                    (gl.glGenVertexArrays)(1, &mut array);
-                    (gl.glGenBuffers)(1, &mut buffer);
-                    (gl.glBindVertexArray)(array);
-                    (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
+                    gl.makes_array(&mut array);
+                    gl.makes_buffer(&mut buffer);
+                    gl.glBindVertexArray(array);
+                    gl.glBindBuffer(ARRAY_BUFFER, buffer);
                     for (at, parts, from) in [(0, 4, 0_usize), (1, 4, 16)] {
-                        (gl.glEnableVertexAttribArray)(at);
+                        gl.glEnableVertexAttribArray(at);
                         (gl.glVertexAttribPointer)(
                             at,
                             parts,
@@ -223,16 +222,11 @@ impl BuildGrid {
                 none.insert((program, array, buffer))
             }
         };
-        unsafe {
-            (gl.glBindVertexArray)(*array);
-            (gl.glBindBuffer)(ARRAY_BUFFER, *buffer);
-        }
+        gl.glBindVertexArray(*array);
+        gl.glBindBuffer(ARRAY_BUFFER, *buffer);
         if self.laid.as_ref() != Some(laid) {
             let own = laid.corners();
-            let from: *const c_void = own.as_ptr().cast();
-            unsafe {
-                (gl.glBufferData)(ARRAY_BUFFER, size_of_val(&*own) as isize, from, STATIC_DRAW)
-            };
+            gl.fills_buffer(ARRAY_BUFFER, &own, STATIC_DRAW);
             self.count = (own.len() / NUMBERS) as i32;
             self.laid = Some(laid.clone());
         }
@@ -247,7 +241,7 @@ impl BuildGrid {
         };
         let colors = [own.fill, own.line, own.border].map(bright);
         unsafe {
-            (gl.glUseProgram)(program.id);
+            gl.glUseProgram(program.id);
             program.set_one(gl, "u_proj", &matrix(seen.projection));
             program.set_one(gl, "u_view", &matrix(seen.view));
             program.set_one(gl, "u_level", &floats(1, &[seen.level]));
@@ -257,32 +251,30 @@ impl BuildGrid {
             program.set_one(gl, "u_fade", &floats(2, &own.fade));
             program.set_one(gl, "u_there", &floats(1, &[seen.there]));
             if seen.over && laid.tiles != Tiles::Squares {
-                (gl.glEnable)(DEPTH_TEST);
-                (gl.glDepthFunc)(LEQUAL as u32);
+                gl.glEnable(DEPTH_TEST);
+                gl.glDepthFunc(LEQUAL as u32);
             } else {
-                (gl.glDisable)(DEPTH_TEST);
+                gl.glDisable(DEPTH_TEST);
             }
-            (gl.glDepthMask)(0);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glEnable)(BLEND);
+            gl.glDepthMask(0);
+            gl.glDisable(CULL_FACE);
+            gl.glEnable(BLEND);
             // STANDARD_ALPHA_BLEND_STATES; the fourth number stays how much is covered.
-            (gl.glBlendFuncSeparate)(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+            gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
             (gl.glDrawArrays)(TRIANGLES, 0, self.count);
-            (gl.glDisable)(BLEND);
-            (gl.glDepthMask)(1);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glBindVertexArray)(0);
+            gl.glDisable(BLEND);
+            gl.glDepthMask(1);
+            gl.glEnable(DEPTH_TEST);
+            gl.glBindVertexArray(0);
         }
         Ok(())
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         if let Some((program, array, buffer)) = self.made.take() {
-            unsafe {
-                (gl.glDeleteProgram)(program.id);
-                (gl.glDeleteVertexArrays)(1, &array);
-                (gl.glDeleteBuffers)(1, &buffer);
-            }
+            gl.glDeleteProgram(program.id);
+            gl.deletes_array(array);
+            gl.deletes_buffer(buffer);
         }
         self.laid = None;
     }

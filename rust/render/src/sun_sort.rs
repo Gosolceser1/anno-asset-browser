@@ -6,7 +6,6 @@
 //! For Anno 117 also by its map of cells that says where a shadow can be seen (`shadow_cells`). NOT HERE: its least
 //! size (1,024 dots of the map, 0x1422a7f6e). It is asked of each mesh, a crowd as one, so from far away it leaves out
 //! single people and small things: at most a tenth of the work (ANNO117-OPTIMIZATION-MAP.md 3.5, point 2).
-use std::ffi::c_void;
 
 use crate::gl::*;
 use crate::program::{Begun, Program};
@@ -68,7 +67,7 @@ impl SunSort {
         let text = include_str!("../shaders/sun_sort.comp");
         let program = Begun::of(gl, &[(COMPUTE_SHADER, text)]).done(gl)?;
         let mut made = [0; 3];
-        unsafe { (gl.glGenBuffers)(3, made.as_mut_ptr()) };
+        gl.makes_buffers(&mut made);
         let [things, given, counts] = made;
         Ok(Self {
             program,
@@ -141,7 +140,7 @@ impl SunSort {
             (more.glBindBufferBase)(STORAGE_BUFFER, GIVEN, self.given);
             (more.glBindBufferBase)(STORAGE_BUFFER, COUNTS, self.counts);
             (more.glBindBufferBase)(STORAGE_BUFFER, DRAWS, draws);
-            (gl.glUseProgram)(self.program.id);
+            gl.glUseProgram(self.program.id);
             self.program.set(gl, &settings);
             (more.glDispatchCompute)((things.len() as u32).div_ceil(GROUP), 1, 1);
             (more.glMemoryBarrier)(COMMAND_BARRIER);
@@ -151,19 +150,14 @@ impl SunSort {
 
     pub fn forget(&mut self, gl: &Gl) {
         self.cells.take().into_iter().for_each(|mut own| own.forget(gl));
-        unsafe {
-            (gl.glDeleteProgram)(self.program.id);
-            (gl.glDeleteBuffers)(3, [self.things, self.given, self.counts].as_ptr());
-        }
+        gl.glDeleteProgram(self.program.id);
+        gl.deletes_buffers(&[self.things, self.given, self.counts]);
     }
 }
 
 /// The numbers of *own* into that *buffer* of the card.
-fn fill<T>(gl: &Gl, buffer: u32, own: &[T]) {
-    unsafe {
-        (gl.glBindBuffer)(STORAGE_BUFFER, buffer);
-        let bytes = size_of_val(own) as isize;
-        (gl.glBufferData)(STORAGE_BUFFER, bytes, own.as_ptr().cast::<c_void>(), STREAM);
-        (gl.glBindBuffer)(STORAGE_BUFFER, 0);
-    }
+fn fill<T: Copy>(gl: &Gl, buffer: u32, own: &[T]) {
+    gl.glBindBuffer(STORAGE_BUFFER, buffer);
+    gl.fills_buffer(STORAGE_BUFFER, own, STREAM);
+    gl.glBindBuffer(STORAGE_BUFFER, 0);
 }

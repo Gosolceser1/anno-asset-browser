@@ -301,11 +301,9 @@ impl Shadows {
         self.behind =
             waits || self.drawn.iter().any(is_old) || self.fades.values().any(|own| !own.is_done());
         if let Some(unit) = usual::unit("u_lamp_atlas") {
-            unsafe {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(TEXTURE_2D, self.atlas.texture);
-                (gl.glActiveTexture)(TEXTURE0);
-            }
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(TEXTURE_2D, self.atlas.texture);
+            gl.glActiveTexture(TEXTURE0);
         }
         Ok(())
     }
@@ -465,33 +463,29 @@ impl Shadows {
         maps: &[(Tile, From, What)],
         draw: &mut impl FnMut(&[(Settings, Sees)]),
     ) {
-        unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, self.atlas.buffer);
-            (gl.glViewport)(0, 0, self.atlas.size[0], self.atlas.size[1]);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDepthMask)(1);
-            (gl.glDisable)(BLEND);
-            (gl.glClearDepth)(0.0); // near 1, far 0
-            (gl.glEnable)(SCISSOR);
-            for (Tile { at: [x, y], size, .. }, from, _) in maps {
-                let [across, down] = lamp_plan_117::shape(from.cone, &self.rules.numbers);
-                (gl.glScissor)(*x, *y, across * size, down * size);
-                (gl.glClear)(DEPTH_BUFFER_BIT);
-            }
-            (gl.glDisable)(SCISSOR);
-            (gl.glClearDepth)(1.0);
-            (gl.glDepthFunc)(GREATER);
-            (0..CLIPS).for_each(|at| (gl.glEnable)(CLIP + at));
+        gl.glBindFramebuffer(FRAMEBUFFER, self.atlas.buffer);
+        gl.glViewport(0, 0, self.atlas.size[0], self.atlas.size[1]);
+        gl.glEnable(DEPTH_TEST);
+        gl.glDepthMask(1);
+        gl.glDisable(BLEND);
+        gl.glClearDepth(0.0); // near 1, far 0
+        gl.glEnable(SCISSOR);
+        for (Tile { at: [x, y], size, .. }, from, _) in maps {
+            let [across, down] = lamp_plan_117::shape(from.cone, &self.rules.numbers);
+            gl.glScissor(*x, *y, across * size, down * size);
+            gl.glClear(DEPTH_BUFFER_BIT);
         }
+        gl.glDisable(SCISSOR);
+        gl.glClearDepth(1.0);
+        gl.glDepthFunc(GREATER);
+        (0..CLIPS).for_each(|at| gl.glEnable(CLIP + at));
         let faces = maps.iter().flat_map(|(tile, from, what)| {
             (0..from.faces())
                 .map(move |face| (self.face(tile, from, face), self.sees(from, face, *what)))
         });
         draw(&faces.collect::<Vec<_>>());
-        unsafe {
-            (0..CLIPS).for_each(|at| (gl.glDisable)(CLIP + at));
-            (gl.glDepthFunc)(LESS);
-        }
+        (0..CLIPS).for_each(|at| gl.glDisable(CLIP + at));
+        gl.glDepthFunc(LESS);
     }
 
     /// What of the world that face shows.
@@ -526,7 +520,7 @@ impl Shadows {
         let size = [self.rules.numbers.atlas; 2];
         self.atlas.ready(gl, size, true)?;
         unsafe {
-            (gl.glBindTexture)(TEXTURE_2D, self.atlas.texture);
+            gl.glBindTexture(TEXTURE_2D, self.atlas.texture);
             let nothing = std::ptr::null();
             let [across, down] = size;
             (gl.glTexImage2D)(
@@ -541,7 +535,7 @@ impl Shadows {
                 nothing,
             );
             // cLinearClampCmpSampler; lit where the point is no farther than the map.
-            (gl.glTexParameteri)(TEXTURE_2D, COMPARE_FUNC, GEQUAL);
+            gl.glTexParameteri(TEXTURE_2D, COMPARE_FUNC, GEQUAL);
         }
         Ok(())
     }

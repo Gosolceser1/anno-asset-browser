@@ -525,7 +525,7 @@ impl Particles {
         read: &impl Fn(&str) -> Option<Vec<u8>>,
     ) -> Result<(u32, [f64; 2]), String> {
         if let Some(&own) = self.ahead.get(path) {
-            unsafe { (gl.glBindTexture)(TEXTURE_2D, own.0) }; // who asked sets more of it
+            gl.glBindTexture(TEXTURE_2D, own.0); // who asked sets more of it
             return Ok(own);
         }
         let file = read(path).ok_or_else(|| format!("no picture {path}"))?;
@@ -536,10 +536,8 @@ impl Particles {
         let texture = self.textures.shipped(gl, file);
         let texture = texture.ok_or_else(|| format!("{path} is of no kind that is known"))?;
         // Neighbours in a sheet must not run over its edge.
-        unsafe {
-            (gl.glTexParameteri)(TEXTURE_2D, WRAP_S, CLAMP_TO_EDGE);
-            (gl.glTexParameteri)(TEXTURE_2D, WRAP_T, CLAMP_TO_EDGE);
-        }
+        gl.glTexParameteri(TEXTURE_2D, WRAP_S, CLAMP_TO_EDGE);
+        gl.glTexParameteri(TEXTURE_2D, WRAP_T, CLAMP_TO_EDGE);
         let size = Dds::read(file).and_then(|own| own.levels.first().map(|own| (own.0, own.1)));
         let (across, down) = size.unwrap_or((1, 1));
         Ok((texture, [f64::from(across), f64::from(down)]))
@@ -572,15 +570,13 @@ impl Particles {
             let map = self.picture(gl, path, read)?.0;
             textures.push((unit, map));
             maps |= bit;
-            unsafe {
-                if bit <= 2 {
-                    // A ramp is read as it is, not blended.
-                    (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MIN_FILTER, POINT_BY_LEVEL);
-                    (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
-                } else if bit == 8 {
-                    (gl.glTexParameteri)(TEXTURE_2D, WRAP_S, REPEAT);
-                    (gl.glTexParameteri)(TEXTURE_2D, WRAP_T, REPEAT);
-                }
+            if bit <= 2 {
+                // A ramp is read as it is, not blended.
+                gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, POINT_BY_LEVEL);
+                gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+            } else if bit == 8 {
+                gl.glTexParameteri(TEXTURE_2D, WRAP_S, REPEAT);
+                gl.glTexParameteri(TEXTURE_2D, WRAP_T, REPEAT);
             }
         }
         // Without a word in the cfg: square pictures in one row.
@@ -666,14 +662,14 @@ impl Particles {
             let (texels, wide) = (own.texels(), own.places.len() as i32);
             unsafe {
                 if left.texture == 0 {
-                    (gl.glGenTextures)(1, &mut left.texture);
+                    gl.makes_texture(&mut left.texture);
                 }
                 bind(gl, PLACES, left.texture);
-                (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
-                (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+                gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
+                gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
                 let from = texels.as_ptr().cast();
                 (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA32F, wide, 2, 0, RGBA, FLOAT, from);
-                (gl.glActiveTexture)(TEXTURE0);
+                gl.glActiveTexture(TEXTURE0);
             }
         }
     }
@@ -734,13 +730,11 @@ impl Particles {
             let far = a.4.total_cmp(&b.4).then(entry(a.0).cmp(&entry(b.0)));
             far.then(a.3.order.cmp(&b.3.order))
         });
-        unsafe {
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDepthFunc)(LESS);
-            (gl.glDepthMask)(0);
-            (gl.glEnable)(BLEND);
-            (gl.glDisable)(CULL_FACE);
-        }
+        gl.glEnable(DEPTH_TEST);
+        gl.glDepthFunc(LESS);
+        gl.glDepthMask(0);
+        gl.glEnable(BLEND);
+        gl.glDisable(CULL_FACE);
         if let Some(copy) = copy {
             bind(gl, SCENE, copy);
         }
@@ -754,11 +748,8 @@ impl Particles {
         };
         let firsts: Vec<Option<u32>> = order.iter().map(one).collect();
         if !numbers.is_empty() {
-            let bytes = size_of_val(&numbers[..]) as isize;
-            unsafe {
-                (gl.glBindBuffer)(ARRAY_BUFFER, self.in_order.1);
-                (gl.glBufferData)(ARRAY_BUFFER, bytes, numbers.as_ptr().cast(), STREAM_DRAW);
-            }
+            gl.glBindBuffer(ARRAY_BUFFER, self.in_order.1);
+            gl.fills_buffer(ARRAY_BUFFER, &numbers, STREAM_DRAW);
         }
         let mut into = Into::now(gl);
         let shared = shared(seen);
@@ -776,7 +767,7 @@ impl Particles {
             if last != Some(part.kind) {
                 (last, before) = (Some(part.kind), None);
                 into.takes(gl, bends);
-                unsafe { (gl.glUseProgram)(program.id) };
+                gl.glUseProgram(program.id);
                 program.set(gl, &shared);
                 if let Some((_, matrix)) = &seen.dust {
                     let own = matrix.map(|value| value as f32).to_vec();
@@ -788,7 +779,7 @@ impl Particles {
             if bends {
                 let left = ONE_MINUS_SRC1_ALPHA;
                 adds = None;
-                unsafe { (gl.glBlendFuncSeparate)(ONE, left, ONE, left) };
+                gl.glBlendFuncSeparate(ONE, left, ONE, left);
             } else if adds != Some(part.additive) {
                 adds = Some(part.additive);
                 // What adds light leaves how much is covered as it is.
@@ -796,7 +787,7 @@ impl Particles {
                     true => [ONE, NONE, ONE],
                     false => [ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA],
                 };
-                unsafe { (gl.glBlendFuncSeparate)(SRC_ALPHA, color, from, onto) };
+                gl.glBlendFuncSeparate(SRC_ALPHA, color, from, onto);
             }
             if before != Some(std::ptr::from_ref(part)) {
                 before = Some(std::ptr::from_ref(part));
@@ -804,7 +795,7 @@ impl Particles {
                 bind(gl, TICKS, effect.ticks);
                 part.textures.iter().for_each(|&(unit, texture)| bind(gl, unit, texture));
                 let array = if first.is_some() { self.in_order.0 } else { part.array };
-                unsafe { (gl.glBindVertexArray)(array) };
+                gl.glBindVertexArray(array);
             }
             places(program, gl, (own, frame, effect, part), seen);
             let many = if own.how.is_blown { seen.waves.0.len() as i32 } else { 0 };
@@ -824,32 +815,26 @@ impl Particles {
             unsafe { (gl.glDrawArraysInstancedBaseInstance)(TRIANGLES, 0, corners, many, first) };
         }
         into.takes(gl, false);
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindVertexArray)(0);
-            (gl.glDepthMask)(1);
-            (gl.glDisable)(BLEND);
-        }
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindVertexArray(0);
+        gl.glDepthMask(1);
+        gl.glDisable(BLEND);
         order.len()
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         self.textures.forget(gl);
         let (array, buffer) = std::mem::take(&mut self.in_order); // 0 is none, and may be given back
-        unsafe {
-            (gl.glDeleteVertexArrays)(1, &array);
-            (gl.glDeleteBuffers)(1, &buffer);
-        }
+        gl.deletes_array(array);
+        gl.deletes_buffer(buffer);
         for own in self.left.drain(..) {
-            unsafe { (gl.glDeleteTextures)(1, &own.texture) };
+            gl.deletes_texture(own.texture);
         }
         for effect in self.effects.drain(..) {
-            unsafe { (gl.glDeleteTextures)(1, &effect.ticks) };
+            gl.deletes_texture(effect.ticks);
             for part in &effect.parts {
-                unsafe {
-                    (gl.glDeleteVertexArrays)(1, &part.array);
-                    (gl.glDeleteBuffers)(1, &part.buffer);
-                }
+                gl.deletes_array(part.array);
+                gl.deletes_buffer(part.buffer);
             }
         }
     }
@@ -876,7 +861,7 @@ impl Into {
         if self.second != 0 && self.is_alone != alone {
             self.is_alone = alone;
             let many = if alone { 1 } else { 2 };
-            unsafe { (gl.glDrawBuffers)(many, [FIRST, self.second].as_ptr()) };
+            gl.draws_into(&[FIRST, self.second][..many]);
         }
     }
 }
@@ -1083,10 +1068,8 @@ fn afar(own: Option<Afar>) -> [f64; 4] {
 }
 
 fn bind(gl: &Gl, unit: u32, texture: u32) {
-    unsafe {
-        (gl.glActiveTexture)(TEXTURE0 + unit);
-        (gl.glBindTexture)(TEXTURE_2D, texture);
-    }
+    gl.glActiveTexture(TEXTURE0 + unit);
+    gl.glBindTexture(TEXTURE_2D, texture);
 }
 
 /// Every tick of an effect as a texture of its own.
@@ -1100,13 +1083,13 @@ fn ticks(gl: &Gl, rdp: &Rdp) -> Result<u32, String> {
     texels.resize(rows * each, [0.0; 16]);
     let mut texture = 0;
     unsafe {
-        (gl.glGenTextures)(1, &mut texture);
+        gl.makes_texture(&mut texture);
         bind(gl, TICKS, texture);
-        (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
-        (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+        gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
+        gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
         let (wide, from) = (TICK_ROW as i32, texels.as_ptr().cast());
         (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA32F, wide, rows as i32, 0, RGBA, FLOAT, from);
-        (gl.glActiveTexture)(TEXTURE0);
+        gl.glActiveTexture(TEXTURE0);
     }
     Ok(texture)
 }
@@ -1116,20 +1099,19 @@ fn records(gl: &Gl, own: &[f32]) -> (u32, u32) {
     let (mut array, mut buffer) = (0, 0);
     let step = size_of::<f32>();
     unsafe {
-        (gl.glGenVertexArrays)(1, &mut array);
-        (gl.glGenBuffers)(1, &mut buffer);
-        (gl.glBindVertexArray)(array);
-        (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
-        let bytes = size_of_val(own) as isize;
-        (gl.glBufferData)(ARRAY_BUFFER, bytes, own.as_ptr().cast(), STATIC_DRAW);
+        gl.makes_array(&mut array);
+        gl.makes_buffer(&mut buffer);
+        gl.glBindVertexArray(array);
+        gl.glBindBuffer(ARRAY_BUFFER, buffer);
+        gl.fills_buffer(ARRAY_BUFFER, own, STATIC_DRAW);
         for (number, parts, first) in [(0, 4, 0), (1, 2, 4)] {
             let from = (first * step) as *const c_void;
             let each = (NUMBERS * step) as i32;
-            (gl.glEnableVertexAttribArray)(number);
+            gl.glEnableVertexAttribArray(number);
             (gl.glVertexAttribPointer)(number, parts, FLOAT, 0, each, from);
-            (gl.glVertexAttribDivisor)(number, 1); // one for each particle
+            gl.glVertexAttribDivisor(number, 1); // one for each particle
         }
-        (gl.glBindVertexArray)(0);
+        gl.glBindVertexArray(0);
     }
     (array, buffer)
 }

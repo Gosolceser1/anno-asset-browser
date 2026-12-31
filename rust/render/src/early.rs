@@ -88,7 +88,7 @@ impl Early {
         let next = begun.keys().next().cloned();
         let Some(own) = next.and_then(|texts| begun.remove(&texts)) else { return false };
         if let Ok(program) = own.done(gl) {
-            unsafe { (gl.glDeleteProgram)(program.id) };
+            gl.glDeleteProgram(program.id);
         }
         true
     }

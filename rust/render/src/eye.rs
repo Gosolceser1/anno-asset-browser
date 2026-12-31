@@ -5,7 +5,7 @@
 //! A plain reading of a picture waits until the card has drawn it. While the picture moves the card
 //! copies what is looked at into a buffer when it gets there, and that is read some pictures later.
 use std::ffi::c_void;
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 
 use anno_files::eye_117;
 
@@ -100,13 +100,11 @@ impl Eye {
         self.small.ready(gl, [ACROSS as i32, DOWN as i32], 0)?;
         let ([across, down], [to_right, to_high]) = (scene.size, self.small.size);
         let (what, how) = (COLOR_BUFFER_BIT, NEAREST as u32);
-        unsafe {
-            (gl.glBindFramebuffer)(READ_FRAMEBUFFER, scene.buffer);
-            (gl.glReadBuffer)(COLOR_PLACE);
-            (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, self.small.buffer);
-            (gl.glBlitFramebuffer)(0, 0, across, down, 0, 0, to_right, to_high, what, how);
-            (gl.glBindFramebuffer)(READ_FRAMEBUFFER, self.small.buffer);
-        }
+        gl.glBindFramebuffer(READ_FRAMEBUFFER, scene.buffer);
+        gl.glReadBuffer(COLOR_PLACE);
+        gl.glBindFramebuffer(DRAW_FRAMEBUFFER, self.small.buffer);
+        gl.glBlitFramebuffer(0, 0, across, down, 0, 0, to_right, to_high, what, how);
+        gl.glBindFramebuffer(READ_FRAMEBUFFER, self.small.buffer);
         Ok(())
     }
 
@@ -118,13 +116,13 @@ impl Eye {
     fn ask(&mut self, gl: &Gl) {
         unsafe {
             if self.buffer == 0 {
-                (gl.glGenBuffers)(1, &mut self.buffer);
-                (gl.glBindBuffer)(PIXEL_PACK_BUFFER, self.buffer);
-                (gl.glBufferData)(PIXEL_PACK_BUFFER, NUMBERS as isize * 4, null(), STREAM_READ);
+                gl.makes_buffer(&mut self.buffer);
+                gl.glBindBuffer(PIXEL_PACK_BUFFER, self.buffer);
+                gl.makes_room(PIXEL_PACK_BUFFER, NUMBERS * 4, STREAM_READ);
             }
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, self.buffer);
+            gl.glBindBuffer(PIXEL_PACK_BUFFER, self.buffer);
             self.read(gl, null_mut());
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, 0);
+            gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
             let fence = (gl.glFenceSync)(COMMANDS_COMPLETE, 0);
             self.fence = (!fence.is_null()).then_some(fence);
         }
@@ -139,10 +137,10 @@ impl Eye {
         self.forget_question(gl);
         let mut found = vec![0.0_f32; NUMBERS];
         unsafe {
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, self.buffer);
+            gl.glBindBuffer(PIXEL_PACK_BUFFER, self.buffer);
             let bytes = NUMBERS as isize * 4;
             (gl.glGetBufferSubData)(PIXEL_PACK_BUFFER, 0, bytes, found.as_mut_ptr().cast());
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, 0);
+            gl.glBindBuffer(PIXEL_PACK_BUFFER, 0);
         }
         Some(found)
     }
@@ -156,7 +154,7 @@ impl Eye {
     pub fn forget(&mut self, gl: &Gl) {
         self.forget_question(gl);
         self.small.forget(gl);
-        unsafe { (gl.glDeleteBuffers)(1, &self.buffer) };
+        gl.deletes_buffer(self.buffer);
         (self.buffer, self.state) = (0, None);
     }
 }

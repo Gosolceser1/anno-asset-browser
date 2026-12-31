@@ -209,11 +209,9 @@ impl OverTime {
                 }
                 own.ready(gl, size, 0)?;
                 for &texture in &own.colors {
-                    unsafe {
-                        (gl.glBindTexture)(TEXTURE_2D, texture);
-                        for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                            (gl.glTexParameteri)(TEXTURE_2D, what, LINEAR);
-                        }
+                    gl.glBindTexture(TEXTURE_2D, texture);
+                    for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
+                        gl.glTexParameteri(TEXTURE_2D, what, LINEAR);
                     }
                 }
                 return Ok(false);
@@ -360,7 +358,7 @@ impl OverTime {
         let groups = frame.size.map(|own| (own as u32).div_ceil(GROUP));
         for ((program, (into, from)), formats) in self.programs.iter_mut().zip(&work).zip(formats) {
             unsafe {
-                (gl.glUseProgram)(program.id);
+                gl.glUseProgram(program.id);
                 program.set(gl, &settings);
                 read(gl, program, from);
                 for ((unit, texture), (_, name)) in (0..).zip(into).zip(formats) {
@@ -376,20 +374,18 @@ impl OverTime {
             none => none.insert(Program::new(gl, SCREEN, BACK)?),
         };
         self.done.begin(gl, 2);
-        unsafe {
-            for what in [BLEND, DEPTH_TEST, CULL_FACE, POLYGON_OFFSET_FILL] {
-                (gl.glDisable)(what);
-            }
-            (gl.glUseProgram)(program.id);
+        for what in [BLEND, DEPTH_TEST, CULL_FACE, POLYGON_OFFSET_FILL] {
+            gl.glDisable(what);
         }
+        gl.glUseProgram(program.id);
         program.set(gl, &settings);
         let from =
             [("u_light", results[0]), ("u_cover", result_covers[0]), ("u_glow", frame.colors[1])];
         read(gl, program, &from);
         unsafe {
             (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glActiveTexture)(TEXTURE0);
+            gl.glEnable(DEPTH_TEST);
+            gl.glActiveTexture(TEXTURE0);
         }
         self.cameras = Some([*camera, self.cameras.map_or(*camera, |own| own[0])]);
         self.count += 1;
@@ -408,11 +404,11 @@ impl OverTime {
     pub fn forget(&mut self, gl: &Gl) {
         self.all().for_each(|own| own.forget(gl));
         self.moved.forget(gl);
-        unsafe { (gl.glDeleteTextures)(1, &self.areas) };
+        gl.deletes_texture(self.areas);
         self.areas = 0;
         self.begun.drain(..).for_each(|own| own.forget(gl));
         for program in self.programs.drain(..).chain(self.turns_back.take()) {
-            unsafe { (gl.glDeleteProgram)(program.id) };
+            gl.glDeleteProgram(program.id);
         }
         (self.cameras, self.is_prepared) = (None, false);
     }
@@ -422,9 +418,9 @@ impl OverTime {
 fn table(gl: &Gl, (across, down, pixels): &(u32, u32, Vec<u8>)) -> u32 {
     let (mut texture, size) = (0, [*across as i32, *down as i32]);
     unsafe {
-        (gl.glGenTextures)(1, &mut texture);
-        (gl.glActiveTexture)(TEXTURE0);
-        (gl.glBindTexture)(TEXTURE_2D, texture);
+        gl.makes_texture(&mut texture);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, texture);
         let from = pixels.as_ptr().cast();
         (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA8, size[0], size[1], 0, RGBA, UNSIGNED_BYTE, from);
         for (what, value) in [
@@ -433,26 +429,22 @@ fn table(gl: &Gl, (across, down, pixels): &(u32, u32, Vec<u8>)) -> u32 {
             (WRAP_S, CLAMP_TO_EDGE),
             (WRAP_T, CLAMP_TO_EDGE),
         ] {
-            (gl.glTexParameteri)(TEXTURE_2D, what, value);
+            gl.glTexParameteri(TEXTURE_2D, what, value);
         }
     }
     texture
 }
 
 fn clear(gl: &Gl) {
-    unsafe {
-        (gl.glClearColor)(0.0, 0.0, 0.0, 0.0);
-        (gl.glClear)(COLOR_BUFFER_BIT);
-    }
+    gl.glClearColor(0.0, 0.0, 0.0, 0.0);
+    gl.glClear(COLOR_BUFFER_BIT);
 }
 
 /// Let the *program* in use read those pictures by their names.
 fn read(gl: &Gl, program: &mut Program, from: &[(&str, u32)]) {
     for (unit, (name, texture)) in from.iter().enumerate() {
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + unit as u32);
-            (gl.glBindTexture)(TEXTURE_2D, *texture);
-        }
+        gl.glActiveTexture(TEXTURE0 + unit as u32);
+        gl.glBindTexture(TEXTURE_2D, *texture);
         program.set_one(gl, name, &Value::Ints(1, vec![unit as i32]));
     }
 }

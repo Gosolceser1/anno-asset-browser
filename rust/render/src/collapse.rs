@@ -474,30 +474,30 @@ impl Falls {
         // room for the three names; `cube` has checked that each level has side * side * side bytes,
         // which the driver copies before the call ends.
         unsafe {
-            (gl.glGenTextures)(3, own.as_mut_ptr());
-            (gl.glActiveTexture)(TEXTURE0);
+            gl.makes_textures(&mut own);
+            gl.glActiveTexture(TEXTURE0);
             for table in &own[..2] {
-                (gl.glBindTexture)(TEXTURE_2D, *table);
-                (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
-                (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+                gl.glBindTexture(TEXTURE_2D, *table);
+                gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
+                gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
             }
-            (gl.glBindTexture)(TEXTURE_3D, own[2]);
-            (gl.glPixelStorei)(UNPACK_ALIGNMENT, 1);
+            gl.glBindTexture(TEXTURE_3D, own[2]);
+            gl.glPixelStorei(UNPACK_ALIGNMENT, 1);
             for (level, texels) in noise.cube.levels.iter().enumerate() {
                 let side = (noise.cube.side >> level).max(1) as i32;
                 let (level, data) = (level as i32, texels.as_ptr().cast());
                 #[rustfmt::skip]
                 (gl.glTexImage3D)(TEXTURE_3D, level, R8, side, side, side, 0, RED, UNSIGNED_BYTE, data);
             }
-            (gl.glPixelStorei)(UNPACK_ALIGNMENT, 4);
+            gl.glPixelStorei(UNPACK_ALIGNMENT, 4);
             // cLinearWrapSampler
             let ends = [WRAP_S, WRAP_T, WRAP_R].map(|own| (own, REPEAT));
             let ways = [(TEXTURE_MIN_FILTER, LINEAR_MIPMAP_LINEAR), (TEXTURE_MAG_FILTER, LINEAR)];
             let last = [(MAX_LEVEL, noise.cube.levels.len() as i32 - 1)];
             for (what, value) in ends.into_iter().chain(ways).chain(last) {
-                (gl.glTexParameteri)(TEXTURE_3D, what, value);
+                gl.glTexParameteri(TEXTURE_3D, what, value);
             }
-            (gl.glBindTexture)(TEXTURE_3D, 0);
+            gl.glBindTexture(TEXTURE_3D, 0);
         }
         let pictures = [own[0], own[1], small, many, own[2]];
         Ok(Self { texts, pictures, now: Vec::new() })
@@ -525,11 +525,11 @@ impl Falls {
         // SAFETY: the context is current on this thread; *data* points at *count* texels of that *form*
         // in a list that lives until the call is over, and no more than *count* are read.
         let fill = |texture: u32, inside: i32, form: u32, wide: usize, count: usize, data| unsafe {
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, texture);
+            gl.glActiveTexture(TEXTURE0);
+            gl.glBindTexture(TEXTURE_2D, texture);
             let (wide, high) = (wide as i32, (count / wide) as i32);
             (gl.glTexImage2D)(TEXTURE_2D, 0, inside, wide, high, 0, form, FLOAT, data);
-            (gl.glBindTexture)(TEXTURE_2D, 0);
+            gl.glBindTexture(TEXTURE_2D, 0);
         };
         if !is_known {
             let own = pieces(all);
@@ -544,16 +544,14 @@ impl Falls {
         for (name, own) in NAMES.into_iter().zip(self.pictures) {
             let kind = if name == "u_fall_cube" { TEXTURE_3D } else { TEXTURE_2D };
             // SAFETY: the context is current on this thread; no call takes a pointer.
-            unsafe {
-                (gl.glActiveTexture)(TEXTURE0 + usual::unit(name).unwrap_or(0));
-                (gl.glBindTexture)(kind, own);
-            }
+            gl.glActiveTexture(TEXTURE0 + usual::unit(name).unwrap_or(0));
+            gl.glBindTexture(kind, own);
         }
     }
 
     pub fn forget(&self, gl: &Gl) {
         // SAFETY: the context is current on this thread; the pointer and the length are of one array.
-        unsafe { (gl.glDeleteTextures)(self.pictures.len() as i32, self.pictures.as_ptr()) };
+        gl.deletes_textures(&self.pictures);
     }
 }
 

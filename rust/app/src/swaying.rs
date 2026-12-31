@@ -316,11 +316,9 @@ impl Blowing {
 
     pub fn settings(&self, gl: &Gl) -> Settings {
         for &(unit, texture) in &self.pictures {
-            unsafe {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(TEXTURE_2D, texture);
-                (gl.glActiveTexture)(TEXTURE0);
-            }
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(TEXTURE_2D, texture);
+            gl.glActiveTexture(TEXTURE0);
         }
         let [seconds, x, z, strong, far, out] = self.now;
         let [none, whole] = self.fades.map_or([0.0; 2], |own| own.between.map(|own| own as f32));

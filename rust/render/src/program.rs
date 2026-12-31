@@ -115,28 +115,26 @@ impl Begun {
 
     fn begins(gl: &Gl, texts: &[(u32, &str)], by: Where) -> Self {
         unsafe {
-            let id = (gl.glCreateProgram)();
+            let id = gl.glCreateProgram();
             let one = |&(kind, text): &(u32, &str)| {
-                let shader = (gl.glCreateShader)(kind);
+                let shader = gl.glCreateShader(kind);
                 let (texts, length) = (text.as_ptr().cast::<c_char>(), text.len() as i32);
                 (gl.glShaderSource)(shader, 1, &texts, &length);
-                (gl.glCompileShader)(shader);
-                (gl.glAttachShader)(id, shader);
+                gl.glCompileShader(shader);
+                gl.glAttachShader(id, shader);
                 crate::pause::gives();
                 shader
             };
             let shaders = texts.iter().map(one).collect();
-            (gl.glLinkProgram)(id);
+            gl.glLinkProgram(id);
             crate::pause::gives();
             Self { id, shaders, title: title(texts), by }
         }
     }
 
     pub fn forget(self, gl: &Gl) {
-        unsafe {
-            self.shaders.iter().for_each(|&own| (gl.glDeleteShader)(own));
-            (gl.glDeleteProgram)(self.id);
-        }
+        self.shaders.iter().for_each(|&own| gl.glDeleteShader(own));
+        gl.glDeleteProgram(self.id);
     }
 
     /// Whether the driver is through with it; it is not waited for.
@@ -163,7 +161,7 @@ impl Begun {
                 return Err(why);
             }
             // They stay as long as the program has them.
-            self.shaders.iter().for_each(|&own| (gl.glDeleteShader)(own));
+            self.shaders.iter().for_each(|&own| gl.glDeleteShader(own));
             let (names, settings): (Vec<_>, Vec<_>) = places(gl, id)
                 .into_iter()
                 .map(|(name, place)| (name, Setting { place, given: None }))
@@ -171,7 +169,7 @@ impl Begun {
             let numbers = names.into_iter().enumerate().map(|(at, name)| (name, at)).collect();
             let title = self.title;
             let mut own = Program { id, numbers, settings, known: (0, Vec::new()), title };
-            (gl.glUseProgram)(id);
+            gl.glUseProgram(id);
             crate::lamps::attach(gl, id);
             for (name, value) in usual::all() {
                 own.set_one(gl, name, &value);

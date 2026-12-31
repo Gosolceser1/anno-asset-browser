@@ -73,12 +73,12 @@ fn drawn(gl: &Gl, map: u32) -> usize {
     let mut found = vec![0.0f32; (SIZE * SIZE) as usize];
     unsafe {
         (gl.glGetIntegerv)(FRAMEBUFFER_BINDING, &mut before);
-        (gl.glGenFramebuffers)(1, &mut buffer);
-        (gl.glBindFramebuffer)(FRAMEBUFFER, buffer);
-        (gl.glFramebufferTexture2D)(FRAMEBUFFER, DEPTH_PLACE, TEXTURE_2D, map, 0);
+        gl.makes_frame(&mut buffer);
+        gl.glBindFramebuffer(FRAMEBUFFER, buffer);
+        gl.glFramebufferTexture2D(FRAMEBUFFER, DEPTH_PLACE, TEXTURE_2D, map, 0);
         (gl.glReadPixels)(0, 0, SIZE, SIZE, DEPTH, FLOAT, found.as_mut_ptr().cast());
-        (gl.glBindFramebuffer)(FRAMEBUFFER, before as u32);
-        (gl.glDeleteFramebuffers)(1, &buffer);
+        gl.glBindFramebuffer(FRAMEBUFFER, before as u32);
+        gl.deletes_frame(buffer);
     }
     // The box of the map goes to whole metres, and the square is turned in it: this texel is empty.
     let empty = found[0];

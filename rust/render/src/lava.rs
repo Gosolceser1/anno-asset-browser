@@ -512,9 +512,9 @@ impl Rivers {
     ) -> Result<(), String> {
         for own in &mut self.flow {
             own.ready(gl, size, 0)?;
-            unsafe { (gl.glBindTexture)(TEXTURE_2D, own.colors[0]) };
+            gl.glBindTexture(TEXTURE_2D, own.colors[0]);
             for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                unsafe { (gl.glTexParameteri)(TEXTURE_2D, what, NEAREST) };
+                gl.glTexParameteri(TEXTURE_2D, what, NEAREST);
             }
         }
         let program = |vertex: &str, fragment: &str| Program::new(gl, vertex, fragment);
@@ -524,44 +524,42 @@ impl Rivers {
         let expand = program(WHOLE, &texts.between[0])?;
         let dilate = program(WHOLE, &texts.between[1])?;
         unsafe {
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glDisable)(BLEND);
-            (gl.glBindVertexArray)(self.array);
-            (gl.glBindFramebuffer)(FRAMEBUFFER, self.flow[0].buffer);
-            (gl.glViewport)(0, 0, size[0], size[1]);
-            (gl.glUseProgram)(still.id);
+            gl.glDisable(DEPTH_TEST);
+            gl.glDisable(CULL_FACE);
+            gl.glDisable(BLEND);
+            gl.glBindVertexArray(self.array);
+            gl.glBindFramebuffer(FRAMEBUFFER, self.flow[0].buffer);
+            gl.glViewport(0, 0, size[0], size[1]);
+            gl.glUseProgram(still.id);
             (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glUseProgram)(strip.id);
+            gl.glUseProgram(strip.id);
             strip.set(gl, &self.cluster);
             bind(gl, GROUND_UNIT, self.heights);
-            (gl.glEnable)(BLEND);
+            gl.glEnable(BLEND);
             let left = ONE_MINUS_SRC1_ALPHA;
-            (gl.glBlendFuncSeparate)(SRC1_ALPHA, left, SRC1_ALPHA, left);
+            gl.glBlendFuncSeparate(SRC1_ALPHA, left, SRC1_ALPHA, left);
             for &(first, count) in strips {
                 (gl.glDrawArrays)(TRIANGLE_STRIP, first, count);
             }
-            (gl.glDisable)(BLEND);
+            gl.glDisable(BLEND);
         }
         for mut own in [expand, dilate] {
             unsafe {
-                (gl.glBindFramebuffer)(FRAMEBUFFER, self.flow[1].buffer);
-                (gl.glUseProgram)(own.id);
+                gl.glBindFramebuffer(FRAMEBUFFER, self.flow[1].buffer);
+                gl.glUseProgram(own.id);
                 own.set(gl, &self.cluster);
                 bind(gl, FLOW_UNIT, self.flow[0].colors[0]);
                 (gl.glDrawArrays)(TRIANGLES, 0, 3);
-                (gl.glUseProgram)(0);
-                (gl.glDeleteProgram)(own.id);
+                gl.glUseProgram(0);
+                gl.glDeleteProgram(own.id);
             }
             self.flow.swap(0, 1);
         }
-        unsafe {
-            (gl.glDeleteProgram)(still.id);
-            (gl.glDeleteProgram)(strip.id);
-            (gl.glBindVertexArray)(0);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glEnable)(DEPTH_TEST);
-        }
+        gl.glDeleteProgram(still.id);
+        gl.glDeleteProgram(strip.id);
+        gl.glBindVertexArray(0);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glEnable(DEPTH_TEST);
         Ok(())
     }
 
@@ -577,7 +575,7 @@ impl Rivers {
         seconds: f64,
     ) {
         let own = &mut self.surface;
-        unsafe { (gl.glUseProgram)(own.id) };
+        gl.glUseProgram(own.id);
         own.set(gl, &self.cluster);
         let light = settings.iter();
         let light = light.filter(|own| SHARED.iter().any(|shared| own.0.starts_with(shared)));
@@ -600,38 +598,32 @@ impl Rivers {
         }
         bind(gl, FLOW_UNIT, self.flow[0].colors[0]);
         bind(gl, GROUND_UNIT, self.heights);
-        unsafe {
-            (gl.glColorMaski)(1, 0, 0, 0, 0);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDepthFunc)(LESS);
-            (gl.glDepthMask)(1);
-            (gl.glEnable)(BLEND);
-            (gl.glBlendFuncSeparate)(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-            (gl.glEnable)(CULL_FACE);
-            (gl.glBindVertexArray)(self.array);
-            (gl.glPatchParameteri)(PATCH_VERTICES, 4);
-        }
+        gl.glColorMaski(1, 0, 0, 0, 0);
+        gl.glEnable(DEPTH_TEST);
+        gl.glDepthFunc(LESS);
+        gl.glDepthMask(1);
+        gl.glEnable(BLEND);
+        gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+        gl.glEnable(CULL_FACE);
+        gl.glBindVertexArray(self.array);
+        gl.glPatchParameteri(PATCH_VERTICES, 4);
         for &(flags, offset, first, count) in &self.draws {
             own.set_one(gl, "cIWFlags", &Value::Ints(1, vec![flags as i32]));
             own.set_one(gl, "cIWLavaFlowOffset", &number(offset));
             unsafe { (gl.glDrawArrays)(PATCHES, first, count) };
         }
-        unsafe {
-            (gl.glColorMaski)(1, 1, 1, 1, 1);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glDisable)(BLEND);
-            (gl.glBindVertexArray)(0);
-            (gl.glActiveTexture)(TEXTURE0);
-        }
+        gl.glColorMaski(1, 1, 1, 1, 1);
+        gl.glDisable(CULL_FACE);
+        gl.glDisable(BLEND);
+        gl.glBindVertexArray(0);
+        gl.glActiveTexture(TEXTURE0);
     }
 
     pub fn forget(&mut self, gl: &Gl) {
-        unsafe {
-            (gl.glDeleteProgram)(self.surface.id);
-            (gl.glDeleteTextures)(1, &self.heights);
-            (gl.glDeleteBuffers)(1, &self.buffer);
-            (gl.glDeleteVertexArrays)(1, &self.array);
-        }
+        gl.glDeleteProgram(self.surface.id);
+        gl.deletes_texture(self.heights);
+        gl.deletes_buffer(self.buffer);
+        gl.deletes_array(self.array);
         self.flow.iter_mut().for_each(|own| own.forget(gl));
     }
 }
@@ -641,30 +633,27 @@ fn number(own: f64) -> Value {
 }
 
 fn bind(gl: &Gl, unit: i32, texture: u32) {
-    unsafe {
-        (gl.glActiveTexture)(TEXTURE0 + unit as u32);
-        (gl.glBindTexture)(TEXTURE_2D, texture);
-    }
+    gl.glActiveTexture(TEXTURE0 + unit as u32);
+    gl.glBindTexture(TEXTURE_2D, texture);
 }
 
 fn upload(gl: &Gl, corners: &[f32]) -> (u32, u32) {
     let (mut array, mut buffer) = (0, 0);
     let step = size_of::<f32>() * CORNER_FLOATS;
     unsafe {
-        (gl.glGenVertexArrays)(1, &mut array);
-        (gl.glGenBuffers)(1, &mut buffer);
-        (gl.glBindVertexArray)(array);
-        (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
-        let bytes = size_of_val(corners) as isize;
-        (gl.glBufferData)(ARRAY_BUFFER, bytes, corners.as_ptr().cast(), STATIC_DRAW);
+        gl.makes_array(&mut array);
+        gl.makes_buffer(&mut buffer);
+        gl.glBindVertexArray(array);
+        gl.glBindBuffer(ARRAY_BUFFER, buffer);
+        gl.fills_buffer(ARRAY_BUFFER, corners, STATIC_DRAW);
         let mut at = 0;
         for (place, count) in (0..).zip(PARTS) {
-            (gl.glEnableVertexAttribArray)(place);
+            gl.glEnableVertexAttribArray(place);
             let from = std::ptr::without_provenance(at);
             (gl.glVertexAttribPointer)(place, count, FLOAT, 0, step as i32, from);
             at += size_of::<f32>() * count as usize;
         }
-        (gl.glBindVertexArray)(0);
+        gl.glBindVertexArray(0);
     }
     (array, buffer)
 }
@@ -673,9 +662,9 @@ fn heights(gl: &Gl, lava: &Lava) -> u32 {
     let (own, mut texture) = (&lava.terrain, 0);
     let size = own.texels as i32;
     unsafe {
-        (gl.glGenTextures)(1, &mut texture);
-        (gl.glActiveTexture)(TEXTURE0);
-        (gl.glBindTexture)(TEXTURE_2D, texture);
+        gl.makes_texture(&mut texture);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, texture);
         let data = own.heights.as_ptr().cast();
         (gl.glTexImage2D)(TEXTURE_2D, 0, R16_SNORM, size, size, 0, RED, SHORT, data);
         for (what, how) in [
@@ -684,7 +673,7 @@ fn heights(gl: &Gl, lava: &Lava) -> u32 {
             (WRAP_S, CLAMP_TO_EDGE),
             (WRAP_T, CLAMP_TO_EDGE),
         ] {
-            (gl.glTexParameteri)(TEXTURE_2D, what, how);
+            gl.glTexParameteri(TEXTURE_2D, what, how);
         }
     }
     texture

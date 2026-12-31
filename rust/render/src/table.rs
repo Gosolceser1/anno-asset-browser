@@ -280,19 +280,15 @@ impl Table {
             own.forget(gl);
             return None;
         };
-        unsafe {
-            (gl.glGenBuffers)(1, &mut own.buffer);
-            (gl.glGenBuffers)(1, &mut own.draws);
-            (gl.glGenBuffers)(1, &mut own.copied);
-            (gl.glBindBuffer)(STORAGE_BUFFER, own.copied);
-            let all: Vec<u32> = (0..materials.len() as u32).chain(copied.looks.clone()).collect();
-            let bytes = size_of_val(all.as_slice()) as isize;
-            (gl.glBufferData)(STORAGE_BUFFER, bytes, all.as_ptr().cast(), STATIC_DRAW);
-            (gl.glBindBuffer)(STORAGE_BUFFER, own.buffer);
-            let bytes = size_of_val(rows.as_slice()) as isize;
-            (gl.glBufferData)(STORAGE_BUFFER, bytes, rows.as_ptr().cast(), STATIC_DRAW);
-            (gl.glBindBuffer)(STORAGE_BUFFER, 0);
-        }
+        gl.makes_buffer(&mut own.buffer);
+        gl.makes_buffer(&mut own.draws);
+        gl.makes_buffer(&mut own.copied);
+        gl.glBindBuffer(STORAGE_BUFFER, own.copied);
+        let all: Vec<u32> = (0..materials.len() as u32).chain(copied.looks.clone()).collect();
+        gl.fills_buffer(STORAGE_BUFFER, &all, STATIC_DRAW);
+        gl.glBindBuffer(STORAGE_BUFFER, own.buffer);
+        gl.fills_buffer(STORAGE_BUFFER, &rows, STATIC_DRAW);
+        gl.glBindBuffer(STORAGE_BUFFER, 0);
         Some(own)
     }
 
@@ -458,10 +454,7 @@ impl Table {
     /// Take the *commands* of a pass; `draw` draws some of them.
     pub fn take(&self, gl: &Gl, commands: &[Command]) {
         self.again(gl);
-        unsafe {
-            let bytes = size_of_val(commands) as isize;
-            (gl.glBufferData)(INDIRECT_BUFFER, bytes, commands.as_ptr().cast(), STREAM_DRAW);
-        }
+        gl.fills_buffer(INDIRECT_BUFFER, commands, STREAM_DRAW);
     }
 
     /// Room for so *many* draws that a shader makes (`sorts`). They are empty where the card cannot
@@ -469,15 +462,16 @@ impl Table {
     pub fn has_room(&self, gl: &Gl, many: usize) {
         self.again(gl);
         let bytes = many * size_of::<Command>();
-        let empty = self.more.counted.is_none().then(|| vec![0_u8; bytes]);
-        let from = empty.as_ref().map_or(std::ptr::null(), |own| own.as_ptr().cast());
-        unsafe { (gl.glBufferData)(INDIRECT_BUFFER, bytes as isize, from, STREAM_DRAW) };
+        match self.more.counted {
+            None => gl.fills_buffer(INDIRECT_BUFFER, &vec![0_u8; bytes], STREAM_DRAW),
+            Some(_) => gl.makes_room(INDIRECT_BUFFER, bytes, STREAM_DRAW),
+        }
     }
 
     /// Let *sort* fill the draws: their buffer on the card.
     pub fn sorts(&self, gl: &Gl, sort: impl FnOnce(&More, u32)) {
         sort(&self.more, self.draws);
-        unsafe { (gl.glBindBuffer)(INDIRECT_BUFFER, self.draws) };
+        gl.glBindBuffer(INDIRECT_BUFFER, self.draws);
     }
 
     /// Another model was drawn in between: what this one has taken counts again.
@@ -485,7 +479,7 @@ impl Table {
         unsafe {
             (self.more.glBindBufferBase)(STORAGE_BUFFER, LOOKS, self.buffer);
             (self.more.glBindBufferBase)(STORAGE_BUFFER, COPIED, self.copied);
-            (gl.glBindBuffer)(INDIRECT_BUFFER, self.draws);
+            gl.glBindBuffer(INDIRECT_BUFFER, self.draws);
         }
     }
 
@@ -522,9 +516,9 @@ impl Table {
         let Some(draws) = self.more.counted else { return self.draw_all(range) };
         let from = std::ptr::without_provenance(range.start * size_of::<Command>());
         unsafe {
-            (gl.glBindBuffer)(PARAMETER_BUFFER, counts);
+            gl.glBindBuffer(PARAMETER_BUFFER, counts);
             draws(TRIANGLES, UNSIGNED_INT, from, 4 * at as isize, range.len() as i32, 0);
-            (gl.glBindBuffer)(PARAMETER_BUFFER, 0);
+            gl.glBindBuffer(PARAMETER_BUFFER, 0);
         }
     }
 
@@ -540,7 +534,7 @@ impl Table {
         for handle in self.resident.drain(..) {
             unsafe { (self.more.glMakeTextureHandleNonResidentARB)(handle) };
         }
-        unsafe { (gl.glDeleteBuffers)(3, [self.buffer, self.draws, self.copied].as_ptr()) };
+        gl.deletes_buffers(&[self.buffer, self.draws, self.copied]);
         (self.buffer, self.draws, self.copied) = (0, 0, 0);
     }
 }

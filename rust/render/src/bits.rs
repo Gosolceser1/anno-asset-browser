@@ -31,30 +31,27 @@ impl BitsPass {
         )?;
         let (mut array, mut buffer) = (0, 0);
         unsafe {
-            (gl.glGenVertexArrays)(1, &mut array);
-            (gl.glGenBuffers)(1, &mut buffer);
-            (gl.glBindVertexArray)(array);
-            (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
+            gl.makes_array(&mut array);
+            gl.makes_buffer(&mut buffer);
+            gl.glBindVertexArray(array);
+            gl.glBindBuffer(ARRAY_BUFFER, buffer);
             let mut before = 0;
             for (place, many) in (0..).zip(ATTRIBUTES) {
                 let at = std::ptr::without_provenance(before as usize * size_of::<f32>());
                 let each = (FLOATS * size_of::<f32>()) as i32;
-                (gl.glEnableVertexAttribArray)(place);
+                gl.glEnableVertexAttribArray(place);
                 (gl.glVertexAttribPointer)(place, many, FLOAT, 0, each, at);
                 before += many;
             }
-            (gl.glBindVertexArray)(0);
+            gl.glBindVertexArray(0);
         }
         Ok(Self { program, array, buffer })
     }
 
     /// Those that are drawn from now on.
     pub fn takes(&self, gl: &Gl, own: &Bits) {
-        let bytes = size_of_val(own.numbers.as_slice()) as isize;
-        unsafe {
-            (gl.glBindBuffer)(ARRAY_BUFFER, self.buffer);
-            (gl.glBufferData)(ARRAY_BUFFER, bytes, own.numbers.as_ptr().cast(), STATIC_DRAW);
-        }
+        gl.glBindBuffer(ARRAY_BUFFER, self.buffer);
+        gl.fills_buffer(ARRAY_BUFFER, &own.numbers, STATIC_DRAW);
     }
 
     /// Draw them as they are *seconds* after the hole was lit, into the light of the scene.
@@ -69,19 +66,19 @@ impl BitsPass {
     ) {
         let one = |own: f64| Value::Floats(1, vec![own as f32]);
         unsafe {
-            (gl.glUseProgram)(self.program.id);
+            gl.glUseProgram(self.program.id);
             self.program.set(gl, settings);
             self.program.set_one(gl, "u_now", &one(seconds));
             self.program.set_one(gl, "u_gravity", &one(falls));
             self.program.set_one(gl, "u_sun", &Value::Floats(3, sun.to_vec()));
             self.program.set_one(gl, "u_tex", &Value::Ints(1, vec![0]));
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDepthFunc)(LESS);
-            (gl.glDepthMask)(1);
-            (gl.glDisable)(BLEND);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindVertexArray)(self.array);
+            gl.glEnable(DEPTH_TEST);
+            gl.glDepthFunc(LESS);
+            gl.glDepthMask(1);
+            gl.glDisable(BLEND);
+            gl.glDisable(CULL_FACE);
+            gl.glActiveTexture(TEXTURE0);
+            gl.glBindVertexArray(self.array);
             for &(number, first, many) in &own.runs {
                 let Some(material) = material(number) else { continue };
                 let set = |name: &str| material.settings.iter().find(|own| own.0 == name);
@@ -91,10 +88,10 @@ impl BitsPass {
                 let limit = if material.alpha == Alpha::Mask { 0.5 } else { -1.0 };
                 self.program.set_one(gl, "u_cutoff", &one(limit));
                 let texture = material.textures.iter().find(|own| own.0 == 0);
-                (gl.glBindTexture)(TEXTURE_2D, texture.map_or(0, |own| own.1));
+                gl.glBindTexture(TEXTURE_2D, texture.map_or(0, |own| own.1));
                 (gl.glDrawArrays)(TRIANGLES, first, many);
             }
-            (gl.glBindVertexArray)(0);
+            gl.glBindVertexArray(0);
         }
     }
 }

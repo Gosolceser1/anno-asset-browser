@@ -104,10 +104,8 @@ impl Steps {
         dirt: Option<u32>,
         bright: f64,
     ) -> Result<Made, String> {
-        unsafe {
-            for what in [BLEND, DEPTH_TEST, CULL_FACE, POLYGON_OFFSET_FILL] {
-                (gl.glDisable)(what);
-            }
+        for what in [BLEND, DEPTH_TEST, CULL_FACE, POLYGON_OFFSET_FILL] {
+            gl.glDisable(what);
         }
         match bloom {
             Bloom::Anno1800(own) => bloom_1800::draw(self, gl, own, lit),
@@ -131,9 +129,9 @@ impl Steps {
         let own = self.pictures.entry((name, number)).or_insert_with(new);
         if own.size != size {
             own.ready(gl, size, 0)?;
-            unsafe { (gl.glBindTexture)(TEXTURE_2D, own.colors[0]) };
+            gl.glBindTexture(TEXTURE_2D, own.colors[0]);
             for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                unsafe { (gl.glTexParameteri)(TEXTURE_2D, what, LINEAR) };
+                gl.glTexParameteri(TEXTURE_2D, what, LINEAR);
             }
         }
         Ok(Drawn { buffer: own.buffer, texture: own.colors[0], size })
@@ -157,16 +155,12 @@ impl Steps {
             self.programs.insert(name, made);
         }
         let Some(program) = self.programs.get_mut(name) else { return Ok(()) };
-        unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, into.buffer);
-            (gl.glViewport)(0, 0, into.size[0], into.size[1]);
-            (gl.glUseProgram)(program.id);
-        }
+        gl.glBindFramebuffer(FRAMEBUFFER, into.buffer);
+        gl.glViewport(0, 0, into.size[0], into.size[1]);
+        gl.glUseProgram(program.id);
         for (unit, (place, texture)) in pictures.iter().enumerate() {
-            unsafe {
-                (gl.glActiveTexture)(TEXTURE0 + unit as u32);
-                (gl.glBindTexture)(TEXTURE_2D, *texture);
-            }
+            gl.glActiveTexture(TEXTURE0 + unit as u32);
+            gl.glBindTexture(TEXTURE_2D, *texture);
             program.set_one(gl, place, &whole(unit as i32));
         }
         program.set_one(gl, "u_in", &Value::Ints(2, from.to_vec()));
@@ -181,7 +175,7 @@ impl Steps {
 
     pub fn forget(&mut self, gl: &Gl) {
         for (_, program) in self.programs.drain() {
-            unsafe { (gl.glDeleteProgram)(program.id) };
+            gl.glDeleteProgram(program.id);
         }
         for (_, mut picture) in self.pictures.drain() {
             picture.forget(gl);

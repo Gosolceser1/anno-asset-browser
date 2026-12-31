@@ -157,26 +157,24 @@ impl Table {
             into[12..].copy_from_slice(colors);
         }
         unsafe {
-            (gl.glGenTextures)(1, &mut own.texture);
-            (gl.glActiveTexture)(TEXTURE0 + unit());
-            (gl.glBindTexture)(TEXTURE_2D, own.texture);
+            gl.makes_texture(&mut own.texture);
+            gl.glActiveTexture(TEXTURE0 + unit());
+            gl.glBindTexture(TEXTURE_2D, own.texture);
             for (what, how) in [(TEXTURE_MIN_FILTER, NEAREST), (TEXTURE_MAG_FILTER, NEAREST)] {
-                (gl.glTexParameteri)(TEXTURE_2D, what, how);
+                gl.glTexParameteri(TEXTURE_2D, what, how);
             }
             let (wide, high, from) = ((IN_ROW * TEXELS) as i32, high as i32, found.as_ptr());
             (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA32F, wide, high, 0, RGBA, FLOAT, from.cast());
-            (gl.glActiveTexture)(TEXTURE0);
+            gl.glActiveTexture(TEXTURE0);
         }
         own
     }
 
     /// For the next picture: another model may have had the unit.
     pub fn bind(&self, gl: &Gl) {
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + unit());
-            (gl.glBindTexture)(TEXTURE_2D, self.texture);
-            (gl.glActiveTexture)(TEXTURE0);
-        }
+        gl.glActiveTexture(TEXTURE0 + unit());
+        gl.glBindTexture(TEXTURE_2D, self.texture);
+        gl.glActiveTexture(TEXTURE0);
     }
 }
 

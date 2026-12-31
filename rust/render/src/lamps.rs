@@ -6,7 +6,7 @@
 //!
 //! A lamp that moves is *loose*: it is tested everywhere. One that only trembles, as nearly all torches of Anno 117 do,
 //! stays in the cells: they take it for a little larger (`Homes`).
-use std::ffi::{CStr, c_void};
+use std::ffi::CStr;
 use std::ops::RangeInclusive;
 
 use anno_files::lamp_light::Shining;
@@ -209,13 +209,11 @@ impl Lamps {
     /// *counts*: `lamp_light::cells`. Has to be called in the thread that has the card's context.
     pub fn new(gl: &Gl, counts: [usize; 3]) -> Self {
         let mut own = Self { counts, ..Self::default() };
-        unsafe {
-            (gl.glGenBuffers)(own.buffers.len() as i32, own.buffers.as_mut_ptr());
-            for (at, &buffer) in (0..).zip(&own.buffers) {
-                (gl.glBindBuffer)(UNIFORM_BUFFER, buffer);
-                (gl.glBufferData)(UNIFORM_BUFFER, BLOCK as isize, std::ptr::null(), DYNAMIC_DRAW);
-                (gl.glBindBufferBase)(UNIFORM_BUFFER, at, buffer);
-            }
+        gl.makes_buffers(&mut own.buffers);
+        for (at, &buffer) in (0..).zip(&own.buffers) {
+            gl.glBindBuffer(UNIFORM_BUFFER, buffer);
+            gl.makes_room(UNIFORM_BUFFER, BLOCK, DYNAMIC_DRAW);
+            gl.glBindBufferBase(UNIFORM_BUFFER, at, buffer);
         }
         own
     }
@@ -266,7 +264,7 @@ impl Lamps {
     }
 
     pub fn end(&mut self, gl: &Gl) {
-        unsafe { (gl.glDeleteBuffers)(self.buffers.len() as i32, self.buffers.as_ptr()) };
+        gl.deletes_buffers(&self.buffers);
         *self = Self::default();
     }
 }
@@ -281,16 +279,14 @@ fn packed(own: &Lamp) -> [f32; EACH] {
         .map(|own| own as f32)
 }
 
-fn send<T>(gl: &Gl, buffer: u32, own: &[T]) {
+fn send<T: Copy>(gl: &Gl, buffer: u32, own: &[T]) {
     if own.is_empty() {
         return;
     }
-    let bytes = size_of_val(own).min(BLOCK) as isize;
-    unsafe {
-        (gl.glBindBuffer)(UNIFORM_BUFFER, buffer);
-        (gl.glBufferSubData)(UNIFORM_BUFFER, 0, bytes, own.as_ptr().cast::<c_void>());
-        (gl.glBindBuffer)(UNIFORM_BUFFER, 0);
-    }
+    let own = &own[..own.len().min(BLOCK / size_of::<T>())];
+    gl.glBindBuffer(UNIFORM_BUFFER, buffer);
+    gl.fills_part(UNIFORM_BUFFER, 0, own);
+    gl.glBindBuffer(UNIFORM_BUFFER, 0);
 }
 
 /// Tell a *program* where its blocks are, if it has them.
@@ -299,7 +295,7 @@ pub(crate) fn attach(gl: &Gl, program: u32) {
         unsafe {
             let block = (gl.glGetUniformBlockIndex)(program, name.as_ptr());
             if block != MISSING {
-                (gl.glUniformBlockBinding)(program, block, at);
+                gl.glUniformBlockBinding(program, block, at);
             }
         }
     }

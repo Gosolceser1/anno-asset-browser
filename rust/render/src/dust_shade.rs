@@ -105,18 +105,18 @@ impl DustShade {
         )?;
         let (mut array, mut buffer, mut empty) = (0, 0, 0);
         unsafe {
-            (gl.glGenVertexArrays)(1, &mut empty);
-            (gl.glGenVertexArrays)(1, &mut array);
-            (gl.glGenBuffers)(1, &mut buffer);
-            (gl.glBindVertexArray)(array);
-            (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
+            gl.makes_array(&mut empty);
+            gl.makes_array(&mut array);
+            gl.makes_buffer(&mut buffer);
+            gl.glBindVertexArray(array);
+            gl.glBindBuffer(ARRAY_BUFFER, buffer);
             for number in [0, 1] {
                 let from = (number as usize * 16) as *const c_void;
-                (gl.glEnableVertexAttribArray)(number);
+                gl.glEnableVertexAttribArray(number);
                 (gl.glVertexAttribPointer)(number, 4, FLOAT, 0, size_of::<Numbers>() as i32, from);
-                (gl.glVertexAttribDivisor)(number, 1);
+                gl.glVertexAttribDivisor(number, 1);
             }
-            (gl.glBindVertexArray)(0);
+            gl.glBindVertexArray(0);
         }
         let map = Target::new(RGBA16F, 1, false);
         let mut own = Self { map, program, falls, empty, array, buffer };
@@ -144,15 +144,15 @@ impl DustShade {
         let id = self.falls.id;
         let mut set = |name: &str, own: Value| self.falls.set_one(gl, name, &own);
         unsafe {
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glEnable)(BLEND);
-            (gl.glBlendFuncSeparate)(ZERO, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-            (gl.glUseProgram)(id);
+            gl.glDisable(DEPTH_TEST);
+            gl.glDisable(CULL_FACE);
+            gl.glEnable(BLEND);
+            gl.glBlendFuncSeparate(ZERO, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+            gl.glUseProgram(id);
             let own = [("u_behind", seen.behind), ("u_dust_map", seen.dust.0)];
             for ((name, texture), unit) in own.into_iter().zip(UNITS) {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(TEXTURE_2D, texture);
+                gl.glActiveTexture(TEXTURE0 + unit);
+                gl.glBindTexture(TEXTURE_2D, texture);
                 set(name, Value::Ints(1, vec![unit as i32]));
             }
             set("u_from_depth", some(&depth));
@@ -162,12 +162,12 @@ impl DustShade {
             set("u_eye", some(&eye));
             set("u_ground", some(&ground));
             set("u_darkest", some(&[darkest]));
-            (gl.glBindVertexArray)(self.empty);
+            gl.glBindVertexArray(self.empty);
             (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glBindVertexArray)(0);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glDisable)(BLEND);
-            (gl.glEnable)(DEPTH_TEST);
+            gl.glBindVertexArray(0);
+            gl.glActiveTexture(TEXTURE0);
+            gl.glDisable(BLEND);
+            gl.glEnable(DEPTH_TEST);
         }
     }
 
@@ -184,21 +184,20 @@ impl DustShade {
             self.map.ready(gl, [SIDE; 2], 0)?;
             self.map.begin(gl, 1);
             unsafe {
-                (gl.glClearColor)(0.0, 0.0, 0.0, 0.0);
-                (gl.glClear)(COLOR_BUFFER_BIT);
-                (gl.glDisable)(DEPTH_TEST);
-                (gl.glDisable)(CULL_FACE);
-                (gl.glEnable)(BLEND);
-                (gl.glBlendFuncSeparate)(ONE, ONE, ONE, ONE);
-                (gl.glUseProgram)(self.program.id);
-                (gl.glBindVertexArray)(self.array);
-                (gl.glBindBuffer)(ARRAY_BUFFER, self.buffer);
-                let bytes = size_of_val(&numbers[..]) as isize;
-                (gl.glBufferData)(ARRAY_BUFFER, bytes, numbers.as_ptr().cast(), STREAM_DRAW);
+                gl.glClearColor(0.0, 0.0, 0.0, 0.0);
+                gl.glClear(COLOR_BUFFER_BIT);
+                gl.glDisable(DEPTH_TEST);
+                gl.glDisable(CULL_FACE);
+                gl.glEnable(BLEND);
+                gl.glBlendFuncSeparate(ONE, ONE, ONE, ONE);
+                gl.glUseProgram(self.program.id);
+                gl.glBindVertexArray(self.array);
+                gl.glBindBuffer(ARRAY_BUFFER, self.buffer);
+                gl.fills_buffer(ARRAY_BUFFER, &numbers, STREAM_DRAW);
                 (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, numbers.len() as i32);
-                (gl.glBindVertexArray)(0);
-                (gl.glDisable)(BLEND);
-                (gl.glEnable)(DEPTH_TEST);
+                gl.glBindVertexArray(0);
+                gl.glDisable(BLEND);
+                gl.glEnable(DEPTH_TEST);
             }
             Ok(Some((self.map.colors[0], matrix)))
         })
@@ -206,12 +205,10 @@ impl DustShade {
 
     pub fn forget(&mut self, gl: &Gl) {
         self.map.forget(gl);
-        unsafe {
-            (gl.glDeleteProgram)(self.program.id);
-            (gl.glDeleteProgram)(self.falls.id);
-            (gl.glDeleteVertexArrays)(2, [self.array, self.empty].as_ptr());
-            (gl.glDeleteBuffers)(1, &self.buffer);
-        }
+        gl.glDeleteProgram(self.program.id);
+        gl.glDeleteProgram(self.falls.id);
+        gl.deletes_arrays(&[self.array, self.empty]);
+        gl.deletes_buffer(self.buffer);
     }
 }
 

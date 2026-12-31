@@ -454,23 +454,21 @@ fn what_leaving_out_saves() {
         [scene.camera.yaw, scene.camera.pitch, scene.camera.zoom] = view;
         let mut took = WAYS.map(|_| (Vec::new(), Vec::new()));
         for turn in 0..32 {
-            {
-                // Each way comes as often after each other one, so that none has the better place.
-                let way = [0, 1, 2, 3, 3, 1, 0, 2, 2, 0, 3, 1, 1, 3, 2, 0][turn % 16];
-                let ((_, are), took) = (&WAYS[way], &mut took[way]);
-                scene.draws_all(*are);
-                for picture in 0..12 {
-                    now += 0.02;
-                    scene.camera.yaw += 0.003;
-                    scene.step(now).unwrap();
-                    let begins = std::time::Instant::now();
-                    scene.draw().unwrap();
-                    let program = begins.elapsed().as_secs_f64() * 1000.0;
-                    unsafe { (card.gl.glFinish)() };
-                    if picture > 3 {
-                        took.0.push(program);
-                        took.1.push(begins.elapsed().as_secs_f64() * 1000.0);
-                    }
+            // Each way comes as often after each other one, so that none has the better place.
+            let way = [0, 1, 2, 3, 3, 1, 0, 2, 2, 0, 3, 1, 1, 3, 2, 0][turn % 16];
+            let ((_, are), took) = (&WAYS[way], &mut took[way]);
+            scene.draws_all(*are);
+            for picture in 0..12 {
+                now += 0.02;
+                scene.camera.yaw += 0.003;
+                scene.step(now).unwrap();
+                let begins = std::time::Instant::now();
+                scene.draw().unwrap();
+                let program = begins.elapsed().as_secs_f64() * 1000.0;
+                unsafe { (card.gl.glFinish)() };
+                if picture > 3 {
+                    took.0.push(program);
+                    took.1.push(begins.elapsed().as_secs_f64() * 1000.0);
                 }
             }
         }

@@ -66,7 +66,7 @@ impl FigureShadow {
             include_str!("../shaders/figure_shadow.frag"),
         )?;
         let mut empty = 0;
-        unsafe { (gl.glGenVertexArrays)(1, &mut empty) };
+        gl.makes_array(&mut empty);
         Ok(Self { program, mask: Target::new(RGBA8, 1, false), empty })
     }
 
@@ -117,10 +117,8 @@ impl FigureShadow {
             }
         }
         let gl = renderer.gl();
-        unsafe {
-            (gl.glBindFramebuffer)(FRAMEBUFFER, before as u32);
-            (gl.glViewport)(place[0], place[1], place[2], place[3]);
-        }
+        gl.glBindFramebuffer(FRAMEBUFFER, before as u32);
+        gl.glViewport(place[0], place[1], place[2], place[3]);
         drawn?;
         let own = [
             ("u_field", floats(3, &square)),
@@ -130,19 +128,19 @@ impl FigureShadow {
             ("u_mask", Value::Ints(1, vec![0])),
         ];
         unsafe {
-            (gl.glUseProgram)(self.program.id);
+            gl.glUseProgram(self.program.id);
             self.program.set(gl, settings);
             own.iter().for_each(|(name, value)| self.program.set_one(gl, name, value));
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, self.mask.colors[0]);
-            (gl.glEnable)(BLEND);
-            (gl.glBlendFuncSeparate)(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-            (gl.glDepthMask)(0);
-            (gl.glBindVertexArray)(self.empty);
+            gl.glActiveTexture(TEXTURE0);
+            gl.glBindTexture(TEXTURE_2D, self.mask.colors[0]);
+            gl.glEnable(BLEND);
+            gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+            gl.glDepthMask(0);
+            gl.glBindVertexArray(self.empty);
             (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, 1);
-            (gl.glBindVertexArray)(0);
-            (gl.glDepthMask)(1);
-            (gl.glDisable)(BLEND);
+            gl.glBindVertexArray(0);
+            gl.glDepthMask(1);
+            gl.glDisable(BLEND);
         }
         Ok(())
     }

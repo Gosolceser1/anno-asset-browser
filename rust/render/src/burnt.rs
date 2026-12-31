@@ -263,30 +263,30 @@ impl Burnt {
         let mut pictures = [0; 4];
         let units = Self::units();
         unsafe {
-            (gl.glGenTextures)(4, pictures.as_mut_ptr());
-            (gl.glPixelStorei)(UNPACK_ALIGNMENT, 1);
+            gl.makes_textures(&mut pictures);
+            gl.glPixelStorei(UNPACK_ALIGNMENT, 1);
             let ways = |kind: u32, ends: i32, small: i32, large: i32, levels: usize| {
                 let ends = [WRAP_S, WRAP_T, WRAP_R].map(|own| (own, ends));
                 let ways = [(TEXTURE_MIN_FILTER, small), (TEXTURE_MAG_FILTER, large)];
                 let last = [(MAX_LEVEL, levels as i32 - 1)];
                 for (what, value) in ends.into_iter().chain(ways).chain(last) {
-                    (gl.glTexParameteri)(kind, what, value);
+                    gl.glTexParameteri(kind, what, value);
                 }
             };
-            (gl.glActiveTexture)(TEXTURE0 + units[1]);
-            (gl.glBindTexture)(TEXTURE_3D, pictures[1]);
+            gl.glActiveTexture(TEXTURE0 + units[1]);
+            gl.glBindTexture(TEXTURE_3D, pictures[1]);
             let deep = cells.len() / (wide * high);
             let size = [wide as i32, high as i32, deep as i32];
             byte_cube(gl, 0, size, &cells);
             ways(TEXTURE_3D, CLAMP_TO_EDGE, LINEAR, LINEAR, 1);
-            (gl.glActiveTexture)(TEXTURE0 + units[2]);
-            (gl.glBindTexture)(TEXTURE_3D, pictures[2]);
+            gl.glActiveTexture(TEXTURE0 + units[2]);
+            gl.glBindTexture(TEXTURE_3D, pictures[2]);
             for (level, texels) in own.noise.levels.iter().enumerate() {
                 byte_cube(gl, level as i32, [side(&own.noise, level); 3], texels);
             }
             ways(TEXTURE_3D, REPEAT, LINEAR_MIPMAP_LINEAR, LINEAR, own.noise.levels.len());
-            (gl.glActiveTexture)(TEXTURE0 + units[3]);
-            (gl.glBindTexture)(LAYERS, pictures[3]);
+            gl.glActiveTexture(TEXTURE0 + units[3]);
+            gl.glBindTexture(LAYERS, pictures[3]);
             for (level, texels) in own.inside.levels.iter().enumerate() {
                 let (side, layers) = (side(&own.inside, level), 2);
                 let data = texels.as_ptr().cast();
@@ -298,8 +298,8 @@ impl Burnt {
             ways(LAYERS, REPEAT, LINEAR_MIPMAP_LINEAR, LINEAR, own.inside.levels.len());
             let mut most = 1;
             (gl.glGetIntegerv)(MAX_ANISOTROPY, &mut most);
-            (gl.glTexParameteri)(LAYERS, ANISOTROPY, most);
-            (gl.glPixelStorei)(UNPACK_ALIGNMENT, 4);
+            gl.glTexParameteri(LAYERS, ANISOTROPY, most);
+            gl.glPixelStorei(UNPACK_ALIGNMENT, 4);
         }
         let own = Self { text, pictures, rows, is_open: false };
         own.sends(gl);
@@ -314,12 +314,12 @@ impl Burnt {
     fn sends(&self, gl: &Gl) {
         let (wide, high) = (WIDE as i32, (self.rows.len() / WIDE) as i32);
         unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + Self::units()[0]);
-            (gl.glBindTexture)(TEXTURE_2D, self.pictures[0]);
+            gl.glActiveTexture(TEXTURE0 + Self::units()[0]);
+            gl.glBindTexture(TEXTURE_2D, self.pictures[0]);
             let data = self.rows.as_ptr().cast();
             (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA32F, wide, high, 0, RGBA, FLOAT, data);
-            (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
-            (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+            gl.glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
+            gl.glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
         }
     }
 
@@ -343,15 +343,13 @@ impl Burnt {
     pub fn bind(&self, gl: &Gl) {
         let kinds = [TEXTURE_2D, TEXTURE_3D, TEXTURE_3D, LAYERS];
         for ((unit, kind), own) in Self::units().into_iter().zip(kinds).zip(self.pictures) {
-            unsafe {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(kind, own);
-            }
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(kind, own);
         }
     }
 
     pub fn forget(&self, gl: &Gl) {
-        unsafe { (gl.glDeleteTextures)(4, self.pictures.as_ptr()) };
+        gl.deletes_textures(&self.pictures);
     }
 }
 

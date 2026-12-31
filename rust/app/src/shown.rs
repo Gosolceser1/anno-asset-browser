@@ -1708,11 +1708,9 @@ impl Shown {
         if let Some((own, noise)) = &self.dirt {
             if let Some(unit) = usual::unit("u_wind_noise") {
                 let gl = self.renderer.gl();
-                unsafe {
-                    (gl.glActiveTexture)(TEXTURE0 + unit);
-                    (gl.glBindTexture)(TEXTURE_2D, *noise);
-                    (gl.glActiveTexture)(TEXTURE0);
-                }
+                gl.glActiveTexture(TEXTURE0 + unit);
+                gl.glBindTexture(TEXTURE_2D, *noise);
+                gl.glActiveTexture(TEXTURE0);
             }
             settings.extend(dirty(own));
         }
@@ -2053,11 +2051,9 @@ impl Shown {
                 own.push(("u_inv_view_proj".into(), Value::Matrices4(into)));
                 // The scene lies where the second colours are: no water has those.
                 for (name, texture) in ["u_second_diffuse", "u_water_depth"].iter().zip(textures) {
-                    unsafe {
-                        let unit = usual::unit(name).unwrap_or_default();
-                        (gl.glActiveTexture)(TEXTURE0 + unit);
-                        (gl.glBindTexture)(anno_render::gl::TEXTURE_2D, texture);
-                    }
+                    let unit = usual::unit(name).unwrap_or_default();
+                    gl.glActiveTexture(TEXTURE0 + unit);
+                    gl.glBindTexture(anno_render::gl::TEXTURE_2D, texture);
                 }
             }
             own.extend(told);

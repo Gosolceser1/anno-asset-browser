@@ -53,10 +53,10 @@ impl Mesh {
             skinned: corners.skinned,
         };
         unsafe {
-            (gl.glGenVertexArrays)(2, own.arrays.as_mut_ptr());
-            (gl.glGenBuffers)(own.buffers.len() as i32, own.buffers.as_mut_ptr());
+            gl.makes_arrays(&mut own.arrays);
+            gl.makes_buffers(&mut own.buffers);
             let [main, list, copies, more @ ..] = own.buffers.as_slice() else { return own };
-            (gl.glBindVertexArray)(own.arrays[0]);
+            gl.glBindVertexArray(own.arrays[0]);
             fill_both(gl, ARRAY_BUFFER, *main, corners.numbers, &simpler.numbers);
             fill(gl, ARRAY_BUFFER, *copies, corners.copies);
             fill_both(gl, ELEMENT_BUFFER, *list, &first_like, &behind);
@@ -65,18 +65,18 @@ impl Mesh {
                 fill_both(gl, ARRAY_BUFFER, *buffer, stream.numbers, behind);
             }
             for (array, copied) in own.arrays.into_iter().zip([false, true]) {
-                (gl.glBindVertexArray)(array);
-                (gl.glBindBuffer)(ELEMENT_BUFFER, *list);
+                gl.glBindVertexArray(array);
+                gl.glBindBuffer(ELEMENT_BUFFER, *list);
                 reads(gl, *main, if corners.skinned { &SKINNED } else { &PLAIN });
                 for (buffer, stream) in more.iter().zip(corners.more) {
                     reads(gl, *buffer, stream.attributes);
                 }
                 if copied {
                     reads(gl, *copies, &[(COPY, 4)]); // in the place of a stream with them
-                    (gl.glVertexAttribDivisor)(COPY, 1);
+                    gl.glVertexAttribDivisor(COPY, 1);
                 }
             }
-            (gl.glBindVertexArray)(0);
+            gl.glBindVertexArray(0);
         }
         own
     }
@@ -84,7 +84,7 @@ impl Mesh {
     /// What all draws need that is no part of the vertex arrays.
     pub fn begin(gl: &Gl) {
         for number in ZERO {
-            unsafe { (gl.glVertexAttrib4f)(number, 0.0, 0.0, 0.0, 0.0) };
+            gl.glVertexAttrib4f(number, 0.0, 0.0, 0.0, 0.0);
         }
     }
 
@@ -155,7 +155,7 @@ impl Mesh {
             return Default::default();
         };
         unsafe {
-            (gl.glBindVertexArray)(0);
+            gl.glBindVertexArray(0);
             read_back(gl, *first, &mut numbers);
             read_back(gl, *second, &mut list);
             others.first().into_iter().for_each(|own| read_back(gl, *own, &mut more));
@@ -173,12 +173,8 @@ impl Mesh {
         if !is_whole || first * each + numbers.len() > self.many[0] {
             return;
         }
-        unsafe {
-            (gl.glBindBuffer)(ARRAY_BUFFER, corners);
-            let from = (first * each * FLOAT_BYTES) as isize;
-            let bytes = size_of_val(numbers) as isize;
-            (gl.glBufferSubData)(ARRAY_BUFFER, from, bytes, numbers.as_ptr().cast());
-        }
+        gl.glBindBuffer(ARRAY_BUFFER, corners);
+        gl.fills_part(ARRAY_BUFFER, first * each * FLOAT_BYTES, numbers);
     }
 
     /// Where the list of the simpler meshes begins on the card.
@@ -194,16 +190,14 @@ impl Mesh {
     pub fn bind(&self, gl: &Gl, copied: bool, bound: &mut u32) {
         let array = self.arrays[usize::from(copied)];
         if *bound != array {
-            unsafe { (gl.glBindVertexArray)(array) };
+            gl.glBindVertexArray(array);
             *bound = array;
         }
     }
 
     pub fn forget(&mut self, gl: &Gl) {
-        unsafe {
-            (gl.glDeleteBuffers)(self.buffers.len() as i32, self.buffers.as_ptr());
-            (gl.glDeleteVertexArrays)(2, self.arrays.as_ptr());
-        }
+        gl.deletes_buffers(&self.buffers);
+        gl.deletes_arrays(&self.arrays);
         *self = Self::default();
     }
 }
@@ -212,7 +206,7 @@ unsafe fn read_back<T>(gl: &Gl, buffer: u32, to: &mut [T]) {
     if !to.is_empty() {
         let bytes = size_of_val(to) as isize;
         unsafe {
-            (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
+            gl.glBindBuffer(ARRAY_BUFFER, buffer);
             (gl.glGetBufferSubData)(ARRAY_BUFFER, 0, bytes, to.as_mut_ptr().cast());
         }
     }
@@ -239,10 +233,10 @@ fn arranged<'a>(
 unsafe fn reads(gl: &Gl, buffer: u32, attributes: &[(u32, u8)]) {
     let each: usize = attributes.iter().map(|&(_number, parts)| usize::from(parts)).sum();
     let mut before = 0;
-    unsafe { (gl.glBindBuffer)(ARRAY_BUFFER, buffer) };
+    gl.glBindBuffer(ARRAY_BUFFER, buffer);
     for &(number, parts) in attributes {
         unsafe {
-            (gl.glEnableVertexAttribArray)(number);
+            gl.glEnableVertexAttribArray(number);
             (gl.glVertexAttribPointer)(
                 number,
                 i32::from(parts),
@@ -256,26 +250,21 @@ unsafe fn reads(gl: &Gl, buffer: u32, attributes: &[(u32, u8)]) {
     }
 }
 
-unsafe fn fill<T>(gl: &Gl, kind: u32, buffer: u32, values: &[T]) {
-    unsafe {
-        (gl.glBindBuffer)(kind, buffer);
-        let bytes = size_of_val(values) as isize;
-        (gl.glBufferData)(kind, bytes, values.as_ptr().cast(), STATIC_DRAW);
-    }
+fn fill<T: Copy>(gl: &Gl, kind: u32, buffer: u32, values: &[T]) {
+    gl.glBindBuffer(kind, buffer);
+    gl.fills_buffer(kind, values, STATIC_DRAW);
 }
 
 /// The same with those *behind* them.
-unsafe fn fill_both<T>(gl: &Gl, kind: u32, buffer: u32, values: &[T], behind: &[T]) {
+fn fill_both<T: Copy>(gl: &Gl, kind: u32, buffer: u32, values: &[T], behind: &[T]) {
     if behind.is_empty() {
-        return unsafe { fill(gl, kind, buffer, values) };
+        return fill(gl, kind, buffer, values);
     }
-    let (first, second) = (size_of_val(values) as isize, size_of_val(behind) as isize);
-    unsafe {
-        (gl.glBindBuffer)(kind, buffer);
-        (gl.glBufferData)(kind, first + second, std::ptr::null(), STATIC_DRAW);
-        (gl.glBufferSubData)(kind, 0, first, values.as_ptr().cast());
-        (gl.glBufferSubData)(kind, first, second, behind.as_ptr().cast());
-    }
+    let first = size_of_val(values);
+    gl.glBindBuffer(kind, buffer);
+    gl.makes_room(kind, first + size_of_val(behind), STATIC_DRAW);
+    gl.fills_part(kind, 0, values);
+    gl.fills_part(kind, first, behind);
 }
 
 /// Bytes into a buffer, as OpenGL wants them told.

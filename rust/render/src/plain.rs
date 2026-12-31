@@ -40,28 +40,26 @@ impl Plain {
         self.many.ready(gl, size, samples)?;
         self.many.begin(gl, 1);
         let [red, green, blue] = background;
-        unsafe {
-            (gl.glDepthMask)(1);
-            (gl.glClearColor)(red, green, blue, 1.0);
-            (gl.glClear)(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
-        }
+        gl.glDepthMask(1);
+        gl.glClearColor(red, green, blue, 1.0);
+        gl.glClear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
         let Some(floor) = floor else { return Ok(()) };
         if self.floor.is_none() {
             self.floor = Some(Program::new(gl, VERTEX, &ground::into(FRAGMENT))?);
-            unsafe { (gl.glGenVertexArrays)(1, &mut self.array) };
+            gl.makes_array(&mut self.array);
         }
         if let Some(program) = &mut self.floor {
-            unsafe { (gl.glUseProgram)(program.id) };
+            gl.glUseProgram(program.id);
             program.set(gl, &ground::settings(Some(floor)));
             program.set_one(gl, "u_background", &Value::Floats(3, background.to_vec()));
             unsafe {
-                (gl.glDisable)(DEPTH_TEST);
-                (gl.glDisable)(BLEND);
-                (gl.glDisable)(CULL_FACE);
-                (gl.glBindVertexArray)(self.array);
+                gl.glDisable(DEPTH_TEST);
+                gl.glDisable(BLEND);
+                gl.glDisable(CULL_FACE);
+                gl.glBindVertexArray(self.array);
                 (gl.glDrawArrays)(TRIANGLES, 0, 3);
-                (gl.glBindVertexArray)(0);
-                (gl.glEnable)(DEPTH_TEST);
+                gl.glBindVertexArray(0);
+                gl.glEnable(DEPTH_TEST);
             }
         }
         Ok(())
@@ -84,7 +82,7 @@ impl Plain {
     pub fn depth_after(&mut self, gl: &Gl, into: u32) -> Result<u32, String> {
         self.deep.ready(gl, self.many.size, 0)?;
         self.many.copy_depth(gl, &self.deep);
-        unsafe { (gl.glBindFramebuffer)(FRAMEBUFFER, into) };
+        gl.glBindFramebuffer(FRAMEBUFFER, into);
         Ok(self.deep.depth)
     }
 
@@ -93,10 +91,8 @@ impl Plain {
         self.even.forget(gl);
         self.deep.forget(gl);
         if let Some(own) = self.floor.take() {
-            unsafe {
-                (gl.glDeleteProgram)(own.id);
-                (gl.glDeleteVertexArrays)(1, &self.array);
-            }
+            gl.glDeleteProgram(own.id);
+            gl.deletes_array(self.array);
         }
     }
 }

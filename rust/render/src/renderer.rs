@@ -647,13 +647,13 @@ fn scene_texts(
 
 /// Whether faces that look away are left out.
 fn cull(gl: &Gl, on: bool) {
-    unsafe { if on { (gl.glEnable)(CULL_FACE) } else { (gl.glDisable)(CULL_FACE) } }
+    if on { gl.glEnable(CULL_FACE) } else { gl.glDisable(CULL_FACE) }
 }
 
 /// The map of the sun stands on its head (`sun_fit.frag`), so what looks at the sun runs the other
 /// way round there. False: as in every other picture.
 fn turn_over(gl: &Gl, is_over: bool) {
-    unsafe { (gl.glFrontFace)(if is_over { CLOCKWISE } else { COUNTER_CLOCKWISE }) }
+    gl.glFrontFace(if is_over { CLOCKWISE } else { COUNTER_CLOCKWISE })
 }
 
 /// Whether `Reach` knows where things are: of what is in pieces, or lies lower with its ground, only the shader does.
@@ -813,11 +813,9 @@ impl DepthPass<'_> {
         let Self { gl, program, things, bones, frame, .. } = self;
         let floats = |own: &[f64]| own.iter().map(|&at| at as f32).collect::<Vec<_>>();
         let one = |own: f32| Value::Floats(1, vec![own]);
-        unsafe {
-            (gl.glUseProgram)(program.id);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glDisable)(POLYGON_OFFSET_FILL);
-        }
+        gl.glUseProgram(program.id);
+        gl.glDisable(CULL_FACE);
+        gl.glDisable(POLYGON_OFFSET_FILL);
         Mesh::begin(gl);
         if let Some(own) = things.burnt {
             own.bind(gl);
@@ -980,10 +978,8 @@ impl DepthPass<'_> {
                 let holes = &alike.holes[kind];
                 let textures = if faces { &material.textures } else { holes };
                 for &(unit, texture) in textures.iter().filter(|_| !alike.walls[kind]) {
-                    unsafe {
-                        (gl.glActiveTexture)(TEXTURE0 + unit);
-                        (gl.glBindTexture)(TEXTURE_2D, texture);
-                    }
+                    gl.glActiveTexture(TEXTURE0 + unit);
+                    gl.glBindTexture(TEXTURE_2D, texture);
                 }
                 rippled::bind(gl, program, ripples(own[0]).map(|own| &materials[own]));
                 // Only what the picture shows may darken it.
@@ -997,10 +993,8 @@ impl DepthPass<'_> {
         }
         rounds::end(gl);
         turn_over(gl, false);
-        unsafe {
-            (gl.glBindVertexArray)(0);
-            (gl.glActiveTexture)(TEXTURE0);
-        }
+        gl.glBindVertexArray(0);
+        gl.glActiveTexture(TEXTURE0);
     }
 }
 
@@ -1511,17 +1505,15 @@ impl Renderer {
         // Both were worked out without what falls.
         let shade = std::mem::take(&mut self.shade);
         let contact = std::mem::take(&mut self.contact.1);
-        unsafe {
-            (self.gl.glEnable)(DEPTH_TEST);
-            (self.gl.glDepthFunc)(LEQUAL as u32);
-            (self.gl.glDepthMask)(1);
-            (self.gl.glDisable)(BLEND);
-        }
+        self.gl.glEnable(DEPTH_TEST);
+        self.gl.glDepthFunc(LEQUAL as u32);
+        self.gl.glDepthMask(1);
+        self.gl.glDisable(BLEND);
         let done = passes.iter().try_for_each(|&offset| {
             let set = Set { writes: Writes::Light, falls: Some(offset), ..Set::default() };
             self.draw_with(&order, frame, set).map(|_| ())
         });
-        unsafe { (self.gl.glDepthFunc)(LESS) };
+        self.gl.glDepthFunc(LESS);
         (self.shade, self.contact.1) = (shade, contact);
         done.map(|()| passes.len())
     }
@@ -1541,7 +1533,7 @@ impl Renderer {
     fn no_programs(&mut self) {
         self.early.forget(&self.gl);
         for (_, program) in self.programs.drain() {
-            unsafe { (self.gl.glDeleteProgram)(program.id) };
+            self.gl.glDeleteProgram(program.id);
         }
         for program in self
             .depth
@@ -1551,7 +1543,7 @@ impl Renderer {
             .chain(&mut self.lamp_depth)
             .filter_map(Option::take)
         {
-            unsafe { (self.gl.glDeleteProgram)(program.id) };
+            self.gl.glDeleteProgram(program.id);
         }
     }
 
@@ -1622,12 +1614,12 @@ impl Renderer {
         let (many, mut faults) = (begun.len() + 1, Vec::new());
         for (what, own) in begun {
             match own.done(&self.gl) {
-                Ok(program) => unsafe { (self.gl.glDeleteProgram)(program.id) },
+                Ok(program) => self.gl.glDeleteProgram(program.id),
                 Err(why) => faults.push(format!("{what}: {why}")),
             }
         }
         match crate::particles::moves(&self.gl) {
-            Ok(program) => unsafe { (self.gl.glDeleteProgram)(program.id) },
+            Ok(program) => self.gl.glDeleteProgram(program.id),
             Err(why) => faults.push(format!("smoke that moves its depth: {why}")),
         }
         (many, faults)
@@ -1722,14 +1714,14 @@ impl Renderer {
                 };
                 let is_painted = costs == Costs::All;
                 if !is_painted {
-                    unsafe { (gl.glEnable)(RASTERIZER_DISCARD) };
+                    gl.glEnable(RASTERIZER_DISCARD);
                 }
                 match &sorted {
                     Some(own) => pass.draw_sorted(own, light(), part),
                     None => pass.draw(&self.casters, &[0.0; 16], Some(light())),
                 }
                 if !is_painted {
-                    unsafe { (gl.glDisable)(RASTERIZER_DISCARD) };
+                    gl.glDisable(RASTERIZER_DISCARD);
                 }
                 for beside in beside.iter_mut() {
                     if let Err(why) = beside.casts_too(light()) {
@@ -1972,10 +1964,8 @@ impl Renderer {
         self.build_all(Writes::Faces)?;
         self.many.ready(&self.gl, size, samples)?;
         self.many.begin(&self.gl, 1);
-        unsafe {
-            (self.gl.glClearColor)(0.0, 0.0, 0.0, 0.0);
-            (self.gl.glClear)(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
-        }
+        self.gl.glClearColor(0.0, 0.0, 0.0, 0.0);
+        self.gl.glClear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
         self.draw(&first, frame, Writes::Faces)?;
         own.takes(&self.gl, &self.many)?;
         Ok(true)
@@ -2022,13 +2012,13 @@ impl Renderer {
         let over = all(&sorted[done..], &|at| part(at).blends);
         let ground = all(&sorted, &|at| part(at).blends && part(at).is_ground);
         // What lies on something else moves with it.
-        let ways = |gl: &Gl, on: u8| unsafe { (gl.glColorMaski)(2, on, on, on, on) };
-        let begins = |gl: &Gl| unsafe {
+        let ways = |gl: &Gl, on: u8| gl.glColorMaski(2, on, on, on, on);
+        let begins = |gl: &Gl| {
             ways(gl, 0);
-            (gl.glDepthMask)(0);
-            (gl.glEnable)(BLEND);
+            gl.glDepthMask(0);
+            gl.glEnable(BLEND);
             let (own, rest) = (SRC_ALPHA, ONE_MINUS_SRC_ALPHA);
-            (gl.glBlendFuncSeparate)(own, rest, own, rest);
+            gl.glBlendFuncSeparate(own, rest, own, rest);
         };
         if first {
             self.leaves_normals(&before, frame, moving)?;
@@ -2036,10 +2026,8 @@ impl Renderer {
             let done = self.draw(&below, frame, Writes::Normals);
             ways(&self.gl, 1);
             done?;
-            unsafe {
-                (self.gl.glDisable)(BLEND);
-                (self.gl.glDepthMask)(1);
-            }
+            self.gl.glDisable(BLEND);
+            self.gl.glDepthMask(1);
             self.earth(frame)?;
         }
         self.leaves_normals(&solid, frame, moving)?;
@@ -2053,10 +2041,8 @@ impl Renderer {
         }
         begins(&self.gl);
         let mut done = self.draw(&over, frame, Writes::Normals);
-        unsafe {
-            (self.gl.glDepthMask)(1);
-            (self.gl.glBlendFuncSeparate)(NONE, ONE, NONE, ONE);
-        }
+        self.gl.glDepthMask(1);
+        self.gl.glBlendFuncSeparate(NONE, ONE, NONE, ONE);
         if done.is_ok() {
             // At its true place, without the metres of its pull: shades and short shadows ask it how
             // far the ground is, which the games know from the terrain.
@@ -2064,7 +2050,7 @@ impl Renderer {
             let set = Set { writes, pull, earth: true, ..Set::default() };
             done = self.draw_with(&ground, frame, set);
         }
-        unsafe { (self.gl.glDisable)(BLEND) };
+        self.gl.glDisable(BLEND);
         ways(&self.gl, 1);
         done.map(|_| ())
     }
@@ -2151,7 +2137,7 @@ impl Renderer {
         };
         let eye = back(view).ok_or("the camera stands nowhere")?;
         let eye = eye[12..15].iter().map(|&own| own as f32).chain([1.0]).collect();
-        unsafe { (gl.glUseProgram)(program.id) };
+        gl.glUseProgram(program.id);
         program.set_one(gl, "u_to_eye", &Value::Floats(4, eye));
         let (bones, rounds) = (&self.bones, &self.rounds[..]);
         let mut pass = DepthPass { gl, program, things, bones, rounds, frame, given: None };
@@ -2180,10 +2166,8 @@ impl Renderer {
         settings.push(("u_seen_through".into(), Value::Floats(1, vec![0.0])));
         movement::bind(&self.gl, movement::THEN_BONES, self.bones.before());
         movement::bind(&self.gl, movement::SEEN, depth);
-        unsafe {
-            (self.gl.glDisable)(BLEND);
-            (self.gl.glDisable)(DEPTH_TEST);
-        }
+        self.gl.glDisable(BLEND);
+        self.gl.glDisable(DEPTH_TEST);
         let of = |at: usize| &self.materials[self.blocks[at].material];
         let is_done = std::mem::take(&mut self.has_moved);
         let mut solid = self.movers(blows);
@@ -2201,7 +2185,7 @@ impl Renderer {
         if !panes.is_empty() {
             self.draw(&panes, &Frame { settings: &settings, ..*frame }, Writes::Movement)?;
         }
-        unsafe { (self.gl.glEnable)(DEPTH_TEST) };
+        self.gl.glEnable(DEPTH_TEST);
         self.bones.drawn();
         self.rounds.iter_mut().for_each(|own| own.before = own.table);
         Ok(())
@@ -2228,12 +2212,10 @@ impl Renderer {
     /// Draw the solid parts; how many.
     pub fn draw_solid(&mut self, frame: &Frame) -> Result<usize, String> {
         self.skin(frame)?;
-        unsafe {
-            (self.gl.glEnable)(DEPTH_TEST);
-            (self.gl.glDepthFunc)(LESS);
-            (self.gl.glDepthMask)(1);
-            (self.gl.glDisable)(BLEND);
-        }
+        self.gl.glEnable(DEPTH_TEST);
+        self.gl.glDepthFunc(LESS);
+        self.gl.glDepthMask(1);
+        self.gl.glDisable(BLEND);
         if !self.ground_first || self.gathered.ground().is_empty() {
             let solid = std::mem::take(&mut self.gathered.solid);
             let done = self.lit(&solid, frame);
@@ -2282,16 +2264,16 @@ impl Renderer {
     /// The depth of all that is solid, then the light and the kind of that *skin* where it is seen.
     fn leaves_skin(&mut self, skin: &[usize], frame: &Frame) -> Result<(), String> {
         let colors = |gl: &Gl, on: u8| {
-            (0..2).for_each(|own| unsafe { (gl.glColorMaski)(own, on, on, on, on) });
+            (0..2).for_each(|own| gl.glColorMaski(own, on, on, on, on));
         };
         let solid = self.gathered.solid.clone();
         colors(&self.gl, 0);
         let laid = self.draw(&solid, frame, Writes::Depth);
         colors(&self.gl, 1);
         laid?;
-        unsafe { (self.gl.glDepthFunc)(EQUAL) };
+        self.gl.glDepthFunc(EQUAL);
         let left = self.draw_with(skin, frame, Set { skin: true, ..Set::default() });
-        unsafe { (self.gl.glDepthFunc)(LESS) };
+        self.gl.glDepthFunc(LESS);
         left.map(|_| ())
     }
 
@@ -2309,7 +2291,7 @@ impl Renderer {
         }
         let ground = self.gathered.ground().to_vec();
         let colors = |gl: &Gl, on: u8| {
-            (0..3).for_each(|own| unsafe { (gl.glColorMaski)(own, on, on, on, on) });
+            (0..3).for_each(|own| gl.glColorMaski(own, on, on, on, on));
         };
         colors(&self.gl, 0);
         let set =
@@ -2332,7 +2314,7 @@ impl Renderer {
             return self.draw(solid, frame, Writes::Light);
         }
         let colors = |gl: &Gl, on: u8| {
-            (0..2).for_each(|own| unsafe { (gl.glColorMaski)(own, on, on, on, on) });
+            (0..2).for_each(|own| gl.glColorMaski(own, on, on, on, on));
         };
         colors(&self.gl, 0);
         let laid = self.laid_into.take().filter(|_| std::mem::take(&mut self.is_laid));
@@ -2340,22 +2322,18 @@ impl Renderer {
             Some(into) => {
                 let from = if self.is_many { &self.many } else { &self.laid };
                 from.gives_depth(&self.gl, into);
-                unsafe { (self.gl.glBindFramebuffer)(FRAMEBUFFER, into) };
+                self.gl.glBindFramebuffer(FRAMEBUFFER, into);
                 Ok(0)
             }
             None => self.draw(solid, frame, Writes::Depth),
         };
         colors(&self.gl, 1);
         first?;
-        unsafe {
-            (self.gl.glDepthFunc)(EQUAL);
-            (self.gl.glDepthMask)(0);
-        }
+        self.gl.glDepthFunc(EQUAL);
+        self.gl.glDepthMask(0);
         let done = self.draw(solid, frame, Writes::Light);
-        unsafe {
-            (self.gl.glDepthFunc)(LESS);
-            (self.gl.glDepthMask)(1);
-        }
+        self.gl.glDepthFunc(LESS);
+        self.gl.glDepthMask(1);
         done
     }
 
@@ -2455,12 +2433,10 @@ impl Renderer {
         let mut settings = frame.settings.clone();
         settings.push((HALF.into(), Value::Ints(1, vec![2])));
         self.begin_blended();
-        unsafe {
-            (self.gl.glDepthMask)(1);
-            (self.gl.glDepthFunc)(LEQUAL as u32);
-        }
+        self.gl.glDepthMask(1);
+        self.gl.glDepthFunc(LEQUAL as u32);
         let done = self.draw(&order, &Frame { settings: &settings, ..*frame }, Writes::Light);
-        unsafe { (self.gl.glDepthFunc)(LESS) };
+        self.gl.glDepthFunc(LESS);
         self.end_blended();
         done
     }
@@ -2472,22 +2448,18 @@ impl Renderer {
             sorted.iter().map(of).map(|own| (own.mixed_depth, own.over_all)).collect();
         let (mut drawn, mut from) = (0, 0);
         for run in writes.chunk_by(|a, b| a == b) {
-            unsafe {
-                let (leaves, over_all) = run[0];
-                (self.gl.glDepthMask)((leaves && !over_all).into());
-                (self.gl.glDepthFunc)(match (over_all, leaves) {
-                    (true, _) => ALWAYS,
-                    (_, true) => LEQUAL as u32,
-                    _ => LESS,
-                });
-            }
+            let (leaves, over_all) = run[0];
+            self.gl.glDepthMask((leaves && !over_all).into());
+            self.gl.glDepthFunc(match (over_all, leaves) {
+                (true, _) => ALWAYS,
+                (_, true) => LEQUAL as u32,
+                _ => LESS,
+            });
             drawn += self.draw(&sorted[from..from + run.len()], frame, Writes::Light)?;
             from += run.len();
         }
-        unsafe {
-            (self.gl.glDepthMask)(0);
-            (self.gl.glDepthFunc)(LESS);
-        }
+        self.gl.glDepthMask(0);
+        self.gl.glDepthFunc(LESS);
         Ok(drawn)
     }
 
@@ -2516,32 +2488,26 @@ impl Renderer {
         let seen = Seen { projection, straight, view, size, scene, depth, way: None, went: 0 };
         let unit = usual::unit("u_water_mirror").unwrap_or_default();
         let told = own.mirror.trace(&self.gl, &seen, unit);
-        unsafe {
-            (self.gl.glBindFramebuffer)(FRAMEBUFFER, into as u32);
-            (self.gl.glViewport)(spot[0], spot[1], spot[2], spot[3]);
-        }
+        self.gl.glBindFramebuffer(FRAMEBUFFER, into as u32);
+        self.gl.glViewport(spot[0], spot[1], spot[2], spot[3]);
         told
     }
 
     /// Draw the edges of all triangles; the settings of the *frame* say in which colour
     /// (`wires`). How many parts.
     pub fn draw_wires(&mut self, frame: &Frame) -> Result<usize, String> {
-        unsafe {
-            (self.gl.glEnable)(DEPTH_TEST);
-            (self.gl.glDepthFunc)(LESS);
-            (self.gl.glDepthMask)(1);
-            (self.gl.glDisable)(BLEND);
-            (self.gl.glPolygonMode)(FRONT_AND_BACK, LINE);
-            (self.gl.glEnable)(POLYGON_OFFSET_LINE);
-            (self.gl.glPolygonOffset)(WIRES_PULL.0, WIRES_PULL.1);
-        }
+        self.gl.glEnable(DEPTH_TEST);
+        self.gl.glDepthFunc(LESS);
+        self.gl.glDepthMask(1);
+        self.gl.glDisable(BLEND);
+        self.gl.glPolygonMode(FRONT_AND_BACK, LINE);
+        self.gl.glEnable(POLYGON_OFFSET_LINE);
+        self.gl.glPolygonOffset(WIRES_PULL.0, WIRES_PULL.1);
         let is_seen = |at: &usize| !self.hidden[self.blocks[*at].material];
         let all: Vec<usize> = (0..self.blocks.len()).filter(is_seen).collect();
         let done = self.draw(&all, frame, Writes::Light);
-        unsafe {
-            (self.gl.glDisable)(POLYGON_OFFSET_LINE);
-            (self.gl.glPolygonMode)(FRONT_AND_BACK, FILL);
-        }
+        self.gl.glDisable(POLYGON_OFFSET_LINE);
+        self.gl.glPolygonMode(FRONT_AND_BACK, FILL);
         done
     }
 
@@ -2570,7 +2536,7 @@ impl Renderer {
         let contact = std::mem::take(&mut self.contact.1);
         // sbGhostDepth: the depth first, so that one looks through its nearest side alone.
         let colors = |gl: &Gl, on: u8| {
-            (0..3).for_each(|own| unsafe { (gl.glColorMaski)(own, on, on, on, on) });
+            (0..3).for_each(|own| gl.glColorMaski(own, on, on, on, on));
         };
         if is_held {
             colors(&self.gl, 0);
@@ -2581,11 +2547,9 @@ impl Renderer {
         }
         let done = laid.and_then(|_| self.draw(&order, frame, Writes::Light));
         (self.shows_inside, self.shade, self.contact.1) = (sides, shade, contact);
-        unsafe {
-            (self.gl.glDepthFunc)(LESS);
-            (self.gl.glDepthMask)(1);
-            (self.gl.glDisable)(BLEND);
-        }
+        self.gl.glDepthFunc(LESS);
+        self.gl.glDepthMask(1);
+        self.gl.glDisable(BLEND);
         done
     }
 
@@ -2614,12 +2578,10 @@ impl Renderer {
         let mut settings = frame.settings.clone();
         settings.extend([one("u_flat", 1.0), one("u_slice_edge", EDGE_PIXELS)]);
         self.begin_blended();
-        unsafe { (self.gl.glBlendFuncSeparate)(ONE, ONE_MINUS_SRC_ALPHA, NONE, ONE) };
+        self.gl.glBlendFuncSeparate(ONE, ONE_MINUS_SRC_ALPHA, NONE, ONE);
         let done = self.edges(order, &Frame { settings: &settings, ..*frame });
-        unsafe {
-            (self.gl.glDepthMask)(1);
-            (self.gl.glDisable)(BLEND);
-        }
+        self.gl.glDepthMask(1);
+        self.gl.glDisable(BLEND);
         done
     }
 
@@ -2634,12 +2596,10 @@ impl Renderer {
             ("u_flat_color".to_owned(), Value::Floats(3, CUT_COLOR.to_vec())),
             ("u_slice_edge".to_owned(), Value::Floats(1, vec![EDGE_PIXELS])),
         ]);
-        unsafe {
-            (self.gl.glEnable)(DEPTH_TEST);
-            (self.gl.glDepthFunc)(LESS);
-            (self.gl.glDepthMask)(1);
-            (self.gl.glDisable)(BLEND);
-        }
+        self.gl.glEnable(DEPTH_TEST);
+        self.gl.glDepthFunc(LESS);
+        self.gl.glDepthMask(1);
+        self.gl.glDisable(BLEND);
         self.edges(&order, &Frame { settings: &settings, ..*frame })
     }
 
@@ -2648,28 +2608,24 @@ impl Renderer {
         let set = Set { pull: Some(EDGES_PULL), ..Set::default() };
         let done = self.draw_with(order, frame, set);
         for program in self.programs.values_mut() {
-            unsafe { (self.gl.glUseProgram)(program.id) };
+            self.gl.glUseProgram(program.id);
             program.set_one(&self.gl, "u_slice_edge", &Value::Floats(1, vec![0.0]));
         }
         done
     }
 
     fn begin_blended(&self) {
-        unsafe {
-            (self.gl.glEnable)(DEPTH_TEST);
-            (self.gl.glDepthFunc)(LESS);
-            (self.gl.glDepthMask)(0);
-            (self.gl.glEnable)(BLEND);
-            // The fourth number stays how much is covered: the finished picture asks for it.
-            (self.gl.glBlendFuncSeparate)(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-        }
+        self.gl.glEnable(DEPTH_TEST);
+        self.gl.glDepthFunc(LESS);
+        self.gl.glDepthMask(0);
+        self.gl.glEnable(BLEND);
+        // The fourth number stays how much is covered: the finished picture asks for it.
+        self.gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
     }
 
     fn end_blended(&self) {
-        unsafe {
-            (self.gl.glDepthMask)(1);
-            (self.gl.glDisable)(BLEND);
-        }
+        self.gl.glDepthMask(1);
+        self.gl.glDisable(BLEND);
     }
 
     fn draw(&mut self, order: &[usize], frame: &Frame, writes: Writes) -> Result<usize, String> {
@@ -2685,13 +2641,11 @@ impl Renderer {
     fn draw_with(&mut self, order: &[usize], frame: &Frame, mut set: Set) -> Result<usize, String> {
         self.fills();
         Mesh::begin(&self.gl);
-        unsafe {
-            (self.gl.glDisable)(CULL_FACE);
-            (self.gl.glDisable)(POLYGON_OFFSET_FILL);
-            if let Some((slope, units)) = set.pull {
-                (self.gl.glEnable)(POLYGON_OFFSET_FILL);
-                (self.gl.glPolygonOffset)(slope, units);
-            }
+        self.gl.glDisable(CULL_FACE);
+        self.gl.glDisable(POLYGON_OFFSET_FILL);
+        if let Some((slope, units)) = set.pull {
+            self.gl.glEnable(POLYGON_OFFSET_FILL);
+            self.gl.glPolygonOffset(slope, units);
         }
         if let Some(burnt) = &self.burnt {
             burnt.bind(&self.gl);
@@ -2703,29 +2657,25 @@ impl Renderer {
             self.bones.bind(&self.gl);
         }
         if let Some((_, texture)) = fallen(&self.sun, &self.parts, &self.falls) {
-            unsafe {
-                (self.gl.glActiveTexture)(TEXTURE0 + usual::unit("u_shadow_map").unwrap_or(0));
-                (self.gl.glBindTexture)(TEXTURE_2D, texture);
-            }
+            self.gl.glActiveTexture(TEXTURE0 + usual::unit("u_shadow_map").unwrap_or(0));
+            self.gl.glBindTexture(TEXTURE_2D, texture);
             if self.stone_text.is_some() {
                 self.depths_for_rocks(texture);
             }
         }
         // Without one the black dot of `fills`: the shader asks first whether there is one.
         let some = |own: u32| if own == 0 { self.empty } else { own };
-        unsafe {
-            (self.gl.glActiveTexture)(TEXTURE0 + usual::unit("u_ssao").unwrap_or(0));
-            (self.gl.glBindTexture)(TEXTURE_2D, some(self.shade));
-            (self.gl.glActiveTexture)(TEXTURE0 + usual::unit("u_sss").unwrap_or(0));
-            (self.gl.glBindTexture)(TEXTURE_2D, some(self.contact.0));
-            let unit = usual::unit("u_wall_mirror").unwrap_or(0);
-            (self.gl.glActiveTexture)(TEXTURE0 + unit);
-            (self.gl.glBindTexture)(TEXTURE_2D, some(self.wall_mirror));
-            if self.skin_light != 0 {
-                let unit = usual::unit("u_skin_light").unwrap_or(0);
-                (self.gl.glActiveTexture)(TEXTURE0 + unit);
-                (self.gl.glBindTexture)(TEXTURE_2D, self.skin_light);
-            }
+        self.gl.glActiveTexture(TEXTURE0 + usual::unit("u_ssao").unwrap_or(0));
+        self.gl.glBindTexture(TEXTURE_2D, some(self.shade));
+        self.gl.glActiveTexture(TEXTURE0 + usual::unit("u_sss").unwrap_or(0));
+        self.gl.glBindTexture(TEXTURE_2D, some(self.contact.0));
+        let unit = usual::unit("u_wall_mirror").unwrap_or(0);
+        self.gl.glActiveTexture(TEXTURE0 + unit);
+        self.gl.glBindTexture(TEXTURE_2D, some(self.wall_mirror));
+        if self.skin_light != 0 {
+            let unit = usual::unit("u_skin_light").unwrap_or(0);
+            self.gl.glActiveTexture(TEXTURE0 + unit);
+            self.gl.glBindTexture(TEXTURE_2D, self.skin_light);
         }
         let picture = set.falls.is_none() && self.shows_only(frame);
         let picture = if picture { self.in_picture.take() } else { None };
@@ -2764,11 +2714,9 @@ impl Renderer {
         self.in_picture = picture.or(self.in_picture.take());
         rounds::end(&self.gl);
         done?;
-        unsafe {
-            (self.gl.glDisable)(POLYGON_OFFSET_FILL);
-            (self.gl.glActiveTexture)(TEXTURE0);
-            (self.gl.glBindVertexArray)(0);
-        }
+        self.gl.glDisable(POLYGON_OFFSET_FILL);
+        self.gl.glActiveTexture(TEXTURE0);
+        self.gl.glBindVertexArray(0);
         Ok(order.len())
     }
 
@@ -2834,7 +2782,7 @@ impl Renderer {
             .get_mut(&(version, self.mesh.skinned, set.writes))
             .ok_or("a version is missing")?;
         if set.version != Some(version) {
-            unsafe { (gl.glUseProgram)(program.id) };
+            gl.glUseProgram(program.id);
             program.set(gl, frame.settings);
             match fallen(&self.sun, &self.parts, &self.falls) {
                 Some((settings, _)) => program.set(gl, settings),
@@ -2878,19 +2826,15 @@ impl Renderer {
         program.set_one(gl, "u_uv_scroll", &Value::Floats(1, vec![scrolled as f32]));
         for &(unit, texture) in material.textures.iter().filter(|_| range.is_none()) {
             if set.textures.insert(unit, texture) != Some(texture) {
-                unsafe {
-                    (gl.glActiveTexture)(TEXTURE0 + unit);
-                    (gl.glBindTexture)(TEXTURE_2D, texture);
-                }
+                gl.glActiveTexture(TEXTURE0 + unit);
+                gl.glBindTexture(TEXTURE_2D, texture);
             }
         }
         program.set(gl, &material.apart);
         for &(unit, texture) in &material.apart_textures {
             set.textures.insert(unit, texture);
-            unsafe {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(TEXTURE_2D, texture);
-            }
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(TEXTURE_2D, texture);
         }
         let bends = match set.writes {
             _ if set.falls.is_some() => 0,
@@ -2910,33 +2854,31 @@ impl Renderer {
         // The walls with rooms behind them are seen from outside alone, what flies off them from both sides.
         let hides =
             set.falls.map_or(material.hides_back_faces && !self.shows_inside, |own| own < 0.0);
-        unsafe {
-            if hides {
-                (gl.glEnable)(CULL_FACE);
+        if hides {
+            gl.glEnable(CULL_FACE);
+        }
+        if decal {
+            gl.glEnable(POLYGON_OFFSET_FILL);
+            gl.glPolygonOffset(DECAL_PULL.0, DECAL_PULL.1);
+        }
+        if bends {
+            gl.glBlendFuncSeparate(DST_COLOR, NONE, NONE, ONE);
+        }
+        match (range, &self.table) {
+            (Some((range, commands)), Some(table)) => {
+                table.draw(gl, &self.mesh, commands, range, &mut set.array);
             }
-            if decal {
-                (gl.glEnable)(POLYGON_OFFSET_FILL);
-                (gl.glPolygonOffset)(DECAL_PULL.0, DECAL_PULL.1);
-            }
-            if bends {
-                (gl.glBlendFuncSeparate)(DST_COLOR, NONE, NONE, ONE);
-            }
-            match (range, &self.table) {
-                (Some((range, commands)), Some(table)) => {
-                    table.draw(gl, &self.mesh, commands, range, &mut set.array);
-                }
-                _ => self.mesh.draw(gl, own.iter().map(|&at| &self.blocks[at]), &mut set.array),
-            }
-            if decal {
-                (gl.glDisable)(POLYGON_OFFSET_FILL);
-            }
-            if bends {
-                let (from, rest) = (SRC_ALPHA, ONE_MINUS_SRC_ALPHA);
-                (gl.glBlendFuncSeparate)(from, rest, ONE, rest); // `begin_blended`
-            }
-            if hides {
-                (gl.glDisable)(CULL_FACE);
-            }
+            _ => self.mesh.draw(gl, own.iter().map(|&at| &self.blocks[at]), &mut set.array),
+        }
+        if decal {
+            gl.glDisable(POLYGON_OFFSET_FILL);
+        }
+        if bends {
+            let (from, rest) = (SRC_ALPHA, ONE_MINUS_SRC_ALPHA);
+            gl.glBlendFuncSeparate(from, rest, ONE, rest); // `begin_blended`
+        }
+        if hides {
+            gl.glDisable(CULL_FACE);
         }
         // The next one says nothing of what only this one has.
         for (name, value) in &material.apart {
@@ -2950,19 +2892,17 @@ impl Renderer {
     /// The sun's map again, as plain depths: linear, clamped to the edge (cLinearClampSampler).
     fn depths_for_rocks(&mut self, texture: u32) {
         let (gl, unit) = (&self.gl, usual::unit("u_stone_sun_map").unwrap_or(0));
-        unsafe {
-            if self.plain == 0 {
-                (gl.glGenSamplers)(1, &mut self.plain);
-                let ways = [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER].map(|own| (own, LINEAR));
-                let ends = [WRAP_S, WRAP_T].map(|own| (own, CLAMP_TO_EDGE));
-                for (what, value) in ways.into_iter().chain(ends).chain([(COMPARE_MODE, 0)]) {
-                    (gl.glSamplerParameteri)(self.plain, what, value);
-                }
+        if self.plain == 0 {
+            gl.makes_sampler(&mut self.plain);
+            let ways = [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER].map(|own| (own, LINEAR));
+            let ends = [WRAP_S, WRAP_T].map(|own| (own, CLAMP_TO_EDGE));
+            for (what, value) in ways.into_iter().chain(ends).chain([(COMPARE_MODE, 0)]) {
+                gl.glSamplerParameteri(self.plain, what, value);
             }
-            (gl.glBindSampler)(unit, self.plain); // nothing else is in this unit
-            (gl.glActiveTexture)(TEXTURE0 + unit);
-            (gl.glBindTexture)(TEXTURE_2D, texture);
         }
+        gl.glBindSampler(unit, self.plain); // nothing else is in this unit
+        gl.glActiveTexture(TEXTURE0 + unit);
+        gl.glBindTexture(TEXTURE_2D, texture);
     }
 
     /// Put a black dot into the units of pictures that only some materials have. It is the viewer's
@@ -2974,27 +2914,27 @@ impl Renderer {
         let gl = &self.gl;
         unsafe {
             for unit in SOME.into_iter().filter_map(usual::unit) {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
+                gl.glActiveTexture(TEXTURE0 + unit);
                 if self.empty == 0 {
-                    (gl.glGenTextures)(1, &mut self.empty);
-                    (gl.glBindTexture)(TEXTURE_2D, self.empty);
+                    gl.makes_texture(&mut self.empty);
+                    gl.glBindTexture(TEXTURE_2D, self.empty);
                     let dot = [0u8; 4];
                     let dot = dot.as_ptr().cast();
                     (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA8, 1, 1, 0, RGBA, UNSIGNED_BYTE, dot);
                     for way in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                        (gl.glTexParameteri)(TEXTURE_2D, way, NEAREST);
+                        gl.glTexParameteri(TEXTURE_2D, way, NEAREST);
                     }
                 }
-                (gl.glBindTexture)(TEXTURE_2D, self.empty);
+                gl.glBindTexture(TEXTURE_2D, self.empty);
             }
         }
     }
 
     /// Give back what is on the card.
     pub fn forget(&mut self) {
-        unsafe { (self.gl.glDeleteSamplers)(1, &self.plain) };
+        self.gl.deletes_sampler(self.plain);
         self.plain = 0;
-        unsafe { (self.gl.glDeleteTextures)(1, &self.empty) };
+        self.gl.deletes_texture(self.empty);
         self.empty = 0;
         self.no_programs();
         self.table.take().into_iter().for_each(|mut own| own.forget(&self.gl));
@@ -3003,7 +2943,7 @@ impl Renderer {
         self.collapse.take().into_iter().for_each(|own| own.forget(&self.gl));
         self.no_corners();
         self.has_skin(None);
-        unsafe { (self.gl.glDeleteBuffers)(1, &self.found) };
+        self.gl.deletes_buffer(self.found);
         self.found = 0;
         self.sun.forget(&self.gl);
         self.mesh.forget(&self.gl);

@@ -41,7 +41,7 @@ impl Textures {
             for (level, (across, down, texels)) in levels.iter().enumerate() {
                 self.fill_level(gl, level, (*across, *down), RGBA16F, HALF_FLOAT, texels);
             }
-            unsafe { (gl.glTexParameteri)(TEXTURE_2D, MAX_LEVEL, levels.len() as i32 - 1) };
+            gl.glTexParameteri(TEXTURE_2D, MAX_LEVEL, levels.len() as i32 - 1);
             self.sampled(gl, levels.len() > 1);
             return Some(texture);
         }
@@ -65,7 +65,7 @@ impl Textures {
         }
         let several = dds.levels.len() > 1;
         if several && !dds.complete() {
-            unsafe { (gl.glTexParameteri)(TEXTURE_2D, MAX_LEVEL, dds.levels.len() as i32 - 1) };
+            gl.glTexParameteri(TEXTURE_2D, MAX_LEVEL, dds.levels.len() as i32 - 1);
         }
         self.sampled(gl, several);
         Some(texture)
@@ -79,7 +79,7 @@ impl Textures {
         }
         let texture = self.start(gl);
         self.fill(gl, (across, down), RGBA8, UNSIGNED_BYTE, pixels);
-        unsafe { (gl.glGenerateMipmap)(TEXTURE_2D) };
+        gl.glGenerateMipmap(TEXTURE_2D);
         self.sampled(gl, true);
         Some(texture)
     }
@@ -98,10 +98,8 @@ impl Textures {
 
     fn start(&mut self, gl: &Gl) -> u32 {
         let mut texture = 0;
-        unsafe {
-            (gl.glGenTextures)(1, &mut texture);
-            (gl.glBindTexture)(TEXTURE_2D, texture);
-        }
+        gl.makes_texture(&mut texture);
+        gl.glBindTexture(TEXTURE_2D, texture);
         self.own.push(texture);
         texture
     }
@@ -139,7 +137,7 @@ impl Textures {
         let small = if several { LINEAR_MIPMAP_LINEAR } else { LINEAR };
         set(gl, [small, LINEAR, REPEAT, REPEAT]);
         if self.sharpness > 1.0 {
-            unsafe { (gl.glTexParameterf)(TEXTURE_2D, ANISOTROPY, self.sharpness) };
+            gl.glTexParameterf(TEXTURE_2D, ANISOTROPY, self.sharpness);
         }
     }
 
@@ -147,26 +145,22 @@ impl Textures {
     pub(crate) fn sharpens(&self, gl: &Gl, texture: u32, is_sharp: bool) {
         let own = if is_sharp { self.sharpness } else { 1.0 };
         if self.sharpness > 1.0 {
-            unsafe {
-                (gl.glBindTexture)(TEXTURE_2D, texture);
-                (gl.glTexParameterf)(TEXTURE_2D, ANISOTROPY, own);
-            }
+            gl.glBindTexture(TEXTURE_2D, texture);
+            gl.glTexParameterf(TEXTURE_2D, ANISOTROPY, own);
         }
     }
 
     pub fn forget(&mut self, gl: &Gl) {
-        unsafe { (gl.glDeleteTextures)(self.own.len() as i32, self.own.as_ptr()) };
+        gl.deletes_textures(&self.own);
         self.own.clear();
     }
 }
 
 /// That *texture* stops at its edge and does not go on from its other side.
 pub fn ends_at_edge(gl: &Gl, texture: u32) {
-    unsafe {
-        (gl.glBindTexture)(TEXTURE_2D, texture);
-        for side in [WRAP_S, WRAP_T] {
-            (gl.glTexParameteri)(TEXTURE_2D, side, CLAMP_TO_EDGE);
-        }
+    gl.glBindTexture(TEXTURE_2D, texture);
+    for side in [WRAP_S, WRAP_T] {
+        gl.glTexParameteri(TEXTURE_2D, side, CLAMP_TO_EDGE);
     }
 }
 
@@ -175,6 +169,6 @@ pub fn ends_at_edge(gl: &Gl, texture: u32) {
 fn set(gl: &Gl, values: [i32; 4]) {
     let what = [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER, WRAP_S, WRAP_T];
     for (what, value) in what.into_iter().zip(values) {
-        unsafe { (gl.glTexParameteri)(TEXTURE_2D, what, value) };
+        gl.glTexParameteri(TEXTURE_2D, what, value);
     }
 }

@@ -243,3 +243,140 @@ functions! {
         number: u32, parts: i32, kind: u32, even: u8, step: i32, at: *const c_void);
     glViewport(x: i32, y: i32, across: i32, down: i32);
 }
+
+/// The calls that anybody may make: they take numbers and no pointer, and the driver answers a wrong one
+/// with an error and does nothing. They have the names of the functions, so `gl.glClear(..)` is such a
+/// call, and `(gl.glReadPixels)(..)` one whose maker has to say why it is sound.
+/// Drawing is not among them: it reads the buffers as far as it is told to.
+macro_rules! plain {
+    ($($name:ident($($own:ident: $kind:ty),*) $(-> $gives:ty)?;)*) => {
+        #[allow(non_snake_case, clippy::too_many_arguments)]
+        impl Gl {
+            $(pub fn $name(&self, $($own: $kind),*) $(-> $gives)? {
+                // SAFETY: who called `load` promised that the context of these functions is current on
+                // this thread while they are used; no pointer is handed over.
+                unsafe { (self.$name)($($own),*) }
+            })*
+        }
+    };
+}
+
+plain! {
+    glActiveTexture(unit: u32);
+    glAttachShader(program: u32, shader: u32);
+    glBindBuffer(kind: u32, buffer: u32);
+    glBindBufferBase(kind: u32, place: u32, buffer: u32);
+    glBindFramebuffer(kind: u32, buffer: u32);
+    glBindTexture(kind: u32, texture: u32);
+    glBindVertexArray(array: u32);
+    glBlendFuncSeparate(from: u32, onto: u32, from_alpha: u32, onto_alpha: u32);
+    glBlitFramebuffer(left: i32, low: i32, right: i32, high: i32, to_left: i32, to_low: i32,
+        to_right: i32, to_high: i32, what: u32, how: u32);
+    glCheckFramebufferStatus(kind: u32) -> u32;
+    glClear(what: u32);
+    glClearColor(red: f32, green: f32, blue: f32, cover: f32);
+    glCompileShader(shader: u32);
+    glCreateProgram() -> u32;
+    glCreateShader(kind: u32) -> u32;
+    glDeleteProgram(program: u32);
+    glDeleteShader(shader: u32);
+    glDepthFunc(how: u32);
+    glDepthMask(on: u8);
+    glDisable(what: u32);
+    glDrawBuffer(which: u32);
+    glFrontFace(way: u32);
+    glClearDepth(depth: f64);
+    glScissor(x: i32, y: i32, wide: i32, high: i32);
+    glColorMaski(which: u32, red: u8, green: u8, blue: u8, alpha: u8);
+    glPatchParameteri(what: u32, value: i32);
+    glPixelStorei(what: u32, value: i32);
+    glSamplerParameteri(sampler: u32, what: u32, value: i32);
+    glBindSampler(unit: u32, sampler: u32);
+    glEnable(what: u32);
+    glEnableVertexAttribArray(number: u32);
+    glFlush();
+    glFramebufferTexture2D(kind: u32, place: u32, what: u32, texture: u32, level: i32);
+    glFramebufferTextureLayer(kind: u32, place: u32, texture: u32, level: i32, layer: i32);
+    glGenerateMipmap(kind: u32);
+    glLinkProgram(program: u32);
+    glPolygonMode(faces: u32, how: u32);
+    glPolygonOffset(slope: f32, steps: f32);
+    glReadBuffer(which: u32);
+    glTexImage2DMultisample(kind: u32, samples: i32, inside: u32, across: i32, down: i32,
+        same_places: u8);
+    glTexParameterf(kind: u32, what: u32, value: f32);
+    glTexParameteri(kind: u32, what: u32, value: i32);
+    glUniformBlockBinding(program: u32, block: u32, place: u32);
+    glUseProgram(program: u32);
+    glVertexAttrib4f(number: u32, x: f32, y: f32, z: f32, w: f32);
+    glVertexAttribDivisor(number: u32, copies: u32);
+    glViewport(x: i32, y: i32, across: i32, down: i32);
+}
+
+/// What the driver gives names to: made and deleted one at a time, or as many as a list has room for.
+macro_rules! named {
+    ($($gen:ident, $delete:ident, $makes:ident, $makes_all:ident, $deletes:ident, $deletes_all:ident;)*) => {
+        impl Gl {
+            $(pub fn $makes(&self, into: &mut u32) {
+                self.$makes_all(std::slice::from_mut(into));
+            }
+
+            pub fn $makes_all(&self, into: &mut [u32]) {
+                // SAFETY: the context is current on this thread (`load`); the driver writes as many names as
+                // the list has places.
+                unsafe { (self.$gen)(into.len() as i32, into.as_mut_ptr()) }
+            }
+
+            /// 0 is no name: nothing is done for it.
+            pub fn $deletes(&self, own: u32) {
+                self.$deletes_all(&[own]);
+            }
+
+            pub fn $deletes_all(&self, own: &[u32]) {
+                // SAFETY: the context is current on this thread (`load`); the driver reads as many names as
+                // the list has.
+                unsafe { (self.$delete)(own.len() as i32, own.as_ptr()) }
+            })*
+        }
+    };
+}
+
+named! {
+    glGenTextures, glDeleteTextures, makes_texture, makes_textures, deletes_texture, deletes_textures;
+    glGenBuffers, glDeleteBuffers, makes_buffer, makes_buffers, deletes_buffer, deletes_buffers;
+    glGenVertexArrays, glDeleteVertexArrays, makes_array, makes_arrays, deletes_array, deletes_arrays;
+    glGenFramebuffers, glDeleteFramebuffers, makes_frame, makes_frames, deletes_frame, deletes_frames;
+    glGenSamplers, glDeleteSamplers, makes_sampler, makes_samplers, deletes_sampler, deletes_samplers;
+}
+
+impl Gl {
+    /// All of *own* into the buffer that is bound as that *kind*, in place of what it had.
+    pub fn fills_buffer<T: Copy>(&self, kind: u32, own: &[T], how: u32) {
+        let bytes = size_of_val(own) as isize;
+        // SAFETY: the context is current on this thread (`load`); the driver copies as many bytes as the
+        // list has before the call ends.
+        unsafe { (self.glBufferData)(kind, bytes, own.as_ptr().cast(), how) }
+    }
+
+    /// So many *bytes* of room in the buffer that is bound as that *kind*; nobody knows what is in it.
+    pub fn makes_room(&self, kind: u32, bytes: usize, how: u32) {
+        // SAFETY: the context is current on this thread (`load`); null says that nothing is copied.
+        unsafe { (self.glBufferData)(kind, bytes as isize, std::ptr::null(), how) }
+    }
+
+    /// *own* into the buffer that is bound as that *kind*, so many bytes *from* its begin. What has no room there is
+    /// not taken: the driver says so and does nothing.
+    pub fn fills_part<T: Copy>(&self, kind: u32, from: usize, own: &[T]) {
+        let bytes = size_of_val(own) as isize;
+        // SAFETY: the context is current on this thread (`load`); the driver copies as many bytes as the
+        // list has before the call ends.
+        unsafe { (self.glBufferSubData)(kind, from as isize, bytes, own.as_ptr().cast()) }
+    }
+
+    /// Draw into these pictures of the framebuffer that is bound.
+    pub fn draws_into(&self, places: &[u32]) {
+        // SAFETY: the context is current on this thread (`load`); the driver reads as many places as the
+        // list has.
+        unsafe { (self.glDrawBuffers)(places.len() as i32, places.as_ptr()) }
+    }
+}

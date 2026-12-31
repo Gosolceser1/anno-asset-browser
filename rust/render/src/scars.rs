@@ -49,7 +49,7 @@ impl Scars {
             &sun_shadow::within(include_str!("../shaders/scars.frag")),
         )?;
         let mut empty = 0;
-        unsafe { (gl.glGenVertexArrays)(1, &mut empty) };
+        gl.makes_array(&mut empty);
         Ok(Self { program, empty, pictures })
     }
 
@@ -87,26 +87,26 @@ impl Scars {
         }
         let textures = [Some(depth), self.pictures[0], self.pictures[1]];
         unsafe {
-            (gl.glUseProgram)(self.program.id);
+            gl.glUseProgram(self.program.id);
             self.program.set(gl, settings);
             self.program.set(gl, &sun_shadow::settings(sun));
             sun_shadow::bind(gl, sun);
             own.iter().for_each(|(name, value)| self.program.set_one(gl, name, value));
             for (unit, name) in ["u_depth", "u_crack", "u_dent"].into_iter().enumerate() {
                 self.program.set_one(gl, name, &Value::Ints(1, vec![unit as i32]));
-                (gl.glActiveTexture)(TEXTURE0 + unit as u32);
-                (gl.glBindTexture)(TEXTURE_2D, textures[unit].unwrap_or(0));
+                gl.glActiveTexture(TEXTURE0 + unit as u32);
+                gl.glBindTexture(TEXTURE_2D, textures[unit].unwrap_or(0));
             }
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glEnable)(BLEND);
-            (gl.glBlendFuncSeparate)(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-            (gl.glBindVertexArray)(self.empty);
+            gl.glActiveTexture(TEXTURE0);
+            gl.glDisable(DEPTH_TEST);
+            gl.glDisable(CULL_FACE);
+            gl.glEnable(BLEND);
+            gl.glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+            gl.glBindVertexArray(self.empty);
             (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glBindVertexArray)(0);
-            (gl.glDisable)(BLEND);
-            (gl.glEnable)(DEPTH_TEST);
+            gl.glBindVertexArray(0);
+            gl.glDisable(BLEND);
+            gl.glEnable(DEPTH_TEST);
         }
     }
 }

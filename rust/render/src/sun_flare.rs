@@ -177,20 +177,18 @@ impl Flares {
         };
         let Some(camera) = Camera::new(projection, view).settings(false) else { return Ok(()) };
         begin(gl, true);
-        unsafe {
-            if self.array == 0 {
-                (gl.glGenVertexArrays)(1, &mut self.array);
-            }
-            (gl.glUseProgram)(program.id);
-            (gl.glActiveTexture)(TEXTURE0 + 1);
-            (gl.glBindTexture)(TEXTURE_2D, depth);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glBindTexture)(TEXTURE_2D, picture);
-            for way in [WRAP_S, WRAP_T] {
-                (gl.glTexParameteri)(TEXTURE_2D, way, CLAMP_TO_EDGE);
-            }
-            (gl.glBindVertexArray)(self.array);
+        if self.array == 0 {
+            gl.makes_array(&mut self.array);
         }
+        gl.glUseProgram(program.id);
+        gl.glActiveTexture(TEXTURE0 + 1);
+        gl.glBindTexture(TEXTURE_2D, depth);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glBindTexture(TEXTURE_2D, picture);
+        for way in [WRAP_S, WRAP_T] {
+            gl.glTexParameteri(TEXTURE_2D, way, CLAMP_TO_EDGE);
+        }
+        gl.glBindVertexArray(self.array);
         program.set(gl, &camera);
         let sun = light.game.as_ref().map_or([0.0; 3], |own| own.uncapped_sun.map(f64::from));
         program.set(gl, &asks(&self.own.rules, stands, projection, sun, seconds));
@@ -203,9 +201,9 @@ impl Flares {
     pub fn forget(&mut self, gl: &Gl) {
         self.textures.forget(gl);
         if let Some(Ok(own)) = self.program.take() {
-            unsafe { (gl.glDeleteProgram)(own.id) };
+            gl.glDeleteProgram(own.id);
         }
-        unsafe { (gl.glDeleteVertexArrays)(1, &self.array) };
+        gl.deletes_array(self.array);
         (self.picture, self.array) = (None, 0);
     }
 }
