@@ -20,10 +20,13 @@ use crate::pictures::{Pictures, Wanted};
 /// Two moments that are this near to each other are one, as in `effect_run`.
 const SAME: f64 = 1e-6;
 
+/// A file, and the pictures that its entry names.
+type Asked = (String, Option<[u32; 3]>, Option<String>);
+
 pub struct Smoke {
     rules: ParticleRules,
     /// Of each file, with the pictures that its entry names: its number in `all`. None: nothing of it can be shown.
-    known: HashMap<(String, Option<[u32; 3]>, Option<String>), Option<usize>>,
+    known: HashMap<Asked, Option<usize>>,
     all: Vec<Json>,
     /// Seconds of one run, whether it begins again, and its frames.
     runs: Vec<(f64, bool, f64)>,

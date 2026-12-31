@@ -289,13 +289,16 @@ pub fn heard_in_scene(
     all
 }
 
+/// Somebody who is heard, and when only by night.
+type Heard = (Somebody, Option<Night>);
+
 /// *movers*: the .cfg and the files that are mounted on it. *is_there*: whether somebody with these parts is on it.
 /// *known*: who is heard already.
 fn heard(
     (cfg, opening): (&str, &Opening),
     found: &Parts,
     movers: &[&str],
-    (is_there, known): (&dyn Fn(&Range<usize>) -> bool, &mut Vec<(Somebody, Option<Night>)>),
+    (is_there, known): (&dyn Fn(&Range<usize>) -> bool, &mut Vec<Heard>),
 ) -> Asked {
     let first = known.len();
     for (who, own) in found.people.iter().enumerate() {
