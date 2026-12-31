@@ -597,7 +597,6 @@ impl Shelf {
     }
 
     /// What the buildings of each region share, and who uses a file. Read once, in some seconds.
-    #[allow(dead_code, reason = "the page of the window is to show it (W35)")]
     pub fn kit(&self) -> Result<&Kit, String> {
         let regions = self.regions.as_ref().ok_or("the regions of the game are not known")?;
         let of = |own: i64| regions.of(own).into_iter().map(String::from).collect();

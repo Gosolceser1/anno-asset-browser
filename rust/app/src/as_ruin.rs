@@ -144,7 +144,7 @@ fn size(boxes: &[Marker], least: f64) -> Option<[f64; 2]> {
 
 fn rising(ruin: &Ruin, size: [f64; 2], roll: &dyn Fn() -> u32) -> Vec<Mount> {
     let share = || f64::from(roll()) / f64::from(u32::MAX);
-    let one_of = |many: usize| (roll() as u64 * many as u64 >> 32) as usize;
+    let one_of = |many: usize| ((roll() as u64 * many as u64) >> 32) as usize;
     let [least, most] = ruin.count;
     if ruin.smokes.is_empty() || least > most {
         return Vec::new();
@@ -187,7 +187,7 @@ mod tests {
         assert_eq!(of([1.0, 2.0, 3.0]), Some([1.0, 3.0]));
         assert_eq!(of([0.0, 2.0, 3.0]), Some([4.0, 6.0]));
         assert_eq!(of([1.0; 3]), Some([4.0, 6.0])); // as the game makes it
-        assert_eq!(size(&[whole.clone()], 1e-6), Some([4.0, 6.0]));
+        assert_eq!(size(std::slice::from_ref(&whole), 1e-6), Some([4.0, 6.0]));
         assert_eq!(size(&[], 1e-6), None);
     }
 

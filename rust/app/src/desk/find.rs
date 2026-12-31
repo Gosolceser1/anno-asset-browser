@@ -1,7 +1,7 @@
 //! Ctrl+K: one box that finds any object of the game and any command of the menus
 //! (app/quick_find.py).
 use std::cell::{Cell, RefCell};
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 use std::rc::Rc;
 
 use super::does::Does;
@@ -104,9 +104,7 @@ struct Finder<'a> {
 
 impl Finder<'_> {
     fn asked(&self) -> String {
-        let mut text = [0_u16; 256];
-        let long = unsafe { GetWindowTextW(self.edit, text.as_mut_ptr(), 256) };
-        String::from_utf16_lossy(&text[..long.max(0) as usize]).trim().into()
+        String::from_utf16_lossy(&letters_in(self.edit)).trim().into()
     }
 
     fn fills(&self) {
@@ -130,7 +128,7 @@ impl Finder<'_> {
 
     fn choose(&self, at: usize) {
         self.at.set(at);
-        unsafe { InvalidateRect(self.window, null(), 0) };
+        draws_anew(self.window, None, false);
     }
 
     fn rows(&self) -> Rect {
@@ -187,9 +185,13 @@ fn field_high(letters: &Letters) -> i32 {
     letters.line_of(Font::Large) + 14
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `Finder` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
+    // SAFETY: `ask` keeps the finder in a box, gives its address and takes it back before it
+    // goes. What this does not answer goes on to Windows as it came.
     unsafe {
-        let own = (GetWindowLongPtrW(window, USER_DATA) as *const Finder).as_ref();
+        let own = state_of::<Finder>(window);
         let Some(own) = own else { return DefWindowProcW(window, kind, word, long) };
         match kind {
             PAINT => paints(window, |device, whole| own.draw(device, whole)),
@@ -221,7 +223,7 @@ pub fn ask(
         window: null_mut(),
         edit: null_mut(),
         look,
-        field: unsafe { CreateSolidBrush(theme.field) },
+        field: CreateSolidBrush(theme.field),
         first,
         entries,
         foot,
@@ -232,77 +234,48 @@ pub fn ask(
     });
     let high = own.rows().bottom + 6 + letters.line + PAD;
     let across = own.rows().right + PAD;
-    let none = null_mut();
-    unsafe {
+    {
         let (mut inside, mut at) = (Rect::default(), Point::default());
         GetClientRect(owner, &mut inside);
         ClientToScreen(owner, &mut at);
         let (x, y) = (at.x + (inside.right - across) / 2, at.y + BELOW_TOP);
-        let module = GetModuleHandleW(null());
-        let (class, style) = (class.as_ptr(), 0x8000_0000); // WS_POPUP
-        let window = CreateWindowExW(
-            0x80,
-            class,
-            null(),
-            style,
-            x,
-            y,
-            across,
-            high,
-            owner,
-            none,
-            module,
-            none,
-        );
+        let style = 0x8000_0000; // WS_POPUP
+        let window = makes_window(&class, "", [0x80, style], [x, y, across, high], owner);
         own.window = window;
         let field = Rect { left: PAD, top: PAD, right: across - PAD, bottom: 0 };
         let field = inner(Rect { bottom: PAD + field_high(letters), ..field }, 7);
         let (kind, wide_field) = (wide("EDIT"), field.right - field.left);
-        let (kind, tall) = (kind.as_ptr(), field.bottom - field.top);
+        let tall = field.bottom - field.top;
         let (left, top, style) = (field.left, field.top, CHILD | EDIT);
-        own.edit = CreateWindowExW(
-            0,
-            kind,
-            null(),
-            style,
-            left,
-            top,
-            wide_field,
-            tall,
-            window,
-            none,
-            module,
-            none,
-        );
-        SendMessageW(own.edit, SET_FONT, letters.font(Font::Large) as usize, 1);
-        SetWindowLongPtrW(window, USER_DATA, (&raw const *own).cast::<Finder>() as isize);
+        own.edit = makes_window(&kind, "", [0, style], [left, top, wide_field, tall], window);
+        gives_font(own.edit, letters.font(Font::Large));
+        keeps_state(window, &raw const *own);
         own.fills();
         ShowWindow(window, SHOWN_WINDOW);
         SetFocus(own.edit);
     }
     let found = wait(&own);
-    unsafe {
-        SetWindowLongPtrW(own.window, USER_DATA, 0);
-        DestroyWindow(own.window);
-        DeleteObject(own.field);
-        SetFocus(owner);
-    }
+    forgets_state(own.window);
+    DestroyWindow(own.window);
+    DeleteObject(own.field);
+    SetFocus(owner);
     found
 }
 
 const SHOWN_WINDOW: i32 = 5; // SW_SHOW
 
 fn wait(own: &Finder) -> Option<Runs> {
-    let mut message: Message = unsafe { std::mem::zeroed() };
+    let mut message = Message::NONE;
     let taken = || own.hits.borrow().get(own.at.get()).map(|own| own.runs.clone());
     loop {
-        if unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } <= 0 {
+        if GetMessageW(&mut message, null_mut(), 0, 0) <= 0 {
             // The program ends: its own loop has to hear of it.
-            unsafe { PostQuitMessage(0) };
+            PostQuitMessage(0);
             return None;
         }
         // A click elsewhere closes it.
-        if unsafe { GetFocus() } != own.edit {
+        if GetFocus() != own.edit {
+            // SAFETY: GetMessageW has filled in the message, and it goes on as it came.
             unsafe { DispatchMessageW(&message) };
             return None;
         }
@@ -326,6 +299,7 @@ fn wait(own: &Finder) -> Option<Runs> {
                 own.row_at(x, y).into_iter().for_each(|at| own.choose(at));
             }
             (LEFT_UP, _) if is_own && own.row_at(x, y).is_some() => return taken(),
+            // SAFETY: GetMessageW has filled in the message, and it goes on as it came.
             _ => unsafe {
                 TranslateMessage(&message);
                 DispatchMessageW(&message);

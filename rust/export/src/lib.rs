@@ -7,10 +7,12 @@
 //!   what is there only at night (it is the model by day), when what comes and goes is there, effects;
 //! - lamps shine as at night, by the rules of glTF (shines.rs);
 //! - only for Blender, in the extras (blends.rs): colours of palettes, layers of a ground, edges that fade;
+//! - also for Blender: what the corners say of wind and ground (`shapes::SAID`), and the wind (breeze.rs);
 //! - counted by kind (unsaid.rs): second layers, wind, ripples, water, what glows at night (named in the extras).
 pub mod any;
 mod blends;
 mod bones;
+mod breeze;
 mod glb;
 mod ground;
 pub mod images;
@@ -26,6 +28,7 @@ mod rounds;
 mod shapes;
 mod shines;
 mod unsaid;
+mod windows;
 
 use std::collections::HashMap;
 use std::fs;
@@ -40,6 +43,7 @@ use anno_files::clip::Clip;
 use anno_files::daylight::Hour;
 use anno_files::game::{Game, Which};
 use anno_files::ground::Stands;
+use anno_files::json::Json;
 use anno_files::lamp_light;
 use anno_files::lamps::Lamp;
 use anno_files::level_materials;
@@ -173,14 +177,17 @@ pub fn made(
     });
     let root = own.glb.nodes.len() - 1;
 
-    let Maker { glb, pictures, mut report, materials, models, .. } = own;
-    let has_colors = |own: &&Rc<Model>| own.meshes.iter().any(|mesh| !mesh.colors.is_empty());
-    let colored = models.values().flatten().filter(has_colors).count();
-    if colored > 0 {
-        let what = "with what the corners say of wind and ground";
-        let word = if colored == 1 { "mesh" } else { "meshes" };
-        report.left_out.push(format!("{colored} {word} {what}"));
-    }
+    let Maker { mut glb, mut pictures, mut report, materials, .. } = own;
+    let each: Vec<&Material> = materials.iter().map(|own| &own.0).collect();
+    let wind = breeze::told(game, order.name, &each, &mut pictures, &mut glb);
+    let wind = wind.unwrap_or_else(|why| {
+        report.left_out.push(format!("nothing moves in the wind: {why}"));
+        None
+    });
+    let night = windows::told(game, order.name, &each).unwrap_or_else(|why| {
+        report.left_out.push(format!("no window shines by night: {why}"));
+        None
+    });
     report.pictures = pictures.count();
     report.materials = glb.materials.len();
     report.is_animated = glb.is_moved();
@@ -189,11 +196,19 @@ pub fn made(
     let mut known = std::collections::HashSet::new();
     report.left_out.retain(|own| known.insert(own.clone()));
     let which = if game.which == Which::Anno1800 { "Anno 1800" } else { "Anno 117" };
-    let extras = [("game", which.into()), ("source", order.name.into())];
+    let mut extras =
+        vec![("game".to_owned(), which.into()), ("source".to_owned(), order.name.into())];
+    let rules: Vec<_> = [("wind", wind), ("night", night)]
+        .into_iter()
+        .filter_map(|(name, own)| Some((name.to_owned(), own?)))
+        .collect();
+    if !rules.is_empty() {
+        extras.push(("annoRda".to_owned(), Json::Object(rules)));
+    }
     let about = object([
         ("version", "2.0".into()),
         ("generator", "Anno Asset Browser".into()),
-        ("extras", object(extras)),
+        ("extras", Json::Object(extras)),
     ]);
     let bytes = glb.file(&[root], "sequence", about)?;
     report.bytes = bytes.len();

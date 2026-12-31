@@ -1,5 +1,5 @@
 //! Saves what is seen as a PNG file, as save_render in app/mesh_viewer.py does (F12).
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anno_files::png;
 
@@ -29,6 +29,8 @@ fn seen(card: &Card, [wide, high]: [i32; 2]) -> Vec<[u8; 4]> {
     let mut pixels = vec![[0_u8; 4]; wide.max(0) as usize * high.max(0) as usize];
     if !pixels.is_empty() {
         let into = pixels.as_mut_ptr().cast();
+        // SAFETY: it writes 4 bytes for each pixel, and the list has that many; the rows need no
+        // filling up, since each is a multiple of 4 bytes. The card is that of this thread.
         unsafe { (card.gl.glReadPixels)(0, 0, wide, high, RGBA, BYTES, into) };
     }
     pixels
@@ -80,6 +82,7 @@ pub fn text_to_clipboard(owner: Pointer, text: &str) -> bool {
     }
     let letters = crate::system::wide(text);
     let bytes: Vec<u8> = letters.iter().flat_map(|own| own.to_le_bytes()).collect();
+    // SAFETY: the clipboard is open, as `puts` asks, and is closed after it.
     unsafe {
         if !opens_clipboard(owner) {
             return false;
@@ -92,7 +95,12 @@ pub fn text_to_clipboard(owner: Pointer, text: &str) -> bool {
 }
 
 /// These *bytes* as one *kind* of the open clipboard; whether it took them.
+///
+/// # Safety
+/// This thread has the clipboard open, and the bytes are what *kind* says.
 unsafe fn puts(kind: u32, bytes: &[u8]) -> bool {
+    // SAFETY: the memory is as large as the bytes, locked while they are written, and new, so the
+    // two do not overlap. It goes to Windows once, or is given back here.
     unsafe {
         let place = GlobalAlloc(0x2, bytes.len()); // GMEM_MOVEABLE
         if place.is_null() {
@@ -119,6 +127,7 @@ fn opens_clipboard(owner: Pointer) -> bool {
         if before > 0 {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
+        // SAFETY: Windows looks the window up in its table; null: none.
         unsafe { OpenClipboard(owner) != 0 }
     })
 }
@@ -130,6 +139,8 @@ pub fn to_clipboard(pixels: &[[u8; 4]], size: [i32; 2], owner: isize) -> String 
     let own = bitmap(pixels, across);
     let rows = pixels.chunks_exact(across.max(1)).rev();
     let file = png::packed(&rows.flatten().flatten().copied().collect::<Vec<_>>(), across, 4);
+    // SAFETY: the name ends with a 0. The clipboard is open, as `puts` asks, and is closed after
+    // it.
     let is_done = unsafe {
         if tour::instead("into the clipboard", "a picture") {
             true
@@ -159,25 +170,67 @@ pub fn save(card: &Card, [wide, high]: [i32; 2], name: &str) -> String {
     if pixels.is_empty() {
         return "Nothing rendered yet to save".into();
     }
-    // The rows of OpenGL go up.
-    let rows = pixels.chunks_exact(across).rev();
-    let colors: Vec<u8> = rows.flatten().flat_map(|own| [own[0], own[1], own[2]]).collect();
     let file = file(name);
-    let write = || -> Result<(), String> {
-        let packed = png::packed(&colors, across, 3).ok_or("it is no whole picture")?;
-        if let Some(folder) = file.parent() {
-            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
-        }
-        std::fs::write(&file, packed).map_err(|error| error.to_string())
-    };
-    match write() {
+    match writes(&pixels, across, &file) {
         Ok(()) => format!("Saved {}", file.display()),
         Err(why) => format!("Could not save {}: {why}", file.display()),
     }
 }
 
+/// These, the lowest row first, as a PNG file.
+fn writes(pixels: &[[u8; 4]], across: usize, file: &Path) -> Result<(), String> {
+    let rows = pixels.chunks_exact(across.max(1)).rev();
+    let colors: Vec<u8> = rows.flatten().flat_map(|own| [own[0], own[1], own[2]]).collect();
+    let packed = png::packed(&colors, across, 3).ok_or("it is no whole picture")?;
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(file, packed).map_err(|error| error.to_string())
+}
+
+/// Seconds after the first picture of an object: the next one that is drawn then is kept.
+const FIRSTS: [f64; 9] = [0.0, 0.0, 0.0, 0.0, 0.1, 0.25, 0.5, 1.0, 2.0];
+
+/// Keeps the first pictures of an object on a tour (its step `firsts`) as they go to the screen:
+/// nothing is drawn anew for them, so what is not ready yet is seen as the user would see it.
+pub struct Firsts {
+    folder: PathBuf,
+    object: usize,
+    kept: usize,
+}
+
+impl Firsts {
+    /// None: no tour asks for them.
+    pub fn begins() -> Option<Self> {
+        let (folder, object) = tour::next_firsts()?;
+        Some(Self { folder, object, kept: 0 })
+    }
+
+    fn is_due(&self, second: f64) -> bool {
+        FIRSTS.get(self.kept).is_some_and(|own| second >= *own)
+    }
+
+    /// A picture was drawn, so many seconds after the first, and is not shown yet.
+    pub fn drawn(&mut self, card: &Card, size: [i32; 2], second: f64) {
+        if !self.is_due(second) {
+            return;
+        }
+        self.kept += 1;
+        let (pixels, across) = (seen(card, size), size[0].max(0) as usize);
+        let thousandths = (second * 1000.0) as u64;
+        let name = format!("o{}_{}_{thousandths:04}ms.png", self.object, self.kept);
+        let file = self.folder.join(name);
+        // Another thread writes it: the next picture is not to wait for that.
+        std::thread::spawn(move || match writes(&pixels, across, &file) {
+            Ok(()) => tour::tells(&format!("  first: {}", file.display())),
+            Err(why) => tour::tells(&format!("  WRONG: {}: {why}", file.display())),
+        });
+    }
+}
+
 fn now() -> [u16; 8] {
     let mut now = [0; 8];
+    // SAFETY: the call writes a SYSTEMTIME, which is these eight numbers.
     unsafe { GetLocalTime(&mut now) };
     now
 }
@@ -212,7 +265,21 @@ fn file(name: &str) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::bitmap;
+    use super::{FIRSTS, Firsts, bitmap};
+
+    #[test]
+    fn the_first_pictures_are_kept_one_after_the_other_and_then_by_the_clock() {
+        let mut own = Firsts { folder: "".into(), object: 1, kept: 0 };
+        let mut kept = Vec::new();
+        for picture in 0..400 {
+            if own.is_due(f64::from(picture) / 100.0) {
+                own.kept += 1;
+                kept.push(picture);
+            }
+        }
+        assert_eq!(kept, [0, 1, 2, 3, 10, 25, 50, 100, 200]);
+        assert_eq!(kept.len(), FIRSTS.len());
+    }
 
     #[test]
     fn a_bitmap_has_full_rows_of_blue_green_red() {

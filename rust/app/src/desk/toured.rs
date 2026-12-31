@@ -27,6 +27,8 @@
 //!     stop <seconds>                presses Stop so long after the next job has begun
 //!     tells                         all that is to be seen
 //!     picture <name>                saves the picture
+//!     firsts <folder>               from now on: the first pictures of each object that is opened,
+//!                                   as they go to the screen; without a folder: no more
 //!     look <file.png>               every open window as a picture: file.png, file_2.png ...
 //!     size <wide> <high>            makes the window that large
 //!     shut                          shuts the other windows of the program
@@ -36,7 +38,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::PathBuf;
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 use std::time::{Duration, Instant};
 
 use super::does::Does;
@@ -87,13 +89,11 @@ unsafe extern "system" {
         each: unsafe extern "system" fn(Pointer, isize) -> i32,
         own: isize,
     ) -> i32;
-    fn IsWindowVisible(window: Pointer) -> i32;
-    fn GetClassNameW(window: Pointer, name: *mut u16, most: i32) -> i32;
 }
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
-    fn GetCurrentThreadId() -> u32;
+    safe fn GetCurrentThreadId() -> u32;
 }
 
 /// What is to be seen at one moment.
@@ -198,22 +198,22 @@ fn marks(place: &str, all: &[Line], found: &mut BTreeMap<String, String>) {
 
 /// The windows of this program that are open, and their class and title.
 fn windows() -> (Vec<Pointer>, Vec<String>) {
+    /// # Safety
+    /// *own* is the address of those two lists, and nobody else uses them meanwhile.
     unsafe extern "system" fn each(window: Pointer, own: isize) -> i32 {
         let own = own as *mut (Vec<Pointer>, Vec<String>);
-        let (mut class, mut title) = ([0_u16; 64], [0_u16; 200]);
-        unsafe {
-            if IsWindowVisible(window) != 0 {
-                (*own).0.push(window);
-                let long = GetClassNameW(window, class.as_mut_ptr(), 64).max(0) as usize;
-                let class = String::from_utf16_lossy(&class[..long]);
-                let long = GetWindowTextW(window, title.as_mut_ptr(), 200).max(0) as usize;
-                let title = String::from_utf16_lossy(&title[..long]);
-                (*own).1.push(format!("{class} {title}"));
-            }
+        // SAFETY: that is asked above.
+        let own = unsafe { &mut *own };
+        if is_seen(window) {
+            own.0.push(window);
+            let title = String::from_utf16_lossy(&letters_in(window));
+            own.1.push(format!("{} {title}", class_of(window)));
         }
         1
     }
     let mut found = (Vec::new(), Vec::new());
+    // SAFETY: `each` gets the address of the two lists, which live until the call has told all
+    // windows.
     unsafe { EnumThreadWindows(GetCurrentThreadId(), each, &raw mut found as isize) };
     found.1.sort();
     found
@@ -255,7 +255,7 @@ impl State {
     pub(super) fn begins_tour(&self) {
         if tour::is_on() {
             tour::begins();
-            unsafe { SetTimer(self.window.get(), TOUR, TICK_MS, null()) };
+            rings(self.window.get(), TOUR, TICK_MS);
         }
     }
 
@@ -326,7 +326,7 @@ impl State {
         own.quiet.set(0);
         own.begun.set(None);
         let Some(step) = tour::next() else {
-            unsafe { KillTimer(self.window.get(), TOUR) };
+            KillTimer(self.window.get(), TOUR);
             tells(&format!("The tour is over, {} steps went wrong", tour::wrong()));
             let _ = std::fs::remove_file(small());
             let _ = self.tell.send(Told::Does(Event::Close));
@@ -490,7 +490,7 @@ impl State {
                 let mut own = all.iter().filter(|own| own.is_used() && is_called(&own.text, name));
                 match own.nth(number.max(1) - 1).and_then(|own| own.does) {
                     Some(own) => {
-                        unsafe { SetFocus(window) }; // as a click does (`presses`)
+                        SetFocus(window); // as a click does (`presses`)
                         self.does(own);
                     }
                     None => fails("there is no such button, or it is grey"),
@@ -535,26 +535,26 @@ impl State {
                 };
                 let to = self.picture.get();
                 let mut inside = Rect::default();
-                unsafe {
+                {
                     GetClientRect(to, &mut inside);
                     let x = (inside.right as f32 * across) as isize;
                     let y = (inside.bottom as f32 * down) as isize;
                     let place = y << 16 | x;
-                    SendMessageW(to, MOUSE_MOVE, 0, place);
+                    mouse_says(to, MOUSE_MOVE, 0, place);
                     let how = own.next();
                     if how == Some("right") {
-                        SendMessageW(to, RIGHT_DOWN, 2, place);
-                        SendMessageW(to, RIGHT_UP, 0, place);
+                        mouse_says(to, RIGHT_DOWN, 2, place);
+                        mouse_says(to, RIGHT_UP, 0, place);
                         return;
                     }
                     if how == Some("over") {
                         return;
                     }
-                    SendMessageW(to, LEFT_DOWN, 1, place);
-                    SendMessageW(to, LEFT_UP, 0, place);
+                    mouse_says(to, LEFT_DOWN, 1, place);
+                    mouse_says(to, LEFT_UP, 0, place);
                     if how == Some("twice") {
-                        SendMessageW(to, DOUBLE_CLICK, 1, place);
-                        SendMessageW(to, LEFT_UP, 0, place);
+                        mouse_says(to, DOUBLE_CLICK, 1, place);
+                        mouse_says(to, LEFT_UP, 0, place);
                     }
                 }
             }
@@ -567,20 +567,18 @@ impl State {
                 const STEPS: u8 = 60;
                 let to = self.picture.get();
                 let mut inside = Rect::default();
-                unsafe { GetClientRect(to, &mut inside) };
+                GetClientRect(to, &mut inside);
                 let at = |step: u8| {
                     let share = f32::from(step) / f32::from(STEPS);
                     let x = inside.right as f32 * (from_x + (to_x - from_x) * share);
                     let y = inside.bottom as f32 * (from_y + (to_y - from_y) * share);
                     (y as isize) << 16 | x as isize
                 };
-                unsafe {
-                    SendMessageW(to, LEFT_DOWN, 1 | 4, at(0)); // MK_LBUTTON, MK_SHIFT
-                    for step in 1..=STEPS {
-                        SendMessageW(to, MOUSE_MOVE, 1 | 4, at(step));
-                    }
-                    SendMessageW(to, LEFT_UP, 4, at(STEPS));
+                mouse_says(to, LEFT_DOWN, 1 | 4, at(0)); // MK_LBUTTON, MK_SHIFT
+                for step in 1..=STEPS {
+                    mouse_says(to, MOUSE_MOVE, 1 | 4, at(step));
                 }
+                mouse_says(to, LEFT_UP, 4, at(STEPS));
             }
             // The panel "Light settings": all of it, a box or button of it, or a field.
             // The whole tree of the menus, also what is grey.
@@ -646,26 +644,28 @@ impl State {
                 at.map_or_else(|| fails("it is not there"), |own| self.does(Does::Game(own)));
             }
             "open" => self.opens_marked(Some(&(rest.into(), String::new()))),
-            "search" => unsafe {
+            "search" => {
                 SetFocus(self.search.get());
-                SetWindowTextW(self.search.get(), wide(rest).as_ptr());
-            },
+                labels(self.search.get(), rest);
+            }
             "filter" => {
                 let (name, text) = rest.split_once(' ').unwrap_or((rest, ""));
                 let Some(at) = super::filters::NAMES.iter().position(|own| *own == name) else {
                     return fails("there is no such filter");
                 };
                 let own = self.fields.get()[at];
-                unsafe {
-                    SetFocus(own);
-                    SetWindowTextW(own, wide(text).as_ptr());
-                }
+                SetFocus(own);
+                labels(own, text);
                 tour::comes_first(vec!["key enter".into()]);
             }
             "write" => {
                 let (name, text) = rest.split_once(' ').unwrap_or((rest, ""));
                 match Field::named(name) {
-                    Some(own) => self.entries.set(own, text),
+                    Some(own) => {
+                        self.entries.set(own, text);
+                        // Whoever types there has the keys there.
+                        SetFocus(self.entries.window(own));
+                    }
                     None => fails("there is no such field"),
                 }
             }
@@ -685,20 +685,19 @@ impl State {
                     all[code as usize] = if own { 0x80 } else { 0 };
                 }
                 let message = if held[1] { SYSTEM_KEY_DOWN } else { KEY_DOWN };
-                unsafe {
-                    let focus = GetFocus();
-                    let to = if focus.is_null() { window } else { focus };
-                    let whose = match to {
-                        _ if to == window && focus.is_null() => "the window; nothing has the keys",
-                        _ if to == window => "the window",
-                        _ if to == self.search.get() => "the search",
-                        _ if to == self.picture.get() => "the picture",
-                        _ => "another field or window",
-                    };
-                    tells(&format!("  the key goes to {whose}"));
-                    SetKeyboardState(&all);
-                    PostMessageW(to, message, code, 0);
-                }
+                let focus = GetFocus();
+                let to = if focus.is_null() { window } else { focus };
+                let whose = match to {
+                    _ if to == window && focus.is_null() => "the window; nothing has the keys",
+                    _ if to == window => "the window",
+                    _ if to == self.search.get() => "the search",
+                    _ if to == self.picture.get() => "the picture",
+                    _ => "another field or window",
+                };
+                tells(&format!("  the key goes to {whose}"));
+                // SAFETY: the call reads 256 bytes, one for each key, and `all` has them.
+                unsafe { SetKeyboardState(&all) };
+                posts(to, message, code, 0);
             }
             "sign" | "pull" => {
                 let (from, to) = rest.split_once(' ').unwrap_or((rest, rest));
@@ -709,10 +708,8 @@ impl State {
                 let to = height(to);
                 self.presses(x, height(from), false);
                 let place = |y: i32| (y as isize) << 16 | x as isize;
-                unsafe {
-                    SendMessageW(window, MOUSE_MOVE, 1, place(to - 1));
-                    SendMessageW(window, MOUSE_MOVE, 1, place(to));
-                }
+                mouse_says(window, MOUSE_MOVE, 1, place(to - 1));
+                mouse_says(window, MOUSE_MOVE, 1, place(to));
                 self.releases(x, to);
                 tells(&format!("  chosen: {}", self.list.picked().join(", ")));
             }
@@ -723,7 +720,7 @@ impl State {
                 let to = if is_list { window } else { self.picture.get() };
                 let places = self.places.get();
                 let mut own = if place == "icons" { places.icons } else { places.list };
-                unsafe {
+                {
                     if !is_list {
                         GetClientRect(to, &mut own);
                     }
@@ -733,7 +730,7 @@ impl State {
                     let before = self.list.first();
                     let word = usize::from((notches * 120) as u16) << 16;
                     let long = (at.y as u16 as isize) << 16 | at.x as u16 as isize;
-                    SendMessageW(to, WHEEL, word, long);
+                    mouse_says(to, WHEEL, word, long);
                     tells(&format!("  first row of the list: {before} -> {}", self.list.first()));
                 }
             }
@@ -780,10 +777,8 @@ impl State {
             "size" => {
                 let own = rest.split_once(' ').unwrap_or((rest, ""));
                 let [wide, high] = [own.0, own.1].map(|own| own.parse::<i32>().unwrap_or(0));
-                unsafe {
-                    ShowWindow(window, 1); // SW_SHOWNORMAL: a zoomed one keeps its size
-                    SetWindowPos(window, null_mut(), 40, 40, wide, high, NO_ACTIVATE_NO_ORDER);
-                }
+                ShowWindow(window, 1); // SW_SHOWNORMAL: a zoomed one keeps its size
+                SetWindowPos(window, null_mut(), 40, 40, wide, high, NO_ACTIVATE_NO_ORDER);
                 let own = self.inside();
                 tells(&format!("  inside it is {} x {}", own.right, own.bottom));
             }
@@ -829,6 +824,7 @@ impl State {
                 let name = name.unwrap_or_default().to_string_lossy().into_owned();
                 let _ = self.tell.send(Told::Saves(name)); // gone only when all closes
             }
+            "firsts" => tour::keeps_firsts((!rest.is_empty()).then(|| rest.into())),
             "look" => {
                 let mut all = windows().0;
                 all.sort_by_key(|own| *own != window);
@@ -848,7 +844,7 @@ impl State {
             }
             "shut" => {
                 let others = windows().0.into_iter().filter(|own| *own != window);
-                others.for_each(|own| unsafe { _ = PostMessageW(own, CLOSE, 0, 0) });
+                others.for_each(|own| posts(own, CLOSE, 0, 0));
             }
             _ => fails("there is no such step"),
         }

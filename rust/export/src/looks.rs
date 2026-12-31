@@ -6,8 +6,10 @@ use anno_files::nodes::rocks;
 use anno_files::surface::Mapping;
 
 use crate::blends;
+use crate::breeze;
 use crate::glb::{Glb, object};
 use crate::pictures::{Logo, Pictures, Wanted};
+use crate::windows;
 
 const TURNED_PLACES: &str = "KHR_texture_transform";
 const STRONG_GLOW: &str = "KHR_materials_emissive_strength";
@@ -298,6 +300,10 @@ pub fn add(own: &Material, roll: u32, lies: &str, pictures: &mut Pictures, glb: 
     // The names under which the scripts of Blender look for it.
     let mut told = blends::of_material(own, (mode, opacity < 1.0), pictures, glb);
     told.extend(stone.map(|own| ("terrainStone".to_owned(), own)));
+    told.extend(breeze::of_material(own, pictures, glb).map(|own| ("wind".to_owned(), own)));
+    told.extend(
+        windows::of_material(own, color, pictures, glb).map(|own| ("night".to_owned(), own)),
+    );
     extras.push(("annoRda".to_owned(), Json::Object(told)));
     found.push(("extras".into(), Json::Object(extras)));
     glb.materials.push(Json::Object(found));

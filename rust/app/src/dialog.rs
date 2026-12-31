@@ -58,9 +58,14 @@ unsafe extern "system" {
     ) -> i32;
 }
 
-/// An object of COM; it is given back when it goes.
+/// An object of COM; it is given back when it goes. Its address is never null, and it is the only
+/// one here that gives it back.
 pub struct Own(pub Pointer);
 
+/// Calls the function with that number. It is unsafe: *$own* must have such a function, with words of
+/// just these types, and the addresses among them must live through the call. An object of COM
+/// begins with the address of the table of its functions.
+///
 /// The function with that number, whose words are of these types after the object itself.
 macro_rules! call {
     ($own:expr, $number:expr, $($word:expr => $kind:ty),*) => {{
@@ -75,6 +80,7 @@ pub(crate) use call;
 
 impl Drop for Own {
     fn drop(&mut self) {
+        // SAFETY: every object of COM has this function, and `Own` calls it once.
         unsafe { call!(self, RELEASE,) };
     }
 }
@@ -84,6 +90,7 @@ pub struct Begun(bool);
 
 impl Begun {
     pub fn new() -> Self {
+        // SAFETY: null is asked for there. `drop` ends it again on the same thread when it worked.
         Self(unsafe { CoInitializeEx(null(), 0x2) } >= 0) // COINIT_APARTMENTTHREADED
     }
 }
@@ -91,6 +98,7 @@ impl Begun {
 impl Drop for Begun {
     fn drop(&mut self) {
         if self.0 {
+            // SAFETY: it was begun by this thread, and this is its one end.
             unsafe { CoUninitialize() };
         }
     }
@@ -99,6 +107,8 @@ impl Drop for Begun {
 /// A new object of that class, by the table of functions *of*.
 pub fn made(class: &Id, of: &Id) -> Option<Own> {
     let mut own = null_mut();
+    // SAFETY: both names are of this program for good, null: it is part of no other, and the call
+    // writes one address.
     let is_made = unsafe { CoCreateInstance(class, null(), 1, of, &mut own) } >= 0;
     is_made.then_some(Own(own))
 }
@@ -110,6 +120,8 @@ fn dialog(class: &Id, title: &str, folder: &Path) -> Option<Own> {
 /// *how*: `SET_FOLDER` begins in the *folder*, `SET_DEFAULT_FOLDER` where the user was the last time.
 fn dialog_from(class: &Id, title: &str, folder: &Path, how: usize) -> Option<Own> {
     let own = made(class, &DIALOG)?;
+    // SAFETY: IFileDialog has these functions. The texts end with a 0 and live through the calls,
+    // which copy them; the folder is an IShellItem.
     unsafe {
         call!(own, SET_TITLE, wide(title).as_ptr() => *const u16);
         // The nearest folder that is there; none of them: that of the last time.
@@ -126,6 +138,8 @@ fn dialog_from(class: &Id, title: &str, folder: &Path, how: usize) -> Option<Own
 
 /// Show it and wait; None: the user went back.
 fn taken(own: &Own, owner: Pointer) -> Option<PathBuf> {
+    // SAFETY: IFileDialog and IShellItem have these functions. A path that was given ends with a 0
+    // and is ours until CoTaskMemFree.
     unsafe {
         let (mut item, mut path) = (null_mut(), null_mut());
         if call!(own, SHOW, owner => Pointer) < 0
@@ -151,6 +165,7 @@ pub fn folder(owner: Pointer, title: &str, from: &Path) -> Option<PathBuf> {
     }
     let _begun = Begun::new();
     let own = dialog(&OPENS, title, from)?;
+    // SAFETY: IFileDialog has these functions: the one writes a number, the other reads one.
     unsafe {
         let mut how = 0_u32;
         call!(own, GET_OPTIONS, &mut how => *mut u32);
@@ -165,6 +180,8 @@ fn offers(own: &Own, kind: &str, ending: &str) {
     let ending = wide(ending.unwrap_or_default());
     let (all, every) = (wide("All files"), wide("*"));
     let kinds = [[kind.as_ptr(), only.as_ptr()], [all.as_ptr(), every.as_ptr()]];
+    // SAFETY: IFileDialog has these functions. The two pairs of addresses are of texts that end
+    // with a 0; the dialog copies them.
     unsafe {
         call!(own, SET_TYPES, 2 => u32, kinds.as_ptr().cast() => *const *const u16);
         call!(own, SET_ENDING, ending.as_ptr() => *const u16);
@@ -198,6 +215,8 @@ pub fn open_among(
     let texts: Vec<[Vec<u16>; 2]> = kinds.iter().map(|own| [wide(own.0), wide(own.1)]).collect();
     let all: Vec<[*const u16; 2]> =
         texts.iter().map(|own| [own[0].as_ptr(), own[1].as_ptr()]).collect();
+    // SAFETY: IFileDialog has this function. As many pairs of addresses as it is told are there, of
+    // texts that end with a 0; the dialog copies them.
     unsafe {
         call!(own, SET_TYPES, all.len() as u32 => u32, all.as_ptr().cast() => *const *const u16);
     }
@@ -242,6 +261,7 @@ fn save_from(
     let own = dialog_from(&SAVES, title, proposed.parent()?, how)?;
     let name = wide(&proposed.file_name()?.to_string_lossy());
     offers(&own, kind, ending);
+    // SAFETY: IFileDialog has this function. The name ends with a 0, and the dialog copies it.
     unsafe {
         call!(own, SET_NAME, name.as_ptr() => *const u16);
     }

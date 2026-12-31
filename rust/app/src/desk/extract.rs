@@ -1006,24 +1006,24 @@ impl State {
     fn is_called(&self, job: &str) {
         let title =
             if job.is_empty() { WINDOW_TITLE.into() } else { format!("{WINDOW_TITLE} — {job}") };
-        unsafe { SetWindowTextW(self.window.get(), wide(&title).as_ptr()) };
+        labels(self.window.get(), &title);
     }
 
     /// Its line moves while nobody knows how much there is to do.
     pub(super) fn watches_job(&self) {
         let window = self.window.get();
         if self.jobs.waits() {
-            unsafe { SetTimer(window, WAITS, WAITS_MS, null()) };
+            rings(window, WAITS, WAITS_MS);
             self.redraws_bottom();
         } else {
-            unsafe { KillTimer(window, WAITS) };
+            KillTimer(window, WAITS);
         }
     }
 
     fn redraws_bottom(&self) {
         let whole = self.inside();
         let top = whole.bottom - 2 * self.letters.borrow().high;
-        unsafe { InvalidateRect(self.window.get(), &Rect { top, ..whole }, 0) };
+        draws_anew(self.window.get(), Some(&Rect { top, ..whole }), false);
     }
 
     fn opens_made(&self) {
@@ -1166,6 +1166,7 @@ impl State {
         let (how, program) = (wide("open"), wide("explorer.exe"));
         let words = wide(&format!("/select,\"{own}\""));
         let window = self.window.get();
+        // SAFETY: all texts end with a 0 and live through the call; null: no folder.
         unsafe {
             ShellExecuteW(window, how.as_ptr(), program.as_ptr(), words.as_ptr(), null(), SHOWN);
         }
@@ -1305,6 +1306,7 @@ fn calls(window: Pointer) -> bool {
         fn GetForegroundWindow() -> Pointer;
         fn FlashWindowEx(own: *const Call) -> i32;
     }
+    // SAFETY: the call reads one FLASHWINFO that says its own size and lives through it.
     unsafe {
         let is_unseen = GetForegroundWindow() != window;
         if is_unseen {

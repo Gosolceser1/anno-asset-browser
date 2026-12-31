@@ -61,6 +61,7 @@ pub fn moment(text: &str) -> Option<u64> {
     let time = |at: usize| times.get(at).copied().unwrap_or(0);
     let own = [days[0], day(1), 0, day(2), time(0), time(1), time(2), 0];
     let (mut there, mut found) = ([0; 8], 0);
+    // SAFETY: null: the time zone of this PC. The other words are references to one structure each.
     let is_date = unsafe {
         TzSpecificLocalTimeToSystemTime(std::ptr::null(), &own, &mut there) != 0
             && SystemTimeToFileTime(&there, &mut found) != 0
@@ -84,6 +85,7 @@ fn age(unit: char) -> Option<u64> {
 pub fn day(moment: u64) -> String {
     let (mut there, mut own) = ([0; 8], [0; 8]);
     let time = moment.saturating_add(BEFORE).saturating_mul(PART);
+    // SAFETY: null: the time zone of this PC. The other words are references to one structure each.
     unsafe {
         FileTimeToSystemTime(&time, &mut there);
         SystemTimeToTzSpecificLocalTime(std::ptr::null(), &there, &mut own);

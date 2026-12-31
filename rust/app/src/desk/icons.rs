@@ -42,6 +42,8 @@ pub fn sheet(pixels: &[u8], [wide, high]: [i32; 2]) -> Option<Pointer> {
         return None;
     }
     let mut into = null_mut();
+    // SAFETY: the head says how large it is; the pixels are as many as the list has, 4 bytes for
+    // each, which was looked at above, and the bitmap is new, so the two do not overlap.
     unsafe {
         let bitmap = CreateDIBSection(null_mut(), &head, 0, &mut into, null_mut(), 0);
         if bitmap.is_null() || into.is_null() {
@@ -96,7 +98,7 @@ impl Icon {
     /// In the middle of *place*.
     pub fn draw(&self, device: Pointer, place: Rect) {
         let ([wide, high], x, y) = (self.size, place.left + place.right, place.top + place.bottom);
-        unsafe {
+        {
             let own = CreateCompatibleDC(device);
             let before = SelectObject(own, self.bitmap);
             let (x, y) = ((x - wide) / 2, (y - high) / 2);
@@ -109,7 +111,7 @@ impl Icon {
 
 impl Drop for Icon {
     fn drop(&mut self) {
-        unsafe { DeleteObject(self.bitmap) };
+        DeleteObject(self.bitmap);
     }
 }
 

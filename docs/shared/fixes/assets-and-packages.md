@@ -1760,12 +1760,30 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
   - 0x1438c7f30 (once for each region of the running game, from 0x1438c7a00; found again by its request for block 426, which is
     `Polygon`) goes through EVERY asset that has a `Polygon` and hands its `Path`, `FencePath` and `IsDirected` to the drawing. It asks
     for `Category` (+0x2a) only to choose one of three numbers: 0 for Quay, 1 for Field and Fence, 2 for Plaza and Garden.
-    What the drawing does with that number was NOT read. Our program does not use it yet.
-  - The function that lays the pieces, 0x142637630, has one caller (0x142640740) and stands in no table.
+    **confirmed 2026-12-30 (Job 226):** runtime word order is the exe string table `0x145656900` via `0x1427c4c30` (Quay 0, Field 1, Plaza 2, Fence 3, Garden 4; XML strings, default `Quay` 0), and `0x1438c7f30` maps 0→0, 1→1, 2→2, 3→1, 4→2, other→1; the sentence above is right (the `datasets.xml` `PolygonCategory` Ids differ and are not the runtime word). What the protected folder builder does with the number (`0x14a2999e0`, body NOT read) stays UNKNOWN; the piece rule below it reads no Category. See `docs/shared/fixes/ground-water-and-placement.md` **Job 226**. Our program does not use it yet.
+  - The function that lays the pieces, 0x142637630, has one caller (0x142640740) and stands in no table. **confirmed 2026-12-30 (Job 226):** the same pipeline handles quay, field, plaza/mosaic, fence and garden Polygon grounds (pass 1 `0x1426389d0`, pass 2 `0x142637820`, rectangles `0x142637e40`, chooser `0x142641f70`); see **Job 226**.
   - The names of the nine quay pieces (`x000`, `x00x`, `x0x0`, `x0xx`, `01x01`, `02x02`, `04x04`, `tri02`, `tri04`) are those that
     `pieces.rs` reads (its rule: 0x142640ba0).
   That a quay's edge has walls (`FencePath`, folder `quay_01/walls`) and how those are laid was NOT read.
 - OPEN: the lumberjack with the trees of the mod is not looked at.
+
+#### Whole buildings of two mods were missing: which fields of a material Anno 117 takes (2026-12-30)
+
+- **Seen:** of a gambling house and a valetudinarium (two mods of Anno 117) only the props were drawn. All of their materials say `cOpacity` 0, and the
+  viewer took it: a building one sees through wholly.
+- **The game's rule, PROVEN in the shipped shader sources (Anno 117):** an effect names the classes of materials it uses and opens options of them,
+  `MaterialRef ModelCommon[ENABLE_NORMAL_MATERIAL_PARAMETERS, ...]` (data/shaders/fx/*.fx). The class says which option each section and
+  each field needs, `[required: ENABLE_OPACITY_MATERIAL_PARAMETERS]` before `cOpacity` (data/shaders/materials/model_common.fxm). Without the option the
+  shader does not have the field; include/model_common.fxh then writes `MODEL_FOOTER_OPACITY 1.0`. Opacity is opened by decal_pbr, model_decal,
+  model_ocean_decal and model_street, and by no other effect: model_pbr, which draws walls and roofs, never takes it.
+- **Now:** `rust/files/src/templates.rs` reads those lists from the shipped files (`untaken`), and a field that an effect does not take has the
+  default of its class. That holds for all fields, not only the opacity. Anno 1800 keeps its own rule (`Asked::Only`).
+- **The games' own objects stay as they are:** of 90,333 materials in the .cfg files of Anno 117, 17 say something else than the default in a field that their
+  effect does not take: 6 `cEnableWorldSpaceTiling` and 5 `cWorldSpaceTilingScale` of model_water, 6 `cWorldSpaceTilingScale` of model_terrain.
+  `apart` with 400 objects of each game: none changed, in either.
+- Looked at after it: both buildings are drawn whole, walls, roofs and stairs.
+- UNKNOWN: whether a field with a list of two options (`NIGHT_GLOW_ENABLED`) needs both; here one is enough, as before. UNKNOWN too: which
+  fields the program itself reads past the shaders; a field that no class declares counts as before.
 
 ## Whole-game audits
 

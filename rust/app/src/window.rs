@@ -1,6 +1,6 @@
 //! The window: it hands on what the user does and draws nothing itself.
 use std::ptr::null_mut;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Sender;
 
 use crate::camera::OPPOSITE;
@@ -8,6 +8,10 @@ use crate::desk::{CONTROL, FULL_SCREEN};
 use crate::hover::ON_NAME;
 use crate::system::*;
 use crate::{Button, Event, Told, tour};
+
+/// The colour of the view while nothing is in it, as Windows has it (red in the lowest byte): that
+/// of the window around it.
+pub static EMPTY: AtomicU32 = AtomicU32::new(0);
 
 const WIDE: i32 = 1280; // when it opens, at a scale of 100 %
 const HIGH: i32 = 800;
@@ -31,7 +35,7 @@ pub struct Closes(pub Place);
 
 impl Drop for Closes {
     fn drop(&mut self) {
-        unsafe { PostMessageW(self.0.pointer(), PICTURE_ENDED, 0, 0) };
+        posts(self.0.pointer(), PICTURE_ENDED, 0, 0);
     }
 }
 
@@ -44,7 +48,9 @@ pub struct Window {
 impl Window {
     /// Opens one that tells *tell* what happens, *inside* another one; None: out of sight.
     pub fn open(tell: Sender<Told>, inside: Option<Pointer>) -> Result<Self, String> {
-        let (name, title, tells) = (wide("AnnoPicture"), wide(""), Box::new(tell));
+        let (name, tells) = (wide("AnnoPicture"), Box::new(tell));
+        // SAFETY: null is this program itself. The name ends with a 0 and lives through the call,
+        // which copies the class; `answers` is there as long as the program.
         unsafe {
             SetProcessDpiAwarenessContext(ALL_SCALES);
             let module = GetModuleHandleW(std::ptr::null());
@@ -66,24 +72,17 @@ impl Window {
                 return Err(failed("the window's class"));
             }
             let scaled = |pixels: i32| pixels * GetDpiForSystem() as i32 / USUAL_DPI;
-            let window = CreateWindowExW(
-                0,
-                name.as_ptr(),
-                title.as_ptr(),
-                if inside.is_some() { CHILD } else { OVERLAPPED },
-                0,
-                0,
-                scaled(WIDE),
-                scaled(HIGH),
+            let window = makes_window(
+                &name,
+                "",
+                [0, if inside.is_some() { CHILD } else { OVERLAPPED }],
+                [0, 0, scaled(WIDE), scaled(HIGH)],
                 inside.unwrap_or(null_mut()),
-                null_mut(),
-                module,
-                null_mut(),
             );
             if window.is_null() {
                 return Err(failed("the window"));
             }
-            SetWindowLongPtrW(window, USER_DATA, &raw const *tells as isize);
+            keeps_state(window, &raw const *tells);
             Ok(Self { place: Place(window as isize), _tells: tells })
         }
     }
@@ -94,11 +93,12 @@ impl Window {
 
     /// Hands on what happens until the window is gone, but for what *takes* has dealt with.
     pub fn serve(&self, takes: impl Fn(&Message) -> bool) {
-        let mut message: Message = unsafe { std::mem::zeroed() };
-        while unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } > 0 {
+        let mut message = Message::NONE;
+        while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
             if takes(&message) {
                 continue;
             }
+            // SAFETY: GetMessageW has filled in the message, and it goes on as it came.
             unsafe {
                 TranslateMessage(&message);
                 DispatchMessageW(&message);
@@ -114,13 +114,13 @@ pub fn failed(what: &str) -> String {
 /// How large the inside of the window is, never nothing.
 pub fn size_of_inside(place: Place) -> (i32, i32) {
     let mut rect = Rect::default();
-    unsafe { GetClientRect(place.pointer(), &mut rect) };
+    GetClientRect(place.pointer(), &mut rect);
     (rect.right.max(1), rect.bottom.max(1))
 }
 
 /// The milliseconds between the clicks of a double click, as the user has set them in Windows.
 pub fn double_click() -> u32 {
-    unsafe { GetDoubleClickTime() }
+    GetDoubleClickTime()
 }
 
 /// Two signed numbers of 16 bits in one.
@@ -145,12 +145,12 @@ fn event_of(window: Pointer, kind: u32, word: usize, long: isize) -> Option<Even
         WHEEL => {
             // The place is on the screen here, and not in the window as in all others.
             let mut point = Point { x, y };
-            unsafe { ScreenToClient(window, &mut point) };
+            ScreenToClient(window, &mut point);
             let notches = f64::from(halves(word as isize).1) / NOTCH;
             Some(Event::Wheel { notches, x: point.x, y: point.y })
         }
         KEY_DOWN if word != F11 => {
-            let with = if unsafe { GetKeyState(CONTROL) } < 0 { OPPOSITE } else { 0 };
+            let with = if GetKeyState(CONTROL) < 0 { OPPOSITE } else { 0 };
             Some(Event::Key(word as u32 | with))
         }
         CLOSE => Some(Event::Close),
@@ -164,11 +164,13 @@ pub static PLACES: AtomicBool = AtomicBool::new(false);
 pub static RESTS: AtomicBool = AtomicBool::new(false);
 const INSIDE: isize = 1; // of the window, not on its edge
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `Sender` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let tells = unsafe { GetWindowLongPtrW(window, USER_DATA) } as *const Sender<Told>;
-    if let (Some(event), Some(tell)) =
-        (event_of(window, kind, word, long), unsafe { tells.as_ref() })
-    {
+    // SAFETY: `Window` has the sender in a box, and PICTURE_ENDED takes its address back before that
+    // goes. A sender is not changed by what it sends.
+    let tell = unsafe { state_of::<Sender<Told>>(window) };
+    if let (Some(event), Some(tell)) = (event_of(window, kind, word, long), tell) {
         let own = match event {
             Event::Press { button: Button::Left, x, y } if word & WITH_SHIFT != 0 => {
                 Told::Pulls([x, y])
@@ -178,6 +180,8 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         // When nobody listens any more the window is about to go.
         let _ = tell.send(own);
     }
+    // SAFETY: with SCALE_CHANGED Windows gives the address of a RECT that lives through the call. What
+    // this does not answer goes on to Windows as it came.
     unsafe {
         match kind {
             LEFT_DOWN | MIDDLE_DOWN | RIGHT_DOWN => {
@@ -193,7 +197,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
                 TrackMouseEvent(&mut track);
             }
             KEY_DOWN if word == F11 => {
-                PostMessageW(GetParent(window), FULL_SCREEN, 0, 0);
+                posts(GetParent(window), FULL_SCREEN, 0, 0);
             }
             PAINT_BACKGROUND => return 1, // the picture covers all of it: no flicker
             SET_CURSOR if long & 0xFFFF == INSIDE && RESTS.load(Ordering::Relaxed) => {
@@ -216,7 +220,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
                 }
             }
             PICTURE_ENDED => {
-                SetWindowLongPtrW(window, USER_DATA, 0);
+                forgets_state(window);
                 DestroyWindow(window);
             }
             DESTROY => PostQuitMessage(0),
@@ -232,12 +236,13 @@ pub fn warn(why: &str) {
         return;
     }
     let (text, title) = (wide(why), wide("Anno Asset Browser"));
+    // SAFETY: both texts end with a 0 and live through the call.
     unsafe { MessageBoxW(null_mut(), text.as_ptr(), title.as_ptr(), ERROR_BOX) };
 }
 
 /// Tell it to who started the program from a console, which a program with windows has none of.
 pub fn say(what: &str) {
-    unsafe { AttachConsole(CONSOLE_OF_PARENT) };
+    AttachConsole(CONSOLE_OF_PARENT);
     // The one who reads can be gone already (`| head`): no reason to stop.
     let _ = std::io::Write::write_fmt(&mut std::io::stdout(), format_args!("{what}\n"));
     crate::journal::notes(what);

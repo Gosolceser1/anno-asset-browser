@@ -14,6 +14,8 @@ pub enum Expression {
     One(String, Box<Self>),
     Two(String, Box<Self>, Box<Self>),
     Call(String, Vec<Self>),
+    /// Question, yes, no: `a ? b : c`.
+    Either(Box<Self>, Box<Self>, Box<Self>),
 }
 
 #[derive(Clone, Debug)]
@@ -189,6 +191,11 @@ impl<'a> Reader<'a> {
         while signs.contains(&self.peek()) {
             let sign = self.take()?.into();
             left = Expression::Two(sign, Box::new(left), Box::new(self.expression(level + 1)?));
+        }
+        if level == 0 && self.has("?") {
+            let yes = Box::new(self.expression(0)?);
+            self.needs(":")?;
+            return Ok(Expression::Either(Box::new(left), yes, Box::new(self.expression(0)?)));
         }
         Ok(left)
     }

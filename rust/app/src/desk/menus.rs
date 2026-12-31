@@ -303,6 +303,8 @@ pub fn more(now: Now, saves: Vec<Line>, models: Vec<Line>) -> Vec<Line> {
             vec![
                 of_cfg(Line::new("Dependencies", "", Does::Text(What::Needs { deep: now.deep }))),
                 of_cfg(Line::new("Source XML", "", Does::Text(What::Source))),
+                of_cfg(Line::new("The game's kit of its region", "", Does::Text(What::Kit))),
+                of_object(Line::new("Buildings that use this file", "", Does::Text(What::Users))),
                 act("Debug report", "", Act::Looks(Task::Object)),
                 Line::Rule,
                 Line::switch("List props inside props too", "", now.deep, Does::Deep),
@@ -470,6 +472,7 @@ pub fn view(
         only(now.has_time, Line::new("One frame on", "Right", Does::Frame(true))),
         Line::Rule,
         inside("Ground grid", grids),
+        turns("Ground of its region", "", own.land, Sees::Land),
         if has_reach {
             Line::switch("Ground height", "", now.has_ground, Does::HasGround)
         } else {
@@ -567,7 +570,7 @@ pub fn object(
         Line::new("Copy path", "", Does::CopyPath),
     ]);
     if let Some(own) = archive {
-        lines.push(Line::new(&format!("Copy archive name ({own})"), "", Does::CopyArchive));
+        lines.push(Line::new(format!("Copy archive name ({own})"), "", Does::CopyArchive));
     }
     lines
 }
@@ -583,7 +586,7 @@ pub fn text(link: Option<&str>, has_marked: bool) -> Vec<Line> {
     let mut lines = Vec::new();
     if let Some(link) = link {
         let name = link.rsplit('/').next().unwrap_or(link);
-        lines.push(Line::new(&format!("Open {name}"), "", Does::OpenLink));
+        lines.push(Line::new(format!("Open {name}"), "", Does::OpenLink));
         lines.push(Line::new("Copy its path", "", Does::CopyLink));
         lines.push(Line::Rule);
     }
