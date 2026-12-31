@@ -3,7 +3,9 @@
 //! `tools/blender-scripts/blender_smoke.py` works out from the time alone where each particle is, as the vertex shader does
 //! (`rust/render/shaders/particles.vert`; the shipped ones: `fx/particle.fx` of Anno 1800, `fx/particle_bindless.fx` of Anno 117).
 //!
-//! NOT in the file, and told: lines and trails, what only bends the picture behind it, waves on water.
+//! Water that falls, sparks and tall flames are lines (`anno_files::stream_rules`): each particle is a ribbon back along its way.
+//!
+//! NOT in the file, and told: trails, which need the places where their owner was, what only bends the picture behind it, waves on water.
 use std::collections::HashMap;
 
 use anno_files::effect_pictures::{self, Pictures as Shown};
@@ -13,6 +15,8 @@ use anno_files::game::{Game, Which};
 use anno_files::json::Json;
 use anno_files::particle_rules::ParticleRules;
 use anno_files::rdp::{Material, Rdp};
+use anno_files::stream_rules::{MARCHING, StreamRules};
+use anno_files::trail_rules::TRAIL;
 
 use crate::glb::{Glb, object};
 use crate::pictures::{Pictures, Wanted};
@@ -25,6 +29,8 @@ type Asked = (String, Option<[u32; 3]>, Option<String>);
 
 pub struct Smoke {
     rules: ParticleRules,
+    /// Read when the first line asks for them. Inside None: NOT FOUND.
+    lines: Option<Option<StreamRules>>,
     /// Of each file, with the pictures that its entry names: its number in `all`. None: nothing of it can be shown.
     known: HashMap<Asked, Option<usize>>,
     all: Vec<Json>,
@@ -39,7 +45,14 @@ impl Smoke {
         let mut problems = Vec::new();
         let rules = ParticleRules::read(game, &mut problems);
         problems.iter_mut().for_each(|own| *own = format!("NOT FOUND, of smoke: {own}"));
-        Self { rules, known: HashMap::new(), all: Vec::new(), runs: Vec::new(), problems }
+        Self {
+            rules,
+            lines: None,
+            known: HashMap::new(),
+            all: Vec::new(),
+            runs: Vec::new(),
+            problems,
+        }
     }
 
     /// What the node of *own* says; empty: nothing of it can be shown.
@@ -145,7 +158,12 @@ impl Smoke {
         let mut parts = Vec::new();
         for (number, (material, shown)) in effect.materials.iter().zip(shown).enumerate() {
             let why = match (material.line_type, material.draws_colour(), &shown) {
-                (0, true, Some(shown)) => {
+                (MARCHING, true, Some(_))
+                    if self.lines.get_or_insert_with(|| StreamRules::read(game)).is_none() =>
+                {
+                    "NOT FOUND, how the game draws a line"
+                }
+                (0 | MARCHING, true, Some(shown)) => {
                     match self.part(
                         &effect,
                         number,
@@ -161,10 +179,11 @@ impl Smoke {
                         None => continue, // no particle has that material
                     }
                 }
-                (0, true, None) => "its picture is not there",
+                (0 | MARCHING, true, None) => "its picture is not there",
                 (0, false, _) if material.bends_scene() => "it only bends the picture behind it",
                 (_, false, _) => "it goes into the water",
-                _ => "a line or a trail",
+                (TRAIL, ..) => "a trail, which is only there behind something that moves",
+                _ => "a kind of line that is not known",
             };
             self.problems.push(format!("{}: {why}", own.file));
         }
@@ -228,7 +247,29 @@ impl Smoke {
             [count, 1.0, count]
         });
         let plays = !own.movie_tex_path.is_empty() && own.movie_fps >= 0.0 && grid[2] > 0.0;
-        let film = match plays {
+        let line = self.lines.flatten().filter(|_| own.line_type == MARCHING);
+        // A line shows its part of the picture without the edge, and with a film the whole of it.
+        let crop = match (line, own.movie_fps == -1.0) {
+            (None, _) => own.crop,
+            (Some(_), true) => {
+                let ([left, top, wide, high], x, y) = (own.crop, 1.0 / across, 1.0 / down);
+                [left + x, top + y, wide - 2.0 * x, high - 2.0 * y]
+            }
+            (Some(_), false) => [0.0, 0.0, 1.0, 1.0],
+        };
+        if let Some(rules) = line {
+            said.push((
+                "line".into(),
+                object([
+                    ("pieces", f64::from(rules.pieces).into()),
+                    // How long a piece is, as a share of the run of the effect.
+                    ("step", (own.line_length * rules.step).into()),
+                    ("tiling", own.line_tiling.into()),
+                    ("brightest", rules.brightest.into()),
+                ]),
+            ));
+        }
+        let film = match plays && line.is_none() {
             false => "still",
             true if own.movie_fps > 0.0 => "rounds",
             true => "life",
@@ -250,7 +291,7 @@ impl Smoke {
                 ("film", film.into()),
                 ("grid", grid.into_iter().collect()),
                 ("fps", own.movie_fps.max(0.0).into()),
-                ("crop", own.crop.into_iter().collect()),
+                ("crop", crop.into_iter().collect()),
                 ("offset", own.center_offset.into_iter().collect()),
                 ("boost", own.boost().into()),
                 ("light", shares.into()),

@@ -2661,6 +2661,9 @@ Scope: Anno 1800 only; installed `Anno1800.exe` (`short`/`code`/`bytes`/`about`)
 
 ## Job 258 — Anno 1800: how the railway draws its rails (subagents 258A/258B + parent own; merged 2026-12-31)
 
+**Read again by `checks`, confirmed 2026-12-31:** the normal ground of streets leaves rails out (0x140c6821f, 0x140c661d3); the railway's own function fills its list of tiles by 0x140f4be00 (0x1407c425d); picture and turn come from the cell of a map (0x140c62ed0); the picture is cut out by row and column of the look (0x141dcade0).
+What a builder still lacks: who writes picture and turn into that map for rails, and so whether `railwaydecal.txt.bin` is what they follow; and that the picture has 3 rows of 11 and not 11 of 3 is INFERRED from its size. Not read again: crossings, props, the table of regions.
+
 Scope: Anno 1800 only, installed `Anno1800.exe` (`short`/`code`/`bytes`/`callers`/`about`/`slots`/`field`) and shipped `assets.xml`/cfgs/ifos/DDS/config street tables extracted under `job258a`. Static only; no game/viewer run. All addresses below re-read today unless marked INFERRED/UNKNOWN.
 
 ### Short answer
@@ -2726,6 +2729,18 @@ Scope: Anno 1800 only, installed `Anno1800.exe` (`short`/`code`/`bytes`/`callers
 - **NOT READ:** no 117 code; protected not applicable 1800; pass collector alpha skip not re-read; no game/viewer run.
 
 ## Job 260 — Anno 117: the walls at the edge and corners of a laid quay area (subagent 260; merged 2026-12-31)
+
+**WRONG, 2026-12-31 (read again by `checks`; `files` is right and `rust/app/src/fields/fences.rs` has it right): every turn below is half a turn off, those of the slants too.** Each of the four functions keeps two runs. The first is laid with the smaller angle, the second with that angle and half a turn more.
+Which side feeds the first run is told by the place that lets it go on: 0x1426399b7 to 0x1426399c2 for rows, 0x14263a9ea for columns, 0x14263b9e5 and 0x14263cb1a for slants. The angle given to sine and cosine is half the turn (0x142639bbd: 1.5708, 0x14263abea: 0.7854, 0x14263bc3c: 1.1781, 0x14263cd7c: 0.3927):
+
+| Border | First run: what is covered | Turn | Second run: what is covered | Turn |
+|---|---|---|---|---|
+| rows, 0x142639540 | part 1 of (x, z-1) | 180 | part 3 of (x, z) | 0 |
+| columns, 0x14263a5a0 | part 0 of (x-1, z) | 90 | part 2 of (x, z) | 270 |
+| slants, 0x14263b5e0 | parts 3 and 2 | 135 | parts 0 and 1 | 315 |
+| slants, 0x14263c710 | parts 1 and 2 | 45 | parts 0 and 3 | 225 |
+
+So nothing is to be turned round in fences.rs, whatever "Viewer gaps" says below. The list of the pieces, the piece c180 between two others (0x142639d9c) and the height (0x142639cf1) stand in the same function as written. The corners (lists 1 to 8) were not read again.
 
 Scope: Anno 117 only, installed `Anno117.exe` build 390 below `0x1478ed000` + shipped `quay_01/{tops,walls}` (base + dlc03) extracted under `job260`. Protected targets (`0x14b000250`, `0x14b022300`, `0x14a2999e0`, `0x1482ef4b0`, `0x14a29e690`, `0x1506816b0`, `0x14b019130`, `0x14b002550`) named only as call targets/thunks: bodies NOT read/UNKNOWN. No game/viewer run.
 

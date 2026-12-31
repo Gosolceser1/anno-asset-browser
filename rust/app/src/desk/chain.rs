@@ -8,6 +8,7 @@ use anno_files::helps::Added;
 use anno_files::whole_chain::{Chain, Chains, Stage};
 
 use super::build_menu::{Branch, What};
+use super::streets::Laid;
 use super::{News, Reporter};
 use crate::chain_scene::{self, Whole};
 use crate::shelf::Shelf;
@@ -16,8 +17,8 @@ use crate::shelf::Shelf;
 pub type Read = Option<Result<Arc<Chains>, String>>;
 
 /// Where all of a chain stands: the number of the question, of which game, the name of the chain, and
-/// what `chain_scene` answers.
-pub type Stands = (u32, Arc<Shelf>, String, Result<Whole, String>);
+/// what `chain_scene` answers, with the streets between its buildings.
+pub type Stands = (u32, Arc<Shelf>, String, Result<(Whole, Laid), String>);
 
 /// Something the player can add, in the order of the switches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,10 +109,10 @@ pub fn stands(
 ) {
     std::thread::spawn(move || {
         let begins = std::time::Instant::now();
-        let own = chain_scene::with_carts(&shelf, &chains, guid, added);
+        let own = chain_scene::with_streets(&shelf, &chains, guid, added);
         crate::journal::tells(&format!("chain {guid}: laid out in {:.0?}", begins.elapsed()));
         match &own {
-            Ok(own) => own.said.iter().for_each(|own| crate::journal::tells(own)),
+            Ok((own, _)) => own.said.iter().for_each(|own| crate::journal::tells(own)),
             Err(why) => crate::journal::tells(why),
         }
         let name = chains.whole(guid).map_or_else(String::new, |own| own.own.name.clone());
@@ -269,6 +270,28 @@ mod tests {
             let is_on = ALL.map(|own| own.0.is_in(on));
             assert_eq!(is_on, ALL.map(|own| own.0 == adds));
             assert_eq!(adds.turns(on), Added::default());
+        }
+    }
+
+    /// The scene of each chain has the pieces of its streets: more than without them.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn a_chain_has_its_streets() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let chains = Chains::read(&shelf.game).unwrap();
+            let rows = super::super::build_menu::rows(&chains.menu.regions[0]);
+            let own = rows.iter().find(|own| own.is == What::Chain).unwrap();
+            let read = chain_scene::with_streets(&shelf, &chains, own.guid, Added::default());
+            let (whole, laid) = read.unwrap();
+            assert!(!laid.is_empty(), "{}", own.name);
+            let many = |streets: &Laid| {
+                let own = shelf.scene_on(&whole.stands, streets, &[], Default::default()).unwrap();
+                (own.streets.len(), own.blocks.len())
+            };
+            let (with, without) = (many(&laid), many(&Laid::new()));
+            println!("{}: {} tiles, {with:?} with, {without:?} without", own.name, laid.len());
+            assert!(with.0 > without.0 || with.1 > without.1);
         }
     }
 
