@@ -1535,3 +1535,18 @@ screen, RTX 4090, driver 621.47. Builds of other chats ran beside it on half of 
 - (It is not so, see WRONG above; this holds only for a session in which the driver finds nothing again.) What follows if it is so: "TRIED, no gain, left out" (keeping the built programs ourselves with `glGetProgramBinary`) was measured with a store that worked. Its last sentence, "it helps only where there is no store", names
   the state in which this PC is.
 - NOT checked: Anno 1800 in v0.0.19 (two openings only, 20:09 and 20:11, 4.1 and 2.6 s of shaders); how much of the time the builds beside it cost.
+
+### A session in which the store works (2026-12-30, 21:41 to 21:56)
+
+The user's own journal, v0.0.19, Anno 117, no mod. Builds of the chats ran beside it on half of the cores (one of mine, 21:45 to 21:56), a second window of the program was open from 21:42 on.
+20 openings: 0.7 to 6.5 s, median 1.7. 96 late pictures, 15.3 s together, of 14 minutes. Sorted by what one feels most:
+
+| What one feels | Numbers | What ran then | Owner |
+|---|---|---|---|
+| The picture stands still while an object of a new kind is made | 2,601, 2,017 and 1,593 ms, one each | the first objects whose shaders the store did not have: `mountain_copper_ore_workarea` (3,192 ms of shaders), `gold_ore_workarea` (2,115), `river_flour_workarea` (2,044); the picture waits in "to the screen" or in "drawing" | drawing |
+| It stutters while nothing is opened | 38 pictures in the minute of 21:51, 4,687 ms, the worst 353; 4,514 of it "to the screen" | UNKNOWN: no object was made; my build ran beside it, so this row is to be measured alone | open |
+| An object with trees on its ground takes 1.7 to 2.8 s, each time again | "still parts and their simpler meshes" 800 to 1,051 ms in all 6 such openings; `forest_wood` (dlc03) three times: 812, 800, 840 | the same meshes are read anew for each opening. `forest_coal` twice within 8 s: 0.9 s without this step, 2.5 s with it. INFERRED that the trees do it | drawing |
+| The first 6 s after an object is there stutter | 36 pictures, 2,709 ms; 2,207 of it "movement" | as in the first table (`Early::begin`) | drawing |
+| The window gives no answer | twice: 1,031 and 121 ms, 1 to 2 s after an opening began | UNKNOWN | window |
+
+NOT measured yet: ms a picture alone, card and processor apart, build mode with a building in the hand, memory at start and end, Anno 1800. All of that waits for the user's program to close.
