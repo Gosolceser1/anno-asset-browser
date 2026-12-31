@@ -844,6 +844,19 @@ Re-checked in the installed exe (existing detail: `docs/shared/engine/feedback-a
 
 **Scope and boundary.** Installed `Anno117.exe` (build 390), read 2026-12-30 with `anno_research 117` (`about`/`short`/`code`/`bytes`/`callers`/`refs`/`files`/`index`/`run`). Nothing at or above `0x1478ed000` was read or cited; every protected target is named by role only with **body NOT read / UNKNOWN**. No Anno 1800 rule/value is used. No game frame was observed. PROVEN unless marked.
 
+**Read again by `checks`, 2026-12-30, in today's `Anno117.exe`: the rule of the pieces holds but for one gap** (points 3 to 6 and part (b)+(c)).
+
+- **WRONG as written, 2026-12-30: "`deep[dx]` = consecutive whole tiles downward, capped by `min(C, rows - gz)`".** Each column is capped by the one before it as well: `0x14263808b` stores the depth and the next column starts with it as its
+  room (`0x142637f87`), so `deep` never grows from left to right: `deep[dx] = min(deep[dx-1], whole tiles downward in column gx+dx)`, and the first column with 0 ends the list (`0x142638080`). Without that a `02x02` would be laid over a corner where the first
+  column has one whole tile and the second four. Our code does it right (`rust/app/src/fields/pieces.rs`, `room`).
+- confirmed 2026-12-30: both tables, all 18 rows, list, the constant 4 and turn (`0x1455969c0`, `0x145596c00`); so also the turns of the 16 cases in point 5, worked out anew from them.
+- confirmed 2026-12-30: which bit is which side (point 3), from the slanted pass itself: the way along the border and the side that must be whole fit only +X, +Z, -X, -Z for bits 0 to 3.
+- confirmed 2026-12-30: pass 1 `0x1426389d0` (the four patterns, the room, list 5 or 10, place and turn); pass 2 `0x142637820` (all four bits cleared before the piece is chosen, turn, middle); `0x142637e40` (greatest worth, the earlier one on ties, lying
+  across only without `IsDirected`, both formulas of the turn, middle); the choice `0x142641f70` with its hash: place in the field for the single ones, place on the island for the rectangles.
+- confirmed 2026-12-30: the five names in order are compared one after the other (`0x1427c4c30`), and `0x1438c7f30` makes 0, 1, 2, 1, 2 of them (`0x1438c808d` to `0x1438c80a8`).
+- NOT read again: how the file names are taken apart (part a), the walls and props (part d), the counts of the shipped files. `0x14b019130`, which picks the triangle, lies in the protected part: what our code does there stays INFERRED.
+- For our program: a quay or a ground pattern can be laid by the code that lays the drawn fields; it is the same rule and the same two tables.
+
 ### Short answer
 
 1. **One layout pipeline below the 117 boundary for every `Polygon` ground** (quay, field, plaza/mosaic, fence, garden): `0x1422cb690` (EndFrame) parses each 600-byte (`0x258`) folder record once — ground folder names with `0x142640ba0` at call `0x1422cb8d9`, fence/wall folder names with `0x142641700` at call `0x1422cb8e7` — and calls `0x142640740` (at `0x1422cb903`) for every layout object, which calls the one layout driver **`0x142637630`** (calls at `0x1426407db`/`0x1426407f0`). `0x142637630` runs pass 1 (slanted borders `0x1426389d0`, row-major z outer/x inner, call `0x14263778d`) then pass 2 (tiles `0x142637820`, column-major x outer/z inner, call `0x1426377cd`). Tables `0x1455969c0`/`0x145596c00` have exactly two below-boundary readers each (parser `0x142640ba0` and tile pass `0x142637820`); no second ground layout code was found.
