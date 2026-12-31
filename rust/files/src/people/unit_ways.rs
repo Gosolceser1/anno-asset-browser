@@ -275,6 +275,10 @@ mod tests {
         folders.split(';').map(read).collect()
     }
 
+    fn stands_still(own: &Piece) -> bool {
+        own.start == own.end && own.turn == 0.0
+    }
+
     #[test]
     #[ignore = "needs the installed games: ANNO_GAMES"]
     fn a_walk_takes_as_long_as_before() {
@@ -301,23 +305,42 @@ mod tests {
             let jump = steps.windows(2).map(|two| (two[1] - two[0]).abs()).fold(0.0, f64::max);
             let is_plain = own.person.is_primitive;
             assert!(jump < if is_plain { 0.0051 } else { 0.001 }, "{jump}");
-            // In its own time: it stands as long as before, and turns no faster than the game's.
+            // In its own time: it stands as long as before, and each walk is what the game plans.
             let free = own.smooths(Unit::Person, sharp.clone());
-            assert!(free.length > sharp.length, "{} {}", free.length, sharp.length);
-            assert_eq!(free.clips[1].at, sharp.clips[1].at);
-            assert_eq!(free.clips[3].at - free.clips[2].at, 1000);
-            // On the spot it goes by a cosine: in the middle pi / 2 times as fast as its mean.
-            let spot = own.person.turn_in_place * std::f64::consts::FRAC_PI_2;
-            let most = own.person.turn_speed.max(spot) * 1.01 / 100.0;
-            let yaw = |at: i64| {
-                let own = free.place(at as f64 / 100.0).rotation;
-                2.0 * own[1].atan2(own[3])
-            };
-            for at in 0..free.length / 10 {
-                let turned = (yaw(at + 1) - yaw(at)).rem_euclid(std::f64::consts::TAU);
-                let turned = turned.min(std::f64::consts::TAU - turned);
-                assert!(turned <= most || at + 1 >= free.length / 10, "{turned} at {at}");
+            let points = [[0.0; 3], [3.0, 0.0, 0.0], [3.0, 0.0, 2.0], [0.0; 3]];
+            let (mut now, mut wanted) = (free.clips[1].at, Vec::new());
+            assert_eq!(now, sharp.clips[1].at);
+            let mut yaw = 0.0;
+            for (way, stands) in [(&points[..3], 1000), (&points[2..], 0)] {
+                for piece in own.way(Unit::Person, way, yaw, 0.5).unwrap() {
+                    wanted.push((now, now, piece));
+                    now += piece.ms;
+                    yaw = piece.end_yaw();
+                }
+                now += stands;
             }
+            let walks = free.motion.iter().filter(|own| own.2.ms > 0 && !stands_still(&own.2));
+            let walks: Vec<_> = walks.collect();
+            wanted.retain(|own| !stands_still(&own.2));
+            let kinds = |all: &[Piece]| all.iter().map(|own| own.kind).collect::<Vec<_>>();
+            let [is, should] = [
+                walks.iter().map(|own| own.2).collect::<Vec<_>>(),
+                wanted.iter().map(|own| own.2).collect(),
+            ];
+            assert_eq!(kinds(&is), kinds(&should));
+            // The old walk had its time in whole ms, so its speed is not 0.5 to the last digit.
+            let mut most = [0.0_f64; 3];
+            for (one, other) in walks.iter().zip(&wanted) {
+                let ends = distance(one.2.start, other.2.start)
+                    .max(distance(one.2.end, other.2.end));
+                let speeds = (0..2).map(|at| (one.2.speeds[at] - other.2.speeds[at]).abs());
+                let own = [(one.0 - other.0).abs() as f64, ends, speeds.fold(0.0, f64::max)];
+                most = [0, 1, 2].map(|at| most[at].max(own[at]));
+            }
+            println!("WALKS: {} pieces, at most {most:?} apart in ms, tiles, speed", is.len());
+            assert!(most[0] <= 1.0 && most[1] < 1e-4 && most[2] < 1e-4, "{most:?}");
+            // Each of the two walks is rounded by itself.
+            assert!((free.length - now).abs() <= 2, "{} {now}", free.length);
         }
     }
 
