@@ -25,11 +25,10 @@ use crate::fields::Farm;
 use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
+use crate::streets::Tiles;
 
 mod arranged;
 mod streets;
-
-pub use streets::Tiles;
 
 /// OURS: between two buildings one street, which is one tile wide in both games: see the test
 /// `a_street_is_one_tile_wide`.
@@ -510,10 +509,9 @@ pub fn with_streets(
 
 /// The chain with that number, for --chain.
 pub fn opened(shelf: &Shelf, guid: i64, picks: Picks) -> Result<Model, String> {
-    let own = with_carts(shelf, &Chains::read(&shelf.game)?, guid, Added::default())?;
+    let (own, laid) = with_streets(shelf, &Chains::read(&shelf.game)?, guid, Added::default())?;
     own.said.iter().for_each(|own| crate::journal::tells(own));
-    crate::journal::tells("NOT DRAWN yet here: the streets");
-    let mut model = shelf.scene_with(&own.stands, &own.goes, picks)?;
+    let mut model = shelf.scene_on(&own.stands, &laid, &own.goes, picks)?;
     model.tour = own.tour;
     Ok(model)
 }
