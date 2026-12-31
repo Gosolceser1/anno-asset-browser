@@ -76,6 +76,8 @@ mod shortcuts;
 mod sounds;
 mod speeds;
 mod status;
+mod street_way;
+mod streets;
 mod strip;
 mod tagged;
 mod texts;
@@ -2950,6 +2952,9 @@ impl State {
         if own.as_ref().is_some_and(|own| self.takes_in_hand(own)) {
             return self.lay_out();
         }
+        if own.is_none() && self.lays_street() {
+            return self.lay_out();
+        }
         self.asks_no_more(); // nor a chain
         if own.is_none() {
             if let Some(why) = self.list.why_not() {
@@ -3899,6 +3904,9 @@ impl State {
             }
             Does::Built(at) => {
                 let chosen = self.list.goes_in(at);
+                if chosen.is_none() && self.lays_street() {
+                    return self.lay_out();
+                }
                 if chosen.is_none()
                     && let Some(why) = self.list.why_not()
                 {

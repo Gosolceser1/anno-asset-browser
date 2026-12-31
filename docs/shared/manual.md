@@ -189,7 +189,10 @@ hangs on the mouse; for the second until it is read, a frame shows its place. In
 in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
 place), and you may build it anyway. With nothing in your hand, a click on a building opens its card: goods a minute, productivity and
 what holds it back; these numbers are not counted yet, and the card says so.
-Streets, rails, quays and single trees cannot be built by hand yet: choose one, and the bottom line says so.
+**Streets, rails, quays and canals** are pulled tile by tile: choose one in the build menu while something stands on the ground.
+A click begins it and the next click lays it; `Shift`+drag does both in one. In Anno 1800 it goes around buildings by the game's own
+rule. A right-click ends a pulled one, or takes a laid tile away; `Ctrl+Z` undoes. They are seen as lines on the ground only while you
+build, and a saved scene does not keep them yet. Single trees cannot be planted by hand yet.
 
 ---
 

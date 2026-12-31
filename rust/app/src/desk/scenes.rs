@@ -20,6 +20,7 @@ use super::does::Does;
 use super::find::{self, Entry, Runs};
 use super::leads::{self, Lead};
 use super::popup::Line;
+use super::streets::Laid;
 use super::{News, Object, State, Wanted, is, journal};
 use crate::chain_scene::Whole;
 use crate::dialog;
@@ -53,8 +54,8 @@ pub enum Act {
     Undo,
 }
 
-/// The objects of a scene, all of one game.
-type Scene = (Which, Vec<Stand>);
+/// The objects of a scene, all of one game, and the streets between them.
+type Scene = (Which, Vec<Stand>, Laid);
 
 #[derive(Default)]
 pub struct Scenes {
@@ -148,19 +149,33 @@ impl Scenes {
         now.as_ref().filter(|own| own.0 == which).map_or(Vec::new(), |own| own.1.clone())
     }
 
+    /// The streets of that game.
+    fn laid(&self, which: Which) -> Laid {
+        let now = self.now.borrow();
+        now.as_ref().filter(|own| own.0 == which).map_or(Laid::new(), |own| own.2.clone())
+    }
+
     /// It is so from now on; *what* names the change. Where nothing is another one there is
     /// nothing to undo.
     fn takes(&self, which: Which, all: Vec<Stand>, what: &str) {
-        let old = self.stands(which);
-        if old == all {
+        self.takes_all(which, all, self.laid(which), what);
+    }
+
+    /// The same with other streets. They alone end no chain.
+    fn takes_all(&self, which: Which, all: Vec<Stand>, laid: Laid, what: &str) {
+        let (old, lay) = (self.stands(which), self.laid(which));
+        let is_same = old == all;
+        if is_same && lay == laid {
             return;
         }
         let mut before = self.before.borrow_mut();
-        before.push((what.into(), (which, old)));
+        before.push((what.into(), (which, old, lay)));
         let extra = before.len().saturating_sub(STEPS);
         before.drain(..extra);
-        self.now.replace((!all.is_empty()).then_some((which, all)));
-        self.ends_chain();
+        self.now.replace((!all.is_empty()).then_some((which, all, laid)));
+        if !is_same {
+            self.ends_chain();
+        }
     }
 
     /// The change that would be undone in that game.
@@ -239,6 +254,10 @@ pub(super) fn about(shelf: &Shelf, stands: &[Stand], chain: Option<&Chain>) -> F
 impl State {
     pub(super) fn stands(&self) -> Vec<Stand> {
         self.which.get().map_or(Vec::new(), |which| self.scenes.stands(which))
+    }
+
+    pub(super) fn laid(&self) -> Laid {
+        self.which.get().map_or(Laid::new(), |which| self.scenes.laid(which))
     }
 
     pub(super) fn is_scene(&self) -> bool {
@@ -322,9 +341,13 @@ impl State {
     }
 
     /// The same for what is built on it; *what* names the step to undo.
-    pub(super) fn changes_scene(&self, all: Vec<Stand>, what: &str) {
+    pub(super) fn changes_scene(&self, all: Vec<Stand>, laid: Laid, what: &str) {
         let Some(which) = self.which.get() else { return };
-        self.scenes.takes(which, all, what);
+        let is_same = self.stands() == all;
+        self.scenes.takes_all(which, all, laid, what);
+        if is_same {
+            return self.lay_out(); // only streets: nothing of the picture is read anew
+        }
         self.shows_scene(false);
     }
 
@@ -485,7 +508,7 @@ impl State {
                 "This version of the game or of the program lays the chain otherwise.".into()
             })
         });
-        self.scenes.takes(shelf.which(), all, LOADS);
+        self.scenes.takes_all(shelf.which(), all, Laid::new(), LOADS);
         match read {
             Ok(own) => {
                 let its = Chain { asked: Some(chain), ..Chain::of(name, &own.said) };
@@ -522,7 +545,7 @@ impl State {
         let is_chain = !name.ends_with(BESIDE);
         self.rounds.set(!is_chain);
         let what = if is_chain { format!("Show the chain {name}") } else { name.clone() };
-        self.scenes.takes(shelf.which(), stands, &what);
+        self.scenes.takes_all(shelf.which(), stands, Laid::new(), &what);
         let its = Chain { asked: chain, ..Chain::of(name, &said) };
         self.scenes.chain.replace(Some(its));
         self.scenes.carts.replace(Some(Arc::new(Carts { goes, tour })));
@@ -532,12 +555,20 @@ impl State {
     /// The scene as it was before its last change.
     fn undoes_scene(&self) {
         let own = self.undoes().and_then(|_| self.scenes.before.borrow_mut().pop());
-        let Some((what, (which, all))) = own else { return };
+        let Some((what, (which, all, laid))) = own else { return };
         let is_empty = all.is_empty();
+        let is_same = !is_empty && self.stands() == all;
         if is_empty {
             self.ends_building();
         }
-        self.scenes.now.replace((!is_empty).then_some((which, all)));
+        self.scenes.now.replace((!is_empty).then_some((which, all, laid)));
+        if is_same {
+            // Only streets were laid: the picture has the rest.
+            if self.building.is_on() {
+                self.asks_ground();
+            }
+            return self.say(format!("Undone: {what}"));
+        }
         self.scenes.ends_chain();
         if !is_empty {
             self.shows_scene(false);
@@ -566,7 +597,15 @@ impl State {
         let chain = self.scenes.chain().and_then(|own| own.asked);
         let own = Kept { game: short(which).into(), stands, chain };
         match std::fs::write(&to, own.text()) {
-            Ok(()) => self.saved("Scene saved", &to),
+            Ok(()) => {
+                self.saved("Scene saved", &to);
+                if !self.laid().is_empty() {
+                    self.say(
+                        "Scene saved, but without its streets: the file cannot keep them yet"
+                            .into(),
+                    );
+                }
+            }
             Err(why) => self.tells("The scene was not saved", &format!("{}: {why}", to.display())),
         }
     }
@@ -614,7 +653,7 @@ impl State {
             own.cfg = named(which, &own.cfg, |name| shelf.game.has(name));
         }
         let Some(chain) = chain else {
-            self.scenes.takes(which, all, LOADS);
+            self.scenes.takes_all(which, all, Laid::new(), LOADS);
             return self.shows_scene(true);
         };
         let chains = {
@@ -639,6 +678,12 @@ mod tests {
         assert_eq!(own.last(game).as_deref(), Some("Add to scene"));
         assert_eq!(own.before.borrow().len(), 1);
         assert_eq!(own.last(Which::Anno1800), None);
+        // A street between them is one, and goes with the scene.
+        let (stands, laid) = (own.stands(game), Laid::from([([2, 2], 7)]));
+        own.takes_all(game, stands.clone(), laid.clone(), "Build");
+        assert_eq!((own.before.borrow().len(), own.laid(game)), (2, laid.clone()));
+        own.takes(game, [stands.clone(), stands].concat(), "Add to scene");
+        assert_eq!((own.laid(game), own.laid(Which::Anno1800)), (laid, Laid::new()));
     }
 
     #[test]
