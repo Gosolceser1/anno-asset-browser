@@ -576,7 +576,7 @@ of the 208. Python: `format_report` in `package_debug.py`; the numbers behind a 
 | – | Cannot be read (20) | never filled | ONLY IN RUST, not seen |
 | – | Taken in place of a file that is not shipped | never filled | ONLY IN RUST, not seen; a unit test has it |
 | – | Clips that do not fit | filled in 12 of the 208 reports; none of the six of the tour | ONLY IN RUST; its words come from the same report, not read in the window |
-| – | Pictures that are almost black | never filled | ONLY IN RUST, not seen |
+| – | Pictures that are almost black | filled on 2026-12-30 (`v2_moves18b`: 2 pictures) | ONLY IN RUST, seen |
 | – | Very small pictures; In the colour of the owner | trireme 2 and 11, gunboat 5 | ONLY IN RUST |
 | PRP materials with raw fields (8) | – | in the panel of a part: Details > More | another place |
 | Materials preserving C4b (8) | – | – | MISSING IN RUST, as before: it only says what the GLB keeps |
@@ -1183,12 +1183,12 @@ of dashes and columns. Both show 20 files of a kind (Find: 30). Python says "mis
 | Report | The same lines | Other words or numbers | Missing in Rust | Only in Rust |
 |---|---|---|---|---|
 | Load order | name of the game, install, table #, archive, size, blocks, entries, deleted, the sum | the sum begins with the entries and ends with the size; behind the name of the game no short name; blocks with marks | the line "order" with the place of the index file; the columns "listed" and "ver" | the bytes that belong to nothing |
-| The game's own files | table archive, blocks, entries, deleted, sample, result; "all archives read cleanly and every sampled member matched"; "N archive(s) need attention"; the sum | "N anomalies" is "N bytes belong to nothing" | "checking N archive(s) for …"; column "ver" | which sample was wrong, by its name **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): the first line "checking N archive(s) for <game>" (`desk/asked.rs`) and "N blocks" in the sum (`totals` in `desk/report.rs`). The column "ver" is left out on purpose: Rust reads one version of the archives only. Not looked at in the window.** |
+| The game's own files | table archive, blocks, entries, deleted, sample, result; "all archives read cleanly and every sampled member matched"; "N archive(s) need attention"; the sum | "N anomalies" is "N bytes belong to nothing" | "checking N archive(s) for …"; column "ver" | which sample was wrong, by its name **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): the first line "checking N archive(s) for <game>" (`desk/asked.rs`) and "N blocks" in the sum (`totals` in `desk/report.rs`). The column "ver" is left out on purpose: Rust reads one version of the archives only. Seen in the window, 2026-12-28 (`t2_reports`: 38 archives of Anno 1800; `t3_tools117`: 44 of Anno 117).** |
 | Audit descriptor chains | table archive, blocks, entries, data, dirs, delta, result; "N/N descriptor chains close (…)" | a wrong one is "FAIL" (P "delta"); delta without marks; with a fault still "36/38 descriptor chains close" (P "2 archive(s) failed the chain audit") | column "ver"; "N blocks, N entries" | – |
 | Compare with index | every line | – | – | – |
 | Profiles | title, table name, files, size, what | – | "use --profile blender for the add-on; …" (words for a terminal) | – |
 | Folder sizes | every line | "(--top 0 for all)" behind "more folders" is gone | – | – |
-| Find | "N match(es) for '…'", "showing the first 30", each file with "final" and its archives, "deleted", "tombstone" | nothing found: "a shorter part or a pattern" (P "a shorter substring or a glob") | "[everything]" behind the title | – **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): "[everything]" stands behind the title (`desk/report.rs`). Not looked at in the window.** |
+| Find | "N match(es) for '…'", "showing the first 30", each file with "final" and its archives, "deleted", "tombstone" | nothing found: "a shorter part or a pattern" (P "a shorter substring or a glob") | "[everything]" behind the title | – **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): "[everything]" stands behind the title (`desk/report.rs`). Seen in the window, 2026-12-28 (`t2_reports`, `t3_tools117`, `t5_find`; also with nothing found).** |
 | Show (layers) | the name, #, archive, state, offset, stored, size, date; "final: … from …", "final: deleted by …" | last column "made (UTC)", P "mtime"; the name as the archive writes it, P as it was typed; not there: "is not in any of the archives" (P with their number) | – | the rule of dashes |
 | An extracted folder | – | all, see 3 | – (mended, 3 and 4) | files with the same size and other contents |
 | Two extracted folders | "compare …", "     vs …" | "new 1   gone 2   changed 3   the same 4" (P "only here 1   only there 2   differing 3") | – (mended, 3 and 4) | how many are the same; other contents at the same size |
@@ -1218,7 +1218,7 @@ latter on purpose (`motions.rs`, first lines). Triangles and people are counted 
 5. Verify checksums: how many files the list names is not told.
    Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: it is told.
 6. Load order: where the order comes from is not told, nor which archive the index does not name ("listed"). With the second bundle of the
-   Optimizations chat the order is that of the index file, then the line is worth having. **Window chat, 2026-12-27: in the code (joined v0.0.13, read again): `desk/report.rs` `order` writes the line "order" with the place of the index file and the column "listed". Not looked at in the window.**
+   Optimizations chat the order is that of the index file, then the line is worth having. **Window chat, 2026-12-27: in the code (joined v0.0.13, read again): `desk/report.rs` `order` writes the line "order" with the place of the index file and the column "listed". Seen in the window, 2026-12-28 (`t1_tools`, `t3_tools117`: file.db and file_h.db).**
 7. Report for a bug: the version of Windows and the folder of the output are missing. Mended 2026-12-27, in the main chat's build (359 tests of the window passed), not looked at in the window yet; also the version of the program and every material.
 8. Numbers without marks: "delta" of the descriptor chains, "Triangles" of the Debug report.
 
@@ -1640,7 +1640,7 @@ tried from a terminal with the painter of 1800, once as it opens and once with s
 | Problem: a clip is not in the archives | only the clip that plays | every clip of every model, also in the other .cfg files | MORE IN RUST |
 | Problem: "has N animation(s) but sequence N plays none of them (stands still)" | each .cfg in it, only models that are drawn | each .cfg in it, only models that are drawn | MENDED |
 | Problem: a .cfg cannot be read | "CFG unreadable" | the object itself: the report ends with why; another one: "it cannot be read" | SAME in sense |
-| Cloths | number of each .cfg | one number for the whole object | DIFFERS **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): "Cloths in the wind: N in this .cfg, M in all". Not looked at in the window.** |
+| Cloths | number of each .cfg | one number for the whole object | DIFFERS **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): "Cloths in the wind: N in this .cfg, M in all". Seen in the window (`r13_reports`, `o3_farm18`, `o3_farm117`).** |
 
 ### The two reports line by line: `package_debug.py`, `anim_debug.py`, `debug_tools.py` beside `desk/missing.rs`, `census.rs`, `health.rs`
 
@@ -1666,7 +1666,7 @@ The largest difference first. "Debug report" is about one object, "Report for a 
 | Debug report: shaders without a name | the numbers | the same | SAME |
 | Debug report: textures that are not shipped | only normal, metal, rough, height; 8 of them | every kind of picture; 20 | MORE IN RUST |
 | Debug report: what is missing | kind, name, how often, status | name, how often; also what only another sequence misses | MORE IN RUST, without kind and status |
-| Debug report: hidden by the sequence, skipped on purpose | up to 12 names each | how many wait for a state, how many effects are off | DIFFERS: no names **Window chat, 2026-12-27: written at 17:56 (hand-in two; 403 tests of the app pass, one of them new): a part "Hidden while this plays, by name" with each entry once, its .cfg, its number and the reason, and a part "Effects that are off, by name"; at most 12 of each, as Python (`named` in `desk/missing.rs`, from `Parts.left_out` of the archives chat). Not looked at in the window yet.** |
+| Debug report: hidden by the sequence, skipped on purpose | up to 12 names each | how many wait for a state, how many effects are off | DIFFERS: no names **Window chat, 2026-12-27: written at 17:56 (hand-in two; 403 tests of the app pass, one of them new): a part "Hidden while this plays, by name" with each entry once, its .cfg, its number and the reason, and a part "Effects that are off, by name"; at most 12 of each, as Python (`named` in `desk/missing.rs`, from `Parts.left_out` of the archives chat). Seen in the window, both games (`w10_hidden`, `v2_moves117b`).** |
 | Debug report: raw fields of a .prp, materials with C4b | 8 each | – | MISSING; the fields stand at the material, "Details > More" |
 | Debug report: files taken in place of others | – | "Taken in place of a file that is not shipped" | MORE IN RUST |
 | Debug report: Trace, Generated, collected in, Sources, the .json | yes | – | LEFT OUT: they are about Python's own steps |
@@ -1862,7 +1862,7 @@ By reading, and by a script that looked for each text of a Python tooltip in `ru
 2. **The notes of the details bar.** Python takes lines that begin with "note:", "visual caveat:", "material caveat:" or "visual warning:" out of the
    line, shows "ⓘ 2 notes" at its right and all of them under the mouse (`_format_preview_info_bar` 3580). Rust has no such label. Which notes
    an object has in Python and Rust does not tell anywhere was not followed.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: "ⓘ 2 notes", all of them under the mouse. It counts what
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window (`b1_bars`: "ⓘ 1 note", the note itself as its hint): "ⓘ 2 notes", all of them under the mouse. It counts what
    Rust itself says went wrong, not Python's four kinds of lines.
 3. **The hint of a filter that is on** lacks its value: Python "{the whole folder or archive}" and below it "Click to show everything again.", Rust only the
    second line. The button itself shows only the last folders in both.
@@ -1895,7 +1895,7 @@ FileDBReader as needed for a preview, which Rust does itself). The other seven:
 Put together while the program runs, and the same: the name of the object (its file), Extract ("… in" and the folder), the buttons of the page Tools
 ("{name}: {button} (F7)"), the state of the four programs (its place or "Not found"), a short name in the start page and in "Arrange scene", "Remove … (Ctrl+Z
 brings it back)", goods and textures of the card. The time of a clip: "Frame n of m" is the same; its second line has the name of the sequence and the number
-of tracks in Rust, in Python also the seconds, the speed, the scale and "looped" or "once". **Window chat, 2026-12-27: written (hand-in two; with a test): the hint ends with " · sequence 3000 at 1.50x · scale 2.00 · looped" as Python's `_animation_label` (`bars::timed`, from `Plays.timing` of the people chat). Not seen in a window yet.**
+of tracks in Rust, in Python also the seconds, the speed, the scale and "looped" or "once". **Window chat, 2026-12-27: written (hand-in two; with a test): the hint ends with " · sequence 3000 at 1.50x · scale 2.00 · looped" as Python's `_animation_label` (`bars::timed`, from `Plays.timing` of the people chat). Seen in the window, 2026-12-30, both games (`first_plain18`, `first_plain117`: "sequence 251691777 at 0.30x · scale 0.25 · looped").**
 
 Grey words in empty fields: all seven are the same (Search name or GUID; dds,cfg,rdm; zz_patchfiles*; Search parts; Search: a key or what it does; Find in this
 text (Ctrl+F); Find a file (Ctrl+F)). When: both after 0.5 s of rest, the next one at once within 0.6 s, with Tab too, away with Esc.
