@@ -79,6 +79,13 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## drawing
 
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The Hippodrome: 24.9 ms a picture against 6.25 (corners in the sun's shadow).
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Assemble shows draw the model up to 22 times a picture: mend in renderer.rs without a change of looks.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") D13: the fields of Anno 117 that ship only their border: findings first.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Waves and foam drawn into water (126 emitters skipped); lights on people.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The Annoversary Rocket's firework above its platform; the lighthouse's glow; heavy_04 orange at night.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The count of parts one can see (files asked); D14 the rows of hand-written-values.md; the bar of the streets' picture test.
+
 - [ ] **D26 The ground in a building's radius is bare: no grass, no plants, only the flat green picture (user, 2026-12-30, picture
   of Anno 117's Apiary in v0.0.19: "empty field no grass no nothing just green terrain?").** Find first what the game itself puts
   on that ground, each game apart, and say it before building: (a) the terrain's own grass and small plants (which file of the
@@ -147,6 +154,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## shows
 
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") S13: the clipper's flat sails (601b13d, OK by checks on 2026-12-28, never merged): again on today's main.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The games' own blueprints in the hologram shows (jobs 110, 111).
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Anno 1800's baked poses blended (job 192's corrected text).
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") People whole in "Blown up"; flags and canopies like glass in the storm; the whirlwind's dust.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Rails of a mine and water channels (job 197); a show played on a chain with streets.
+
 - [ ] **S37 Anno 117: hives, cages, nets and animals stand in the work area, and two workers go between them (user, 2026-12-30,
   the Apiary's empty radius; main read the game's files).** Ten buildings have a `FreeAreaConfig` row in their region's feedback
   asset: workers (2), things (5 to 8) with their .cfg, fixed places or not: the table in animation-and-feedback.md, "What Anno 117
@@ -207,7 +220,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## files
 
-- [ ] **F65 Two mods of the user open to nothing in v0.0.19 (user, 2026-12-31, two pictures: "nope and nope and nothing works").
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") F31: an object's animation is the timelines of all its files.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Blender: bumps upside down, the invented glow x10, corner colours in a GLB, the round-trip check that says OK when props are missing.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Sound: voice limits and echo sends (jobs 194, 244), 5.1/7.1.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Rails of Anno 1800 by job 258; F4 the ice floe (facts only); the rows of the two Rust audits (F24).
+
+- [x] (files, 2026-12-31: done in a36567d, 803c7d9, 6543741, 2e508b3, on main; the bar's words for a mod of settings are window's) **F65 Two mods of the user open to nothing in v0.0.19 (user, 2026-12-31, two pictures: "nope and nope and nothing works").
   FIRST, before F64.** (1) The mod with ModID-name "Natura Animalia" (Anno 117): the bar says "0 files · 1 list of changes · there
   is no .cfg in it to open" and the start page stays. A mod that only changes settings must end in something one sees: its
   changes laid over the game and the list opened on what it adds or changes (F61's reading is on main since v0.0.20: prove it on
@@ -230,7 +248,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   (modinfo.json names what it needs) and take it when it lies beside. Opened with something to see: Governor's Palace skin 27 %,
   Aegyptian Architecture 11 %, quay patterns 17 % (one piece), flagship 17 %.
   Check: both of the user's cases as pictures; the table of all mods in the commit. Who: main, then the user.
-- [ ] **F64 A laid street knows its pieces, both games, each its own way (user, 2026-12-30: "roads cant build ... research it
+- [x] (files, 2026-12-31: done in 5aa39b3 on main and ba38a92; rails wait for DeepSeek job 258; the pieces of a fan of Anno 117 NOT FOUND) **F64 A laid street knows its pieces, both games, each its own way (user, 2026-12-30: "roads cant build ... research it
   gamedata and engine"; main read the leads again on 2026-12-30).** One function a game: from the tiles (Anno 1800) or the way
   (Anno 117) of a street asset to the list of pieces with place, turn and file. Anno 1800: `DecalMapping` `*.txt.bin` = 512 bytes,
   256 neighbour masks x (picture, turn & 3), the eight neighbours from the exe's pair table 0x1451116f0, variation by the hash of
@@ -243,18 +261,18 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   05, 07, 10, 15, 20, 30, 40 come from the files of the folder. Check: for 20 shapes a game (straight, bend, T, X, end, 1x1,
   slanted in 117) the pieces against the rule worked out by hand; all shipped street assets give a piece for every case or are
   named. Then window's street tool and drawing's picture hang on it. Before F60's later steps.
-- [ ] **F63 A work area that is shared costs output, as in Anno 1800 (user, 2026-12-30: "we need those").** What is decoded already
+- [x] (files, 2026-12-31: done in 803c7d9 and 6543741, on main) **F63 A work area that is shared costs output, as in Anno 1800 (user, 2026-12-30: "we need those").** What is decoded already
   (`docs/anno1800/gameplay/free-area.md`, reader 0x1422474a0: radius, `NeededAreaPercent`, `MinProductivityFactor`), read again in
   today's exe first. Then: for a timber yard, kiln, hunter and the other 28 `FreeAreaProductivity` assets in a scene or in "Build on
   one ground", the free share of its radius and the productivity that follows, as a number for the card (window's line with its yes)
   and for the chain's layout (shows). Two that overlap share the tiles as job 230 (a) says; until that is read again, say "shared
   tiles not counted yet". Anno 117 only after job 230 (d). Check: three buildings alone and two overlapping, numbers against the
   formula by hand; both games apart. After F61's quay area.
-- [ ] **F62 A farm's fields go before its building (checks, 2026-12-30: both games take the fields away first when a farm's building is
+- [x] (files, 2026-12-31: CLOSED, not built: the lead was wrong, the tools of neither game set the bit with which an object takes its modules along; what becomes of the fields is UNKNOWN) **F62 A farm's fields go before its building (checks, 2026-12-30: both games take the fields away first when a farm's building is
   torn down; ours leaves them standing).** The games' way is the rule (AGENTS.md section 2). Read it again in each game's exe before
   building; in a scene and in "Build on one ground"; window's file by a line with its yes. Check: a tour in each game, the fields
   gone before the building. After F61's table.
-- [ ] **F61 A mod that changes the game's settings is shown (user, 2026-12-30: "i have a mods im just wondering if its possible to
+- [x] (files, 2026-12-31: done in a9e1b2f, c239a1b, 3020e48, on main; left: the walls at a quay's edge) **F61 A mod that changes the game's settings is shown (user, 2026-12-30: "i have a mods im just wondering if its possible to
   visualize it. in our viever", then "Yes, give the job").** Two mods of the user's own for Anno 117, in his Downloads folder:
   `roman-quay-ground-patterns-130-5wqv.zip` (333 .cfg + 333 .bfg of quay tops in nine shapes for 37 patterns, an assets.xml with 7
   ModOps and 37 `PolygonObject` assets and one `ConstructionCategory`, texts in 12 languages, no pictures of its own: the 75 it names
@@ -281,7 +299,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   once in their order. Measured, not claimed: a table "mod, ModOps, applied, not understood, files it brings, opened / failed" over
   a set of mods the user has downloaded himself (ask main for the folder; we download none), in `docs/shared/fixes/`. What a mod
   changes that the viewer has no picture for (prices, needs, texts of quests) is listed as "changes rules, nothing to see".
-- [ ] **F60 Everything of an object in Blender (user, 2026-12-30, with "Greco gateway": "does blender supports all of it, if does make it fully ported ... plan it").**
+- [ ] (files, 2026-12-31: steps 0 to 6 done; LEFT: lines and trails, the hole a building cuts, the ways people walk and what they carry, depth on decals, a night part on a joint, a laid area and laid streets) **F60 Everything of an object in Blender (user, 2026-12-30, with "Greco gateway": "does blender supports all of it, if does make it fully ported ... plan it").**
   Goal: "Open in Blender" brings what the viewer shows: the line "Not in the file" gets shorter with every step until only what Blender
   cannot hold is left, each such thing named with its reason. Today's gateway (Anno 117): 41 of 41 parts, 36 materials, 32 pictures;
   NOT in the file: 25 effects of particles, 6 meshes with what the corners say of wind and ground, 1 material that wind moves.
@@ -346,7 +364,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
   says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
-- [ ] F27 finding the games, also from the folder above or inside (`def6575`, waits for `checks`); F29 find by the name on screen (`51cc48a`, waits for `checks`); F28 the showpieces of the front page read whole (done by `--ask object`, pictures open).
+- [x] (files, 2026-12-31: F27 def6575, F29 51cc48a, F28 b5f53fd, all on main) F27 finding the games, also from the folder above or inside (`def6575`, waits for `checks`); F29 find by the name on screen (`51cc48a`, waits for `checks`); F28 the showpieces of the front page read whole (done by `--ask object`, pictures open).
 - [x] **F30 Buildings with what belongs to them (user, 2026-12-28: "everyfarm has farmfields and every building that have extensions ... are missing").** (a) what each `ModuleOwner` owns, both games apart; (b) layouts the game ships; (c) the rule of laying them only after DeepSeek's jobs 96 and 97 are confirmed. **Done 2026-12-28: readers merged (owners, layouts, saved games d4ad570, footprints bf271b4); drawn by D8.**
 - [w] **F31 An object's animation is the timelines of all its files (user, 2026-12-28, the Anniversary Rocket: the box offers "Idle, Walk, Work" of 0.7 s, no firework).** (a) where `plays.rs` takes the list and the length from, and what the view does with a mounted file whose timeline is longer; (b) how many objects of each game get them from a mounted file; (c) the names for 1000, 2000, 3000 on what is no person. The rule itself: DeepSeek's job 98, built only when confirmed. **2026-12-28: mounted files play the object's sequence, both games (merged ea2ce4d); the bar's true length waits for checks (one line in model.rs, decided by main).**
 - [x] F32 (2026-12-28): every mounted file is asked for the list and the sounds of its timeline. F33: a building's work area (tiles in its radius) and the trees its data names, both games. **Done 2026-12-28: F32, F33 merged df24e17.**
@@ -357,10 +375,16 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 - [?] Anno 117's silos in a chain need a read above `0x1478ed000` of the Anno 117 exe (how a BuildingBuff's ProductivityUpgrade and AdditionalOutput reach the farm): the user decides whether that part may be read.
 - [w] **F51 (2026-12-29; user: "We need to add a Feature", a modder's file): the viewer opens what modders make, both games.** Steps 1 and 2 (1e26064: a folder from outside laid over the game; the modder's winery stands in four variants), step 3 (6ad23ea: a mod's lists of changes; 938 changes in Anno 1800, 169 in Anno 117). BACK from checks for two faults, two more from window; all four mended in the next commit, which also holds F52. Merged only as one piece.
 - [>] F52: a zip opened as it is; `--ask mod`, the check for mod authors. Then the player's own lists of switched-off mods and options, .lnk of 1800.
-- [ ] F53 (user: "hey this visual thing doesnt match game style ... use this or that"): the style check, both games, each against its own buildings: Will not work, Stands out, Fits; only the mod's own files; detail levels and night glow as files and switches say; gloss only when its channel is read from each game's shader.
+- [ ] (files, 2026-12-31: done with F55, F56, F59; LEFT: people, particles and sounds for each tile; format and size of the pictures of a mod's props) F53 (user: "hey this visual thing doesnt match game style ... use this or that"): the style check, both games, each against its own buildings: Will not work, Stands out, Fits; only the mod's own files; detail levels and night glow as files and switches say; gloss only when its channel is read from each game's shader.
 
 
 ## window
+
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The tree tool: planting and painting trees (Anno 117's planting by hand is ours and says so).
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") W35: the style check in the window.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The Animation box offers what the object itself has (after files' F31).
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") W34's rest: copy a rectangle, palace wings, zoo enclosures; the card's three numbers.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") W33 and W4: the rest of python-to-rust.md by tour; W11 docs and notes.
 
 - [ ] **W38 The game's action sounds play at the action, not from a list (user, 2026-12-30, picture of the Sound menu with 31 rows
   of one building: "why do you give so many sounds if these sounds need to be tied with mouse actions when we build").** Each row
@@ -408,6 +432,10 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## checks
+
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The red fence test: since which merge.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") C10: the hour-long run on today's main, both games: the gate of v0.0.20.
+- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The three sound tests with their settings; R1's three numbers against v0.0.19; C11.
 
 - [ ] **C13 Where v0.0.19 is slow, measured (user, 2026-12-30: "performance agent needs to work on the performances badly").** Now,
   before other reading. With `anno_bench` and tours, alone in the queue (`look`), both games: opening (small, large, Hippodrome,
@@ -782,7 +810,7 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 - [x] (nothing to build: the hands follow the PC's clock already, read again in the exe; the pictured wall has painted hands; drawing, 2026-12-28) D12 (drawing; user, 2026-12-28: "the buildings which have a clock usually show local time"): the hands of a building's clock turn as the game turns them; waits for DeepSeek's job 115.
 
 **The last two Python-only parts (user, 2026-12-28, 23:05: "Move them to Rust")**
-- [ ] F45 (files): Anno 2070's archives read by the Rust program as the Python one reads them, compared file by file.
+- [x] (DROPPED, user, 2026-12-31: "anno2070 i dont have that game so dont need it") F45 (files): Anno 2070's archives read by the Rust program as the Python one reads them, compared file by file.
 - [ ] F46 (files): the maps as XML for Blender's island import, written by Rust, the same bytes as Python writes for three maps of each game.
 
 **Drawing and light** (`rendering-and-materials.md`, `particles-and-effects.md`, `performance.md`)
@@ -811,7 +839,7 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 **From Python to Rust** (`python-to-rust.md`: 648 files; 484 done, 10 partly, 1 missing, 83 not needed, 70 stay in Blender)
 - [ ] The second check of the window in a running window: what a tour cannot show (Ctrl+K, the wheel with Shift, a mouse that drags files), "No game found", Trace slow frames, each level of Graphics settings (W4).
 - [ ] The banner of the fixed onager, a water ray over the island's heights, the spring of one portrait light (all Anno 117); each person's walk speed in the Debug report.
-- [?] Anno 2070's archives and maps as XML; "My own selection" with nothing in it extracts the whole game.
+- [x] (DROPPED, user, 2026-12-31: "anno2070 i dont have that game so dont need it") Anno 2070's archives and maps as XML; "My own selection" with nothing in it extracts the whole game.
 - [ ] Two thirds of the list's rows read exactly like another row of their section (`app-and-tools.md`).
 
 **Typed game values** (`docs/shared/engine/hand-written-values.md`, section 2 of AGENTS.md)

@@ -1545,6 +1545,8 @@ said "the full store is not the cause" had a copy of 1,020 MiB, which was not ye
 **Against it (`checks`, 2026-12-31):** a store that v0.0.19 had filled itself to its limit (1,024 and 1,025 MB) lost nothing: 64 to 164 ms of shaders in the first start, 59 to 132 in the second. And the program with the mend built the 30 programs of
 `agriculture_colony01_06` once more after 52 s, 2,681 ms, with 14 MB in its store. So WHY the driver finds nothing again in some sessions is UNKNOWN, and whether the mend cures the user's case is not proven. What it does for sure: our
 shaders no longer share a store with other programs.
+**Four rounds more (`checks`, 2026-12-31):** two objects by turns, six openings, an empty store each time. With the mend 1,988 to 2,625 ms for the first and then 50 to 113; without it 3,332 to 4,308 (always the second program of a round) and then 48 to
+146, once 554. So within one start the shaders are found again with and without the mend, and nobody could bring back the session of 20:56.
 
 **The mend** (`rust/app/src/card/driver_store.rs`): the driver looks for its store in `AppData/Local/NVIDIA` below USERPROFILE when the first context of a program is made. For that moment USERPROFILE leads to `AppData/Local/anno-rda-extract/driver`,
 then it is what it was. That first context is made at the very start, in a window never shown, before the program has a second thread: otherwise the window could ask for the folder of the user in that moment and get ours (found by `checks`). With it (2026-12-31, the usual store closed to the driver, tour `kept`): first start 2,985 ms of shaders for the first object of Anno 117
@@ -1581,6 +1583,44 @@ Tour `area`, no window on a screen, other chats' jobs beside; ms in all / of tha
 
 - It costs memory: two grounds of about 47 MB each and two lands (not measured). The first object of a region still waits 0.9 to 1.7 s.
 - Pictures: 14 views of 7 objects compared pixel by pixel, 13 the same; `forest_wood` of Egypt has two pictures that differ in 298 pixels, and the program before gives both of them, too (UNKNOWN what moves there).
+
+### The first object of a region waited for its ground (2026-12-31, by `drawing`)
+
+FASTER: behind the start page the program gets the grounds ready that the list of the game needs (`ahead.rs` begins it, `Shelf::readies_grounds` says for which regions, `land.rs` `gets_ready` does it).
+The regions come in the order of how many entries of the list belong to them. For each the island and the place on it are chosen (300 to 970 ms a region), and for the first two the piece of 20 metres is painted
+too. It ends when an object is opened. `Kept` holds its lock only for a moment now: who wants a ground that is just being made waits for that one alone, who wants another one does not wait.
+All of this is OURS; the games load a whole island.
+
+MEASURED 2026-12-31, tours without a window, before and after by turns, ms for the first object that is opened 3 s after the choice of the game:
+
+| object | before | after |
+|---|---|---|
+| `agriculture_05` (Anno 1800) | 2829, 2933 | 1893, 1936 |
+| `pasture_wool` (Anno 117) | 2810, 2718 | 1480, 1427 |
+| `residence_tier04_02` (Anno 1800) | 2713 | 2198 |
+| `food_bakery` (Anno 117) | 2601 | 1815 |
+
+The later objects of the same run are as fast as before (within what differs from run to run). Memory at its most: 2.36 to 2.43 GB before, 2.58 to 2.60 GB after.
+NOT helped: an object that is opened while its ground is still being made, a region beyond the first two (its island is chosen, its piece is not painted), a ground wider than 20 metres.
+
+### What the grass and small plants cost (D26, 2026-12-31, by `drawing`)
+
+MEASURED in 4K without a window (`--check --times`), the same program with and without them, two rounds; ms a picture in the middle, second round:
+
+| object | plants | without | with |
+|---|---|---|---|
+| `meadow_beehives` with its area (Anno 117) | 195 | 6.59 | 8.20 |
+| `pasture_wool` (Anno 117) | 40 | 9.86 | 12.19 |
+| `agriculture_05` with its area (Anno 1800) | 138 | 3.33 | 3.86 |
+
+It is the card: for `pasture_wool` 1.3 ms more in the pass of the normals and 0.85 ms in that of the models, for leaves that cover much of the picture; the program takes 0.1 to 0.2 ms more.
+The meshes are the game's own, with their simpler ones. No mend. NOT measured: a large scene.
+
+### The stop in "shade in corners" when an object is there: no mend (2026-12-31, by `drawing`)
+
+MEASURED with clocks in the steps (`pasture_wool`, `theatre_01`, `heavy_06`, two runs each, 4K): 5 to 14 ms in that step, of them 1.6 to 2.9 ms to make its pictures, 2 to 10 ms for the
+first draw with one or two shaders (1.6 to 7 ms each), and under 0.5 ms for all else. The later steps of the same picture have such first draws too. The step only is the first to draw
+the object. INFERRED: the driver finishes a shader for its state at the first draw with it. It comes once for an object that brings a new shader.
 
 ### Scenes: "corners and shaders onto the card" of 1.0 to 1.1 s (D24, 2026-12-31, by `drawing`): no mend found
 

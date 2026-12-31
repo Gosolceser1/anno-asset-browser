@@ -8,6 +8,7 @@ use anno_files::modules::Owners;
 use anno_files::program::Program;
 use anno_files::scene::Stand;
 
+use crate::chain_scene::arrangement;
 use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
@@ -28,13 +29,11 @@ pub struct Farm {
 }
 
 impl Farm {
-    /// That of the building with the file *cfg*: of all that the game ships the one with the most
-    /// modules. None: it has no modules, or the game ships no arrangement of it.
+    /// That of the building with the file *cfg*, the same as in a chain (`chain_scene::arrangement`):
+    /// of those with the most modules the compact one. None: it has no modules, or the game ships no
+    /// arrangement of it.
     pub fn of(game: &Game, owners: &Owners, layouts: &Layouts, cfg: &str) -> Option<Self> {
-        let all = layouts.of(game, owners, cfg);
-        let many = |own: &&Layout| own.placed.len() + own.drawn.len();
-        let most = all.iter().map(many).max()?;
-        let own = all.into_iter().find(|own| many(own) == most)?;
+        let own = arrangement(game, owners, layouts, cfg)?;
         Some(Self::of_drawn(game, owners, own, cfg))
     }
 

@@ -30,6 +30,7 @@ use std::sync::Arc;
 use anno_files::assets::{self, Reading, Wanted};
 use anno_files::catalogue::sources;
 use anno_files::cfg::Node;
+use anno_files::facts::{self, Price};
 use anno_files::game::{Game, Which};
 use anno_files::program::Program;
 
@@ -50,6 +51,8 @@ pub struct Kind {
     pub is_area: bool,
     /// Built by the tool for rails, which knows no line with one bend and keeps no way.
     pub is_rail: bool,
+    /// The game itself draws nothing of it, like the ground under a bridge (`quay_1800::streets`).
+    pub is_unseen: bool,
     /// `OverbuildRule`.
     rule: String,
 }
@@ -82,6 +85,10 @@ pub struct Kinds {
     pub smart: Option<Smart>,
     /// The same of Anno 117.
     pub right: Option<Right>,
+    /// What one of them costs.
+    pub prices: HashMap<i64, Price>,
+    /// It is paid by its steps, as in Anno 117, and not by its tiles.
+    pub by_steps: bool,
 }
 
 /// Loads how far off the tile may be, for the question at 0x140b3d191 (Anno 1800, `vt33` of the
@@ -185,17 +192,28 @@ impl Kinds {
                 let mut own = own.map(|own| own.value(name).trim().to_owned());
                 own.find(|own| !own.is_empty()).unwrap_or_default()
             };
+            // Anno 1800 (0x140c662cf): it has no .cfg, and none for each picture either.
+            let is_unseen = game.which == Which::Anno1800
+                && says("street", "cfgfilename").is_empty()
+                && says("street", "rendercfgadditioninsteadofdecal") != "1";
             let rule = Some(says("street", "overbuildrule")).filter(|own| !own.is_empty());
             let kind = Kind {
                 guid,
                 name: says("standard", "name"),
                 is_area: says("street", "isplazza") == "1",
                 is_rail: says("constructable", "constructionmode") == "Railway",
+                is_unseen,
                 // What the list of the game's own names begins with.
                 rule: rule.unwrap_or_else(|| "Default".into()).to_lowercase(),
             };
             found.all.insert(guid, Arc::new(kind));
         }
+        found.by_steps = game.which == Which::Anno117;
+        let guids: Vec<i64> = found.all.keys().copied().collect();
+        found.prices = facts::prices(game, &guids).unwrap_or_else(|why| {
+            crate::journal::tells(&format!("NOT FOUND: what a street costs: {why}"));
+            HashMap::new()
+        });
         let usuals = game.bytes(from.properties)?;
         let usuals = Node::read(&String::from_utf8_lossy(&usuals));
         if game.which == Which::Anno117 {
@@ -223,6 +241,11 @@ impl Kinds {
             crate::journal::tells("NOT FOUND: how a pulled street finds its way (GUIConfig, exe)");
         }
         Ok(found)
+    }
+
+    #[cfg(test)]
+    pub fn kinds(&self) -> impl Iterator<Item = &Arc<Kind>> {
+        self.all.values()
     }
 
     pub fn of(&self, guid: i64) -> Option<&Arc<Kind>> {
@@ -498,7 +521,8 @@ pub mod tests {
 
     pub fn kinds(smart: Option<Smart>) -> Kinds {
         let all = [(1, kind(1, "badstreet")), (2, kind(2, "goodstreet"))].into();
-        Kinds { all, over: [("badstreet".into(), "goodstreet".into())].into(), smart, right: None }
+        let over = [("badstreet".into(), "goodstreet".into())].into();
+        Kinds { all, over, smart, ..Kinds::default() }
     }
 
     fn is_whole(all: &[Tile]) -> bool {

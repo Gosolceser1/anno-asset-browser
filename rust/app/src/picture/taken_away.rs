@@ -6,8 +6,7 @@
 //! somebody who is there fades away at once.
 //! The walls are drawn by the shipped shader of each game while they fall (`anno_render::collapse`):
 //! all of them in Anno 1800, in Anno 117 what bursts off them.
-//! NOT there: any sound in Anno 117, the one for several at once in Anno 1800, and that props get
-//! darker (Anno 1800). How lamps, smoke, cloth and the ground fade in Anno 117 is NOT FOUND: they
+//! NOT there: the sound for several at once in Anno 1800, and that props get darker (Anno 1800). How lamps, smoke, cloth and the ground fade in Anno 117 is NOT FOUND: they
 //! stay to the end. The water, the pools and the holes in the ground stay in both games.
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::thread::{self, JoinHandle};

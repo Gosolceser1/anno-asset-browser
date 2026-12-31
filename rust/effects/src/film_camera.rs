@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 
-use crate::aim::{Aim, EYES, GETS_CLOSE, LOOKS, Stage, along, axes, off, picture_edge};
+use crate::aim::{Aim, EYES, GETS_CLOSE, LOOKS, NEAREST, Stage, along, axes, off, picture_edge};
 use crate::chain_ride;
 use crate::flown::Flown;
 use crate::home::soft;
@@ -660,7 +660,9 @@ impl Films {
             doing.share = (*alone / doing.shot.seconds / longer).min(1.0);
             doing.share == 1.0
         } else if let Some((flight, flown)) = flight {
-            (doing.flies, doing.share) = (true, flight.told(flown));
+            // Of one in which nothing moves all is told: 0 of 0 seconds, and the camera was nowhere.
+            let told = flight.told(flown);
+            (doing.flies, doing.share) = (true, if told.is_nan() { 1.0 } else { told });
             doing.drifts += seconds * soft((doing.share - SETTLES) / (1.0 - SETTLES));
             flown >= flight.calm()
         } else {
@@ -860,13 +862,15 @@ impl Films {
         // The viewer measures how far away the camera is from its own center.
         let way = plus(minus(looks, eye.center), self.adds.shift);
         let [right, up, near] = along(way, seen);
-        let pixel = 2.0 * (away + near) * picture_edge() / eye.high;
+        // Never behind that: before what is tiny or flat its own way is shorter than the one there.
+        let far = (away + near).max(NEAREST);
+        let pixel = 2.0 * far * picture_edge() / eye.high;
         // To the side the card of an open model moves the picture too, up and down the thud.
         let aside = eye.pan[0] - self.moved[0];
         Adds {
             yaw: yaw - self.home[0],
             pitch: pitch - self.home[1],
-            zoom: (self.own_away(eye) / (away + near)).ln(),
+            zoom: (self.own_away(eye) / far).ln(),
             pan: [-right / pixel - rig.beside * eye.wide - aside, up / pixel - self.down],
             sways: shot.sways,
             shift: [0.0; 3],
@@ -914,6 +918,30 @@ mod tests {
             held: false,
             framed: true,
             touched: 0,
+        }
+    }
+
+    /// A ground of Anno 117 all of whose parts lie under it: the camera was nowhere at all.
+    #[test]
+    fn it_has_a_place_also_before_what_has_no_size() {
+        let block = Block { low: [0.0; 3], high: [0.0; 3] };
+        let (blocks, room, whole, gun, begins) = (vec![block], None, None, None, None);
+        let stage = Stage { block, ground: 0.0, blocks, room, whole, gun, begins };
+        for (name, shot) in EFFECTS.iter().filter(|own| !own.1.rides && !own.1.inside) {
+            let own = Eye { center: [0.0; 3], away: NEAREST, ..eye() };
+            let (mut camera, mut eye) = (FilmCamera::default(), own);
+            let how = Playing { alone: false, front: Some(0.8), around: false };
+            camera.play(&mut eye, *shot, stage.clone(), how, 0.0);
+            // And a show in which nothing moves lasts for no time.
+            let show = Lasts(0.0);
+            for picture in 1..300 {
+                let now = f64::from(picture) / 60.0;
+                let flight = (picture > 100).then_some((&show as &dyn Plays, 0.0));
+                camera.step(&mut eye, flight, now);
+                let all = [eye.yaw, eye.pitch, eye.zoom, eye.pan[0], eye.pan[1]];
+                assert!(all.iter().all(|own| own.is_finite()), "{name}: {eye:?}");
+                assert!(eye.zoom > 0.0, "{name}: {eye:?}");
+            }
         }
     }
 

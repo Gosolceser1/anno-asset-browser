@@ -43,7 +43,20 @@ const RARE: &str = "Sounds of what does not happen here";
 
 /// The lists that are heard when one does it: in the build mode (`acts`), at the end of a plan,
 /// and where a building comes down. The names of Anno 1800, then those of Anno 117.
-const DONE: [&str; 10] = [
+const DONE: [&str; 23] = [
+    "constructionsounds/buildfailed",
+    "constructionsounds/buildmovestart",
+    "constructionsounds/buildmovesuccess",
+    "constructionsounds/buildmoveend",
+    "constructionstreetsounds/buildaddwaypoint",
+    "constructionstreetsounds/buildcancelwaypoint",
+    "selectionsounds",
+    "constructionsounds/bld_buildfail",
+    "constructionsounds/bld_movestart",
+    "constructionsounds/bld_rotate",
+    "constructionsounds/bld_cancel",
+    "constructionstreetsounds/bld_streetwaypointadd",
+    "obj_select",
     "constructionsounds/buildsuccessful",
     "constructionsounds/buildupgrade",
     "destroysounds",
@@ -56,9 +69,8 @@ const DONE: [&str; 10] = [
     "obj_ruinedbycombat",
 ];
 /// What belongs to an event that this program does not have: another player builds, a house is ill.
-/// And what `acts::Act::what` knows no sound for yet: such a list goes to `DONE` when it does.
-const EVENTS: [&str; 7] = [
-    "selectionsounds",
+/// And what `acts::Act::what` has no proof for: such a list goes to `DONE` when it does.
+const EVENTS: [&str; 6] = [
     "constructionsounds/",
     "constructionstreetsounds/",
     "multiplayerbuildingsounds/",
@@ -613,10 +625,10 @@ mod tests {
         let own = Sounds::new(std::sync::mpsc::channel().0);
         assert!(matches!(own.rare(), Line::Does { does: Does::NotNow, .. }));
         let all = [
-            "ConstructionSounds/BuildFailed",
+            "ConstructionSounds/BLD_MoveSuccess",
             "IncidentSounds/InfectedFire",
             "ProductionSounds/UI",
-            "ConstructionSounds/BLD_Rotate",
+            "ConstructionSounds/BLD_Copy",
             "MultiplayerBuildingSounds/BLD_MP_Destroy",
             "OBJ_Repaired",
             "ConstructionSounds/BLD_Build",

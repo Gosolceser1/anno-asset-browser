@@ -34,6 +34,8 @@ pub struct Model<'a> {
     pub size: Option<f64>,
     /// The unit way (x, z) to the camera.
     pub toward: [f64; 2],
+    /// Points on the walls of each piece; empty: not known, then its box counts.
+    pub points: &'a [Vec<Way>],
 }
 
 /// Several pieces that move in one: the *number* of the largest of them, and the boxes around them

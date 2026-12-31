@@ -730,7 +730,7 @@ impl Living {
         let bone = |at: usize| self.figure.stands_at(&bones[STILL + at].map(f64::from));
         let share = self.figure.share_of(hook, own);
         let matrix = self.figure.where_is(hook, own, bone).filter(|_| share > 0.0)?;
-        Some(Where { matrix, now: own, share })
+        Some(Where { matrix, now: own, share, there: self.figure.there_for(hook, own) })
     }
 
     /// The bones as the card gets them, so many *seconds* after it began to move.

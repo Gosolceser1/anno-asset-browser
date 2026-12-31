@@ -74,6 +74,7 @@ mod flung;
 mod flying;
 mod follows;
 mod framing;
+mod free_area;
 mod front;
 mod glide_film;
 mod graphics;
@@ -157,6 +158,7 @@ mod splashes;
 mod stand_in;
 mod steps;
 mod stills;
+mod streets;
 mod strips;
 mod style_view;
 mod sun_goes;
@@ -350,7 +352,8 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
                 return shelf.model(&name, picks);
             }
             let text = std::fs::read_to_string(&name).map_err(|why| format!("{name}: {why}"))?;
-            shelf.scene(&scene::read(&text)?.1, picks)
+            let own = scene::Kept::read(&text)?;
+            shelf.scene_on(&own.stands, &own.streets, &[], picks)
         }
         _ => Ok(stand_in::model()),
     }

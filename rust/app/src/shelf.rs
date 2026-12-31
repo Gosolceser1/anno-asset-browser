@@ -1,5 +1,6 @@
 //! A game that is open: all that is in it, and its models in the light where they belong.
 //! What the list shows of it: desk/leads.rs.
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
@@ -10,6 +11,7 @@ use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
 use anno_files::field_hands::FieldHands;
 use anno_files::footprints;
+use anno_files::free_area::FreeAreas;
 use anno_files::game::{Game, Which};
 use anno_files::hunters::Hunters;
 use anno_files::layouts::Layouts;
@@ -48,6 +50,7 @@ use crate::planned;
 use crate::plays::Picks;
 use crate::project;
 use crate::splashes::Splashes;
+use crate::streets::{self, Streets, Tiles};
 use crate::thrown::Thrown;
 use crate::window::say;
 
@@ -99,6 +102,8 @@ pub struct Shelf {
     standing: OnceLock<Result<(footprints::Rules, Placement), String>>,
     woodcutters: OnceLock<Result<Woodcutters, String>>,
     hunters: OnceLock<Result<Hunters, String>>,
+    streets: OnceLock<Result<Streets, String>>,
+    free_areas: OnceLock<Result<FreeAreas, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -181,6 +186,8 @@ impl Shelf {
             standing: OnceLock::new(),
             woodcutters: OnceLock::new(),
             hunters: OnceLock::new(),
+            streets: OnceLock::new(),
+            free_areas: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -313,7 +320,7 @@ impl Shelf {
             opening.land = land.or_else(|| {
                 let (gives, comes) = is_bare.then(std::sync::mpsc::channel)?;
                 own.spawn(move || {
-                    on_ground::paints(self, &[(file, Place::default())], Whose::Own, gives)
+                    on_ground::paints(self, (&[(file, Place::default())], &[]), Whose::Own, gives)
                 });
                 Some(comes)
             });
@@ -425,6 +432,12 @@ impl Shelf {
         self.hunters.get_or_init(|| Hunters::read(&self.game)).as_ref().map_err(String::as_str)
     }
 
+    /// What stands in the free ground of its buildings; read once.
+    pub fn free_areas(&self) -> Result<&FreeAreas, &str> {
+        let own = self.free_areas.get_or_init(|| FreeAreas::read(&self.game));
+        own.as_ref().map_err(String::as_str)
+    }
+
     /// How buildings of this game break; read once.
     fn thrown(&self) -> &Thrown {
         self.thrown.get_or_init(|| Thrown::read(&self.game))
@@ -443,6 +456,17 @@ impl Shelf {
         goes: &[(Actor, Place)],
         picks: Picks,
     ) -> Result<Model, String> {
+        self.scene_on(stands, &Tiles::new(), goes, picks)
+    }
+
+    /// The same with the *streets* that lie between them.
+    pub fn scene_on(
+        &self,
+        stands: &[Stand],
+        streets: &Tiles,
+        goes: &[(Actor, Place)],
+        picks: Picks,
+    ) -> Result<Model, String> {
         let one = |own: &Stand| {
             let opening = cast::opening(&own.cfg, &self.game, &self.catalogue);
             (own.clone(), opening)
@@ -457,10 +481,10 @@ impl Shelf {
         let mut model = std::thread::scope(|own| {
             let land = picks.on_ground.then(|| {
                 let (gives, comes) = std::sync::mpsc::channel();
-                own.spawn(move || on_ground::paints_scene(self, stands, gives));
+                own.spawn(move || on_ground::paints_scene(self, stands, streets, gives));
                 comes
             });
-            Model::of_scene(&self.game, &all, &goes, picks, land)
+            Model::of_scene(&self.game, &all, &goes, picks, land, self.lays_streets(streets))
         })?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
@@ -472,6 +496,20 @@ impl Shelf {
             day.falls_on(&model.looks, &self.game);
         }
         Ok(model)
+    }
+
+    /// None: there are none, or it is told why not.
+    fn lays_streets(&self, tiles: &Tiles) -> Option<streets::Laid> {
+        if tiles.is_empty() {
+            return None;
+        }
+        let read = || {
+            Streets::read(&self.game)
+                .inspect_err(|why| say(&format!("NOT FOUND, no street: {why}")))
+        };
+        let own = self.streets.get_or_init(read).as_ref().ok()?.lay(tiles, &self.game);
+        own.notes.iter().for_each(|own| say(&format!("NOT DRAWN: {own}")));
+        Some(own)
     }
 
     /// The house of the start page as this game would draw it, in the light of its first building: that is known then.
@@ -502,6 +540,25 @@ impl Shelf {
         let (region, _) = self.placed(file).ok_or("its region")?;
         let is_of = |map: &str| regions.choose(&[], map).is_some_and(|own| own.0 == region);
         land::laid(&self.game, &self.lands, region, under, whose, is_of)
+    }
+
+    /// Get the grounds of the regions ready that the list has something of, those with the most first, while
+    /// *goes_on*.
+    pub fn readies_grounds(&self, goes_on: impl Fn() -> bool) {
+        let (Some(regions), Some((_, all))) = (&self.regions, self.whole.get()) else { return };
+        let mut many = BTreeMap::new();
+        for own in all.iter() {
+            let (Some(guid), Some(file)) = (own.guid, own.files.first()) else { continue };
+            if let Some((region, _)) = regions.choose(&[guid], file) {
+                *many.entry(region).or_insert(0) += 1;
+            }
+        }
+        let mut order: Vec<_> = many.into_iter().collect();
+        order.sort_by_key(|own| std::cmp::Reverse(own.1));
+        for (number, (region, _)) in order.into_iter().enumerate().take_while(|_| goes_on()) {
+            let is_of = |map: &str| regions.choose(&[], map).is_some_and(|own| own.0 == region);
+            self.lands.gets_ready(&self.game, (number, region), is_of);
+        }
     }
 
     /// Whether an asset with that *file* is a building that may stand on plain land: `Terrain` and

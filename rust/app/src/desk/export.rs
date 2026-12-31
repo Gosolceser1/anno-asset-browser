@@ -363,6 +363,8 @@ mod tests {
                 let lines = RefCell::new(Vec::new());
                 let many = |x: f64| {
                     let at = |x| Stand { cfg: cfg.clone(), x, ..Stand::default() };
+                    // As `exports`: else people stand there by chance, and count as parts.
+                    cast::draws_the_same(&shelf.game);
                     let of = Of::Scene(vec![at(0.0), at(x)]);
                     of.parts("", Picks::default(), &shelf, &lines).unwrap().all.len()
                 };

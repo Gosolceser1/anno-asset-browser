@@ -8,6 +8,7 @@
 //! Anno 117 (0x143509a41). Setting down is told by the picture (`picture/set_down.rs`).
 use std::time::Instant;
 
+use anno_files::game::Which;
 use anno_sound::happens::{What, Whose};
 
 use crate::heard;
@@ -36,24 +37,49 @@ pub enum Act {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cue {
     pub act: Act,
+    pub which: Which,
     pub whose: Whose,
     pub place: [f64; 2],
 }
 
 impl Act {
-    /// None: `anno_sound` has no such list yet.
-    fn what(self) -> Option<What> {
-        match self {
-            Self::Laid => Some(What::Built),
-            _ => None,
-        }
+    /// None: that game plays nothing then, or it is not proven what. Of Anno 117 the lists
+    /// `BLD_Copy` and `BLD_StreetWaypointCancel` are only named so: what plays them is NOT FOUND
+    /// (sound/src/rules_117.rs), and they stay under More > Inspect.
+    fn what(self, which: Which) -> Option<What> {
+        let is_1800 = which == Which::Anno1800;
+        Some(match self {
+            Self::Refused => What::Refused,
+            Self::MoveBegun => What::MoveBegun,
+            Self::GivenBack if is_1800 => What::GivenBack,
+            Self::Copied if is_1800 => What::Copied,
+            Self::Turned => What::Turned,
+            Self::Left => What::Left,
+            Self::Selected => What::Selected,
+            Self::Laid => What::Built,
+            Self::Point => What::WayBegun,
+            Self::PointGone if is_1800 => What::WayGivenUp,
+            Self::GivenBack | Self::Copied | Self::PointGone => return None,
+        })
     }
+}
+
+/// What a building is heard doing that is set down. One that was moved has a sound of its own in
+/// Anno 1800 (event 17); that Anno 117 plays its `BLD_MoveSuccess` then is NOT FOUND, so there it
+/// is heard as a new one.
+pub fn set_down(which: Which, is_moved: bool) -> What {
+    if is_moved && which == Which::Anno1800 { What::Moved } else { What::Built }
 }
 
 impl Cue {
     /// Let it be heard now, on ground of that *level*.
     pub fn sounds(self, level: f64) {
-        let Some(what) = self.act.what() else { return };
+        let what = self.act.what(self.which);
+        crate::journal::tells(&format!(
+            "the sound of {:?}: {what:?} of {:?}",
+            self.act, self.whose
+        ));
+        let Some(what) = what else { return };
         let [x, z] = self.place;
         heard::happens(heard::Noise {
             number: 0,

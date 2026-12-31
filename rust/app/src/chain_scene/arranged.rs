@@ -1,5 +1,5 @@
-//! Which of the arrangements that the games ship for a farm (`anno_files::layouts`) stands in a
-//! chain. The arrangements are the game's; WHICH ONE is OURS: Anno 117 ships up to 102 of a farm,
+//! Which of the arrangements that the games ship for a farm (`anno_files::layouts`) stands there, in
+//! a chain and when it is opened alone. The arrangements are the game's; WHICH ONE is OURS: Anno 117 ships up to 102 of a farm,
 //! in the three cities of its benchmark, drawn around whatever stood there. Until 2026-12-31 the
 //! first one was taken, however ragged: notches, tails and a gap beside the farm.
 //!

@@ -21,18 +21,24 @@
 //! Left out, by name: BlendTerrainGrit and the cliffs, that lie on slopes; parallax, the shadow of the ground on
 //! itself and its normal pages, which are flat here; vegetation, slush and arctic ice, whose numbers come from the
 //! session; and the decals and props of the island.
-use std::collections::VecDeque;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::cfg::{Node, Place};
 use anno_files::game::{Game, Which};
 use anno_files::land::{Land, Paint};
 use anno_files::land_rules::LandRules;
 use anno_files::material::{self, Alpha, Material};
+use anno_files::mounts::Mount;
+use anno_files::rdm;
+use anno_files::small_plants::{Around, Plant, SmallPlants, Tree};
 use anno_files::work_area::Tile;
 use anno_files::zeros::Zeros;
 use anno_render::ground::Cover;
 use anno_render::unpacked::{Pixels, as_file};
+
+use crate::nothing::own_box;
 
 /// Not finer than the games bake it: 512 pixels for the 4 metres of the smallest piece that they draw.
 const FINEST: usize = 128;
@@ -96,6 +102,10 @@ pub struct Laid {
     pub cover: Cover,
     /// By the names that the material has.
     pub pictures: Vec<(String, Vec<u8>)>,
+    /// The island that it was taken from, and where on it the middle of the model lies.
+    island: (Arc<Result<Land, String>>, [f64; 2]),
+    /// The grass and small plants on it, in the space of the game.
+    pub plants: Vec<Mount>,
 }
 
 /// It is painted while the model is read, and sent when it is done; nothing is sent when it was NOT FOUND.
@@ -484,6 +494,9 @@ fn painted(game: &Game) -> Result<Material, String> {
 
 /// A square of the ground of a region, painted whole.
 pub struct Piece {
+    land: Arc<Result<Land, String>>,
+    /// Where it begins on the island.
+    start: [f64; 2],
     rules: LandRules,
     wide: f64,
     side: usize,
@@ -497,11 +510,12 @@ impl Piece {
     /// The middle of that *land*, *wide* metres. *inside*: only that part is needed.
     fn of(
         game: &Game,
-        (region, land): (&str, &Land),
+        (region, own): (&str, &Arc<Result<Land, String>>),
         wide: f64,
         inside: Option<&Inside>,
     ) -> Result<Self, String> {
         let begins = std::time::Instant::now();
+        let land = Result::as_ref(own)?;
         // As `Land::of` lays a piece into the middle of a broad one.
         let start = land.start.map(|own| own + ((land.wide - wide) / 2.0).floor());
         let side = ((wide * FINEST as f64) as usize).min(WIDEST);
@@ -515,7 +529,16 @@ impl Piece {
             baker.all.len(),
             begins.elapsed().as_millis()
         ));
-        Ok(Self { rules: baker.rules, wide, side, sharpest: baker.sharpest, colors, shapes })
+        Ok(Self {
+            land: Arc::clone(own),
+            start,
+            rules: baker.rules,
+            wide,
+            side,
+            sharpest: baker.sharpest,
+            colors,
+            shapes,
+        })
     }
 
     /// The square that *inside* covers, *wide* metres, ending as that says. *from*: where that begins in the piece, in
@@ -576,7 +599,9 @@ impl Piece {
             |place: [f64; 2]| f64::from(u8::from(near(place).any(|own| inside.at(own) > 0.02)));
         let low = inside.start.map(|own| own.floor() - 1.0);
         let cover = Cover::of(low, [wide.ceil() + 3.0; 2], is_there);
-        Ok(Laid { place, material: painted(game)?, cover, pictures })
+        let middle = [0, 1].map(|axis| self.start[axis] + from[axis] - inside.start[axis]);
+        let island = (Arc::clone(&self.land), middle);
+        Ok(Laid { place, material: painted(game)?, cover, pictures, island, plants: Vec::new() })
     }
 }
 
@@ -585,7 +610,7 @@ impl Piece {
 pub struct Pieces {
     /// By their regions, and how wide they were asked for. Err: no island there has so much, which is not looked for
     /// again either.
-    lands: Kept<(String, u64), Result<Land, String>>,
+    lands: Kept<(String, u64), Result<Land, String>, REGIONS>,
     /// By the same.
     whole: Kept<(String, u64), Piece>,
     /// The grounds of single buildings, by the region, the tiles and the rim.
@@ -595,32 +620,71 @@ pub struct Pieces {
 /// So many of each are kept: 52 MB for a piece of `KEPT`, 134 MB for one of a scene, about 47 MB for a ground of 19
 /// metres.
 const MOST: usize = 2;
+/// Of the lands: one for each region of a game, looked for before the first object of it is opened.
+const REGIONS: usize = 6;
 
-/// The last `MOST` of something, the newest first.
-struct Kept<K, T>(Mutex<VecDeque<(K, Arc<T>)>>);
+/// The last `MANY` of something, the newest first.
+struct Kept<K, T, const MANY: usize = MOST>(Mutex<Newest<K, T>>);
 
-impl<K, T> Default for Kept<K, T> {
+/// Each with its key.
+type Newest<K, T> = VecDeque<(K, Making<T>)>;
+
+/// What is being made, or is: who wants the same waits for it, and who wants another does not.
+type Making<T> = Arc<OnceLock<Result<Arc<T>, String>>>;
+
+impl<K, T, const MANY: usize> Default for Kept<K, T, MANY> {
     fn default() -> Self {
         Self(Mutex::default())
     }
 }
 
-impl<K: PartialEq, T> Kept<K, T> {
+impl<K: PartialEq, T, const MANY: usize> Kept<K, T, MANY> {
     /// The one with that *key*, made if it is not there. Who wants the same meanwhile waits for it.
     fn get(&self, key: K, make: impl FnOnce() -> Result<T, String>) -> Result<Arc<T>, String> {
-        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let own = match all.iter().position(|own| own.0 == key).and_then(|at| all.remove(at)) {
-            Some(own) => own,
-            None => (key, Arc::new(make()?)),
+        let making = {
+            let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let own = all.iter().position(|own| own.0 == key).and_then(|at| all.remove(at));
+            let own = own.unwrap_or_else(|| (key, Making::default()));
+            let making = Arc::clone(&own.1);
+            all.push_front(own);
+            all.truncate(MANY);
+            making
         };
-        let found = Arc::clone(&own.1);
-        all.push_front(own);
-        all.truncate(MOST);
-        Ok(found)
+        making.get_or_init(|| make().map(Arc::new)).clone()
     }
 }
 
 impl Pieces {
+    /// Get the ground of that *region* ready before an object is opened: its land and, for the `MOST` that come
+    /// first, *number* by number, the painted piece too. Those are the two long parts of making it.
+    pub fn gets_ready(
+        &self,
+        game: &Game,
+        (number, region): (usize, &str),
+        is_of: impl Fn(&str) -> bool,
+    ) {
+        // What is not there is told with the first object that wants it.
+        if number < MOST {
+            let _ = self.piece(game, region, KEPT, is_of);
+        } else {
+            let _ = self.land(game, region, KEPT, is_of);
+        }
+    }
+
+    /// The painted piece of *wide* metres of that *region*.
+    fn piece(
+        &self,
+        game: &Game,
+        region: &str,
+        wide: f64,
+        is_of: impl Fn(&str) -> bool,
+    ) -> Result<Arc<Piece>, String> {
+        self.whole.get((region.to_owned(), wide.to_bits()), || {
+            let land = self.land(game, region, wide, is_of)?;
+            Piece::of(game, (region, &land), wide, None)
+        })
+    }
+
     /// The land from whose middle a piece of *wide* metres is painted: for all that fit into it the same one, so that
     /// the islands of the region are looked through once.
     fn land(
@@ -674,11 +738,7 @@ pub fn laid(
             whole *= 2.0;
         }
         let from = start.map(|own| own + whole / 2.0);
-        let piece = pieces.whole.get((region.to_owned(), whole.to_bits()), || {
-            let land = pieces.land(game, region, whole, &is_of)?;
-            Piece::of(game, (region, Result::as_ref(&land)?), whole, None)
-        })?;
-        piece.cut(game, &inside, wide, from)
+        pieces.piece(game, region, whole, &is_of)?.cut(game, &inside, wide, from)
     };
     if whose == Whose::Scene {
         return of_kept(OF_SCENE);
@@ -694,15 +754,155 @@ pub fn laid(
             return of_kept(KEPT);
         }
         let land = pieces.land(game, region, wide, &is_of)?;
-        Piece::of(game, (region, Result::as_ref(&land)?), wide, Some(&inside))?
-            .cut(game, &inside, wide, [0.0; 2])
+        Piece::of(game, (region, &land), wide, Some(&inside))?.cut(game, &inside, wide, [0.0; 2])
     })?;
     Ok(Laid::clone(&own))
+}
+
+impl Laid {
+    /// Strew its small plants, as `plants` says.
+    pub fn grows(
+        &mut self,
+        game: &Game,
+        under: (&[Tile], Rim),
+        trees: &[Mount],
+        is_built: &dyn Fn([f64; 2]) -> bool,
+    ) {
+        self.plants = plants(game, self, under, trees, is_built)
+            .inspect_err(|why| {
+                crate::journal::tells(&format!("NOT FOUND, no small plants: {why}"));
+            })
+            .unwrap_or_default();
+    }
+}
+
+/// How far a file of the game reaches to each side of its middle, x, y and z; nothing where that is not known. A .cfg says it
+/// itself, of a .prp the corners of its mesh do.
+fn half(game: &Game, file: &str) -> [f64; 3] {
+    let of_mesh = || {
+        let root = Node::read(&String::from_utf8_lossy(&game.bytes(file).ok()?));
+        let mesh = root.find("meshfilename")?.text.replace('\\', "/").to_lowercase();
+        let mesh = rdm::read(&game.bytes(&mesh).ok()?, false).ok()?;
+        let corners = || mesh.meshes.iter().flat_map(|own| &own.positions);
+        Some([f32::min, f32::max].map(|pick| {
+            [0, 1, 2].map(|axis| corners().map(|own| own[axis]).reduce(pick).unwrap_or(0.0).into())
+        }))
+    };
+    let own = if file.ends_with(".prp") { of_mesh() } else { own_box(game, file) };
+    let [low, high] = own.unwrap_or_default();
+    [0, 1, 2].map(|axis: usize| (high[axis] - low[axis]) / 2.0)
+}
+
+/// What the game strews over that ground: on these *tiles* and as far round them as the *rim* says, beside these *trees*
+/// and not where something is built. The rules: `anno_files::small_plants`.
+/// OURS: the island begins at 0 of the map, for the grid of the plants goes by the places on that.
+fn plants(
+    game: &Game,
+    laid: &Laid,
+    (tiles, rim): (&[Tile], Rim),
+    trees: &[Mount],
+    is_built: &dyn Fn([f64; 2]) -> bool,
+) -> Result<Vec<Mount>, String> {
+    let begins = std::time::Instant::now();
+    let (land, middle) = &laid.island;
+    let land = Result::as_ref(land)?;
+    let name = land.plants.as_ref().ok_or("the set of small plants of the island")?;
+    let own = SmallPlants::read(game, name)?;
+    if let Some(why) = own.lacks() {
+        crate::journal::tells(&format!("NOT FOUND: {why}"));
+    }
+    let here = |at: [f64; 2]| [at[0] - middle[0], at[1] - middle[1]];
+    let halves = RefCell::new(HashMap::new());
+    let half = |file: &str| {
+        *halves.borrow_mut().entry(file.to_owned()).or_insert_with(|| half(game, file))
+    };
+    let tree = |one: &Mount| {
+        let ([x, y, z], [_, turn, _, whole]) = (half(&one.cfg), one.place.rotation);
+        let (sin, cos) = (2.0 * turn * whole, whole * whole - turn * turn);
+        let ([a, high, b], [px, _, pz]) = (one.place.scale, one.place.position);
+        let (x, z) = (x * a, z * b);
+        let wide = (x * cos.abs() + z * sin.abs()).max(x * sin.abs() + z * cos.abs());
+        let is_tall = y * high >= own.least_tree;
+        is_tall.then_some(Tree { at: [px + middle[0], pz + middle[1]], wide })
+    };
+    let trees: Vec<Tree> = trees.iter().filter_map(tree).collect();
+    // The tiles are found by their corner.
+    let there: HashSet<[i64; 2]> =
+        tiles.iter().map(|own| own.middle.map(|own| (own * 2.0).round() as i64)).collect();
+    let round = rim.grown.ceil() as i64;
+    let odd = tiles
+        .first()
+        .map_or([0; 2], |own| own.middle.map(|own| ((own * 2.0).round() as i64).rem_euclid(2)));
+    let is_there = |at: [f64; 2]| {
+        let tile = [0, 1].map(|axis| {
+            let half = odd[axis] as f64 / 2.0;
+            2 * (at[axis] - half).round() as i64 + odd[axis]
+        });
+        let near = (-round..=round).flat_map(|x| (-round..=round).map(move |z| [x, z]));
+        near.filter(|[x, z]| ((x * x + z * z) as f64).sqrt() <= rim.grown.max(0.5))
+            .any(|[x, z]| there.contains(&[tile[0] + 2 * x, tile[1] + 2 * z]))
+    };
+    let ground = |at: [f64; 2]| {
+        let place = here(at);
+        (is_there(place) && !is_built(place)).then(|| land.ground(at))
+    };
+    let is_free = |tile: [i32; 2]| !is_built(here(tile.map(|own| f64::from(own) + 0.5)));
+    let reaches = |file: &str| half(file).iter().map(|own| own * own).sum::<f64>().sqrt();
+    let end = |axis: usize, pick: fn(f64, f64) -> f64| {
+        tiles.iter().map(|own| own.middle[axis]).reduce(pick).unwrap_or_default() + middle[axis]
+    };
+    let beyond = rim.grown + 0.5;
+    let low = [0, 1].map(|axis| end(axis, f64::min) - beyond);
+    let high = [0, 1].map(|axis| end(axis, f64::max) + beyond);
+    let around = Around { trees: &trees, ground: &ground, is_free: &is_free, reaches: &reaches };
+    let found = own.strewn(low, high, &around);
+    let mount = |own: &Plant| {
+        let mut place = own.place;
+        place.position[0] -= middle[0];
+        place.position[2] -= middle[1];
+        Mount { cfg: own.file.to_owned(), place, joint: None, label: "small plants".into() }
+    };
+    let mut kinds = BTreeMap::new();
+    for own in tiles {
+        let at = [0, 1].map(|axis| own.middle[axis] + middle[axis]);
+        *kinds.entry(land.ground(at)).or_insert(0) += 1;
+    }
+    crate::journal::tells(&format!(
+        "{}; {} of them beside {} trees, in {} ms; tiles by their GroundType: {kinds:?}",
+        own.told(),
+        found.len(),
+        trees.len(),
+        begins.elapsed().as_millis()
+    ));
+    Ok(found.iter().map(mount).collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Who opens an object while the land of another region is looked for does not wait for that.
+    #[test]
+    fn who_wants_another_does_not_wait() {
+        let kept: Kept<u8, u8> = Kept::default();
+        let (begun, told) = std::sync::mpsc::channel();
+        let (go, goes) = std::sync::mpsc::channel::<()>();
+        std::thread::scope(|scope| {
+            let slow = scope.spawn(|| {
+                let make = move || {
+                    begun.send(()).unwrap();
+                    goes.recv().unwrap();
+                    Ok(1)
+                };
+                *kept.get(1, make).unwrap()
+            });
+            told.recv().unwrap();
+            assert_eq!(*kept.get(2, || Ok(2)).unwrap(), 2);
+            go.send(()).unwrap();
+            assert_eq!(slow.join().unwrap(), 1);
+        });
+        assert_eq!(*kept.get(1, || Err("made twice".into())).unwrap(), 1);
+    }
 
     /// The normal maps lean away from what rises in the heights beside them: red along a row, green down the rows. So
     /// the slopes that are taken from heights here lean the same way.
@@ -758,7 +958,7 @@ mod tests {
 
     #[test]
     fn what_was_made_last_is_not_made_again() {
-        let (kept, made) = (Kept::default(), std::cell::Cell::new(0));
+        let (kept, made) = (Kept::<_, _>::default(), std::cell::Cell::new(0));
         let get = |key: i32| {
             let make = || {
                 made.set(made.get() + 1);
