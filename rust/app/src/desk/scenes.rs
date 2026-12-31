@@ -57,11 +57,21 @@ pub enum Act {
 /// The objects of a scene, all of one game, and the streets between them.
 type Scene = (Which, Vec<Stand>, Laid);
 
+/// What was there before a change.
+struct Before {
+    /// What the change was.
+    what: String,
+    scene: Scene,
+    /// That scene was a chain, with its carts.
+    chain: Option<Chain>,
+    carts: Option<Arc<Carts>>,
+}
+
 #[derive(Default)]
 pub struct Scenes {
     now: RefCell<Option<Scene>>,
     /// What was there before each change, and what that change was.
-    before: RefCell<Vec<(String, Scene)>>,
+    before: RefCell<Vec<Before>>,
     /// What the .ifo files say that were read for it: one of Anno 117 has 102 MB.
     read: RefCell<HashMap<(&'static str, String), Rc<Markers>>>,
     /// The number of the last question where a chain stands.
@@ -169,7 +179,8 @@ impl Scenes {
             return;
         }
         let mut before = self.before.borrow_mut();
-        before.push((what.into(), (which, old, lay)));
+        let (chain, carts) = (self.chain(), self.carts());
+        before.push(Before { what: what.into(), scene: (which, old, lay), chain, carts });
         let extra = before.len().saturating_sub(STEPS);
         before.drain(..extra);
         self.now.replace((!all.is_empty()).then_some((which, all, laid)));
@@ -181,7 +192,7 @@ impl Scenes {
     /// The change that would be undone in that game.
     fn last(&self, which: Which) -> Option<String> {
         let before = self.before.borrow();
-        before.last().filter(|own| own.1.0 == which).map(|own| own.0.clone())
+        before.last().filter(|own| own.scene.0 == which).map(|own| own.what.clone())
     }
 
     /// What its .ifo says, read once.
@@ -555,7 +566,7 @@ impl State {
     /// The scene as it was before its last change.
     fn undoes_scene(&self) {
         let own = self.undoes().and_then(|_| self.scenes.before.borrow_mut().pop());
-        let Some((what, (which, all, laid))) = own else { return };
+        let Some(Before { what, scene: (which, all, laid), chain, carts }) = own else { return };
         let is_empty = all.is_empty();
         let is_same = !is_empty && self.stands() == all;
         if is_empty {
@@ -569,7 +580,9 @@ impl State {
             }
             return self.say(format!("Undone: {what}"));
         }
-        self.scenes.ends_chain();
+        // One that was a chain is one again, with its carts.
+        self.scenes.chain.replace(chain);
+        self.scenes.carts.replace(carts);
         if !is_empty {
             self.shows_scene(false);
         } else {
@@ -699,6 +712,9 @@ mod tests {
         all.chain.replace(Some(own));
         all.takes(game, vec![Stand { cfg: "data/a.cfg".into(), ..Stand::default() }], "Move");
         assert_eq!(all.chain(), None);
+        // The step back knows it.
+        let before = all.before.borrow();
+        assert_eq!(before[0].chain.as_ref().map(|own| &own.name[..]), Some("Wool"));
     }
 
     #[test]
