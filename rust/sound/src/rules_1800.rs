@@ -465,6 +465,12 @@ impl Rules for Sounds {
                 &["buildingruined", DESTROYED]
             }
             What::Ruined | What::Shot => &[DESTROYED],
+            // `ActivateFromRuinState` tells 23 (0x140cf1604), for which the table takes +0x2C8 (0x140dba24f). What
+            // has no ruin is never repaired in the game; in a show it stands again, and ours is that of one built.
+            What::Repaired if self.index.has_ruin(guid) => {
+                &["buildingrepaired", "constructionsounds/buildsuccessful"]
+            }
+            What::Repaired => &["constructionsounds/buildsuccessful"],
             // One building alone: 0x14027ef72 hands 37FF0h to 0x140c16b80, whose bit 5 lets 0x140c14892 play event 7.
             // With more than one at [r15+0E8h] it is 37FD0h, without that bit: whoever tells this leaves those out.
             What::Removed => &[DESTROYED],
