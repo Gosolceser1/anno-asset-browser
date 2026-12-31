@@ -5509,7 +5509,10 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         TIMER if word == SETTLED => {
             KillTimer(window, SETTLED);
-            state.opens_first();
+            // While one builds, what was found goes into the hand by a click or Enter only.
+            if !state.building.is_on() {
+                state.opens_first();
+            }
         }
         TIMER if word == REST => {
             if state.bar_rests.looks(state.picture.get()) {

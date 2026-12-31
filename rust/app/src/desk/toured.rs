@@ -272,6 +272,7 @@ impl State {
         let waits =
             |own: &super::Object| !own.is_shown && own.why.is_empty() && has_model(&own.file);
         self.jobs.runs()
+            || self.judging.is_asked()
             || !self.reads.borrow().is_empty()
             || self.step.borrow().is_some()
             || self.object.borrow().as_ref().is_some_and(waits)

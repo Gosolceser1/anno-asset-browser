@@ -44,6 +44,12 @@ pub struct Judging {
     is_asked: Cell<bool>,
 }
 
+impl Judging {
+    pub fn is_asked(&self) -> bool {
+        self.is_asked.get()
+    }
+}
+
 /// The two entries of the View menu; grey where no building is open.
 pub fn lines(has: bool, own: Option<JudgedBy>) -> [Line; 2] {
     let of = |text, by| {
@@ -66,7 +72,8 @@ fn legend(all: &Marks, by: JudgedBy) -> String {
         JudgedBy::Sharpness => ("blurred", "sharper than the game's"),
         JudgedBy::Brightness => ("darker than the game's", "brighter than the game's"),
     };
-    format!("Green: like the game's ({fits}). Blue: {few} ({little}). Orange: {many} ({much})")
+    let judged = format!("Green: like the game's ({fits}). Blue: {few} ({little}). Orange: {many}");
+    format!("{judged} ({much}). Grey: not compared, as pictures that many objects share")
 }
 
 impl State {
