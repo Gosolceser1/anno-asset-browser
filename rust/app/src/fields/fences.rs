@@ -18,7 +18,7 @@ struct Kind {
 }
 
 /// The letter and the three digits before `_v1.cfg`, or before `.cfg`.
-fn named(path: &str) -> Option<(char, usize)> {
+pub fn named(path: &str) -> Option<(char, usize)> {
     let own = path.strip_suffix(".cfg")?;
     let own = match own.len().checked_sub(3).and_then(|at| own.split_at_checked(at)) {
         Some((own, ending)) if ending.starts_with("_v") => own,
@@ -31,6 +31,8 @@ fn named(path: &str) -> Option<(char, usize)> {
 pub struct Fences<'a> {
     rules: &'a Rules,
     kinds: Vec<Kind>,
+    /// What stands between two pieces of a run, where the folder has corners (list 5 at 0x142639d9c); empty: nothing.
+    pub posts: Vec<usize>,
     /// Files for corners (`c`) or with other names: not laid.
     pub others: usize,
 }
@@ -45,13 +47,13 @@ pub struct Grid<'a> {
 }
 
 impl Grid<'_> {
-    fn tiles(&self) -> [i32; 2] {
+    pub fn tiles(&self) -> [i32; 2] {
         let rows = self.covers.len().checked_div(self.wide).unwrap_or(0);
         [(self.wide / 4) as i32, rows as i32]
     }
 
     /// Whether it covers that part of a tile of the island.
-    fn has(&self, [x, z]: [i32; 2], part: usize) -> bool {
+    pub fn has(&self, [x, z]: [i32; 2], part: usize) -> bool {
         let [x, z] = [x - self.corner[0], z - self.corner[1]];
         let [wide, rows] = self.tiles();
         let is_inside = (0..wide).contains(&x) && (0..rows).contains(&z);
@@ -127,7 +129,7 @@ impl<'a> Fences<'a> {
             (long > 0 && (is_slanted || letter == 's')).then_some(Kind { file, long, is_slanted })
         });
         let kinds: Vec<_> = kinds.collect();
-        Self { rules, others: files.len() - kinds.len(), kinds }
+        Self { rules, others: files.len() - kinds.len(), kinds, posts: Vec::new() }
     }
 
     /// The fence around *own*, none where one of the *others* goes on. Also how many stretches stay
@@ -179,6 +181,12 @@ impl<'a> Fences<'a> {
             let eighths = (line.turn + 4 * side as u8) & 7;
             found.push(Piece { file: own.file, place, eighths });
             at += long;
+            if at < ends && !self.posts.is_empty() {
+                // Every folder that is shipped has one; how the number of the tile goes on here was not followed.
+                let place = [0, 1].map(|own| line.begins[own] + at as f32 * line.way[own]);
+                let one = ((share * self.posts.len() as f32) as usize).min(self.posts.len() - 1);
+                found.push(Piece { file: self.posts[one], place, eighths });
+            }
         }
         ends - at
     }

@@ -33,7 +33,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
-- OPEN, Anno 117: a quay opens without the walls at its edge (`FencePath`); see "Mods that only change settings, and the grounds of Anno 117 in the list".
+- SOLVED 2026-12-31, was OPEN, Anno 117: a quay opens without the walls at its edge (`FencePath`); see "Mods that only change settings, and the grounds of Anno 117 in the list".
 - OPEN, Anno 1800: what a mod changes in the tooltips (`export.bin.xml`) is not made, as that file is no text; nothing in the viewer reads it. See "The mods that are installed here, and mods in the viewer".
 - OPEN, both games: the modules of a building (fields, wings, enclosures) are named on the card and in the Debug report, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". Layouts from the games' own files can be read for 8 of 61 buildings of Anno 1800 and 21 of 45 of Anno 117. How the game lays them by itself waits for jobs 96 and 97.
 - OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
@@ -1804,6 +1804,9 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
     and [rsp+5Ch] where only the one below is (part 3 of the tile at z). It fills the first by its first loop, turned 180 degrees (half of it, 1.57079637, at
     0x142639bbd), the second by its second loop, turned 0 (half of it, 3.14159274, at 0x14263a187: a whole circle). So does `fences.rs`. **Job 260 has the
     two sides the other way round: WRONG, 2026-12-31.** Its tables of corners and names are the same as those read here.
+    `checks` read all four functions again the same day: `fences.rs` turns them right.
+  - **BUILT 2026-12-31**: `app/src/fields/corners.rs` reads the tables from the exe and sets the corners, `fences.rs` the posts, `fields::ground`
+    puts the walls around every ground that has a `FencePath`. The fences of farms have no such files: their 1,959 pieces are the same as before.
 - **DONE 2026-12-31: a mod that changes only the trees of a region opens on the building that plants them** (`modded::opens`, `planted_by`), no
   longer on one tree. Its work area grows the mod's list: 224 tiles of Production Forest Roman Celtic Wood, one kind of tree without the
   mod, many with it (two pictures, looked at). OPEN: the window shows the area only where "with its work area" is chosen.

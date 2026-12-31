@@ -1,6 +1,7 @@
 //! A building with what was built for it, as the game itself ships that arrangement
 //! (`anno_files::layouts`): the fields around a farm, the wings of the Palace, the enclosures of a
 //! zoo. It becomes a scene of objects, the building first and unturned in the middle.
+use anno_files::catalogue::Ground;
 use anno_files::game::Game;
 use anno_files::layouts::{Drawn, Layout, Layouts, Placed};
 use anno_files::modules::Owners;
@@ -10,9 +11,11 @@ use anno_files::scene::Stand;
 use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
+use corners::{Corners, Table};
 use fences::{Fences, Grid};
 use pieces::{Folder, Piece, Rules};
 
+mod corners;
 mod fences;
 pub mod pieces;
 
@@ -150,25 +153,55 @@ fn placed(field: &Drawn, piece: &Piece) -> Placed {
     Placed { guid: field.guid, place: [x + right, 0.0, z + down], turn, ..Placed::default() }
 }
 
-/// A ground laid from the pieces *files* over the parts that *covers* names (`Field`), *wide* tiles in a row, with its
-/// middle in the middle. Also how many tiles stay without a piece. The rule is that of a farm's field
+/// A *ground* laid over the parts that *covers* names (`Field`), *wide* of them in a row, with its middle in the middle,
+/// and the walls along its edge. Also what of it is not drawn. The rule is that of a farm's field
 /// (0x142637630 has one caller, which goes through quays, patterns and fields alike: `assets-and-packages.md`).
 pub fn ground(
     game: &Game,
-    files: &[String],
-    is_directed: bool,
+    ground: &Ground,
     covers: &[bool],
     wide: usize,
-) -> Result<(Vec<Stand>, usize), String> {
-    let rules = Program::open(&game.exe()).and_then(|exe| Rules::read(&exe))?;
-    let (found, bare) = Folder::new(&rules, is_directed, files).laid(covers, wide, [0, 0]);
+) -> Result<(Vec<Stand>, Vec<String>), String> {
+    let exe = Program::open(&game.exe())?;
+    let rules = Rules::read(&exe)?;
+    let (found, bare) =
+        Folder::new(&rules, ground.is_directed, &ground.files).laid(covers, wide, [0, 0]);
     let tiles = wide / 4;
     let middle = [tiles, covers.len() / wide].map(|own| own as f32 / 2.0);
-    let one = |piece: &Piece| {
+    let one = |piece: &Piece, files: &[String]| {
         let turn = f32::from(piece.eighths) * std::f32::consts::FRAC_PI_4;
         stand(&files[piece.file], [0, 1].map(|at| piece.place[at] - middle[at]), turn)
     };
-    Ok((found.iter().map(one).collect(), bare))
+    let mut stands: Vec<_> = found.iter().map(|own| one(own, &ground.files)).collect();
+    let mut lacks = Vec::new();
+    if bare > 0 {
+        lacks.push(format!("{bare} tiles of the ground that no piece fits on"));
+    }
+    if !stands.is_empty() && !ground.walls.is_empty() {
+        let own = Grid { covers, wide, corner: [0, 0] };
+        let mut walls = Fences::new(&rules, &ground.walls);
+        let mut set = Vec::new();
+        if walls.others > 0 {
+            match Table::read(&exe) {
+                Ok(table) => {
+                    let corners = Corners::new(&rules, &table, &ground.walls);
+                    walls.posts = corners.posts();
+                    walls.others -= corners.many();
+                    set = corners.around(&own, &[]);
+                }
+                Err(why) => lacks.push(why),
+            }
+        }
+        let (runs, open) = walls.around(&own, &[]);
+        stands.extend(runs.iter().chain(&set).map(|own| one(own, &ground.walls)));
+        for (many, what) in [
+            (walls.others, "files of its walls whose names say no place"),
+            (open, "stretches of its edge that no wall is short enough for"),
+        ] {
+            lacks.extend((many > 0).then(|| format!("{many} {what}")));
+        }
+    }
+    Ok((stands, lacks))
 }
 
 /// That building with it, for --fields and for a test.
