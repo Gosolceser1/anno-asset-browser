@@ -12,7 +12,6 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ### Added
 - Build mode: while a street is pulled, the line at the bottom says its length and its price in the game, for example "9 new tiles · 23 Coins" (Anno 1800) or "11.0 tiles long · about 55 Denarii" (Anno 117). Only what is new is counted.
-- A saved scene with laid streets shows them as the game's own pieces, in both games (Anno 117's bends still leave a notch).
 - Anno 117: around a building with a free work area stand the things that the game puts there (hives, ponies, cockles, hippos ...), and its workers walk from one to the next, work there and go home. The apiary has 8 hives and 2 beekeepers.
 - Build mode: Shift+drag with an empty hand frames buildings and streets; C copies them, M moves them, R turns the whole group.
 - Build mode: a field, wing or enclosure from the list goes to a building of its own that stands there and belongs to it.
