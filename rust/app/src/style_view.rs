@@ -16,8 +16,9 @@ use crate::window::say;
 use crate::wishes::Sees;
 
 /// Of the *objects* that are shown. It takes seconds, and minutes where the game was not measured before: not for the
-/// window's own thread. Then what went wrong with the file of what was measured.
-pub fn marks(shelf: &Shelf, objects: &[String]) -> Result<(Arc<Marks>, Option<String>), String> {
+/// window's own thread. Then what there is to tell: which was not compared and why,
+/// and what went wrong with the file of what was measured.
+pub fn marks(shelf: &Shelf, objects: &[String]) -> Result<(Arc<Marks>, Vec<String>), String> {
     let unpack =
         |file: &[u8]| Pixels::read(file, style_looks::SIDE).map(|own| (own.across, own.own));
     let own = if shelf.game.which == Which::Anno117 { "style-117.list" } else { "style-1800.list" };
@@ -26,7 +27,9 @@ pub fn marks(shelf: &Shelf, objects: &[String]) -> Result<(Arc<Marks>, Option<St
     let (reports, unkept) = style_report::judged(&shelf.game, objects, with)?;
     let mut all = Marks::default();
     reports.iter().for_each(|own| all.takes(&own.marks));
-    Ok((Arc::new(all), unkept))
+    let not = reports.iter().filter(|own| own.marks == Marks::default());
+    let not = not.flat_map(|own| own.about.iter().map(|why| format!("{}: {why}", own.cfg)));
+    Ok((Arc::new(all), not.chain(unkept).collect()))
 }
 
 /// `--check` with `--sees sharpness` or `brightness`: judged before the first picture, and told how much was found.
@@ -38,7 +41,7 @@ pub fn told(shelf: Option<&Shelf>, model: &mut Model) -> Result<(), String> {
         }
     });
     let (Some(shelf), Some(by)) = (shelf, by) else { return Ok(()) };
-    let (own, unkept) = marks(shelf, std::slice::from_ref(&model.path))?;
+    let (own, tells) = marks(shelf, std::slice::from_ref(&model.path))?;
     let count = |mark| own.count(by, mark);
     say(&format!(
         "{by:?}: {} pictures fit, {} have too little, {} too much",
@@ -46,7 +49,7 @@ pub fn told(shelf: Option<&Shelf>, model: &mut Model) -> Result<(), String> {
         count(Mark::TooLittle),
         count(Mark::TooMuch)
     ));
-    unkept.iter().for_each(|why| say(why));
+    tells.iter().for_each(|why| say(why));
     model.marks = Some(own);
     Ok(())
 }
