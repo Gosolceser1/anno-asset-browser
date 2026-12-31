@@ -450,6 +450,43 @@ C13), then what he reported from his own screen, then the rest. Merges go on as 
   stays as he chose on 2026-12-20 (no sea drawn). Nobody builds a shore or sea, for one building or a chain, until he asks; S35
   only counts which chain buildings ask for coast or water.
 
+**Where our docs already answer open jobs (sweep of 2026-12-30, 23:00; user: "you see I collected a lot of things in md files, you
+just have to look and find it").** Leads, each to be read again in today's exe before it is built on (section 3). Short names:
+BITS = anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md, STATE = anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md,
+SH117 = anno117/engine/rendering/ANNO117-06-SHADERS.md, and in shared/fixes/: ANIM animation-and-feedback, SOUND sound, ASSETS
+assets-and-packages, GROUND ground-water-and-placement, PART particles-and-effects, PERF performance, RENDER
+rendering-and-materials.
+
+| Job | The docs hold it in | Covered |
+|---|---|---|
+| F64, D25 street pieces and picture | STATE "Job 227" (a)(b)(c); BITS "Job 218", "Job 201", "Job 228A"; ANNO1800-TERRAIN-MAP.md Job 89 (a street without .cfg) | nearly all |
+| W37 laying streets, rails, quays | STATE 227 (e) with checks' WRONG lines, Job 168, rails Job 175; BITS Job 169, 228C, Job 178; GROUND "Job 226" | most |
+| S36 carts and trains | STATE 227 (d)(f), Jobs 127, 129, 144; BITS Jobs 130, 131, 133, 143, 145, 156, 228B; ANIM "Job 219" (keeping apart) | most; gaps = job 234 |
+| S35, F63 own land, shared area | GROUND "Job 230" A to E (a shared tile weighs 1/(1+cover); a second radius of the same category is refused; 117 its own rule); anno1800/gameplay/free-area.md; STATE Job 119; BITS Job 196; ANIM job 120 | all of the rule; 230 unchecked |
+| S33 smooth people and carts | ANIM "Job 231", "Job 232"; STATE Job 204 (lane offset) | most |
+| S34, S21 field people differ | ANNO1800-FEEDBACK-MAP.md "Job 146"; BITS "Job 147"; ANIM Job 203 (vehicles), Job 216 (animals) | part |
+| S37 things in a free work area | ANIM last section (main, shipped files); BITS "Job 134" | data all; exe = job 235 |
+| D26 grass and small plants | SH117 "Job 205"; STATE "Job 179"; ANNO1800-VEGETATION-MAP.md; ANNO1800-PROPS-MAP.md; ANNO1800-ISLAND-DATA-MAP.md "Grass occupancy grid" | most |
+| D22, S31 collapse looks | SH117 Job 213; BITS Job 213, Job 220; STATE Job 213 | most |
+| W38 sounds at the action | SOUND "Job 208" (117 and 1800 parts), Job 217 (taking away) | most; gaps = job 233 |
+| W17 clock and speeds | ANIM Job 232; ANNO1800-LIGHTING-MAP.md and ANNO117-06-ATMOSPHERE.md (job 102); STATE Job 185; BITS Job 184 | all of the rule |
+| F62 fields go before the farm | ASSETS "Job 222"; STATE and BITS "Job 207" | all of the order |
+| F61 mods | ASSETS "F61, steps 1 to 3"; GROUND 226; ANNO117-07-EXECUTABLE.md Jobs 154, 159, 165; ANNO1800-FILE-TYPE-ENGINE-MAP.md Job 153 | most |
+| Building plot, modules | STATE Jobs 96, 137, 139, 140; BITS Jobs 97, 138 | rules most |
+| Chain as a scene | ASSETS F40, Job 108, Job 109; STATE 227 (g) | most; where they stand is ours |
+| Blueprints, build grid (D11) | SH117 Job 111, Job 113; ANNO1800-MATERIALS-SHADERS-MAP.md Job 110, Job 112 | all of the decode |
+| Wave particles, lights on people, one-shot effects | ANIM Jobs 189, 190, 191 | most; to build |
+| SMAA, colour table | anno117/engine/rendering/ANNO117-TAA.md; BITS Job 199 | SMAA most, table all; DLSS shift none |
+| Mine rails, bridges, troop banner | STATE Job 197; ASSETS; BITS Job 198 | most |
+| Voice limits, echo | ANIM Job 194; SOUND job 54 | most |
+| Dromedary; baked poses | ANIM Job 193; Job 192 | all |
+| Rocket firework; ice floe | PART and ANIM Job 188; RENDER (ice floe: shipped so) | all |
+
+Nothing found in the docs: `heavy_04` orange at night and the two gun textures not drawn; the fixed onager's banner; water ray
+over island heights; `cUpscaleMipBias` under DLSS; sound for more than two loudspeakers; Blender's bumps upside down, parallax,
+glow; why assemble shows draw up to 22 times. Stale lines in this file (F45/F46 built; the v0.0.16 memory line solved; Job 192
+marked WRONG here but right in its section): mend when next touched.
+
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
 - [x] The GitHub release of v0.0.15 (program zip, docs zip): waits for the user's sign-in of `gh`.
