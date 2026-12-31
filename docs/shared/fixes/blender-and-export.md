@@ -19,6 +19,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [What the installed Blender 5.3.1 can do (F60, step 0, tried 2026-12-30)](#what-the-installed-blender-531-can-do-f60-step-0-tried-2026-12-30)
 - [What the corners say of wind and ground is in the file (F60, step 1, 2026-12-30)](#what-the-corners-say-of-wind-and-ground-is-in-the-file-f60-step-1-2026-12-30)
 - [The wind moves plants, fields and rippling cloth in Blender (F60, step 2, 2026-12-30)](#the-wind-moves-plants-fields-and-rippling-cloth-in-blender-f60-step-2-2026-12-30)
+- [Windows by night, brighter gusts and small waves in Blender (F60, step 3, 2026-12-30)](#windows-by-night-brighter-gusts-and-small-waves-in-blender-f60-step-3-2026-12-30)
 
 ## Open issues
 
@@ -300,7 +301,60 @@ What follows for the next steps:
   keeps its direction; in the game it turns now and then. The region is chosen by the path of the object, as in the viewer when no asset
   names one.
 - **CLOSE, not exact:** the ripples read their picture at a quarter of its size; Blender's copy is averaged from the large one, the game has its own.
-- **Still in "Not in the file"**, each by name: cloth that hangs and blows by itself (cloth.fx), small waves that the wind draws on a surface, gusts that make
+- **Replaced by step 3 for the last two.** Then still in "Not in the file", each by name: cloth that hangs and blows by itself (cloth.fx), small waves that the wind draws on a surface, gusts that make
   plants brighter. They replace the one line "wind or a river that moves it".
 - NOT checked: a look in Blender's window or a rendered picture; an object whose mesh hangs on joints; how fast it plays in a large scene. One
   model file that is there with several materials moves as the first of them, and Blender's log says so.
+
+## Windows by night, brighter gusts and small waves in Blender (F60, step 3, 2026-12-30)
+
+- **DONE, both games:** three more lines are gone from "Not in the file", because Blender shows them:
+  - *Windows that shine by night.* The scene has an empty "Night"; its property `night` goes from 0 (the day, as it opens) to 1 (midnight). Which third of
+    its windows an object lights is chance, as in the games. Anno 1800 has `electricity` beside it: 1 gives the colour of a house with electricity.
+  - *Gusts that make plants and fields brighter.* They move with the wind of step 2.
+  - *Small waves that the wind draws on sails, flags and tents*, also where the mesh itself does not move.
+- **The formulas are the games' own**, taken out of each game's shipped shader source when the file is written, as in step 2:
+
+| Game | What | Lines of the game | Our reader |
+|---|---|---|---|
+| Anno 1800 | windows | behind `NIGHT_GLOW_ENABLED`, model_common.fxh | `rust/files/src/nodes/night.rs` |
+| Anno 117 | windows | the same place, then `ApplyNightGlow`, gbuffer.fxh | `rust/files/src/nodes/night.rs` |
+| both | gusts | `colorBoost` of `ComputeFieldWind` (1800) and of `ComputeWind` (117) | `rust/files/src/nodes/wind.rs` |
+| both | small waves | `ApplyWindRipplesPS`, functions_environment.fxh; `RIPPLES_ENABLED` of cloth.fx | `rust/files/src/nodes/waves.rs` |
+
+- **Windows, written out.** *g* is the picture of the windows in the object's colour (red, green or blue), *d* the day (1 at noon, 0 at midnight),
+  *E* `cEmissiveColor`, *N* `cNightGlowBrightness`, *B* `cGlowBrightness` (both from the light of the region at midnight), *C* the colour of windows:
+  - below 0.35, g becomes (g / 0.35)^2 * 0.35;
+  - Anno 117 only: g = g * grey(E) / 4, kept in 31 steps as in its G-buffer;
+  - lit = saturate((g - d^2) * 4);
+  - light = mix(grey(colour) * C, colour, saturate((d - 0.9) / 0.1)) * lit * N * B, in Anno 1800 also times E.
+- **Gusts, written out:** the colour is multiplied by 1 + length(displacement) * `cWindColorBoost` in Anno 1800's fields, and by
+  1 + (gust - 1) * `cWindColorBoost` * strength * 0.5 in Anno 117.
+- **Small waves, written out:** the picture is read twice, at place * tiling moved by -0.05 and by +0.015 times speed times how far the wind has blown (cloth.fx:
+  +0.05 and -0.015 times speed times the seconds, along x). waves = (2 * first - 1) * (2 * second - 1); normal.xy += waves.xy * intensity, for the first
+  kind also times saturate(strength); then normalized. The x and y are those of the world, as the games have it.
+- **Where it is in the file:** windows once in `asset.extras.annoRda.night` (`rust/export/src/windows.rs`), waves among the steps of `annoRda.wind`; each material has
+  its numbers and picture in `extras.annoRda.night` and `extras.annoRda.wind.waves`. `blender_night.py` and `blender_wind.py` in
+  `tools/blender-scripts/` make the nodes. The add-on's own light of windows shone by day too and at another strength; it is taken out where this one is.
+- **Measured** in Blender 5.3.1 without a window: what Blender works out for each pixel (baked) or corner against the shader text worked out by hand.
+
+| What | Object | Pixels or corners | 99 of 100 below | Worst | Beside |
+|---|---|---|---|---|---|
+| windows, 1800 | residence_tier03_5 | 32,022 | 7e-8 | 0.045 | light up to 0.72 |
+| windows, 1800 | residence_colony01_tier03_estate03, 8 models | 2,841 each | 0.0024 | 0.03 | light up to 6.6 |
+| windows, 117 | residence_tier01_03 | 35,336 | 0 | 0.0092 | light up to 0.097 |
+| gusts, 1800 | production_colony02_01_field_03 | all corners | - | 4.7e-6 | 0.34 more |
+| gusts, 117 | dead_tree_03b | all corners | - | 6.4e-5 | 0.12 more |
+| small waves, 1800 | wish_wall | 207,639 | 4.2e-6 | 8.2e-6 | turns by up to 0.19 |
+| waves of cloth, 1800 | quest_tent_01_damaged | 42,493 | 1.7e-5 | 0.017 | turns by up to 0.34 |
+| small waves, 117 | is_geirr_military_shipyard, 4 materials | 126,422 | 1.5e-5 | 2.8e-5 | turns by up to 0.4 |
+
+  The worst pixels of the windows lie at the edges of the lit panes (INFERRED: rounding of the place in the picture). The waves were measured with holes
+  closed and without shine: Blender gives a hole no normal of ours, and bends the normal of what shines when it is baked.
+- The add-on's way of opening gives the same: windows of three objects, waves of the wall; there the 15 % of its pixels that are holes stay unturned.
+- Six objects opened the add-on's way pass our check that saves, opens again and writes a .cfg: nothing lost, no warnings.
+- **How often it was missing**, over 1,322 .cfg files of Anno 1800 and 1,276 of Anno 117: light by night 215 and 47, brighter gusts 60 and 291, small waves
+  97 and 126. All are 0 now.
+- **CLOSE, not exact:** what glows by day too keeps its colour there by night, the games tint it with the windows. The strengths N and B are those of
+  midnight at every hour. Our lamps in Blender are not the game's light, so how bright windows look beside the walls differs.
+- NOT checked: a rendered picture and a look in Blender's window; a cloth of Anno 117 with such waves (none among those looked at).

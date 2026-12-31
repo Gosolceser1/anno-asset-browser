@@ -309,12 +309,13 @@ fn what_an_asset_puts_on_an_object_is_in_its_file() {
 #[test]
 #[ignore = "needs both games"]
 fn each_way_of_the_wind_is_in_a_file() {
-    use anno_files::nodes::wind;
+    use anno_files::nodes::{waves, wind};
     /// So many .cfg files are looked into, spread over the whole list.
     const LOOKED: usize = 1500;
     for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
         let game = Game::open(folder.as_ref()).unwrap();
-        let ways = wind::read(&game).unwrap_or_else(|why| panic!("{why}"));
+        let mut ways = wind::read(&game).unwrap_or_else(|why| panic!("{why}"));
+        ways.extend(waves::read(&game).unwrap_or_else(|why| panic!("{why}")));
         let mut names: Vec<&str> = game.names().filter(|own| own.ends_with(".cfg")).collect();
         names.sort_unstable();
         let step = (names.len() / LOOKED).max(1);
@@ -322,7 +323,8 @@ fn each_way_of_the_wind_is_in_a_file() {
         for name in names.into_iter().step_by(step) {
             let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
             let parts = whole(name, &Around::default(), &wish, &game).all;
-            for way in parts.iter().flat_map(|own| own.materials.iter()).filter_map(wind::moves) {
+            let materials = parts.iter().flat_map(|own| own.materials.iter());
+            for way in materials.flat_map(|own| [wind::moves(own), waves::draws(own)]).flatten() {
                 let best = found.entry(way).or_insert((usize::MAX, name));
                 if parts.len() < best.0 && parts.len() > 1 {
                     *best = (parts.len(), name);
@@ -368,6 +370,63 @@ fn each_way_of_the_wind_is_in_a_file() {
                 game.which,
                 way.name,
                 strength.len(),
+                report.left_out
+            );
+        }
+    }
+}
+
+/// For ANNO_GLB: the smallest object with windows that shine by night, and one with many of them.
+#[test]
+#[ignore = "needs the games"]
+fn windows_that_shine_by_night_are_in_a_file() {
+    const LOOKED: usize = 1500;
+    for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+        let game = Game::open(folder.as_ref()).unwrap();
+        let mut names: Vec<&str> = game.names().filter(|own| own.ends_with(".cfg")).collect();
+        names.sort_unstable();
+        let step = (names.len() / LOOKED).max(1);
+        let mut found = Vec::new();
+        for name in names.into_iter().step_by(step) {
+            let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+            let parts = whole(name, &Around::default(), &wish, &game).all;
+            let lit = parts.iter().flat_map(|own| own.materials.iter());
+            let lit = lit.filter(|own| anno_files::nodes::night::of(own).is_some()).count();
+            if lit > 0 {
+                found.push((parts.len(), lit, name));
+            }
+        }
+        found.sort_unstable();
+        let most = found.iter().filter(|own| own.0 < 60).max_by_key(|own| own.1);
+        println!("NIGHT {:?}: {} with such windows", game.which, found.len());
+        for (which, &(parts, lit, name)) in [found.first(), most].into_iter().flatten().enumerate()
+        {
+            let order = Order {
+                name,
+                starts: None,
+                preferred: vec![],
+                around: Around::default(),
+                parts: None,
+                random: &|| 0,
+                side: Some(256),
+            };
+            let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
+            if let Ok(folder) = std::env::var("ANNO_GLB") {
+                std::fs::write(format!("{folder}/{:?}_night{which}.glb", game.which), &file)
+                    .unwrap();
+            }
+            let size = u32::from_le_bytes(file[12..16].try_into().unwrap()) as usize;
+            let own = Json::read(std::str::from_utf8(&file[20..20 + size]).unwrap()).unwrap();
+            let told = own.at(&["asset", "extras", "annoRda", "night"]).unwrap_or_else(|| {
+                panic!("{name}: no night: {:?}", report.left_out);
+            });
+            let number = |own: &str| told.at(&["numbers", own]).and_then(Json::number);
+            println!(
+                "NIGHT {name}: {parts} parts, {lit} materials, {:?} {:?} {:?} {:?}, told {:?}",
+                told.get("light"),
+                number("cGlowBrightness"),
+                number("cNightGlowBrightness"),
+                told.get("many"),
                 report.left_out
             );
         }

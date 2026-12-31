@@ -1,9 +1,11 @@
 //! A function of the shipped shader source as a list of plain calculations, for a program that cannot run a shader:
 //! Blender makes a node of each (app/node_program.py). All numbers and formulas in the list are those of the source.
 //! The twin of app/hlsl_nodes.py; the rocks of Anno 1800: `rocks`.
+pub mod night;
 mod read;
 pub mod rocks;
 pub(crate) mod source;
+pub mod waves;
 pub mod wind;
 mod work;
 

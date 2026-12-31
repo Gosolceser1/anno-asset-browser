@@ -7,6 +7,7 @@ use anno_files::daylight_1800;
 use anno_files::game::{Game, Which};
 use anno_files::json::Json;
 use anno_files::material::Material;
+use anno_files::nodes::waves;
 use anno_files::nodes::wind::{self, Moves, PICTURES};
 use anno_files::regions::Regions;
 use anno_files::wind::WindRules;
@@ -24,7 +25,7 @@ fn plain(file: &str) -> Wanted {
     Wanted::Plain { file: file.into() }
 }
 
-/// What a material says of the wind that moves it. None: nothing does.
+/// What a material says of the wind that moves it, and of the small waves on it. None: nothing does, and it has none.
 pub fn of_material(own: &Material, pictures: &mut Pictures, glb: &mut Glb) -> Option<Json> {
     let rippling = || {
         let (own, picture) = wind::of_ripples(own.layers.ripples.as_ref()?)?;
@@ -32,7 +33,25 @@ pub fn of_material(own: &Material, pictures: &mut Pictures, glb: &mut Glb) -> Op
         own.push(("texture".into(), pictures.of(&plain(picture), glb)?.into()));
         Some(Json::Object(own))
     };
-    own.sway.as_ref().map(wind::of_material).or_else(rippling)
+    let moving = own.sway.as_ref().map(wind::of_material).or_else(rippling);
+    let waving = waves::of(own).and_then(|(mut own, picture)| {
+        own.push(("texture".into(), pictures.of(&plain(picture), glb)?.into()));
+        Some(Json::Object(own))
+    });
+    let Some(waving) = waving else { return moving };
+    let mut both = match moving {
+        Some(Json::Object(own)) => own,
+        _ => Vec::new(),
+    };
+    both.push(("waves".into(), waving));
+    Some(Json::Object(both))
+}
+
+/// The light document of the region that *name* belongs to by its path.
+pub fn light(game: &Game, name: &str) -> Result<String, String> {
+    let regions = Regions::open(game)?.0;
+    let (region, _) = regions.choose(&[], name).ok_or("NOT FOUND: a region of the game")?;
+    Ok(regions.ambient(game, region).ok_or("NOT FOUND: the light of its region")?)
 }
 
 /// What the file says of the wind itself. None: it moves nothing here. Err: what was NOT FOUND, and nothing moves.
@@ -43,13 +62,12 @@ pub fn told(
     pictures: &mut Pictures,
     glb: &mut Glb,
 ) -> Result<Option<Json>, String> {
-    let used: BTreeSet<&str> = materials.iter().filter_map(|own| wind::moves(own)).collect();
+    let used: BTreeSet<&str> =
+        materials.iter().flat_map(|own| [wind::moves(own), waves::draws(own)]).flatten().collect();
     if used.is_empty() {
         return Ok(None);
     }
-    let regions = Regions::open(game)?.0;
-    let (region, _) = regions.choose(&[], name).ok_or("NOT FOUND: a region of the game")?;
-    let light = regions.ambient(game, region).ok_or("NOT FOUND: the light of its region")?;
+    let light = light(game, name)?;
     let several = |own: Vec<String>| own.join("; ");
     let day = match game.which {
         Which::Anno1800 => daylight_1800::read(game, &light, None),
@@ -58,7 +76,8 @@ pub fn told(
     let ambient = day.map_err(several)?.wind_strength.ok_or("NOT FOUND: WindStrength")?;
     let rules = WindRules::read(game).ok_or("NOT FOUND: the numbers of the wind")?;
     let course = rules.course(ambient, EVERY, MANY);
-    let all = wind::read(game).map_err(|own| own.to_string())?;
+    let mut all = wind::read(game).map_err(|own| own.to_string())?;
+    all.extend(waves::read(game).map_err(|own| own.to_string())?);
     let all: Vec<Moves> = all.into_iter().filter(|own| used.contains(own.name)).collect();
     let (noise, gust) = wind_pictures::names(game)?;
     let mut own = Vec::new();

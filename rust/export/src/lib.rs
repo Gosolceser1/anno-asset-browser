@@ -28,6 +28,7 @@ mod rounds;
 mod shapes;
 mod shines;
 mod unsaid;
+mod windows;
 
 use std::collections::HashMap;
 use std::fs;
@@ -183,6 +184,10 @@ pub fn made(
         report.left_out.push(format!("nothing moves in the wind: {why}"));
         None
     });
+    let night = windows::told(game, order.name, &each).unwrap_or_else(|why| {
+        report.left_out.push(format!("no window shines by night: {why}"));
+        None
+    });
     report.pictures = pictures.count();
     report.materials = glb.materials.len();
     report.is_animated = glb.is_moved();
@@ -193,7 +198,13 @@ pub fn made(
     let which = if game.which == Which::Anno1800 { "Anno 1800" } else { "Anno 117" };
     let mut extras =
         vec![("game".to_owned(), which.into()), ("source".to_owned(), order.name.into())];
-    extras.extend(wind.map(|own| ("annoRda".to_owned(), object([("wind", own)]))));
+    let rules: Vec<_> = [("wind", wind), ("night", night)]
+        .into_iter()
+        .filter_map(|(name, own)| Some((name.to_owned(), own?)))
+        .collect();
+    if !rules.is_empty() {
+        extras.push(("annoRda".to_owned(), Json::Object(rules)));
+    }
     let about = object([
         ("version", "2.0".into()),
         ("generator", "Anno Asset Browser".into()),

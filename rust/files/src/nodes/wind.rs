@@ -79,7 +79,7 @@ const CALLS_117: [(&str, &str); 3] = [
         "plant",
         "{ float boost; float3 stands = PositionWS;
            ComputeWind(cPlant, cTimer.x, cWindDirection, cWindStrength, cAccumulatedWind,
-             PositionWS, PositionOS * ScaleY, CenterWS, Leaf, 0.0, boost);
+             PositionWS, PositionOS * ScaleY, CenterWS, Leaf, cWindColorBoost, boost);
            PositionWS = lerp(PositionWS, stands, saturate(cStays)); }",
     ),
     ("river", "{ ComputeRiverMovement(PositionWS, PositionOS, cWorld, cTimer.x); }"),
@@ -97,7 +97,7 @@ float3x3 GetNormaldMatrix(float4x3 own) { return own; }";
 const STAYS: &str = "lerp(currWindPos, currPositionWS, saturate(wildfireIntensity +";
 
 /// The numbers of each material (`of_material`, `of_ripples`), as the steps ask for them.
-const NUMBERS: [&str; 7] = [
+const NUMBERS: [&str; 8] = [
     "trunk",
     "leaf",
     "cWindRippleTiling",
@@ -105,12 +105,19 @@ const NUMBERS: [&str; 7] = [
     "cWindRippleMeshIntensity",
     "cMoveFrequency",
     "cMoveAmount",
+    BRIGHTER,
 ];
+
+/// How much of a gust is seen in the colour of a plant or field.
+const BRIGHTER: &str = "cWindColorBoost";
+/// The outputs of the steps, and what they are called in the calls: where the corner goes, and what the game multiplies the
+/// colour by there (`albedo *= input.ColorBoost`, prop_plant.fx; `psBase.Albedo *= input.ColorBoost`, model_common.fxh).
+const OUTPUTS: [(&str, &str); 2] = [("PositionWS", "PositionWS"), ("ColorBoost", "boost")];
 
 /// One way of moving: what it is called in a material of the file, and its steps.
 pub struct Moves {
     pub name: &'static str,
-    finished: Finished,
+    pub(super) finished: Finished,
 }
 
 /// What of a game the calls are worked through with.
@@ -156,8 +163,6 @@ fn worked(source: &Source, (name, call): (&'static str, &str)) -> Result<Moves, 
         let own = unknown(&mut shader, "place", size, name);
         shader.knows(name, own);
     }
-    // Only for the colour, which is not here.
-    shader.knows("cWindColorBoost", Thing::number(0.0));
     // Only its first row is asked for: where the x of the object goes.
     let along = unknown(&mut shader, "place", 3, "AlongWS");
     let none = Thing::unknown(3, Input::Triple([0.0; 3]));
@@ -175,9 +180,15 @@ fn worked(source: &Source, (name, call): (&'static str, &str)) -> Result<Moves, 
         .into();
     let within = |own: NotFound| NotFound(format!("{} in the wind of {name}", own.0));
     let found = shader.run(call, scope).map_err(within)?;
-    let own = found.iter().find(|own| own.0 == "PositionWS").and_then(|own| own.1.input());
-    let own = own.ok_or_else(|| NotFound("PositionWS after the wind".into()))?;
-    Ok(Moves { name, finished: shader.program.finished(vec![("PositionWS", own)]) })
+    let outputs = OUTPUTS.iter().filter_map(|(name, called)| {
+        let own = found.iter().find(|own| own.0 == *called)?;
+        Some((*name, own.1.input()?))
+    });
+    let outputs: Vec<_> = outputs.collect();
+    if outputs.first().is_none_or(|own| own.0 != OUTPUTS[0].0) {
+        return Err(NotFound("PositionWS after the wind".into()));
+    }
+    Ok(Moves { name, finished: shader.program.finished(outputs) })
 }
 
 /// The numbers of `TeaRand` of functions.fxh of Anno 117, which Blender works out with whole numbers of 32 bits: the
@@ -276,8 +287,10 @@ pub const PICTURES: [&str; 2] = ["cNoiseTex2", "cWindTex"];
 /// much it is a leaf; otherwise all is.
 pub fn of_material(sway: &Sway) -> Json {
     let (mut own, leaf) = match *sway {
-        Sway::Prop { trunk, leaf, .. } => {
-            (numbered(by_name(sway), [("trunk", trunk), ("leaf", leaf)]), true)
+        Sway::Prop { trunk, leaf, field, .. } => {
+            let brighter = field.unwrap_or(0.0);
+            let numbers = [("trunk", trunk), ("leaf", leaf), (BRIGHTER, brighter)];
+            (numbered(by_name(sway), numbers), true)
         }
         Sway::Plant {
             height_exponent,
@@ -287,7 +300,7 @@ pub fn of_material(sway: &Sway) -> Json {
             branch_distance,
             ripple_frequency,
             ripple_distance,
-            color_boost: _,
+            color_boost,
             has_leaf_mask,
         } => {
             let numbers = [
@@ -299,7 +312,10 @@ pub fn of_material(sway: &Sway) -> Json {
                 ripple_frequency,
                 ripple_distance,
             ];
-            let numbers = std::array::from_fn::<_, 7, _>(|at| (OF_PLANT[at], numbers[at]));
+            let numbers = std::array::from_fn::<_, 8, _>(|at| {
+                let own = OF_PLANT.get(at).zip(numbers.get(at));
+                own.map_or((BRIGHTER, color_boost), |(name, own)| (*name, *own))
+            });
             (numbered(by_name(sway), numbers), has_leaf_mask)
         }
         Sway::River { frequency, amount } => (

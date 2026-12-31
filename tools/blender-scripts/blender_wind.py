@@ -15,10 +15,17 @@ from blender_preview_utils import _anno_extra, _glb_texture_image
 WIND = "Anno wind"
 ARROW = "Wind"
 CORNERS = "_ANNO_COLOR"
+# What a gust adds to the colour of a corner, 1 being its own colour again.
+BRIGHTER, OF_BRIGHTER = "anno_gust", "cWindColorBoost"
+# What the small waves on a surface ask of the wind: how far it has blown (x, z) and its strength
+# there; for a cloth the seconds alone.
+FOR_WAVES, ON_CLOTH = "anno_wind", "clothWaves"
 DIRECTION, STRENGTH, BLOWN = "Direction", "Strength", "Blown"
 # Where a GLB is in Blender: the x of the games lies the other way round (annoRdaMirrorX).
 SIDE = -1.0
 _TURNS = 4294967296.0
+# The colour of a material as the add-on's own shaders take it.
+OF_ADDON = "cDiffuse"
 
 
 def configure_anno_wind(meshes, glb, is_native=False):
@@ -81,12 +88,29 @@ def _files(glb):
     return found
 
 
-def _way(glb, piece):
-    """What the GLB says of the wind for the material of *piece*."""
+def said_by_file(meshes, glb, key):
+    """Each material of *meshes*, made by the add-on, with what the GLB says of it under *key*."""
+    files = _files(glb)
+    return [(material, _way(glb, piece, key))
+            for own in meshes for material, piece in _pieces(own, files)]
+
+
+def _pieces(own, files):
+    """The materials of *own* with their pieces in the GLB."""
+    found = []
+    for piece in files.get(_bare(own.get("anno_model", ""))) or ():
+        slot = (piece.get("extras") or {}).get("slot")
+        if slot is not None and slot < len(own.data.materials) and own.data.materials[slot]:
+            found.append((own.data.materials[slot], piece))
+    return found
+
+
+def _way(glb, piece, key="wind"):
+    """What the GLB says under *key* of the material of *piece*."""
     if "material" not in piece:
         return None
     own = glb.doc["materials"][piece["material"]]
-    return ((own.get("extras") or {}).get("annoRda") or {}).get("wind")
+    return ((own.get("extras") or {}).get("annoRda") or {}).get(key)
 
 
 def _bare(name):
@@ -95,16 +119,9 @@ def _bare(name):
 
 def _said_by_file(own, files, glb):
     """What the GLB says of the materials of *own*, which gets the numbers of its corners too."""
-    pieces = files.get(_bare(own.get("anno_model", "")))
-    if not pieces:
-        return []
-    on = []
-    for piece in pieces:
-        slot = (piece.get("extras") or {}).get("slot")
-        if slot is not None and slot < len(own.data.materials) and own.data.materials[slot]:
-            on.append((own.data.materials[slot], _way(glb, piece)))
+    on = [(material, _way(glb, piece)) for material, piece in _pieces(own, files)]
     if any(way for _material, way in on) and CORNERS not in own.data.attributes:
-        _give_corners(own.data, pieces, glb)
+        _give_corners(own.data, files[_bare(own["anno_model"])], glb)
     return on
 
 
@@ -199,13 +216,33 @@ def _on_materials(on, wind, shared, glb, images, has_corners, is_native):
                         for name, number in (wind.get("textures") or {}).items()}
             if way.get("texture") is not None:
                 pictures["cWindRippleTex"] = _picture(glb, way["texture"], images)
+            is_it = None
+            waves = way.get("waves")
+            if waves:
+                builder = _Builder(tree, {}, {}, SIDE)
+                builder.blows(shared, waves, has_corners, is_native)
+                is_it = builder._node("GeometryNodeMaterialSelection", material).outputs[0]
+                node = builder._node("GeometryNodeStoreNamedAttribute", geometry, is_it, FOR_WAVES,
+                                     builder.for_waves(waves), data_type="FLOAT_VECTOR",
+                                     domain="POINT")
+                geometry = node.outputs[0]
+                _waves(material, waves, wind, _picture(glb, waves["texture"], images))
+            if "moves" not in way:
+                continue
             builder = _Builder(tree, way["numbers"], pictures, SIDE)
             builder.blows(shared, way, has_corners, is_native)
             program = wind["programs"][way["moves"]]
-            place = builder.to_blender(builder.run(program)["PositionWS"])
+            found = builder.run(program)
+            is_it = builder._node("GeometryNodeMaterialSelection", material).outputs[0]
+            if way["numbers"].get(OF_BRIGHTER) and "ColorBoost" in found:
+                more = builder._step("sub", [found["ColorBoost"], 1.0])[0]
+                geometry = builder._node("GeometryNodeStoreNamedAttribute", geometry, is_it,
+                                         BRIGHTER, more, data_type="FLOAT",
+                                         domain="POINT").outputs[0]
+                _brightens(material)
+            place = builder.to_blender(found["PositionWS"])
             back = builder._node("FunctionNodeInvertMatrix", builder.stands).outputs[0]
             place = builder._node("FunctionNodeTransformPoint", place, back).outputs[0]
-            is_it = builder._node("GeometryNodeMaterialSelection", material).outputs[0]
             node = builder._node("GeometryNodeSetPosition", geometry, is_it, place)
             geometry = node.outputs[0]
         end = tree.nodes.new("NodeGroupOutput")
@@ -215,6 +252,74 @@ def _on_materials(on, wind, shared, glb, images, has_corners, is_native):
         bpy.data.node_groups.remove(tree)
         raise
     return tree
+
+
+def _surface(material):
+    """The Principled BSDF of *material* with its nodes: those of the add-on lie in a group,
+    of which this material gets its own."""
+    tree = material.node_tree
+    principled = next((own for own in tree.nodes if own.type == "BSDF_PRINCIPLED"), None)
+    if principled is not None:
+        return tree, principled
+    for group in tree.nodes:
+        if group.type == "GROUP" and OF_ADDON in group.inputs:
+            if group.node_tree.users > 1:
+                group.node_tree = group.node_tree.copy()
+            tree = group.node_tree
+            return tree, next(own for own in tree.nodes if own.type == "BSDF_PRINCIPLED")
+    raise LookupError(f"the surface of {material.name}")
+
+
+def _waves(material, waves, wind, image):
+    """The small waves turn the normal of *material*."""
+    if any(own.name == FOR_WAVES for own in _surface(material)[0].nodes):
+        return
+    tree, principled = _surface(material)
+    normal = principled.inputs["Normal"]
+    builder = _OnSurface(tree, waves["numbers"], {"cWindRippleTex": image,
+                                                  "cClothRippleTex": image}, SIDE)
+    old = normal.links[0].from_socket if normal.links else builder._node(
+        "ShaderNodeNewGeometry").outputs["Normal"]
+    builder.waves(old)
+    found = builder.run(wind["programs"][waves["draws"]])["NormalWS"]
+    tree.links.new(builder.to_blender(found), normal)
+
+
+class _OnSurface(node_program._Builder):
+    def waves(self, normal):
+        said = self._node("ShaderNodeAttribute")
+        said.attribute_name = said.name = FOR_WAVES
+        parts = self._node("ShaderNodeSeparateXYZ", said.outputs["Vector"]).outputs
+        self._places.update({
+            "NormalWS": self._to_game(normal), "cTimer": parts[0], "cWindStrength": parts[2],
+            "cAccumulatedWind": self._node("ShaderNodeCombineXYZ", *parts[:2]).outputs[0],
+            "CenterWS": self._to_game(self._node("ShaderNodeObjectInfo").outputs["Location"])})
+
+
+def _brightens(material):
+    """The colour of *material* takes what a gust adds; where nothing is said it stays."""
+    tree = material.node_tree
+    if any(own.type == "ATTRIBUTE" and own.attribute_name == BRIGHTER for own in tree.nodes):
+        return
+    principled = next((own for own in tree.nodes if own.type == "BSDF_PRINCIPLED"), None)
+    colors = [principled.inputs["Base Color"]] if principled else [
+        own.inputs[OF_ADDON] for own in tree.nodes
+        if own.type == "GROUP" and OF_ADDON in own.inputs]
+    if not colors:
+        raise LookupError(f"the colour of {material.name}")
+    said = tree.nodes.new("ShaderNodeAttribute")
+    said.attribute_name = BRIGHTER
+    for color in colors:
+        node = tree.nodes.new("ShaderNodeVectorMath")
+        node.operation, node.label = "MULTIPLY_ADD", WIND
+        node.location = (color.node.location.x - 200.0, color.node.location.y + 200.0)
+        if color.links:
+            for own in (node.inputs[0], node.inputs[2]):
+                tree.links.new(color.links[0].from_socket, own)
+        else:
+            node.inputs[0].default_value = node.inputs[2].default_value = color.default_value[:3]
+        tree.links.new(said.outputs["Fac"], node.inputs[1])
+        tree.links.new(node.outputs[0], color)
 
 
 def _picture(glb, number, images):
@@ -238,7 +343,7 @@ class _Builder(node_program._Builder):
         wind.node_tree = shared
         way_of = wind.outputs[DIRECTION]
         strength = wind.outputs[STRENGTH]
-        red, alpha = 0.0 if way["moves"] != "plant" or "trunk" in way["numbers"] else 1.0, 0.0
+        red, alpha = 0.0 if way.get("moves") != "plant" or "trunk" in way["numbers"] else 1.0, 0.0
         if has_corners and (way.get("leaf") or way.get("alpha")):
             said = self._node("GeometryNodeInputNamedAttribute", CORNERS,
                               data_type="FLOAT_COLOR").outputs[0]
@@ -253,6 +358,13 @@ class _Builder(node_program._Builder):
                          operation="SCALE").outputs[0]
         self._places.update({"cWindDirection": way_of, "cWindStrength": strength,
                              "cAccumulatedWind": far, "Leaf": red})
+
+    def for_waves(self, waves):
+        if waves["draws"] == ON_CLOTH:
+            return self._node("ShaderNodeCombineXYZ", self._place("cTimer")).outputs[0]
+        far = self._node("ShaderNodeSeparateXYZ", self._places["cAccumulatedWind"]).outputs
+        return self._node("ShaderNodeCombineXYZ", far[0], far[1],
+                          self._places["cWindStrength"]).outputs[0]
 
     def _step(self, operation, values):
         if operation == "trunc":

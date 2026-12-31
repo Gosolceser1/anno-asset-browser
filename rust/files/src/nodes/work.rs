@@ -204,12 +204,35 @@ impl Shader {
             if is_same(left, right) {
                 continue;
             }
-            let (Thing::Value(left), Thing::Value(right)) = (left, right) else {
-                return missing(format!("a branch that leaves {name} alone"));
-            };
-            *own = Thing::Value(self.mix(right.clone(), left.clone(), &answer)?);
+            *own = self
+                .either(left, right, &answer)?
+                .ok_or_else(|| NotFound(format!("a branch that leaves {name} alone")))?;
         }
         Ok(None)
+    }
+
+    /// *left* where the *answer* is 1, *right* where it is 0. None: that cannot be calculated.
+    fn either(
+        &mut self,
+        left: &Thing,
+        right: &Thing,
+        answer: &Input,
+    ) -> Result<Option<Thing>, NotFound> {
+        Ok(match (left, right) {
+            _ if is_same(left, right) => Some(left.clone()),
+            (Thing::Value(left), Thing::Value(right)) => {
+                Some(Thing::Value(self.mix(right.clone(), left.clone(), answer)?))
+            }
+            (Thing::Struct(left), Thing::Struct(right)) => {
+                let mut all = Vec::new();
+                for ((name, left), (_, right)) in left.iter().zip(right.iter()) {
+                    let Some(own) = self.either(left, right, answer)? else { return Ok(None) };
+                    all.push((name.clone(), own));
+                }
+                Some(Thing::fields(all))
+            }
+            _ => None,
+        })
     }
 
     fn empty(&self, kind: &str) -> Result<Thing, NotFound> {
@@ -615,7 +638,15 @@ impl Shader {
     }
 
     fn sampled(&mut self, name: &str, inputs: &[Expression], scope: &mut Scope) -> Known {
-        let [Expression::Name(picture), _, at, further @ ..] = inputs else { return missing(name) };
+        let [picture, _, at, further @ ..] = inputs else { return missing(name) };
+        let picture = match picture {
+            Expression::Name(own) => own,
+            Expression::Call(which, all) if which == "MATERIAL_TEX_INDEX" => match &all[..] {
+                [_, Expression::Name(own)] => own,
+                _ => return missing(name),
+            },
+            _ => return missing(name),
+        };
         let at = self.value(at, scope)?.own.clone();
         let picture = match self.known(picture, scope) {
             Some(Thing::Named(own)) => own,
@@ -743,6 +774,10 @@ mod tests {
                 [9.0, 12.0, 15.0],
             ),
             ("float3 r = a; if (t > 0) { r = b; } else r = 0;", [4.0, 5.0, 6.0]),
+            (
+                "Pair p; p.one = a; p.two = t; if (t > 1) { p.one = b; } float3 r = p.one * p.two;",
+                [0.25, 0.5, 0.75],
+            ),
         ];
         for (body, own) in triples {
             assert_eq!(run(body), Input::Triple(own), "{body}");
