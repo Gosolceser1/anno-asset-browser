@@ -208,3 +208,48 @@ impl Ride {
         [there, std::array::from_fn(|axis| there[axis] + looks[axis] * far)]
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// At a house, a person and a newspaper, all with a gun of the same size: it turned with more
+    /// than 200 degrees a second at the smallest, as the way of the shell was shorter than the gun.
+    #[test]
+    fn it_turns_calmly_with_a_shell_at_something_small() {
+        for (diagonal, most) in [(12.0, 75.0), (2.0, 75.0), (0.3, 75.0)] {
+            let size = 1.6;
+            let far = crate::barrage::far(diagonal, size);
+            let (from, to) = ([0.0, 1.0, far - 0.8], [0.0, 0.3 * diagonal, 0.3 * diagonal]);
+            let ride = Ride {
+                middle: [0.0, 0.4 * diagonal, 0.0],
+                diagonal,
+                ground: 0.0,
+                toward: [0.0, 1.0],
+                place: [0.0, 0.0, far],
+                gun: [0.0, 0.6, far],
+                muzzle: from,
+                size,
+                fires: 2.6,
+                hits: 6.6,
+                thick: 0.015 * diagonal,
+                from,
+                to,
+                steep: 0.5,
+            };
+            let last = [[diagonal, diagonal, 1.5 * diagonal], [0.0, 0.4 * diagonal, 0.0]];
+            let way = |seconds: f64| {
+                let [eye, at] = ride.at(seconds, last, 14.0);
+                unit(minus(at, eye))
+            };
+            // Until it swings aside before the hit.
+            let turns = |picture: i32| {
+                let now = f64::from(picture) / 60.0;
+                60.0 * length(minus(way(now + 1.0 / 60.0), way(now))).to_degrees()
+            };
+            let fastest = (0..340).map(turns).fold(0.0, f64::max);
+            println!("{diagonal}: {fastest:.0} degrees a second");
+            assert!(fastest < most, "{diagonal}: {fastest:.0}");
+        }
+    }
+}
