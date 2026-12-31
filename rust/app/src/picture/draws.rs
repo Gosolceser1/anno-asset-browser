@@ -75,16 +75,16 @@ impl Scene {
     }
 
     /// Let all of it fall as the *game* takes a building away, at that *time* of its shader (0 to 1.5), until the pieces are
-    /// moved again: for a look at the pass alone, without what a show adds (`--check .. --falls <time>`).
+    /// moved again: for a look at the pass alone, without what a show adds (`--check .. --falls <time>`). What is one piece
+    /// with the picture on the ground (a platform, a floor) stays here; the build mode goes by the parts of the file (S31).
     pub fn falls(&mut self, game: &Game, time: f64) -> Result<(), String> {
         let texts = collapse::Texts::read(game)?;
         let is_shadowed = texts.casts();
         self.model.has_collapse(texts, &GhostNoise::read(game)?)?;
-        // Only the picture on the ground stays: a floor or a landing stage that lies there is of the model and goes, too.
-        let falling = self.pieces.drawn_by(|block| self.model.is_body(block));
-        let many = self.pieces.blocks.len();
-        let own = |piece: &usize| *piece < many && !self.pieces.bodies.contains(piece);
-        let all: Vec<usize> = falling.into_iter().filter(own).collect();
+        let own = |piece: &usize| {
+            !self.pieces.split.ground[*piece] && !self.pieces.bodies.contains(piece)
+        };
+        let all: Vec<usize> = (0..self.pieces.blocks.len()).filter(own).collect();
         // Anno 117 draws the building besides, and it fades meanwhile: here evenly.
         let faded = if is_shadowed { 1.0 } else { (time / 1.5).clamp(0.0, 1.0) };
         let mut poses = vec![HOME; self.pieces.blocks.len()];

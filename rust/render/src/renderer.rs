@@ -1335,12 +1335,6 @@ impl Renderer {
         self.materials.get(number)
     }
 
-    /// Whether the block with that number is a body, and no picture on the ground and no water.
-    pub fn is_body(&self, number: usize) -> bool {
-        let own = self.blocks.get(number).and_then(|own| self.material(own.material));
-        own.is_some_and(|own| matches!(own.kind, Kind::Model | Kind::Glass))
-    }
-
     /// What of the model is solid and not hidden, back from the card.
     pub fn walls(&self) -> Walls {
         let (numbers, list, pieces) = self.mesh.fetch(&self.gl);

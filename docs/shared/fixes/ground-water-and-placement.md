@@ -47,6 +47,22 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Ground decals
 
+- ADDED 2026-12-31, laid streets (`rust/app/src/streets.rs`, both games; a saved scene brings them, `Shelf::scene_on` takes them). Which piece lies where is
+  worked out in `rust/files/src/quay_1800/streets.rs` and `streets_117.rs`; here it is drawn.
+  - Anno 1800: the tiles of one street are one mesh on the ground, each with its cell of the street's picture; the formula stands in ANNO1800-OBJECT-STATE-MAP.md
+    (`0x141dca5b0`). Props of the street stand on it. CHECKED: 2026-12-31, a scene of 78 street tiles (54 kinds of cell and turn) from above in 4K, each tile compared
+    with every cell and turn of its street's picture (test `each_tile_of_the_picture_is_its_cell`): 77 of 78 are most like their own. The 78th, (-5, -1) of the dirt
+    street, is 0.831 like its own and 0.850 like another: beside it the ground's grass shows through its see-through rim. Looked at, it joins both neighbours, and
+    the same cell and turn is found at (-5, -7). So that test, which wants all 78, still says FAILED.
+
+  - Anno 117: the .cfg pieces of the tile set. Tiles in a line are one way; a corner of two tiles is a slanted way only where no side leads there (OURS: the
+    game has the ways themselves, a scene has only tiles).
+  - OPEN, Anno 117: in a bend the slanted pieces leave a notch on the outside, and a street two tiles wide has bare corners. The game gives each piece a
+    bend factor (`0x1423d2110`, into the 40-byte record at node + 0x60) that is not followed into the picture; the fan of kind 9 is in protected code.
+  - NOT there: the wedge at a building's door (117), HidePropsAfterBuilding (1800), the light over a street being built.
+- FIXED 2026-12-31, a wrong picture on something now and then (`rust/app/src/model.rs`): the looks of a model were kept by the address of its list of materials. A list
+  that was made for one mesh and dropped again gave its address to the next, which then wore the first one's look (a stone street wore the ground's grass). The list is now kept
+  as long as its look. Test `each_short_lived_material_has_a_look_of_its_own`; three runs of one scene gave the same picture to the byte.
 - FIXED (grey sheet under fields) - reed_plant_field_04x04_v2 (and wheat modules) carry a DECAL whose only texture is engine/default_model_transparent_v2_diff: it exists to scatter grass details (DetailTemplateFileName), but the package drew it as a white BLEND plane (grey sheet). package_glb.decal_draws_nothing skips such decals in the package walk (logged 'transparent placeholder decal skipped', package trace row 'SKIPPED: engine transparent placeholder').
 - FIXED (scan §8): raised Terrain decals floated as sheets (airship landing platform +3.12); laid on the ground, `terrain decal laid on the ground` logged.
 - FIXED: terrain decals now masked by CUT_OUT_TERRAIN footprints (aqua farm pool hidden by its ground decal).

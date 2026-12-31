@@ -47,6 +47,7 @@ use crate::planned;
 use crate::plays::Picks;
 use crate::project;
 use crate::splashes::Splashes;
+use crate::streets::{self, Streets, Tiles};
 use crate::thrown::Thrown;
 use crate::window::say;
 
@@ -98,6 +99,7 @@ pub struct Shelf {
     standing: OnceLock<Result<(footprints::Rules, Placement), String>>,
     woodcutters: OnceLock<Result<Woodcutters, String>>,
     hunters: OnceLock<Result<Hunters, String>>,
+    streets: OnceLock<Result<Streets, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -180,6 +182,7 @@ impl Shelf {
             standing: OnceLock::new(),
             woodcutters: OnceLock::new(),
             hunters: OnceLock::new(),
+            streets: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -429,6 +432,17 @@ impl Shelf {
         goes: &[(Actor, Place)],
         picks: Picks,
     ) -> Result<Model, String> {
+        self.scene_on(stands, &Tiles::new(), goes, picks)
+    }
+
+    /// The same with the *streets* that lie between them.
+    pub fn scene_on(
+        &self,
+        stands: &[Stand],
+        streets: &Tiles,
+        goes: &[(Actor, Place)],
+        picks: Picks,
+    ) -> Result<Model, String> {
         let one = |own: &Stand| {
             let opening = cast::opening(&own.cfg, &self.game, &self.catalogue);
             (own.clone(), opening)
@@ -446,7 +460,7 @@ impl Shelf {
                 own.spawn(move || on_ground::paints_scene(self, stands, gives));
                 comes
             });
-            Model::of_scene(&self.game, &all, &goes, picks, land)
+            Model::of_scene(&self.game, &all, &goes, picks, land, self.lays_streets(streets))
         })?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
@@ -458,6 +472,20 @@ impl Shelf {
             day.falls_on(&model.looks, &self.game);
         }
         Ok(model)
+    }
+
+    /// None: there are none, or it is told why not.
+    fn lays_streets(&self, tiles: &Tiles) -> Option<streets::Laid> {
+        if tiles.is_empty() {
+            return None;
+        }
+        let read = || {
+            Streets::read(&self.game)
+                .inspect_err(|why| say(&format!("NOT FOUND, no street: {why}")))
+        };
+        let own = self.streets.get_or_init(read).as_ref().ok()?.lay(tiles, &self.game);
+        own.notes.iter().for_each(|own| say(&format!("NOT DRAWN: {own}")));
+        Some(own)
     }
 
     /// The house of the start page as this game would draw it, in the light of its first building: that is known then.
