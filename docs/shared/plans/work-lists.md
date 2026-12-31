@@ -79,6 +79,13 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## drawing
 
+- [ ] **D24 Speed, first of all (user, 2026-12-30: "performance agent needs to work on the performances badly").** Before every
+  other job of yours. `checks` measures v0.0.19 (job C13) and hands you the list of the worst cases with numbers; you take them from
+  the top: the slowest pictures (ms a picture, the 1 % worst), the longest stand-stills (opening, a show's start, taking a building
+  into the hand, a scene of a whole chain), memory that grows. For each: where the time goes (measured, CPU and GPU apart), the mend
+  the engine's way (section 2: what the games do to save time is decoded, not invented), and the number after. What lies in another
+  helper's file: one message to its owner with the measurement. Check: the same tours as C13, before and after, both games; no
+  picture changes (pixels compared). One commit a mend.
 - [>] 2026-12-30, 17:30: D23 first (the user's bug of the first second; job 221 says how the games do it), then the yellow rim of the ground, D22 (the games' collapse shaders, for S31), D17 (colours for the style check; files' 8f04573 is on main), R1.
 - [>] 2026-12-30: D14 to D16 and D18 merged (f95de47, 891af89, c647b9e: ground of the region in a work radius with a soft rim). Next: D19 ground round any building opened alone (a switch in View), D20 ground under "Build on one ground", D21 the night look of Anno 117's blueprint, D17 its part of the style check. Open questions from main: the pale glow at the ground's rim, the bare gaps in a drawn field of Anno 117 (job 214).
 
@@ -304,6 +311,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## checks
 
+- [ ] **C13 Where v0.0.19 is slow, measured (user, 2026-12-30: "performance agent needs to work on the performances badly").** Now,
+  before other reading. With `anno_bench` and tours, alone in the queue (`look`), both games: opening (small, large, Hippodrome,
+  a mod), each kind of show, the build mode with a building in the hand and a pulled row, a whole chain as a scene with people and
+  carts, a farm with fields, particles and cloth in wind. For each: ms a picture (mean, 1 % worst, the worst), stand-stills over
+  50 ms with what ran then, CPU and GPU apart, memory at start and end. One table sorted by what the user feels most, to drawing
+  (D24) and main; the owner named for each row. Then again after each of drawing's mends.
 - [>] 2026-12-30, 17:30: read job 221 first (D23 builds on it), then shows a86e76f and 2005fa5, window 10ac06a; C12 thin against fat LTO; R1: its own crates (binja's three functions that must be `unsafe fn`), the rule in every read, the four numbers at every version; v0.0.17's memory level.
 - [ ] **C6 DeepSeek's answers that a job waits for** (standing job, on the main chat's word). The main chat names the answer and
   the helper that waits. Read the instructions it cites again in today's exe (`anno_research.exe <game> code <address>`), write
