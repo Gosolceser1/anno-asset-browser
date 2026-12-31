@@ -98,6 +98,12 @@ fn first(all: &[Touched], wholes: &[String], is_its_own: impl Fn(&str) -> bool) 
 
 /// The same for the mod in the folder or .zip *with*, over the *game*. It is read for this, which takes seconds.
 pub fn opens(game: &Path, with: &Path) -> Option<String> {
+    opens_how(game, with).map(|own| own.0)
+}
+
+/// The same, and whether that is a building of the game that has to be seen with its work area: the mod has nothing of
+/// its own to show but the trees that are planted there.
+pub fn opens_how(game: &Path, with: &Path) -> Option<(String, bool)> {
     let game = Game::open_with(game, &[with.to_path_buf()]).ok()?;
     let all = touched::touched(&game).unwrap_or_default();
     let wholes = mods::wholes(game.mods());
@@ -107,7 +113,8 @@ pub fn opens(game: &Path, with: &Path) -> Option<String> {
     let is_trees = wholes.is_empty() && shown().all(|own| own.template == TREES);
     let areas = is_trees.then(|| Areas::read(&game).ok()).flatten();
     let plants = areas.and_then(|areas| planted_by(&areas.all, &all));
-    Some(plants.unwrap_or(own))
+    let wants_area = plants.is_some();
+    Some((plants.unwrap_or(own), wants_area))
 }
 
 /// The template of the trees that a region has for its work areas (`Region/Trees`).

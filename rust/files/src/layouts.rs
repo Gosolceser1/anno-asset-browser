@@ -265,7 +265,8 @@ impl Standing {
             let count = covers.iter().filter(|own| **own).count();
             let fits = tiles(node, "BoundingRectWS")? == [x, z, ends[0], ends[1]]
                 && count == small(node, "SubTileCount");
-            let is_diagonal = bytes(node, "IsDiagonal").is_some_and(|own| own.first().is_some_and(|own| *own != 0));
+            let is_diagonal = bytes(node, "IsDiagonal")
+                .is_some_and(|own| own.first().is_some_and(|own| *own != 0));
             let own = Drawn { guid, corner: [x, z], size, covers, is_fence: false, is_diagonal };
             fits.then_some(own)
         };
@@ -485,9 +486,15 @@ mod tests {
             for (what, read) in sources {
                 let clock = Instant::now();
                 let own = read(&game, &owners);
-                let drawn: Vec<_> = own.iter().flat_map(|own| &own.drawn).filter(|own| !own.is_fence).collect();
-                let slant: Vec<_> = drawn.iter().filter(|own| own.is_diagonal).map(|own| own.guid).collect();
-                println!("  {what}: {} drawn fields, laid slantwise {}: {slant:?}", drawn.len(), slant.len());
+                let drawn: Vec<_> =
+                    own.iter().flat_map(|own| &own.drawn).filter(|own| !own.is_fence).collect();
+                let slant: Vec<_> =
+                    drawn.iter().filter(|own| own.is_diagonal).map(|own| own.guid).collect();
+                println!(
+                    "  {what}: {} drawn fields, laid slantwise {}: {slant:?}",
+                    drawn.len(),
+                    slant.len()
+                );
                 kinds.extend(check(&owners, &own, what, clock));
             }
             println!("  {} of {} owners have a layout of their own", kinds.len(), owners.all.len());
@@ -593,6 +600,8 @@ mod tests {
         }
         let size = size_of::<Counters>() as u32;
         let mut own = Counters { size, faults: 0, numbers: [0; 8] };
+        // SAFETY: *own* lives until the call is over and is as long as *size* says; the handle is the one of this process,
+        // which is always valid.
         assert!(unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut own, size) } != 0);
         [1, 6, 0, 7].map(|at| own.numbers[at] >> 20)
     }
