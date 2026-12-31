@@ -15,6 +15,8 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Open in Blender looked soft and flat (2026-12-23)](#open-in-blender-looked-soft-and-flat-2026-12-23)
 - [Rocks and missing props of Anno 1800 in Blender (2026-12-24)](#rocks-and-missing-props-of-anno-1800-in-blender-2026-12-24)
 - [Slow import of large assets (2026-12-24)](#slow-import-of-large-assets-2026-12-24)
+- [What Blender's own source says we can lean on (2026-12-30)](#what-blenders-own-source-says-we-can-lean-on-read-on-githubcomblenderblender-branch-main-2026-12-30)
+- [What the installed Blender 5.3.1 can do (F60, step 0, tried 2026-12-30)](#what-the-installed-blender-531-can-do-f60-step-0-tried-2026-12-30)
 
 ## Open issues
 
@@ -205,3 +207,28 @@ Blender is developed at projects.blender.org.
   mesh by it was NOT found in the source read; wind goes through Geometry Nodes, which does not depend on it.
 - NOT read: the importer's handling of extras on materials; `conversion.py` (which glTF component type becomes which attribute
   type); the 11 repositories of the organisation that the page did not list.
+
+## What the installed Blender 5.3.1 can do (F60, step 0, tried 2026-12-30)
+
+Each point was tried by a script in Blender without a window and without the user's settings (`--background --factory-startup`), on small
+objects made for it, and the result compared in numbers with the formula. Not tried in Blender's window, and on no object of a game yet.
+
+| What F60 needs | Answer | Measured |
+|---|---|---|
+| Our own data at the corners (`_WIND` and the like in the GLB) | works | arrives by itself on `POINT`: 1 to 4 floats become FLOAT, FLOAT2, FLOAT_VECTOR, FLOAT_COLOR; largest difference 2.4e-8 |
+| The same as bytes | works with a limit | not normalized they are lost (10, 20 and 30 are all read as 1.0); normalized 10 of 255 is read as 0.03955. So: write floats |
+| Our own words and numbers (`extras`) | works | custom properties on the object, the mesh, the material and the scene |
+| Wind: corners moved by their data and the time (Named Attribute, Scene Time, Set Position) | works | largest difference to the formula 5.1e-8 |
+| Particles in a simulation zone | works with a limit | played from the start the points come, move and go (3, 15, 30, 39, 39, 39); after a jump to a frame there are 6 in place of 39 |
+| Particles worked out from their number and the time, without a simulation | works | largest difference 7.9e-8, the same at any frame at once |
+| Pictures that face the camera | works with a limit | they face the scene's camera (1.7e-7); they do not turn with the free view of the window |
+| A value of a material that changes with the frame (driver) | works | also while Blender does not run scripts of a file by itself |
+| Sounds as speakers | does not, without a window | a mixdown is silent at 1 m and at 20 m; the same sound in the sequencer is heard. In the window: NOT tried |
+| A picture cut into frames for each particle; light that adds; displacement in EEVEE | NOT tried yet | the scripts wait for a turn that draws |
+
+What follows for the next steps:
+
+- **Particles are worked out from number and time, not simulated.** Whoever goes to a frame in Blender, or renders one picture out of the
+  middle, sees the right number then; a simulation zone shows that only after it was played from the start.
+- The corners' data is written as floats.
+- Speakers can be made and placed; whether one hears them in the window is said when somebody has heard it.

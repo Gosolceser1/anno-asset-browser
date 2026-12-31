@@ -142,8 +142,8 @@ fn whole(text: &[u8], at: usize, most: usize) -> (Vec<String>, usize) {
     while let Some(start) = text[from..].iter().position(|one| *one == b'<').map(|own| from + own) {
         let tag = &text[start + 1..];
         if tag.starts_with(b"!--") {
-            let end = tag.windows(3).position(|own| own == b"-->");
-            from = end.map_or(text.len(), |end| start + end + 4);
+            let end = tag[3..].windows(3).position(|own| own == b"-->");
+            from = end.map_or(text.len(), |end| start + end + 7);
             continue;
         }
         let end = tag.iter().position(|one| *one == b'>').unwrap_or(tag.len());
