@@ -5,7 +5,6 @@ use std::ffi::{CString, c_char};
 use std::panic::Location;
 use std::time::{Duration, Instant};
 
-use crate::built;
 use crate::gl::*;
 use crate::scene::{Settings, Value};
 use crate::usual;
@@ -82,12 +81,9 @@ impl Setting {
 /// A program that the driver builds; nobody has asked yet how it came out, which would wait.
 pub struct Begun {
     id: u32,
-    /// None: it came built.
     shaders: Vec<u32>,
     title: String,
     by: Where,
-    /// Under which name it is kept when it is done; None: it is kept already, or nothing is.
-    keeps: Option<built::Key>,
 }
 
 /// For finding faults: where that is set, each program tells what it needs and nobody ever told it, so it stayed 0.
@@ -118,17 +114,7 @@ impl Begun {
     }
 
     fn begins(gl: &Gl, texts: &[(u32, &str)], by: Where) -> Self {
-        let mut id = gl.glCreateProgram();
-        let key = built::key(texts);
-        if let Some(own) = &key {
-            if built::takes(gl, id, own) {
-                return Self { id, shaders: Vec::new(), title: title(texts), by, keeps: None };
-            }
-            // One that the driver refused is not used for anything else.
-            gl.glDeleteProgram(id);
-            id = gl.glCreateProgram();
-            gl.glProgramParameteri(id, built::RETRIEVABLE, 1);
-        }
+        let id = gl.glCreateProgram();
         let one = |&(kind, text): &(u32, &str)| {
             let shader = gl.glCreateShader(kind);
             let (texts, length) = (text.as_ptr().cast::<c_char>(), text.len() as i32);
@@ -143,7 +129,7 @@ impl Begun {
         let shaders = texts.iter().map(one).collect();
         gl.glLinkProgram(id);
         crate::pause::gives();
-        Self { id, shaders, title: title(texts), by, keeps: key }
+        Self { id, shaders, title: title(texts), by }
     }
 
     pub fn forget(self, gl: &Gl) {
@@ -178,9 +164,6 @@ impl Begun {
         if let Err(why) = all.try_for_each(|&own| of(own)).and_then(|()| linked()) {
             self.forget(gl);
             return Err(why);
-        }
-        if let Some(own) = self.keeps {
-            built::keeps(gl, id, own);
         }
         // They stay as long as the program has them.
         self.shaders.iter().for_each(|&own| gl.glDeleteShader(own));

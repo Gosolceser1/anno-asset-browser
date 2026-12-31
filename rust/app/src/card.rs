@@ -1,10 +1,11 @@
 //! OpenGL in a window: its context, its functions, and the shaders.
 use std::ffi::{CStr, CString, c_char, c_void};
-use std::path::Path;
 use std::ptr::null_mut;
 
 use crate::system::*;
 use crate::window::Place;
+
+pub mod driver_store;
 
 pub const BYTES: u32 = 0x1401;
 pub const RGBA: u32 = 0x1908;
@@ -128,6 +129,10 @@ pub struct Card {
 
 impl Card {
     pub fn new(place: Place) -> Result<Self, String> {
+        driver_store::led(|| Self::made(place))
+    }
+
+    fn made(place: Place) -> Result<Self, String> {
         let pixels = Pixels {
             size: size_of::<Pixels>() as u16,
             version: 1,
@@ -157,20 +162,8 @@ impl Card {
             if let Some(why) = too_old(&text(gives(VERSION)), &text(gives(VENDOR_NAME))) {
                 return Err(why);
             }
-            let own = Self { gl: Functions::load()?, place, device, context };
-            own.keeps_built();
-            Ok(own)
+            Ok(Self { gl: Functions::load()?, place, device, context })
         }
-    }
-
-    /// What it builds of our shaders is kept between two starts, in the folder of `caches::folder`, but below
-    /// USERPROFILE, as the driver looks for its own: for the user that is the same, and `quietly` leads what is
-    /// tested elsewhere.
-    fn keeps_built(&self) {
-        let Some(home) = std::env::var_os("USERPROFILE") else { return };
-        let own = Path::new(&home).join("AppData/Local/anno-rda-extract/browser-cache/shaders");
-        let (name, version) = self.names();
-        anno_render::built::keeps_in(&own, &format!("{name}, {version}"));
     }
 
     /// (the card, its version of OpenGL).
