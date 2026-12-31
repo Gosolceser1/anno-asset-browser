@@ -89,6 +89,8 @@ _ADDON_LOGGERS = ("AnnoObjects", "AnnoShaderBase", "AnnoTextureConversion",
                   "AnnocfgMaterial", "ShaderComponents", "GameRules", "RockStone")
 
 
+# What the add-on warned of, [level, text], for blender_check.py, which runs in the same Blender.
+_ADDON_TOLD = bpy.app.driver_namespace.setdefault("anno_addon_told", [])
 _DEBUG_LEVELS = {"WARNING": "WARN", "ERROR": "ERROR", "CRITICAL": "ERROR"}
 
 
@@ -98,6 +100,8 @@ class _AddonLogForwarder(logging.Handler):
             message = record.getMessage()
         except Exception:  # noqa: BLE001 - a bad format string must not break the import
             message = str(record.msg)
+        if record.levelno >= logging.WARNING:
+            _ADDON_TOLD.append((record.levelname, message))
         if debug_tools is not None:
             debug_tools.log("blender-addon", message, logger=record.name,
                             level=_DEBUG_LEVELS.get(record.levelname, "INFO"),
@@ -420,6 +424,16 @@ if model and os.path.isfile(model) and not native_ok:
         _diag("comes and goes configured", parts=configure_anno_comes(read_glb_file(model)))
     except Exception as exc:  # noqa: BLE001 - what always stands there beats a failed preview
         _diag("comes and goes skipped", error=f"{type(exc).__name__}: {exc}")
+
+# The ways of people around it, before the sounds: they can make the scene longer.
+_CURRENT_STAGE = "ways of people"
+if model and os.path.isfile(model) and not native_ok:
+    try:
+        from blender_walks import configure_anno_walks
+        from glb_io import read_glb_file
+        _diag("ways of people configured", people=configure_anno_walks(read_glb_file(model)))
+    except Exception as exc:  # noqa: BLE001 - people who stand beat a failed preview
+        _diag("ways of people skipped", error=f"{type(exc).__name__}: {exc}")
 
 # What it sounds like, from the folder beside the model.
 _CURRENT_STAGE = "sounds"

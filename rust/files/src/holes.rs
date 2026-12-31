@@ -2,7 +2,9 @@
 //! docks). The games paint such a decal on the terrain, and there is none in the hole; here it is
 //! a flat square that would hide the pool. `terrain_cutout_mask` in app/gl_viewer.py does it with
 //! a picture of the holes; here the square itself is cut, without a grid.
-use anno_crowd::cutting::people::Cutout;
+
+/// A triangle of a hole, by x and z in the world.
+pub type Cutout = [[f64; 2]; 3];
 
 const LEAST: f64 = 1e-9; // of the square: a smaller piece is nothing
 

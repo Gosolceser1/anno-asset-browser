@@ -77,6 +77,7 @@ pub mod ground;
 pub mod half;
 mod health_117;
 pub mod helps;
+pub mod holes;
 pub mod hours;
 pub mod hours_117;
 pub mod hours_1800;

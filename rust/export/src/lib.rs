@@ -14,6 +14,7 @@ mod blends;
 mod bones;
 mod breeze;
 mod comes;
+mod cuts;
 mod depth;
 mod glb;
 mod ground;
@@ -32,6 +33,7 @@ mod shapes;
 mod shines;
 mod smoke;
 mod unsaid;
+mod walks;
 mod windows;
 
 use std::collections::HashMap;
@@ -43,18 +45,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use anno_files::animation::{self, Animations};
 use anno_files::catalogue;
-use anno_files::cfg::Node as Entries;
+use anno_files::cfg::{Node as Entries, Place};
 use anno_files::clip::Clip;
 use anno_files::daylight::Hour;
 use anno_files::game::{Game, Which};
 use anno_files::gate;
 use anno_files::ground::Stands;
+use anno_files::holes::Cutout;
 use anno_files::json::Json;
 use anno_files::lamp_light;
-use anno_files::lamps::Lamp;
 use anno_files::level_materials;
 use anno_files::material::{Alpha, Dye, Material};
-use anno_files::parts::{Around, Hung, Kind, Part, Parts, Wish, whole};
+use anno_files::parts::{Around, Hung, Kind, Part, Parts, Person, Wish, whole};
 use anno_files::rdm::{self, Model};
 use anno_files::sequence::{Play, Sequences};
 use anno_files::skeleton::{Layer, Matrix, Rule, Skeleton, joint_of};
@@ -295,6 +297,10 @@ struct Maker<'a> {
     smoke: Option<Json>,
     /// What stands there only by night.
     nights: Vec<usize>,
+    /// What is cut out of the ground.
+    holes: Vec<Cutout>,
+    /// The node that carries each person, and what brings a place on the object into it.
+    walkers: HashMap<usize, (usize, Matrix)>,
     report: Report,
 }
 
@@ -316,6 +322,8 @@ impl<'a> Maker<'a> {
             files: HashMap::new(),
             smoke: None,
             nights: Vec::new(),
+            holes: Vec::new(),
+            walkers: HashMap::new(),
             clips: HashMap::new(),
             glb: Glb::default(),
             bones: Bones::default(),
@@ -347,6 +355,25 @@ impl<'a> Maker<'a> {
             Ok(Rc::new(own))
         };
         self.models.entry(name.to_lowercase()).or_insert_with(read).clone()
+    }
+
+    /// The holes in the ground that stay open.
+    fn cut_by(&mut self, all: &[Part]) -> Vec<Cutout> {
+        let mut found = Vec::new();
+        for part in all.iter().filter(|own| cuts::is_any(own)) {
+            if cuts::stays(part) {
+                // One that cannot be read is told when its turn comes.
+                found.extend(self.model(&part.mesh).iter().flat_map(|own| cuts::of(part, own)));
+            } else {
+                self.miss(format!("{}: the hole that it cuts at times, or as it moves", part.mesh));
+            }
+        }
+        found
+    }
+
+    /// Whether nothing of a picture on the ground is left between the holes.
+    fn is_swallowed(&self, part: &Part) -> bool {
+        cuts::square(part, &self.holes).is_some_and(|own| own.meshes[0].indices.is_empty())
     }
 
     fn file(&mut self, cfg: &str) -> Option<Rc<(Entries, Sequences)>> {
@@ -382,10 +409,6 @@ impl<'a> Maker<'a> {
         if found.tinted > 0 {
             self.miss(format!("{} figures of a crowd with a colour of their own", found.tinted));
         }
-        if found.people.iter().any(|own| own.actor.timeline.moves()) {
-            self.miss("the ways that people walk".into());
-        }
-
         // What hangs on a joint comes after what has it.
         let mut order_of: Vec<usize> = (0..found.all.len()).collect();
         let deep = |mut at: usize| {
@@ -400,6 +423,7 @@ impl<'a> Maker<'a> {
         };
         order_of.sort_by_cached_key(|&at| deep(at));
         let lowered = ground::lowered(&found.all);
+        self.holes = self.cut_by(&found.all);
         let (day, night) = (Hour::plain(false), Hour::plain(true));
         let is_of = |slices: &[i64], hour: &Hour| slices.iter().all(|&own| hour.shows(own));
         let mut standing: HashMap<usize, Standing> = HashMap::new();
@@ -438,7 +462,11 @@ impl<'a> Maker<'a> {
             };
             let Some((node, held, mesh)) = self.part(part, sequence) else {
                 // A hole is told as one and left out on purpose. One whose mesh cannot be read has failed.
-                let is_left_out = is_hole(part) && self.model(&part.mesh).is_ok();
+                let is_left_out = if part.kind == Kind::Decal {
+                    self.is_swallowed(part)
+                } else {
+                    is_hole(part) && self.model(&part.mesh).is_ok()
+                };
                 self.report.all -= usize::from(is_left_out);
                 continue;
             };
@@ -462,9 +490,20 @@ impl<'a> Maker<'a> {
                     place
                 }
                 None => {
-                    if is_of_night { &mut self.nights } else { &mut roots }.push(outer);
                     let mut stands = stands;
                     stands[13] -= lowered[number];
+                    let who = found.people.iter().position(|own| own.parts.contains(&number));
+                    if let Some(who) = who {
+                        let person = &found.people[who];
+                        let known = self.walkers.get(&who).copied();
+                        let own = known
+                            .unwrap_or_else(|| self.walker(who, person, is_of_night, &mut roots));
+                        // Their node stands where they are put at first.
+                        stands = times(&own.1, &stands);
+                        self.glb.nodes[own.0].children.push(outer);
+                    } else {
+                        if is_of_night { &mut self.nights } else { &mut roots }.push(outer);
+                    }
                     self.glb.nodes[node].matrix = Some(stands);
                     part.place.matrix()
                 }
@@ -476,10 +515,69 @@ impl<'a> Maker<'a> {
             standing.insert(number, Standing { node, held, mesh, place });
         }
         self.others(order, &found, &standing);
-        self.lamps(&found.lamps, &standing, &mut roots);
+        self.steps(&found, &standing);
+        self.lamps(&found, &standing, &mut roots);
         self.smokes(&found, &standing, &mut roots);
         told(Progress { done: found.all.len(), all: found.all.len() });
         Ok(roots)
+    }
+
+    /// The node that carries a *person*, and what brings a place on the object into it.
+    fn walker(
+        &mut self,
+        who: usize,
+        person: &Person,
+        is_of_night: bool,
+        roots: &mut Vec<usize>,
+    ) -> (usize, Matrix) {
+        let start = person.actor.place.matrix();
+        let first = self.glb.nodes.len();
+        let said = walks::told(&person.actor.timeline, steps_of);
+        self.glb.nodes.push(Node {
+            name: format!("person {}", person.actor.dummy),
+            matrix: Some(person.owner.matrix()),
+            children: vec![first + 1],
+            ..Node::default()
+        });
+        let said = object([("node", (first + 1).into()), ("walks", said)]);
+        self.glb.nodes.push(Node {
+            name: format!("way of {}", person.actor.dummy),
+            matrix: Some(start),
+            extras: vec![("annoRda".into(), said)],
+            ..Node::default()
+        });
+        if is_of_night { &mut self.nights } else { roots }.push(first);
+        let into = back(&times(&person.owner.matrix(), &start))
+            .unwrap_or_else(|| Place::default().matrix());
+        self.walkers.insert(who, (first + 1, into));
+        (first + 1, into)
+    }
+
+    /// What people do on their way, each as an animation of its own that all who do it have.
+    fn steps(&mut self, found: &Parts, standing: &HashMap<usize, Standing>) {
+        let mut all: Vec<(i64, usize)> = Vec::new();
+        for person in &found.people {
+            let own = person.actor.timeline.sequences();
+            all.extend(own.iter().flat_map(|&own| person.parts.clone().map(move |at| (own, at))));
+        }
+        all.sort_unstable();
+        let mut unlike = 0;
+        for (sequence, number) in all {
+            let Some(own) = standing.get(&number) else { continue };
+            let Some(held) = &own.held else { continue };
+            let part = &found.all[number];
+            let Some(playing) = self.playing(part, &own.mesh, Some(sequence)) else { continue };
+            if !Bones::fits(held, &own.mesh, &playing) {
+                unlike += 1;
+                continue;
+            }
+            self.glb.begins(&steps_of(sequence));
+            self.bones.moves(held, &part.mesh, &playing, &mut self.glb);
+        }
+        self.glb.ends();
+        if unlike > 0 {
+            self.miss(format!("{unlike} movements of people that put the joints on others"));
+        }
     }
 
     /// Everything else that the object can do, each as an animation of its own. Who starts a sequence in the games does it
@@ -547,14 +645,25 @@ impl<'a> Maker<'a> {
         let mut smoke = Smoke::new(self.game);
         let mut lost = 0;
         for (number, own) in found.effects.iter().enumerate() {
-            // Somebody who walks and has a torch or a dust of the feet: their ways are not in the file.
-            if found.people.iter().any(|one| one.effects.iter().any(|one| one.0 == number)) {
-                lost += 1;
-                continue;
+            // What somebody has with them goes along, if it is not there only at times.
+            let mut carrier = None;
+            let whose = found.people.iter().enumerate().find_map(|(who, own)| {
+                let mut all = own.effects.iter();
+                all.find(|own| own.0 == number).map(|runs| (who, own, &runs.1))
+            });
+            if let Some((who, person, runs)) = whose {
+                carrier = self.walkers.get(&who).copied();
+                if carrier.is_none() || !walks::is_always(&person.actor.timeline, runs) {
+                    lost += 1;
+                    continue;
+                }
             }
             let place = own.place.matrix();
             let (host, place) = match own.hung.last() {
-                None => (None, place),
+                None => match carrier {
+                    Some((node, into)) => (Some(node), times(&into, &place)),
+                    None => (None, place),
+                },
                 Some(hung) => match self.hangs(hung, &place, standing) {
                     Some((node, out, _)) => (Some(node), times(&out, &place)),
                     None => {
@@ -583,28 +692,33 @@ impl<'a> Maker<'a> {
         self.smoke = smoke.told();
         self.report.left_out.append(&mut smoke.problems);
         if lost > 0 {
-            self.miss(format!("{lost} effects of particles that people have with them"));
+            self.miss(format!("{lost} effects of particles that people have with them at times"));
         }
     }
 
     /// The *lamps*, each at its place or on its joint.
     fn lamps(
         &mut self,
-        lamps: &[Lamp],
+        found: &Parts,
         standing: &HashMap<usize, Standing>,
         roots: &mut Vec<usize>,
     ) {
-        if lamps.is_empty() {
+        if found.lamps.is_empty() {
             return;
         }
         let rules = match lamp_light::Rules::read(self.game) {
             Ok(rules) => rules,
             Err(why) => return self.miss(format!("NOT FOUND, no lamp is there: {why}")),
         };
-        for lamp in lamps {
+        for (number, lamp) in found.lamps.iter().enumerate() {
             let own = lamp.place.matrix();
+            let has = |own: &Person| own.lamps.iter().any(|own| own.0 == number);
+            let who = found.people.iter().position(has);
             let (host, out, place) = match lamp.hung.last() {
-                None => (None, own, own),
+                None => match who.and_then(|own| self.walkers.get(&own)) {
+                    Some((node, into)) => (Some(*node), times(into, &own), own),
+                    None => (None, own, own),
+                },
                 Some(hung) => {
                     let Some((node, out, place)) = self.hangs(hung, &own, standing) else {
                         self.miss(format!(
@@ -697,8 +811,19 @@ impl<'a> Maker<'a> {
         part: &Part,
         sequence: Option<i64>,
     ) -> Option<(usize, Option<Held>, Rc<Model>)> {
+        let cut = cuts::square(part, &self.holes);
+        if self.is_swallowed(part) {
+            let what = "a picture on the ground that lies whole in a hole";
+            self.report.left_out.push(format!("{}: {what}", part.cfg));
+            return None;
+        }
+        // Each lies elsewhere, so what is left of it is a shape of its own.
+        let is_cut = cut.is_some();
         let (mesh, name) = match part.kind {
-            Kind::Decal => (Rc::new(shapes::flat_square()), format!("decal of {}", part.cfg)),
+            Kind::Decal => {
+                let whole = || Rc::new(shapes::flat_square());
+                (cut.unwrap_or_else(whole), format!("decal of {}", part.cfg))
+            }
             _ => match self.model(&part.mesh) {
                 Ok(mesh) => (mesh, part.mesh.clone()),
                 Err(why) => {
@@ -754,9 +879,11 @@ impl<'a> Maker<'a> {
                 shapes::stood(&mesh, &part.materials, &place, stands, self.game.which)
             })
             .flatten();
-        let pose = stood.as_ref().map_or(String::new(), |_| {
+        let pose = if stood.is_some() || is_cut {
             format!("{:?} {}", place.map(f64::to_bits), part.above_ground.to_bits())
-        });
+        } else {
+            String::new()
+        };
         let mesh = stood.map_or(mesh, Rc::new);
         let of = (part.cfg.as_str(), pose.as_str());
         let (node, held) = self.stand(&mesh, &name, Some(&materials), playing.as_ref(), of)?;
@@ -869,10 +996,8 @@ impl<'a> Maker<'a> {
         }
         let hidden: Vec<usize> = (0..materials.len()).filter(|&slot| !is_seen(slot)).collect();
         let is_hole = !hidden.is_empty();
-        if is_hole {
-            self.report
-                .left_out
-                .push(format!("{name}: the hole that it cuts into ground or water"));
+        if hidden.iter().any(|&slot| !materials[slot].cuts_ground) {
+            self.report.left_out.push(format!("{name}: the hole that it cuts into water"));
         }
         let glb = &mut self.glb;
         let corners = self
@@ -963,6 +1088,11 @@ impl<'a> Maker<'a> {
         self.clips.insert(file.to_owned(), own.clone());
         own
     }
+}
+
+/// What the animation is called in which people play that *sequence*.
+fn steps_of(sequence: i64) -> String {
+    format!("people {sequence}")
 }
 
 /// How large each side of the matrix is.
