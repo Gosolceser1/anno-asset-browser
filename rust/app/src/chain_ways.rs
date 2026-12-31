@@ -34,6 +34,8 @@ pub struct Streets {
     is_land: Vec<bool>,
     /// Where one is laid.
     is_laid: Vec<bool>,
+    /// Whether that street goes on to the next tile along x and along z: two streets side by side are two.
+    goes_on: Vec<[bool; 2]>,
 }
 
 impl Streets {
@@ -48,8 +50,9 @@ impl Streets {
             (high - low[axis]).max(1.0) as usize
         });
         let none = vec![false; size[0] * size[1]];
-        let mut own =
-            Self { low, size, is_street: none.clone(), is_land: none.clone(), is_laid: none };
+        let goes_on = vec![[false; 2]; none.len()];
+        let is_street = none.clone();
+        let mut own = Self { low, size, is_street, is_land: none.clone(), is_laid: none, goes_on };
         let mut is_free = vec![true; own.is_street.len()];
         for ground in grounds {
             let [xs, zs] = [0, 1].map(|axis| {
@@ -105,6 +108,33 @@ impl Streets {
         all.map(|own| self.middle(own)).collect()
     }
 
+    /// The straight parts of what is laid, each from the middle of its first tile to that of its last one. A street
+    /// on one tile alone begins and ends there.
+    pub fn links(&self) -> Vec<[[f64; 2]; 2]> {
+        let mut found = Vec::new();
+        for axis in 0..2 {
+            let goes = |own: usize| self.goes_on[own][axis];
+            let back = |own: usize| self.beside(own, axis + 2);
+            for first in (0..self.goes_on.len()).filter(|own| goes(*own)) {
+                if back(first).is_some_and(goes) {
+                    continue; // it began before
+                }
+                let next = |own: &usize| self.beside(*own, axis).filter(|_| goes(*own));
+                let last = std::iter::successors(Some(first), next).last().unwrap_or(first);
+                found.push([self.middle(first), self.middle(last)]);
+            }
+        }
+        let is_alone = |own: &usize| {
+            let comes = |axis: usize| {
+                self.beside(*own, axis + 2).is_some_and(|before| self.goes_on[before][axis])
+            };
+            self.is_laid[*own] && !(0..2).any(|axis| self.goes_on[*own][axis] || comes(axis))
+        };
+        let alone = (0..self.is_laid.len()).filter(is_alone);
+        found.extend(alone.map(|own| [self.middle(own); 2]));
+        found
+    }
+
     /// The way *from* one point *to* another: both, and between them the first street, every corner
     /// and the last street. Its street is laid with it.
     pub fn way(&mut self, from: [f64; 2], to: [f64; 2]) -> Option<Vec<[f64; 2]>> {
@@ -144,6 +174,12 @@ impl Streets {
         let mut all: Vec<usize> = std::iter::successors(Some(end?), |own| known[*own].1).collect();
         all.reverse();
         all.iter().for_each(|own| self.is_laid[own / SIDES.len()] = true);
+        for own in all.windows(2) {
+            let [from, to] = [own[0], own[1]].map(|own| own / SIDES.len());
+            // The next tile along x has the next number, that along z one that is a row further.
+            let axis = usize::from(from.abs_diff(to) != 1 || self.size[0] == 1);
+            self.goes_on[from.min(to)][axis] = true;
+        }
         let is_corner = |at: &usize| {
             let side = |at: usize| all[at] % SIDES.len();
             // The side of a tile is that by which one came: a corner lies before a new one.
@@ -295,6 +331,23 @@ mod tests {
         assert!(way[1..way.len() - 1].iter().all(|own| first.contains(own)), "{way:?}");
         streets.way([6.0, 2.1], [0.0, 1.9]).unwrap();
         assert!(streets.laid().len() <= first.len() + 1, "{:?}", streets.laid());
+    }
+
+    #[test]
+    fn the_street_is_one_net_of_straight_parts() {
+        let mut streets = Streets::between(&[[[0.0, 6.0], [0.0, 4.0]]]);
+        streets.way([0.0, 2.1], [6.0, 2.1]).unwrap();
+        // Along three sides of the house.
+        let links = streets.links();
+        assert_eq!(links.len(), 3, "{links:?}");
+        let long = |own: &[[f64; 2]; 2]| (own[1][0] - own[0][0]) + (own[1][1] - own[0][1]);
+        let long: f64 = links.iter().map(long).sum();
+        // Each tile but the last one goes on to the next.
+        assert_eq!(long, (streets.laid().len() - 1) as f64, "{links:?}");
+        // One tile alone.
+        let mut streets = Streets::between(&[[[0.0, 6.0], [0.0, 4.0]]]);
+        streets.way([-0.5, 2.1], [-0.4, 2.2]).unwrap();
+        assert_eq!(streets.links(), [[[-0.5, 2.5]; 2]]);
     }
 
     #[test]
