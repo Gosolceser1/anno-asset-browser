@@ -1758,8 +1758,14 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
 - **FIXED 2026-12-31: a ground opens as an area, no more as a single piece.** The first .cfg of its folder stands for it
   (`Catalogue::ground`), and `rust/app/src/laid_ground.rs` lays the pieces over 14 by 15 tiles by the rule of a farm's fields. The shape is
   the viewer's own: a slanted corner, a point, a notch and a hole, so that each kind of piece has a place. Any other .cfg of the folder still
-  opens alone. All 70 rows: no tile stays bare; the game's Quay shows 9 of its 9 files, the rest are variants that chance did not choose.
-  Looked at: the mod's quay, without a seam. "Open in Blender" and the export still take the single piece. What follows is how it was found: the rule that lays pieces over an area is built (`rust/app/src/fields/pieces.rs`), and
+  opens alone. All 70 rows (55 since the correction below): no tile stays bare; the game's Quay shows 9 of its 9 files, the rest are variants that chance did not choose.
+  Looked at: the mod's quay, without a seam. "Open in Blender" and the export still take the single piece.
+  **CORRECTED the same day (found by `checks`):** the 15 rows of Cultivation Area opened so too, and a field lost its bed: 66 pieces in the
+  invented shape, on which shows for a single thing do nothing or lift one slab. `Polygon/Category` tells them apart: `Field` in all 43 assets
+  with the pieces of a field, their own or from their base. Those open as one bed again (`Asset::is_field`, `grounds` in
+  `rust/files/src/catalogue.rs`); the 56 others (`PolygonObject`: quays, patterns, floors of pastures) stay areas. That a field is not opened as an
+  area is the viewer's choice: the game lays both by one rule, and a field is laid round its farm.
+  What follows is how it was found: the rule that lays pieces over an area is built (`rust/app/src/fields/pieces.rs`), and
   was only called for a farm's fields. What speaks for one rule for all of them, read in today's exe on 2026-12-30:
   - 0x1438c7f30 (once for each region of the running game, from 0x1438c7a00; found again by its request for block 426, which is
     `Polygon`) goes through EVERY asset that has a `Polygon` and hands its `Path`, `FencePath` and `IsDirected` to the drawing. It asks
@@ -1797,7 +1803,7 @@ Every mod of the table was opened by itself without a window (`--check`):
 | immersive-flagship-mod | with a picture | a piece of a deck |
 | governors-palace-skin | with a picture | the palace, 140 of 140 parts |
 | aegyptian-architecture | with a picture | the harbour warehouse |
-| roman-quay-ground-patterns | with a picture | one tile of the paving |
+| roman-quay-ground-patterns | with a picture | the paving, laid as an area (one tile of it until 3020e48) |
 | Natura Animalia | with a picture | the peacock |
 | celtic-lumberjack-trees | with a picture | the first of its 60 trees |
 | Community_Patch (Anno 1800) | with a picture | a house with its clay pits |
