@@ -141,6 +141,9 @@ struct Asset {
     menu: String,
     icon: String,
     files: Vec<String>,
+    /// Anno 117: the folder of the pieces from which its ground is laid (Polygon/Path), without a line at its end. A quay,
+    /// a field or a fence of a pasture names no .cfg, only this.
+    folder: String,
     /// The files of Object/Variations in their order, "" for a look without one that is shipped.
     looks: Vec<String>,
     /// The name of the sequence that it starts with (Mesh/DefaultSequence).
@@ -237,6 +240,13 @@ fn of_node(guid: i64, base: i64, node: &Node, game: &Game) -> Asset {
         menu: menu.into(),
         icon: at(node, &["values", "standard", "iconfilename"]).into(),
         files: own,
+        folder: match game.which {
+            Which::Anno1800 => String::new(),
+            Which::Anno117 => {
+                let own = at(node, &["values", "polygon", "path"]).trim();
+                if own.is_empty() { String::new() } else { resolved("", own.trim_end_matches('/')) }
+            }
+        },
         looks: looks(node, |own| game.has(own)),
         start,
         opens: match game.which {
@@ -1224,9 +1234,31 @@ fn spellings(word: &str) -> Vec<String> {
     found
 }
 
+/// Those of the *assets* that name a folder of pieces and no file have the .cfg files that lie in it, by their names.
+fn laid_of(assets: &mut [Asset], game: &Game) {
+    let is_laid = |own: &Asset| own.files.is_empty() && !own.folder.is_empty();
+    let mut pieces: HashMap<String, Vec<String>> =
+        assets.iter().filter(|own| is_laid(own)).map(|own| (own.folder.clone(), vec![])).collect();
+    if pieces.is_empty() {
+        return;
+    }
+    for name in game.names().filter(|own| own.ends_with(".cfg")) {
+        let folder = name.rsplit_once('/').and_then(|own| pieces.get_mut(own.0));
+        folder.into_iter().for_each(|own| own.push(name.to_owned()));
+    }
+    pieces.values_mut().for_each(|own| own.sort_unstable());
+    for own in assets.iter_mut().filter(|own| is_laid(own)) {
+        own.files.clone_from(&pieces[&own.folder]);
+    }
+}
+
 /// The assets that have a shipped .cfg and a template, their own or that of their base. All cores read.
 fn read_assets(text: &[u8], game: &Game) -> Option<Vec<Asset>> {
-    let wanted = Wanted::new(b"", b"<Filename>\n<Cfg>\n<CFG>\n<FileName>")?;
+    let tags: &[u8] = match game.which {
+        Which::Anno1800 => b"<Filename>\n<Cfg>\n<CFG>\n<FileName>",
+        Which::Anno117 => b"<Filename>\n<Cfg>\n<CFG>\n<FileName>\n<Polygon>",
+    };
+    let wanted = Wanted::new(b"", tags)?;
     let mut entries = assets::entries(text, &wanted, Reading::Bytes)?;
     let bases: HashMap<i64, i64> = entries.iter().map(|one| (one.guid, one.base)).collect();
     let mut needed: HashSet<i64> = HashSet::new();
@@ -1253,6 +1285,7 @@ fn read_assets(text: &[u8], game: &Game) -> Option<Vec<Asset>> {
             .collect();
         running.into_iter().flat_map(|one| one.join().expect("a part of the assets")).collect()
     });
+    laid_of(&mut found, game);
     inherit(&mut found);
     found.retain(|one| !one.files.is_empty() && !one.template.is_empty());
     Some(found)
@@ -1340,6 +1373,7 @@ mod tests {
             menu,
             icon,
             files: vec![file.into()],
+            folder: String::new(),
             looks: Vec::new(),
             start,
             opens: Default::default(),
@@ -1505,6 +1539,34 @@ mod tests {
 
     /// Anno 117: the names of 20 objects in each language that it ships, beside the lines of the game's own files; and what
     /// falls back on the English name.
+    /// What names no .cfg but a folder of pieces stands in the list too, and all else as before.
+    #[test]
+    #[ignore = "needs the games"]
+    fn grounds_that_are_laid_from_pieces_are_in_the_list() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let text = game.bytes(sources(game.which).assets).unwrap();
+            let clock = std::time::Instant::now();
+            let assets = read_assets(&text, &game).unwrap();
+            println!("{:?}: read in {:.2} s", game.which, clock.elapsed().as_secs_f64());
+            let laid: Vec<_> = assets.iter().filter(|own| !own.folder.is_empty()).collect();
+            let mut kinds: std::collections::BTreeMap<&str, usize> = Default::default();
+            laid.iter().for_each(|own| *kinds.entry(own.template.as_str()).or_default() += 1);
+            println!("  {} laid from pieces: {kinds:?}", laid.len());
+            assert_eq!(laid.is_empty(), game.which == Which::Anno1800);
+            let is_there = |own: &&&Asset| own.files.iter().all(|file| game.has(file));
+            assert_eq!(laid.iter().filter(is_there).count(), laid.len());
+            let all = Catalogue::read(&game).unwrap();
+            let is_new = |own: &&Thing| {
+                own.guids.iter().all(|guid| laid.iter().any(|own| own.guid == *guid))
+            };
+            for own in all.things.iter().filter(is_new).filter(|_| !laid.is_empty()) {
+                println!("  {} / {}: {} files", own.group, own.name, own.files.len());
+            }
+            println!("  {} rows, {} files that no asset names", all.things.len(), all.others.len());
+        }
+    }
+
     #[test]
     #[ignore = "needs Anno 117"]
     fn each_language_of_117_has_the_names_of_its_own_file() {

@@ -261,6 +261,66 @@ mod tests {
         }
     }
 
+    /// ANNO_MODS: folders or .zip files, `;` between them, each alone over the game of ANNO_GAMES that knows
+    /// more of it: what it changes, what is not understood, and what new things stand in the list then.
+    #[test]
+    #[ignore = "needs the games, and mods in ANNO_MODS"]
+    fn what_each_mod_of_a_set_does() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        for own in std::env::var("ANNO_MODS").unwrap().split(';').map(std::path::PathBuf::from) {
+            println!("== {}", own.file_name().unwrap_or_default().display());
+            for folder in games.split(';').map(std::path::Path::new) {
+                let game = match Game::open_with(folder, std::slice::from_ref(&own)) {
+                    Ok(game) => game,
+                    Err(why) => {
+                        println!("  {:?}: NOT OPENED: {why}", Game::open(folder).unwrap().which);
+                        continue;
+                    }
+                };
+                let (mut made, mut unmet, mut wrong) = (0, 0, Vec::new());
+                for own in game.changed() {
+                    match own.told() {
+                        Ok(told) => told.iter().for_each(|(_, own)| {
+                            made += own.made;
+                            unmet += own.unmet;
+                            wrong.extend(own.problems.iter().cloned());
+                        }),
+                        Err(why) => wrong.push(format!("{}: {why}", own.name())),
+                    }
+                }
+                let files: usize = game.mods().iter().map(|own| own.files.len()).sum();
+                let lists: usize = game.mods().iter().map(|own| own.changes.len()).sum();
+                println!(
+                    "  {:?}: {} mod(s), {files} files, {lists} lists, {made} made, {unmet} wait, \
+                     {} not understood",
+                    game.which,
+                    game.mods().len(),
+                    wrong.len()
+                );
+                let said = game.mods().iter().flat_map(|own| &own.problems);
+                said.chain(&wrong).for_each(|own| println!("    ! {own}"));
+                game.undone().iter().for_each(|own| println!("    UNDONE {own}"));
+                if made == 0 {
+                    continue;
+                }
+                let guids = |game: &Game| -> BTreeMap<i64, (String, Vec<String>)> {
+                    let all = Catalogue::read(game).unwrap();
+                    let named = |own: crate::catalogue::Thing| {
+                        let what = (format!("{} / {}", own.group, own.name), own.files);
+                        own.guids.into_iter().map(move |guid| (guid, what.clone()))
+                    };
+                    all.things.into_iter().flat_map(named).collect()
+                };
+                let (had, has) = (guids(&Game::open(folder).unwrap()), guids(&game));
+                let new: Vec<_> = has.iter().filter(|own| !had.contains_key(own.0)).collect();
+                println!("    in the list: {} numbers, {} new", has.len(), new.len());
+                for (guid, (name, files)) in new.iter().take(60) {
+                    println!("      {guid} {name}: {} files, {:?}", files.len(), files.first());
+                }
+            }
+        }
+    }
+
     /// A building that a mod brings: made after one of the game's, with its own number,
     /// name and .cfg.
     #[test]
