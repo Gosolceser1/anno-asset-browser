@@ -26,9 +26,13 @@
 //! (Anno 1800 0x140b483d9), the build mode ends and the tool waits for another building: the hand
 //! is empty (Anno 1800 0x140b36e8c to 0x140b36ea9, Anno 117 0x14350bf38 to 0x14350bf4b).
 //! Anno 1800 takes what is moved out of those that are in the way (0x140b1cacb to 0x140b1cb3e).
-//! NOT known for Anno 117, so nobody is held back by it there either. NOT asked there: a building
-//! that names another one to be copied in its place (0x142fd576c). Modules are not taken along.
-//! OURS: Right-click and Escape leave a moved one where it was.
+//! Anno 117 does so too when it is set down: the set of those that are moved goes into the question
+//! (0x14351ba9f), and who gathers the buildings nearby leaves them out (0x143528d60 to 0x143528ead;
+//! found by job 223, read again on 2026-12-30). NOT known: whether the colour in hand before the
+//! click asks so there. NOT asked there: a building that names another one to be copied in its
+//! place (0x142fd576c). Modules are not taken along.
+//! Right-click leaves a moved one where it was, as in Anno 1800 (0x140872800); OURS: Escape too, and
+//! both in Anno 117.
 //! What hangs on the mouse is the building itself (`picture/in_hand.rs`), as soon as it was read.
 //! OURS too: the frames around what stands, and the one on the mouse until then; Shift+V
 //! for the look before, that the last building stays, and the dice.
