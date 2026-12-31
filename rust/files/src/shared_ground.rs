@@ -67,6 +67,15 @@ pub fn worked(
     areas.counted(area, is_on_line, is_taken, &near.collect::<Vec<_>>())
 }
 
+/// What holds the building back, in words; "": nothing does.
+pub fn held_back(own: &Counted) -> String {
+    if own.productivity >= 1.0 {
+        return String::new();
+    }
+    let free = (own.free * 10.0).round() / 10.0;
+    format!("only {free} of the {} free tiles that it needs", (own.needed * 10.0).round() / 10.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -81,6 +90,16 @@ mod tests {
         let all = [[0.9, 0.5], [0.5, 0.9], [0.1, 0.5], [0.5, 0.1]].map(quarter);
         assert_eq!(all, [0, 1, 2, 3].map(|own| ([0, 0], own)));
         assert_eq!(quarter([-0.1, 2.5]), ([-1, 2], 0));
+    }
+
+    #[test]
+    fn what_holds_it_back_is_said() {
+        let own = |free, productivity| Counted { free, all: 256.0, needed: 204.8, productivity };
+        assert_eq!(
+            held_back(&own(193.0, 0.9424)),
+            "only 193 of the 204.8 free tiles that it needs"
+        );
+        assert_eq!(held_back(&own(240.0, 1.0)), "");
     }
 
     /// Each such building alone, and beside another of its own that stands on its circle. In Anno 1800 the numbers are

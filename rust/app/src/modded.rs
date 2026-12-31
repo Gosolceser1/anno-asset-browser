@@ -80,8 +80,17 @@ fn counted(many: usize, what: &str) -> String {
 /// What opens of a mod: the first object of the game's settings that it brings or changes and whose file is its own; else
 /// its first file that no other of its files names; else, as it has none, the first object that it changes. None: there
 /// is nothing in it to see.
+///
+/// A great building comes in phases, each an asset of its own (template `Monument`): its building sites are the last choice.
 fn first(all: &[Touched], wholes: &[String], is_its_own: impl Fn(&str) -> bool) -> Option<String> {
-    let in_order = || all.iter().filter(|own| own.is_new).chain(all).flat_map(|own| &own.files);
+    let is_site = |own: &&Touched| own.template == "Monument";
+    let of_kind = |new: bool, site: bool| {
+        all.iter().filter(move |own| own.is_new == new && is_site(own) == site)
+    };
+    let in_order = || {
+        let whole = of_kind(true, false).chain(of_kind(false, false));
+        whole.chain(of_kind(true, true)).chain(of_kind(false, true)).flat_map(|own| &own.files)
+    };
     let own = in_order().find(|own| is_its_own(own)).or_else(|| wholes.first());
     own.or_else(|| in_order().next()).cloned()
 }

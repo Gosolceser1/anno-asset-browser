@@ -1777,26 +1777,27 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
   word. The rule of the next part, which came after that version, draws them.
 - **What opens first** (`app/src/modded.rs`, `first`; our own choice, no game has one): the first object that the mod brings, or else changes,
   in the game's settings and whose file is its own; else its first file that no other of its files names; else the first object of the game
-  that it changes. So the temple opens, not its railing, which came first by name.
+  that it changes. So the temple opens, not its railing, which came first by name; the building sites
+  of a great building (template `Monument`) are the last choice.
 
 Every mod of the table was opened by itself without a window (`--check`):
 
 | Mod (ModID) | Opened | What one sees |
 |---|---|---|
-| temple-of-jupiter | with a picture | the railing, whole |
-| finchen-building-ornaments | with a picture | a standard with an eagle |
+| temple-of-jupiter | with a picture | the finished temple |
+| finchen-building-ornaments | with a picture | a statue on its base |
 | gamblinghouse-variation | with a picture | the building, 175 of 175 parts |
 | valetudinarium | with a picture | the building, 167 of 167 parts |
 | immersive-flagship-mod | with a picture | a piece of a deck |
 | governors-palace-skin | with a picture | the palace, 140 of 140 parts |
-| aegyptian-architecture | with a picture | a building, 84 of 84 parts |
+| aegyptian-architecture | with a picture | the harbour warehouse |
 | roman-quay-ground-patterns | with a picture | one tile of the paving |
 | Natura Animalia | with a picture | the peacock |
 | celtic-lumberjack-trees | with a picture | the first of its 60 trees |
-| Community_Patch (Anno 1800) | with a picture | a tourist with his suitcases |
+| Community_Patch (Anno 1800) | with a picture | a house with its clay pits |
 | latium-rain | refused, with the reason | nothing: it only changes settings, and the bar says so |
 
-NOT checked: the pictures of the first eight were taken before the rule for what opens first; the window itself was not opened.
+All twelve were opened again on 2026-12-31 with the rule for what opens first. NOT checked: the window itself was not opened.
 
 #### Shared work ground and a farm that is torn down (F63, F62, 2026-12-31)
 
