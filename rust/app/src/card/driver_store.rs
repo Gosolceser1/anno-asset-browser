@@ -1,15 +1,23 @@
-//! The driver keeps what it built of our shaders in a store that all programs share. NVIDIA's takes 1,025 MB; once it
-//! is at that, nothing that it builds is found again until the program is started anew, not even for the next object:
-//! 1.7 to 7.5 s for each opening (docs/shared/fixes/performance.md, "Where v0.0.19 is slow"). So this program has one
-//! of its own, which stays far below that.
+//! The driver keeps what it built of our shaders in a store that all programs share. NVIDIA's takes 1,025 MB. There was
+//! a session in which nothing that it built was found again, not even for the next object: 1.7 to 7.5 s for each opening
+//! (docs/shared/fixes/performance.md, "Where v0.0.19 is slow"). INFERRED: because that store was full. So this program
+//! has one of its own, which stays far below that.
 //!
 //! The driver looks for it in `AppData/Local/NVIDIA` below USERPROFILE, when the first context is made, and makes that
-//! folder where `AppData/Local` is there. So USERPROFILE leads elsewhere for that moment alone. NOT COVERED: the stores
-//! of other makers' drivers, which were not looked at; for them nothing changes.
+//! folder where `AppData/Local` is there. So USERPROFILE leads elsewhere for that moment alone, and that is before this
+//! program has a second thread: whoever asks for the folder of the user then would get ours. NOT COVERED: the stores of
+//! other makers' drivers, which were not looked at; for them nothing changes.
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::ptr::null_mut;
 use std::sync::OnceLock;
+
+use super::Card;
+use crate::system::{
+    ALL_SCALES, DestroyWindow, OVERLAPPED, SetProcessDpiAwarenessContext, makes_window, wide,
+};
+use crate::window::Place;
 
 const HOME: &str = "USERPROFILE";
 /// Below the folder of the user: where `caches::folder` lies, too. With a USERPROFILE of `quietly` it is a test's.
@@ -28,21 +36,30 @@ pub fn was_empty() -> bool {
     WAS_EMPTY.get().copied().unwrap_or(false)
 }
 
-/// Do that, which makes a context; at the first one the driver is given its place.
-pub(super) fn led<T>(makes: impl FnOnce() -> T) -> T {
-    let mut makes = Some(makes);
-    let mut made = None;
+/// Gives the driver its place: with a first context, for nothing else, in a window that is never shown. To be called
+/// once and before the program starts any thread.
+pub fn begins() {
     WAS_EMPTY.get_or_init(|| {
         let home = std::env::var_os(HOME);
         let ours = home.as_ref().map(|own| Path::new(own).join(OURS));
         let Some(ours) = ours.filter(|own| is_ready(own)) else { return false };
         let was_empty = clears(&ours.join(STORE), ROOM) == 0;
         let _back = Leads::to(&ours, home);
-        made = makes.take().map(|own| own());
+        first_context();
         was_empty
     });
-    // Not the first, or there is no folder for it.
-    made.or_else(|| makes.map(|own| own())).expect("it is done once: here or above")
+}
+
+/// Without one nothing is lost here: the picture asks for its own and says why there is none.
+fn first_context() {
+    // Windows takes it only before the first window of a program, which is this one.
+    SetProcessDpiAwarenessContext(ALL_SCALES);
+    let window = makes_window(&wide("STATIC"), "", [0, OVERLAPPED], [0, 0, 1, 1], null_mut());
+    if window.is_null() {
+        return;
+    }
+    drop(Card::new(Place::of(window)));
+    DestroyWindow(window);
 }
 
 fn is_ready(ours: &Path) -> bool {

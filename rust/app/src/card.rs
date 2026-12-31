@@ -129,10 +129,6 @@ pub struct Card {
 
 impl Card {
     pub fn new(place: Place) -> Result<Self, String> {
-        driver_store::led(|| Self::made(place))
-    }
-
-    fn made(place: Place) -> Result<Self, String> {
         let pixels = Pixels {
             size: size_of::<Pixels>() as u16,
             version: 1,

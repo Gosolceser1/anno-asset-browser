@@ -1538,13 +1538,17 @@ screen, RTX 4090, driver 621.47. Builds of other chats ran beside it on half of 
 
 ### The mend: a store of our own for what the driver builds (D24, 2026-12-30, by `drawing`)
 
-**The cause.** NVIDIA's driver (621.47) keeps what it built for all OpenGL programs in one store of at most 1,025 MB. When the store reaches that while a program runs, nothing that this program builds from then on is found again, not even
+**The cause: INFERRED, and one trial speaks against it.** NVIDIA's driver (621.47) keeps what it built for all OpenGL programs in one store of at most 1,025 MB. My reading: when the store reaches that while a program runs, nothing that this program builds from then on is found again, not even
 by its next object; at the next start the driver throws out old files, and it works until it is full once more. That is the session of 20:56 to 21:29. Seen in one trial, not proven in the driver: a copy of the user's store filled up to
 1,292 MB (first start: cut down to 1,025; from then on `agriculture_colony01_06` and `_07`, one after the other, 4,999 and 4,341 ms of shaders, first pictures 2,585 and 2,177; second start, 1,021 MB: 155 and 82 ms). The trial above that
 said "the full store is not the cause" had a copy of 1,020 MiB, which was not yet at the limit.
+**Against it (`checks`, 2026-12-31):** a store that v0.0.19 had filled itself to its limit (1,024 and 1,025 MB) lost nothing: 64 to 164 ms of shaders in the first start, 59 to 132 in the second. And the program with the mend built the 30 programs of
+`agriculture_colony01_06` once more after 52 s, 2,681 ms, with 14 MB in its store. So WHY the driver finds nothing again in some sessions is UNKNOWN, and whether the mend cures the user's case is not proven. What it does for sure: our
+shaders no longer share a store with other programs.
 
 **The mend** (`rust/app/src/card/driver_store.rs`): the driver looks for its store in `AppData/Local/NVIDIA` below USERPROFILE when the first context of a program is made. For that moment USERPROFILE leads to `AppData/Local/anno-rda-extract/driver`,
-then it is what it was. Above 400 MB the store begins anew at a start. Other makers' drivers: not looked at, nothing changes for them.
+then it is what it was. That first context is made at the very start, in a window never shown, before the program has a second thread: otherwise the window could ask for the folder of the user in that moment and get ours (found by `checks`). With it (2026-12-31, the usual store closed to the driver, tour `kept`): first start 2,985 ms of shaders for the first object of Anno 117
+and 2,248 for that of Anno 1800, second and third start 51 to 87 ms for all seven openings; the store has 17 MB after three starts. Above 400 MB the store begins anew at a start. Other makers' drivers: not looked at, nothing changes for them.
 
 Same trial, the same store of 1,292 MB beside it (which the new program leaves as it is), ms in all / shaders / first picture; other chats' jobs ran beside, no window on a screen:
 
