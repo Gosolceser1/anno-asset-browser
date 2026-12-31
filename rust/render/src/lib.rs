@@ -6,6 +6,7 @@ mod bloom_117;
 mod bloom_1800;
 pub mod bones;
 pub mod build_grid;
+pub mod built;
 pub mod burnt;
 pub mod collapse;
 pub mod contact_shade;

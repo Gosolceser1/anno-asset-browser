@@ -200,6 +200,8 @@ functions! {
     glGetBufferSubData(kind: u32, from: isize, bytes: isize, found: *mut c_void);
     glGetFloatv(what: u32, found: *mut f32);
     glGetIntegerv(what: u32, found: *mut i32);
+    glGetProgramBinary(program: u32, room: i32, length: *mut i32, form: *mut u32,
+        bytes: *mut c_void);
     glGetProgramInfoLog(program: u32, room: i32, length: *mut i32, text: *mut c_char);
     glGetProgramiv(program: u32, what: u32, found: *mut i32);
     glGetShaderInfoLog(shader: u32, room: i32, length: *mut i32, text: *mut c_char);
@@ -211,6 +213,8 @@ functions! {
         many: i32);
     glPolygonMode(faces: u32, how: u32);
     glPolygonOffset(slope: f32, steps: f32);
+    glProgramBinary(program: u32, form: u32, bytes: *const c_void, length: i32);
+    glProgramParameteri(program: u32, what: u32, value: i32);
     glReadBuffer(which: u32);
     glReadPixels(x: i32, y: i32, across: i32, down: i32, form: u32, numbers: u32,
         pixels: *mut c_void);
@@ -301,6 +305,7 @@ plain! {
     glLinkProgram(program: u32);
     glPolygonMode(faces: u32, how: u32);
     glPolygonOffset(slope: f32, steps: f32);
+    glProgramParameteri(program: u32, what: u32, value: i32);
     glReadBuffer(which: u32);
     glTexImage2DMultisample(kind: u32, samples: i32, inside: u32, across: i32, down: i32,
         same_places: u8);
