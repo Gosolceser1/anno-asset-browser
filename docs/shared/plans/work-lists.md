@@ -89,6 +89,16 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   What is not decoded: one message to main for a job to DeepSeek (which file of ours waits, what one sees then). Check: the
   Apiary, a lumberjack and a pasture of each game, pictures from near, and the count of grass instances against the file's
   density worked out by hand. After D24's three speed cases.
+  **It is decoded already (user, 2026-12-30: "read md files, I think we collected a lot on terrains"; main read them):** Anno 117:
+  ANNO117-06-SHADERS.md "Job 205": two systems out of `prop_sets.xml`: (A) loose grass made on the graphics card from the
+  island's terrain material map (first two layers with coverage >= 0.5 -> GroundType -> the prop set's `GrassMaterial`; density
+  from the Object quality level and the node's level; formulas written out, shaders `generated_grass.fxh`, `functions_grass.fxh`);
+  (B) small plants as scattered props on a six-sided grid, picked by hash and cumulative `Probability` per GroundType (0x14245f030),
+  with butterflies on `Flowers` ground. A building's footprint, a street and a decal with `GenerateGrassOnDecal` hide them; a tree
+  does not. checks read only one point of it again. Anno 1800: ANNO1800-VEGETATION-MAP.md, ANNO1800-PROPS-MAP.md "Grass / Pebble",
+  ANNO1800-ISLAND-DATA-MAP.md "Grass occupancy grid", OBJECT-STATE-MAP "Job 179" (grass goes only with `HideGrassInRange`).
+  So (a) is a build job on these leads, each read again first. Our radius ground has no island under it: which material layers
+  and which prop set it takes must come from the region's ground the same way D20 chose its picture, and be said.
 - [ ] **D25 A laid street is drawn, both games (after D24's shader mend).** Anno 1800: a street tile is a decal of the style's
   atlas cell (insets 2.5/(cols*256), 0x141dc8010; cell = picture / StyleCols, picture % StyleCols, 0x141dcade0), props by
   `CfgFileName`, `HidePropsAfterBuilding`; "Job 227" (c). Anno 117: the pieces are .cfg models of the tile set, on the terrain;
