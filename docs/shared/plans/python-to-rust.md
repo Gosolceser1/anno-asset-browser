@@ -1214,9 +1214,9 @@ latter on purpose (`motions.rs`, first lines). Triangles and people are counted 
    In Rust one has to see that no list follows, and the line at the foot says "Done" or "Ended with problems".
    Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window (`e4_converting`, `t4_rest`, 2026-12-28): all three end with "clean: yes" or "clean: no" (right for clean and for changed folders from a terminal).
 4. An extracted folder: how many files the game has and how many are in the folder is not told; of a different file not its two sizes.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: both numbers, both sizes, and "only the contents differ" where they are equal.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen on 2026-12-30 as the window writes it (`--ask folder 1800`, one file with a changed byte, one cut short): both numbers, both sizes, and "only the contents differ" where they are equal.
 5. Verify checksums: how many files the list names is not told.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: it is told.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen on 2026-12-30 (`--ask verify-sums`: "listed 94 files, 92 are as listed"): it is told.
 6. Load order: where the order comes from is not told, nor which archive the index does not name ("listed"). With the second bundle of the
    Optimizations chat the order is that of the index file, then the line is worth having. **Window chat, 2026-12-27: in the code (joined v0.0.13, read again): `desk/report.rs` `order` writes the line "order" with the place of the index file and the column "listed". Seen in the window, 2026-12-28 (`t1_tools`, `t3_tools117`: file.db and file_h.db).**
 7. Report for a bug: the version of Windows and the folder of the output are missing. Mended 2026-12-27, in the main chat's build (359 tests of the window passed), not looked at in the window yet; also the version of the program and every material.
