@@ -1384,7 +1384,15 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    - Time on the way, as in the games: `seconds = (whole((C + 2) / TransporterSpeed * 1000) + 1000) / 1000`; `C` = tiles of road / the factor of that road; the way back takes as long. Read again on
      2026-12-29: Anno 1800 0x140d4e9af..0x140d4e9ed (a factory makes its connection to who takes the good), Anno 117 0x14d2adfe0 with the 2 tiles handed over at 0x14371c054
      (`files/src/way_times.rs` reads the 2, the 1000 and the 1000 there, by their instructions). The factor is that of a road that says none (1 in both games, properties.xml), for no road lies here.
-     So 20 tiles take 32.4 s, 0.62 tiles in a second and not 0.7. INFERRED: `C` in whole tiles from the first tile of road to the last; the games make whole twelfths (1800) or 64ths (117) of each tile.
+     So 20 tiles take 32.4 s, 0.62 tiles in a second and not 0.7. `C`, Anno 1800, read 2026-12-30: the search for the way adds the cost of each tile that it enters (0x140c85778, the +0x28 of the
+     kind of street) and nothing for the first one; that cost is whole(12 / `SpeedFactor`) (0x140c683ef: * 12, 0x140c683f7: cut to a whole number), 12 for a street of factor 1. So C = the steps from
+     tile to tile, as `chain_carts.rs` `round` counts. Anno 117 makes 64ths of a tile; whether its first tile counts is INFERRED from Anno 1800's rule, not read.
+   - **Only on streets (S36, first part, 2026-12-30; user: "that cart guy needs to carry on the road not on the empty space like a game").** Anno 1800 enters no tile whose kind of street has not bit 0
+     at +0x34 (`IsLogicRoad`; 0x140c8570a `test byte [rax+34h],1`, read 2026-12-30; found again by the four sides at 0x1452a4708 that the same loop reads). `chain_ways.rs` now lays the tiles of
+     each way as street, and a tile without one costs a cart 1 more (OURS), so that carts share theirs: `Laid::roads`, 8,319 tiles in the 115 chains of Anno 1800, 5,066 in the 128 of Anno 117.
+     Measured each half second of every cart's round: Anno 1800 0 of 1,874,238 places beside a street or its building's tiles; Anno 117 141 of 73,634, by 0.10 of a tile at the most, where it turns.
+     OPEN: the streets are NOT DRAWN (the pieces are job F64), nor laid by the tool's rule (W37, not on main); no warehouse; trains and rails (refinery 101331, transporter 120025); Anno 117's own
+     rule of what is a street for a cart (job 228B) is not read again.
    - Size: Anno 1800 draws all who go about between the buildings at `UnitScaleFactor` (0.5) of their models: the instruction at 0x140c0546d takes it when the drawn object is made, 0x140ee29eb
      makes the way to what a cart pulls shorter with it (both read 2026-12-29; `files/src/street_units.rs`). The people of a building have the same 0.5 in its `.fc`. Anno 117 has no such word: size 1.
    - Seen in 4K: horses and oxen go in front, wheels on the ground, carts loaded on the way out and empty on the way back, in both games.
