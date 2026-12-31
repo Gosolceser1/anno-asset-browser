@@ -11,6 +11,10 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- Build mode: Shift+drag with an empty hand frames buildings and streets; C copies them, M moves them, R turns the whole group.
+- Build mode: a field, wing or enclosure from the list goes to a building of its own that stands there and belongs to it.
+- Build mode: one hears it when a building may not stand there, is taken up, turned, put away or clicked, and when a street gets a way point; in Anno 1800 also for a copy, a moved building that is set down or put back, and a way point taken back.
+- A saved scene keeps its streets, also when it is a chain. View > Work area and trees also works for a scene.
 - A quay, ground pattern or landscaping pattern of Anno 117 opens as an area laid from its pieces, no more as a single tile.
 - Mods: a mod that needs another mod tells which one is missing and whether you have it installed (both games). A mod that only changes which trees grow opens on the building that plants them. A mod with nothing to look at says what it changes in the game.
 - Anno 1800: 52 looping sounds begin somewhere else each time, as in the game.
@@ -42,6 +46,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Open in Blender" and the GLB export carry the numbers that say at each corner how wind and ground move it.
 
 ### Changed
+- The sounds of building left the lists of More > Inspect. Of Anno 117 those for a copy, a finished move and a way point taken back stay there: what plays them is not proven.
 - A building that is taken away goes as in its game, in both games, and the building beside it stays as it is.
 - Anno 117: the farms of a chain take the shipped arrangement of fields with the shortest outline (bread and porridge have no tails and notches any more; olives, grapes, celtic wheat and flax stay as they were).
 - Carts, field hands, tractors, woodcutters and hunters no longer turn on their heel at every corner: carts start slowly, brake before they stop and drive round the bend, each game by its own numbers.
@@ -53,6 +58,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
 
 ### Fixed
+- Build mode: Esc or "Put it away" empties your hand first; Esc again, or Done, ends building.
 - "Shelled from far away" on something very small (a person, a newspaper) no longer whirls the camera around.
 - "Floor by floor", "Raining down", "Clockwork" and "Growing" on flat things (fields, plants) begin when there is something to see; after "Lifted off" and "Swallowed" a flat thing comes back from inside the picture.
 - Mods: a mod that only changes the game's settings opens on what it changes (Natura Animalia opens on its peacock) and says how many entries it changes; a mod with many files opens on its building, not on a railing; a great building opens finished, not on its building site.
