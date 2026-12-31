@@ -414,7 +414,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## Main (the lead)
 
-**v0.0.20 holds everything on these lists (user, 2026-12-30, 21:50: "do all for v.20").** No version is cut before: every open
+**v0.0.20 is an in-between version of what was on main on 2026-12-30, 22:40 (user, at the house still shown while an object opens in v0.0.19: "Install it now"); everything else on these lists is v0.0.21.** Before that: **v0.0.21 holds everything on these lists (user, 2026-12-30, 21:50: "do all for v.20", moved by one number).** No version is cut before: every open
 and waiting job of every helper, the backlog of the scan, and what DeepSeek's jobs 226 to 232 unblock (streets, rails, the train,
 trees by hand, the clock and speed, feet, radii, chains that look built). Out of it stays only what the user set aside by word (the
 sea under coast buildings: "Not now") and what waits for an answer only he can give (`[?]`). The order inside: speed first (D24,
@@ -486,6 +486,57 @@ Nothing found in the docs: `heavy_04` orange at night and the two gun textures n
 over island heights; `cUpscaleMipBias` under DLSS; sound for more than two loudspeakers; Blender's bumps upside down, parallax,
 glow; why assemble shows draw up to 22 times. Stale lines in this file (F45/F46 built; the v0.0.16 memory line solved; Job 192
 marked WRONG here but right in its section): mend when next touched.
+
+**Second sweep, the lists of drawing, shows and files (2026-12-30, 23:40).** Outside the table above almost no decode work is
+open there: most lines are stale or finished on a branch. More sections that hold a job's rule (same short names; PERF =
+performance, BLEND = blender-and-export, CLOTH = cloth-and-plants, HAND = shared/engine/hand-written-values.md, OPT117 / OPT18 =
+the two ANNO*-OPTIMIZATION-MAP.md, SHOWS = show-effects-polish.md):
+D24: PERF "Where v0.0.19 is slow", "The Hippodrome: what to change next"; the engine's own savings OPT117 "What to build, by
+expected gain", "Far and small things", "LOD choice", OPT18; a shader met for the first time: anno117/engine/data-loading-speed.md
+Jobs 83, 92, ANNO1800-STREAMING-MAP.md. D17: ASSETS "What of a mod stands out". D18 to D20: ANNO1800-TERRAIN-MAP.md "Under
+buildings, farms and scenes", STATE "Job 179", BITS "Job 180", "Job 206". D21: SH117 "Job 215". D14: HAND. S28: ANIM "Job 209",
+"Job 211". S29: ANIM "Job 203". S32: STATE "Job 204", ANIM "Job 219". S13: CLOTH "Job 99". S17/S18: STATE Jobs 127, 144, BITS Job
+130. S19: ANIM Jobs 149, 150, 162. S20, S23: BITS Jobs 173, 210. S22: BITS Job 156. S27: "Job 207". F60: BLEND; hanging cloth
+ANNO117-CLOTH.md; rooms and parallax RENDER; particles PART; sequences ANIM "Timelines of mounted files". F47 to F50: ANIM "Job
+120", ASSETS "With a silo". The 22 draws of the assemble shows ARE answered (SHOWS, commit fd871c9: the draw buffer was refilled
+per round and shadow part). Real gaps there: how the 117 silo's buff reaches the farm (protected code: waits for the user); why
+one session rebuilt all shaders; the stutter with nothing opening; the 117 factor behind `DECAL_PULL` (HAND); job 235.
+Stale `[ ]` lines to tick when their list is next touched: D18 to D21, `ahead.rs`, D13, S13, S17 to S21, S23, S24, S27, F4, F27,
+F29, F47 to F59 (on main); S26, S28 to S30, S32 to S35 and D22, D17 are built on their branches and wait for the merge.
+
+**Third sweep, the lists of window, checks, main and the scan of 2026-12-28 (2026-12-30, 23:50).** Corrections to the table: SMAA
+of Anno 117 is built already (ANNO117-TAA.md sections 8, 10: `rust/render/src/over_time/`): the scan's line is stale;
+`cUpscaleMipBias`: Anno 1800 has its formula `(1 - 2^(factor-1)) * renderer[0x328]` (ANNO1800-17-GRAPHICS-SETTINGS.md), the
+multiplier's writer NOT FOUND, Anno 117 no value; more than two loudspeakers: SOUND "Sound panning left/right and echo sends" has
+Anno 117's formulas for 7.1, 5.0, 3.0, Anno 1800's are not written out; the fixed onager's banner is BLOCKED (protected code);
+`heavy_04` orange: RENDER lists the causes ruled out, the cause stays UNKNOWN. More sections: W34 build mode: STATE Jobs 172, 166,
+168, 161, 171, 170, 177, 183; BITS Jobs 172, 173, 169, 167, 171, 174, 183; GROUND "Job 223" (copy, move, take away). Animation
+box: ANNO1800-ANIMATION-MAP.md "Job 98", "Job 106"; ANNO117-OPTIMIZATION-MAP.md "Job 101", "Job 107". Whole building: ASSETS F30,
+F33, F34. Ship and sails: CLOTH job 105 (117), Job 99 (1800). Light at any hour: ANNO1800-LIGHTING-MAP.md job 94,
+ANNO117-06-ATMOSPHERE.md job 93. The 0x1901 switches: ANIM Job 195, SOUND Jobs 208, 217. Blender: bumps BLEND and the tangent
+lines of ANNO117-RENDER-CORE.md and MAT18; parallax ANNO1800-PROPS-MAP.md (formula); glow RENDER "Glow strength of both games".
+A portrait light's spring: ANIM (117 `SpringEnabled` +0x48, 0x1423188f0; its formula not written).
+Real gaps in these lists: trees by hand (job 229's rest); height differences under laid modules (nearest: GROUND job 106,
+ANNO1800-TERRAIN-MAP.md); Anno 117's `cUpscaleMipBias`; `heavy_04` orange and the two gun height textures (look at the onager's
+.cfg materials, `cHeightMap`); the code that mixes echo sends (117) and send slots 6 to 10 (1800); sound actions that play
+nothing (Seek 31, 0x1204, 0x1303 in 1800; 0x1E03 in 117); the water ray over an island's heights (`ssr.fx`, `water_ocean.fx`);
+the whirlwind dust's cost (to measure). Stale lines of the scan to tick when next touched: W17's wait, C10, D10, D11, F42, F43,
+F45 (first part), F46, the rocket and the beam (shipped so), jobs 110/111, the SMAA part, the corner colours, the v0.0.16 memory.
+
+**Fourth sweep, the other lists (python-to-rust.md, show-effects-polish.md, hand-written-values.md, the work plan, the fixes
+files; 2026-12-31, 00:00).** Best value, the docs hold the answer and only building is left: the giant dromedary without its
+animal (ANIM "Job 193"); one-shot effects that end too early (Job 191); sounds by the size of a building (Job 195, SOUND "Job
+217B"; `bank_172.rs` still skips it); `SHADOW_Z_BIAS` of model_cutout.fx not built (HAND names the lines); the show mends written
+out in show-effects-polish.md "Faults that are left" (camera too fast on tiny things, assemble shows on flat things begin empty,
+the place empty 1.0 to 1.8 s after Lifted off and Swallowed); wave and churn particles (Job 189); lights on people (Job 190); the
+11 bridges and floors on flat streets and the mine rails (STATE "Job 197"); the troop's leader (BITS "Job 198"). INFERRED still in
+15 code files (the work plan's E45 list is old): fields.rs:109, planned.rs:36, effect_afar_117.rs, elements_117.rs (answered:
+ANNO117-ENGINE-MAP.md selector 0x1435c4f80), finished_sky_117.rs (INFERRED in the doc too), game.rs, material.rs, mounts.rs,
+plot.rs, ships.rs, war_flag_1800.rs, rules_117.rs, side.rs: each owner looks at its own. Shipped effects no show uses, with docs:
+fire brigade (both games' fire-incident.md), fireworks, ruins, volcano (ANNO117-VOLCANO-PHASES.md), a ship that sinks. Truly
+without an answer: the onager's banner (blocked), the water ray, `heavy_04` orange, the two gun textures, the DLSS shift in 117,
+why one session rebuilt all shaders. More stale remarks (in ANIM, ASSETS, RENDER, SOUND, HAND, a comment in troops_117.rs, the
+count in python-to-rust.md "Partly there"): their owners mend them when next there.
 
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 

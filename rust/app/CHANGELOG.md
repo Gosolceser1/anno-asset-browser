@@ -10,6 +10,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+## v0.0.20, 2026-12-30, about 22:37
+
 ### Added
 - "Build on one ground": a building that you take away gives way, breaks and comes down with dust; the paving goes last and the neighbours stay. In Anno 1800 with the game's own sound.
 - "Build on one ground": copy a building that stands (C) and move it (M); Undo puts it back.
@@ -23,6 +25,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - A mod that only changes the game's settings is read: what it adds stands in the list by name (a mod with 37 quay patterns shows all 37).
 - View has a switch for the ground of the region.
 - More > Inspect > "The game's kit of its region" lists the textures the buildings of a region share, and "Buildings that use this file" who uses one.
+- "Open in Blender": plants, grass, fields, river plants and rippling cloth of both games move in Blender by the game's own wind.
+- "Open in Blender": an empty "Night" in the scene lights the windows; gusts are brighter and small waves move.
+- "Open in Blender" and the GLB export carry the numbers that say at each corner how wind and ground move it.
 
 ### Changed
 - The style report makes far fewer remarks on buildings that are the game's own: large surfaces are compared with large ones of the same kind of building, and scraps such as ropes no longer count like walls.
@@ -38,6 +43,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The house of the start page no longer stands in the view while an object opens: the view stays empty until the object is whole.
 - Anno 117: buildings turned by 45 degrees keep to the grid when a row is placed.
 - In the text view of a settings file, a remark written `<!--> words -->` is shown as one remark.
+- Anno 117 mods: of some mods only the props were seen and the building was missing (its material says opacity 0, which the game does not use there).
+- The Blender add-on's import no longer loses pictures of which only a smaller copy was made when Blender saves.
 
 ### Faster
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
