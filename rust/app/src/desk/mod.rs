@@ -3068,8 +3068,10 @@ impl State {
                 }
                 News::Site(file, own) => self.hears_site(&file, own),
                 News::Building(own) => self.hears_building(*own),
-                News::Timed(Timed::Plot(in_hand::Shown::Modules(own))) => self.hears_plot(own),
-                News::Timed(Timed::Plot(in_hand::Shown::Town(own))) => self.hears_town(own),
+                News::Timed(Timed::Plot(own)) => match *own {
+                    in_hand::Shown::Modules(own) => self.hears_plot(own),
+                    in_hand::Shown::Town(own) => self.hears_town(own),
+                },
                 News::BuildMenu(shelf, own) => self.hears_menu(&shelf, own),
                 News::Chains(shelf, own) => self.hears_chains(&shelf, own),
                 News::ChainStands(own) => self.hears_chain(own),
