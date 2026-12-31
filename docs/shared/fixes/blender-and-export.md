@@ -470,7 +470,17 @@ shown at once, forward and backward.
   carried `(age / span)^2 * span * wind * strength` metres, with the strength of the scene and at most `limit`.
 - **In Blender** (`tools/blender-scripts/blender_smoke.py`): the collection "Anno smoke", and "Anno smoke by night" for what only
   burns by night, which is switched off as the object opens by day. What adds its light shines, the rest covers what is behind it.
-- Label CLOSE. NOT there, counted by name in "Not in the file": lines and trails, what only bends the picture behind it, waves on
+- **Lines (ADDED the same day): falling water, sparks, molten metal, tall flames.** 17 effects of Anno 1800 and 15 of Anno 117 (LineType 1) draw each
+  particle as a ribbon back along its way. In the file such a part says `line` {pieces, step, tiling, brightest}, with the numbers that
+  `rust/files/src/stream_rules.rs` reads from each game's program. In Blender (`_Lines`) each particle is a ribbon of `pieces` pieces.
+  With `gone` the share of the run that has passed, `base = floor(gone / step) * step`: corner pair 0 lies at the time `gone`, pair n at
+  `base - (n - 1) * step`, and looks along the way from where the particle was at `base - n * step`; it stands to both sides of that way as wide as the
+  particle's size, turned to the camera. With `along = |gone - time| / ((pieces - 1) * step)` it fades in up to `brightest` and out to 1, and its
+  picture repeats `tiling` times (`rust/render/shaders/streams.vert`, function `marching`). What is lower than the object is not shown from above, as in the
+  viewer: there the games' terrain hides it. Trails (LineType 2: 4 effects of Anno 1800, 7 of Anno 117) are only behind something that
+  moves, a shot or a ship; they are not in the file and are told by that name. One effect (`water_spray_farms.rdp`) has two lengths of line; there
+  each part keeps its own, where the game takes that of the frame the particle is in.
+- Label CLOSE. NOT there, counted by name in "Not in the file": trails, what only bends the picture behind it, waves on
   water, when an effect comes and goes by a condition, and the effects that people have with them. NOT done: the soft edge where
   smoke meets a wall, thinning from afar, the shadow of smoke in itself, the light of lamps on it by the games' own rule (Blender's
   own light falls on it).

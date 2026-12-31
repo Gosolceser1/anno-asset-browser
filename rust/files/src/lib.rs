@@ -12,6 +12,7 @@ pub mod bend_rules;
 pub mod bloom_117;
 pub mod bloom_1800;
 pub mod bound_sun;
+pub mod brush;
 pub mod build_grid;
 pub mod build_menu;
 pub mod burnt_1800;
