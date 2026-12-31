@@ -1258,7 +1258,7 @@ impl Town {
         let why = || self.waiting().and_then(|own| own.why).map_or(String::new(), text);
         let mut says = self.note.map_or_else(why, String::from);
         if says.is_empty() {
-            says = self.streets.says().into();
+            says = self.streets.says();
         }
         if says.is_empty() {
             says = self.says_group();

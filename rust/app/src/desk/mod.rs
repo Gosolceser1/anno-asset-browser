@@ -81,6 +81,7 @@ mod shortcuts;
 mod sounds;
 mod speeds;
 mod status;
+mod street_price;
 mod street_way;
 mod street_way_117;
 mod streets;
