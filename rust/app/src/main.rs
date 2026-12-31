@@ -255,6 +255,8 @@ pub enum Told {
     Hides(std::collections::BTreeSet<usize>),
     /// What the user wants to see: light, edges, grid, camera, wireframe.
     Sees(wishes::Sees),
+    /// What the style check found of its pictures, for `wishes::Sees::Judges`.
+    Judged(std::sync::Arc<anno_files::style_marks::Marks>),
     /// How the object and its names are called has changed: `naming::told`.
     Names,
     /// Save the picture as a PNG file called after that name; the desk is told where.

@@ -351,6 +351,22 @@ impl Fields {
         marks_letters(self.window(field), 0, -1);
     }
 
+    /// In which line the mark begins, from 0; None: there is no such field.
+    pub fn line_of_mark(&self, field: Field) -> Option<usize> {
+        let window = self.window(field);
+        if window.is_null() {
+            return None;
+        }
+        let (mut from, mut to) = (0_u32, 0_u32);
+        // SAFETY: the field writes two numbers of 32 bits, and there are two.
+        unsafe {
+            SendMessageW(window, SELECTED, &raw mut from as usize, &raw mut to as isize);
+        }
+        let text = self.letters_of(field);
+        let before = &text[..text.len().min(from as usize)];
+        Some(before.iter().filter(|&&own| own == u16::from(b'\n')).count())
+    }
+
     /// Select where *what* stands next in *field*, and begin again at its top: the number of its line.
     pub fn finds(&self, field: Field, what: &str) -> Option<usize> {
         let small = |own: &[u16]| String::from_utf16_lossy(own).to_lowercase();

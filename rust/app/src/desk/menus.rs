@@ -12,6 +12,7 @@ use super::checks::Task;
 use super::does::{Does, Page};
 use super::extract::Act;
 use super::farms::{Ground, Known};
+use super::judging;
 use super::lighting::RUNS;
 use super::look::THEMES;
 use super::outside;
@@ -59,6 +60,8 @@ pub struct Now {
     pub has_mesh: bool,
     /// It is in the picture and has a time line.
     pub has_time: bool,
+    /// A building is open whose pictures the style check can compare.
+    pub can_judge: bool,
     /// Something from outside lies over the game.
     pub is_outside: bool,
     /// The object on show is one of a mod.
@@ -459,6 +462,7 @@ pub fn view(
     if has_plot {
         grids.extend([Line::Rule, turns("Building plot", "", own.plot, Sees::Plot)]);
     }
+    let [sharpness, brightness] = judging::lines(now.can_judge, own.judges);
     vec![
         Line::new("Reset camera", "F", Does::ResetCamera),
         turns("Perspective", "5", own.perspective, Sees::Perspective),
@@ -525,6 +529,8 @@ pub fn view(
                     Line::new("Dummies, blockers and lights", "", Does::NotNow)
                 },
                 turns("Front and back of surfaces", "", own.sides, Sees::Sides),
+                sharpness,
+                brightness,
                 turns("Walls seen from inside", "", own.inside, Sees::Inside),
                 Line::switch("Times over the picture", "", now.counts, Does::Counts),
                 Line::switch("Trace slow frames", "", now.watches, Does::Watches),
