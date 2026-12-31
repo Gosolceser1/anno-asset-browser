@@ -309,7 +309,10 @@ if not native_ok and model and os.path.isfile(model):
     _diag("GLB import start", glb_bytes=os.path.getsize(model),
           removed_starter_meshes=len(starter_meshes))
     _CURRENT_STAGE = "GLB import"
-    import_result = bpy.ops.import_scene.gltf(filepath=model)
+    # Blender draws a grey ball for each joint that has none after it; it would lie there as a mesh of the object.
+    _gltf_has = bpy.ops.import_scene.gltf.get_rna_type().properties.keys()
+    _no_balls = {"disable_bone_shape": True} if "disable_bone_shape" in _gltf_has else {}
+    import_result = bpy.ops.import_scene.gltf(filepath=model, **_no_balls)
     imported_objects = [obj for obj in bpy.context.scene.objects if id(obj) not in pre_import_ids]
     imported_meshes = [obj for obj in imported_objects if obj.type == "MESH"]
     _diag("GLB import complete", import_result=tuple(import_result),

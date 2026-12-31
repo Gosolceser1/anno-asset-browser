@@ -248,4 +248,79 @@ mod tests {
         assert_eq!(Project::of(&folder.join("d.blend")).glb, folder.join("d.glb"));
         fs::remove_dir_all(folder).unwrap();
     }
+
+    /// How far a piece reaches, and the name of its look.
+    type Reach = ([f64; 3], [f64; 3]);
+
+    fn reaches(file: &[u8], place: &anno_files::skeleton::Matrix) -> Vec<Reach> {
+        let own = opened::read(file).unwrap();
+        assert!(own.problems.is_empty(), "{:?}", own.problems);
+        let one = |(at, mesh): &(anno_files::skeleton::Matrix, anno_files::rdm::Mesh)| {
+            let at = anno_render::matrix::times(place, at);
+            let mut own = ([f64::MAX; 3], [f64::MIN; 3]);
+            for corner in &mesh.positions {
+                let corner = anno_render::matrix::moved(&at, corner.map(f64::from));
+                for (axis, corner) in corner.into_iter().take(3).enumerate() {
+                    own.0[axis] = own.0[axis].min(corner);
+                    own.1[axis] = own.1[axis].max(corner);
+                }
+            }
+            own
+        };
+        own.pieces.iter().map(one).collect()
+    }
+
+    /// Each object of a chain stands in the file of the whole scene as in a file of its own, only elsewhere. Read back
+    /// as every program reads a .glb: of what bones hold, the place of its node counts nothing.
+    #[test]
+    #[ignore = "needs Anno 1800 (ANNO_GAME), the name of a chain (ANNO_CHAIN) and a file to write (ANNO_GLB)"]
+    fn a_scene_has_its_objects_as_they_are_alone() {
+        let shelf = Shelf::read(std::env::var("ANNO_GAME").unwrap().as_ref()).unwrap();
+        let chains = anno_files::whole_chain::Chains::read(&shelf.game).unwrap();
+        let named = std::env::var("ANNO_CHAIN").unwrap();
+        let chain = chains.all().into_iter().find(|own| own.name.eq_ignore_ascii_case(&named));
+        let chain = chain.expect("no such chain").guid;
+        println!("the chain {chain}");
+        let own = crate::chain_scene::with_carts(&shelf, &chains, chain, Default::default());
+        let stands = own.unwrap().stands;
+        let (file, report) = crate::desk::scene_exported(&shelf, stands.clone(), 512).unwrap();
+        report.left_out.iter().for_each(|own| println!("  NOT IN THE FILE: {own}"));
+        fs::write(std::env::var("ANNO_GLB").unwrap(), &file).unwrap();
+        let mut scene = reaches(&file, &anno_files::skeleton::UNMOVED);
+        let all = scene.len();
+        let mut lost = 0;
+        for at in &stands {
+            // The file has its sides changed: so has the place in it.
+            let mut place = at.place().matrix();
+            for (number, own) in place.iter_mut().enumerate() {
+                let is_side = (number / 4 == 0) != (number % 4 == 0);
+                *own *= if is_side { -1.0 } else { 1.0 };
+            }
+            let alone = reaches(&as_exported(&shelf, &at.cfg).unwrap(), &place);
+            let mut here = 0;
+            for own in &alone {
+                let far = |other: &Reach| {
+                    let ends = own.0.iter().chain(&own.1).zip(other.0.iter().chain(&other.1));
+                    ends.map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
+                };
+                let near =
+                    (0..scene.len()).min_by(|a, b| far(&scene[*a]).total_cmp(&far(&scene[*b])));
+                match near.filter(|own| far(&scene[*own]) < 0.01) {
+                    Some(own) => drop(scene.swap_remove(own)),
+                    None => {
+                        here += 1;
+                        let far = near.map(|own| far(&scene[own]));
+                        println!("  NOT THE SAME: {own:.2?}, the nearest is {far:.2?} off");
+                    }
+                }
+            }
+            println!("{}: {here} of {} pieces are not the same", at.cfg, alone.len());
+            lost += here;
+        }
+        println!(
+            "{all} pieces in the scene, {} of them nobody has alone, {lost} lost",
+            scene.len()
+        );
+        scene.iter().for_each(|own| println!("  ONLY THERE: {own:.2?}"));
+    }
 }

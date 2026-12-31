@@ -201,6 +201,17 @@ pub fn as_exported(shelf: &Shelf, file: &str) -> Result<Vec<u8>, String> {
     Ok(ordered(shelf, file, (&Of::Whole, Picks::default()), Some(SMALL), does)?.0.0)
 }
 
+/// The same of the objects of a scene, with what is told of it.
+#[cfg(test)]
+pub fn scene_exported(
+    shelf: &Shelf,
+    all: Vec<Stand>,
+    side: u32,
+) -> Result<(Vec<u8>, anno_export::Report), String> {
+    let does = |order: &Order| made(&shelf.game, order, &AtomicBool::new(false), |_| ());
+    Ok(ordered(shelf, SCENE, (&Of::Scene(all), Picks::default()), Some(side), does)?.0)
+}
+
 /// Write that *of* the model *file* to *to*.
 pub(super) fn exports(
     shelf: &Shelf,
