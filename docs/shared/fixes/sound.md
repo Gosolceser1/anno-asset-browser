@@ -3323,7 +3323,8 @@ These are the live files of the archives. Test: `most_sound_files_have_a_name`, 
 
 What each side says is played was written as lines and compared: which list, which sound, when it starts, loop or once, and the whole tree
 of each sound with file, volume, pitch, repeats, pauses, weights and waits. Python: its own `SoundLibrary`, without a window; Rust: the
-ignored test `what_objects_play_line_by_line` (`rust/sound/src/library.rs`). Neither side was told a region, a time of day or a camera.
+ignored test `what_objects_play_line_by_line` (`rust/sound/src/library.rs`; TAKEN OUT 2026-12-31: it only wrote the lists of this one
+comparison and checked nothing). Neither side was told a region, a time of day or a camera.
 
 | | Anno 1800 | Anno 117 |
 |---|---|---|
