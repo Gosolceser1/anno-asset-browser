@@ -6,7 +6,7 @@
 //!     slide <number> <0 to 1>       pulls the slider of that number, from the top left, to there
 //!     light <number> <0 to 1 or twice>   a click on that slider of the Light settings, or two
 //!     panel tells | press <box or button> | write <number> <text>    in the Light settings
-//!     click <across> <down> [twice, right or over]   in the 3D picture, from 0 to 1 of its size
+//!     click <across> <down> [twice, right, over or shift]   in the 3D picture, 0 to 1 of its size
 //!     card <text>                   a click on that line of the card in the exploded view
 //!     sweep <across> <down> <across> <down>   there too, with Shift and the left button down
 //!     arrange [press <text> | <row> <x or z> <metres>]   in Arrange scene; tells its rows
@@ -17,6 +17,7 @@
 //!     game 117 | 1800               open <file of the game>
 //!     search <text>                 write <field> <text>
 //!     filter <Folder, Types or Archive> <text>   types it there, and Enter
+//!     said <text>                   a double click on the line of the messages with that text
 //!     reads <field>                 what stands in that field, a line each
 //!     key [ctrl+][alt+][shift+]<name>
 //!     sign <number>                 a click on the sign before the thing in that row of the list
@@ -271,6 +272,7 @@ impl State {
         let waits =
             |own: &super::Object| !own.is_shown && own.why.is_empty() && has_model(&own.file);
         self.jobs.runs()
+            || self.judging.is_asked()
             || !self.reads.borrow().is_empty()
             || self.step.borrow().is_some()
             || self.object.borrow().as_ref().is_some_and(waits)
@@ -553,8 +555,9 @@ impl State {
                     if how == Some("over") {
                         return;
                     }
-                    mouse_says(to, LEFT_DOWN, 1, place);
-                    mouse_says(to, LEFT_UP, 0, place);
+                    let held = if how == Some("shift") { 4 } else { 0 }; // MK_SHIFT
+                    mouse_says(to, LEFT_DOWN, 1 | held, place);
+                    mouse_says(to, LEFT_UP, held, place);
                     if how == Some("twice") {
                         mouse_says(to, DOUBLE_CLICK, 1, place);
                         mouse_says(to, LEFT_UP, 0, place);
@@ -672,6 +675,11 @@ impl State {
                     None => fails("there is no such field"),
                 }
             }
+            // A double click on the first line of the messages with that text.
+            "said" => match self.entries.finds(Field::Messages, rest) {
+                Some(_) => posts(self.entries.window(Field::Messages), DOUBLE_CLICK, 1, 0),
+                None => fails("no line of the messages says so"),
+            },
             // What stands in a field, a line each: fields draw themselves and are in no part.
             "reads" => match Field::named(rest) {
                 Some(own) => {
