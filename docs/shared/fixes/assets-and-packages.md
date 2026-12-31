@@ -33,7 +33,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
-- OPEN, Anno 117: a quay, a ground pattern or a landscaping pattern opens as one of its pieces, not as an area; see "Mods that only change settings, and the grounds of Anno 117 in the list".
+- OPEN, Anno 117: a quay opens without the walls at its edge (`FencePath`); see "Mods that only change settings, and the grounds of Anno 117 in the list".
 - OPEN, Anno 1800: what a mod changes in the tooltips (`export.bin.xml`) is not made, as that file is no text; nothing in the viewer reads it. See "The mods that are installed here, and mods in the viewer".
 - OPEN, both games: the modules of a building (fields, wings, enclosures) are named on the card and in the Debug report, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". Layouts from the games' own files can be read for 8 of 61 buildings of Anno 1800 and 21 of 45 of Anno 117. How the game lays them by itself waits for jobs 96 and 97.
 - OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
@@ -1755,8 +1755,12 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
   `PolygonObject`, in 69 rows of the groups Cultivation Area (15), Ground Patterns (39) and Landscaping Patterns (15). Anno 1800 has no
   such tag; its list keeps its 4,080 rows.
 - An asset that names a .cfg keeps it, and one that says no folder takes the pieces of its base as it takes files.
-- OPEN: one opens a single piece, not a ground. The rule that lays pieces over an area is built (`rust/app/src/fields/pieces.rs`), but it
-  is only called for a farm's fields. What speaks for one rule for all of them, read in today's exe on 2026-12-30:
+- **FIXED 2026-12-31: a ground opens as an area, no more as a single piece.** The first .cfg of its folder stands for it
+  (`Catalogue::ground`), and `rust/app/src/laid_ground.rs` lays the pieces over 14 by 15 tiles by the rule of a farm's fields. The shape is
+  the viewer's own: a slanted corner, a point, a notch and a hole, so that each kind of piece has a place. Any other .cfg of the folder still
+  opens alone. All 70 rows: no tile stays bare; the game's Quay shows 9 of its 9 files, the rest are variants that chance did not choose.
+  Looked at: the mod's quay, without a seam. "Open in Blender" and the export still take the single piece. What follows is how it was found: the rule that lays pieces over an area is built (`rust/app/src/fields/pieces.rs`), and
+  was only called for a farm's fields. What speaks for one rule for all of them, read in today's exe on 2026-12-30:
   - 0x1438c7f30 (once for each region of the running game, from 0x1438c7a00; found again by its request for block 426, which is
     `Polygon`) goes through EVERY asset that has a `Polygon` and hands its `Path`, `FencePath` and `IsDirected` to the drawing. It asks
     for `Category` (+0x2a) only to choose one of three numbers: 0 for Quay, 1 for Field and Fence, 2 for Plaza and Garden.
@@ -1765,7 +1769,9 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
   - The names of the nine quay pieces (`x000`, `x00x`, `x0x0`, `x0xx`, `01x01`, `02x02`, `04x04`, `tri02`, `tri04`) are those that
     `pieces.rs` reads (its rule: 0x142640ba0).
   That a quay's edge has walls (`FencePath`, folder `quay_01/walls`) and how those are laid was NOT read.
-- OPEN: the lumberjack with the trees of the mod is not looked at.
+- **DONE 2026-12-31: a mod that changes only the trees of a region opens on the building that plants them** (`modded::opens`, `planted_by`), no
+  longer on one tree. Its work area grows the mod's list: 224 tiles of Production Forest Roman Celtic Wood, one kind of tree without the
+  mod, many with it (two pictures, looked at). OPEN: the window shows the area only where "with its work area" is chosen.
 
 #### Two mods of the user opened to nothing (F65, 2026-12-30)
 

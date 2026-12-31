@@ -10,6 +10,7 @@ use anno_files::mods_on::{self, Installed};
 use anno_files::style_looks;
 use anno_files::style_report::{self, With};
 use anno_files::touched::{self, Touched};
+use anno_files::work_area::{Area, Areas, Trees};
 use anno_render::unpacked::Pixels;
 
 use crate::window::say;
@@ -99,7 +100,24 @@ fn first(all: &[Touched], wholes: &[String], is_its_own: impl Fn(&str) -> bool) 
 pub fn opens(game: &Path, with: &Path) -> Option<String> {
     let game = Game::open_with(game, &[with.to_path_buf()]).ok()?;
     let all = touched::touched(&game).unwrap_or_default();
-    first(&all, &mods::wholes(game.mods()), |own| game.is_modded(own))
+    let wholes = mods::wholes(game.mods());
+    let own = first(&all, &wholes, |own| game.is_modded(own))?;
+    // It only changes what somebody plants around a building: that one shows them all.
+    let shown = || all.iter().filter(|own| !own.files.is_empty());
+    let is_trees = wholes.is_empty() && shown().all(|own| own.template == TREES);
+    let areas = is_trees.then(|| Areas::read(&game).ok()).flatten();
+    let plants = areas.and_then(|areas| planted_by(&areas.all, &all));
+    Some(plants.unwrap_or(own))
+}
+
+/// The template of the trees that a region has for its work areas (`Region/Trees`).
+const TREES: &str = "Tree";
+
+/// The first building around which one of the trees *changed* is planted.
+fn planted_by(areas: &[Area], changed: &[Touched]) -> Option<String> {
+    let is_changed = |own: &Trees| changed.iter().any(|one| Some(one.guid) == own.guid);
+    let own = areas.iter().find(|own| !own.files.is_empty() && own.trees.iter().any(is_changed))?;
+    own.files.first().cloned()
 }
 
 /// The objects of the game that its mods change, a line for each: by the name that the player knows,
