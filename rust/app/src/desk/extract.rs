@@ -1166,6 +1166,7 @@ impl State {
         let (how, program) = (wide("open"), wide("explorer.exe"));
         let words = wide(&format!("/select,\"{own}\""));
         let window = self.window.get();
+        // SAFETY: all texts end with a 0 and live through the call; null: no folder.
         unsafe {
             ShellExecuteW(window, how.as_ptr(), program.as_ptr(), words.as_ptr(), null(), SHOWN);
         }
@@ -1305,6 +1306,7 @@ fn calls(window: Pointer) -> bool {
         fn GetForegroundWindow() -> Pointer;
         fn FlashWindowEx(own: *const Call) -> i32;
     }
+    // SAFETY: the call reads one FLASHWINFO that says its own size and lives through it.
     unsafe {
         let is_unseen = GetForegroundWindow() != window;
         if is_unseen {

@@ -76,6 +76,8 @@ fn pixels(size: usize) -> Vec<u8> {
 /// The icon, *size* pixels a side; nothing when Windows cannot make it.
 pub fn icon(size: usize) -> Pointer {
     let Some(color) = bitmap(&pixels(size), size as i32) else { return null_mut() };
+    // SAFETY: null for the pixels: they are left as they are. The icon copies both bitmaps, so they
+    // may go.
     unsafe {
         // Which pixels are seen says the picture itself, so this one is only asked for.
         let mask = CreateBitmap(size as i32, size as i32, 1, 1, std::ptr::null());

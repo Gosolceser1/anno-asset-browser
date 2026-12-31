@@ -1,6 +1,6 @@
 //! The small hint that comes when the mouse rests on a control (app/tooltip.py).
 use std::cell::{Cell, RefCell};
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 use std::time::Instant;
 
 use super::checks::Task;
@@ -304,25 +304,11 @@ impl Hint {
         }
         let was_on = Cell::new(false);
         let mut own = Box::new(Self { window: null_mut(), lines, theme, letters, of, was_on });
-        let (class, none) = (class("AnnoHint", answers), null_mut());
-        unsafe {
-            let (class, module) = (class.as_ptr(), GetModuleHandleW(null()));
+        let class = class("AnnoHint", answers);
+        {
             let style = 0x8000_0000; // WS_POPUP
-            own.window = CreateWindowExW(
-                NOT_ACTIVE,
-                class,
-                null(),
-                style,
-                x,
-                y,
-                across,
-                high,
-                owner,
-                none,
-                module,
-                none,
-            );
-            SetWindowLongPtrW(own.window, USER_DATA, &raw const *own as isize);
+            own.window = makes_window(&class, "", [NOT_ACTIVE, style], [x, y, across, high], owner);
+            keeps_state(own.window, &raw const *own);
             ShowWindow(own.window, 4); // SW_SHOWNOACTIVATE
             rings(own.window, LEFT, LEAVE_MS);
         }
@@ -373,16 +359,18 @@ impl Hint {
 
 impl Drop for Hint {
     fn drop(&mut self) {
-        unsafe {
-            SetWindowLongPtrW(self.window, USER_DATA, 0);
-            DestroyWindow(self.window);
-        }
+        forgets_state(self.window);
+        DestroyWindow(self.window);
     }
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `Hint` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
+    // SAFETY: `show` keeps the hint in a box, gives its address, and `drop` takes it back. What
+    // this does not answer goes on to Windows as it came.
     unsafe {
-        let hint = (GetWindowLongPtrW(window, USER_DATA) as *const Hint).as_ref();
+        let hint = state_of::<Hint>(window);
         match (kind, hint) {
             (PAINT, Some(hint)) => paints(window, |device, whole| hint.draw(device, whole)),
             (PAINT_BACKGROUND, _) => return 1,

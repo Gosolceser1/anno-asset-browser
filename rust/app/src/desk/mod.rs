@@ -369,7 +369,7 @@ impl Reporter {
     fn tell(&self, news: News) {
         // Without a desk there is nobody to hear it.
         if self.news.send(news).is_ok() {
-            unsafe { PostMessageW(self.desk as Pointer, NEWS, 0, 0) };
+            posts(self.desk as Pointer, NEWS, 0, 0);
         }
     }
 
@@ -705,9 +705,7 @@ fn has_model(file: &str) -> bool {
 
 /// What the user wrote in that field.
 fn text_of(field: Pointer) -> String {
-    let mut text = [0_u16; 256];
-    let long = unsafe { GetWindowTextW(field, text.as_mut_ptr(), 256) };
-    String::from_utf16_lossy(&text[..long.max(0) as usize]).trim().into()
+    String::from_utf16_lossy(&letters_in(field)).trim().into()
 }
 
 pub(crate) fn is(which: Which) -> &'static str {
@@ -759,7 +757,9 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
 }
 
 fn open_window() -> Result<Pointer, String> {
-    let (name, title) = (wide("AnnoAssetBrowser"), wide(WINDOW_TITLE));
+    let name = wide("AnnoAssetBrowser");
+    // SAFETY: null is this program itself. The name ends with a 0 and lives through the call, which
+    // copies the class; `answers` is there as long as the program.
     unsafe {
         SetProcessDpiAwarenessContext(ALL_SCALES);
         let module = GetModuleHandleW(null());
@@ -782,11 +782,9 @@ fn open_window() -> Result<Pointer, String> {
         }
         let scaled = |pixels: i32| pixels * GetDpiForSystem() as i32 / USUAL_DPI;
         let (across, down) = (scaled(WIDE), scaled(HIGH));
-        let (at, none) = (ANYWHERE, null_mut());
-        let (name, title) = (name.as_ptr(), title.as_ptr());
-        let window = CreateWindowExW(
-            0, name, title, OVERLAPPED, at, at, across, down, none, none, module, none,
-        );
+        let at = ANYWHERE;
+        let window =
+            makes_window(&name, WINDOW_TITLE, [0, OVERLAPPED], [at, at, across, down], null_mut());
         if window.is_null() { Err(failed("the window")) } else { Ok(window) }
     }
 }
@@ -996,7 +994,7 @@ impl Desk {
         state.pointed.make(window)?;
         state.texts.make(window)?;
         state.paint_frame();
-        unsafe { SetWindowLongPtrW(window, USER_DATA, &raw const *state as isize) };
+        keeps_state(window, &raw const *state);
         Ok(Self { window, state })
     }
 
@@ -1034,7 +1032,7 @@ impl Desk {
                 return true;
             }
             if message.word == ESCAPE {
-                unsafe { PostMessageW(root, CLOSE, 0, 0) };
+                posts(root, CLOSE, 0, 0);
             }
             return false;
         }
@@ -1328,7 +1326,7 @@ impl Desk {
 
 impl Drop for Desk {
     fn drop(&mut self) {
-        unsafe { SetWindowLongPtrW(self.window, USER_DATA, 0) };
+        forgets_state(self.window);
     }
 }
 
@@ -1473,11 +1471,11 @@ impl State {
 
     /// A field to write in.
     fn make_field(&self) -> Result<Pointer, String> {
-        let (class, none) = (wide("EDIT"), null_mut());
-        let own = unsafe {
-            let (module, window) = (GetModuleHandleW(null()), self.window.get());
-            let (class, style) = (class.as_ptr(), CHILD | EDIT);
-            CreateWindowExW(0, class, null(), style, 0, 0, 0, 0, window, none, module, none)
+        let class = wide("EDIT");
+        let own = {
+            let window = self.window.get();
+            let style = CHILD | EDIT;
+            makes_window(&class, "", [0, style], [0, 0, 0, 0], window)
         };
         if own.is_null() { Err(failed("a field to write in")) } else { Ok(own) }
     }
@@ -1487,8 +1485,7 @@ impl State {
         self.search.set(own);
         self.fields.set([self.make_field()?, self.make_field()?, self.make_field()?]);
         self.show_filters();
-        let hint = wide("Search name or GUID");
-        unsafe { SendMessageW(own, SET_HINT, 1, hint.as_ptr() as isize) };
+        hints(own, "Search name or GUID");
         self.letter_search();
         Ok(())
     }
@@ -1531,7 +1528,7 @@ impl State {
     fn letter_search(&self) {
         let font = self.letters.borrow().font(Font::Usual) as usize;
         for own in self.writing() {
-            unsafe { SendMessageW(own, SET_FONT, font, 1) };
+            gives_font(own, font as Pointer);
         }
         self.entries.letter(&self.letters.borrow());
     }
@@ -1540,8 +1537,8 @@ impl State {
     fn paint_frame(&self) {
         let theme = self.theme();
         let is_dark = i32::from(theme.name != "light");
-        unsafe {
-            DwmSetWindowAttribute(self.window.get(), DARK_TITLE, (&raw const is_dark).cast(), 4);
+        {
+            sets_frame(self.window.get(), DARK_TITLE, is_dark);
             let before = self.field.replace(CreateSolidBrush(theme.field));
             if !before.is_null() {
                 DeleteObject(before);
@@ -1850,19 +1847,14 @@ impl State {
             }
             LEFT_DOWN => self.texts.presses(x, y),
             // It must have done all it does itself before its text goes.
-            LEFT_UP if self.texts.releases(x, y).is_some() => unsafe {
-                PostMessageW(self.window.get(), LINK, 0, 0);
-            },
-            RIGHT_UP => unsafe {
+            LEFT_UP if self.texts.releases(x, y).is_some() => {
+                posts(self.window.get(), LINK, 0, 0);
+            }
+            RIGHT_UP => {
                 let mut at = Point { x, y };
                 ClientToScreen(self.texts.window(), &mut at);
-                PostMessageW(
-                    self.window.get(),
-                    LINK,
-                    1,
-                    at.x as u16 as isize | (at.y as isize) << 16,
-                );
-            },
+                posts(self.window.get(), LINK, 1, at.x as u16 as isize | (at.y as isize) << 16);
+            }
             _ => {}
         }
         false
@@ -2905,10 +2897,8 @@ impl State {
         self.is_listed.set(true);
         self.reads_menu(); // the search opens what stands in it first
         self.lay_out();
-        unsafe {
-            SetFocus(self.search.get());
-            SendMessageW(self.search.get(), 0xB1, 0, -1); // EM_SETSEL: all of it
-        }
+        SetFocus(self.search.get());
+        marks_letters(self.search.get(), 0, -1);
     }
 
     /// The object as it stands now, for its tile on the start page.
@@ -3782,9 +3772,11 @@ impl State {
         let font = own.font(Font::Usual) as usize;
         let before = keep.replace(Some(own));
         for &field in fields {
-            unsafe { SendMessageW(field, SET_FONT, font, 1) };
+            gives_font(field, font as Pointer);
         }
         drop(before); // not before its font is out of use
+        // SAFETY: *long* is what a SCALE_CHANGED that is still being answered brought, the address
+        // of a RECT, or 0.
         if let Some(&Rect { left, top, .. }) = unsafe { (long as *const Rect).as_ref() } {
             let how = NO_ACTIVATE_NO_ORDER | 1; // SWP_NOSIZE
             SetWindowPos(window, null_mut(), left, top, 0, 0, how);
@@ -4533,16 +4525,13 @@ impl State {
         let (style, place) = if let Some(before) = self.before.take() {
             before
         } else {
-            let (mut place, mut info) = (Rect::default(), Monitor::default());
-            info.size = size_of::<Monitor>() as u32;
-            unsafe {
-                GetWindowRect(window, &mut place);
-                self.before.set(Some((GetWindowLongPtrW(window, STYLE), place)));
-                GetMonitorInfoW(MonitorFromWindow(window, 2), &mut info); // the nearest one
-            }
-            (POPUP as isize, info.whole)
+            let mut place = Rect::default();
+            GetWindowRect(window, &mut place);
+            self.before.set(Some((GetWindowLongPtrW(window, STYLE), place)));
+            (POPUP as isize, screen_of(window).whole)
         };
         let Rect { left, top, right, bottom } = place;
+        // SAFETY: GWL_STYLE is a number, not the address of what answers.
         unsafe {
             SetWindowLongPtrW(window, STYLE, style);
             let (across, down) = (right - left, bottom - top);
@@ -5264,9 +5253,13 @@ fn elided(text: &str) -> String {
     format!("{}…{}", start.trim_end(), end.trim_start())
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `State` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let state = GetWindowLongPtrW(window, USER_DATA) as *const State;
-    let Some(state) = (unsafe { state.as_ref() }) else {
+    // SAFETY: `Desk` has the state in a box, and the address is taken back before that goes; it is
+    // changed through its own cells only. What Windows sent goes back to it as it came.
+    let Some(state) = (unsafe { state_of::<State>(window) }) else {
+        // SAFETY: the message goes on to Windows as it came.
         return unsafe { DefWindowProcW(window, kind, word, long) };
     };
     let (x, y) = (i32::from(long as u16 as i16), i32::from((long >> 16) as u16 as i16));
@@ -5279,9 +5272,9 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             // Of the five points of MINMAXINFO the fourth: no smaller, or the bars do not fit.
             // They grow with the letters of the screen.
             let dpi = GetDpiForWindow(window) as i32;
-            let mut info = Monitor { size: size_of::<Monitor>() as u32, ..Monitor::default() };
-            unsafe { GetMonitorInfoW(MonitorFromWindow(window, 2), &mut info) }; // the nearest one
-            let least = bars::least_size(&info.free, dpi);
+            let least = bars::least_size(&screen_of(window).free, dpi);
+            // SAFETY: with LIMITS Windows gives the address of a MINMAXINFO, five points, to be
+            // written.
             unsafe { (long as *mut [i32; 2]).add(3).write_unaligned(least) };
         }
         COMMAND if word >> 16 & 0xFFFF == TEXT_CHANGED && long as Pointer == state.search.get() => {
@@ -5322,8 +5315,8 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             state.texts.redraws(window, state.places.get().text, &letters);
         }
         NOTIFY => {
-            let own = unsafe { (long as *const rich::Told).read_unaligned() };
-            if own.window == state.texts.window() && own.code == rich::MOUSE {
+            // SAFETY: it is a NOTIFY, and what it brought lives until it is answered.
+            if let Some(own) = unsafe { rich::told(long, state.texts.window()) } {
                 return isize::from(state.hears_text(own));
             }
         }
@@ -5428,6 +5421,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         ACTIVATE if word != 0 => {
             state.jobs.taskbar.is_seen(window);
+            // SAFETY: the message goes on to Windows as it came.
             return unsafe { DefWindowProcW(window, kind, word, long) };
         }
         TIMER if word == HINT => state.shows_hint(),
@@ -5492,6 +5486,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         SCALE_CHANGED => {
             if let Some(&Rect { left, top, right, bottom }) =
+                // SAFETY: SCALE_CHANGED brings the address of a RECT that lives until it is answered.
                 unsafe { (long as *const Rect).as_ref() }
             {
                 let (across, down) = (right - left, bottom - top);
@@ -5500,6 +5495,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             }
             state.scale();
         }
+        // SAFETY: the message goes on to Windows as it came.
         _ => return unsafe { DefWindowProcW(window, kind, word, long) },
     }
     0

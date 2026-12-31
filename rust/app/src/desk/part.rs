@@ -143,6 +143,8 @@ impl Brush<'_> {
                 Side::Middle => CENTERED,
                 Side::Right => 2,
             };
+        // SAFETY: the text ends with a 0, as -1 says, and lives through the call; without
+        // DT_MODIFYSTRING nothing is written into it.
         unsafe {
             SelectObject(self.device, self.letters.font(font));
             SetTextColor(self.device, color);

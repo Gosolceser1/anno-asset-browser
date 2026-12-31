@@ -130,17 +130,13 @@ impl<'a> Pane<'a> {
             scrolled: Cell::new(0),
             whole,
         });
-        unsafe {
-            let module = GetModuleHandleW(null());
-            let (style, none) = (0x8000_0000, null_mut()); // WS_POPUP
-            let (class, name) = (class.as_ptr(), null());
-            own.window = CreateWindowExW(
-                NOT_ACTIVE, class, name, style, x, y, wide, high, owner, none, module, none,
-            );
+        {
+            let style = 0x8000_0000; // WS_POPUP
+            own.window = makes_window(&class, "", [NOT_ACTIVE, style], [x, y, wide, high], owner);
             // It only reads it, as long as the pane is there.
-            SetWindowLongPtrW(own.window, USER_DATA, (&raw const *own).cast::<Pane>() as isize);
+            keeps_state(own.window, &raw const *own);
             let small = 3_i32; // round corners, Windows 11
-            DwmSetWindowAttribute(own.window, ROUND_CORNERS, (&raw const small).cast(), 4);
+            sets_frame(own.window, ROUND_CORNERS, small);
             ShowWindow(own.window, 4); // SW_SHOWNOACTIVATE
         }
         own
@@ -250,18 +246,14 @@ impl<'a> Pane<'a> {
 
 impl Drop for Pane<'_> {
     fn drop(&mut self) {
-        unsafe {
-            SetWindowLongPtrW(self.window, USER_DATA, 0);
-            DestroyWindow(self.window);
-        }
+        forgets_state(self.window);
+        DestroyWindow(self.window);
     }
 }
 
 /// What is free for windows on the screen at that place.
 pub fn free_at(x: i32, y: i32) -> Rect {
-    let mut info = Monitor { size: size_of::<Monitor>() as u32, ..Monitor::default() };
-    unsafe { GetMonitorInfoW(MonitorFromPoint(Point { x, y }, 2), &mut info) };
-    info.free
+    screen_at(Point { x, y }).free
 }
 
 type Answers = unsafe extern "system" fn(Pointer, u32, usize, isize) -> isize;
@@ -289,6 +281,7 @@ fn class_of(name: &str, answers: Answers, more: u32) -> Vec<u16> {
         answers,
         class_extra: 0,
         window_extra: 0,
+        // SAFETY: null: this program itself.
         module: unsafe { GetModuleHandleW(null()) },
         icon: icons[0] as Pointer,
         cursor: LoadCursorW(null_mut(), ARROW),
@@ -297,17 +290,23 @@ fn class_of(name: &str, answers: Answers, more: u32) -> Vec<u16> {
         name: name.as_ptr(),
         small_icon: icons[1] as Pointer,
     };
+    // SAFETY: the name ends with a 0 and lives through the call, which copies the class; `answers`
+    // is there as long as the program.
     unsafe { RegisterClassExW(&class) };
     name
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `Pane` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
+    // SAFETY: `open` keeps the pane in a box, gives its address, and `drop` takes it back. What
+    // this does not answer goes on to Windows as it came.
     unsafe {
         match kind {
             PAINT => {
-                let pane = GetWindowLongPtrW(window, USER_DATA) as *const Pane;
+                let pane = state_of::<Pane>(window);
                 paints(window, |device, _| {
-                    if let Some(pane) = pane.as_ref() {
+                    if let Some(pane) = pane {
                         pane.draw(device);
                     }
                 });
@@ -425,6 +424,7 @@ pub fn ask(
                     _ => {}
                 }
             }
+            // SAFETY: GetMessageW has filled in the message, and it goes on as it came.
             _ => unsafe {
                 TranslateMessage(&message);
                 DispatchMessageW(&message);

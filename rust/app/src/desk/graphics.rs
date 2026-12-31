@@ -2,7 +2,7 @@
 //! row by row as the game has them, with the levels of its engine.ini (graphics.rs). That file is
 //! never written. A row that does nothing in this program is grey and says why.
 use std::cell::{Cell, RefCell};
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 use std::sync::Arc;
 use std::thread;
 
@@ -163,21 +163,17 @@ impl State {
         let mut at = Point { x: picture.left + PAD, y: picture.top + PAD };
         let class = class("AnnoGraphics", answers);
         let owner = self.window.get();
-        unsafe {
+        {
             ClientToScreen(owner, &mut at);
-            let (none, module) = (null_mut(), GetModuleHandleW(null()));
-            let title = wide("Graphics settings");
-            let (class, title) = (class.as_ptr(), title.as_ptr());
-            let window = CreateWindowExW(
-                0, class, title, PANEL, at.x, at.y, 10, 10, owner, none, module, none,
-            );
+            let title = "Graphics settings";
+            let window = makes_window(&class, title, [0, PANEL], [at.x, at.y, 10, 10], owner);
             if window.is_null() {
                 return self.say(crate::window::failed("the graphics settings"));
             }
             own.window.set(Some(window));
             let is_dark = i32::from(self.theme().name != "light");
-            DwmSetWindowAttribute(window, DARK_TITLE, (&raw const is_dark).cast(), 4);
-            SetWindowLongPtrW(window, USER_DATA, (&raw const *self) as isize);
+            sets_frame(window, DARK_TITLE, is_dark);
+            keeps_state(window, &raw const *self);
         }
         self.lays_graphics();
         if let Some(window) = own.window.get() {
@@ -207,10 +203,8 @@ impl State {
         own.rows.take();
         own.near.set(None);
         if let Some(window) = own.window.take() {
-            unsafe {
-                SetWindowLongPtrW(window, USER_DATA, 0);
-                DestroyWindow(window);
-            }
+            forgets_state(window);
+            DestroyWindow(window);
         }
     }
 
@@ -515,9 +509,13 @@ fn with<T>(shelf: &Shelf, does: impl FnOnce(&mut Graphics) -> T) -> T {
     does(&mut shelf.graphics.lock().unwrap_or_else(|own| own.into_inner()))
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `State` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let state = GetWindowLongPtrW(window, USER_DATA) as *const State;
-    let Some(state) = (unsafe { state.as_ref() }) else {
+    // SAFETY: `Desk` has the state in a box, and the address is taken back before that goes; it is
+    // changed through its own cells only. What Windows sent goes back to it as it came.
+    let Some(state) = (unsafe { state_of::<State>(window) }) else {
+        // SAFETY: the message goes on to Windows as it came.
         return unsafe { DefWindowProcW(window, kind, word, long) };
     };
     let own = &state.graphics;
@@ -534,6 +532,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         SCALE_CHANGED => state.scales_graphics(long),
         CLOSE => state.shuts_graphics(),
+        // SAFETY: the message goes on to Windows as it came.
         _ => return unsafe { DefWindowProcW(window, kind, word, long) },
     }
     0

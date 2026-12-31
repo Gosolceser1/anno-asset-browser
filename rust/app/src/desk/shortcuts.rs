@@ -1,10 +1,10 @@
 //! The window with the keyboard shortcuts, in groups, and a search that narrows them
 //! (app/shortcuts_dialog.py).
 use std::cell::{Cell, RefCell};
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 
 use super::does::Does;
-use super::fields::SetWindowTheme;
+use super::fields::themes;
 use super::look::{Font, Letters};
 use super::part::{Brush, Kind, Part, Side, holds};
 use super::popup::class;
@@ -235,10 +235,8 @@ impl Shortcuts {
 
     fn shuts(&self) {
         let window = self.window.replace(null_mut());
-        unsafe {
-            SetWindowLongPtrW(window, USER_DATA, 0);
-            DestroyWindow(window);
-        }
+        forgets_state(window);
+        DestroyWindow(window);
     }
 
     /// A key while the window has them; whether it was one of its own.
@@ -281,19 +279,15 @@ impl State {
         let across = sizes[columns][0] + 2 * AROUND[0];
         let high = sizes[columns][1] + top + AROUND[1];
         let class = class("AnnoShortcuts", answers);
-        let (none, module) = (null_mut(), unsafe { GetModuleHandleW(null()) });
-        let title = wide("Keyboard shortcuts");
-        unsafe {
-            let (class, title) = (class.as_ptr(), title.as_ptr());
-            let window = CreateWindowExW(
-                0, class, title, PANEL, 0, 0, across, high, owner, none, module, none,
-            );
+        let title = "Keyboard shortcuts";
+        {
+            let window = makes_window(&class, title, [0, PANEL], [0, 0, across, high], owner);
             if window.is_null() {
                 return self.say(crate::window::failed("the window of the shortcuts"));
             }
             own.window.set(window);
             let is_dark = i32::from(self.theme().name != "light");
-            DwmSetWindowAttribute(window, DARK_TITLE, (&raw const is_dark).cast(), 4);
+            sets_frame(window, DARK_TITLE, is_dark);
             // Its own frame and title belong to what must fit.
             let (mut whole, mut inside) = (Rect::default(), Rect::default());
             GetWindowRect(window, &mut whole);
@@ -304,28 +298,20 @@ impl State {
             let x = corner.x + (room.right - across) / 2;
             let y = (corner.y + (room.bottom - high) / 2).max(0);
             SetWindowPos(window, null_mut(), x, y, across, high, NO_ACTIVATE_NO_ORDER);
-            let look = wide(if is_dark == 1 { "DarkMode_Explorer" } else { "Explorer" });
+            let look = if is_dark == 1 { "DarkMode_Explorer" } else { "Explorer" };
             let (kind, style) = (wide("EDIT"), CHILD | EDIT);
             let up = AROUND[1] + (letters.high - letters.line) / 2;
             let long = 34 * letters.wide("0", Font::Usual);
-            let field = CreateWindowExW(
-                0,
-                kind.as_ptr(),
-                null(),
-                style,
-                AROUND[0] + 7,
-                up,
-                long,
-                letters.line,
+            let field = makes_window(
+                &kind,
+                "",
+                [0, style],
+                [AROUND[0] + 7, up, long, letters.line],
                 window,
-                none,
-                module,
-                none,
             );
-            SetWindowTheme(field, look.as_ptr(), null());
-            SendMessageW(field, SET_FONT, letters.font(Font::Usual) as usize, 1);
-            let hint = wide("Search: a key or what it does");
-            SendMessageW(field, SET_HINT, 1, hint.as_ptr() as isize);
+            themes(field, look);
+            gives_font(field, letters.font(Font::Usual));
+            hints(field, "Search: a key or what it does");
             own.field.set(field);
             let button = letters.wide("Close", Font::Usual) + 20;
             GetClientRect(window, &mut inside);
@@ -338,7 +324,7 @@ impl State {
             };
             own.close.replace(Some(Part::new(place, Kind::Button, "Close", Some(Does::Keys))));
             own.letters.replace(Some(letters));
-            SetWindowLongPtrW(window, USER_DATA, (&raw const *self) as isize);
+            keeps_state(window, &raw const *self);
             own.measures();
             ShowWindow(window, SHOWN);
             SetFocus(field);
@@ -400,9 +386,13 @@ impl State {
     }
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `State` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let state = GetWindowLongPtrW(window, USER_DATA) as *const State;
-    let Some(state) = (unsafe { state.as_ref() }) else {
+    // SAFETY: `Desk` has the state in a box, and the address is taken back before that goes; it is
+    // changed through its own cells only. What Windows sent goes back to it as it came.
+    let Some(state) = (unsafe { state_of::<State>(window) }) else {
+        // SAFETY: the message goes on to Windows as it came.
         return unsafe { DefWindowProcW(window, kind, word, long) };
     };
     let own = &state.shortcuts;
@@ -430,6 +420,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             own.scrolls(-own.wheel.turns(word) as i32 * line);
         }
         CLOSE => own.shuts(),
+        // SAFETY: the message goes on to Windows as it came.
         _ => return unsafe { DefWindowProcW(window, kind, word, long) },
     }
     0

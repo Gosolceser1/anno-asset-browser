@@ -144,7 +144,7 @@ unsafe extern "system" {
     pub safe fn GetAncestor(window: Pointer, which: u32) -> Pointer;
     pub fn PostMessageW(window: Pointer, kind: u32, word: usize, long: isize) -> i32;
     pub safe fn PostQuitMessage(code: i32);
-    pub fn DestroyWindow(window: Pointer) -> i32;
+    pub safe fn DestroyWindow(window: Pointer) -> i32;
     pub safe fn ShowWindow(window: Pointer, how: i32) -> i32;
     pub safe fn GetClientRect(window: Pointer, rect: &mut Rect) -> i32;
     pub safe fn GetDC(window: Pointer) -> Pointer;
@@ -186,6 +186,7 @@ unsafe extern "system" {
         rect: *mut Rect,
         how: u32,
     ) -> i32;
+    pub safe fn GetWindowTextLengthW(window: Pointer) -> i32;
     pub safe fn GetWindowRect(window: Pointer, rect: &mut Rect) -> i32;
     pub safe fn MonitorFromWindow(window: Pointer, how: u32) -> Pointer;
     pub fn GetMonitorInfoW(monitor: Pointer, info: *mut Monitor) -> i32;
@@ -269,6 +270,132 @@ pub fn draws_anew(window: Pointer, part: Option<&Rect>, clears: bool) {
     let part = part.map_or(std::ptr::null(), std::ptr::from_ref);
     // SAFETY: it is null, which means all of the window, or a reference that lives through the call.
     unsafe { InvalidateRect(window, part, i32::from(clears)) };
+}
+
+/// Makes a window of that *class* (letters that end with a 0), or null. *more* and *style* are the
+/// words of CreateWindowExW, *place* is left, top, width and height.
+pub fn makes_window(
+    class: &[u16],
+    title: &str,
+    [more, style]: [u32; 2],
+    [x, y, wide, high]: [i32; 4],
+    owner: Pointer,
+) -> Pointer {
+    assert_eq!(class.last(), Some(&0), "the name of a class ends with a 0");
+    let (title, none) = (self::wide(title), std::ptr::null_mut());
+    let (class, title) = (class.as_ptr(), title.as_ptr());
+    // SAFETY: both texts end with a 0 and live through the call. The program is there as long as
+    // its windows. What answers a new window finds no state yet (`state_of`) and leaves it to
+    // Windows.
+    unsafe {
+        let module = GetModuleHandleW(std::ptr::null());
+        CreateWindowExW(more, class, title, style, x, y, wide, high, owner, none, module, none)
+    }
+}
+
+/// Puts a message into the *window*'s queue: one of the program's own, or one of Windows.
+pub fn posts(window: Pointer, kind: u32, word: usize, long: isize) {
+    assert!(!(0x400..0x8000).contains(&kind), "a class of Windows may read an address from it");
+    // SAFETY: below 0x400 (WM_USER) Windows itself refuses to post a message that carries an
+    // address ("PostMessageW", remarks). From 0x8000 (WM_APP) on they are the program's own, and
+    // what answers them reads numbers.
+    unsafe { PostMessageW(window, kind, word, long) };
+}
+
+/// Tells the *window* what the mouse did, as Windows does: *place* is y << 16 | x.
+pub fn mouse_says(window: Pointer, kind: u32, word: usize, place: isize) {
+    assert!((0x200..=0x20E).contains(&kind), "no message of the mouse");
+    // SAFETY: the messages of the mouse carry the buttons that are held and a place, no address.
+    unsafe { SendMessageW(window, kind, word, place) };
+}
+
+/// The *window* keeps the address of what `state_of` gives again.
+pub fn keeps_state<T>(window: Pointer, state: *const T) {
+    // SAFETY: Windows only keeps this number. Whoever reads it as an address is `state_of`.
+    unsafe { SetWindowLongPtrW(window, USER_DATA, state as isize) };
+}
+
+/// The *window* keeps nothing any more: what it kept may go.
+pub fn forgets_state(window: Pointer) {
+    keeps_state(window, std::ptr::null::<()>());
+}
+
+/// What `keeps_state` gave the *window*; None before that and after `forgets_state`.
+///
+/// # Safety
+/// The window keeps a `T` or nothing, and who gave it takes it back (`forgets_state`, or the end
+/// of the window) before the `T` moves or goes. Nobody changes the `T` but through its own
+/// cells: what answers a window is called again while it still answers.
+pub unsafe fn state_of<'own, T>(window: Pointer) -> Option<&'own T> {
+    // SAFETY: null or a `T` that is there and that nobody else may change: that is asked above.
+    unsafe { (GetWindowLongPtrW(window, USER_DATA) as *const T).as_ref() }
+}
+
+/// All letters in the field, or in the title of the *window*.
+pub fn letters_in(window: Pointer) -> Vec<u16> {
+    let mut text = vec![0_u16; GetWindowTextLengthW(window).max(0) as usize + 1];
+    // SAFETY: the call writes at most as many letters as the list has, the 0 at the end with them.
+    let long = unsafe { GetWindowTextW(window, text.as_mut_ptr(), text.len() as i32) };
+    text.truncate(long.max(0) as usize);
+    text
+}
+
+/// The name of the *window*'s class.
+pub fn class_of(window: Pointer) -> String {
+    let mut name = [0_u16; 64];
+    // SAFETY: the call writes at most the 64 letters that there is room for.
+    let long = unsafe { GetClassNameW(window, name.as_mut_ptr(), 64) };
+    String::from_utf16_lossy(&name[..long.max(0) as usize])
+}
+
+/// The field writes with that *font*.
+pub fn gives_font(field: Pointer, font: Pointer) {
+    // SAFETY: the message carries the font's handle and no address.
+    unsafe { SendMessageW(field, SET_FONT, font as usize, 1) };
+}
+
+/// What stands grey in the *field* as long as nothing is written there.
+pub fn hints(field: Pointer, text: &str) {
+    let text = wide(text);
+    // SAFETY: the letters end with a 0 and live through the call, which copies them.
+    unsafe { SendMessageW(field, SET_HINT, 1, text.as_ptr() as isize) };
+}
+
+/// Marks the letters of the *field* from the first to before the last; 0 and -1: all of them.
+pub fn marks_letters(field: Pointer, from: usize, to: isize) {
+    // SAFETY: EM_SETSEL carries two numbers and no address.
+    unsafe { SendMessageW(field, 0xB1, from, to) };
+}
+
+/// A setting of the *window*'s frame (DWMWINDOWATTRIBUTE) that is one number.
+pub fn sets_frame(window: Pointer, what: u32, to: i32) {
+    // SAFETY: the call reads the 4 bytes of the number, which lives through it.
+    unsafe { DwmSetWindowAttribute(window, what, (&raw const to).cast(), 4) };
+}
+
+/// What the task bar leaves free of the main screen.
+pub fn free_place() -> Rect {
+    let mut free = Rect::default();
+    // SAFETY: SPI_GETWORKAREA writes one RECT, and there is one.
+    unsafe { SystemParametersInfoW(0x30, 0, (&raw mut free).cast(), 0) };
+    free
+}
+
+/// The screen on which the *window* is for the most part.
+pub fn screen_of(window: Pointer) -> Monitor {
+    screen(MonitorFromWindow(window, 2)) // MONITOR_DEFAULTTONEAREST
+}
+
+/// The screen nearest to that place.
+pub fn screen_at(place: Point) -> Monitor {
+    screen(MonitorFromPoint(place, 2))
+}
+
+fn screen(monitor: Pointer) -> Monitor {
+    let mut own = Monitor { size: size_of::<Monitor>() as u32, ..Monitor::default() };
+    // SAFETY: the call writes one MONITORINFO, whose size stands in it as it is asked for.
+    unsafe { GetMonitorInfoW(monitor, &mut own) };
+    own
 }
 
 /// Whether the *window* is one that is shown (it can lie behind others).
@@ -384,6 +511,8 @@ unsafe extern "system" {
 pub fn registry_text(hive: Pointer, key: &str, value: &str) -> Option<String> {
     let (key, value, mut text) = (wide(key), wide(value), [0_u16; 1024]);
     let mut size = size_of_val(&text) as u32;
+    // SAFETY: the texts end with a 0, and the call writes at most `size` bytes, which is what the
+    // list has.
     let failed = unsafe {
         let into = text.as_mut_ptr().cast();
         let (key, value) = (key.as_ptr(), value.as_ptr());
@@ -397,6 +526,8 @@ pub fn registry_text(hive: Pointer, key: &str, value: &str) -> Option<String> {
 pub fn has_larger_text() -> bool {
     let (key, value) = (wide(r"Software\Microsoft\Accessibility"), wide("TextScaleFactor"));
     let (mut percent, mut size) = (0_u32, 4);
+    // SAFETY: the texts end with a 0, and the call writes at most `size` bytes, which is that of
+    // the number.
     let failed = unsafe {
         let (into, none) = ((&raw mut percent).cast(), std::ptr::null_mut());
         let (hive, key, value) = (CURRENT_USER as Pointer, key.as_ptr(), value.as_ptr());
@@ -408,6 +539,8 @@ pub fn has_larger_text() -> bool {
 /// The names of the keys in *key*.
 pub fn registry_names(hive: Pointer, key: &str) -> Vec<String> {
     let (key, mut own, mut found) = (wide(key), std::ptr::null_mut(), Vec::new());
+    // SAFETY: the key ends with a 0; it is open until RegCloseKey. The call writes at most `length`
+    // letters and then says how many, the 0 not with them; null: what is not asked for.
     unsafe {
         if RegOpenKeyExW(hive, key.as_ptr(), 0, MAY_READ, &mut own) != 0 {
             return found;

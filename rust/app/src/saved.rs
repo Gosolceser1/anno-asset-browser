@@ -29,6 +29,8 @@ fn seen(card: &Card, [wide, high]: [i32; 2]) -> Vec<[u8; 4]> {
     let mut pixels = vec![[0_u8; 4]; wide.max(0) as usize * high.max(0) as usize];
     if !pixels.is_empty() {
         let into = pixels.as_mut_ptr().cast();
+        // SAFETY: it writes 4 bytes for each pixel, and the list has that many; the rows need no
+        // filling up, since each is a multiple of 4 bytes. The card is that of this thread.
         unsafe { (card.gl.glReadPixels)(0, 0, wide, high, RGBA, BYTES, into) };
     }
     pixels
@@ -80,6 +82,7 @@ pub fn text_to_clipboard(owner: Pointer, text: &str) -> bool {
     }
     let letters = crate::system::wide(text);
     let bytes: Vec<u8> = letters.iter().flat_map(|own| own.to_le_bytes()).collect();
+    // SAFETY: the clipboard is open, as `puts` asks, and is closed after it.
     unsafe {
         if !opens_clipboard(owner) {
             return false;
@@ -92,7 +95,12 @@ pub fn text_to_clipboard(owner: Pointer, text: &str) -> bool {
 }
 
 /// These *bytes* as one *kind* of the open clipboard; whether it took them.
+///
+/// # Safety
+/// This thread has the clipboard open, and the bytes are what *kind* says.
 unsafe fn puts(kind: u32, bytes: &[u8]) -> bool {
+    // SAFETY: the memory is as large as the bytes, locked while they are written, and new, so the
+    // two do not overlap. It goes to Windows once, or is given back here.
     unsafe {
         let place = GlobalAlloc(0x2, bytes.len()); // GMEM_MOVEABLE
         if place.is_null() {
@@ -119,6 +127,7 @@ fn opens_clipboard(owner: Pointer) -> bool {
         if before > 0 {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
+        // SAFETY: Windows looks the window up in its table; null: none.
         unsafe { OpenClipboard(owner) != 0 }
     })
 }
@@ -130,6 +139,8 @@ pub fn to_clipboard(pixels: &[[u8; 4]], size: [i32; 2], owner: isize) -> String 
     let own = bitmap(pixels, across);
     let rows = pixels.chunks_exact(across.max(1)).rev();
     let file = png::packed(&rows.flatten().flatten().copied().collect::<Vec<_>>(), across, 4);
+    // SAFETY: the name ends with a 0. The clipboard is open, as `puts` asks, and is closed after
+    // it.
     let is_done = unsafe {
         if tour::instead("into the clipboard", "a picture") {
             true
@@ -219,6 +230,7 @@ impl Firsts {
 
 fn now() -> [u16; 8] {
     let mut now = [0; 8];
+    // SAFETY: the call writes a SYSTEMTIME, which is these eight numbers.
     unsafe { GetLocalTime(&mut now) };
     now
 }

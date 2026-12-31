@@ -22,8 +22,6 @@ const LEAST: [i32; 2] = [500, 320];
 const AROUND: i32 = 10;
 const STATIC_COLORS: u32 = 0x138; // WM_CTLCOLORSTATIC
 const EDIT_COLORS: u32 = 0x133; // WM_CTLCOLOREDIT
-const HINT_TEXT: u32 = 0x1501; // EM_SETCUEBANNER
-const SELECT: u32 = 0xB1; // EM_SETSEL
 const COMMAND: u32 = 0x111;
 const CHANGED: usize = 0x300; // EN_CHANGE
 const GONE: u32 = 0x82; // WM_NCDESTROY
@@ -98,6 +96,8 @@ pub fn show(
     if let Some(file) = file {
         text += &format!("\n\nSaved:\n  {}", file.display());
     }
+    // SAFETY: the state comes from `Box::into_raw` just above and goes only with GONE, which nobody
+    // has sent yet.
     unsafe {
         let mut place = Rect::default();
         GetWindowRect(owner, &mut place);
@@ -105,28 +105,15 @@ pub fn show(
         let size = [0, 1].map(|at| letters.scaled(LARGE[at]).min((over[at] - 80).max(LEAST[at])));
         let left = (place.left + place.right - size[0]) / 2;
         let top = (place.top + place.bottom - size[1]) / 2;
-        let (title, none, module) = (wide(title), null_mut(), GetModuleHandleW(null()));
-        let own = CreateWindowExW(
-            0,
-            class.as_ptr(),
-            title.as_ptr(),
-            OVERLAPPED,
-            left,
-            top,
-            size[0],
-            size[1],
-            owner,
-            none,
-            module,
-            none,
-        );
+
+        let own =
+            makes_window(&class, title, [0, OVERLAPPED], [left, top, size[0], size[1]], owner);
         if own.is_null() {
             return Err(failed("the window of a report"));
         }
         let edit = wide("EDIT");
         let style = CHILD | 0x80; // ES_AUTOHSCROLL
-        let field =
-            CreateWindowExW(0, edit.as_ptr(), null(), style, 0, 0, 0, 0, own, none, module, none);
+        let field = makes_window(&edit, "", [0, style], [0, 0, 0, 0], own);
         let rich = match Rich::make(own) {
             Ok(rich) if !field.is_null() => rich,
             _ => {
@@ -135,10 +122,9 @@ pub fn show(
             }
         };
         let is_dark = i32::from(theme.name != "light");
-        DwmSetWindowAttribute(own, DARK_TITLE, (&raw const is_dark).cast(), 4);
-        SendMessageW(field, SET_FONT, letters.font(Font::Usual) as usize, 0);
-        let hint = wide("Find in this text (Ctrl+F)");
-        SendMessageW(field, HINT_TEXT, 1, hint.as_ptr() as isize);
+        sets_frame(own, DARK_TITLE, is_dark);
+        gives_font(field, letters.font(Font::Usual));
+        hints(field, "Find in this text (Ctrl+F)");
         rich.set(&text, &spans(&text, has_verdict), theme, &letters);
         ShowWindow(rich.window(), SHOWN);
         let state = Box::into_raw(Box::new(Paper {
@@ -155,7 +141,7 @@ pub fn show(
             found: RefCell::default(),
             at: Cell::default(),
         }));
-        SetWindowLongPtrW(own, USER_DATA, state as isize);
+        keeps_state(own, state);
         if let Some(own) = state.as_ref() {
             own.lay();
         }
@@ -167,11 +153,9 @@ pub fn show(
 
 /// A key that came to a window inside *root*: whether that was a report, and it is done.
 pub fn takes(root: Pointer, key: usize, held: [bool; 2]) -> bool {
-    let mut name = [0; 16];
-    let long = unsafe { GetClassNameW(root, name.as_mut_ptr(), 16) }.max(0) as usize;
-    let is_one = String::from_utf16_lossy(&name[..long]) == "AnnoPaper";
     let held = isize::from(held[0]) | isize::from(held[1]) << 1;
-    is_one && unsafe { SendMessageW(root, KEY, key, held) } == 1
+    // SAFETY: KEY carries the number of a key and which others are held, no address.
+    class_of(root) == "AnnoPaper" && unsafe { SendMessageW(root, KEY, key, held) } == 1
 }
 
 impl Paper {
@@ -288,7 +272,7 @@ impl Paper {
             Act::Folder => path.and_then(Path::parent),
             Act::Steps(is_next) => return self.steps(is_next),
             Act::Close => {
-                unsafe { PostMessageW(self.window, CLOSE, 0, 0) };
+                posts(self.window, CLOSE, 0, 0);
                 return;
             }
         };
@@ -296,6 +280,8 @@ impl Paper {
         if let Some(path) = opened.filter(is_told) {
             let (how, name) = (wide("open"), wide(&path.display().to_string()));
             let (name, none) = (name.as_ptr(), null());
+            // SAFETY: `how` and the name end with a 0 and live through the call; null: no words and
+            // no folder.
             let done = unsafe { ShellExecuteW(self.window, how.as_ptr(), name, none, none, SHOWN) };
             // Up to 32 it is the number of an error.
             let is_bad = done as usize <= 32;
@@ -337,10 +323,10 @@ impl Paper {
     fn key(&self, key: usize, [is_shift, is_control]: [bool; 2]) -> bool {
         let writes = GetFocus() == self.field;
         match key {
-            _ if is_control && key == usize::from(b'F') => unsafe {
+            _ if is_control && key == usize::from(b'F') => {
                 SetFocus(self.field);
-                SendMessageW(self.field, SELECT, 0, -1);
-            },
+                marks_letters(self.field, 0, -1);
+            }
             ENTER if writes => self.steps(!is_shift),
             F3 => self.steps(!is_shift),
             ESCAPE if writes && !text_of(self.field).is_empty() => {
@@ -362,7 +348,11 @@ impl Paper {
     }
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `Paper` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
+    // SAFETY: the address is that of `Box::into_raw`, which only GONE takes back, as the last
+    // message; `own` is not used after it. What this does not answer goes on to Windows as it came.
     unsafe {
         let at = GetWindowLongPtrW(window, USER_DATA) as *mut Paper;
         let Some(own) = at.as_ref() else { return DefWindowProcW(window, kind, word, long) };
@@ -395,7 +385,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
                 DestroyWindow(window);
             }
             GONE => {
-                SetWindowLongPtrW(window, USER_DATA, 0);
+                forgets_state(window);
                 drop(Box::from_raw(at));
             }
             _ => return DefWindowProcW(window, kind, word, long),

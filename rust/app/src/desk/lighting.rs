@@ -1,10 +1,10 @@
 //! The panel "Light settings": the light of a studio as Blender's viewport lets one set it, and
 //! whether the lamps and the light of the game shine (app/studio_controls.py).
 use std::cell::{Cell, RefCell};
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 
 use super::does::Does;
-use super::fields::SetWindowTheme;
+use super::fields::themes;
 use super::hint::Resting;
 use super::look::{Font, Letters};
 use super::part::{Brush, KNOB, Kind, Part, Side, holds};
@@ -240,45 +240,28 @@ impl State {
         let mut at = Point { x: picture.left + 12, y: picture.top + 12 };
         let class = class_twice("AnnoLighting", answers);
         let owner = self.window.get();
-        unsafe {
+        {
             ClientToScreen(owner, &mut at);
-            let (none, module) = (null_mut(), GetModuleHandleW(null()));
-            let title = wide("Light settings");
-            let (class, title) = (class.as_ptr(), title.as_ptr());
-            let window = CreateWindowExW(
-                0, class, title, PANEL, at.x, at.y, 10, 10, owner, none, module, none,
-            );
+            let title = "Light settings";
+            let window = makes_window(&class, title, [0, PANEL], [at.x, at.y, 10, 10], owner);
             if window.is_null() {
                 return self.say(crate::window::failed("the light settings"));
             }
             own.window.set(window);
             let is_dark = i32::from(self.theme().name != "light");
-            DwmSetWindowAttribute(window, DARK_TITLE, (&raw const is_dark).cast(), 4);
-            let look = wide(if is_dark == 1 { "DarkMode_Explorer" } else { "Explorer" });
+            sets_frame(window, DARK_TITLE, is_dark);
+            let look = if is_dark == 1 { "DarkMode_Explorer" } else { "Explorer" };
             let kind = wide("EDIT");
             let letters = own.letters.borrow();
             let font = letters.as_ref().map_or(null_mut(), |own| own.font(Font::Usual));
             own.fields.set(std::array::from_fn(|_| {
                 let how = CHILD | EDIT | 2; // ES_RIGHT
-                let field = CreateWindowExW(
-                    0,
-                    kind.as_ptr(),
-                    null(),
-                    how,
-                    0,
-                    0,
-                    0,
-                    0,
-                    window,
-                    none,
-                    module,
-                    none,
-                );
-                SetWindowTheme(field, look.as_ptr(), null());
-                SendMessageW(field, SET_FONT, font as usize, 1);
+                let field = makes_window(&kind, "", [0, how], [0, 0, 0, 0], window);
+                themes(field, look);
+                gives_font(field, font);
                 field
             }));
-            SetWindowLongPtrW(window, USER_DATA, (&raw const *self) as isize);
+            keeps_state(window, &raw const *self);
         }
         self.lays_light();
         rings(own.window.get(), LOOKS, LOOKS_MS);
@@ -331,10 +314,8 @@ impl State {
         self.lighting.held.set(None);
         self.lighting.at.set(None);
         self.lighting.parts.take();
-        unsafe {
-            SetWindowLongPtrW(window, USER_DATA, 0);
-            DestroyWindow(window);
-        }
+        forgets_state(window);
+        DestroyWindow(window);
     }
 
     pub(super) fn does_light(&self, act: Act) {
@@ -383,7 +364,7 @@ impl State {
         // As Windows sends them: the second press of a double click has a name of its own.
         let all = [(LEFT_DOWN, 1), (LEFT_UP, 0), (DOUBLE_CLICK, 1), (LEFT_UP, 0)];
         for &(kind, word) in &all[..if twice { 4 } else { 2 }] {
-            unsafe { SendMessageW(window, kind, word, long) };
+            mouse_says(window, kind, word, long);
         }
         let name = SLIDERS.get(number).map_or(CLOCK_NAME, |own| own.name);
         Some(format!("{name}: {before} -> {}", text_of(field)))
@@ -414,9 +395,7 @@ impl State {
         };
         let (x, y) = ((place.left + place.right) / 2, (place.top + place.bottom) / 2);
         for (kind, word) in [(LEFT_DOWN, 1), (LEFT_UP, 0)] {
-            unsafe {
-                SendMessageW(own.window.get(), kind, word, y as isize * 0x1_0000 + x as isize)
-            };
+            mouse_says(own.window.get(), kind, word, y as isize * 0x1_0000 + x as isize);
         }
         true
     }
@@ -424,11 +403,9 @@ impl State {
     /// A tour writes that into the field of a slider and leaves it with Enter.
     pub(super) fn writes_light(&self, number: usize, text: &str) {
         if let Some(&field) = self.lighting.fields.get().get(number).filter(|own| !own.is_null()) {
-            unsafe {
-                SetFocus(field);
-                labels(field, text);
-                PostMessageW(field, KEY_DOWN, ENTER, 0);
-            }
+            SetFocus(field);
+            labels(field, text);
+            posts(field, KEY_DOWN, ENTER, 0);
         }
     }
 
@@ -555,11 +532,11 @@ impl State {
         let from = field.map(Stop::Field).or(own.at.get().map(Stop::Of));
         let is_back = GetKeyState(SHIFT) < 0;
         match next(&all, from, is_back) {
-            Some(Stop::Field(number)) => unsafe {
+            Some(Stop::Field(number)) => {
                 let to = own.fields.get()[number];
                 SetFocus(to);
-                SendMessageW(to, 0xB1, 0, -1); // EM_SETSEL: all of it
-            },
+                marks_letters(to, 0, -1);
+            }
             Some(Stop::Of(act)) => {
                 SetFocus(own.window.get());
                 own.at.set(Some(act));
@@ -657,9 +634,13 @@ impl State {
     }
 }
 
+/// # Safety
+/// Only Windows calls it, with its messages for a window that keeps a `State` or nothing.
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let state = GetWindowLongPtrW(window, USER_DATA) as *const State;
-    let Some(state) = (unsafe { state.as_ref() }) else {
+    // SAFETY: `Desk` has the state in a box, and the address is taken back before that goes; it is
+    // changed through its own cells only. What Windows sent goes back to it as it came.
+    let Some(state) = (unsafe { state_of::<State>(window) }) else {
+        // SAFETY: the message goes on to Windows as it came.
         return unsafe { DefWindowProcW(window, kind, word, long) };
     };
     let own = &state.lighting;
@@ -740,6 +721,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         SCALE_CHANGED => state.scales_light(long),
         CLOSE => state.shuts_light(),
+        // SAFETY: the message goes on to Windows as it came.
         _ => return unsafe { DefWindowProcW(window, kind, word, long) },
     }
     0

@@ -11,7 +11,7 @@ use std::ptr::{null, null_mut};
 use std::thread::sleep;
 use std::time::Duration;
 
-use crate::system::{Pointer, Rect, SetTimer, SetWindowPos, SystemParametersInfoW, wide};
+use crate::system::{Pointer, Rect, SetTimer, SetWindowPos, free_place, wide};
 
 const COLUMNS: i32 = 2;
 const ROWS: i32 = 2;
@@ -19,7 +19,6 @@ const WHOLE: &str = "AnnoTest.whole";
 const WAITS: &str = "AnnoTest.waits";
 const GOT: [u32; 2] = [0x00, 0x80]; // free, or its owner ended without a word
 const SYNCHRONIZE: u32 = 0x0010_0000;
-const WORK_AREA: u32 = 0x30; // the main screen without the taskbar
 const KEEPS: u32 = 0x4 | 0x10; // what lies over what, and no focus
 const LOOKS_MS: u32 = 200; // between two looks
 const LOOKS: usize = 0x7E57; // the number of the timer, which no other of the window has
@@ -42,16 +41,19 @@ struct Lock {
 
 impl Lock {
     fn new(name: &str) -> Self {
+        // SAFETY: the name ends with a 0 and lives through the call; null: the usual rights.
         Self { own: unsafe { CreateMutexW(null(), 0, wide(name).as_ptr()) }, had: false }
     }
 
     fn take(&mut self, wait_ms: u32) -> bool {
+        // SAFETY: the handle is ours until `drop`; none is answered with an error.
         self.had = self.had || GOT.contains(&unsafe { WaitForSingleObject(self.own, wait_ms) });
         self.had
     }
 
     fn free(&mut self) {
         if std::mem::take(&mut self.had) {
+            // SAFETY: this thread has the lock, as `had` says, and gives it back once.
             unsafe { ReleaseMutex(self.own) };
         }
     }
@@ -60,13 +62,16 @@ impl Lock {
 impl Drop for Lock {
     fn drop(&mut self) {
         self.free();
+        // SAFETY: the handle is ours and is closed this once.
         unsafe { CloseHandle(self.own) };
     }
 }
 
 fn somebody_waits() -> bool {
+    // SAFETY: the name ends with a 0 and lives through the call.
     let own = unsafe { OpenEventW(SYNCHRONIZE, 0, wide(WAITS).as_ptr()) };
     if !own.is_null() {
+        // SAFETY: the handle was just opened and is closed this once.
         unsafe { CloseHandle(own) };
     }
     !own.is_null()
@@ -104,8 +109,10 @@ impl Place {
             (0..COLUMNS * ROWS).map(|own| Lock::new(&format!("AnnoTest.{own}"))).collect();
         if !whole.take(0) {
             crate::journal::tells("a test waits for a place on the screen");
+            // SAFETY: the name ends with a 0 and lives through the call; null: the usual rights.
             let waits = unsafe { CreateEventW(null(), 1, 0, wide(WAITS).as_ptr()) };
             while !whole.take(LOOKS_MS) {}
+            // SAFETY: the handle is ours and is closed this once.
             unsafe { CloseHandle(waits) };
         }
         // Whoever has the whole is the only one that takes quarters, so these only get free.
@@ -138,8 +145,7 @@ impl Place {
     }
 
     fn lies(&self, window: Pointer) {
-        let mut area = Rect::default();
-        unsafe { SystemParametersInfoW(WORK_AREA, 0, (&raw mut area).cast(), 0) };
+        let area = free_place();
         let number = self.quarters.iter().position(|own| own.had).unwrap_or(0) as i32;
         let [left, top, wide, high] = match self.whole.had {
             true => [area.left, area.top, area.right - area.left, area.bottom - area.top],
