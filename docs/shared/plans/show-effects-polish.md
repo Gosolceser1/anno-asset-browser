@@ -1392,6 +1392,14 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
      else 1; in the middle of the way the clip plays as its .cfg says (0x141885396). So in the game itself hooves slide a little in the middle of a long way: kept so. Measured: 505 carts of all
      chains, at the ends 1.04 to 2.47 times as fast. Who goes as fast as the .cfg says (woodcutters, field hands) stays at 1. Anno 117: the clip never follows the speed (0x1424ceffc), as ours.
      NOT built: a cart that another one slows or hurries by more than a fifth follows its speed in the middle too; the share of a slower sequence below the factor 1 (0x1408f9914).
+   - **Fields without tails and notches (S35, third part, 2026-12-31).** The shapes are the game's: Anno 117 ships up to 102 arrangements of a farm, in the three cities of its benchmark, each drawn
+     around what stood there. Which one was ours and wrong: `Farm::of` takes the first with the most modules, and in the chains of Anno 117 every farm has one drawn field, so always the first of the file. Now
+     `app/src/chain_scene/arranged.rs`: as large as the limit of the asset says, then the shortest outline together with the farm (OURS). Outline against a square (1.00): wheat 2.45 to 1.23, oats 1.84 to 1.12,
+     flax 2.44 to 1.61, reed 1.74 to 1.23, hemp 1.30 to 1.01. Five are no smoother, because the smoother ones ship only in another size: olives 1.32 to 1.42, grapes 1.43 to 1.70, celtic wheat
+     1.47 to 1.59 and flax 1.82 to 2.15; herbs ship once (2.00). A farm opened alone still takes the first (`fields.rs`, `desk/farms.rs`). Tests: `how_ragged_the_fields_are`, `the_field_without_notches_and_gaps_is_taken`.
+   - **Posts below the ground (2026-12-31).** The games' own models, for slopes: the porridge kitchen's `MeshBoundingBox` goes from 0.89 below its ground to 0.88 above it (food_porridge.ifo). So do 181 of 202
+     buildings of the chains of Anno 1800 (91 by more than half a tile) and 195 of 204 of Anno 117 (136); test `what_reaches_below_the_ground`. Nothing is changed. A ground at height 0 that one cannot see
+     through hides them from above; the grid does not.
    - **Only on streets (S36, first part, 2026-12-30; user: "that cart guy needs to carry on the road not on the empty space like a game").** Anno 1800 enters no tile whose kind of street has not bit 0
      at +0x34 (`IsLogicRoad`; 0x140c8570a `test byte [rax+34h],1`, read 2026-12-30; found again by the four sides at 0x1452a4708 that the same loop reads). `chain_ways.rs` now lays the tiles of
      each way as street, and a tile without one costs a cart 1 more (OURS), so that carts share theirs: `Laid::roads`, 8,319 tiles in the 115 chains of Anno 1800, 5,066 in the 128 of Anno 117.
