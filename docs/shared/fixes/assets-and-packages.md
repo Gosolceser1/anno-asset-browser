@@ -1760,8 +1760,8 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
   - 0x1438c7f30 (once for each region of the running game, from 0x1438c7a00; found again by its request for block 426, which is
     `Polygon`) goes through EVERY asset that has a `Polygon` and hands its `Path`, `FencePath` and `IsDirected` to the drawing. It asks
     for `Category` (+0x2a) only to choose one of three numbers: 0 for Quay, 1 for Field and Fence, 2 for Plaza and Garden.
-    What the drawing does with that number was NOT read. Our program does not use it yet.
-  - The function that lays the pieces, 0x142637630, has one caller (0x142640740) and stands in no table.
+    **confirmed 2026-12-30 (Job 226):** runtime word order is the exe string table `0x145656900` via `0x1427c4c30` (Quay 0, Field 1, Plaza 2, Fence 3, Garden 4; XML strings, default `Quay` 0), and `0x1438c7f30` maps 0→0, 1→1, 2→2, 3→1, 4→2, other→1; the sentence above is right (the `datasets.xml` `PolygonCategory` Ids differ and are not the runtime word). What the protected folder builder does with the number (`0x14a2999e0`, body NOT read) stays UNKNOWN; the piece rule below it reads no Category. See `docs/shared/fixes/ground-water-and-placement.md` **Job 226**. Our program does not use it yet.
+  - The function that lays the pieces, 0x142637630, has one caller (0x142640740) and stands in no table. **confirmed 2026-12-30 (Job 226):** the same pipeline handles quay, field, plaza/mosaic, fence and garden Polygon grounds (pass 1 `0x1426389d0`, pass 2 `0x142637820`, rectangles `0x142637e40`, chooser `0x142641f70`); see **Job 226**.
   - The names of the nine quay pieces (`x000`, `x00x`, `x0x0`, `x0xx`, `01x01`, `02x02`, `04x04`, `tri02`, `tri04`) are those that
     `pieces.rs` reads (its rule: 0x142640ba0).
   That a quay's edge has walls (`FencePath`, folder `quay_01/walls`) and how those are laid was NOT read.

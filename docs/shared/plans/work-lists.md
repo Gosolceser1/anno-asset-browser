@@ -79,6 +79,11 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## drawing
 
+- [ ] **D25 A laid street is drawn, both games (after D24's shader mend).** Anno 1800: a street tile is a decal of the style's
+  atlas cell (insets 2.5/(cols*256), 0x141dc8010; cell = picture / StyleCols, picture % StyleCols, 0x141dcade0), props by
+  `CfgFileName`, `HidePropsAfterBuilding`; "Job 227" (c). Anno 117: the pieces are .cfg models of the tile set, on the terrain;
+  wedges at doors. Read each address again first. Input: files' F64 list of pieces. Check: pixels of 20 shapes against the atlas
+  cell worked out by hand; both games apart.
 - [ ] **D24 Speed, first of all (user, 2026-12-30: "performance agent needs to work on the performances badly").** Before every
   other job of yours. `checks` measures v0.0.19 (job C13) and hands you the list of the worst cases with numbers; you take them from
   the top: the slowest pictures (ms a picture, the 1 % worst), the longest stand-stills (opening, a show's start, taking a building
@@ -122,6 +127,13 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## shows
 
+- [ ] **S36 Carts and trains drive on roads and rails (user, 2026-12-30: "that cart guy needs to carry on the road not on the empty
+  space like a game"; "will train work").** Anno 1800: only `IsLogicRoad` tiles of the cart's `PathLayers`; the door tile; way time
+  D_ms = trunc((2 + C)/v*1000) + 1000 with C = sum of int(12/SpeedFactor)/12 over the tiles, v = `TransporterSpeed`; loading wait;
+  rails are Street 1010136 on layer Railway, the refinery 101331 sends its transporter 120025, oil harbours hold 3/4/5/7 trains
+  (`TrainStation/MaxTrainCount`): "Job 227" (d), (f), (g). Anno 117: jobs 130 to 156 (door, way, speed, step). All read again
+  first. In a chain scene the roads are laid by the game's own tool rule between door and warehouse (W37's function), carts only
+  on them. Check: 0 cart steps off a road tile over all chains; way times against the formula by hand. After S35's overlaps.
 - [ ] **S35 In a whole chain every building that needs free land gets its own (user, 2026-12-30: "anything related to radius it
   cannot overlap", "we need those").** Anno 1800: the 28 `FreeAreaProductivity` assets (`InfluenceRadius`, `NeededAreaPercent`;
   `free-area.md`, read again first). Measure how many work areas overlap in today's chain scenes and each one's free share; place
@@ -167,6 +179,19 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## files
 
+- [ ] **F64 A laid street knows its pieces, both games, each its own way (user, 2026-12-30: "roads cant build ... research it
+  gamedata and engine"; main read the leads again on 2026-12-30).** One function a game: from the tiles (Anno 1800) or the way
+  (Anno 117) of a street asset to the list of pieces with place, turn and file. Anno 1800: `DecalMapping` `*.txt.bin` = 512 bytes,
+  256 neighbour masks x (picture, turn & 3), the eight neighbours from the exe's pair table 0x1451116f0, variation by the hash of
+  the tile, `transition_tiles.txt`, picture -> cell of the style grid (`StyleRows`/`StyleCols`): ANNO1800-OBJECT-STATE-MAP.md, "Job
+  227" (a) to (c); `quay_1800.rs` reads the table already: widen it to all 321 Street assets, rails (1010136, `railwaydecal`) too.
+  Anno 117: no table; a mesh graph: the 26 endings `_straight.cfg` .. `_building_connector.cfg` (static table 0x1472ede30, filled by
+  0x140344590; read by main today), piece kind 0x1423cfcd0, ending and turn 0x1423d5f50 / 0x1423d3c90 / 0x1423d5b90, the four
+  `WedgeConfig` files at a building's door (0x142ee1330): ANNO117-OBJECT-CONDITION-BITS.md, "Job 201", "Job 169", "Job 178". Every
+  address read again in today's exe before it is built on, with `confirmed` or `WRONG` at the place. Nothing typed: lengths 01, 02,
+  05, 07, 10, 15, 20, 30, 40 come from the files of the folder. Check: for 20 shapes a game (straight, bend, T, X, end, 1x1,
+  slanted in 117) the pieces against the rule worked out by hand; all shipped street assets give a piece for every case or are
+  named. Then window's street tool and drawing's picture hang on it. Before F60's later steps.
 - [ ] **F63 A work area that is shared costs output, as in Anno 1800 (user, 2026-12-30: "we need those").** What is decoded already
   (`docs/anno1800/gameplay/free-area.md`, reader 0x1422474a0: radius, `NeededAreaPercent`, `MinProductivityFactor`), read again in
   today's exe first. Then: for a timber yard, kiln, hunter and the other 28 `FreeAreaProductivity` assets in a scene or in "Build on
@@ -286,6 +311,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## window
 
+- [ ] **W37 Streets, rails and quays laid by pulling, as each game does (user, 2026-12-30).** The tool: Anno 1800 `CBuildModeStreet`
+  (0x140b3a0f0): the way with one bend, which leg first (|dx| against |dz|), Shift for way points, plazas as a rectangle; "Job 227"
+  (e) and "Job 168". Anno 117 `CBuildModeGraphBase<0>`: both bend orders, the slanted and the straight candidate, weights from
+  `MeshGraphStyle`; "Job 169" (read again by checks 2026-12-29: the way is right). The menu's rows for every street asset of the
+  region, the preview in the hand, cost by length, undo, taking away. The pieces come from files' F64 behind one function; until it
+  is there the preview shows the tiles of the way only. Each game by its own rule, its own test. Replaces W36's "not built yet".
 - [>] 2026-12-30, 17:30: its half of the gate of v0.0.19 (70 tours) FIRST; then 10ac06a with checks, the mend of the building missing after quick clicks (Anno 117), the tour step `firsts` for D23, the View switch for `--land`, S27's call, the half tile at 45 degrees (F58), R1.
 - [>] 2026-12-30: W32 to W34 merged (f67a771, e0efe3a); W35 first part and the .zip from the menu merged f15438b. Next: files' new neighbours in (its two stop-gap filters out, the picture again), checks' three small points ("Done" where a mod has a fault), the click on a line of the report (after D17), the game's kit of a region, the calls of S24, S27 and D19.
 
@@ -342,6 +373,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+
+**v0.0.20 holds everything on these lists (user, 2026-12-30, 21:50: "do all for v.20").** No version is cut before: every open
+and waiting job of every helper, the backlog of the scan, and what DeepSeek's jobs 226 to 232 unblock (streets, rails, the train,
+trees by hand, the clock and speed, feet, radii, chains that look built). Out of it stays only what the user set aside by word (the
+sea under coast buildings: "Not now") and what waits for an answer only he can give (`[?]`). The order inside: speed first (D24,
+C13), then what he reported from his own screen, then the rest. Merges go on as branches are read; the gate runs once, at the end.
 - [w] **Build mode as the games have it, three gaps (user, 2026-12-30: "why i cant plant or paint trees. animations are rough from
   original game ... roads cant build that cart guy needs to carry on the road not on the empty space like a game. research it gamedata
   and engine").** Streets: DeepSeek's jobs 227 (Anno 1800) and 228 (Anno 117); trees by hand: job 229. When checks has read each

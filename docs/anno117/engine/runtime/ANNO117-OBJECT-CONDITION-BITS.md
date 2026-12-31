@@ -910,7 +910,7 @@ grid gives the same field again. Our program: `rust/app/src/fields/pieces.rs` (a
 - `<wide>x<deep>` in two digits each (`04x04`, `02x02`, `01x01`; `05x02` exists too): a rectangle of whole tiles, row 15. Its worth is `(2 wide - 1) deep - wide`.
 - `tr`, any letter, two digits (`tri02`, `tri04`): a triangle so many tiles long, row 16; with `V` as the third letter row 17.
 
-**The table**, 18 rows of 32 bytes: list of pieces (+0), name (+8), letters (+0x10), turn in degrees (+0x18). `0x1455969c0` without a direction, `0x145596c00` with one (`IsDirected`). It is taken at `0x142637acd` and `0x142637b0a`
+**The table**, 18 rows of 32 bytes: list of pieces (+0), name (+8), letters (+0x10), turn in degrees (+0x18). `0x1455969c0` without a direction, `0x145596c00` with one (`IsDirected`). It is taken at `0x142637acd` and `0x142637b0a`. **WRONG, 2026-12-30 (Job 226): `+0x10` is the constant dword 4, not letters; the name pointer is at +8 (normal rows 16/17 both `triX` list5; directed row16 `trHX` list5, row17 `trVX` list10); `0x142637acd`/`0x142637b0a` are `lea` instructions (table select), actual chooser call is `0x142637b4a`; see Job 226.**
 (`lea`), found again by the instructions behind the first (`8b 57 18 41 f7 df`) and by the names in it. Without a direction, list and turn:
 
 | `0000` | `000x` | `00x0` | `00xx` | `0x00` | `0x0x` | `0xx0` | `0xxx` | `x000` | `x00x` | `x0x0` | `x0xx` | `xx00` | `xx0x` | `xxx0` | `xxxx` | `triX` |
@@ -948,7 +948,7 @@ pastures (`Blocking/GroundPolygonAsset`, 8 `PolygonObject`). It works on the gri
 - **Turn** (the quaternion `(0, -sin h, 0, cos h)`, h half the angle: 1.5708, 3.1416, 0.7854, 2.3562, 1.1781, 2.7489, 0.3927, 1.9635 in the instructions' constants): covered above 180, below 0; left 90, right 270; slant from top right: parts 3, 2 covered 135, 0, 1 covered 315;
   slant from bottom right: 1, 2 covered 45, 0, 3 covered 225 degrees.
 
-**The order of the files in a folder** (it decides which variant a number means): by name, letter by letter, the shorter one first. `0x142640ba0` lists them with `0x1482ef4b0`, which sorts by `0x1403afe70` (read by `checks`, the comparison confirmed 2026-12-29).
+**The order of the files in a folder** (it decides which variant a number means): by name, letter by letter, the shorter one first. `0x142640ba0` lists them with `0x1482ef4b0`, which sorts by `0x1403afe70` (read by `checks`, the comparison confirmed 2026-12-29). **refined 2026-12-30 (Job 226): `0x1482ef4b0` (called at `0x142640c84`) is above `0x1478ed000` → body NOT read today; file order is UNKNOWN as proof (name order is a lead only).**
 
 **`PathDiagonal`:** answered under "Job 142" and built there. 7 assets with `IsDirected` have such a folder (`modules_diagonal`).
 
@@ -1889,7 +1889,7 @@ Read by `checks` in today's `Anno117.exe` (`short`, `code`, `callers`). Built fr
   order, or 0 if there is no such building (`0x142c777e4`, `0x142c777e9`); `0x14b019f98` copies it into the record. `0x14b022300` then takes every other field with the same owner whose rectangle touches: the asset of the field plays no part. Not followed: the owner of
   the ground of a pasture, which is laid another way.
 > **[Job 222, added 2026-12-30 below boundary; confirmed 2026-12-30]** The save link is the tag `ModuleOwner` at the drawn-field record's `+0x68` (`0x142c7605f`, helper `0x142c97830`, 16-byte object reference `{ID qword, qword +8}`); `0x142c77650` resolves it by `0x1437c4a40` (`0x142c777c7`) and computes the 48-bit building object number `s_68 = (u16(s_88>>32)<<32)|s_88` (`0x142c777e4`; OR, no mask) into the order struct; the copy into field record `+0x14` sits behind protected calls `0x14a29e690`/`0x14b019f98` (both >= 0x1478ed000, bodies not read; INFERRED/UNKNOWN below boundary), or 0 if unresolved (`0x142c777e9`). `0x14b022300` stays protected/UNKNOWN. **Add:** 117 stamps/copy records (`PipetteData`, serializer `0x143522270`) carry tag `ComplexOwnerID` as a 64-bit object ID at `BuildingInfo` entry `+0x44` (`0x14357b020` at `0x14357b1fa`) and `Polygons` entry `+0x3c` (`0x14357b250` at `0x14357b40b`), written by `0x143518d60`/`0x1435199b0` (`+0x44` has three branches: part 340 → `q[part340+0x10]` via `0x143707a40`; else part 346 with `0x1436042f0>0` → `q[obj+0x80]`; else 0; `+0x3c = q[mainObj+0x80]`) and matched at placement by `0x14351b640` (`0x14351c8fc` -> owner ref to `0x143070960` at `0x14351cb3c`). Main building's property 346 vector `+0x10..+0x18` holds module object IDs `q[obj+0x80]` (`ChangeModuleRegistration 0x143602810` at `0x143602a33`); demolish `0x143382190` destroys those module objects first. Details: `docs/shared/fixes/assets-and-packages.md` ## Job 222 Anno 117 piece.
-- **Order of the files of a folder** (PROVEN): by name. `0x142640ba0` lists them with `0x1482ef4b0`, which puts the paths into a tree (`0x1403e4680`) that compares letter by letter, the shorter one first (`0x1403afe70`), and reads it out in order.
+- **Order of the files of a folder** (PROVEN): by name. `0x142640ba0` lists them with `0x1482ef4b0`, which puts the paths into a tree (`0x1403e4680`) that compares letter by letter, the shorter one first (`0x1403afe70`), and reads it out in order. **refined 2026-12-30 (Job 226): `0x1482ef4b0` is above `0x1478ed000` → body NOT read today; this order is a lead only, UNKNOWN today.**
 
 NOT checked: no picture, and no slantwise field of a shipped city was looked at.
 
@@ -5507,7 +5507,7 @@ pass p1 {
 ### Short answer
 
 - A drawn field (`ModulePolygonField`, e.g. Roman Wheat module 2732) is filled by a **deterministic tile layout, not by neighbours and not by an RNG**. The exe keeps a copy of the field's tile grid (`i[field+0x48]` bits wide = 4 parts per tile; `i[field+0x4c]` rows). It runs two passes: first slanted-border triangles (`0x1426389d0`), then every tile (`0x142637820`), which for a whole tile calls the rectangle packer (`0x142637e40`) and otherwise a single shape piece (`0x1426428c0` → `0x142641f70`).
-- The shape/table is static: 18 rows × 32 bytes at `0x1455969c0` (and `0x145596c00` when the asset says `Polygon/IsDirected`); the list of piece cfgs in the folder is sorted by name and each cfg is put into the list its own name's row names.
+- The shape/table is static: 18 rows × 32 bytes at `0x1455969c0` (and `0x145596c00` when the asset says `Polygon/IsDirected`); the list of piece cfgs in the folder is sorted by name and each cfg is put into the list its own name's row names. **refined 2026-12-30 (Job 226): `0x1482ef4b0` (call `0x142640c84`) is above `0x1478ed000` → body NOT read today; name sort is a lead only, order UNKNOWN.**
 - Choice among pieces:
   - single / corner / edge / whole-tile shapes (`list 0..3`): `list[hash(grid_x, grid_z) % count]` (`0x142641f70` non-4 branch);
   - whole rectangles (`list 4`): longest worth `(2w−1)d−w` that fits; among equal sizes, the last k with `1/k ≥ h`, `h = (hash(island_x, island_z) % 1000) / 1000`; turn from `h2 = (hash(grid_x+1, grid_z) % 1000) / 1000`;
