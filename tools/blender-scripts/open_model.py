@@ -379,6 +379,30 @@ if not native_ok and model and os.path.isfile(model):
 else:
     meshes = imported_meshes or [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
 
+# What the wind of the game moves, by the formula of its own shaders; the GLB has it for both ways.
+_CURRENT_STAGE = "wind"
+if model and os.path.isfile(model):
+    try:
+        from blender_wind import configure_anno_wind
+        from glb_io import read_glb_file
+        blown = configure_anno_wind([obj for obj in meshes if obj.type == "MESH"],
+                                    read_glb_file(model), native_ok)
+        _diag("wind configured", meshes=blown)
+    except Exception as exc:  # noqa: BLE001 - what stands still beats a failed preview
+        _diag("wind skipped", error=f"{type(exc).__name__}: {exc}")
+
+# The windows that shine by night; dark until the empty "Night" says otherwise.
+_CURRENT_STAGE = "night"
+if model and os.path.isfile(model):
+    try:
+        from blender_night import configure_anno_night
+        from glb_io import read_glb_file
+        lit = configure_anno_night([obj for obj in meshes if obj.type == "MESH"],
+                                   read_glb_file(model), native_ok)
+        _diag("night configured", materials=lit)
+    except Exception as exc:  # noqa: BLE001 - dark windows beat a failed preview
+        _diag("night skipped", error=f"{type(exc).__name__}: {exc}")
+
 _CURRENT_STAGE = "render scene"
 try:
     preview_camera = setup_preview_render_scene(meshes)

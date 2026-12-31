@@ -3469,6 +3469,24 @@ tours went through without a wrong step. NOT measured: more than one run, other 
 ## Job 208 — Anno 117: the sounds of the build mode (2026-12-30, installed `Anno117.exe` raw `about`/`short`/`callers`/`refs`/`bytes`/`code`/`pattern` below `0x1478ed000` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`/`datasets.xml`/`audio_generated.xml`; static only, nothing runtime-run) — PROVEN unless marked
 
 
+> **Read again by `checks`, 2026-12-30, in today's `Anno117.exe` (the rest; for W38: which action plays which list).**
+> - **Confirmed:** the event's number picks the list in the object's own record (`0x14366228b`, 64 cases): 1 `BLD_BuildFail`, 2 `BLD_MoveStart`,
+>   3 `BLD_Build`, 4 `BLD_Upgrade`, 5 `BLD_UpgradeFailed`, 14 `BLD_MoveSuccess`, 15 `BLD_Cancel`, 22 / 23 `BLD_StreetWaypointCancel` / `Add`,
+>   24 `BLD_Downgrade`, 30 `BLD_Rotate`, 31 `BLD_Copy`, 50 `OBJ_SelfDestroy`, 52 `BLD_BuildNewUnique`, 53 `OBJ_ConnectedToStreet`.
+> - **`OBJ_ConnectedToStreet`, found:** `0x143661630` (reached through the table at `0x14574d570`) gets the building's state before and after a
+>   change. It plays event 53 on the building when bit 2 of the state's second half was set before and is clear after, and only for the player's
+>   own buildings (`0x1436616cb..f6`). So once at each moment the building stops lacking its street, whether the road or the building came last;
+>   never again while it stays connected. INFERRED: that this bit means "no street" (from the sound's name; who sets the bit was not read).
+>   The same function plays event 0, `OBJ_Select`, when bit 0 of the change's word goes from clear to set (`0x14366168d..98`).
+> - **`BLD_BuildNewUnique`, found:** nobody asks for it by its number. With event 3 **or 4** its list is added BEHIND the ordinary one when the
+>   count of that asset's objects for the player (`0x14326ad80`) is 0 (`0x1436635f9..6e7`). INFERRED: that the count is of what stands already.
+> - **`BLD_Upgrade`:** also whenever a building's asset is exchanged (`0x143384ec0`: the number is the constant 4, `0x143385064` `C7 45 B4 01 01 04 00`).
+> - **Waypoints:** the street tools play 23 at a point set (`0x14354500f` and five more) and 22 when one is taken back (`0x143516120` leads to `0x14f98c5d5`).
+> - **Still UNKNOWN:** who asks for 14 `BLD_MoveSuccess`, 24 `BLD_Downgrade`, 31 `BLD_Copy`: none of the readable callers passes them. Playing them
+>   at the action their name says is INFERRED and has to be labelled so in our code.
+> - Not read again: the numbers of the sounds in the shipped files beyond the counts of `about`; the batch sound's counts.
+
+
 > **Checks, confirmed 2026-12-30** in today's `Anno117.exe`, each call read: set down plays event 3 unless bit 0 of the flags is set (`0x143151c3e`,
 > `0x143151c62`), refused 1 (`0x143505718`, `0x143506624`), turned 30 (`0x1434fd6e5`, `0x1435060a2`), move begun 2 (`0x142fda061`), cancelled 15
 > (`0x143509a41`, `0x14315258d`). Not read again: which list stands at which offset, the numbers and names in the shipped files, the UNKNOWN ones.
@@ -3491,7 +3509,7 @@ Events are played either on the object's sound component (component 733) through
 > **Job 213 (117), 2026-12-30:** 117 has no `DestroySounds`; the demolish click (context 2) plays event **50 `OBJ_SelfDestroy`** via `0x14337fdb0` bit5 → `0x14f1be8b0(obj, context==1?6:50, 0)` at `0x14337ff3d` (components 733, StateBits &0x21, session, counter<100), then `0x143661740` → dispatcher `0x143662160` (template `+0x40`) → protected `0x14fc95b50`; multi-object direct path clears bit5. See `ANNO117-OBJECT-CONDITION-BITS.md` "Job 213".
 > **[Job 217A, corrected 2026-12-30 below boundary]** Single-object event 50 call is `0x14337ff3d` in `0x14337fdb0` (flags bit5, context 2) to thunk `0x1433838a0` (below boundary, `E9 0B B0 E3 0B` = `jmp 0x14f1be8b0`; body at/above `0x1478ed000` UNKNOWN, so components 733/StateBits &0x21/session counter are INFERRED, not proven). Multi-target direct objects (`n>1`, flags `0x37f90` clear bit5) still trigger a batch call at loop end `0x142fe05f6` → protected `0x142ff76c0` (`jmp 0x14e1f6180`) with event **50**, averaged position, countBuild `N−B`, countBlueprint `B`, flag 0. MP event 50 reads template `+0x650` = `MultiplayerBuildingSounds/BLD_MP_Destroy` (fallback `+0x40` if empty); event 6 is context 1 only; `OBJ_DestroyOrKill` 377 assets + 66 templates today; `BLD_MP_Destroy` 371+64; no `DestroySounds`. See `sound.md` "Job 217".
 | **Street/graph waypoint** | event **23** `ConstructionStreetSounds/BLD_StreetWaypointAdd` (`+0x178`); event **22** `BLD_StreetWaypointCancel` (`+0x190`) | `0x143515ce0(kind 4 = BuildModeWaypoint, event 22/23, assetGuid, pos, count, …)`: graph tools `0x143544ee0` (`0x14354500f`), `0x14354cc60` (`0x14354cd7d`), `0x1435540b0` (`0x1435541df`), `0x14355b670` (`0x14355b78d`), `0x143562a90` (`0x143562bad`), `0x14356a1d0` (`0x14356a2ff`) pass 23; `0x14f98c570` at `0x14f98c5d5` passes `(arg5^1)+0x16` = 22/23 (caller `0x143516120`) | defaults 43811 `evt_ux_3d_construction_street_waypoint_add_start` (IsLooping 1; WwiseID 3143769519), 43812 `evt_ux_3d_construction_street_waypoint_remove_start` (WwiseID 1987385264); 168 assets / 167 & 105 default |
-| **Upgrade / downgrade** | event **4** `BLD_Upgrade` (`+0xe8`), failed **5** `BLD_UpgradeFailed` (`+0x100`), **24** `BLD_Downgrade` (`+0x130`), **52** `BLD_BuildNewUnique` (`+0x118`) | event 4: `0x143606ce0` (`0x143606df6`), `0x143384ec0` (`0x143385284`, variable `s_92`); event 5: `0x14369fc00` (`0x1436a006c`); events 24 and 52: **no static caller found below boundary (UNKNOWN)** | defaults 43978 `evt_ux_3d_construction_upgrade_tp_start` (3800696127), 43977 `…upgrade_failed_start` (3290067500), 43976 `…downgrade_tp_start` (3302858604), 43980 `…build_new_unique_start` (797393619); 190/171/200/163 assets set the lists |
+| **Upgrade / downgrade** | event **4** `BLD_Upgrade` (`+0xe8`), failed **5** `BLD_UpgradeFailed` (`+0x100`), **24** `BLD_Downgrade` (`+0x130`), **52** `BLD_BuildNewUnique` (`+0x118`) | event 4: `0x143606ce0` (`0x143606df6`), `0x143384ec0` (`0x143385284`, variable `s_92`); event 5: `0x14369fc00` (`0x1436a006c`); events 24 and 52: **no static caller found below boundary (UNKNOWN)** | defaults 43978 `evt_ux_3d_construction_upgrade_tp_start` (3800696127), 43977 `…upgrade_failed_start` (3290067500), 43976 `…downgrade_tp_start` (3302858604), 43980 `…build_new_unique_start` (797393619); 190/171/200/163 assets set the lists **[52 found, 2026-12-30: added behind event 3 or 4 for the first of its kind; 24 stays UNKNOWN; see "Read again"]** |
 | **Row/area build** | event 3 per building via `BuildGameObject` plus batch event 3/1 via kind 2 | `0x143515ce0(2, 3 or 1, asset, avgPos, count, …)` in `0x1435163b0` (`0x1435164e9`, callers `0x144187e40`/`0x144188430`) and `0x143516190` (`0x1435161fb`, caller `0x14417f290`); `0x14415a410` (`0x14415a6d4`) event 1/3 by flag | same MultiAction RTPC/switch formula via 0x143515ce0 (job 195) |
 | **UI config fields** | `UISoundConfig` 9899003 has `ConstructionModeEnd` `+0x2c`, `BuildModeRotateSound` `+0x38`, `PipettePick` `+0x3c` in reader `0x1428a6520` (properties-meta lines 45685-45705) | shipped UISoundConfig asset (lines 72964-73006) leaves all three unset; properties.xml says `(nothing)` for UISoundConfig; exe built-in defaults not read | data not set; 117 uses SoundEmitter `BLD_Rotate`/`BLD_Cancel` etc. instead of 1800's UISoundConfig fields |
 
@@ -3566,6 +3584,24 @@ Events are played either on the object's sound component (component 733) through
 - Both: variants chosen by Wwise switch containers inside banks not decoded here; no sound played during our work; no picture.
 
 ## Job 208 — Anno 1800: the sounds of the build mode (2026-12-30, installed `Anno1800.exe` raw `about`/`short`/`callers`/`refs`/`bytes`/`code`/`pattern` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`datasets.xml`; static only, nothing runtime-run) — PROVEN unless marked
+
+
+> **Read again by `checks`, 2026-12-30, in today's `Anno1800.exe` (the rest; for W38: which action plays which list).**
+> - **Confirmed:** the event's number picks the list (`0x140db9ac6`, all 28 cases and offsets as written below), the readers that fill them
+>   (`0x1420dd2ce` at `+0x58`, `0x1420dd34d` at `+0x130`, each list 0x18 bytes on), another player's lists (`0x140db9883`).
+> - **Leaving the build mode** (`0x140b42fd0`): `UISoundConfig/ConstructionModeEnd` (`+0x2bc`), only when something was in hand and nothing
+>   follows, and not in the second way of playing (`[0x140401a70()+0x10] == 1`). **Turning:** `+0x33c` (`0x14211c43e`). Both on the interface, not in the world.
+> - **Copying:** `SessionSoundConfig/PipettePick` (`+0x24`) after a building was picked (`0x140282670`), after an area was (`0x140283436`), and
+>   when a stamp was made (`0x14028248f`).
+> - **Street:** 26 `BuildAddWaypoint` at the press that begins the street and at each Shift click; 25 `BuildCancelWaypoint` at a right click
+>   that takes a piece back or gives the street up (`0x140b4056a`), and none when that click leaves the tool. The shipped description says the
+>   same ("once in the very beginning and then whenever the player adds a waypoint"). No shipped asset fills `BuildCancelWaypoint`: it is silent
+>   in the game as shipped. `SessionSoundConfig/StreetIntermediateSuccess` and `...Cancel` (`+0x10`, `+0x14`) are empty in the shipped files too.
+> - **`BuildSuccessfulUnique`:** its shipped description settles what was open: "Will be triggered at the same time as the BuildSuccessful sound
+>   but only once per Savegame"; the exe adds the list behind the ordinary one when the count `0x140c57470` is 0 (`0x140dba380..408`). Only
+>   asset 601470 (Dockland) has one.
+> - **Upgrade** 4 (`0x140c1bac4`), **failed** 5 (`0x140c1b2c3`, `0x140c1b39f`, `0x14027bf57`), **downgrade** 27 as a batch sound (`0x140c1c33c`): the calls are confirmed.
+> - Not read again: which numbers the shipped files name beyond those here, the tree brush, the batch sound's counts and switch.
 
 
 > **Checks, confirmed 2026-12-30** in today's `Anno1800.exe`, each call read: set down plays event 3 of the building's own list unless bit 0 of the
@@ -3680,7 +3716,7 @@ All build-mode one-shot sounds come from `SoundEmitter` lists of the asset in ha
 
 **UNKNOWN / not read.**
 
-- Anno 1800: `0x140c57470` exact condition for `BuildSuccessfulUnique` (only code call and effect read; meaning “first of its kind” is old job 45 note, not re-proved); `0x140b431c0`/`0x140b753e0`/`0x140b75500` queued-command path after arg3≠0 (sound reached later not traced); `0x14027b9b0` and `0x140c1c1e0` target-mode/UI semantics for events 4/23/27; Wwise event internals / size-kind switches in 1800 banks; `BuildDowngrade` trigger in ordinary downgrade target mode (only data + linked/UI/batch paths seen); `BuildTrees` 200140 not re-read today (job 176 lead); tree/ornament brush other sounds; no live game / ear comparison.
+- Anno 1800: `0x140c57470` exact condition for `BuildSuccessfulUnique` (only code call and effect read; meaning “first of its kind” is old job 45 note, not re-proved); `0x140b431c0`/`0x140b753e0`/`0x140b75500` queued-command path after arg3≠0 (sound reached later not traced); `0x14027b9b0` and `0x140c1c1e0` target-mode/UI semantics for events 4/23/27; Wwise event internals / size-kind switches in 1800 banks; `BuildDowngrade` trigger in ordinary downgrade target mode (only data + linked/UI/batch paths seen); `BuildTrees` 200140 not re-read today (job 176 lead); tree/ornament brush other sounds; no live game / ear comparison. **[answered 2026-12-30: once per savegame, as the shipped description says; see "Read again"]**
 - Both: variants chosen by Wwise switch containers inside banks not decoded here; no sound played during our work; no picture.
 ---
 
