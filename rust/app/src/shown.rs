@@ -622,10 +622,12 @@ impl Shown {
         }
         opening_times::took("simpler meshes of still parts");
         renderer.begins(&corners, model.blocks, materials)?;
+        opening_times::took("corners onto the card");
         while !renderer.is_built() && turns::waits() {}
+        opening_times::took("waiting for shaders");
         renderer.ends()?;
         renderer.has_skin(model.rules.skin.clone());
-        opening_times::took("corners and shaders onto the card");
+        opening_times::took("what is drawn together");
         renderer.live(dyed.places());
         if let Some(own) = shade {
             let mut made = CornerShade::new(own.which, own.numbers, own.sources);

@@ -1578,6 +1578,12 @@ Tour `area`, no window on a screen, other chats' jobs beside; ms in all / of tha
 - It costs memory: two grounds of about 47 MB each and two lands (not measured). The first object of a region still waits 0.9 to 1.7 s.
 - Pictures: 14 views of 7 objects compared pixel by pixel, 13 the same; `forest_wood` of Egypt has two pictures that differ in 298 pixels, and the program before gives both of them, too (UNKNOWN what moves there).
 
+### Scenes: "corners and shaders onto the card" of 1.0 to 1.1 s (D24, 2026-12-31, by `drawing`): no mend found
+
+In the user's journal two scenes (22:24 and 22:25, 3.1 million triangles) had that step at 1,001 and 1,083 ms. Reproduced alone, the olive farm with its fields (Anno 117, `--fields`): 251 ms, of which 173 are `Mesh::new`, the plain copy of the corners to the
+card; a town of 592 MB: 52 ms alone, 70 to 84 in the window beside the running picture. What made it four times as long at the user's is UNKNOWN (INFERRED: the builds of other chats at that time). The journal now names three steps instead of one:
+"corners onto the card", "waiting for shaders", "what is drawn together". A town opened again takes 1.4 s, 0.35 to 0.4 of it its textures; the first scene of a region waits 2.3 s for its ground of 64 metres, later ones 0.03 s.
+
 ### A session in which the store works (2026-12-30, 21:41 to 21:56)
 
 The user's own journal, v0.0.19, Anno 117, no mod. Builds of the chats ran beside it on half of the cores (one of mine, 21:45 to 21:56), a second window of the program was open from 21:42 on.
