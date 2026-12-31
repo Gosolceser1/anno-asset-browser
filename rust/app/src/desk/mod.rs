@@ -524,7 +524,7 @@ struct State {
     /// The last comparison of a mod with the style of the game.
     style: RefCell<Arc<Mutex<String>>>,
     /// The picture that is seen was opened from that list.
-    from_table: Cell<Option<What>>,
+    from_table: RefCell<Option<(What, Chosen)>>,
     /// What the object plays first that is opened now.
     starts: Cell<Option<i64>>,
     /// The object that the animation on show belongs to, and its sequence.
@@ -899,7 +899,7 @@ impl Desk {
             has_thumbs: Cell::new(false),
             has_text: Cell::new(None),
             outside: RefCell::default(),
-            from_table: Cell::new(None),
+            from_table: RefCell::default(),
             starts: Cell::default(),
             clip_on: RefCell::default(),
             owner: RefCell::default(),
@@ -1187,8 +1187,9 @@ impl Desk {
                     && (key == ESCAPE || state.images.alone().is_some()) =>
             {
                 let left = state.images.alone().filter(|_| state.sees_pictures());
-                state.does(match state.from_table.take() {
-                    Some(own) if state.has_thumbs.get() => Does::Text(own),
+                let from_table = state.from_table.borrow().is_some();
+                state.does(match from_table {
+                    true if state.has_thumbs.get() => Does::Table,
                     _ if state.images.is_of_part() => Does::Model,
                     _ if state.images.path().is_some() => Does::Images,
                     _ => Does::Model,
@@ -1660,8 +1661,8 @@ impl State {
         if self.images.is_of_part() {
             return Some(("← 3D view".into(), Does::Model));
         }
-        if let Some(own) = self.from_table.get() {
-            return Some((format!("← {}", own.title()), Does::Text(own)));
+        if let Some((own, _)) = &*self.from_table.borrow() {
+            return Some((format!("← {}", own.title()), Does::Table));
         }
         if self.has_thumbs.get() {
             let is_one = object.is_some_and(|own| images::is_picture(&own.file));
@@ -1804,8 +1805,12 @@ impl State {
         if self.shows_alone(&file) {
             return;
         }
-        self.from_table.set(images::is_picture(&file).then(|| self.has_text.get()).flatten());
+        // A picture becomes the object: the way back leads to the one that has the table.
+        let what = self.has_text.get().filter(|_| images::is_picture(&file));
+        let own = self.object.borrow().as_ref().map(|own| (own.lead.clone(), own.file.clone()));
+        let own = own.map(|(lead, file)| Chosen { lead, file });
         self.shows(Some(Chosen { lead: leads::of(&shelf, &file), file }));
+        self.from_table.replace(what.zip(own));
     }
 
     /// A key while the table is seen, for it; whether it was one of its own.
@@ -2966,6 +2971,7 @@ impl State {
         self.redraw();
         let (Some(Chosen { mut lead, file }), Some(shelf)) = (own, self.shelf()) else { return };
         self.is_empty.set(false);
+        self.from_table.take(); // `opens_used` says it anew
         // Opened from elsewhere: what is marked in the list, and Extract selected with it, may not
         // stay with the one before.
         if self.list.marks(&file) {
@@ -4091,10 +4097,17 @@ impl State {
             Does::Text(what) => {
                 self.goes_to_edited(what);
                 self.texts.is_report.set(false);
-                self.from_table.set(None);
+                self.from_table.take();
                 let is_there = self.object.borrow().is_some();
                 self.has_text.set(is_there.then_some(what));
                 self.lay_out();
+            }
+            Does::Table => {
+                let Some((what, own)) = self.from_table.take() else { return };
+                if self.object.borrow().as_ref().is_none_or(|now| now.file != own.file) {
+                    self.shows(Some(own));
+                }
+                self.does(Does::Text(what));
             }
             Does::Deep => {
                 now.deep = !now.deep;

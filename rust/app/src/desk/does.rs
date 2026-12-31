@@ -135,6 +135,8 @@ pub enum Does {
     /// A text of the object: its .cfg, or what it needs; and whether that is all or only what it
     /// names itself.
     Text(What),
+    /// From a picture back to the table that it was opened from, and to the object of that.
+    Table,
     Deep,
     /// One picture on, or back, of what moves for itself.
     Frame(bool),
