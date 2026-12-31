@@ -261,7 +261,7 @@ fn watches(times: &Times) {
         while Instant::now() < ends {
             let asked = Instant::now();
             let mut answer = 0;
-            // WM_NULL: it does nothing.
+            // SAFETY: WM_NULL does nothing, also to a window that is gone; one number is written.
             unsafe { SendMessageTimeoutW(window as Pointer, 0, 0, 0, 0, PATIENCE, &mut answer) };
             let took = asked.elapsed().as_secs_f64() * 1000.0;
             if took > longest {
@@ -307,6 +307,7 @@ fn most_memory() -> usize {
     }
     let size = size_of::<Counters>() as u32;
     let mut own = Counters { size, faults: 0, numbers: [0; 8] };
+    // SAFETY: the structure has the shape and the size that it says.
     let is_told = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut own, size) } != 0;
     if is_told { own.numbers[7] >> 20 } else { 0 }
 }

@@ -26,6 +26,8 @@ impl Bringing {
     /// In the thread of a Card, whose context stays current there.
     pub fn new(figures: &[&Figure]) -> Result<Self, String> {
         let find = |name: &str| address(name).map_or(std::ptr::null(), |own| own.cast::<c_void>());
+        // SAFETY: as the function asks: the context of a Card is current and stays so on this
+        // thread.
         let renderer = unsafe { Renderer::beside(&find) }?;
         let mut looks = Looks::new(renderer.gl(), None).ok_or("no texture")?;
         looks.textures.fetches = true;

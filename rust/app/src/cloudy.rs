@@ -47,11 +47,9 @@ impl Cloudy {
     }
 
     pub fn settings(&self, gl: &Gl) -> Settings {
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + self.unit);
-            (gl.glBindTexture)(TEXTURE_2D, self.texture);
-            (gl.glActiveTexture)(TEXTURE0);
-        }
+        gl.glActiveTexture(TEXTURE0 + self.unit);
+        gl.glBindTexture(TEXTURE_2D, self.texture);
+        gl.glActiveTexture(TEXTURE0);
         self.numbers()
     }
 

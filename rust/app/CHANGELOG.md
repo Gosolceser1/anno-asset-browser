@@ -11,6 +11,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- The style colours say why no picture of an object was compared (a mod that brings only part files uses the game's own pictures).
 - "Build on one ground": a building that you take away gives way, breaks and comes down with dust; the paving goes last and the neighbours stay. In Anno 1800 with the game's own sound.
 - "Build on one ground": copy a building that stands (C) and move it (M); Undo puts it back.
 - A saved production chain comes back with its carts driving, in both games.
@@ -34,6 +35,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
 
 ### Fixed
+- Anno 117: the lava rivers around the volcano are back (they were missing since 2026-12-29).
+- In a collapse, chimneys, window frames and gables fall with the piece they stand on, and nothing hangs below the ground.
 - A mod that names a file outside its own folder ends with "Ended with problems" and names the file.
 - A style report asked for after a new version was installed no longer takes the old version's measurements.
 - A building of Anno 117 that stands at 45 degrees no longer turns straight when you pull it in the picture.
@@ -45,9 +48,11 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The Blender add-on's import no longer loses pictures of which only a smaller copy was made when Blender saves.
 
 ### Faster
+- The first object after a start opens faster where the graphics driver keeps no shaders: the program keeps them itself (measured in Anno 117 with the driver's store empty: 17.6 s before, 7.4 to 9.6 s now; the second object is unchanged).
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- The lava shows as short lumps that do not lie in the gully yet. A flat sheet stays on the ground after an Anno 1800 farm building has fallen. Small props swell while they burst (the shipped formula).
 - A building that is taken away: the motion is ours for now, not yet the games' own collapse; Anno 117 has no sound for it.
 - The rim of a region's ground is more yellow than the ground inside.
 - The style report does not judge pictures that cover less than 2 of 100 of a building strictly, so the winery's dark grapes are not found.

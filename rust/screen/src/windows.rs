@@ -141,8 +141,10 @@ macro_rules! call {
     ($object:expr, $place:expr, ($($kind:ty),*), $($given:expr),*) => {{
         // SAFETY: the place and the kinds are those of the interface in the header.
         let table = unsafe { *$object.cast::<*const Pointer>() };
+        // SAFETY: as above: that place of the table is a method of these kinds.
         let method: unsafe extern "system" fn(Pointer, $($kind),*) -> u32 =
             unsafe { std::mem::transmute(*table.add($place)) };
+        // SAFETY: as above; what is given lives until the call is over.
         unsafe { method($object, $($given),*) }
     }};
 }
@@ -153,10 +155,12 @@ struct Held(Pointer);
 impl Drop for Held {
     fn drop(&mut self) {
         if !self.0.is_null() {
+            // SAFETY: an object of Windows begins with the place of its table.
             let table = unsafe { *self.0.cast::<*const Pointer>() };
             // SAFETY: Release is the third method of every such object.
             let release: unsafe extern "system" fn(Pointer) -> u32 =
                 unsafe { std::mem::transmute(*table.add(RELEASE)) };
+            // SAFETY: it is let go of once, here.
             unsafe { release(self.0) };
         }
     }
@@ -302,10 +306,12 @@ impl Screen {
         let mut parts = self.rects::<Rect>(DIRTY, frame.metadata);
         parts.extend(self.rects::<Move>(MOVED, frame.metadata).iter().map(|one| one.to));
         drop(picture);
+        // SAFETY: an object of Windows begins with the place of its table.
         let table = unsafe { *self.copy.0.cast::<*const Pointer>() };
         // SAFETY: ReleaseFrame takes nothing but the object.
         let done: unsafe extern "system" fn(Pointer) -> u32 =
             unsafe { std::mem::transmute(*table.add(DONE)) };
+        // SAFETY: a frame was taken above, and its picture was let go of.
         unsafe { done(self.copy.0) };
         let parts = parts.iter().map(|one| one.moved(self.place.left, self.place.top)).collect();
         Ok((frame.shown, parts))

@@ -338,6 +338,7 @@ fn free_memory() -> Option<u64> {
         fn GlobalMemoryStatusEx(own: *mut Status) -> i32;
     }
     let mut own = Status { size: size_of::<Status>() as u32, load: 0, numbers: [0; 7] };
+    // SAFETY: the structure has the shape and the size that it says.
     (unsafe { GlobalMemoryStatusEx(&mut own) } != 0).then_some(own.numbers[1])
 }
 

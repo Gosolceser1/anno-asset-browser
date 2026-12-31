@@ -5,6 +5,7 @@ use std::ffi::{CString, c_char};
 use std::panic::Location;
 use std::time::{Duration, Instant};
 
+use crate::built;
 use crate::gl::*;
 use crate::scene::{Settings, Value};
 use crate::usual;
@@ -81,9 +82,12 @@ impl Setting {
 /// A program that the driver builds; nobody has asked yet how it came out, which would wait.
 pub struct Begun {
     id: u32,
+    /// None: it came built.
     shaders: Vec<u32>,
     title: String,
     by: Where,
+    /// Under which name it is kept when it is done; None: it is kept already, or nothing is.
+    keeps: Option<built::Key>,
 }
 
 /// For finding faults: where that is set, each program tells what it needs and nobody ever told it, so it stayed 0.
@@ -114,34 +118,43 @@ impl Begun {
     }
 
     fn begins(gl: &Gl, texts: &[(u32, &str)], by: Where) -> Self {
-        unsafe {
-            let id = (gl.glCreateProgram)();
-            let one = |&(kind, text): &(u32, &str)| {
-                let shader = (gl.glCreateShader)(kind);
-                let (texts, length) = (text.as_ptr().cast::<c_char>(), text.len() as i32);
-                (gl.glShaderSource)(shader, 1, &texts, &length);
-                (gl.glCompileShader)(shader);
-                (gl.glAttachShader)(id, shader);
-                crate::pause::gives();
-                shader
-            };
-            let shaders = texts.iter().map(one).collect();
-            (gl.glLinkProgram)(id);
-            crate::pause::gives();
-            Self { id, shaders, title: title(texts), by }
+        let mut id = gl.glCreateProgram();
+        let key = built::key(texts);
+        if let Some(own) = &key {
+            if built::takes(gl, id, own) {
+                return Self { id, shaders: Vec::new(), title: title(texts), by, keeps: None };
+            }
+            // One that the driver refused is not used for anything else.
+            gl.glDeleteProgram(id);
+            id = gl.glCreateProgram();
+            gl.glProgramParameteri(id, built::RETRIEVABLE, 1);
         }
+        let one = |&(kind, text): &(u32, &str)| {
+            let shader = gl.glCreateShader(kind);
+            let (texts, length) = (text.as_ptr().cast::<c_char>(), text.len() as i32);
+            // SAFETY: the context is current on this thread (`Gl::load`); one text and its
+            // length, which the driver copies.
+            unsafe { (gl.glShaderSource)(shader, 1, &texts, &length) };
+            gl.glCompileShader(shader);
+            gl.glAttachShader(id, shader);
+            crate::pause::gives();
+            shader
+        };
+        let shaders = texts.iter().map(one).collect();
+        gl.glLinkProgram(id);
+        crate::pause::gives();
+        Self { id, shaders, title: title(texts), by, keeps: key }
     }
 
     pub fn forget(self, gl: &Gl) {
-        unsafe {
-            self.shaders.iter().for_each(|&own| (gl.glDeleteShader)(own));
-            (gl.glDeleteProgram)(self.id);
-        }
+        self.shaders.iter().for_each(|&own| gl.glDeleteShader(own));
+        gl.glDeleteProgram(self.id);
     }
 
     /// Whether the driver is through with it; it is not waited for.
     pub fn is_built(&self, gl: &Gl) -> bool {
         let mut is_built = 1;
+        // SAFETY: the context is current on this thread (`Gl::load`); the driver writes one number.
         unsafe { (gl.glGetProgramiv)(self.id, COMPLETION_STATUS, &mut is_built) };
         is_built != 0
     }
@@ -154,30 +167,36 @@ impl Begun {
     fn waits(self, gl: &Gl) -> Result<Program, String> {
         let id = self.id;
         crate::pause::until(|| self.is_built(gl));
-        unsafe {
-            let of = |own| told(own, COMPILE_STATUS, gl.glGetShaderiv, gl.glGetShaderInfoLog);
-            let linked = || told(id, LINK_STATUS, gl.glGetProgramiv, gl.glGetProgramInfoLog);
-            let mut all = self.shaders.iter();
-            if let Err(why) = all.try_for_each(|&own| of(own)).and_then(|()| linked()) {
-                self.forget(gl);
-                return Err(why);
-            }
-            // They stay as long as the program has them.
-            self.shaders.iter().for_each(|&own| (gl.glDeleteShader)(own));
-            let (names, settings): (Vec<_>, Vec<_>) = places(gl, id)
-                .into_iter()
-                .map(|(name, place)| (name, Setting { place, given: None }))
-                .unzip();
-            let numbers = names.into_iter().enumerate().map(|(at, name)| (name, at)).collect();
-            let title = self.title;
-            let mut own = Program { id, numbers, settings, known: (0, Vec::new()), title };
-            (gl.glUseProgram)(id);
-            crate::lamps::attach(gl, id);
-            for (name, value) in usual::all() {
-                own.set_one(gl, name, &value);
-            }
-            Ok(own)
+        let of = |own| {
+            // SAFETY: as below, about a shader.
+            unsafe { told(own, COMPILE_STATUS, gl.glGetShaderiv, gl.glGetShaderInfoLog) }
+        };
+        // SAFETY: these two functions tell about a program, on a context that is current
+        // (`Gl::load`).
+        let linked = || unsafe { told(id, LINK_STATUS, gl.glGetProgramiv, gl.glGetProgramInfoLog) };
+        let mut all = self.shaders.iter();
+        if let Err(why) = all.try_for_each(|&own| of(own)).and_then(|()| linked()) {
+            self.forget(gl);
+            return Err(why);
         }
+        if let Some(own) = self.keeps {
+            built::keeps(gl, id, own);
+        }
+        // They stay as long as the program has them.
+        self.shaders.iter().for_each(|&own| gl.glDeleteShader(own));
+        let (names, settings): (Vec<_>, Vec<_>) = places(gl, id)
+            .into_iter()
+            .map(|(name, place)| (name, Setting { place, given: None }))
+            .unzip();
+        let numbers = names.into_iter().enumerate().map(|(at, name)| (name, at)).collect();
+        let title = self.title;
+        let mut own = Program { id, numbers, settings, known: (0, Vec::new()), title };
+        gl.glUseProgram(id);
+        crate::lamps::attach(gl, id);
+        for (name, value) in usual::all() {
+            own.set_one(gl, name, &value);
+        }
+        Ok(own)
     }
 }
 
@@ -274,10 +293,13 @@ impl Drop for Program {
 /// Where each setting of a program is, by its name.
 fn places(gl: &Gl, program: u32) -> HashMap<String, i32> {
     let (mut found, mut count) = (HashMap::new(), 0);
+    // SAFETY: the context is current on this thread (`Gl::load`); the driver writes one number.
     unsafe { (gl.glGetProgramiv)(program, ACTIVE_UNIFORMS, &mut count) };
     for number in 0..count.max(0) as u32 {
         let (mut length, mut size, mut kind) = (0, 0, 0);
         let mut text = [0_u8; LONGEST_NAME];
+        // SAFETY: the context is current on this thread (`Gl::load`); the driver writes at most
+        // LONGEST_NAME bytes, for which there is room, and one number each into the others.
         unsafe {
             (gl.glGetActiveUniform)(
                 program,
@@ -293,6 +315,8 @@ fn places(gl: &Gl, program: u32) -> HashMap<String, i32> {
         // A list is told by its first element.
         let name = name.strip_suffix("[0]").unwrap_or(&name).to_owned();
         let Ok(asked) = CString::new(name.as_str()) else { continue };
+        // SAFETY: the context is current on this thread (`Gl::load`); the name is a text of C that
+        // ends with 0.
         let place = unsafe { (gl.glGetUniformLocation)(program, asked.as_ptr()) };
         if place >= 0 {
             found.insert(name, place); // the others are in a block
@@ -303,6 +327,8 @@ fn places(gl: &Gl, program: u32) -> HashMap<String, i32> {
 
 fn send(gl: &Gl, place: i32, value: &Value) {
     let each = |length: usize, parts: usize| (length / parts) as i32;
+    // SAFETY: the context is current on this thread (`Gl::load`); the driver reads *count* times so many
+    // numbers as the function has in its name, and `each` counts how many of those the list has.
     unsafe {
         match value {
             Value::Ints(parts, own) => {
@@ -339,8 +365,13 @@ type Asks = unsafe extern "system" fn(u32, u32, *mut i32);
 type Tells = unsafe extern "system" fn(u32, i32, *mut i32, *mut c_char);
 
 /// What the driver says about a shader or a program that did not work.
+///
+/// # Safety
+/// The two are the functions of a context that is current, for a shader or for a program.
 unsafe fn told(own: u32, what: u32, asks: Asks, tells: Tells) -> Result<(), String> {
     let (mut good, mut length, mut text) = (0, 0, vec![0_u8; LONGEST_TOLD]);
+    // SAFETY: the caller holds what is asked for above; the text has room for LONGEST_TOLD bytes, and
+    // each of the others for the one number that is written.
     unsafe {
         asks(own, what, &mut good);
         if good != 0 {

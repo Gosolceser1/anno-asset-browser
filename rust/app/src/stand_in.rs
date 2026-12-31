@@ -87,6 +87,7 @@ pub fn model() -> Model {
         reach: None,
         is_on_ground: false,
         cover: Default::default(),
+        marks: None,
         grid: None,
         flown: Vec::new(),
         dust: None,

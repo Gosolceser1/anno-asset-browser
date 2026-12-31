@@ -166,7 +166,8 @@ impl Pixels {
             [first, if first + 1 == side { 0 } else { first + 1 }]
         };
         let ([x, right_x], [y, low_y]) = (two(left, self.across), two(top, self.down));
-        let pixel = |x: usize, y: usize| self.own[y * self.across + x].map(|own| f64::from(own) / 255.0);
+        let pixel =
+            |x: usize, y: usize| self.own[y * self.across + x].map(|own| f64::from(own) / 255.0);
         let [a, b, c, d] = [pixel(x, y), pixel(right_x, y), pixel(x, low_y), pixel(right_x, low_y)];
         std::array::from_fn(|at| {
             let [above, below] = [a[at] + (b[at] - a[at]) * right, c[at] + (d[at] - c[at]) * right];
@@ -279,7 +280,9 @@ mod tests {
     fn heights_are_pictures_of_one_number() {
         let mut file = vec![0; 128];
         file[..8].copy_from_slice(b"DDS \x7C\0\0\0");
-        for (at, own) in [(12, 4_u32), (16, 4), (28, 1), (80, 4), (84, u32::from_le_bytes(*b"BC4U"))] {
+        for (at, own) in
+            [(12, 4_u32), (16, 4), (28, 1), (80, 4), (84, u32::from_le_bytes(*b"BC4U"))]
+        {
             file[at..at + 4].copy_from_slice(&own.to_le_bytes());
         }
         // From 200 to 40: the first pixel has the first of them, the second one the other, all others the first.

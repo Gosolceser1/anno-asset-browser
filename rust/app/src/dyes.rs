@@ -11,7 +11,10 @@ use anno_render::unpacked::Pixels;
 
 /// The palettes that were read.
 #[derive(Default)]
-pub struct Dyes(HashMap<(String, u8), Option<Arc<Vec<[[f32; 3]; 2]>>>>);
+pub struct Dyes(HashMap<(String, u8), Option<Columns>>);
+
+/// The two colours of each column of a palette.
+type Columns = Arc<Vec<[[f32; 3]; 2]>>;
 
 impl Dyes {
     /// Give the *looks* of the model with that *number* what they wear. What cannot be read is told

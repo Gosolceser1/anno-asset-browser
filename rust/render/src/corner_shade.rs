@@ -199,7 +199,7 @@ impl CornerShade {
             *programs = made.collect::<Result<_, _>>()?;
         }
         if self.array == 0 {
-            unsafe { (gl.glGenVertexArrays)(1, &mut self.array) };
+            gl.makes_array(&mut self.array);
         }
         self.scene.ready(gl, size, 0)?;
         let (small, is_smaller) = (self.small(size), self.is_smaller());
@@ -215,9 +215,9 @@ impl CornerShade {
                 own.ready(gl, size, 0)?;
                 // The outer samples of the blur lie between two pixels.
                 if number == FIRST || number == SECOND {
-                    unsafe { (gl.glBindTexture)(TEXTURE_2D, own.colors[0]) };
+                    gl.glBindTexture(TEXTURE_2D, own.colors[0]);
                     for what in [TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER] {
-                        unsafe { (gl.glTexParameteri)(TEXTURE_2D, what, LINEAR) };
+                        gl.glTexParameteri(TEXTURE_2D, what, LINEAR);
                     }
                 }
             }
@@ -225,22 +225,20 @@ impl CornerShade {
         self.ways = ways;
         self.goes_on(gl);
         let third = COLOR_PLACE + self.scene.colors.len() as u32;
-        unsafe { (gl.glFramebufferTexture2D)(FRAMEBUFFER, third, TEXTURE_2D, ways, 0) };
+        gl.glFramebufferTexture2D(FRAMEBUFFER, third, TEXTURE_2D, ways, 0);
         // Upwards in Anno 117: under a ground decal that fades out lies the game's terrain, which
         // is not drawn here.
         let [x, y, z] = match self.which {
             Which::Anno117 => [0.5, 1.0, 0.5],
             Which::Anno1800 => [0.0; 3],
         };
-        unsafe {
-            (gl.glDisable)(BLEND);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDepthFunc)(LESS);
-            (gl.glDepthMask)(1);
-            (gl.glClearColor)(x, y, z, 0.0);
-            // The alpha of 0 also says that nothing moved.
-            (gl.glClear)(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
-        }
+        gl.glDisable(BLEND);
+        gl.glEnable(DEPTH_TEST);
+        gl.glDepthFunc(LESS);
+        gl.glDepthMask(1);
+        gl.glClearColor(x, y, z, 0.0);
+        // The alpha of 0 also says that nothing moved.
+        gl.glClear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
         Ok(true)
     }
 
@@ -260,24 +258,22 @@ impl CornerShade {
             Some(own) => own,
             none => none.insert(Program::new(gl, SCREEN, &first_sample(has_many))?),
         };
-        unsafe {
-            (gl.glUseProgram)(program.id);
-            for (unit, texture) in [(0, many.colors[0]), (1, many.depth)] {
-                (gl.glActiveTexture)(TEXTURE0 + unit);
-                (gl.glBindTexture)(many.kind(), texture);
-            }
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glDepthFunc)(ALWAYS);
+        gl.glUseProgram(program.id);
+        for (unit, texture) in [(0, many.colors[0]), (1, many.depth)] {
+            gl.glActiveTexture(TEXTURE0 + unit);
+            gl.glBindTexture(many.kind(), texture);
         }
+        gl.glActiveTexture(TEXTURE0);
+        gl.glDisable(CULL_FACE);
+        gl.glDepthFunc(ALWAYS);
         program.set_one(gl, "u_faces", &Value::Ints(1, vec![0]));
         program.set_one(gl, "u_depth", &Value::Ints(1, vec![1]));
-        unsafe {
-            (gl.glBindVertexArray)(self.array);
-            (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            (gl.glBindVertexArray)(0);
-            (gl.glDepthFunc)(LESS);
-        }
+        gl.glBindVertexArray(self.array);
+        // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+        // has no streams, the shader makes the corners from their numbers.
+        unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
+        gl.glBindVertexArray(0);
+        gl.glDepthFunc(LESS);
         Ok(())
     }
 
@@ -342,12 +338,10 @@ impl CornerShade {
         settings.push((view_name, Value::Matrices4(turned(view).to_vec())));
         let turns = self.numbers.turns.as_flattened().to_vec();
         settings.push(("u_jitter", Value::Floats(4, turns)));
-        unsafe {
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(BLEND);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glBindVertexArray)(self.array);
-        }
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(BLEND);
+        gl.glDisable(CULL_FACE);
+        gl.glBindVertexArray(self.array);
         let steps = match self.which {
             Which::Anno117 => &STEPS_117,
             Which::Anno1800 => &STEPS_1800,
@@ -359,7 +353,7 @@ impl CornerShade {
         {
             let into = &self.pictures[step.into];
             into.begin(gl, 1);
-            unsafe { (gl.glUseProgram)(program.id) };
+            gl.glUseProgram(program.id);
             for (name, value) in &settings {
                 program.set_one(gl, name, value);
             }
@@ -370,19 +364,17 @@ impl CornerShade {
                     Normals => self.scene.colors[0],
                     Own(number) => self.pictures[*number].colors[0],
                 };
-                unsafe {
-                    (gl.glActiveTexture)(TEXTURE0 + unit as u32);
-                    (gl.glBindTexture)(TEXTURE_2D, texture);
-                }
+                gl.glActiveTexture(TEXTURE0 + unit as u32);
+                gl.glBindTexture(TEXTURE_2D, texture);
                 program.set_one(gl, name, &Value::Ints(1, vec![unit as i32]));
             }
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+            // has no streams, the shader makes the corners from their numbers.
             unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         }
-        unsafe {
-            (gl.glBindVertexArray)(0);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glEnable)(DEPTH_TEST);
-        }
+        gl.glBindVertexArray(0);
+        gl.glActiveTexture(TEXTURE0);
+        gl.glEnable(DEPTH_TEST);
         self.pictures[if is_smaller { FULL } else { SECOND }].colors[0]
     }
 
@@ -424,11 +416,11 @@ impl CornerShade {
         }
         let takes = self.takes.iter_mut().filter_map(Option::take);
         for program in self.programs.drain(..).chain(self.level.drain(..)).chain(takes) {
-            unsafe { (gl.glDeleteProgram)(program.id) };
+            gl.glDeleteProgram(program.id);
         }
         self.scene.forget(gl);
         self.pictures.iter_mut().for_each(|own| own.forget(gl));
-        unsafe { (gl.glDeleteVertexArrays)(1, &self.array) };
+        gl.deletes_array(self.array);
         self.array = 0;
     }
 }
@@ -550,7 +542,9 @@ mod tests {
         }
         assert_eq!(faces_source().matches("void main()").count(), 1);
         let first = first_faces_source();
-        assert!(first.contains(&format!("{FACES_END}}}\n")) && !first.contains("linear_lit, alpha"));
+        assert!(
+            first.contains(&format!("{FACES_END}}}\n")) && !first.contains("linear_lit, alpha")
+        );
         assert_eq!(first_sample(true).matches("sampler2DMS").count(), 2);
         assert_eq!(first_sample(false).matches("sampler2D ").count(), 2);
         // Both write the third picture, or the card would leave anything in it.

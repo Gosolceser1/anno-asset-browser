@@ -1,6 +1,7 @@
 //! The versions of the scene shader, one for each family of materials: the twin of
 //! app/gl_shader_versions.py. What only one of them needs stands between `#ifdef GROUND`,
-//! `#ifdef WATER`, `#ifdef STONE`, `#ifdef FILM`, `#ifdef PLANET` or `#ifdef BURNT` and `#endif`.
+//! `#ifdef WATER`, `#ifdef STONE`, `#ifdef FILM`, `#ifdef PLANET`, `#ifdef BURNT` or `#ifdef FALLS` and
+//! `#endif`.
 use crate::scene::{Kind, Material};
 
 /// The same texts as in app/gl_viewer.py (tests/test_rust_render.py holds them together).
@@ -38,6 +39,7 @@ pub enum Version {
     Film,    // model_frame_cycle.fx
     Planet,  // model_planet_water.fx: the sea of Anno 1800's world map
     Burnt,   // models of Anno 1800 that damage burns holes into (`burnt`)
+    Falls,   // a building while it is taken away (`collapse`): no material has it, only that pass
 }
 
 impl Version {
@@ -50,6 +52,7 @@ impl Version {
             Self::Film => "FILM",
             Self::Planet => "PLANET",
             Self::Burnt => "BURNT",
+            Self::Falls => "FALLS",
         }
     }
 
@@ -89,7 +92,7 @@ pub fn source(text: &str, version: Version) -> String {
             (
                 None,
                 "#ifdef GROUND" | "#ifdef WATER" | "#ifdef STONE" | "#ifdef FILM" | "#ifdef PLANET"
-                | "#ifdef BURNT",
+                | "#ifdef BURNT" | "#ifdef FALLS",
             ) => {
                 inside = Some(own.ends_with(version.name()));
             }

@@ -96,7 +96,8 @@ mod tests {
 
     #[test]
     fn the_first_list_of_a_thing_counts() {
-        let all = [look("a.cfg", 1, "A", 0, 0), look("a.cfg", 1, "A", 2, 4), look("a.cfg", 1, "A", 1, 9)];
+        let all =
+            [look("a.cfg", 1, "A", 0, 0), look("a.cfg", 1, "A", 2, 4), look("a.cfg", 1, "A", 1, 9)];
         assert_eq!(Looks::new(all.into_iter()).told("a.cfg", 1), "variation 2 of 4");
     }
 }

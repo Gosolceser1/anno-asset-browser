@@ -1,11 +1,13 @@
 //! One picture, pass after pass.
-use anno_files::game::Which;
+use anno_effects::shape::HOME;
+use anno_files::game::{Game, Which};
+use anno_files::ghost_noise::GhostNoise;
 use anno_render::behind::Behind;
 use anno_render::build_grid::{Seen, Tiles};
+use anno_render::collapse::{self, Collapse};
 use anno_render::depth_blur::{self, DepthBlur};
 use anno_render::dust_shade::Falls;
 use anno_render::gl::FRAMEBUFFER;
-use anno_render::gl::FRAMEBUFFER_BINDING;
 use anno_render::gl::Gl;
 use anno_render::ground::{Area, Floor, Ground, Look};
 use anno_render::hole::Hole;
@@ -21,11 +23,15 @@ use crate::trace::mark;
 
 use super::{GROUND, SETTLES, Scene};
 
+/// What `builds_ahead` begins: the game, and what its shaders have of its own.
+type Ahead<'a> =
+    (Which, Option<&'a lamp_shadows_117::Texts>, Option<&'a str>, Option<&'a collapse::Texts>);
+
 impl Scene {
     /// `draw`, on the window itself. What a new model makes ready (ripples, shadows) may have left
     /// a picture of its own as the place to draw to, and then the window would stay black.
     pub(super) fn draw_in_window(&mut self) -> Result<(), String> {
-        unsafe { (self.model.gl().glBindFramebuffer)(FRAMEBUFFER, 0) };
+        self.model.gl().glBindFramebuffer(FRAMEBUFFER, 0);
         self.draw()
     }
 
@@ -61,14 +67,52 @@ impl Scene {
     }
 
     /// Begin what other objects of this game need of the card, or end one of it; false: none is left (`ahead`).
-    pub fn builds_ahead(
-        &self,
-        begins: Option<(Which, Option<&lamp_shadows_117::Texts>, Option<&str>)>,
-    ) -> bool {
-        if let Some((which, lamps, burnt)) = begins {
-            self.model.prepares(which, lamps, burnt);
+    pub fn builds_ahead(&self, begins: Option<Ahead>) -> bool {
+        if let Some((which, lamps, burnt, collapse)) = begins {
+            self.model.prepares(which, lamps, burnt, collapse);
         }
         self.model.finishes()
+    }
+
+    /// Let all of it fall as the *game* takes a building away, at that *time* of its shader (0 to 1.5), until the pieces are
+    /// moved again: for a look at the pass alone, without what a show adds (`--check .. --falls <time>`).
+    pub fn falls(&mut self, game: &Game, time: f64) -> Result<(), String> {
+        let texts = collapse::Texts::read(game)?;
+        let is_shadowed = texts.casts();
+        self.model.has_collapse(texts, &GhostNoise::read(game)?)?;
+        let own = |piece: &usize| {
+            !self.pieces.split.ground[*piece] && !self.pieces.bodies.contains(piece)
+        };
+        let all: Vec<usize> = (0..self.pieces.blocks.len()).filter(own).collect();
+        // Anno 117 draws the building besides, and it fades meanwhile: here evenly.
+        let faded = if is_shadowed { 1.0 } else { (time / 1.5).clamp(0.0, 1.0) };
+        let mut poses = vec![HOME; self.pieces.blocks.len()];
+        all.iter().for_each(|&own| poses[own].faded = faded);
+        self.model.take(&self.pieces, &poses, None, &[], None)?;
+        let ends = |axis: usize| {
+            let rooms = all.iter().map(|&own| &self.pieces.blocks[own]);
+            let low = rooms.clone().map(|own| own.low[axis]).fold(f64::MAX, f64::min);
+            (low, rooms.map(|own| own.high[axis]).fold(f64::MIN, f64::max))
+        };
+        let [x, y, z] = [ends(0), ends(1), ends(2)];
+        let ground = self.level();
+        let stands = [(x.0 + x.1) / 2.0, ground, (z.0 + z.1) / 2.0, 0.0];
+        let extents = [x, y, z].map(|(low, high)| (high - low) / 2.0);
+        let pieces = all.iter().map(|&own| own as u32).collect();
+        self.model.collapses(&[Collapse { pieces, time, stands, extents, ground }]);
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub fn has_lava(&self) -> bool {
+        self.model.has_lava()
+    }
+
+    /// What the style check found of the pictures on it (`style_view::marks`), for `Sees::Judges`. Called by the window
+    /// once it asks for it; `--check` gives it with the model.
+    #[allow(dead_code)]
+    pub fn is_judged(&mut self, own: std::sync::Arc<anno_files::style_marks::Marks>) {
+        self.model.is_judged(own);
     }
 
     /// Draw a picture that stands still, with as many before it as it takes.
@@ -96,8 +140,7 @@ impl Scene {
         let cut = self.cut();
         self.model.cuts(cut);
         self.model.glow = self.slice.glow(self.block.diagonal());
-        let mut into = 0;
-        unsafe { (self.model.gl().glGetIntegerv)(FRAMEBUFFER_BINDING, &mut into) };
+        let into = self.model.gl().bound_frame();
         self.model.eye = self.camera.way_off();
         // The lowest level of Anno 117 shifts every other picture and joins them.
         let straight = (projection, view);
@@ -117,7 +160,7 @@ impl Scene {
         self.model.moves_into(moved);
         let is_smooth = self.wishes.smooth && self.model.without != Some(Without::SmoothEdges);
         let samples = if is_smooth && !settles { self.samples } else { 0 };
-        self.model.has_samples(Some(samples).filter(|_| !self.wishes.is_plain()));
+        self.model.has_samples((!self.wishes.is_plain()).then_some(samples));
         let (is_shown, is_plain) = (self.wishes.dust, self.wishes.is_plain());
         self.model.holds_sun = (self.holds_sun(), self.last.unwrap_or(0.0));
         let flying = self.debris.poses().filter(|_| is_shown && !is_plain);
@@ -137,7 +180,7 @@ impl Scene {
             self.model.draw_through(rest, &projection, &view, nothing)?;
             self.model.draw_cut(&projection, &view)?;
             self.draws_hand(&projection, &view)?;
-            self.plain.end(self.model.gl(), into as u32)?;
+            self.plain.end(self.model.gl(), into)?;
             self.surrounds(&projection, &view, size)?;
             return self.names.draw(self.model.gl(), size);
         }
@@ -288,7 +331,7 @@ impl Scene {
                 dust,
                 night: light.game.as_ref().and_then(|own| own.night_sprites),
                 night_glow: light.game.as_ref().map_or(1.0, |own| f64::from(own.night_glow)),
-                bright: f64::from(bright),
+                bright,
                 stored: false,
                 lamps: self.model.on_smoke(),
                 waves: (&self.model.blasts.0, self.model.blasts.1),
@@ -333,7 +376,6 @@ impl Scene {
         let (ground, seconds) = (height, self.lived);
         self.finish.seen = Some(shimmer_117::Seen { projection, view, ground, seconds });
         let (gl, light) = (self.model.gl(), &self.model.light);
-        let into = into as u32;
         let depth = match self.wishes.blurred {
             true => Some(self.finish.copy_depth(gl)?),
             false => None,
@@ -453,7 +495,9 @@ impl Scene {
     /// The ground grid as the camera sees it.
     fn floor(&self, projection: &Matrix, view: &Matrix, size: [i32; 2]) -> Option<Floor> {
         let of_game = self.has_game_grid();
-        let look = self.wishes.grid?;
+        let has_grid = self.wishes.grid.is_some();
+        // Without a grid the end of a region's ground still has to know where it lies.
+        let look = self.wishes.grid.or((!self.cover.is_empty()).then_some(Look::Quiet))?;
         let look = if look.is_of_game() && !of_game { Look::Quiet } else { look };
         // Anno 1800 shows the ground that a building works on by the edge of its grid.
         let is_1800 = self.grid.as_ref().is_some_and(|own| own.tiles == Tiles::Squares);
@@ -474,6 +518,7 @@ impl Scene {
             width: 1.0,
             axes: self.wishes.signs,
         };
-        ground.floor(GROUND, projection, view, size)
+        let floor = ground.floor(GROUND, projection, view, size)?;
+        Some(if has_grid { floor } else { floor.bare() })
     }
 }

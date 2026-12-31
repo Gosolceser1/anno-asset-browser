@@ -108,7 +108,9 @@ fn every_version_of_the_scene_has_the_names_it_uses() {
     let made = made.map(|(what, text)| (what, text.as_str()));
     for (what, text) in made.into_iter().chain([("light", FRAGMENT)]) {
         let all = known([text]);
-        for own in [Version::Surface, Version::Ground, Version::Water, Version::Stone, Version::Film] {
+        for own in
+            [Version::Surface, Version::Ground, Version::Water, Version::Stone, Version::Film]
+        {
             let found = faults(&source(text, own), &all);
             // The functions of the rocks come from the game's own file.
             let found: Vec<_> = found.iter().filter(|own| !own.contains("stone_")).collect();

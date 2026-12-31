@@ -39,19 +39,17 @@ impl SkinBlur {
             let text = BLUR.replace(MARK, &self.rules.noise);
             let made = Program::new(gl, SCREEN, &text);
             self.program = Some(made.map_err(|error| format!("the blur of skin: {error}"))?);
-            unsafe { (gl.glGenVertexArrays)(1, &mut self.array) };
+            gl.makes_array(&mut self.array);
         }
         self.left.ready(gl, size, 0)?;
         self.steps.iter_mut().try_for_each(|own| own.ready(gl, size, 0))?;
         self.left.begin(gl, 2);
-        unsafe {
-            (gl.glDisable)(BLEND);
-            (gl.glEnable)(DEPTH_TEST);
-            (gl.glDepthFunc)(LESS);
-            (gl.glDepthMask)(1);
-            (gl.glClearColor)(0.0, 0.0, 0.0, 0.0);
-            (gl.glClear)(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
-        }
+        gl.glDisable(BLEND);
+        gl.glEnable(DEPTH_TEST);
+        gl.glDepthFunc(LESS);
+        gl.glDepthMask(1);
+        gl.glClearColor(0.0, 0.0, 0.0, 0.0);
+        gl.glClear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
         Ok(())
     }
 
@@ -62,15 +60,13 @@ impl SkinBlur {
         let high = f64::from(self.left.size[1]) / own.height;
         let reach = (own.reach / own.samples * steep * high) as f32;
         let blur = [own.samples, own.turned, own.middle, own.apart].map(|own| own as f32).to_vec();
-        unsafe {
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glBindVertexArray)(self.array);
-            (gl.glUseProgram)(program.id);
-            (gl.glActiveTexture)(TEXTURE0 + 1);
-            (gl.glBindTexture)(TEXTURE_2D, self.left.colors[1]);
-            (gl.glActiveTexture)(TEXTURE0);
-        }
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(CULL_FACE);
+        gl.glBindVertexArray(self.array);
+        gl.glUseProgram(program.id);
+        gl.glActiveTexture(TEXTURE0 + 1);
+        gl.glBindTexture(TEXTURE_2D, self.left.colors[1]);
+        gl.glActiveTexture(TEXTURE0);
         program.set_one(gl, "u_light", &Value::Ints(1, vec![0]));
         program.set_one(gl, "u_kind_of", &Value::Ints(1, vec![1]));
         program.set_one(gl, "u_blur", &Value::Floats(4, blur));
@@ -79,26 +75,24 @@ impl SkinBlur {
         for (step, way) in self.steps.iter().zip([[1, 0], [0, 1]]) {
             step.begin(gl, 1);
             program.set_one(gl, "u_way", &Value::Ints(2, way.to_vec()));
-            unsafe {
-                (gl.glBindTexture)(TEXTURE_2D, from);
-                (gl.glDrawArrays)(TRIANGLES, 0, 3);
-            }
+            gl.glBindTexture(TEXTURE_2D, from);
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is
+            // bound has no streams, the shader makes the corners from their numbers.
+            unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
             from = step.colors[0];
         }
-        unsafe {
-            (gl.glBindVertexArray)(0);
-            (gl.glEnable)(DEPTH_TEST);
-        }
+        gl.glBindVertexArray(0);
+        gl.glEnable(DEPTH_TEST);
         from
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         if let Some(program) = self.program.take() {
-            unsafe { (gl.glDeleteProgram)(program.id) };
+            gl.glDeleteProgram(program.id);
         }
         self.left.forget(gl);
         self.steps.iter_mut().for_each(|own| own.forget(gl));
-        unsafe { (gl.glDeleteVertexArrays)(1, &self.array) };
+        gl.deletes_array(self.array);
         self.array = 0;
     }
 }

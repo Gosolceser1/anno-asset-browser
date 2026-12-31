@@ -7,7 +7,6 @@
 //! picture is NOT FOUND.
 use std::f64::consts::{PI, TAU};
 use std::fmt::Write;
-use std::ptr::null;
 
 use anno_files::ripples_117::Ripples as Rules;
 
@@ -117,12 +116,12 @@ impl Ripples {
                 ("u_water_caustic_curve".into(), floats(&rules.caustic_curve())),
             ],
         };
-        let good = unsafe {
-            (gl.glGenVertexArrays)(1, &mut own.array);
-            (gl.glActiveTexture)(TEXTURE0);
-            (gl.glGenTextures)(1, &mut own.slopes);
-            (gl.glBindTexture)(LAYERS, own.slopes);
-            (gl.glTexImage3D)(LAYERS, 0, RG16F, size, size, 1, 0, RGBA, FLOAT, null());
+        let good = {
+            gl.makes_array(&mut own.array);
+            gl.glActiveTexture(TEXTURE0);
+            gl.makes_texture(&mut own.slopes);
+            gl.glBindTexture(LAYERS, own.slopes);
+            gl.has_deep(LAYERS, 0, RG16F, [size, size, 1], RGBA);
             for (what, value) in [
                 (MAX_LEVEL, rules.sizes as i32 - 1),
                 (TEXTURE_MIN_FILTER, LINEAR_MIPMAP_LINEAR),
@@ -130,16 +129,16 @@ impl Ripples {
                 (WRAP_S, REPEAT),
                 (WRAP_T, REPEAT),
             ] {
-                (gl.glTexParameteri)(LAYERS, what, value);
+                gl.glTexParameteri(LAYERS, what, value);
             }
             if sharpness > 1.0 {
-                (gl.glTexParameterf)(LAYERS, ANISOTROPY, sharpness);
+                gl.glTexParameterf(LAYERS, ANISOTROPY, sharpness);
             }
-            (gl.glBindTexture)(LAYERS, 0);
-            (gl.glGenFramebuffers)(1, &mut own.buffer);
-            (gl.glBindFramebuffer)(FRAMEBUFFER, own.buffer);
-            (gl.glFramebufferTextureLayer)(FRAMEBUFFER, COLOR_PLACE, own.slopes, 0, 0);
-            (gl.glCheckFramebufferStatus)(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
+            gl.glBindTexture(LAYERS, 0);
+            gl.makes_frame(&mut own.buffer);
+            gl.glBindFramebuffer(FRAMEBUFFER, own.buffer);
+            gl.glFramebufferTextureLayer(FRAMEBUFFER, COLOR_PLACE, own.slopes, 0, 0);
+            gl.glCheckFramebufferStatus(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
         };
         if good {
             return Ok(own);
@@ -161,32 +160,28 @@ impl Ripples {
         if self.seconds != Some(seconds) {
             beside(gl, || self.draw(gl, seconds));
         }
-        unsafe {
-            (gl.glActiveTexture)(TEXTURE0 + unit);
-            (gl.glBindTexture)(LAYERS, self.slopes);
-            (gl.glActiveTexture)(TEXTURE0);
-        }
+        gl.glActiveTexture(TEXTURE0 + unit);
+        gl.glBindTexture(LAYERS, self.slopes);
+        gl.glActiveTexture(TEXTURE0);
     }
 
     fn draw(&mut self, gl: &Gl, seconds: f64) {
-        unsafe {
-            (gl.glDisable)(DEPTH_TEST);
-            (gl.glDisable)(BLEND);
-            (gl.glDisable)(CULL_FACE);
-            (gl.glBindVertexArray)(self.array);
-        }
+        gl.glDisable(DEPTH_TEST);
+        gl.glDisable(BLEND);
+        gl.glDisable(CULL_FACE);
+        gl.glBindVertexArray(self.array);
         let whole = |name: &str, own: i32| (name.to_owned(), Value::Ints(1, vec![own]));
         let mut draw = |pass: usize, into: u32, from: u32, mut own: Settings| {
             own.push(whole("u_input", 0));
             let program = &mut self.programs[pass];
-            unsafe {
-                (gl.glBindFramebuffer)(FRAMEBUFFER, into);
-                (gl.glViewport)(0, 0, self.size, self.size);
-                (gl.glUseProgram)(program.id);
-                (gl.glActiveTexture)(TEXTURE0);
-                (gl.glBindTexture)(TEXTURE_2D, from);
-            }
+            gl.glBindFramebuffer(FRAMEBUFFER, into);
+            gl.glViewport(0, 0, self.size, self.size);
+            gl.glUseProgram(program.id);
+            gl.glActiveTexture(TEXTURE0);
+            gl.glBindTexture(TEXTURE_2D, from);
             program.set(gl, &own);
+            // SAFETY: the context is current on this thread (`Gl::load`); the array that is bound
+            // has no streams, the shader makes the corners from their numbers.
             unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         };
         if self.made_for != Some(self.wind) {
@@ -217,22 +212,18 @@ impl Ripples {
         }
         draw(3, self.buffer, self.height.colors[0], Settings::new());
         self.seconds = Some(seconds);
-        unsafe {
-            (gl.glBindTexture)(LAYERS, self.slopes);
-            (gl.glGenerateMipmap)(LAYERS);
-            (gl.glBindTexture)(LAYERS, 0);
-            (gl.glBindVertexArray)(0);
-        }
+        gl.glBindTexture(LAYERS, self.slopes);
+        gl.glGenerateMipmap(LAYERS);
+        gl.glBindTexture(LAYERS, 0);
+        gl.glBindVertexArray(0);
     }
 
     pub fn forget(&mut self, gl: &Gl) {
         let targets = [&mut self.spectrum, &mut self.waves, &mut self.columns, &mut self.height];
         targets.into_iter().chain(&mut self.spare).for_each(|own| own.forget(gl));
-        unsafe {
-            self.programs.iter().for_each(|own| (gl.glDeleteProgram)(own.id));
-            (gl.glDeleteFramebuffers)(1, &self.buffer);
-            (gl.glDeleteTextures)(1, &self.slopes);
-            (gl.glDeleteVertexArrays)(1, &self.array);
-        }
+        self.programs.iter().for_each(|own| gl.glDeleteProgram(own.id));
+        gl.deletes_frame(self.buffer);
+        gl.deletes_texture(self.slopes);
+        gl.deletes_array(self.array);
     }
 }

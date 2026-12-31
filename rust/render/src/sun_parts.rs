@@ -311,7 +311,7 @@ impl SunParts {
         self.map.begin(gl);
         for (part, piece) in self.cut.split.pieces(count).into_iter().enumerate() {
             let [left, top, across, down] = piece.map(|at| (at * f64::from(size)) as i32);
-            unsafe { (gl.glViewport)(left, top, across, down) };
+            gl.glViewport(left, top, across, down);
             if self.cut.split.is_drawn(part, count) {
                 draw(part);
             }
