@@ -1795,6 +1795,23 @@ Config ctor defaults `0x142325ef0`: `i[+0x38]=0` (`0x142325f0f`), `w[+0x3c]=0` (
 
 ## Job 240 — Anno 117: what a pulled way of n tiles costs (and walls/hedges; upgrade) (2026-12-31; installed Anno117.exe build 390 below 0x1478ed000 raw about/short/code/bytes/callers/refs + shipped 117 assets.xml/properties-meta.xml/properties.xml + 1800 contrast from installed Anno1800.exe + read-only docs/rust; subagents 240B walls/hedges, 240C upgrade + 1800 contrast, parent own chain/formula and shipped numeric checks; nothing at or above 0x1478ed000 read — protected bodies named only, UNKNOWN)
 
+
+**Read again by checks, 2026-12-31, in today's Anno117.exe:**
+- **confirmed 2026-12-31:** the length of a pulled way, `L = (S + √2 · D) / 2` (`0x142f5957f` to `0x142f59596`; S and D are the
+  counts of ends of straight and slanted steps). Each step is counted at both its ends (`0x142f58af0` called at `0x142f58473` and
+  `0x142f584b2`), new steps +1 and taken ones −1 (`0x142f58c51`); a kind with `IsSpecialGateStyle` is not counted (`0x142f58c37`).
+  In the viewer: this is what a pulled street of Anno 117 costs. **So the price goes by steps, not by tiles: a street over n points
+  in a row has n − 1 steps**, and a slanted step costs 1.414 times a straight one. A length under 0.000001 costs nothing
+  (`0x142f5967a`).
+- **confirmed 2026-12-31:** L above 0 pays (`0x142f596a2`), L below 0 gives back `−L · R / 100` (`0x142f596ac` to `0x142f596de`), and
+  with a `CostPercent` above 0 the money `trunc(trunc(−L / N) · M · C / 100)` is added (`0x142f59747` to `0x142f59779`; M is the
+  asset's own amount of money, else `FlatValue`; N is `ItemsPerCost`). With the flag of the call set, R is 100 and C is 0.
+- **confirmed 2026-12-31, for the sister `0x1433fa2c0`:** `ceil(ceil(Amount · factor) / ItemsPerCost)`, both rounded up
+  (`0x1433fa4af` to `0x1433fa4e6`), with the whole way in one sum and not tile by tile.
+- **INFERRED, stays so:** that `0x14f8e6e10`, which adds the price of a way, rounds like that sister; its body is not read. The
+  example "Half gives 2 of 5" rounds down and rests on nothing that was read.
+- Not read again: walls and hedges (240B), the upgrade (240C), Anno 1800's part, the shipped numbers.
+
 **Front summary (answer first).**
 - **Anno 117 pulled-street price: one routine, `0x142f59320` (Street member of six 1273-byte siblings `0x142f59320`, `0x142f5a700`, `0x142f5bae0`, `0x142f5cec0`, `0x142f5e2a0`, `0x142f5f680`; type order INFERRED except Street proven by the street-type table `0x142c9ccd0` call at `0x142f5938d`).** It walks a per-asset map built by `0x142f58330` from the graph change set: removed/old edges (`vt8` vector) add **−1** at each of the two endpoints, added/new edges (`vt9`) add **+1** at each endpoint (`0x142f58af0` `u8(arg5)*2−1` at `0x142f58c51`, calls `0x142f58473`/`0x142f584b2`; vt9 `0x142f586b8`/`0x142f5881f`), so each straight or diagonal edge contributes 2 counts to its bucket (`+0x24` straight / `+0x28` diagonal per cell-type map entry in `0x142f58af0`; aggregated per-asset counts read by `0x142f59320` at `i[v11+0x14]` straight / `i[v11+0x18]` diagonal; `0x142f55dc0` separately accumulates length at `+0x10` straight / `+0x14` diagonal; cardinal if one axis unchanged, diagonal otherwise; length = larger delta) (refute fix). Sum per asset GUID: **`L = (S + √2·D) / 2` tiles** (`0x142f5957b..96`, constants `0x146323d9c` = 1.41421354, `0x146323af0` = 0.5; `/2` because two endpoints per changed edge are counted, not doubled coords; diagonal step costs √2 tiles). If the asset's `MeshGraphStyle.IsSpecialGateStyle` (`+0x5c`, reader `0x1426f2540` at `0x1426f2c73`) is 1, tile counting is skipped (`0x142f58af0`/`0x142f58330`): the 9 shipped gate/hedge styles (7 Hedge, 2 MilitaryGate) are not charged per tile here. If `|L| < 1e-6` skip.
 - **Cost (L > 0):** `0x1434ef380` (5-byte `jmp 0x14f8e6e10`, **protected ≥0x1478ed000; body NOT read/UNKNOWN**) called at `0x142f596a2` with `(costRecord, assetGuid, count=1, r9d=areaWord, stack signFlag=0, float amountFactor=L)`; it adds the asset's `Cost` entries (property 550 block `0x142a059d0`: `Costs` vector `{Ingredient i32, Amount i32}` +0x10..+0x18 stride 8, `ItemsPerCost N` +0x28 default 1, `Unlock` +0x2c, `CostFactor` +0x30, `Percental` +0x34) into the cost record. Protected body detail is UNKNOWN; the below-boundary sibling formula `0x1433fa2c0` (Job 183, restated in full below) gives per good `ceil(ceil(Amount · factor) / ItemsPerCost)` after `factor = 1.0` or `CostFactor/100` when `Unlock` passes and `Percental`, skip when `IgnoreBuildCosts` (asset 142880 `b[+0x2c]`); **INFERRED** the protected callee uses the same rule (same cost block, 1800 twin `0x140b21620` has this exact form).
@@ -2067,6 +2084,20 @@ Worked 1800 example (shipped 1800 Dirt Street 1000178: Money Amount 20? not re-r
 
 ## Job 241 — street crossing rail / canal / quay, and Anno 1800 building street tile (subagent 241; merged by parent 2026-12-31)
 
+
+**Read again by checks, 2026-12-31, in today's Anno1800.exe:**
+- **confirmed 2026-12-31:** `0x140b3cde0`, asked for each tile of a pulled street. If what lies there is of a layer ours has not, it
+  asks for a street that is both (`0x14f5947e0`) and lays that one; none found, or only one tile asked for: the tile is left as it is.
+  Otherwise an empty tile takes ours; so does one the table `OverbuildableBy` allows (`0x140c83830`, row the old, column the new);
+  otherwise, both being logic roads, the new one better and the old one no ground decal, the joined kind is laid (`0x140b3cf45`).
+- **confirmed 2026-12-31:** how the joined kind is found (`0x14203d770`): the first one in the list of the region (numbers 0 to 7)
+  whose `LogicRoad` (+0x5c), `IsRailway` (+0x5d), pipe (+0x69) and the two bytes +0x62 and +0x63 equal those of both together, and,
+  for a logic road, whose quality (+0x50) is the better one's. In the viewer: `desk/street_way.rs`, crossings, not built yet.
+- **What the shipped files add, 2026-12-31:** "Crossing Rails-Street" 1010165 and "Crossing Rails-FastStreet" 1010183 both say
+  `IsRailway 1`, and `Region` names both. So the rule picks the crossing by quality: INFERRED that a dirt street over a rail gives
+  1010165 and a stone street 1010183; the list the rule walks is filled at run time and was not read.
+- Not read again: `0x140b3e160` (messages), everything of Anno 117, the canals and the quay.
+
 Scope: both games, each in its own exe (installed `Anno1800.exe` and installed `Anno117.exe` build 390; Anno 117 read below `0x1478ed000` only, protected targets named by call site only, bodies NOT read). Static reading with `anno_research.exe` (`about`, `short`) today + shipped files via `about`. Scratch only, no repo edit, no game/viewer run. Time-boxed; what was only a lead is marked so. **Viewer today** (`rust/app/src/desk/street_way.rs` reads OverbuildRule; no street crossing tool) is stated in the table.
 
 ## Short answer
@@ -2145,6 +2176,24 @@ Only `about` and a handful of `short` today (0x140b3cde0, 0x140c83830, 0x14f5947
 
 
 ## Job 242 — Anno 117: three remaining placement/planned-build guesses (shared quarter, ground vs fields owner, planned-not-paid look) (subagent 242; merged 2026-12-31)
+
+
+**Read again by checks, 2026-12-31, in today's Anno117.exe:**
+- **(a) confirmed 2026-12-31, and it says more than the answer does:** the question put to each quarter by `0x143574620` cannot forbid
+  a place. All quarters yes: the place is taken at once (`0x14352b409` to `0x14352b822`); one no: the other checks follow. **The
+  head of `plot.rs` names this address for the refusal: that is the wrong place.** Its body (`0x14fa2d7e0`) is not read.
+- **(a) What does refuse, new, PROVEN 2026-12-31:** two later checks put each quarter of the footprint to the grid of blocked ground
+  (`0x14308fc60`: the quarter's number in the grid, by that its entry). `0x14352b950`, asked when byte +0x62 of the check's settings is
+  set, says no when bit 15 of the entry's word +0x2a or +0x2c is set. `0x14352fe50`, asked when byte +0x61 is set, says no when bit 8 of
+  either is set, except over a field whose polygon category is 0, 2 or 4 and which the bytes +0x63, +0x64, +0x65 allow. A no refuses
+  the place (`0x14352b61e`). So the game does count by quarters. **INFERRED:** that a standing building sets these bits in its quarters;
+  who sets them was not read. In the viewer: `rust/files/src/plot.rs`, whether two pieces are on each other.
+- **(c) confirmed 2026-12-31:** not enough goods (`0x143151508`) and bit 0x40 of the call not set: "auto blueprint", and the object is
+  made in state 102 instead of 71 (`0x1431516e7` to `0x14315170d`). Bit 5 of the state, or bit 3 of `Mesh+0x2d`, makes it kind 15
+  (`0x14375b2e2`, `0x1424bbda6`), and kind 15 is drawn with techniques 18 and 20 (`0x14257aebf`, `0x14257aed3`), which are
+  `BluePrintBody` and `BluePrintLines` counted from 0 in the shipped `ghost.fx`. Both colours start as white (`0x14375b1e1`).
+  In the viewer: how a planned building of Anno 117 looks (`planned.rs`).
+- Not read again: (b), and the formulas of the two techniques in (c).
 
 Scope: Anno 117 only, installed `Anno117.exe`, static `short`/`code`/`bytes`/`callers`/`refs`/`about` plus `both about` on shipped settings. **Nothing at or above `0x1478ed000` was read**; those bodies are named as protected and marked UNKNOWN. No game frame and no viewer run. Scratch files are under `%TEMP%/opencode/ds/data/job242/`.
 

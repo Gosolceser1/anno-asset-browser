@@ -5,18 +5,19 @@
 //! - Anno 1800 fades by (1 - distance / reach)^falloff, and its surfaces get pi times as much. No strength makes those
 //!   two alike: here they are at the distance where they touch, everywhere else the lamp of glTF is the brighter one.
 //!
-//! Left out: how the light changes, what of it is seen in the air, and lamps that shine with an area.
+//! When a lamp is on only at times: `comes`. Left out: how its colour changes, what of it is seen in the air, and lamps that shine with an area.
 use std::f64::consts::PI;
 
 use anno_files::daylight::Hour;
 use anno_files::game::{Game, Which};
-use anno_files::gate;
+use anno_files::gate::{self, Shown};
 use anno_files::json::Json;
 use anno_files::lamp_light::{Now, Rules, Shining};
 use anno_files::lamps::Lamp;
 use anno_files::skeleton::Matrix;
 use anno_render::matrix::times;
 
+use crate::comes::{self, Comes};
 use crate::glb::object;
 
 pub const NAME: &str = "KHR_lights_punctual";
@@ -33,14 +34,14 @@ pub fn stands(place: &Matrix) -> Matrix {
     times(place, &TURNED)
 }
 
-/// What the file has of that *lamp*. *scale*: of all that it stands on. Ok(None): it does not shine at night. Err: glTF
-/// has no such lamp.
+/// What the file has of that *lamp*, and when it shines if that changes: as strong as it ever is by night. *scale*: of
+/// all that it stands on. Ok(None): it does not shine at night. Err: glTF has no such lamp.
 pub fn lamp(
     lamp: &Lamp,
     scale: f64,
     rules: &Rules,
     game: &Game,
-) -> Result<Option<Json>, &'static str> {
+) -> Result<Option<(Json, Option<Comes>)>, &'static str> {
     if !lamp.lights_surfaces {
         return Ok(None);
     }
@@ -48,15 +49,24 @@ pub fn lamp(
         return Err("a lamp that shines with an area");
     }
     let night = Hour::plain(true);
-    let shown = gate::through(&lamp.gates, &mut Vec::new(), 0.0, 0.0, |own| night.shows(own));
-    let now = Now {
-        seconds: 0.0,
-        place: [0.0; 3],
-        aim: [0.0, -1.0, 0.0],
-        color: shown.color,
-        scale: shown.scale * scale,
+    let shines = |shown: &Shown| {
+        let now = Now {
+            seconds: 0.0,
+            place: [0.0; 3],
+            aim: [0.0, -1.0, 0.0],
+            color: shown.color,
+            scale: shown.scale * scale,
+        };
+        rules.shining(lamp, &now)
     };
-    Ok(rules.shining(lamp, &now).map(|own| written(lamp, &own, game.which)))
+    let much =
+        |own: &Shown| shines(own).map_or(0.0, |own| own.color.into_iter().fold(0.0, f64::max));
+    let comes = comes::of(&lamp.gates, &night, much);
+    let shown = match &comes {
+        Some(own) => own.most,
+        None => gate::through(&lamp.gates, &mut Vec::new(), 0.0, 0.0, |own| night.shows(own)),
+    };
+    Ok(shines(&shown).map(|own| (written(lamp, &own, game.which), comes)))
 }
 
 fn candela(own: &Shining, which: Which) -> f64 {

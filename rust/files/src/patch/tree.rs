@@ -601,7 +601,7 @@ impl Tree {
     }
 
     /// Its `Values/Standard/GUID`.
-    fn number(&self, asset: Place) -> Option<Vec<u8>> {
+    pub fn number(&self, asset: Place) -> Option<Vec<u8>> {
         let own = self.child(self.child(asset, b"Values")?, b"Standard")?;
         Some(self.text(self.child(own, b"GUID")?))
     }

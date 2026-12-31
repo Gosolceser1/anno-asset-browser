@@ -43,6 +43,8 @@ pub struct Look {
     pub is_double_sided: bool,
     pub diffuse: Option<usize>,
     pub normal: Option<usize>,
+    /// Its green counts up the picture, as our own files have it; those that the add-on made have the games' own.
+    pub is_green_up: bool,
     /// Shade, roughness and metal.
     pub rough: Option<usize>,
     /// Without that picture.
@@ -184,6 +186,7 @@ impl<'a> File<'a> {
             is_double_sided: own.get("doubleSided").and_then(Json::is).unwrap_or(false),
             diffuse: picture(&[surface, "baseColorTexture"]),
             normal: picture(&["normalTexture"]),
+            is_green_up: said.and_then(|own| own.get("isGreenUp")?.is()).unwrap_or(false),
             rough: picture(&[surface, "metallicRoughnessTexture"]),
             roughness: roughness.unwrap_or(1.0),
             name,
@@ -354,7 +357,7 @@ mod tests {
         place[12] = 5.0;
         own.nodes.push(Node { matrix: Some(place), children: vec![1], ..Node::default() });
         own.nodes.push(Node { mesh: Some(0), matrix: Some(place), ..Node::default() });
-        let file = own.file(&[0], "", object([("version", "2.0".into())])).unwrap();
+        let file = own.file(&[0], &[], "", object([("version", "2.0".into())])).unwrap();
         let found = read(&file).unwrap();
         assert_eq!(found.pieces.len(), 1);
         assert_eq!(found.pieces[0].0[12], 10.0);

@@ -59,8 +59,7 @@ pub fn add(turns: &[&Turn], rules: &Rules, name: &str, glb: &mut Glb) -> Option<
         let node = glb.nodes.len();
         glb.nodes.push(Node { name: format!("{name} turns"), stands, ..Node::default() });
         for (values, path) in [(ways, "rotation"), (places, "translation")] {
-            let sampler = glb.sampler(times, values);
-            glb.moves(sampler, node, path);
+            glb.moves((times, values), node, path);
         }
         if let Some(own) = &found {
             glb.nodes[own.innermost].children.push(node);

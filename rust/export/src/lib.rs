@@ -13,12 +13,15 @@ pub mod any;
 mod blends;
 mod bones;
 mod breeze;
+mod comes;
+mod depth;
 mod glb;
 mod ground;
 pub mod images;
 pub mod jpeg;
 mod looks;
 pub mod opened;
+mod overlaid;
 mod owned;
 pub mod patched;
 mod pictures;
@@ -27,6 +30,7 @@ mod read_back;
 mod rounds;
 mod shapes;
 mod shines;
+mod smoke;
 mod unsaid;
 mod windows;
 
@@ -38,10 +42,12 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anno_files::animation::{self, Animations};
+use anno_files::catalogue;
 use anno_files::cfg::Node as Entries;
 use anno_files::clip::Clip;
 use anno_files::daylight::Hour;
 use anno_files::game::{Game, Which};
+use anno_files::gate;
 use anno_files::ground::Stands;
 use anno_files::json::Json;
 use anno_files::lamp_light;
@@ -59,6 +65,7 @@ use anno_render::matrix::{back, times};
 use bones::{Bones, Held, Playing};
 use glb::{Glb, Node, object};
 use pictures::Pictures;
+use smoke::Smoke;
 
 /// The games see their models from the other side: x runs the other way.
 #[rustfmt::skip]
@@ -98,6 +105,8 @@ pub struct Report {
     pub pictures: usize,
     pub materials: usize,
     pub is_animated: bool,
+    /// Animations beside the one that the file opens with.
+    pub movements: usize,
     /// Of the file.
     pub bytes: usize,
     /// What is not in the file, each once.
@@ -176,16 +185,42 @@ pub fn made(
         ..Node::default()
     });
     let root = own.glb.nodes.len() - 1;
+    let mut nights = Vec::new();
+    if !own.nights.is_empty() {
+        nights.push(own.glb.nodes.len());
+        own.glb.nodes.push(Node {
+            name: "By night".into(),
+            matrix: Some(MIRROR),
+            children: std::mem::take(&mut own.nights),
+            ..Node::default()
+        });
+    }
 
-    let Maker { mut glb, mut pictures, mut report, materials, .. } = own;
+    let Maker { mut glb, mut pictures, mut report, materials, smoke, .. } = own;
     let each: Vec<&Material> = materials.iter().map(|own| &own.0).collect();
-    let wind = breeze::told(game, order.name, &each, &mut pictures, &mut glb);
+    let wind = breeze::told(game, order.name, (&each, smoke.is_some()), &mut pictures, &mut glb);
     let wind = wind.unwrap_or_else(|why| {
         report.left_out.push(format!("nothing moves in the wind: {why}"));
         None
     });
     let night = windows::told(game, order.name, &each).unwrap_or_else(|why| {
         report.left_out.push(format!("no window shines by night: {why}"));
+        None
+    });
+    let relief = depth::told(game, &each).unwrap_or_else(|why| {
+        report.left_out.push(format!("no surface has its depth: {why}"));
+        None
+    });
+    let second = overlaid::told(game, &each).unwrap_or_else(|why| {
+        report.left_out.push(format!("no second picture over the first: {why}"));
+        None
+    });
+    let changes = overlaid::changes(game, &each).unwrap_or_else(|why| {
+        report.left_out.push(format!("pictures that change stay at their first one: {why}"));
+        None
+    });
+    let rooms = overlaid::rooms(game, &each, &mut pictures, &mut glb).unwrap_or_else(|why| {
+        report.left_out.push(format!("no rooms behind windows: {why}"));
         None
     });
     report.pictures = pictures.count();
@@ -198,10 +233,18 @@ pub fn made(
     let which = if game.which == Which::Anno1800 { "Anno 1800" } else { "Anno 117" };
     let mut extras =
         vec![("game".to_owned(), which.into()), ("source".to_owned(), order.name.into())];
-    let rules: Vec<_> = [("wind", wind), ("night", night)]
-        .into_iter()
-        .filter_map(|(name, own)| Some((name.to_owned(), own?)))
-        .collect();
+    let rules: Vec<_> = [
+        ("wind", wind),
+        ("night", night),
+        ("relief", relief),
+        ("second", second),
+        ("rooms", rooms),
+        ("changes", changes),
+        ("smoke", smoke),
+    ]
+    .into_iter()
+    .filter_map(|(name, own)| Some((name.to_owned(), own?)))
+    .collect();
     if !rules.is_empty() {
         extras.push(("annoRda".to_owned(), Json::Object(rules)));
     }
@@ -210,7 +253,7 @@ pub fn made(
         ("generator", "Anno Asset Browser".into()),
         ("extras", Json::Object(extras)),
     ]);
-    let bytes = glb.file(&[root], "sequence", about)?;
+    let bytes = glb.file(&[root], &nights, "sequence", about)?;
     report.bytes = bytes.len();
     Ok((bytes, report))
 }
@@ -248,6 +291,10 @@ struct Maker<'a> {
     /// Meshes in the file.
     meshes: HashMap<MeshKey, Option<usize>>,
     random: &'a dyn Fn() -> u32,
+    /// What the file says of smoke and fire.
+    smoke: Option<Json>,
+    /// What stands there only by night.
+    nights: Vec<usize>,
     report: Report,
 }
 
@@ -267,6 +314,8 @@ impl<'a> Maker<'a> {
             turning,
             models: HashMap::new(),
             files: HashMap::new(),
+            smoke: None,
+            nights: Vec::new(),
             clips: HashMap::new(),
             glb: Glb::default(),
             bones: Bones::default(),
@@ -327,9 +376,6 @@ impl<'a> Maker<'a> {
         self.report.all = found.all.len();
         found.missing.iter().for_each(|own| self.miss(format!("NOT FOUND: {own}")));
         found.not_drawn.iter().for_each(|own| self.miss(format!("NOT DRAWN: {own}")));
-        if !found.effects.is_empty() {
-            self.miss(format!("{} effects of particles", found.effects.len()));
-        }
         if found.unread_lamps > 0 {
             self.miss(format!("NOT FOUND: what {} lamps leave out", found.unread_lamps));
         }
@@ -354,7 +400,8 @@ impl<'a> Maker<'a> {
         };
         order_of.sort_by_cached_key(|&at| deep(at));
         let lowered = ground::lowered(&found.all);
-        let day = Hour::plain(false);
+        let (day, night) = (Hour::plain(false), Hour::plain(true));
+        let is_of = |slices: &[i64], hour: &Hour| slices.iter().all(|&own| hour.shows(own));
         let mut standing: HashMap<usize, Standing> = HashMap::new();
         let mut roots = Vec::new();
         for (done, number) in order_of.into_iter().enumerate() {
@@ -363,11 +410,15 @@ impl<'a> Maker<'a> {
             }
             told(Progress { done, all: found.all.len() });
             let part = &found.all[number];
-            if !part.time_slices.iter().all(|&own| day.shows(own)) {
+            // By night alone: a scene of its own. What hangs on a joint would be there by day too.
+            let is_of_night = !part.time_slices.iter().all(|&own| day.shows(own));
+            if is_of_night && (!part.hung.is_empty() || !is_of(&part.time_slices, &night)) {
                 self.miss(format!("{}: it is not there by day", part.cfg));
                 continue;
             }
-            if part.comes_and_goes {
+            let is_there = |own: &gate::Shown| f64::from(own.color[3] > 0.0 && own.scale > 0.0);
+            let comes = comes::of(&part.gates, &day, is_there);
+            if part.comes_and_goes && comes.is_none() {
                 self.miss(format!("{}: when it comes and goes", part.mesh));
             }
             let person = found.people.iter().find(|own| own.parts.contains(&number));
@@ -411,19 +462,129 @@ impl<'a> Maker<'a> {
                     place
                 }
                 None => {
-                    roots.push(outer);
+                    if is_of_night { &mut self.nights } else { &mut roots }.push(outer);
                     let mut stands = stands;
                     stands[13] -= lowered[number];
                     self.glb.nodes[node].matrix = Some(stands);
                     part.place.matrix()
                 }
             };
+            if let Some(own) = comes {
+                self.glb.comes(outer, own.told());
+            }
             self.report.placed += 1;
             standing.insert(number, Standing { node, held, mesh, place });
         }
+        self.others(order, &found, &standing);
         self.lamps(&found.lamps, &standing, &mut roots);
+        self.smokes(&found, &standing, &mut roots);
         told(Progress { done: found.all.len(), all: found.all.len() });
         Ok(roots)
+    }
+
+    /// Everything else that the object can do, each as an animation of its own. Who starts a sequence in the games does it
+    /// in each file mounted on the object, by its number (`Sequences::handed`). Of several objects in one file only the
+    /// first movements are there, and people keep to theirs.
+    fn others(&mut self, order: &Order, found: &Parts, standing: &HashMap<usize, Standing>) {
+        let Some(own) = self.file(order.name) else { return };
+        if found.all.iter().any(|own| own.object > 0) {
+            return;
+        }
+        let is_person = |number: &usize| found.people.iter().any(|own| own.parts.contains(number));
+        let held = |own: &Standing| own.held.is_some();
+        let mut numbers: Vec<_> = standing
+            .iter()
+            .filter(|own| held(own.1) && !is_person(own.0))
+            .map(|own| *own.0)
+            .collect();
+        if own.1.all.is_empty() || numbers.is_empty() {
+            return;
+        }
+        numbers.sort_unstable();
+        let names = match self.game.which {
+            Which::Anno1800 => self
+                .game
+                .bytes(catalogue::sources(Which::Anno1800).assets)
+                .map_or(Vec::new(), |raw| catalogue::sequence_ids(&raw)),
+            Which::Anno117 => Vec::new(), // its assets have none
+        };
+        let mut unlike = 0;
+        for sequence in own.1.all.iter().map(|own| own.id) {
+            let name = names.iter().find(|own| own.1 == sequence);
+            let name = name.map_or(sequence.to_string(), |own| format!("{sequence} {}", own.0));
+            self.glb.begins(&name);
+            for number in &numbers {
+                let (part, own) = (&found.all[*number], &standing[number]);
+                if part.sequence == Some(sequence) {
+                    continue; // the file opens with it
+                }
+                let Some(playing) = self.playing(part, &own.mesh, Some(sequence)) else { continue };
+                let Some(held) = &own.held else { continue };
+                if Bones::fits(held, &own.mesh, &playing) {
+                    self.bones.moves(held, &part.mesh, &playing, &mut self.glb);
+                } else {
+                    unlike += 1;
+                }
+            }
+        }
+        self.glb.ends();
+        self.report.movements = self.glb.others();
+        if unlike > 0 {
+            self.miss(format!("{unlike} further movements that put the joints on others"));
+        }
+    }
+
+    /// What smokes and burns, for Blender: a node for each, at its place or on its joint.
+    fn smokes(
+        &mut self,
+        found: &Parts,
+        standing: &HashMap<usize, Standing>,
+        roots: &mut Vec<usize>,
+    ) {
+        if found.effects.is_empty() {
+            return;
+        }
+        let mut smoke = Smoke::new(self.game);
+        let mut lost = 0;
+        for (number, own) in found.effects.iter().enumerate() {
+            // Somebody who walks and has a torch or a dust of the feet: their ways are not in the file.
+            if found.people.iter().any(|one| one.effects.iter().any(|one| one.0 == number)) {
+                lost += 1;
+                continue;
+            }
+            let place = own.place.matrix();
+            let (host, place) = match own.hung.last() {
+                None => (None, place),
+                Some(hung) => match self.hangs(hung, &place, standing) {
+                    Some((node, out, _)) => (Some(node), times(&out, &place)),
+                    None => {
+                        self.miss(format!(
+                            "{}: the joint that smoke hangs on is not there",
+                            own.cfg
+                        ));
+                        continue;
+                    }
+                },
+            };
+            let runs = smoke.of(own, self.game, &mut self.pictures, &mut self.glb);
+            if runs.is_empty() {
+                continue;
+            }
+            let node = self.glb.nodes.len();
+            let said = object([("node", node.into()), ("smoke", Json::List(runs))]);
+            self.glb.nodes.push(Node {
+                name: format!("smoke {}", own.file.rsplit('/').next().unwrap_or(&own.file)),
+                matrix: Some(place),
+                extras: vec![("annoRda".into(), said)],
+                ..Node::default()
+            });
+            host.map_or(&mut *roots, |host| &mut self.glb.nodes[host].children).push(node);
+        }
+        self.smoke = smoke.told();
+        self.report.left_out.append(&mut smoke.problems);
+        if lost > 0 {
+            self.miss(format!("{lost} effects of particles that people have with them"));
+        }
     }
 
     /// The *lamps*, each at its place or on its joint.
@@ -461,7 +622,7 @@ impl<'a> Maker<'a> {
                 Ok(None) => {
                     self.miss(format!("{}: a lamp that lights nothing around it", lamp.cfg))
                 }
-                Ok(Some(json)) => {
+                Ok(Some((json, comes))) => {
                     let number = self.glb.lamp(json);
                     self.glb.nodes.push(Node {
                         name: format!("lamp {}", lamp.name),
@@ -470,6 +631,9 @@ impl<'a> Maker<'a> {
                         ..Node::default()
                     });
                     let node = self.glb.nodes.len() - 1;
+                    if let Some(own) = comes {
+                        self.glb.comes(node, own.told());
+                    }
                     host.map_or(&mut *roots, |host| &mut self.glb.nodes[host].children).push(node);
                 }
             }
@@ -504,6 +668,7 @@ impl<'a> Maker<'a> {
     /// innermost. What turns only what holds it goes with that.
     fn turned(&mut self, part: &Part, node: usize) -> (usize, Matrix) {
         let stands = part.place.matrix();
+        let stands = if part.kind == Kind::Decal { ground::with_a_height(stands) } else { stands };
         let own: Vec<_> = part.turns.iter().filter(|own| own.joints == part.hung.len()).collect();
         let Some(rules) = self.turning.filter(|_| !own.is_empty()) else { return (node, stands) };
         let (goes, others): (Vec<_>, Vec<_>) =

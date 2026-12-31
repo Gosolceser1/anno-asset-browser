@@ -1767,6 +1767,55 @@ neither the mod nor the game has. "New": numbers in the list that the game alone
   That a quay's edge has walls (`FencePath`, folder `quay_01/walls`) and how those are laid was NOT read.
 - OPEN: the lumberjack with the trees of the mod is not looked at.
 
+#### Two mods of the user opened to nothing (F65, 2026-12-30)
+
+- **Natura Animalia (Anno 117): the start page stayed.** The window opened only .cfg files that the mod itself brings, and this one only changes entries
+  of the game's `assets.xml`. Now `patch/ops.rs` keeps the number of each entry that a mod touches, and `files/src/touched.rs` tells its name,
+  whether it is new, and every .cfg that it names (an animal's stands in its herd, `AnimalCFG`). The bar says how many entries the mod changes;
+  the list under it names each.
+- **"Railing edit 1" of the Temple of Jupiter: an empty view.** All three of its materials say `cOpacity` 0.0, and v0.0.19 left such parts out without a
+  word. The rule of the next part, which came after that version, draws them.
+- **What opens first** (`app/src/modded.rs`, `first`; our own choice, no game has one): the first object that the mod brings, or else changes,
+  in the game's settings and whose file is its own; else its first file that no other of its files names; else the first object of the game
+  that it changes. So the temple opens, not its railing, which came first by name; the building sites
+  of a great building (template `Monument`) are the last choice.
+
+Every mod of the table was opened by itself without a window (`--check`):
+
+| Mod (ModID) | Opened | What one sees |
+|---|---|---|
+| temple-of-jupiter | with a picture | the finished temple |
+| finchen-building-ornaments | with a picture | a statue on its base |
+| gamblinghouse-variation | with a picture | the building, 175 of 175 parts |
+| valetudinarium | with a picture | the building, 167 of 167 parts |
+| immersive-flagship-mod | with a picture | a piece of a deck |
+| governors-palace-skin | with a picture | the palace, 140 of 140 parts |
+| aegyptian-architecture | with a picture | the harbour warehouse |
+| roman-quay-ground-patterns | with a picture | one tile of the paving |
+| Natura Animalia | with a picture | the peacock |
+| celtic-lumberjack-trees | with a picture | the first of its 60 trees |
+| Community_Patch (Anno 1800) | with a picture | a house with its clay pits |
+| latium-rain | refused, with the reason | nothing: it only changes settings, and the bar says so |
+
+All twelve were opened again on 2026-12-31 with the rule for what opens first. NOT checked: the window itself was not opened.
+
+#### Shared work ground and a farm that is torn down (F63, F62, 2026-12-31)
+
+- **`files/src/shared_ground.rs`, `worked`** says for each lumberjack, hunter or beekeeper of a scene how many tiles are left to it and what it makes
+  of them, 1 being as much as alone with all it needs. *In the game* (Anno 1800 0x140d5ca40): a tile whose middle is at most r from the building's middle
+  is its own; it is worth 0 where something stands on it, else 1 / (1 + n), n being the other circles of the same kind that hold it. Then
+  `share = 100 * worth / tiles`, `productivity = least + (1 - least) * min(share / needed, 1)` with `NeededAreaPercent` and
+  `MinProductivityFactor` of the asset. The circle of a neighbour is measured from the middle of a tile, the own one from the building's middle
+  (0x140d5d675 to 0x140d5d73f), so two equal buildings beside each other do not lose the same: 193 and 187 tiles of 256 for two
+  lumberjacks 9 tiles apart. Anno 117 (0x14372995f) needs a number of tiles, not a share (`work_area.rs`).
+- **Several assets show one file, each with its own radius** (the lumberjack: 9, on Uncle's island 3): the number of the asset decides, not its file.
+- Checked: each such building alone and two at one radius from each other; Anno 1800's 27 buildings counted a second time by the formula, no
+  difference; 16 of them make less beside another (lumberjack 94.2 %). None of the 19 of Anno 117 does at that distance: they need 45 to 180 tiles and
+  have more left. NOT here: water, rock, the edge of the island, items.
+- **`scene::torn_down`** gives the order in which a farm goes: its modules as the farm lists them, then the building; a module goes alone. *In the game*
+  the function that destroys an object calls itself for each module first when bit 15 of its flags is set, as the tool for tearing down does: Anno 1800
+  0x140c16b80 (`shr eax,0Fh; test al,1`, flags from 0x14027ef60) and Anno 117 0x143382190 (`bt edx,0Fh`), both confirmed 2026-12-31.
+
 #### Whole buildings of two mods were missing: which fields of a material Anno 117 takes (2026-12-30)
 
 - **Seen:** of a gambling house and a valetudinarium (two mods of Anno 117) only the props were drawn. All of their materials say `cOpacity` 0, and the
@@ -1960,7 +2009,7 @@ DeepSeek's own text for this place is not in the repository; its short form stan
 
 - **confirmed:** `Attackable/IslandWarFlag` (`+0x4c`) is the number of the object that is shown (`0x140cf1cb2`, `0x140cf1eba`); 74 times in `assets.xml`: 102303 (49), 102307 (24), 102308 (1). It stands at the dummy `warflag` of the building (`0x140cf1cbf..0x140cf1d19`), without that dummy at the place of the building itself (`0x140cf1d26..0x140cf1d71`). When a ruin is built up again it is put up only if the byte `+0x230` of the owner is set (`0x140cf16f8`); that this means war is INFERRED.
 - **WRONG: "no shipped cfg warflag dummy".** 131 `.ifo` files have the dummy, `harbor_01.ifo` and `harbor_office_colony01.ifo` among them. How many of the 97 objects with a flag have it was not counted. Counted 2026-12-27 (job 88): 89 of the 97 objects' own first `.ifo` have it; the 8 without are listed under "Job 88" below.
-- **The turn:** that of the dummy, 0 without one. When `vt22` gives something (`0x140cf1d88`) and a switch is not set (`0x140cf1dbd`), it is the direction from the middle of that box to the flag instead, in quarters (`0x140cf1df6..0x140cf1e5a`). That the box is the island, and that an object looked at alone therefore keeps the turn of the dummy, is INFERRED.
+- **The turn:** that of the dummy, 0 without one. When `vt22` gives something (`0x140cf1d88`) and a switch is not set (`0x140cf1dbd`), it is the direction from the middle of that box to the flag instead, in quarters (`0x140cf1df6..0x140cf1e5a`). That the box is the island, and that an object looked **[Job 250, confirmed 2026-12-31: `0x140cf1bb0` re-read (`short`): guard IslandWarFlag, dummy `warflag` else fallback yaw 0; vt22 slot 22 `0x14022f0c0`; switch byte `[0x1462da320]+0x1112+min(owner,168)`; quarter-snap yaw constants 0.785398185/1.57079637/6.28318548; NO wind call in `0x140cf1bb0`; "box is island"/"standing alone keeps dummy yaw" stays INFERRED (vt22 body not read); see `docs/shared/fixes/particles-and-effects.md` Job 250]** at alone therefore keeps the turn of the dummy, is INFERRED.
 - Not read again: when it is put up in the other cases and taken away.
 
 
@@ -2370,6 +2419,23 @@ Date: 2026-12-30. Static only; installed `Anno1800.exe` (Steam) read with `anno_
 
 
 ## Job 243 — Anno 117: where a troop's banner and the chariot's wagon come from (subagent 243; merged 2026-12-31)
+
+
+**Read again by checks, 2026-12-31, in today's Anno117.exe and its shipped files:**
+- **confirmed 2026-12-31:** the leader. An element is the leader when its number is the one kept at +0x48 and the byte +0x49 is set
+  (`0x1437fecd0` to `0x1437feceb`); with `HasLeader` it takes the model `LeaderIndex` of the list instead of a drawn lot
+  (`0x1437fed32` to `0x1437fed44`). Shipped: `HasLeader 1` for 8 soldiers. In the viewer: which soldier of a troop is the officer.
+- **confirmed 2026-12-31:** the wagon's flag goes to +0x4c4, its file to +0x4f8, its stiffness to +0x4c8, the last only when both
+  models load (`0x1435975ff`, `0x14359761f`, `0x143597789`). `HasTrailer` stands once in the files, at 37502; the files
+  `chariot_front.ifo` and `chariot_rear.ifo` have the points `vehicle_back` and `trailer_front`; `chariot_rear.cfg` holds the crew and
+  `chariot_rear_linked.cfg` the wagon.
+- **confirmed 2026-12-31:** the formulas of `0x1404eb870`, at rest and following, as they stand below, with the numbers pi, 0.0872664601,
+  3.8397243, 0.17453292, 0.8 and 0.2. When the pull is under 0.000001 (`0x1404eba1f`) the trailer keeps its place and only its height
+  follows; the answer does not say that.
+- **INFERRED, stays so:** that the chariot's wagon hangs by this formula; the call for its two models (`0x1437f74e0`) leads to code that
+  is not read. At rest both points on each other is the natural reading and safe to build with that label.
+- Not read again: which element is number 0 and where it stands (Job 198), the readers of the tags, the banner's cfg, the places of
+  the two points.
 
 ## Short answer
 

@@ -492,6 +492,18 @@ impl Rules for Sounds {
             What::Moves => &[MOVING],
             What::Implodes | What::Plays => &[],
             What::Lands | What::Knocks | What::Blows | What::Pulls => &[],
+            // The build mode asks the same table: 1, 2, 30 and 15 (0x143509a41), and 23 for a corner of a street
+            // (0x14354500f). What tells 14, 31 and 22 is NOT FOUND: it stands in protected code; the lists are named so.
+            What::Refused => &["constructionsounds/bld_buildfail"],
+            What::MoveBegun => &["constructionsounds/bld_movestart"],
+            What::Moved => &["constructionsounds/bld_movesuccess"],
+            What::GivenBack => &[], // there is no such list
+            What::Turned => &["constructionsounds/bld_rotate"],
+            What::Copied => &["constructionsounds/bld_copy"],
+            What::Left => &["constructionsounds/bld_cancel"],
+            What::WayBegun => &["constructionstreetsounds/bld_streetwaypointadd"],
+            What::WayGivenUp => &["constructionstreetsounds/bld_streetwaypointcancel"],
+            What::Selected => &["obj_select"],
         }
     }
 
@@ -522,7 +534,17 @@ impl Rules for Sounds {
             | What::Volley
             | What::Erupts
             | What::Moves
-            | What::Plays => StandsIn::Silence,
+            | What::Plays
+            | What::Refused
+            | What::MoveBegun
+            | What::Moved
+            | What::GivenBack
+            | What::Turned
+            | What::Copied
+            | What::Left
+            | What::WayBegun
+            | What::WayGivenUp
+            | What::Selected => StandsIn::Silence,
             _ => StandsIn::Usual,
         }
     }

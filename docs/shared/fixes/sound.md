@@ -3600,6 +3600,11 @@ Events are played either on the object's sound component (component 733) through
 > - **`BuildSuccessfulUnique`:** its shipped description settles what was open: "Will be triggered at the same time as the BuildSuccessful sound
 >   but only once per Savegame"; the exe adds the list behind the ordinary one when the count `0x140c57470` is 0 (`0x140dba380..408`). Only
 >   asset 601470 (Dockland) has one.
+> - **In the program since 2026-12-30 (`files`; read again before it was built, all as above):** `sound/src/happens.rs` has a name for each moment
+>   (refused, move begun, moved, given back, turned, copied, left, way begun, way given up, selected). `rules_1800.rs` and `rules_117.rs` say
+>   which list each plays; the three sounds of Anno 1800 that belong to no object (leaving, turning, copying) are read from the two assets
+>   that are named here. A moment for which a game has no list is silent. In Anno 117 `BLD_MoveSuccess` and `BLD_Copy` are played by what their name
+>   says (INFERRED: who asks for them was not found).
 > - **Upgrade** 4 (`0x140c1bac4`), **failed** 5 (`0x140c1b2c3`, `0x140c1b39f`, `0x14027bf57`), **downgrade** 27 as a batch sound (`0x140c1c33c`): the calls are confirmed.
 > - Not read again: which numbers the shipped files name beyond those here, the tree brush, the batch sound's counts and switch.
 
@@ -3626,7 +3631,7 @@ All build-mode one-shot sounds come from `SoundEmitter` lists of the asset in ha
 | **Move set-down** | new building → event **3**; old removed → event **7**; group batch → event **17** if record+0x58≠0 else event **3** | `0x140b47cb0`: per building calls `0x140b30390` (`0x140b48389`), destroys old via `0x140c16b80(...,0x37ff0)` (`0x140b4806a`, `0x140b483d9`), posts batch `0x14076b270` (`0x140b48989`) when record has entries and anchor; streets call `0x140b431c0` (`0x140b48a11`) | record+0x58 = multi-copy flag (job 177) |
 | **Taken away / demolished** | event **7** `DestroySounds` (`+0x28`) | `0x140c14650` at `0x140c14892`: if flags bit5 (`arg3>>5&1`) and state bits `b[obj+0x58]&0x21` ≠ 0 → `0x140db8630(comp665, 7, u16(arg5))`; chain demolish `0x14027e880` (`0x14027ef72` `0x140c16b80(obj, 0x37ff0/0x37fd0)`) → handler `0x1414ed750` → `CGameObject::Destruct 0x140c160f0` (`0x140c16487` call `0x140c14650`); module recursion inside `0x140c16b80`; module-list helper `0x140b44350` plays event 1 then destroys | batch rect demolish: `0x14027e880` posts `0x14076b270(soundMgr, 0x140280ed0(target), 7)` at `0x14027f0f6` when `q[rect+0xe8]>1`, count>0, anchor≠0; `0x140b42e80` event 7 at position for batch removes (`0x140b43050` arg5≠0; `0x1413ab3d0` at `0x1413ab5bb`). 2,089 cfg have DestroySounds (old count, not recounted) |
 >
-> **Job 213 (1800), 2026-12-30:** confirmed event 7 `DestroySounds` (`0x140c14650` at `0x140c14892`, single object only; multi rect `0x14027f0f6` uses MultiAction `0x14076b270`→`0x14076b630` RTPCs 200918/200919 switch 200783). **WRONG for normal demolish:** flags `0x37FF0`/`0x37FD0` clear bit3, so `0x140c156f0` death01 is NOT called; player demolish shows **type 5 GhostCollapse kind 11/12** via bit14/kind2 (`0x14106bba0`). death01 only for flags with bit3 (e.g. 0x37FFC, 0x33FFC). See `ANNO1800-OBJECT-STATE-MAP.md` "Job 213".
+> **Job 213 (1800), 2026-12-30:** confirmed event 7 `DestroySounds` (`0x140c14650` at `0x140c14892`, single object only; multi rect `0x14027f0f6` uses MultiAction `0x14076b270`→`0x14076b630` RTPCs 200918/200919 switch 200783). **WRONG for normal demolish:** flags `0x37FF0`/`0x37FD0` clear bit3, so `0x140c156f0` death01 is NOT called; **[Job 249, confirmed 2026-12-31: player demolish flags in callers `0x14027e880` → `0x37ff0`/`0x37fd0`, no bit 3; death01 path only with flags bit 3; see particles-and-effects.md Job 249]** player demolish shows **type 5 GhostCollapse kind 11/12** via bit14/kind2 (`0x14106bba0`). death01 only for flags with bit3 (e.g. 0x37FFC, 0x33FFC). See `ANNO1800-OBJECT-STATE-MAP.md` "Job 213".
 | **Leaving build mode** (tool asset cleared) | `UISoundConfig/ConstructionModeEnd` = Audio **214627** `wwe_sfx_aui_deselect` (WwiseID 3545732124) | `0x140b42fd0(arg1=tool, arg2=newAsset)` at `0x140b4303b`: plays only if `i[0x140401a70()+0x10] != 1`, old `i[tool+8] != 0`, `arg2 == 0`, sound manager valid; called before storing new asset from `0x140b29d40` (`0x140b29d6e`), `0x140b37fa0` (`0x140b37faf`), `0x14f4f28d0` (`0x14f4f28e9`) | 2D on GUISound; same Audio as GeneralUiSounds/Deselect |
 | **Street/rail waypoint** | event **26** `ConstructionStreetSounds/BuildAddWaypoint` (`+0x130`) when arg3=0; event **25** `BuildCancelWaypoint` (`+0x148`) when arg3=1 | `0x140b42c40(tool, point, arg3)` at `0x140b42c9e`: event `((u8(arg3)^1)+0x19)` → arg3=0: 0x1a=26, arg3=1: 0x19=25; resolves GUIDs by `0x140db9730(&vec, assetGuid, event, 0xffff)` and plays each with `0x14076b0f0(soundMgr, guid, 2, 0, 0)` on object 2 `BuildModeStreet`; callers rail `0x140b39ce0` (`0x140b39d79`), street `0x140b40260` (`0x140b4056a`) | Rails 1010136 has `BuildAddWaypoint` 216000 `wwe_sfx_aui_bld_start_rails` (WwiseID 3053298646) and `BuildSuccessful` 214787 `wwe_sfx_aui_bld_place_rails` (WwiseID 4016721815); 46 assets set BuildAddWaypoint, 0 assets BuildCancelWaypoint |
 | **Upgrade / make plan real** | event **4** `ConstructionSounds/BuildUpgrade` (`+0xd0`), default 9818760 `wwe_sfx_aui_bld_upgrade` (WwiseID 4011012820); failed: event **5** `BuildUpgradeFailed` (`+0xe8`) | job 181 confirmed: `0x140c1b9c0` at `0x140c1bac4` event 4; failure `0x140c1b1d0` at `0x140c1b2c3`/`0x140c1b39f` event 5; plan make-real plays 4 then 3 (`0x140870f00` flags bit0 clear) | 273 assets set BuildUpgrade; 17 assets + 1 template BuildUpgradeFailed |
@@ -4447,6 +4452,16 @@ Needed fields per action record:
 - Bank count warning (verified by 237b): all live banks have 1800 Seek `0x1E03` 74, `0x1204` 107, `0x1303` 2; 117 `0x1E03` 1,328 raw (332 unique x 4 language copies), `0x1204` 264, `0x1303` 58; old doc counts 31/3/1 and 119 must not be reused.
 
 ## Job 244 — Anno 1800: 5.1/7.1 panning equations and echo send slots 6..10 + Init bank plug-in parameters (subagent 244; merged 2026-12-31)
+
+
+**Read again by checks, 2026-12-31, in today's Anno1800.exe:**
+- **confirmed 2026-12-31:** the inputs of `0x144a2e890` (x and y times 0.005 plus 0.5, kept in 0 to 1; spread times 0.01, not kept in
+  a range) and the equations of `0x144a37310` for one channel in: stereo, 3.0, 5.1 and 7.1, term by term. In the viewer: how loud a
+  sound is in each speaker (stereo is `sqrt(1 − p)` left and `sqrt(p)` right).
+- **confirmed 2026-12-31:** `0x144a01e00`: four numbers go into a list of their own at +0xA0, made only when one of them is not 0, and a
+  fifth to +0xB4.
+- Not read again: the helpers for 6.1 and quad (`0x144a3c620`, `0x144a3c4b0`), mode 0, the slots 6 to 10, the Init bank and its
+  effects.
 
 Date: 2026-12-31. Scope: Anno 1800 only (installed Anno1800.exe, shipped Init bank `1355168291.bnk`/`.xml`/`.txt`/`.json`,
 `plugininfo.xml` extracted into scratch `job244/bank/`). Anno 117 was not read at all in this job.
