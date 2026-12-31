@@ -31,6 +31,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - A mod that names a file outside its own folder ends with "Ended with problems" and names the file.
 - A style report asked for after a new version was installed no longer takes the old version's measurements.
 - A building of Anno 117 that stands at 45 degrees no longer turns straight when you pull it in the picture.
+- A mod whose settings file holds a remark written `<!--> ... -->` is no longer refused (one flagship mod made 12 of its 101 changes).
 
 ### Faster
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
