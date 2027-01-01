@@ -715,6 +715,27 @@ a ninth that neither window has.
 | Light settings... | the same | | opens the panel | SAME |
 | - | Graphics settings... | | opens the panel | ONLY IN RUST |
 
+**W323 running daylight (CLOSE).** In both games,
+`clock::Running::goes((Option<Which>, &Wishes), now: f64, stands: bool) -> Option<Time>`
+takes real seconds since scene start. A step returns `Some(Time::At(ms))` in daylight
+milliseconds from midnight. Feed that time back on the next frame. `None` leaves the light alone.
+The viewer multiplies the change in whole elapsed milliseconds by the chosen integer speed
+percentage and keeps the result in hundredths of a millisecond. For a step of S milliseconds
+the threshold is 100 × S. At or above it, advance once by S, wrap at the game's day length,
+subtract the threshold and retain at most one threshold of credit. Each game's executable
+supplies S independently through `desk::speeds::tick_step`. A missing step reports NOT FOUND
+and leaves the chosen time static. Fractional credit is a viewer control. At 10% speed,
+1,000 frames of 1 ms earn 100 ms.
+
+A speed change keeps credit. Pause and shows hold it, and the first resumed frame sets a new
+real-time origin. A different requested time or game, a backwards running timestamp, a new
+scene, disabling the day or losing the clock resets credit. The show timeline and its seeks
+and restarts use their own `self.lived`. This daylight output wraps and cannot serve as elapsed
+GAME time for animation. S323 still needs separate GAME and REAL routing. Engine pause activation,
+alternate tick modes, protected mappings and UI clocks remain UNKNOWN here.
+
+shows (GPT-6 Luna, Max), 2027-01-01
+
 **Graphics settings: all of it ONLY IN RUST.** Python has no such panel; it drew with the games' best levels, typed in. The rows come from
 the menus of the game at run time, and start with the levels of its engine.ini. In Rust these do something:
 
