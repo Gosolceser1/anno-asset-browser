@@ -96,5 +96,5 @@ object (Tools) says the rest and can be attached.
 |---|---|
 | `rust/` | the program and its tools, one crate per area |
 | `docs/` | the manual and what was decoded of both engines |
-| `tools/` | the Blender add-on and scripts; built programs are not in the repository |
+| `tools/` | the Blender add-on and scripts; the built developer tools are a [download](https://github.com/Gosolceser1/anno-asset-browser/releases/latest/download/anno-dev-tools.zip), [what each is for](tools/dev/README.md) |
 | `app/`, `tests/`, `presets/`, `scripts/` | the older Python app and its launchers |
