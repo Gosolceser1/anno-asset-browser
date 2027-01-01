@@ -300,8 +300,15 @@ Under *More tools* (*Fewer tools* shuts it): *Check for missing Blender files…
 *Open debug log*, *Open last object trace*, *Open reports folder*, *Open cache folder*, *Clear caches*; *Look inside the archives*
 with *Load order*, *Profile sizes*, *Folder sizes* (`F9`) and *Compare with index*; *Find a file*, which lists every archive with that file, or
 takes the search over with *Show in Assets*, or says with *In patches* what each patch changed in the files with that in their name, as a
-page that stands alone (in a terminal: `--ask patched <game folder> <word> [archive] [--report <to.html>]`); and *Show layers of*, which says which archive has which version of one file
+page that stands alone, and with nothing in the field what every patch changed at all (in a terminal:
+`--ask patched <game folder> [word | all] [archive] [--report <to.html>]`); and *Show layers of*, which says which archive has which version of one file
 (*assets.xml*, *templates.xml* and *texts_english.xml* are ready to click).
+
+**What changed in the rules of the game, and the way back** (in a terminal): `--ask settings-changes <game folder> <older> [word or number]
+[--report <to.html>] [--mod <new folder>]`. *Older* is an older *assets.xml*, a folder that has one, or an archive of the game (Anno 1800
+keeps every version, Anno 117 only the newest); `data31.rda..data32.rda` compares two of them. It lists each asset that is new, gone or
+changed, value by value with the old and the new one. `--mod` writes a small mod that puts the old values back, into a new folder and never
+into that of the game or its mods. An old value only helps where the game of today still reads it.
 
 **Messages.** What a job says is on the page *Messages*, its files on *Files*: *☰* → *Logs* → *Extractions and checks*. The page has its own
 tab once something was said.

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?title?></title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0 auto; max-width: 1100px; padding: 28px 20px 60px; background: #14181d; color: #dfe5ea;
+       font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 6px; }
+input { width: 100%; box-sizing: border-box; padding: 9px 12px; margin: 14px 0; font: inherit; color: inherit;
+        background: #0e1115; border: 1px solid #3a444e; border-radius: 6px; }
+.meta { color: #93a0ab; font-size: 13px; }
+details { margin: 6px 0; }
+details details { margin-left: 16px; }
+section > details { border-top: 1px solid #2c343c; padding-top: 10px; }
+summary { cursor: pointer; overflow-wrap: anywhere; }
+section > details > summary { font-weight: 600; }
+ul { margin: 4px 0 10px; font: 13px/1.5 Consolas, monospace; overflow-wrap: anywhere; }
+pre { margin: 6px 0 14px; padding: 10px 12px; background: #0e1115; border-radius: 6px; overflow-x: auto;
+      font: 13px/1.5 Consolas, monospace; }
+pre span { display: block; }
+.add { color: #86d39a; }
+.del { color: #ef9a8f; }
+</style>
+</head>
+<body>
+<h1><?title?></h1>
+<p><?head?></p>
+<p class="meta">Made <?generated?> by the Anno Asset Browser. A patch is an archive of the game that replaces or takes
+away files of those before it, the oldest first; its date is that of the newest file in it. The same change in several
+files is said once, with its first 60 lines and how many more there are: asked for by its name the page has them all. "-" went, "+" came; blanks around a line and empty lines are left out.</p>
+<p><?settings?></p>
+<input id="filter" type="search" placeholder="Show only files with this in their name, for example wall" aria-label="Filter">
+<section id="patches"></section>
+<?problems?>
+<script id="data" type="application/json"><?data?></script>
+<script>
+const all = JSON.parse(document.getElementById("data").textContent);
+const place = document.getElementById("patches");
+const make = (tag, text, kind) => {
+  const own = document.createElement(tag);
+  if (text !== undefined) own.textContent = text;
+  if (kind) own.className = kind;
+  return own;
+};
+const many = (count, what) => count.toLocaleString("en") + " " + what + (count === 1 ? "" : "s");
+// A part that is built when it is opened.
+const fold = (text, meta, fills, isOpen) => {
+  const own = make("details"), head = make("summary", text);
+  if (meta) head.append(" ", make("span", meta, "meta"));
+  own.append(head);
+  let isFilled = false;
+  const fill = () => { if (own.open && !isFilled) { isFilled = true; fills(own); } };
+  own.addEventListener("toggle", fill);
+  own.open = Boolean(isOpen);
+  fill();
+  return own;
+};
+const list = (own, names) => {
+  const all = make("ul");
+  let at = 0;
+  const more = () => {
+    for (const end = Math.min(at + 500, names.length); at < end; at++) all.append(make("li", names[at]));
+    button.textContent = many(names.length - at, "more name") + "…";
+    button.hidden = at >= names.length;
+  };
+  const button = make("button");
+  button.onclick = more;
+  own.append(all, button);
+  more();
+};
+const names = (folders) => folders.flatMap(([folder, files]) => files.map((own) => folder + own));
+const group = ([folders, lines, left], word, archive) => {
+  const files = names(folders);
+  const first = files.find((own) => own.toLowerCase().includes(word)) || files[0];
+  const rest = files.length > 1 ? " and " + many(files.length - 1, "more file") : "";
+  return fold(first + rest, many(lines.length + left, "changed line"), (own) => {
+    if (files.length > 1) own.append(fold("The same change in these " + files.length + " files", "", (one) => list(one, files)));
+    const text = make("pre");
+    for (const line of lines) text.append(make("span", line, line[0] === "+" ? "add" : "del"));
+    own.append(text);
+    if (left) {
+      own.append(make("p", many(left, "more line") + " not on this page. This question shows all of them:", "meta"));
+      own.append(make("pre", "anno_asset_browser --ask patched \"<folder of the game>\" \"" + first + "\" " + archive + " --report all-lines.html"));
+    }
+  });
+};
+const show = () => {
+  const word = document.getElementById("filter").value.trim().toLowerCase().replaceAll("\\", "/");
+  place.replaceChildren();
+  for (const patch of all) {
+    const has = (own) => own.toLowerCase().includes(word);
+    const groups = word ? patch.groups.filter((own) => names(own[0]).some(has)) : patch.groups;
+    const lists = patch.lists.map(([what, folders]) => [what, names(folders).filter(has)]).filter((own) => own[1].length);
+    if (word && !groups.length && !lists.length) continue;
+    place.append(fold(patch.head, "", (own) => {
+      if (groups.length) {
+        own.append(fold("Changed texts", many(groups.length, "different change"), (one) => {
+          let at = 0;
+          const button = make("button");
+          const more = () => {
+            for (const end = Math.min(at + 200, groups.length); at < end; at++) button.before(group(groups[at], word, patch.head.split(" ")[0]));
+            button.textContent = many(groups.length - at, "more change") + "…";
+            button.hidden = at >= groups.length;
+          };
+          button.onclick = more;
+          one.append(button);
+          more();
+        }, true));
+      }
+      for (const [what, files] of lists) own.append(fold(what, many(files.length, "file"), (one) => list(one, files)));
+    }, all.length === 1 || word));
+  }
+  if (!place.children.length) place.append(make("p", word ? "No patch touched a file with this in its name" : "No patch replaced, added or took away one of them"));
+};
+let waits;
+document.getElementById("filter").addEventListener("input", () => { clearTimeout(waits); waits = setTimeout(show, 250); });
+show();
+</script>
+</body>
+</html>

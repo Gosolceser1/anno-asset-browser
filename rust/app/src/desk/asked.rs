@@ -17,7 +17,9 @@ use super::export::{Of, exports};
 use super::extract::{DEPTH, MOST};
 use super::grouped::{grouped, last_run};
 use super::job::{End, Works, stays_awake};
-use super::{blender, caches, command, is, missing, motions, mounted, patched, report, versions};
+use super::{
+    blender, caches, command, is, missing, motions, mounted, patched, report, ruled, versions,
+};
 use crate::cast;
 use crate::installs;
 use crate::journal;
@@ -31,12 +33,15 @@ use crate::window::say;
 pub(super) const SAMPLES: usize = 3; // of each archive, to try them
 const SHOWN: usize = 30; // files that were found
 /// The questions that can be asked about some of the files: with the words of `--extract` for them.
+const REPORTS: [&str; 3] = ["folder", "patched", ruled::NAME];
 const CHOOSE: [&str; 3] = ["folder", "sizes", "find"];
 
 /// All questions, with what each one wants.
 const THERE_ARE: &str = "There are: info, order, check [files of each], budget, index, \
     overwrites <to.html>, \
-    patched <word in the name> [archive] [--report <to.html>], profiles, sizes [depth] [most], ships, mods, mod <folder or zip>, style <folder or zip>, lost, problems [log or last]; \
+    patched [word in the name | all] [archive] [--report <to.html>], \
+    settings-changes <older file, folder or archive> [word or number] [--report <to.html>] \
+    [--mod <new folder>], profiles, sizes [depth] [most], ships, mods, mod <folder or zip>, style <folder or zip>, lost, problems [log or last]; \
     find <name> [most], layers <file>, versions <file>, save-versions <file> <to>, object <cfg>, \
     glb <cfg or scene> <to> [model], stage <cfg> <folder>, changes <glb saved in Blender>; \
     folder <extracted>, folders <newer> <older>, named <extracted>, write-sums <folder>, \
@@ -52,8 +57,11 @@ pub(super) struct About {
     is_own: bool,
     /// Where all differences are written, one a line.
     report: Option<PathBuf>,
+    /// The new folder of a mod that puts old settings back.
+    takes_back: Option<PathBuf>,
 }
 
+const MOD: &str = "--mod";
 const QUICK: &str = "--quick";
 const REPORT: &str = "--report";
 const OWN: &str = "--manifest"; // as in Python
@@ -68,9 +76,11 @@ impl About {
         };
         let (is_quick, is_own) = (has(QUICK), has(OWN));
         let mut own = Self { is_quick, is_own, ..Self::default() };
-        if let Some(at) = words.iter().position(|own| own == REPORT) {
-            let mut said = words.drain(at..(at + 2).min(words.len())).skip(1);
-            own.report = Some(said.next().ok_or("--report: nothing follows it")?.into());
+        for (what, to) in [(REPORT, &mut own.report), (MOD, &mut own.takes_back)] {
+            if let Some(at) = words.iter().position(|own| own == what) {
+                let mut said = words.drain(at..(at + 2).min(words.len())).skip(1);
+                *to = Some(said.next().ok_or(format!("{what}: nothing follows it"))?.into());
+            }
         }
         let (alone, choice) = chosen(words)?;
         own.choice = choice;
@@ -308,8 +318,11 @@ fn answer(
     if (files.is_quick || files.is_own) && question != "folder" {
         return Err(format!("{QUICK} and {OWN} are only for the question folder"));
     }
-    if files.report.is_some() && !["folder", "patched"].contains(&question) {
-        return Err(format!("{REPORT} is only for the questions folder and patched"));
+    if files.report.is_some() && !REPORTS.contains(&question) {
+        return Err(format!("{REPORT} is only for the questions {}", REPORTS.join(", ")));
+    }
+    if files.takes_back.is_some() && question != ruled::NAME {
+        return Err(format!("{MOD} is only for the question {}", ruled::NAME));
     }
     if *choice != Choice::default() && !CHOOSE.contains(&question) {
         return Err(format!("{question}: only {} take a choice of files", CHOOSE.join(", ")));
@@ -339,7 +352,16 @@ fn answer(
             let page = files.report.as_deref();
             page.map_or(Ok(()), |own| spares_game(shelf, own))?;
             let patch = rest.get(1).map(String::as_str);
-            patched::by_name(shelf, (about(0)?, patch), page, works)
+            let word = rest.first().and_then(|own| patched::one(own));
+            patched::by_name(shelf, (word, patch), page, works)
+        }
+        ruled::NAME => {
+            let (page, takes_back) = (files.report.as_deref(), files.takes_back.as_deref());
+            for to in [page, takes_back].into_iter().flatten() {
+                spares_game(shelf, to)?;
+            }
+            let word = rest.get(1).map_or("", String::as_str);
+            ruled::changes(shelf, (about(0)?, word), [page, takes_back])
         }
         "profiles" => {
             let own = sizes::of_profiles(&shelf.game);

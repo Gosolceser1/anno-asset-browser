@@ -72,6 +72,7 @@ mod portrait_view;
 mod projects;
 mod readable;
 mod report;
+mod ruled;
 mod rests;
 mod rich;
 mod ring;

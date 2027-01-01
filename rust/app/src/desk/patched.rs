@@ -147,16 +147,17 @@ pub(super) fn beside(shelf: &Shelf, works: &Works) -> Result<End, String> {
     Ok(End { lines, has_problems: !own.is_same(), ..End::default() })
 }
 
-/// What the patches did with the files that have *word* in their name. *patch*: only the archives
+/// What the patches did with the files that have *word* in their name, or with all. *patch*: only the archives
 /// with that in their name. *page*: where it stands as a page too.
 pub(super) fn by_name(
     shelf: &Shelf,
-    (word, patch): (&str, Option<&str>),
+    (word, patch): (Option<&str>, Option<&str>),
     page: Option<&Path>,
     works: &Works,
 ) -> Result<End, String> {
     let game = is(shelf.which());
-    let own = patched::named(&shelf.game, (word, patch), &works.stop)?;
+    let goes = |done: usize, all: usize| works.counts(done, all, "archives");
+    let own = patched::named(&shelf.game, (word, patch), &works.stop, goes)?;
     if own.is_stopped {
         let lines = vec!["stopped; nothing was written".into()];
         return Ok(End { lines, is_stopped: true, ..End::default() });
@@ -164,7 +165,13 @@ pub(super) fn by_name(
     let mut lines = vec![format!("{game}: what the patches changed")];
     lines.extend(own.lines());
     if let Some(to) = page {
-        let text = own.page(game, &minutes());
+        let text = match word {
+            Some(_) => own.page(game, &minutes()),
+            None => {
+                let what = patch.map_or_else(|| "the patches".into(), |own| format!("\"{own}\""));
+                own.whole_page(&format!("{game}: all that {what} changed"), &minutes())
+            }
+        };
         std::fs::write(to, text).map_err(|why| format!("{}: {why}", to.display()))?;
         lines.extend([String::new(), format!("  page    {}", to.display())]);
     }
@@ -178,18 +185,23 @@ fn minutes() -> String {
     stamp.rsplit_once(':').map_or(&*stamp, |own| own.0).into()
 }
 
+/// The word for all files.
+pub(super) const ALL: &str = "all";
+
+pub(super) fn one(word: &str) -> Option<&str> {
+    (word != ALL).then_some(word)
+}
+
 /// What can be the name of a file.
 fn as_name(word: &str) -> String {
     word.chars().map(|own| if own.is_alphanumeric() { own } else { '-' }).collect()
 }
 
 impl State {
-    /// The word is that of the field "Find".
+    /// The word is that of the field "Find"; without one it is all files.
     pub(super) fn finds_patched(&self) {
         let word = self.entries.text(Field::FindFile).trim().to_string();
-        if word.is_empty() {
-            return self.say("Enter a name to find first".into());
-        }
+        let word = if word.is_empty() { ALL.to_string() } else { word };
         let Some(shelf) = self.ready() else { return };
         let number = is(shelf.which()).split([' ', ':']).nth(1).unwrap_or_default();
         let Some(folder) = journal::beside("reports") else {
@@ -200,7 +212,7 @@ impl State {
         let line = self.line_of("patched", &[&word, "--report", &to.display().to_string()]);
         self.starts("patched files by name", &line, None, move |works| {
             std::fs::create_dir_all(&folder).map_err(|own| own.to_string())?;
-            by_name(&shelf, (&word, None), Some(&to), works)
+            by_name(&shelf, (one(&word), None), Some(&to), works)
         });
     }
 

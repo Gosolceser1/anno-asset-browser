@@ -4,6 +4,7 @@ mod archives;
 pub mod changes;
 mod index;
 mod named;
+pub mod settings;
 mod sums;
 mod trees;
 pub mod unified;
