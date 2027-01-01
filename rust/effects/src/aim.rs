@@ -17,6 +17,7 @@ const DEEP: f64 = 0.15; // of the model's height: so much of what is under the g
 pub const EYES: f64 = 0.14; // of the model's height over the ground: from there somebody looks
 const FLAT: f64 = 0.36; // radians: from so high at least one looks at what is flat,
 const MOST_UP: f64 = 0.35; // so steeply it looks up at a tower,
+const ROUNDS: f64 = 0.25; // of the way up or down: so near to where the user looks it goes over
 const ABOVE: f64 = 1.05; // from so high at a model from high above,
 const MOST_DOWN: f64 = 0.65; // and so far it goes down from where the user looks at it
 const HIGHER: f64 = 0.05; // of the way there it goes up at a time, until one sees over the rim,
@@ -176,6 +177,11 @@ pub fn off(point: Way, way: Way, far: f64) -> Way {
     std::array::from_fn(|axis| point[axis] + far * way[axis])
 }
 
+/// What of *low* is more than 0; near 0 it goes over into that without a corner.
+fn over_zero(low: f64) -> f64 {
+    if low.abs() < ROUNDS { (low + ROUNDS).powi(2) / (4.0 * ROUNDS) } else { low.max(0.0) }
+}
+
 /// How many looks at the most follow each other in which there is next to nothing of the *pieces*.
 pub fn nothing_seen(way: &Flown, looks: &[[f64; 2]], pieces: &[Way]) -> usize {
     let (up, aside) = (picture_edge(), WIDE * picture_edge());
@@ -211,8 +217,11 @@ impl Aim {
         let eyes = (over / away).clamp(-1.0, 1.0).asin();
         let steep = FLAT * stage.flat() - MOST_UP * (1.0 - stage.flat());
         let lowest = eyes.max(own - MOST_DOWN).max(steep);
-        let goes = if rig.low > 0.0 { (lowest - own).min(0.0) } else { -(ABOVE - own).max(0.0) };
-        eyes.max(own + rig.low * goes)
+        let (up, down) = ((ABOVE - own).max(0.0), (own - lowest).max(0.0));
+        // Over a flat model there is a long way up and hardly any down: it goes from the one over
+        // into the other, and does not stop at once.
+        let under = over_zero(rig.low);
+        eyes.max(own + up * (under - rig.low) - down * under)
     }
 
     /// From how far away the model takes its share of a picture so *wide* and *high* all the
@@ -373,6 +382,24 @@ mod tests {
                 assert!(turns < if at < 3 { 0.01 } else { 0.1 }, "{turns} at {at}");
             }
         }
+    }
+
+    /// Down to what is flat it goes far, and hardly any farther: it gets slower for that.
+    #[test]
+    fn it_comes_down_to_what_is_flat_without_a_kick() {
+        const STEP: f64 = 0.01;
+        let block = Block { low: [-4.0, 0.0, -4.0], high: [4.0, 0.2, 4.0] };
+        let (blocks, room, whole) = (Vec::new(), None, None);
+        let stage = Stage { block, ground: 0.0, blocks, room, whole, gun: None, begins: None };
+        let aim = Aim { stage: Arc::new(stage), faces: 0.0, own: 0.38 };
+        let pitch = |low: f64| aim.pitch(&Rig { low, ..EFFECTS[0].1.begins }, 20.0);
+        let all: Vec<f64> = (-100..=100).map(|at| pitch(f64::from(at) * STEP)).collect();
+        for own in all.windows(3) {
+            let slopes = [own[1] - own[0], own[2] - own[1]].map(|own| own / STEP);
+            assert!((slopes[1] - slopes[0]).abs() < 0.03, "{slopes:?}");
+        }
+        // From the highest and to the lowest it is as it was.
+        assert!((all[0] - ABOVE).abs() < 1e-9 && all[200] < 0.38 && all[200] > 0.3);
     }
 
     /// It flies by a heap: it looks back at that and not into the empty air beside it.

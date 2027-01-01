@@ -272,6 +272,15 @@ fn by_tile_of(
     (file.clone(), by.map_or(0, |own| own.quarters(&module.built, tile)))
 }
 
+/// How many modules a building gets, and why: as many as it needs to work at its best, where the game
+/// says so (Anno 1800: an oil refinery, which names no limit, as the oil fields set it). 0 there is
+/// as many as it may have (`Owner::for_full`). Else the *most* that the game allows. None: not said.
+fn built(most: Option<u32>, for_full: Option<u32>) -> Option<(u32, &'static str)> {
+    let best = for_full.filter(|&own| own > 0 && most.is_none_or(|most| own < most));
+    let best = best.map(|own| (own, "as many as it needs to work at its best"));
+    best.or(most.map(|own| (own, "the most that the game allows")))
+}
+
 /// One building with what is built for it, and what is to be said of that.
 fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<String>), String> {
     let owners = shelf.modules()?;
@@ -285,6 +294,7 @@ fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<St
     }
     let (mut stands, mut said, mut ground) = (vec![farm], Vec::new(), ground);
     let by_tile = FieldLooks::read(&shelf.game);
+    let for_full = owners.numbered(guid).and_then(|own| own.for_full);
     for (limit, modules) in owners.numbered(guid).map(|own| own.by_limit()).unwrap_or_default() {
         // What is added once is a choice of the player: a tractor, a silo.
         let Some(module) = modules.into_iter().find(|own| !own.is_added) else { continue };
@@ -294,11 +304,11 @@ fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<St
         let taken = taken.map(|own| Markers::read(own, &shelf.game));
         let taken = taken.and_then(|markers| Ground::of(&markers, Some(BUILDS), &own));
         let taken = taken.filter(|own| own.size().iter().all(|own| *own > 0.0));
-        let (Some(taken), Some(many)) = (taken, limit) else {
+        let (Some(taken), Some((many, why))) = (taken, built(limit, for_full)) else {
             said.push(format!("NOT DRAWN: {name}: no ground, no file or no number of its own"));
             continue;
         };
-        said.push(format!("{many} x {name}, the most that the game allows; their places are ours"));
+        said.push(format!("{many} x {name}, {why}; their places are ours"));
         let laid = |place: i32| {
             let mut ground = ground;
             let look = |number, (x, z): (i32, i32)| {
@@ -625,6 +635,38 @@ mod tests {
                 .for_each(|own| println!("ARRANGED {:.1} ms, {} {}", own.0, own.1, own.2));
             assert!(all[0].0 < 200.0, "{:?}", all[0]);
         }
+    }
+
+    #[test]
+    fn a_building_gets_what_it_needs_to_work_at_its_best() {
+        let many = |most, full| built(most, full).map(|own| own.0);
+        assert_eq!([many(Some(6), Some(1)), many(None, Some(1))], [Some(1); 2]);
+        for full in [Some(0), None, Some(6), Some(9)] {
+            assert_eq!(many(Some(6), full), Some(6));
+        }
+        assert_eq!([many(None, None), many(None, Some(0))], [None; 2]);
+    }
+
+    /// ANNO_GAMES: both. Every building of Anno 1800 that says with how many modules it is at its best.
+    #[test]
+    #[ignore = "reads the games"]
+    fn the_refinery_gets_one_pump() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let shelf = Shelf::read(games.split(';').next().unwrap().as_ref()).unwrap();
+        let mut many = Vec::new();
+        for own in shelf.modules().unwrap().all.iter().filter(|own| own.for_full.is_some()) {
+            let Some(look) = own.files.first().filter(|own| shelf.game.has(own)) else { continue };
+            let (stands, said) = furnished(&shelf, own.guid, look).unwrap();
+            println!(
+                "FULL {} {}: {:?}, {} stand: {said:?}",
+                own.guid,
+                own.name,
+                own.for_full,
+                stands.len()
+            );
+            many.push((own.guid, stands.len() - 1));
+        }
+        assert!(many.contains(&(101_331, 1)), "{many:?}");
     }
 
     #[test]

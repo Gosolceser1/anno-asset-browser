@@ -623,13 +623,18 @@ fn at_second(scene: &mut Scene, from: f64) -> Result<(), String> {
     scene.collides();
     scene.waits_for_plan();
     scene.debris.comes(true);
+    // --as-window: the show waits for the film camera, as in the window; else it begins at once.
+    let as_window = std::env::args().any(|own| own == "--as-window");
     // An open model closes first.
-    if let Some(show) = scene.show.as_mut().filter(|_| from == 0.0) {
+    if let Some(show) = scene.show.as_mut().filter(|_| from == 0.0 && !as_window) {
         show.begin(0.0);
     }
     let steps = (second * PACE).ceil().max(1.0);
     for step in 1..=steps as u32 {
         scene.step(from + second * f64::from(step) / steps)?;
+        if as_window {
+            scene.waits_for_way();
+        }
     }
     Ok(())
 }

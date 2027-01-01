@@ -105,7 +105,7 @@ impl Smolders {
 
 /// Whether that *place* is on the plan of one of these blocks.
 fn is_on(heap: &[Block], place: &Matrix) -> bool {
-    let at = [f64::from(place[12]), f64::from(place[14])];
+    let at = [place[12], place[14]];
     heap.iter().any(|own| {
         [0, 2].iter().zip(at).all(|(&axis, at)| (own.low[axis]..=own.high[axis]).contains(&at))
     })

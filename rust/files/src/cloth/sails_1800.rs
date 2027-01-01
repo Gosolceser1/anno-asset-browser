@@ -5,13 +5,13 @@
 //! byte +0x2a has two bits for this; 0x141066000 sends them to what is drawn as draw flags
 //! (0x1410665b3, 0x1410665c2).
 //! * It begins to move (0x140dde2e0): the first goes up and the second down. Each cloth with
-//! AllowLocalWind then blows along its LocalWindDirection, with no gravity and whatever the
-//! weather does (0x141d86ba2).
+//!   AllowLocalWind then blows along its LocalWindDirection, with no gravity and whatever the
+//!   weather does (0x141d86ba2).
 //! * It has come to its place (0x140dddfe0): the first goes down.
 //! * While it stands its tick (0x140ddbc40) counts up to 255. When the count is `ShortenSailsAfter`
-//! / 100 the second goes up (0x140ddc0e1), and 0 says never: each cloth with two marked corners
-//! shrinks to the line between them in three seconds (0x141c91b64) and is then no longer drawn
-//! (0x141c9105b).
+//!   / 100 the second goes up (0x140ddc0e1), and 0 says never: each cloth with two marked corners
+//!   shrinks to the line between them in three seconds (0x141c91b64) and is then no longer drawn
+//!   (0x141c9105b).
 //!
 //! A unit that moves shows its `WalkSequence` (0x140ddde00), so here one that shows it moves, and
 //! one that shows anything else has stood for long. A skin goes as the ship whose asset names it.
