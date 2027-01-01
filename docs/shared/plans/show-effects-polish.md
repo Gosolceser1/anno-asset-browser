@@ -1743,5 +1743,9 @@ NOT FOUND: what a cart does when its street is taken away (job 269 has to answer
   into the short one that is left over a flat model: 18 degrees a second became 2 within two pictures. Now it goes over within a quarter of the way on both sides.
 - Counted with the check of all shows, 60 objects of each game, after main was taken in: 50 faults without it, 41 with it; kicks 10 and 2. The two left are
   "Shelled from far away" at `dlc11_scenario03_newspapers_02`: the swing just before the shell hits, 79 and 80 degrees a second where the check allows 80.
-- OPEN, came with main and not with this: `agriculture_colony01_04_field_02` "never shows the inside" in eight shows, only when the check plays both games in
-  one run (615 points of it are followed then, else 610). Alone, and in a run of Anno 1800 alone, its floor is seen for 2.7 to 35 s. Cause not known.
+- `agriculture_colony01_04_field_02` "never shows the inside" in eight shows, or in none: that goes by its look. The model comes in one of two looks, another
+  one from start to start of the program (ten starts: five of each; within one start always the same). In one its floor is seen for 5.6 s in "Folding up", in the
+  other for 0.1 s. INFERRED: there the plants stand before the middle of the floor, and `Aim::over_rim` stays where it is when no place shows it. No fault of the camera;
+  the number of faults goes up and down by eight with it. So compare 41 or 50 with each other only when the look is the same. Where the look is picked: not
+  followed. WRONG, 2026-12-31 (this place said so for an hour, and commit 3b09d99a): that it came with main, and only when both games are played in one run.
+  shows (Opus 5.6), 2026-12-31

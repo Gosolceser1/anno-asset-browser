@@ -3602,6 +3602,17 @@ Question: the oil train shows as many wagons as the game gives it (asset 3 vs fo
 - **Its caller (parent verified, supersedes helper's NOT FOUND):** `0x141883e30` (path/motion builder, called from holder tick `0x14188ecc0` at `0x14188efbc`) at **`0x141884534 FF 90 C0 00 00 00 call qword ptr [rax+0C0h]`** (short: `f7 = arg1.vt24(arg1, v42, v44, v45)`; `rax=[r14]` 0x14188452e; `r14`=holder actor arg1). It takes the returned spacing `xmm0` and at `0x14188453a..563` extends the last waypoint/path record along the last segment's normalised direction: `t24 = v49 + spacing*v53`; writes `(spacing*v54 + v50, f[...])` to `[q[arg2+8]-0xc]` and `i[...-4] = t24` (short lines 0x141884559/563). So the wagon count is used to lengthen the train's path/end by the full chain spacing.
 - **Which decides visible wagons:** NOT PROVEN to a draw call. The 3 from the asset (`TrailerCount 3`) is read into `Trailer+0x14`, but its only non-copy readers are the part builder `0x140dd23e0`, which **returns early for TrailerType==2 (TrainDynamic)** at `0x140dd2505` before reading the count, and footprint helper `0x140ee24b0` (boolean only). No link from `TrailerCount` to holder+0x78 was found; the TrainDynamic visual spawner `0x140c0ab40` reads its count source from unit-manager record +0x520 etc (not read -> UNKNOWN). The formula number is carried as vector count and turned into chain length at `0x141881f30`/`0x141883e30`; its byte entries stay 0.
 
+### Read again in today's exe, and one step further
+
+- confirmed 2026-12-31: the formula at `0x141100815` to `0x141100838` (how many wagons a load needs); `0x141881f30` (makes the length of the train from that count,
+  +0x84 of the vehicle); `0x140dd2505` (the builder of trailers leaves before it reads `TrailerCount` when the type is TrainDynamic).
+- New: `0x140c0ab40` places the wagons of a vehicle. It reads how many at +0x524 of the unit's class (`0x140c0abd4`) and places that many. When that is -1
+  (`0x140c0ac4e`) it casts the object at [unit+0x18] (`0x144997054`, to the type described at `0x145f55800`) and takes the number from that object's function 0
+  (`0x140c0ac60` to `0x140c0ac98`) and the kind of each wagon from its function 1 (`0x140c0ad28`). The distances between them are +0x624a8 and +0x624ac (`0x140c0af0e`).
+- UNKNOWN: who writes the -1, and whether that function 0 gives the count of the formula. Job 298 asks both. If yes, a load of 80 shows 4 wagons.
+- Our program: the oil train (`rust/files/src/trailers.rs`, not built by this) shows 3 until then. Finds it again: the class name `.?AVDTB`, the cast's source type.
+- shows (Opus 5.6), 2026-12-31
+
 ### (a) What `0x141100520` does from `0x1411008dd` to the end
 
 - Build up to `0x1411008dd`: saves arg2 to `home_10` (0x141100527), TLS byte guard `thread+0x1570` (`0x141100579..57f`), resolves cart asset `i[arg1+0x10]` via `q[0x1462da330].vt3` (0x141100592) and `Transporter7` block via `0x14202be90` (0x1411005a1; returns 0 -> early return 0x141100e48), sums current load amounts from `arg1+0xc0..+0xc8` (`0x1411005d0..5da`), reads `FeedbackType w[r2+0x20]`, speed `f[r2+0x1c]` fallback 0.25 (`0x1411006f0`/`701`), fills order struct `&s_160` (`rsp+0x48`): +0x00 speed, +0x08/+0x10 departure/arrival refs `&s_158`/`&s_150`, +0x18 flags, +0x1c..+0x28, vector at +0x30. Non-train path leaves vector count 0.
