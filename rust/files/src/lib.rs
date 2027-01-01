@@ -189,6 +189,7 @@ pub mod shadow_parts;
 mod shadow_push;
 pub mod shakes_117;
 pub mod shared_ground;
+pub mod sharp_corners_117;
 pub mod sharpen_117;
 pub mod shimmer_117;
 pub mod ships;
