@@ -126,6 +126,11 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 1800: the card of each of the 777 ornaments tells its own text instead of one general sentence.
 
 ### Fixed
+- In “Shelled from far away”, the camera pulls back smoothly toward a distant
+  gun and reaches it at the original time.
+- The research tool rejects slot numbers that would overflow and point to a
+  different slot. Conflicting names stay disabled when moving a field list
+  to another build.
 - In both games, daylight advances at 0.1× speed and holds steady when paused.
 - The research tool handles the smallest signed 64-bit value and can locate
   a missing serializer by its unique slot and matching text. We verified all

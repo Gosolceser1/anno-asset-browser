@@ -31,7 +31,7 @@
 - **Finds anything.** Search about 25,000 objects of Anno 1800 and 38,000 of Anno 117 by name, number or file.
 - **Shows it as the game does.** Models with their materials, animations, people, smoke, light by day and night,
   and what the game mounts on them: guns, wagons, flags, quays.
-- **Plays shows.** Around 50 assembly, take-apart and hologram effects with a film camera, dust and sound.
+- **Plays shows.** Around 50 effects with a film camera, dust and sound, from assembly to “Shelled from far away”.
 - **Extracts.** Single objects or whole selections, in the game's own load order, with textures converted to PNG.
 - **Exports.** GLB files, and a hand-over to Blender with the add-on in `tools/blender-addons`.
 - **Never writes to the game.** Right-click removal in build mode changes only your local scene.
