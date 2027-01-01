@@ -38,7 +38,7 @@ worth as much as who wrote it (`AGENTS.md`, section 3: what is decoded already i
 
 | Role | Started by | Harness reported by the agent | Runtime family | Runtime variant and effort |
 |---|---|---|---|---|
-| main | user | Codex desktop | GPT-6 | unknown |
+| main | user | Codex desktop | GPT-6 | GPT-6.3 Astra, Extra High (visible in the user's model picker) |
 | drawing | main | Codex desktop | GPT-6 | unknown |
 | files | main | Codex desktop | GPT-6 | unknown |
 | shows | main | Codex desktop | GPT-6 | unknown |
@@ -46,8 +46,10 @@ worth as much as who wrote it (`AGENTS.md`, section 3: what is decoded already i
 
 The user started main in Codex desktop. Main delegated drawing, files, shows and checks
 through Codex. The user supplied **Astra, Extra High** as this run's display label.
-The session identifies the model family as GPT-6. The display label in signatures is
-user supplied. Earlier commit messages including `07c0e71c` copied the wrong label
+The session identifies the model family as GPT-6. The user supplied the display
+label and showed main's picker. Each helper independently reported its family
+and harness. Main's picker does not establish a helper's exact setting.
+Earlier commit messages including `07c0e71c` copied the wrong label
 from the prior setup. This correction covers attribution only. Checks reviews in a
 separate context. Owners perform both research and implementation in their own files.
 
@@ -60,7 +62,7 @@ Keep the older window worktree intact while reconciling its pending changes.
 | main | `main` | Queue builds and isolated tests, record verdicts, merge approved work and hold installation until the final checks pass. |
 | drawing | `codex/notes-drawing` | D317, check ash inputs and missing defaults in the Anno 117 atmosphere map. Send the verified fields and remaining gaps to files and checks. |
 | files | `codex/files-f325` | F316d field recovery, explicit read errors and Anno 117 RitualGUID proof in separate commits. Keep playback separate from metadata evidence. |
-| shows | `codex/shows-w323` in `notes-shows` | W323 daylight merged. Follow S323 animation timing in the shows documentation. Preserve the unrelated edit to `collapsing.rs`. |
+| shows | `codex/shows-s323-selector` in `notes-shows` | W323 daylight merged. Follow S323 animation timing in the shows documentation. Preserve the unrelated edit to `collapsing.rs`. |
 | checks | `codex/notes-checks` | C5, verify each submitted diff against its base and both games, then send scoped OK or BACK to main and the owner. |
 
 Use the existing `notes-<chat>` worktrees for helpers. Each chat has one active
@@ -623,6 +625,16 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+- [x] main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01. The app
+  suite on main passed 605 tests with 132 ignored. Repeated the disconnected
+  gun reader test alone and confirmed it produces the expected warning.
+  F316d merged in `91b407aa` after checks (Codex desktop, Astra, Extra High),
+  2027-01-01 ran the moved fixture and the Anno 1800 same-executable test.
+  All 137 field rows recovered. Of 1,132 addresses, 141 are still missing
+  and six resolve only to a function. No cross-version comparison.
+- [w] D317 evidence merged in `e2eb2cc7`. Drawing and checks confirmed the
+  second inheritance query. Main did not repeat their disassembly. Identifying
+  the owner's parent and property registration still blocks runtime behavior.
 - [x] main (Codex Astra, Extra High), 2027-01-01. W323 daylight merged in
   `92d3f793` after review by checks (Codex Astra, Extra High), 2027-01-01.
   Shows and checks verified both object tours at 0.1×, from 13:00 to 13:03,
