@@ -172,6 +172,8 @@ fn offset_at(exe: &Exe, address: u64) -> Option<i64> {
 pub struct Fields {
     pub rows: Vec<Row>,
     pub wrong: Vec<(usize, String)>,
+    /// More than one verified name for a location, e.g. two bits of one saved byte.
+    ambiguous: BTreeSet<(u64, Place)>,
 }
 
 impl Fields {
@@ -190,8 +192,14 @@ impl Fields {
                 let key = (row.table, row.place);
                 if let Some(&index) = known.get(&key) {
                     let first = &own.rows[index];
+                    let reason = if first.told() == row.told() {
+                        ""
+                    } else {
+                        own.ambiguous.insert(key);
+                        " (ambiguous, no formula label)"
+                    };
                     return Err(format!(
-                        "{}: line {} names the same place as {}",
+                        "{}: line {} names the same place as {}{reason}",
                         row.source(),
                         first.line,
                         first.told()
@@ -292,6 +300,9 @@ impl Objects {
             Node::Given(1) => &self.this,
             _ => self.made.get(&base)?,
         };
+        if tables.iter().any(|table| fields.ambiguous.contains(&(*table, place))) {
+            return None;
+        }
         let mut all = tables.iter().filter_map(|own| fields.of(*own, place)).map(Row::told);
         let first = all.next()?;
         all.all(|own| own == first).then_some(first)
@@ -507,8 +518,29 @@ mod tests {
         {
             assert_eq!(*line, expected);
             assert!(why.contains(name));
-            assert!(why.ends_with("line 3 names the same place as {CTrain.~Speed}"));
+            assert!(why.ends_with(
+                "line 3 names the same place as {CTrain.~Speed} (ambiguous, no formula label)"
+            ));
         }
+    }
+
+    #[test]
+    fn a_shared_offset_cannot_identify_which_saved_value_is_used() {
+        let exe = exe();
+        let read = Read::new(&exe, 0x1_4000_1000);
+        let id = read.lifter.loads[&0x1_4000_1000];
+        let Node::Load(address, _) = read.lifter.pool.node(id) else { panic!("expected load") };
+        let label = |other: &str| {
+            let fields = Fields::read(&file(&[FIELD, other]), &exe);
+            assert_eq!(fields.rows.len(), 1);
+            assert_eq!(fields.wrong.len(), 1);
+            let own = Objects::in_these(&fields, &exe, &read);
+            own.field_of(&fields, &read, address, 0)
+        };
+        assert_eq!(label(&FIELD.replace("Speed", "Velocity")), None);
+        assert_eq!(label(FIELD).as_deref(), Some("{CTrain.~Speed}"));
+        let invalid = FIELD.replace("Speed", "Velocity").replace("0x140001000", "0x140002000");
+        assert_eq!(label(&invalid).as_deref(), Some("{CTrain.~Speed}"));
     }
 
     #[test]
