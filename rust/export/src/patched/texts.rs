@@ -11,9 +11,10 @@ use super::words::{filled, plain, thousands};
 
 const FILES: usize = 40; // with the most bytes
 const LINES: usize = 200; // of each
-const LARGEST: u64 = 1_000_000;
+/// Bytes; larger ones are not compared line by line, here and by `versions`.
+pub const LARGEST: u64 = 2_000_000;
 const TRIED: usize = 4096; // bytes, to see whether it is text
-const TEXTS: [&str; 16] = [
+pub const TEXTS: [&str; 16] = [
     "xml", "json", "txt", "ini", "cfg", "csv", "yaml", "yml", "lua", "py", "md", "html", "js",
     "css", "tsv", "log",
 ];

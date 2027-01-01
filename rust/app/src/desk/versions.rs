@@ -2,7 +2,7 @@
 //! of app/anno_rda_extract.py.
 use std::path::Path;
 
-use anno_export::patched::is_text;
+use anno_export::patched::{LARGEST, is_text};
 use anno_files::extract::versions::{Version, save, versions};
 use anno_files::inspect::sha1;
 use anno_files::inspect::unified::{lines, unified};
@@ -11,7 +11,6 @@ use super::list::thousands;
 use crate::shelf::Shelf;
 
 const LINES: usize = 160; // of the differences of two versions
-const LARGEST: usize = 2_000_000; // bytes; larger ones are not compared line by line
 const AROUND: usize = 2; // equal lines by each change
 const SIGNS: usize = 12; // of a checksum
 
@@ -32,7 +31,7 @@ fn difference(old: &Version, new: &Version) -> Vec<String> {
         all.push("  the same".into());
         return all;
     }
-    let is_plain = |own: &Version| own.2.len() <= LARGEST && is_text(&own.2);
+    let is_plain = |own: &Version| own.2.len() as u64 <= LARGEST && is_text(&own.2);
     if !is_plain(old) || !is_plain(new) {
         let sum = |own: &Version| sha1(&own.2)[..SIGNS].to_string();
         all.push(format!("  no text, or too large: sha1 {} -> {}", sum(old), sum(new)));

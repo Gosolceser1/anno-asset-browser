@@ -1,14 +1,15 @@
 //! The part that Binary Ninja loads. It keeps the list of open views and, for every job in the queue, calls the
-//! library `tools/dev/binja/anno_binja.dll` of this project. That library is loaded as a copy and again whenever it
-//! changed, so new questions need no new start of Binary Ninja. Only that one file is ever loaded.
-use std::ffi::{CString, c_char, c_void};
+//! library `tools/dev/binja/anno_binja.dll` of this project (`place.rs` finds it). That library is loaded as a copy
+//! and again whenever it changed, so new questions need no new start of Binary Ninja. Only that one file is ever loaded.
+mod place;
+
+use std::ffi::{c_char, c_void};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
 /// The version of Binary Ninja's interface that the calls below belong to (`binja/src/core.rs`).
 const INTERFACE: u32 = 187;
-const LIBRARY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/dev/binja/anno_binja.dll");
 
 #[repr(C)]
 struct Destroyed {
@@ -34,7 +35,7 @@ unsafe extern "C" {
 #[link(name = "kernel32", kind = "raw-dylib")]
 #[allow(non_snake_case)]
 unsafe extern "system" {
-    fn LoadLibraryA(path: *const c_char) -> *mut c_void;
+    fn LoadLibraryW(path: *const u16) -> *mut c_void;
     fn GetProcAddress(library: *mut c_void, name: *const c_char) -> *mut c_void;
 }
 
@@ -62,12 +63,12 @@ type Run = unsafe extern "C" fn(*const *mut c_void, usize, *const u8, usize);
 
 fn load(from: &Path, to: &Path) -> Option<Run> {
     std::fs::copy(from, to).ok()?;
-    let path = CString::new(to.to_str()?).ok()?;
+    let path = place::wide(to);
     // SAFETY: both texts end with a 0 and outlive the calls. The library is only ever the project's
     // own `anno_binja.dll`, whose `anno_binja_run` has the signature `Run`; it is never unloaded,
     // so the function stays.
     unsafe {
-        let library = LoadLibraryA(path.as_ptr());
+        let library = LoadLibraryW(path.as_ptr());
         if library.is_null() {
             return None;
         }
@@ -104,6 +105,20 @@ fn give(run: Run, job: &str) {
     }
 }
 
+/// The answer to a job that nobody can take.
+fn refuse(own: &Path, job: &Path, why: &str) {
+    let Some(id) = job.file_stem().and_then(|own| own.to_str()) else { return };
+    let folder = own.join("answers");
+    let half = folder.join(format!("{id}.half"));
+    let _ = std::fs::create_dir_all(&folder);
+    // The job goes first: without it nobody else answers.
+    if std::fs::remove_file(job).is_ok()
+        && std::fs::write(&half, format!("ERROR\nthe plugin in Binary Ninja: {why}\n")).is_ok()
+    {
+        let _ = std::fs::rename(&half, folder.join(format!("{id}.txt")));
+    }
+}
+
 fn serve() {
     let own = std::env::temp_dir().join("anno-rda-extract").join("bn");
     let queue = own.join("waiting");
@@ -115,20 +130,30 @@ fn serve() {
     loop {
         std::thread::sleep(Duration::from_millis(100));
         for job in waiting(&queue) {
-            let changed = std::fs::metadata(LIBRARY).and_then(|file| file.modified()).ok();
+            let tools = match place::tools() {
+                Ok(own) => own,
+                Err(why) => {
+                    refuse(&own, &job, &why);
+                    continue;
+                }
+            };
+            let library = place::library(&tools);
+            let changed = std::fs::metadata(&library).and_then(|file| file.modified()).ok();
             if let Some(changed) = changed
                 && loaded.is_none_or(|(known, _)| known != changed)
             {
                 count += 1;
-                if let Some(run) =
-                    load(Path::new(LIBRARY), &copies.join(format!("anno_binja-{count}.dll")))
-                {
+                if let Some(run) = load(&library, &copies.join(format!("anno_binja-{count}.dll"))) {
                     loaded = Some((changed, run));
                 }
             }
             let text = std::fs::read_to_string(&job);
             // Without the library the job stays where it is, and the asking program says that nobody took it.
             let (Some((_, run)), Ok(text)) = (loaded, text) else { continue };
+            if let Err(why) = place::asks_ours(&text, &tools) {
+                refuse(&own, &job, &why);
+                continue;
+            }
             if std::fs::remove_file(&job).is_err() {
                 continue;
             }
@@ -173,4 +198,26 @@ pub extern "C" fn CorePluginInit() -> bool {
     }
     std::thread::spawn(serve);
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::refuse;
+
+    #[test]
+    fn a_job_that_nobody_can_take_gets_its_answer_once() {
+        let own = std::env::temp_dir().join(format!("anno-refuse-{}", std::process::id()));
+        let job = own.join("1-2.job");
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(&job, "id 1-2\n").unwrap();
+        refuse(&own, &job, "no folder");
+        let told = own.join("answers").join("1-2.txt");
+        let text = std::fs::read_to_string(&told).unwrap();
+        assert!(text.starts_with("ERROR\n") && text.contains("no folder"));
+        assert!(!job.exists());
+        std::fs::remove_file(&told).unwrap();
+        refuse(&own, &job, "no folder");
+        assert!(!told.exists(), "the job was gone: another one answers it");
+        std::fs::remove_dir_all(&own).unwrap();
+    }
 }

@@ -173,6 +173,9 @@ fn of_task(task: Task) -> &'static str {
     match task {
         Task::Order => "Show archive load order and live/deleted counts from the game index.",
         Task::Index => "Compare layered load order against the game index path by path.",
+        Task::InPatches => {
+            "What did the patches change in the files with this in their name? As a page."
+        }
         Task::InAssets => "Search for this on the Assets page.",
         Task::Named => "Has every .cfg of an extracted folder the files it names?",
         Task::Budget => "Audit the 32-byte descriptor chain and byte budget across archives.",

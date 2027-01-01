@@ -1,6 +1,7 @@
 //! What the jobs write into the Output page: amounts, tables, and how an extraction went, in the
 //! words of the Python program (app/job_bar.py, `_table` and the reports of
 //! app/anno_rda_extract.py).
+use anno_export::patched::date;
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -472,23 +473,6 @@ pub fn found(text: &str, all: &[Layers], most: usize) -> Vec<String> {
         );
     }
     lines
-}
-
-/// The date and the time (UTC) of so many seconds since 1970 (days to civil, H. Hinnant).
-fn date(seconds: u64) -> String {
-    if seconds == 0 {
-        return "-".into();
-    }
-    let (days, rest) = ((seconds / 86400) as i64 + 719_468, seconds % 86400);
-    let era = days.div_euclid(146_097);
-    let day_of_era = days.rem_euclid(146_097);
-    let year = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year + year / 4 - year / 100);
-    let shifted = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted + 2) / 5 + 1;
-    let month = if shifted < 10 { shifted + 3 } else { shifted - 9 };
-    let year = year + era * 400 + i64::from(month <= 2);
-    format!("{year:04}-{month:02}-{day:02} {:02}:{:02}", rest / 3600, rest % 3600 / 60)
 }
 
 pub fn layers(name: &str, all: &[Layer]) -> Vec<String> {
