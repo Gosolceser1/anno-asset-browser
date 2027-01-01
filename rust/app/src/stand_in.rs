@@ -83,6 +83,7 @@ pub fn model() -> Model {
         folder: None,
         plot: Vec::new(),
         tour: None,
+        seen: None,
         area: Default::default(),
         reach: None,
         is_on_ground: false,

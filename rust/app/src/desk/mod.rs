@@ -68,6 +68,7 @@ pub(crate) mod piece;
 mod placed;
 pub mod plot;
 mod popup;
+mod portrait_view;
 mod projects;
 mod readable;
 mod report;
@@ -774,7 +775,10 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
                         model
                     })
             }
-            false => farms::opened(&shelf, &file, picks, with),
+            false => farms::opened(&shelf, &file, picks, with).map(|mut model| {
+                model.seen = portrait_view::of(&shelf, &file);
+                model
+            }),
         };
         steps::ends();
         let read = read.map(|mut model| {

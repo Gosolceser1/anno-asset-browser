@@ -43,7 +43,7 @@ const RARE: &str = "Sounds of what does not happen here";
 
 /// The lists that are heard when one does it: in the build mode (`acts`), at the end of a plan,
 /// and where a building comes down. The names of Anno 1800, then those of Anno 117.
-const DONE: [&str; 23] = [
+const DONE: [&str; 25] = [
     "constructionsounds/buildfailed",
     "constructionsounds/buildmovestart",
     "constructionsounds/buildmovesuccess",
@@ -67,15 +67,16 @@ const DONE: [&str; 23] = [
     "obj_selfdestroy",
     "obj_ruinedowned",
     "obj_ruinedbycombat",
+    "buildingrepaired",
+    "obj_repaired",
 ];
 /// What belongs to an event that this program does not have: another player builds, a house is ill.
 /// And what `acts::Act::what` has no proof for: such a list goes to `DONE` when it does.
-const EVENTS: [&str; 6] = [
+const EVENTS: [&str; 5] = [
     "constructionsounds/",
     "constructionstreetsounds/",
     "multiplayerbuildingsounds/",
     "incidentsounds/",
-    "buildingrepaired",
     "obj_",
 ];
 
@@ -644,7 +645,7 @@ mod tests {
         };
         assert_eq!(plays(&own.once_lines(Heads::Stays)), [2]);
         let Line::Inside(_, rare) = own.rare() else { panic!("no line leads to them") };
-        assert_eq!(plays(&rare), [0, 1, 3, 4, 5]);
+        assert_eq!(plays(&rare), [0, 1, 3, 4]);
     }
 
     #[test]
