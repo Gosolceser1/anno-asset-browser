@@ -2,6 +2,7 @@
 //! app/burn_loose.py. A statue whose feet have burned away does not keep its spear up. The rest
 //! of the model is split into the pieces that still hold together; a small one that reaches
 //! neither the ground nor another piece, but did before, is loose.
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use anno_effects::shape::Way;
@@ -296,6 +297,13 @@ struct Held {
 
 const ANYTHING: usize = usize::MAX;
 
+/// The lower one first, then by all three. A place that is no number (the mesh of a mod) has its
+/// order too. Plus 0 makes -0 to 0: both are the same place.
+fn by_height(a: &Way, b: &Way) -> Ordering {
+    let along = |axis: usize| (a[axis] + 0.0).total_cmp(&(b[axis] + 0.0));
+    a[1].total_cmp(&b[1]).then_with(|| along(0)).then_with(|| along(1)).then_with(|| along(2))
+}
+
 impl Held {
     #[allow(clippy::too_many_arguments)] // all of it is what `left_hanging` found
     fn of(
@@ -319,7 +327,7 @@ impl Held {
         let mut at: HashMap<[i64; 2], Vec<usize>> = HashMap::new();
         for (&root, points) in small {
             let mut points = points.clone();
-            points.sort_by(|a, b| a[1].total_cmp(&b[1]).then(a.partial_cmp(b).unwrap()));
+            points.sort_by(by_height);
             points.dedup();
             let each = points.len().div_ceil(MOST_ENDS);
             let ends: Vec<Way> = points.into_iter().step_by(each).collect();
@@ -422,6 +430,21 @@ mod tests {
     fn hole() -> Hole {
         let burn = Burn { ragged: 0.0, cell: 1.0, charred: 0.1 };
         Hole { centre: [0.0, 5.0, 0.0], radius: 1.0, burn }
+    }
+
+    #[test]
+    fn a_place_that_is_no_number_does_not_stop_it() {
+        let some = [-1.0, -0.0, 0.0, 2.0];
+        let all = || some.iter().flat_map(move |&x| some.map(move |y| [x, y]));
+        let all: Vec<Way> = all().flat_map(|[x, y]| some.map(|z| [x, y, z])).collect();
+        // Among numbers it is the order that it was before.
+        let before = |a: &Way, b: &Way| a[1].total_cmp(&b[1]).then(a.partial_cmp(b).unwrap());
+        for a in &all {
+            assert!(all.iter().all(|b| by_height(a, b) == before(a, b)), "{a:?}");
+        }
+        let mut broken = [[f64::NAN, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, f64::NAN, 0.0]];
+        broken.sort_by(by_height);
+        assert_eq!(broken[0], [0.0, 1.0, 0.0]);
     }
 
     fn triangle(corners: [Way; 3]) -> Triangle {

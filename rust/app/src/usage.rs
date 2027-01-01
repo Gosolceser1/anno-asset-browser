@@ -6,9 +6,10 @@ const ASKS: [&str; 2] = ["--help", "-h"];
 /// These begin a line that has its own words, and says itself which of them it does not know.
 const OWN_WORDS: [&str; 2] = ["--extract", "--ask"];
 /// The words of the program with a window, and of `--check`; the test below finds a missing one.
-const KNOWN: [&str; 48] = [
+const KNOWN: [&str; 49] = [
     "--area",
     "--as-from",
+    "--as-window",
     "--called",
     "--chain",
     "--check",
@@ -83,6 +84,7 @@ anno_asset_browser --model <game> <file on the disk> opens a modder's .cfg, or a
 anno_asset_browser --extract <game> <into> [words]  writes files of the game, without a window
 anno_asset_browser --ask <question> <game> [about]  answers one question of the page Tools
 anno_asset_browser --check [picture.tga]            draws without a window and says how it went
+    [--show <name> <second> --as-window]            a show that waits for its camera, as in the window
 anno_asset_browser --list-installs                  names the games it finds on this computer
 anno_asset_browser --version                        says which build this is
 anno_asset_browser --help                           shows this

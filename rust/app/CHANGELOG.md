@@ -14,6 +14,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Trees can be planted in the build mode, in every kind the game offers (Anno 1800 fifteen, Anno 117 three). In the picture they are still marks.
 - The building's card shows three more numbers of the game.
 - Anno 117: walls and hedges keep their outline while you lay them.
+- Anno 117: walls, palisades, hedges, garden walls, colonnades and aqueducts from the build menu stay where they are laid, with corners, branches, slanted runs and ends, each with the pieces of its own kind. They vanished before.
+- Anno 117: a gate that is laid in such a wall stands in it, turned along it, with the wall closed on both sides. The gate of the hedge is an opening between two hedge ends: that is how the game ships it.
 - Anno 1800: sounds come from up to eight speakers, as the game sets them. Not heard on more than two.
 - The style check of a mod also says how many people, particles and sounds an object has for each tile of ground, beside the game's own buildings of its kind, and whether the pictures of small props have the game's format and sizes.
 - Blender: pools, pits and docks are open (the picture on the ground ends at the hole). People walk their whole way around a building with their movements, as in the window.
@@ -64,7 +66,13 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 1800: rails are laid as in the game: straight, bend, T, cross, end, a single tile, and a track that crosses a dirt road or a paved street. Two tracks pulled side by side stay two tracks.
 - Anno 1800: the panel of an object says what influence it costs and what it costs while it is paused. Skins have the name and the text that the player sees (both games).
 - The build window shows kinds of trees and animals by the game's own name ("Turpentine Trees") where it had a file name.
-- What did a patch change? Tools > Look inside the archives > Find a file has the button "In patches": type a word (aqueduct, wall) and a page opens that says patch by patch, the oldest first and each with its date, which files with that word in their name it replaced, added or took away, and for texts which lines changed. The same change in many files is said once, and files that were only stored again with the same bytes are named apart. The page is one file that you can send on: no folder of your PC stands on it. In a terminal: `--ask patched <game folder> <word> [archive] [--report <to.html>]`.
+- What did a patch change? Tools > Look inside the archives > Find a file has the button "In patches": type a word (aqueduct, wall) and a page opens that says patch by patch, the oldest first and each with its date, which files with that word in their name it replaced, added or took away, and for texts which lines changed. With nothing in the field the page tells every patch, with a search field; a change shows its first 60 lines and says how many more there are. The same change in many files is said once, and files that were only stored again with the same bytes are named apart. The page is one file that you can send on: no folder of your PC stands on it. In a terminal: `--ask patched <game folder> [word | all] [archive] [--report <to.html>]`.
+- What did the game's settings say before? In a terminal, `--ask settings-changes <game folder> <older> [word or number] [--report <to.html>]` tells which assets are new, gone or changed since an older assets.xml, each value with the old and the new one; what many assets share is said once. "Older" is a file, a folder that has one, or an archive: Anno 1800 keeps 25 versions of its settings (`data31.rda..data32.rda`), Anno 117 keeps only today's, so there it needs the settings of an older version from you. It also compares the lists of names (datasets.xml), the templates, the defaults (properties.xml) and the English texts where the older version has them, and says once where a part looks like it only got a new name.
+- `--mod <new folder>` with that question writes a small mod that puts the old values back. It is never written into the game's folder or where a game takes its mods from.
+- For testing: with `--as-window` a show drawn by `--check --show` begins when the film camera is there, as in the window.
+- Anno 1800: one hears people speak near markets, mines, farms, harbours and homes, now and then, in the language that is picked (English, French, German or Russian), as in the game.
+- Anno 1800: many equal buildings close together are one fuller sound from further away, with the recording the game has for that; who comes near hears the nearest one alone. Such a group can also be quieter than one building alone (the Beekeeper, by up to 27 dB): that is the game's own recording for the group.
+- For who decodes the games: the research tool writes one value out as one whole formula with the tag each part comes from (`whole`), tells who runs a function as a tree (`up`), checks a doc against today's program (`confirm`), finds our addresses again after an update of a game (`rebase`), and lists every setting of both games (`settings`: 12,056 of Anno 1800, 15,298 of Anno 117). It also finds a game that Ubisoft Connect, the Epic launcher or the game's own installer put on the computer.
 
 ### Changed
 - Anno 1800: a crowd of the same sounds no longer piles up. Each kind has a limit in the game's sound files (7,566 of 20,896 sounds); when more want to play, those that count least go, as in the game.
@@ -89,6 +97,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The sound of a repaired building left the Sound menu's "Sounds of what does not happen here": one hears it when a building is repaired.
 - Build mode: the frame you pull over several buildings, and the borders of those it chose, have the colours of the game's own move tool: green in Anno 1800, orange in Anno 117.
 - "Versions" of a file and the page of patched files have one limit for a text that is compared line by line (2,000,000 bytes); a larger one is named and not compared.
+- Chains: where the game says how many modules a building needs to work at its best, it gets so many, and not the most that may be built.
+- Build menu: a building that has an icon for that menu alone gets it (8 houses and others of Anno 1800, 41 buildings of Anno 117); its card keeps the usual one.
 
 ### Fixed
 - Blender: saving a building with many people could take many minutes.
@@ -133,6 +143,11 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 117: the grass round trees has its soft edge again.
 - Anno 1800: the three oil wagons of a goods train stand behind the engine at the game's distance, also with its skins. The plain engine no longer shows the seven wagons of an old object.
 - Anno 117: an object without a base no longer takes values from the game's test object with the number -1.
+- "In patches": a file that is called a text and holds other data says so; a name with three dashes or more no longer breaks the remark in the mod that `--mod` writes.
+- Anno 1800's chains with oil or gas (electricity, fuel): each refinery has its oil pump beside it and each gas mine its gas pump. Before, they stood alone.
+- Where the film camera comes down to a field, a roof or another flat object, it slows down softly. Before, it stopped sinking from one picture to the next.
+- For mods: a burning hole in a building whose model holds a broken number no longer ends the program.
+- A street of Anno 117 that goes round a bend is whole in an exported GLB and in Blender. Its bent pieces were missing there, so the street had holes.
 
 ### Faster
 - The first object after the start opens about a second sooner, because its ground is made behind the start page (Anno 1800 2.9 to 1.9 s, Anno 117 2.8 to 1.45 s). It costs about 200 MB of memory at its most.
@@ -143,9 +158,10 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
-- "In patches": what the game's settings (assets.xml) said before a patch is not on the page yet (Anno 117's archives hold only today's settings, Anno 1800's hold 25 versions); changes that are nearly the same in many .cfg files are told file by file; a file with a text's name whose bytes are no text is named without its reason.
-- Blender: streets of Anno 117 have no bends there yet, and trees painted into a scene are not in the file.
-- Anno 117: walls and hedges from the build menu vanish when they are laid.
+- "In patches": changes that are nearly the same in many .cfg files are told file by file. The page of one large patch with every change (Anno 117's 3.0: about 175 MB) is too heavy for a browser: ask with a word, or take the one page of all patches.
+- Blender: trees painted into a scene are not in the file. A bend of an Anno 117 street with a picture on the ground (a decal) was not tried there.
+- Anno 117: an aqueduct lies too low: the grass of its pillars' feet is up at the water, and the pillars go down below the ground.
+- Anno 117: a street that crosses a wall gets no gate by itself.
 - Carts drive on where a tile of a chain's street was taken away. A chain that was saved with all its streets taken away has them again after loading.
 - Anno 117: the painted ground of a chain can end before the street does (Hemp chain).
 - Blender: trails behind a shot or a ship are not in the file (told by that name).

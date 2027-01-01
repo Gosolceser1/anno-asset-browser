@@ -1175,3 +1175,26 @@ byte **`[[0x1472e72e8]+0x410] != 0`** (`cmp byte [rax+410h],0` at `0x1425f0cd1`)
     shipped; not traced). Sky geometry techniques 0-3 are dispatched from 0x142485d40 as now proven in §10.4A.
   - Whether command 0x11b writes V+0xb38 only (immediate) or also V+0x98 directly (protected body); the
     evaluator roles V+0xb38 (held), V+0x15d8 (incoming) are proven from plain code.
+
+## Shadows of clouds on what stands below (D27 f)
+
+Read by drawing (Opus 5.6, Medium), 2026-12-31, in today's shipped shaders and `Anno117.exe`. Waits: our light of Anno 117; one
+sees patches of light and shade wander over a building, as Anno 1800 has them already (`cloudy.rs`).
+
+- **From the light document:** `ShadowCutoffHeight`, `CloudShadowIntensity` (day), `CloudShadowIntensityNgt` (night), `WeatherMap`.
+- **Map of what the sun sees** (`csVolumetricShadow`, environment.fx), for each texel of the shadow map: a ray from the top of the clouds
+  along the sun down to what the shadow map has there. Steps: first s = min(4, way / 64), then each s + 0.02 * (way so far); a
+  sample in each at a random share; until the way is done, 256 samples or a sum of 5. Clouds count only on the first
+  (top - `ShadowCutoffHeight`) / sun height of the way. cloud = exp(-sum(step * `SampleCloudDensity`(place, level 0))), fog likewise.
+- **Smoothed** (`csBlurTransmittanceMap`): along x, then y: 0.227027 * middle + 0.316216 * (at +-1.384615 texels) + 0.070270 * (at +-3.230769).
+- **In the light** (`GetShadow`, functions_shadow.fxh): shadow *= lerp(least, 1, clear). least = lerp(1 - night, 1 - day, t), each at
+  least 0; t = smooth(p / 0.2) * smooth((1 - p) / 0.2) with p the share of the day that is over (`cTimeOfDay.z`), 0 at night. clear =
+  1 - (1 - cloud * fog) near the camera; over the last 200 m of `cShadowMaxDistance` the weather map alone takes over:
+  LinearStep(0, 0.5, its red where the ray to the sun meets `cCloudLayerHeight`).
+- **No cloud shadow** in the pass for portraits (`GCF_PORTRAIT_PASS`), and none while `GCF_CLOUDS` is off.
+- **How the clouds move** (`0x142571f40`, each frame; the scrolls stand at +0x130 to +0x14c): weather = frac((weather * w + dt * v) / w), w the width of the weather map (+0x164),
+  v the way of the wind along x and z (+0x128, +0x12c); base noise += dt * (v + (+0x174) * wind), up (+0x174) * dt; curl the same with +0x170.
+- **The wind** (`0x142573450`): v = 2 * strength * (cos a, sin a) in tiles a second (`0x1425734f7`, `0x142573507`); a = the document's angle + the
+  scheduler's (+0x4c), strength = (gust + 1) * `WindStrength` + the scheduler's (+0x40), kept in 0..4. Width w = 1250 (0x449c4000 at
+  `0x142570dd7`), (+0x170) = 0.75, (+0x174) = 0.1 (`0x142570d50`, `0x142570d5a`).
+- **Open:** what the scheduler (+0x40, +0x4c) gives on an ordinary day.

@@ -963,7 +963,8 @@ section 8 are installed today: 301 and 302.
 - **10 of 10 agree**: every archive has one published version with its number, in the same order, and no archive is newer than
   the announcement of its version. The installed program `Anno117.exe` was written on 2026-12-10, the day 3.0.2 was announced
   (it carries no version number of its own: its file properties are empty).
-- **Published without an archive of its own**: Hotfix 3.0.1.1 (both sources, 2026-11-20), and every version before 1.5 (on
+- **Published without an archive of its own**: Hotfix 3.0.1.1 (both sources, 2026-11-20), a hotfix for the launch problems
+  of 1.5 (Steam, 2026-05-01; only its title was read), and every version before 1.5 (on
   Steam: 1.3 on 2025-12-16, 1.3.2 on 2026-01-29, 1.4 on 2026-02-19, 1.4.1 on 2026-03-05). What those changed lies in the base
   archives as they are installed today, so the patch finder cannot tell it apart. INFERRED, from there being no archive: the
   hotfix changed the program or the settings archive (`config.rda`, newest file 2026-11-27) and no other file.

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?title?></title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0 auto; max-width: 1100px; padding: 28px 20px 60px; background: #14181d; color: #dfe5ea;
+       font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 6px; }
+h2 { font-size: 17px; margin: 26px 0 6px; }
+input { width: 100%; box-sizing: border-box; padding: 9px 12px; margin: 14px 0; font: inherit; color: inherit;
+        background: #0e1115; border: 1px solid #3a444e; border-radius: 6px; }
+.meta { color: #93a0ab; font-size: 13px; }
+details { margin: 6px 0; border-top: 1px solid #2c343c; padding-top: 6px; }
+summary { cursor: pointer; overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; font: 13px/1.5 Consolas, monospace; }
+td { padding: 3px 12px 3px 0; vertical-align: top; overflow-wrap: anywhere; }
+td:first-child { width: 50%; }
+.add { color: #86d39a; }
+.del { color: #ef9a8f; }
+</style>
+</head>
+<body>
+<h1><?title?></h1>
+<p><?head?></p>
+<p class="meta">Made <?generated?> by the Anno Asset Browser. An asset is known by its number (GUID). Red is the older
+value, green the newer one; "-" stands where there is none. A place is one
+value, one entry of a list or one part that came or went whole: each counts once. A mod that puts an old
+value back helps only where the game of today still reads that value: one whose name is new now may be read no more.
+Nobody has tried such a mod in the game yet.</p>
+<?problems?>
+<input id="filter" type="search" placeholder="Show only assets with this in their name, number, template or values" aria-label="Filter">
+<section id="place"></section>
+<script id="data" type="application/json"><?data?></script>
+<script>
+const all = JSON.parse(document.getElementById("data").textContent);
+const place = document.getElementById("place");
+const make = (tag, text, kind) => {
+  const own = document.createElement(tag);
+  if (text !== undefined) own.textContent = text;
+  if (kind) own.className = kind;
+  return own;
+};
+const table = (rows) => {
+  const own = make("table");
+  for (const [path, was, is] of rows) {
+    const row = make("tr");
+    row.append(make("td", path), make("td", was === null ? "-" : was, "del"), make("td", is === null ? "-" : is, "add"));
+    own.append(row);
+  }
+  return own;
+};
+const part = (title, list, draws, tag = "h2") => {
+  if (!list.length) return;
+  place.append(make(tag, title + ": " + list.length.toLocaleString("en")));
+  const button = make("button");
+  let at = 0;
+  const more = () => {
+    for (const end = Math.min(at + 200, list.length); at < end; at++) button.before(draws(list[at]));
+    button.textContent = (list.length - at).toLocaleString("en") + " more…";
+    button.hidden = at >= list.length;
+  };
+  button.onclick = more;
+  place.append(button);
+  more();
+};
+const name = (own) => (own.name || "without a name") + " (" + own.guid + (own.template ? ", " + own.template : "") + ")";
+const show = () => {
+  const word = document.getElementById("filter").value.trim().toLowerCase();
+  const has = (own) => !word || JSON.stringify(own).toLowerCase().includes(word);
+  place.replaceChildren();
+  const changed = all.changed.filter(has);
+  const alone = word ? changed : changed.filter((own) => own.same === undefined);
+  part("Went here and came there in the same assets", all.renamed.filter(has), (own) => {
+    const box = make("details");
+    box.append(make("summary", own[0]), table(own[1].map(([count, was, is]) => [count + (count === "1" ? " asset" : " assets"), was, is])));
+    return box;
+  });
+  if (!word) {
+    part("Changed only in the same places", all.same.map((places, at) => [places, changed.filter((own) => own.same === at)]), (own) => {
+      const box = make("details");
+      box.append(make("summary", own[1].length.toLocaleString("en") + " assets: " + own[0]));
+      let isFilled = false;
+      box.addEventListener("toggle", () => {
+        if (!box.open || isFilled) return;
+        isFilled = true;
+        for (const one of own[1]) box.append(make("div", name(one)), table(one.rows));
+      });
+      return box;
+    });
+  }
+  part("Changed", alone, (own) => {
+    const box = make("details"), head = make("summary", name(own) + " ");
+    head.append(make("span", own.rows.length + (own.rows.length === 1 ? " change" : " changes"), "meta"));
+    box.append(head);
+    let isFilled = false;
+    const fill = () => { if (box.open && !isFilled) { isFilled = true; box.append(table(own.rows)); } };
+    box.addEventListener("toggle", fill);
+    box.open = alone.length <= 30;
+    fill();
+    return box;
+  });
+  part("Added", all.added.filter(has), (own) => make("div", name(own)));
+  part("Taken away", all.gone.filter(has), (own) => make("div", name(own)));
+  if (!word) {
+    part("Most frequent changes", all.often, (own) => table([[own[0] + "   (" + own[3] + " assets)", own[1], own[2]]]));
+  }
+  for (const own of all.lists) {
+    const entry = (one) => {
+      const box = make("details");
+      box.append(make("summary", one.name));
+      if (one.rows.length) box.append(table(one.rows));
+      return one.rows.length ? box : make("div", one.name);
+    };
+    const lists = [["Changed", own.changed], ["Added", own.added], ["Taken away", own.gone]].map(([title, list]) => [title, list.filter(has)]);
+    if (word && !lists.some((one) => one[1].length)) continue;
+    place.append(make("h2", own.head));
+    for (const [title, list] of lists) part(title, list, entry, "h3");
+  }
+  if (!place.children.length) place.append(make("p", "Nothing was changed there"));
+};
+let waits;
+document.getElementById("filter").addEventListener("input", () => { clearTimeout(waits); waits = setTimeout(show, 250); });
+show();
+</script>
+</body>
+</html>

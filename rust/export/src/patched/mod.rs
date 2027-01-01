@@ -1,9 +1,12 @@
 //! "Patched files": what the archives of a game replace, as a page for the browser, with a page of the texts and one
 //! of the pictures that the newest archive changed. The twin of the command `overwrites --focus latest
 //! --content-diffs --visual-diffs --html` of app/anno_rda_extract.py.
+mod all;
 mod images;
 mod named;
+mod new_names;
 mod page;
+pub mod ruled;
 mod scaled;
 mod texts;
 mod words;

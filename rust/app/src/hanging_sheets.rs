@@ -150,7 +150,8 @@ fn sheet(points: &[[f64; 3]], normals: &[[f64; 3]]) -> Option<Sheet> {
     let along = 0.5 * (2.0 * sum(0, 1)).atan2(sum(0, 0) - sum(1, 1));
     let [mut x, mut z] = [-along.sin(), along.cos()];
     let across = away.iter().map(|own| own[0] * x + own[1] * z);
-    let thick = across.clone().fold(f64::NEG_INFINITY, f64::max) - across.fold(f64::INFINITY, f64::min);
+    let thick =
+        across.clone().fold(f64::NEG_INFINITY, f64::max) - across.fold(f64::INFINITY, f64::min);
     if thick > THIN * long {
         return None;
     }

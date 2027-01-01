@@ -447,7 +447,7 @@ impl Dust {
     }
 
     /// Clouds of that *kind*, as many as there is room for. *goes_down*: with its body.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments)] // each is one thing that a cloud goes by
     fn raise(
         &mut self,
         scene: &Scenery,

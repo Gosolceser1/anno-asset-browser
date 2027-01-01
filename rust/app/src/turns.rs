@@ -18,6 +18,8 @@ const ROOM: usize = 8 << 20;
 const AT_ONCE: usize = 64 << 10; // of them are there from the beginning
 const NAP: Duration = Duration::from_millis(1);
 
+// SAFETY: names, arguments and results as winbase.h of Windows declares them (a BOOL is an i32,
+// a SIZE_T a usize).
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn IsThreadAFiber() -> i32;
@@ -119,7 +121,7 @@ fn pauses(is_waiting: bool) -> bool {
 /// The longest turns of the last work, for a check: milliseconds, and the place where each ended.
 pub fn longest(count: usize) -> Vec<String> {
     let mut all = TURNS.take();
-    all.sort_by(|a, b| b.0.cmp(&a.0));
+    all.sort_by_key(|own| std::cmp::Reverse(own.0));
     let own = all.iter().take(count);
     let one = |(took, by): &(Duration, Where)| {
         let file = by.file().rsplit(['/', '\\']).next().unwrap_or_default();
