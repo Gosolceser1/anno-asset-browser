@@ -62,6 +62,16 @@ pub enum Lost {
     Deep,
 }
 
+impl What {
+    pub fn said(self) -> String {
+        match self {
+            Self::Reads => "reads".into(),
+            Self::Writes => "writes".into(),
+            Self::Hands(to) => format!("hands its address to {to:#x}"),
+        }
+    }
+}
+
 impl Lost {
     pub fn said(self) -> &'static str {
         match self {
@@ -154,26 +164,28 @@ impl<'a, 'b> Way<'a, 'b> {
     }
 }
 
+/// What one goes along with while following: where one was, and what was found.
+struct Trail<'a> {
+    exe: &'a Exe,
+    /// Small functions whose calls stay calls.
+    apart: &'a [u64],
+    seen: HashSet<(u64, From, i64)>,
+    found: Found,
+}
+
 /// Follows what begins *from* in *function*; *base*: how far behind the beginning of the group that is.
-fn follow(
-    exe: &Exe,
-    function: u64,
-    from: &From,
-    base: i64,
-    deep: usize,
-    seen: &mut HashSet<(u64, From, i64)>,
-    found: &mut Found,
-) {
-    if !seen.insert((function, from.clone(), base)) {
+fn follow(trail: &mut Trail, function: u64, from: &From, base: i64, deep: usize) {
+    let (exe, apart) = (trail.exe, trail.apart);
+    if !trail.seen.insert((function, from.clone(), base)) {
         return;
     }
     let size: u64 = exe.whole_function(function).iter().map(|own| own.1 - own.0).sum();
     if deep == 0 || size > LONGEST {
-        found.lost.insert((Lost::Deep, function, function));
+        trail.found.lost.insert((Lost::Deep, function, function));
         return;
     }
-    found.functions.insert(function);
-    let read = Read::new(exe, function);
+    trail.found.functions.insert(function);
+    let read = Read::with(exe, function, apart);
     let way = Way::new(&read, from);
     let pool = &read.lifter.pool;
     // What is read: every formula of something in memory whose address leads into the group.
@@ -182,7 +194,13 @@ fn follow(
         for field in way.of(address) {
             let at = at.unwrap_or(function);
             let field = base + field;
-            found.uses.insert(Use { field, size: kind.size(), function, at, what: What::Reads });
+            trail.found.uses.insert(Use {
+                field,
+                size: kind.size(),
+                function,
+                at,
+                what: What::Reads,
+            });
         }
     }
     let mut next = Vec::new();
@@ -191,10 +209,16 @@ fn follow(
             Event::Store { at, to, kind, value } => {
                 for field in way.of(*to) {
                     let (field, size) = (base + field, kind.size());
-                    found.uses.insert(Use { field, size, function, at: *at, what: What::Writes });
+                    trail.found.uses.insert(Use {
+                        field,
+                        size,
+                        function,
+                        at: *at,
+                        what: What::Writes,
+                    });
                 }
                 if kind.size() == 8 && !way.of(*value).is_empty() {
-                    found.lost.insert((Lost::Kept, function, *at));
+                    trail.found.lost.insert((Lost::Kept, function, *at));
                 }
             }
             Event::Call { at, target, given, more, .. } => {
@@ -206,13 +230,13 @@ fn follow(
                                 next.push((own, GIVEN[index], base + field, *at));
                             }
                             Target::Read(_) => {
-                                found.lost.insert((Lost::Table, function, *at));
+                                trail.found.lost.insert((Lost::Table, function, *at));
                             }
                         }
                     }
                 }
                 if more.iter().any(|own| !way.of(*own).is_empty()) {
-                    found.lost.insert((Lost::Stack, function, *at));
+                    trail.found.lost.insert((Lost::Stack, function, *at));
                 }
             }
             _ => {}
@@ -222,15 +246,15 @@ fn follow(
         if let End::Back { at, plain, .. } = &block.end
             && !way.of(*plain).is_empty()
         {
-            found.lost.insert((Lost::Back, function, *at));
+            trail.found.lost.insert((Lost::Back, function, *at));
         }
     }
     drop(read);
     for (own, register, field, at) in next {
-        follow(exe, own, &From::Given(register), field, deep - 1, seen, found);
+        follow(trail, own, &From::Given(register), field, deep - 1);
         // A field that is handed over by its address counts as used here too.
         if field > 0 {
-            found.uses.insert(Use { field, size: 0, function, at, what: What::Hands(own) });
+            trail.found.uses.insert(Use { field, size: 0, function, at, what: What::Hands(own) });
         }
     }
 }
@@ -243,12 +267,30 @@ pub fn of(exe: &Exe, calls: &Calls, getters: &[u64]) -> Found {
             sites.entry(exe.owner(site)).or_default().push(site);
         }
     }
+    let sites: Vec<(u64, Vec<u64>)> = sites.into_iter().collect();
+    let some = |part: &[(u64, Vec<u64>)]| {
+        let (seen, found) = (HashSet::new(), Found::default());
+        let mut trail = Trail { exe, apart: getters, seen, found };
+        for (function, own) in part {
+            let mut own = own.clone();
+            own.sort_unstable();
+            follow(&mut trail, *function, &From::Calls(own), 0, DEEP);
+        }
+        trail.found
+    };
+    // The map asks for many groups at once: only what has very many callers is worth being shared out.
+    let share = if sites.len() > MANY { sites.len().div_ceil(AT_ONCE) } else { MANY };
+    let some = &some;
     let mut found = Found::default();
-    let mut seen = HashSet::new();
-    for (function, mut own) in sites {
-        own.sort_unstable();
-        follow(exe, function, &From::Calls(own), 0, DEEP, &mut seen, &mut found);
-    }
+    thread::scope(|scope| {
+        let parts: Vec<_> =
+            sites.chunks(share).map(|part| scope.spawn(move || some(part))).collect();
+        for own in parts.into_iter().filter_map(|own| own.join().ok()) {
+            found.uses.extend(own.uses);
+            found.lost.extend(own.lost);
+            found.functions.extend(own.functions);
+        }
+    });
     // Eight bytes that are taken apart later stand as two of four too: what one instruction reads is told once.
     let all: Vec<Use> = found.uses.iter().copied().collect();
     found.uses.retain(|own| {
@@ -318,18 +360,20 @@ pub fn names(exe: &Exe, reader: u64) -> (BTreeMap<i64, Vec<String>>, Vec<String>
     (names, without)
 }
 
+const MANY: usize = 100; // functions that one goes through alone
 const BRIEF: usize = 6; // uses in a short answer
 const SHOWN: usize = 12; // functions of a field, when all fields are told
 
 /// The line of a function's short form at a place, and what it says there.
-fn lines(exe: &Exe, all: &BTreeSet<(u64, u64)>) -> HashMap<(u64, u64), String> {
+/// By function and place the line of the short form in which that instruction's value is used.
+pub fn lines(exe: &Exe, all: &BTreeSet<(u64, u64)>) -> HashMap<(u64, u64), String> {
     let mut by: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
     all.iter().for_each(|own| {
         by.entry(own.0).or_default().insert(own.1);
     });
     let functions: Vec<_> = by.into_iter().collect();
     let one = |(function, places): &(u64, BTreeSet<u64>)| {
-        let told = brief::told(exe, *function, &Notes::default(), true).unwrap_or_default();
+        let told = brief::lines(exe, *function);
         let lines: Vec<(u64, &str)> = told
             .lines()
             .filter_map(|own| {
@@ -363,7 +407,7 @@ pub fn how_many(count: usize) -> String {
     }
 }
 
-fn cut(line: &str) -> String {
+pub fn cut(line: &str) -> String {
     match line.char_indices().nth(WIDE) {
         Some((at, _)) => format!("{} ...", &line[..at]),
         None => line.to_owned(),
@@ -454,11 +498,7 @@ pub fn told(exe: &Exe, wanted: &str, notes: &Notes, is_brief: bool) -> Result<St
         let most = if is_brief { BRIEF } else { usize::MAX };
         let more = uses.len().saturating_sub(most);
         for own in uses.into_iter().take(most) {
-            let what = match own.what {
-                What::Reads => "reads".into(),
-                What::Writes => "writes".into(),
-                What::Hands(to) => format!("hands its address to {to:#x}"),
-            };
+            let what = own.what.said();
             let line = lines.get(&(own.function, own.at)).map_or("", |own| own);
             let _ = writeln!(told, "  {:#x} in {:#x} {what}: {}", own.at, own.function, cut(line));
         }
