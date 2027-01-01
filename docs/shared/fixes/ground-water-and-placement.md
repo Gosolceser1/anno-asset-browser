@@ -987,6 +987,11 @@ Re-checked in the installed exe (existing detail: `docs/shared/engine/feedback-a
 > - WRONG, 2026-12-30: 230D's summary "`1/(1+n)` where `n` counts ... including self": two circles give 1/2 each, not 1/3.
 > - confirmed 2026-12-30, Anno 117, `BuildingRestriction`: `(R_held + R_other)² > dx² + dz²` for every object whose category has its bit in `CheckAgainstList` (`0x1434fab59`..`0x1434fabc4`); `R` with the towers' reduction
 >   (`0x1434fae60`); along streets `D = S + S * P / 100` (`0x143409772`) and the way may be `max(0, D - 3)` long (`0x1434162d0`).
+> - confirmed 2026-12-31, Anno 117, `BuildingRestriction`, read again whole for the build mode (window): `0x1434fa650` goes through all objects with property 370 (`0x1434fa6bb`), leaves out those it is
+>   given to leave out (`0x1434faaa5`), takes the category of each (+0x14; 4 or more is an error, `0x1434fab62`), asks for its bit in the held one's `CheckAgainstList` (`bt`, `0x1434fab7c`) and refuses at
+>   `(R_held + R_other)² > dx² + dz²`, in tiles (`0x1434fabc0`, `ja`): circles that only touch are allowed. `R` (`0x1434fae60`) is `RestrictionRadius`; only for a tower of the military it is times
+>   `1 - sum(f[+0x10] / 100)`, kept in 0 to 1. Shipped: Villa 16 and Guest house 12 each refuse BOTH kinds, Tower 8 only towers; five assets say 24 or 36 themselves. Our program: not built yet, the
+>   place in the hand (`desk/town.rs`) is to turn red. Finds it again: `mov edx,172h` before the query, and `0F A3 C8 73 45 41 8B 4F 08`.
 > - NOT read again: 230C (the drawing in the hand), which tiles count as taken, the refusal's bit, text and colours, what sockets do in reach, the overlay of the streets, the counts of the shipped files.
 
 **Front summary (answer first).**

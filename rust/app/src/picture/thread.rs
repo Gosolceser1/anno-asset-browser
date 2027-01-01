@@ -50,6 +50,7 @@ const AT_MOST: Duration = Duration::from_secs(10);
 struct Before {
     eye: Eye,
     radius: f64,
+    field: f64,
     /// None: another animation, which begins anew.
     lived: Option<f64>,
     /// What moves for itself stood still.
@@ -178,7 +179,7 @@ fn shows(
     let Lasting { waits, wishes, seen, kept, speed, slice, surprises, plot } = lasting;
     let clicked = seen.as_ref().and_then(|own| own.marks.clicked.as_ref());
     let Ready { card, mut scene, about } = next.ready(place, clicked)?;
-    let About { is_own, is_same, is_wider, playing, loops, .. } = about;
+    let About { is_own, is_same, is_wider, playing, loops, seen: as_in_game, .. } = about;
     let is_heard = std::env::args().any(|word| word == "--driver");
     let mut driver = is_heard.then(DriverLog::new).flatten();
     CARD.get_or_init(|| {
@@ -197,6 +198,9 @@ fn shows(
     let (wide, high) = size_of_inside(place);
     scene.camera.takes(Event::Size { wide, high });
     // The user stays where they are when the same object plays something else.
+    if as_in_game.is_some_and(|own| !scene.opens_as(own)) {
+        crate::journal::notes("the camera of the game: NOT USED, it looks past the model");
+    }
     let before = seen.take();
     if let Some(before) = &before {
         scene.goes_on(before, is_wider);
@@ -318,6 +322,7 @@ fn shows(
                 *seen = is_same.then(|| Before {
                     eye,
                     radius: scene.camera.radius,
+                    field: scene.camera.field,
                     lived,
                     rests: scene.rests,
                     held: scene.choice.held(),
@@ -556,13 +561,15 @@ impl Scene {
     fn goes_on(&mut self, seen: &Before, is_wider: bool) {
         self.lived = seen.lived.unwrap_or(self.lived);
         self.rests = seen.rests;
-        if is_wider {
+        // One seen as in the game is never fitted to the picture.
+        if is_wider && self.seen.is_none() {
             (self.camera.yaw, self.camera.pitch) = (seen.eye.yaw, seen.eye.pitch);
             self.whole = self.choice.whole(&self.camera);
             self.frames();
         } else {
             self.camera.follows(&seen.eye);
             self.camera.radius = seen.radius;
+            self.camera.field = seen.field;
             if !seen.eye.framed {
                 self.camera.moves();
             }
