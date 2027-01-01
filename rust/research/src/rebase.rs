@@ -400,7 +400,7 @@ mod tests {
         let exe = Exe::open(std::env::var("ANNO_EXE").unwrap().as_ref()).unwrap();
         let rust = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let names = rust.parent().unwrap().join("docs/anno1800/engine/names/FIELDS.tsv");
-        let names = Fields::open(&names, &exe);
+        let names = Fields::open(&names, &exe).unwrap();
         assert!(names.wrong.is_empty() && !names.rows.is_empty(), "{:?}", names.wrong);
         let own = told(&exe, &exe, rust, "117", &names).unwrap();
         assert!(own.ends_with(&format!("{} lines, 0 of them not found again\n", names.rows.len())));
