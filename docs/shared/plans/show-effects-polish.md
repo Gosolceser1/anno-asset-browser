@@ -1020,6 +1020,7 @@ from chosen sides, and `lies.txt`: where each body lies).
 | several | `residence_tier04_07_03_roof`, `agriculture_02_field_01` | the camera turns with 27 to 38 degrees a second and jerks once at 2.2 s | not looked at |
 | all | five objects without a place for the camera: four grounds of Anno 117 without a corner over the ground, and `quay_system_02_element_03_var_02` of Anno 1800, which has corners | the check stops | Mended 2026-12-31: a show in which nothing moves is 0 s long, 0 of 0 gave no number for the place of the camera in the check (`film_camera.rs`, `goes_on`; `aim.rs`, `NEAREST`). Nobody saw it in the program: the program from before the mend shows the plaza in 5 shows and the quay in 4 as they should, pictures of 2026-12-31. All five play through every show. The check still calls the four grounds empty, as it has no points on them; the quay has 8 faults of its own (empty pictures, nothing moves) |
 | Blown up, bullet time: flown through | the camera looked for its way where the pieces fly, but not where they fell onto others or lie in chunks; small and low models were passed at once and the picture stayed empty for up to 9 s | `show.rs`, `hangs`; `film_camera.rs`, `BLANK` | Mended in part 2026-12-31: the places come from the same rule as the picture (5.4 ms at most, once), and a way whose looks are empty in a row for more than 6 % of it is not flown, the camera goes around instead (9 of 97 flights when last counted). OPEN, still empty: `bathing_house_guest_f_normal_03` (5.3 s until 13.0 s), `roman_medici_cart_rear_01`, `cultural_02_module_11_floor`. The check of all shows had 136 faults on 120 objects and has 41; part of that is the check itself, which now looks at the ground of a slab that is only ground, and at people and pieces without points on walls |
+| ten shows on four objects | the camera kicks: 10 to 15 where less than 10 is allowed (`residence_tier04_07_03_roof`, `agriculture_02_field_01`, `agriculture_colony01_04_field_02` 2.1 to 2.9 s after the click, `dlc11_scenario03_newspapers_02` at the hit of the shell). How fast it turns is within the limit of 80 degrees a second but for one of the two runs of the newspaper, which has 80 | the check | OPEN, 2026-12-31: only by numbers, nobody has watched it |
 | all | `object_movers_06` | nothing in the picture in any show | not looked at |
 | Lifted off piece by piece | 1800 house, about 4.7 s | the dust that trickles from each piece looks like round brown balls in a row | `raised.rs`, `Trails::shed` |
 | Orbit, docking one by one | 1800 house | a brownish puff at the left wall while things dock | not looked at |
@@ -1691,3 +1692,18 @@ From the click in the build mode until the scene with the new building is made. 
 - **NOT there:** the 45 ms for each tile that the games wait (the writer of the place it counts from is unknown).
 - **Compared** (4K, no window): 0.05, 0.15, 0.3, 0.42, 0.7 and 2 s after the click in both games, a plan, two in one place with other turns, a row of three; looked at. Picture: `reports/screenshots/shows/set_down.png`.
 - **Not compared:** with the running game; the sound and the bump by ear and eye. By hand: `--hand <game> <cfg> <x> <z> <deg> <state> --set-down <x> <z> <deg> <seconds>`.
+
+## Leads from the web, 2026-12-31
+
+Read for carts, weather and building, on the user's yes. All are LEADS from the year they were written: nothing is built from them before it stands in the shipped files or the exe. Nothing was downloaded.
+
+| Subject | What a page says | For us |
+| --- | --- | --- |
+| Anno 1800, night | [Day & Night, 2019](https://devtrackers.gg/anno-1800/p/f5f56fe2-devblog-day-night): more than 1000 new lights; they go on at set times; electric light is bluish, candles and fires are warm; the night is shorter than the day; fewer people are out, no children in the schoolyard, more musicians at the pub | who is there at night: to be looked for in the files |
+| Anno 1800, weather | a page of the search: the team said in 2018 that there is no dynamic weather | our storms are OURS and say so |
+| Anno 117, weather | [news of 2026](https://www.anno-union.com/tag/anno-117-en/page/3): rain in Albion, and a rain of ash with the volcano island; both can be switched off in the options (from a summary of the page, its end was not read) | rain in Albion: which file has it is not looked up yet |
+| Anno 1800, buildings | [Visual Feedback, 2018](https://www.anno-union.com/?p=9749): a factory at work and one that rests; smoke and fire are less or gone then | known: the states of the files |
+| Anno 1800, oil | [Electricity, 2018](https://www.anno-union.com/power-overwhelming/): trains take the oil from the harbour to the power plant over rails; a street can cross them | as in the files |
+| Anno 117, streets | [Roads, 2025](https://devtrackers.gg/anno-1800/p/23ff27b3-devblog-all-roads-lead-to-anno): a street is at least two tiles long, its curves come by themselves, it goes along the land and makes bridges | for the streets of 117 |
+
+NOT FOUND: what a cart does when its street is taken away (job 269 has to answer that from the exe), seasons, storms, scaffolds, and the looks of building, upgrading, demolishing and blueprints. The page of the wiki on the oil harbour could not be read.
