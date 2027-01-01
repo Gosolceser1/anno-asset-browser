@@ -90,6 +90,9 @@ pub struct Area {
     /// Whether somebody goes to its trees to gather what they have, and leaves them: it cuts none,
     /// and in Anno 1800 the asset says that it is shown (`ShowCollectFeedback`, 0x140d613f0).
     pub gathers: bool,
+    /// Anno 1800: no small plants of the ground stand on the free tiles of it (`HideGrassInRange`, 0x140d61e46; the circle is
+    /// that of `Areas::tiles`, 0x140d62229). Nothing in the exe of Anno 117 reads that tag.
+    pub hides_grass: bool,
     /// Anno 1800: whether it plants anew. None: the game has no such word.
     pub plants: Option<bool>,
     /// Anno 1800: who works there. None: nobody does, or the asset does not say it.
@@ -428,6 +431,7 @@ impl Areas {
                 cuts: is("cuttree").unwrap_or(false),
                 gathers: is("cuttree") == Some(false)
                     && (game.which == Which::Anno117 || is("showcollectfeedback") == Some(true)),
+                hides_grass: game.which == Which::Anno1800 && is("hidegrassinrange") == Some(true),
                 plants: is("planttree"),
                 works: works.filter(|own| own.workers > 0 && own.growing > 0.0),
                 cycle: cycle.map(|own| own * 1000.0),
@@ -579,7 +583,7 @@ mod tests {
         let (name, files) = (String::new(), Vec::new());
         let (kind, needed) = (kind.to_owned(), Some(needed));
         let (guid, least, cuts, plants) = (1, 0.0, true, None);
-        Area { guid, name, files, radius, kind, needed, least, cuts, gathers: false, plants, works: None, cycle: None, trees }
+        Area { guid, name, files, radius, kind, needed, least, cuts, gathers: false, hides_grass: false, plants, works: None, cycle: None, trees }
     }
 
     /// A building of 4 x 4 tiles.

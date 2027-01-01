@@ -27,6 +27,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::cfg::{Node, Place};
 use anno_files::game::{Game, Which};
+use anno_files::island_grass;
 use anno_files::land::{Land, Paint};
 use anno_files::land_rules::LandRules;
 use anno_files::material::{self, Alpha, Material};
@@ -759,16 +760,20 @@ pub fn laid(
     Ok(Laid::clone(&own))
 }
 
+/// Where no small plants are.
+#[derive(Clone, Copy)]
+pub struct Bare<'a> {
+    /// Something stands there.
+    pub is_built: &'a dyn Fn([f64; 2]) -> bool,
+    /// A building keeps them off its surroundings (`Area::hides_grass`). Who reaches in from beside it stays, as far as the
+    /// share of its tiles that is free allows.
+    pub is_hidden: &'a dyn Fn([f64; 2]) -> bool,
+}
+
 impl Laid {
     /// Strew its small plants, as `plants` says.
-    pub fn grows(
-        &mut self,
-        game: &Game,
-        under: (&[Tile], Rim),
-        trees: &[Mount],
-        is_built: &dyn Fn([f64; 2]) -> bool,
-    ) {
-        self.plants = plants(game, self, under, trees, is_built)
+    pub fn grows(&mut self, game: &Game, under: (&[Tile], Rim), trees: &[Mount], bare: Bare) {
+        self.plants = plants(game, self, under, trees, bare)
             .inspect_err(|why| {
                 crate::journal::tells(&format!("NOT FOUND, no small plants: {why}"));
             })
@@ -801,7 +806,7 @@ fn plants(
     laid: &Laid,
     (tiles, rim): (&[Tile], Rim),
     trees: &[Mount],
-    is_built: &dyn Fn([f64; 2]) -> bool,
+    Bare { is_built, is_hidden }: Bare,
 ) -> Result<Vec<Mount>, String> {
     let begins = std::time::Instant::now();
     let (land, middle) = &laid.island;
@@ -843,7 +848,10 @@ fn plants(
         let place = here(at);
         (is_there(place) && !is_built(place)).then(|| land.ground(at))
     };
-    let is_free = |tile: [i32; 2]| !is_built(here(tile.map(|own| f64::from(own) + 0.5)));
+    let is_free = |tile: [i32; 2]| {
+        let place = here(tile.map(|own| f64::from(own) + 0.5));
+        !is_built(place) && !is_hidden(place)
+    };
     let reaches = |file: &str| half(file).iter().map(|own| own * own).sum::<f64>().sqrt();
     let end = |axis: usize, pick: fn(f64, f64) -> f64| {
         tiles.iter().map(|own| own.middle[axis]).reduce(pick).unwrap_or_default() + middle[axis]
@@ -871,7 +879,43 @@ fn plants(
         trees.len(),
         begins.elapsed().as_millis()
     ));
-    Ok(found.iter().map(mount).collect())
+    let mut found: Vec<Mount> = found.iter().map(mount).collect();
+    if game.which == Which::Anno1800 {
+        let is_there = |at: [f64; 2]| ground(at).is_some() && !is_hidden(here(at));
+        match of_the_island(game, land, *middle, is_there) {
+            Ok(own) => found.extend(own),
+            Err(why) => crate::journal::tells(&format!("NOT FOUND: {why}")),
+        }
+    }
+    Ok(found)
+}
+
+/// The grass that the island has in its own files (Anno 1800, `island_grass`). The game leaves out what stands on a tile
+/// that is built on or kept free (0x141ddf8f1 to 0x141ddf9c7: three grids with a bit for each tile): *is_there*.
+fn of_the_island(
+    game: &Game,
+    land: &Land,
+    middle: [f64; 2],
+    is_there: impl Fn([f64; 2]) -> bool,
+) -> Result<Vec<Mount>, String> {
+    let begins = std::time::Instant::now();
+    let mut found = Vec::new();
+    for kind in island_grass::of(game, &land.island, land.start, land.wide)? {
+        for own in kind.plants.iter().filter(|own| is_there(own.at)) {
+            let (sin, cos) = (own.turn / 2.0).sin_cos();
+            let place = Place {
+                position: [own.at[0] - middle[0], 0.0, own.at[1] - middle[1]],
+                rotation: [0.0, sin, 0.0, cos],
+                scale: [1.0, own.height, 1.0],
+            };
+            let label = "plants of the island".into();
+            found.push(Mount { cfg: kind.file.clone(), place, joint: None, label });
+        }
+    }
+    let took = begins.elapsed().as_millis();
+    let many = found.len();
+    crate::journal::tells(&format!("{many} plants of the island's own files, in {took} ms"));
+    Ok(found)
 }
 
 #[cfg(test)]

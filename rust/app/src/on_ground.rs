@@ -8,12 +8,14 @@ use std::sync::mpsc::Sender;
 
 use anno_files::cfg::Place;
 use anno_files::footprints::Ground;
+use anno_files::game::Which;
+use anno_files::markers::Markers;
 use anno_files::mounts::Mount;
 use anno_files::scene::Stand;
-use anno_files::work_area::Tile;
+use anno_files::work_area::{Tile, is_whole};
 
 use crate::journal::tells;
-use crate::land::{Laid, OF_PLOT, Whose};
+use crate::land::{Bare, Laid, OF_PLOT, Whose};
 use crate::shelf::Shelf;
 use crate::streets::Tiles;
 
@@ -40,6 +42,36 @@ fn plots(shelf: &Shelf, all: &[(&str, Place)]) -> Vec<(usize, Tile)> {
 pub fn built(shelf: &Shelf, stands: &[Stand]) -> Vec<[f64; 2]> {
     let all: Vec<_> = stands.iter().map(|own| (own.cfg.as_str(), own.place())).collect();
     plots(shelf, &all).into_iter().map(|own| own.1.middle).collect()
+}
+
+/// The middles of the tiles that the buildings among *all* keep free of small plants (Anno 1800, `Area::hides_grass`), in the
+/// space of the game.
+fn hidden(shelf: &Shelf, all: &[(&str, Place)]) -> Vec<[f64; 2]> {
+    if shelf.game.which != Which::Anno1800 {
+        return Vec::new();
+    }
+    let areas = match shelf.areas() {
+        Ok(own) => own,
+        Err(why) => {
+            tells(&format!("NOT FOUND, small plants stay in every work area: {why}"));
+            return Vec::new();
+        }
+    };
+    let mut found = Vec::new();
+    for (cfg, place) in all {
+        let Some(area) = areas.of(cfg).filter(|own| own.hides_grass) else { continue };
+        let Some(whole) = is_whole(&Markers::read(cfg, &shelf.game)) else {
+            tells(&format!("NOT FOUND: the tiles of {cfg}; small plants stay in its work area"));
+            continue;
+        };
+        found.extend(areas.tiles(area, whole).iter().map(|own| {
+            let [x, z] = own.middle;
+            let mut at = *place;
+            at.then(Place { position: [x, 0.0, z], ..Place::default() });
+            [at.position[0], at.position[2]]
+        }));
+    }
+    found
 }
 
 /// All tiles between those of a scene and its streets too, so that all stands on one piece of ground: OURS, as in the
@@ -139,7 +171,9 @@ pub fn paints(
     };
     match shelf.land(cfg, (&tiles, OF_PLOT), whose) {
         Ok(mut own) => {
-            own.grows(&shelf.game, (&tiles, OF_PLOT), trees, &|at| built.is_on(at));
+            let hidden = Built::of(hidden(shelf, all).into_iter());
+            let bare = Bare { is_built: &|at| built.is_on(at), is_hidden: &|at| hidden.is_on(at) };
+            own.grows(&shelf.game, (&tiles, OF_PLOT), trees, bare);
             drop(gives.send(own));
         }
         Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
