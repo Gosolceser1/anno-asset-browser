@@ -1798,6 +1798,36 @@ bytes, 2026-12-10. Both search patterns below have one hit.
 meaning of the zero discriminator, no-match techniques, activation and final
 material pass remain UNKNOWN. No viewer run.
 
+**D319 follow-up, drawing (GPT-6 Luna, Max), confirmed 2027-01-01.**
+One PROVEN producer of the matching record in Anno 117 is the visual-state
+writer. This narrows the preceding UNKNOWN. The constructor at `0x1426992a0`
+installs table `0x1455913e0` at `0x1426992ec..30a` (find
+`48 8D 05 ED 80 EF 02`). Slot 1 points to `0x14050c810`, which returns 9
+(`B8 09 00 00 00 C3`). This class satisfies the ancestor test above.
+
+1. Find the writer `0x1424d2030` by the unique sequence
+   `8B 85 D8 00 00 00 89 47 30 48 85 FF` at `0x1424d2212`.
+   For node argument 1 it scans the circular list at node +0x30
+   (`0x1424d20c2..20df`). It unlinks the first entry with dword +0x10
+   equal to zero and clears its two links (`0x1424d20e3..20f5`).
+2. On taking a record from the pool (`0x1424d2159..217c`), both paths
+   set dword +0x10 to zero. A null next pointer is already zero and the
+   other path clears eax. The state is a separate byte at +0x18 copied
+   from argument 2 (`0x1424d209e`, `0x1424d21e4`). Thus the test at
+   `0x14257b220` accepts this record type regardless of that state byte.
+3. The initial all-ones dword at +0x30 (`0x1424d2196`) is overwritten
+   unconditionally with the low 32 bits of argument 6 (`0x1424d2212..2218`).
+   The record goes at the front (`0x1424d2220..2230`). If this is the
+   ancestor and no intervening change occurs, this is the dword read at
+   `0x14257b467`. One direct caller, `0x142349570`, passes node pointer
+   +8, state byte +0x10 and colour dword +0x28 of its input record
+   (`0x142349574..95a6`, find `8B 42 28 89 44 24 28` before the call).
+
+Viewer MISSING in rust/render. UNKNOWN which upstream request activates
+the ghost branch, how each caller chooses the colour, intervening updates,
+other producers and final pass. No constant tint follows from the pool
+initializer. No viewer or other-game change.
+
 - **Base colour (ColorConfig 140577):** `0x143508eb8 mov rcx,[0x14746f648]; 0x143508ebf BA 21 25 02 00 mov edx,22521h; vt3; 0x142a05890→0x14c5fc950` = values block `r8`; region `r3=0x142eb2600()` → `w[r3+0x10]`; mode `i[0x14746f640]`; `0x143508f0a 8B 8C 90 98 07 00 00 mov ecx,[rax+rdx*4+798h]` (bytes at `0x143508f06`: `03 48 03 d1 8b 8c 90 98 07 00 00 8b c1 c1`) with `rdx = region*0x142 (322) + mode`. Because region blocks are 0x508 bytes at +0x4d8 (Meta), +0x9e0 (Roman), +0xee8 (Celtic), +0x13f0 (Egyptian), `+0x798 + region*0x508 + mode*4` = **`BuildColors.<Region> + 0x2c0 + 4*mode` = `InvalidObjectBaseColor[mode]`**. Mode order (0 None, 1 Deuteranopia, 2 Protanopia, 3 Tritanopia, 4 HighContrast). Shipped values (identical Meta/Roman/Celtic/Egyptian, `ColorMode Accessibility`):
   - None, Tritanopia, HighContrast: `-926920627` = **`0xC8C0504D`** → A=200/255=0.7843, R=192/255=0.7529, G=80/255=0.3137, B=77/255=0.3020 (red).
   - Deuteranopia: `-939490049` = **`0xC80084FF`** → A 0.784, R 0, G 0.518, B 1.0.
