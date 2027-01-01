@@ -1766,3 +1766,46 @@ fields (`agriculture_04`, `field_wheat`), with `all_shows_are_played` in `rust/a
   only what stands: the soil and the ruin are in the picture.
 - Not looked into yet: on the wheat farm "Growing", "Lifted off", "Rebuilt" (empty for 0.5 to 1 s), "Shaken" and the storm (nothing moves for
   1.0 to 1.4 s at the start); "Felled" on chain 500434 (1.53 s).
+
+## S323 · Anno 117 figure visibility during a sequence
+
+**PROVEN, confirmed 2027-01-01 by shows (Codex desktop, Astra, Extra High).**
+The installed game's sequence update chooses a clock per run. The following
+instruction bytes locate the selection again. The viewer does not yet use it.
+
+1. The caller at `0x1424cec8e` (`E8 7D 7F FA FF`) passes run R to
+   `0x142476c10`. The update exits if either pointer R+0x18 or R+0x10 is null.
+   It takes the owner L from R+0x10 (`48 8B 59 10`) and tests L's 32-bit flags
+   at `0x142476c4b` (`F7 43 44 00 10 00 00`).
+2. With bit 0x1000 set, `0x142476c60` (`44 8B A0 20 03 00 00`) loads the
+   32-bit counter at environment +0x320 (REAL). With the bit clear,
+   `0x142476c70` (`48 8B 88 C8 3D 00 00 44 8B 61 2C`) loads the active view
+   via +0x3dc8 and takes its +0x2c counter (GAME). These names follow Job 323.
+   The reads alone do not establish how ordinary pause affects the counters.
+3. Before advancing, `0x142476c81` (`0F 82 0E 03 00 00`) skips a counter below
+   the start at R+0x28 using an unsigned comparison. `0x142476c8d`
+   (`0F 8C 02 03 00 00`) skips a counter below R+0x48 using a signed comparison.
+   For an initialized run the update through `0x142476cfd` (`C5 FA 11 5F 3C`)
+   stores local ms = old local ms (R+0x3c) + (f32(counter as u32) −
+   f32(previous as i32)) × rate (R+0x34), rounding each operation to f32.
+   The first update with previous = −1 takes a separate initialization path.
+4. A runtime source of the bit exists. The spawn call at `0x1424d246d`
+   (`E8 FE 98 08 00`) returns a pointer. On success, after another call,
+   `0x1424d2486` (`81 4F 44 00 10 00 00`) sets flags at +0x44 to
+   old flags OR 0x1000. Mapping a particular figure or mounted file to L
+   still requires evidence of which owner the run receives.
+
+**MISSING in the viewer.** In `rust/app/src/figure.rs`, `played` passes
+`Member::of_gates` one elapsed time and its current play offset. A scripted
+gate selects the whole elapsed time for all gates of that member. Otherwise
+it selects the local offset. `rust/files/src/gate.rs` passes this single
+value in seconds to each `sequence::Clock::at`. The script, length, loop,
+speed and raised bits in `rust/files/src/sequence.rs` carry no runtime owner
+or clock selection. Script presence cannot tell which layer uses REAL.
+
+**UNKNOWN.** Which spawned owner reaches each figure gate, when the flag
+changes, how each counter is reset on seek and what ordinary pause does to
+it. The window needs to supply separate GAME and REAL counters with their
+start and reset events. The consumer needs the run's owner and clock choice
+before applying the rate. Keep cinematic `self.lived` separate. This finding
+does not classify model clips, Anno 1800 or any particular visible figure.
