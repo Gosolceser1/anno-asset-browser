@@ -78,6 +78,16 @@ scripts refer to retired scratch folders and other sessions. Do not start those 
   repeat-last-show, file drop and the running show's name are still missing.
 - Checks uses `checks/tools` and `checks/tours` for both-game stress and leak coverage.
   Keep older memory and speed results as comparison points. Measure the current build.
+  Compare C15–C17 with merged changes before reopening. Files owns the queue code
+  under `rust/research`. Check the assertions in `wall117.txt` before using it for W320.
+- Window follow-up for shows includes `window/notes/mouse-settings.md` entries k–af.
+  Reconcile regional menus, shortcuts, tooltip placement, missing warehouses, bridge
+  limits, service ranges, plaza replacement and polygon filling with current UI tests.
+  W39 still needs the page privacy check. Reproduce synchronized guns, single-post
+  roofs, camera lighting and assembly wind sound separately from motion.
+- Drawing also checks weather triggers and wet surfaces, grid depth, rail joints,
+  theater and collapse timing, detail-level skeletons and lamp/effect bounds.
+  Compare existing code with these leads before reopening old features.
 
 Main (GPT-6 Luna, Max), 2027-01-01. Project references only. Files inventoried its
 own settings leads, which main has not independently verified.
@@ -596,6 +606,22 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+- [>] main (GPT-6 Luna, Max), 2027-01-01. W318 help assertion passed on main.
+  S318 test only merged as `4d1613bd` after checks (GPT-6 Luna, Max), 2027-01-01
+  cleared `956c2b9c`. No suppression of smoke. D317 evidence from `647f3602`
+  integrated alone as `80c52c9f` after the same review. The three Anno 117 ash
+  records overlap just one explicit phase sequence. Checked by drawing, files and
+  checks, not re-read in full by main. Runtime inheritance and rendering remain open.
+  The seven zero-worker tree cases are Anno 1800 assets 100806, 100807, 24860,
+  2396 and 24657, and Anno 117 assets 31752 and 31761. Check repeatability.
+- [>] main (GPT-6 Luna, Max), 2027-01-01. Recovered the street-test recipe from
+  drawing's project record. This supersedes the missing coordinate and scene
+  assumptions below. The original image is missing. The fixture is 2,084 bytes,
+  78 cells, `st_1800.annoscene.json`. Use `--short --still people --dots 3840x2400
+  --views 0,90,1.0` without `--land`. Convert the resulting `st_top/view_1.png`
+  to uncompressed BGRA TGA without changing pixels. Set `ANNO_FROM=1977,1343,57.4`.
+  The default `st_top.tga` is the wrong camera. Keep any rerun separate from the
+  historical 77/78 result.
 - [w] main (GPT-6 Luna, Max), 2027-01-01. The isolated street export test passed
   on the pre-W318 binary in 260.28 s. Anno 1800 had 36 building pieces and maximum
   bounds difference 0.0040. Anno 117 had 202 pieces, four bends and maximum difference
