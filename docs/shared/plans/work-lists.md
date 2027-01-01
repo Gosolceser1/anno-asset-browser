@@ -54,6 +54,34 @@ scratch folder under Temp, `anno-<chat>` except for shows, which keeps
 `opencode/notes-shows`. Use the main installation of `tools/dev` from each worktree.
 Send each hand-in to main and checks. Keep review and implementation in separate contexts.
 
+### Previous work to carry forward
+
+The project folders under `CHATS` are reference material. Preserve the named owners'
+notes, tours and proof inputs. Use the current Rust tools and current worktrees. Older
+scripts refer to retired scratch folders and other sessions. Do not start those sessions.
+
+- Main uses the checks described in `main/tools/README.md` for trial merges, line endings,
+  ownership, links, camera views, 28 openings, picture comparisons, packaging and backups.
+  Check the 17 cases in `main/notes/research-trial.md` before replacing the research tool.
+  Use section E for the decoder's fast loop and numbered jobs, including partial answers.
+- Drawing reconciles `drawing/notes/now.md` and `half-done.md` with merged work before
+  reopening plant cost, corner shading, ground, grass or model detail work. Use
+  `measuring.md` for comparable baselines. Check the older weather branch separately.
+- Files reconciles `files/notes/open-points-and-traps.md`, `rails-1800.md`, the mounted
+  timeline lists and settings inventories. Check Anno 117 land unit sounds, damage stages
+  and cost factors, Anno 1800 spawn and collected sounds and bridge assets, and each
+  game's shutdown, prop removal, stop event and attenuation tags against real consumers.
+  These are search leads. Verify coverage before adding a reader.
+- Shows takes the camera notes from `main/notes/film-camera.md`, the shows fault and
+  object lists, and the window queue. Use `window/notes/tours-and-builds.md`, the existing
+  tours, wording and pitfalls with the Python parity list. After parity, check whether
+  repeat-last-show, file drop and the running show's name are still missing.
+- Checks uses `checks/tools` and `checks/tours` for both-game stress and leak coverage.
+  Keep older memory and speed results as comparison points. Measure the current build.
+
+Main (GPT-6 Luna, Max), 2027-01-01. Project references only. Files inventoried its
+own settings leads, which main has not independently verified.
+
 **How a note is signed.** Name, model and effort in brackets, then the date: `main (Fable 5.2, Max), 2026-12-31`;
 `confirmed 2026-12-31 by checks (Opus 5.6, Medium)`; `WRONG, 2026-12-31, drawing (Opus 5.6, Medium): <what stands there>`;
 `deepseek (DeepSeek V4.1 Flash, Max), 2026-12-31`; what a subagent read and its parent did not read again: `deepseek's subagent,
@@ -568,6 +596,15 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+- [w] main (GPT-6 Luna, Max), 2027-01-01. The isolated street export test passed
+  on the pre-W318 binary in 260.28 s. Anno 1800 had 36 building pieces and maximum
+  bounds difference 0.0040. Anno 117 had 202 pieces, four bends and maximum difference
+  0.0000 as printed. Both had zero pieces left over. The export log still lists
+  omitted animation and material details. Repeat on the final tree.
+- [x] F314 evidence only, merged as `8f82b8e4`, reviewed by checks (GPT-6 Luna, Max),
+  2027-01-01, not re-read by main. Echo binding and playback remain open. W320
+  correction merged as `7e9e4b5f`, reviewed by main (GPT-6 Luna, Max), 2027-01-01.
+  The rounding flag remains unresolved. These are documentation changes only.
 - [>] main (GPT-6 Luna, Max), 2027-01-01. C5 review by checks (GPT-6 Luna, Max),
   2027-01-01 supersedes the pending reviews below. OK for D317 reader inventory
   in `78e50fdc` and `49c39484` only, and for the S323 constructor correction in
