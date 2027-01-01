@@ -200,6 +200,9 @@ Blender is developed at projects.blender.org.
   the domain `POINT` (`mesh.attributes.new(name, type, 'POINT')`), with no option to switch on. So `_WIND` and the like need nothing
   from our add-on but to be written into the GLB. `COLOR_n` becomes a `BYTE_COLOR` colour attribute (`Color`, `Color.001`): bytes, so
   not the place for exact numbers.
+- **Appearing and disappearing in a GLB (2026-12-31).** glTF has official extensions for it
+  ([KHR_node_visibility](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_node_visibility), moved by KHR_animation_pointer, in steps). The importer of the
+  installed Blender 5.3 does not read it: in its folder `blender/imp` nothing names that extension, and the exporter only has a remark on it ("in the future"); KHR_animation_pointer itself it reads. So our add-on goes on setting it itself.
 - **Extras arrive as custom properties.** `blender/com/extras.py`, `set_extras`: each key of a glTF `extras` dict is written as a
   custom property on the mesh, the object and the bones (`blender/imp/node.py`, `create_object`). Option `import_scene_extras`
   (default on; read from a summary, not the raw line). What the export puts there for particles and materials can be read back

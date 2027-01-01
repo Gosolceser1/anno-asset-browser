@@ -7,6 +7,7 @@ use crate::filter::Chain;
 use crate::limiter::Limiter;
 use crate::limits::{self, Fate, Playing};
 use crate::side::Sides;
+use crate::speakers::{Each, Speakers, Wide};
 use crate::timeline::{Placed, Timeline};
 
 /// Sounds of a sequence at once; the busiest one of Anno 117 begins 6 together. The viewer's choice.
@@ -32,7 +33,7 @@ struct Active {
     own: Placed,
     /// None: it belongs to what plays from the start.
     key: Option<usize>,
-    /// How loud each channel was left and right at the end of the last block; None: it begins.
+    /// How loud each channel was on each speaker at the end of the last block; None: it begins.
     loud: Option<Sides>,
     /// It was stopped.
     ends: bool,
@@ -136,7 +137,18 @@ impl Mixer {
         limits::judged(&playing.collect::<Vec<_>>())
     }
 
+    /// What it plays from now on is for those speakers.
+    pub fn plays_on(&mut self, on: Speakers) {
+        self.ears.on = on;
+    }
+
+    /// For two speakers.
     pub fn render(&mut self, count: usize, volume: f64) -> Vec<Frame> {
+        self.wide(count, volume).into_iter().map(|own| [own[0], own[1]]).collect()
+    }
+
+    /// For the speakers that it plays on.
+    pub fn wide(&mut self, count: usize, volume: f64) -> Vec<Wide> {
         let (start, stop) = (self.frame, self.frame + count as i64);
         let until = stop as f64 / f64::from(RATE);
         self.ears.go_on(count as f64 / f64::from(RATE));
@@ -170,7 +182,8 @@ impl Mixer {
                 }
             }
         });
-        let mut mix = vec![[0.0_f64; 2]; count];
+        let mut mix: Vec<Each> = vec![Each::default(); count];
+        let speakers = self.ears.on.count();
         let mut sounds = Vec::new();
         let hears = |own: &Active| self.ears.hears(&own.own);
         let all: Vec<Now> = self.active.iter().map(hears).collect();
@@ -197,14 +210,14 @@ impl Mixer {
             }
             // From block to block it changes evenly.
             let step = |one: usize, to: usize| (ends[one][to] - first[one][to]) / count as f64;
-            let more = [0, 1].map(|one| [0, 1].map(|to| step(one, to)));
+            let more: Sides = std::array::from_fn(|one| std::array::from_fn(|to| step(one, to)));
             let fades = count.min(FADES);
             let heard = if *is_stopped { fades } else { count };
             for ((number, to), own) in mix.iter_mut().enumerate().take(heard).skip(at).zip(&sounds)
             {
                 let left = if *is_stopped { 1.0 - number as f64 / fades as f64 } else { 1.0 };
                 let volume = volume(number) * left;
-                for side in 0..2 {
+                for side in 0..speakers {
                     let gain = |one: usize| first[one][side] + more[one][side] * number as f64;
                     to[side] += volume * (own[0] * gain(0) + own[1] * gain(1));
                 }

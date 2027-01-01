@@ -127,7 +127,9 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   reader gives the field offset, the code that reads that field is the rule (`anno_research.exe <game> readers`,
   `anno_research.exe <game> storers`). Shipped shader constant names lead the same way from the GPU side. Check every value
   against the shipped files with the archive tools (`anno_research.exe <game> index`, `files`,
-  `census`).
+  `census`). Copies of both games' settings files lie in `tools/settings/anno1800` and `tools/settings/anno117`
+  (user, 2026-12-31; not in the repository): quick to search, but leads only and perhaps older than the installed game;
+  what is cited or built is confirmed in the installed game with `anno_research`.
 - **The complete engine flow, not pieces.** Implement game data as the engine handles it end to end, never field by
   field or one consumer at a time. For each data type follow the whole flow (section 4): the complete serializer
   (root reader / registry / factory / vtable slot, its whole tree with every nested and table-driven class:
@@ -272,6 +274,7 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   waits, what one sees or hears then); the main chat writes the job. Before a helper builds on an answer it reads the named
   instructions again in today's exe (section 3) and writes `confirmed <date>` or `WRONG` at the place; `checks` does the same for an
   answer the main chat asks it to check.
+- **The protected part of Anno 117's program (at or above `0x1478ed000`)** (user, 2026-12-31: "everyone can read from protected part not just deepseek"): every chat and our program may read it, as any other part. An address from there is marked (protected part) where it is written, because its code is harder to read and more often wrong: section 3 holds twice. Where a chat's own permission check refuses such a read, the chat says so to the main chat and does not get it done another way.
 - A job says five things: the goal and what the user will see then; the files (all the chat's own) and what is NOT part of it; what is
   known already (as leads: exe addresses to read at run time, never values to type in); the check that proves it done; and who gets
   the result. A job that leaves one out goes back to the main chat. What lasts goes into `docs/`.
