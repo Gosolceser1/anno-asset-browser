@@ -51,6 +51,7 @@ mod job;
 mod jobs;
 mod outside;
 mod record;
+mod settings;
 mod status;
 mod store;
 mod tested;
@@ -526,6 +527,22 @@ fn only_standalone_queries_reject_arguments() {
     }
 }
 
+fn requested_turn(
+    words: &mut std::iter::Peekable<impl Iterator<Item = std::ffi::OsString>>,
+) -> (Option<Turn>, bool) {
+    let mut turn = words.peek().and_then(|own| Turn::named(own));
+    // Keep this before --long makes a picture and a hidden tour the same queue entry.
+    let unseen = turn == Some(Turn::Unseen);
+    if turn.is_some() {
+        words.next();
+    }
+    if let Some(own) = turn.zip(words.peek()).and_then(|(turn, own)| turn.lasts(own)) {
+        words.next();
+        turn = Some(own);
+    }
+    (turn, unseen)
+}
+
 fn main() -> ExitCode {
     let mut words = std::env::args_os().skip(1).peekable();
     if words.peek().is_some_and(|own| own == "unseen") {
@@ -554,14 +571,7 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    let mut turn = words.peek().and_then(|own| Turn::named(own));
-    if turn.is_some() {
-        words.next();
-    }
-    if let Some(own) = turn.zip(words.peek()).and_then(|(turn, own)| turn.lasts(own)) {
-        words.next();
-        turn = Some(own);
-    }
+    let (mut turn, unseen) = requested_turn(&mut words);
     let words: Vec<_> = words.collect();
     let Some((name, more)) = words.split_first() else {
         eprintln!("quietly: which command? See quietly --help");
@@ -598,6 +608,11 @@ fn main() -> ExitCode {
     }
     let mut command = Command::new(name);
     command.args(more);
+    if unseen && let Err(why) = settings::isolate(&mut command) {
+        eprintln!("quietly: cannot isolate unseen settings: {why}");
+        tells(waited, format!("did not start: {why}"), Vec::new(), None);
+        return ExitCode::from(127);
+    }
     // Named here, PATH is searched first: "bash" is else the one of Windows and not Git's.
     if let Some(own) = std::env::var_os("PATH") {
         command.env("PATH", own);

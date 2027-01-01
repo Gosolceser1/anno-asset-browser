@@ -7,6 +7,7 @@ quietly <kind of turn> <command and its words>     runs the command when it is i
   build            builds, tests, checks; four at once
   picture          the viewer without a window (--check); two draw at once, the shortest first
   unseen           a viewer whose window is on no screen (tours)
+                   private APPDATA and LOCALAPPDATA in Temp unless scratch paths were set
   picture --long   and unseen --long: takes more than about five minutes; only the second place
   look             a window, a film or a measurement of speed; alone
 quietly <command and its words>                    without a turn, on half of the cores

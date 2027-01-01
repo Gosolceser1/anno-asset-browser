@@ -14,7 +14,7 @@ use crate::Handle;
 
 const HOME: &str = "USERPROFILE";
 /// In the folder for temporary files; who clears that loses nothing but some seconds.
-const FOLDER: &str = "anno-shader-store";
+pub(super) const FOLDER: &str = "anno-shader-store";
 const STORE: &str = "AppData/Local/NVIDIA";
 /// What else looks below USERPROFILE and has to be found there still: cargo and rustup, for tests that draw.
 const TOOLS: [(&str, &str); 2] = [("CARGO_HOME", ".cargo"), ("RUSTUP_HOME", ".rustup")];
