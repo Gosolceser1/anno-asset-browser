@@ -121,7 +121,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The Blender add-on's import no longer loses pictures of which only a smaller copy was made when Blender saves.
 - A portrait of either game opens facing you, seen as the game's own camera has it, instead of from the side. The home key brings that view back, and after a show the camera glides back to it.
 - Two long bars stood out of Hannah's back, and smaller ones out of three more portraits of Anno 1800.
-- "Blown up, bullet time: flown through" showed an empty picture for seconds on some small and low models (a pig pasture, fields, a silo). The camera now takes its way between the pieces as they are seen, or goes around the model. Three of 120 objects are still empty for a while.
+- "Blown up, bullet time: flown through" showed an empty picture for seconds on some small and low models (a pig pasture, fields, a silo). The camera now takes its way between the pieces as they are seen, or goes around the model. In three of 120 objects one still sees little for a moment: a guest at the picture's edge, a board right before the camera, a bare floor.
 - Anno 117's streets are whole at every corner: sharp bends, slanted crossings and side streets, zigzags, squares and streets two or three tiles wide; where corners meet close by, the pieces follow the game's own rule. Before, many of these had bare spots, and the plain corner lay a quarter turn wrong.
 - Anno 117: no thin dark lines between the pieces of a slanted street any more.
 - The ground of a scene lies under its streets too, and grass, bushes and flowers grow everywhere on it (with buildings of an odd and an even size side by side most of them were missing).
