@@ -5233,6 +5233,9 @@ Other plugin vtables found (neighbours): `0x144f6f0d8` Compressor-like dynamics 
 
 ## Job 279 — Both games separately: environment sound of a place and murmur of people (what picks kind, fades, murmur start, clusters) (subagents exe/ship/refute + parent 2026-12-31)
 
+**[confirmed 2026-12-31 by files (Opus 5.6, Medium), Anno 1800 only: the percentages of the four squares (`0x140c46750`) and when people murmur and which (`0x140c4a0b0`, `0x140c4adc0`).
+WRONG, 2026-12-31: `0x140c4e320` does not fill the grid of the surroundings; see "What people murmur at a place". Anno 117's part was not read again.]**
+
 Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 about/short/code/callers/refs`), shipped settings confirmed with `about`/streaming (no whole assets.xml); 117 protected addresses marked **(protected part)**; no game/viewer run. Job 285 keeps clustering answers (cross-ref).
 
 ### Short answers
@@ -5244,6 +5247,10 @@ Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 ab
 - **Viewer:** `rust/sound/src/rules_1800.rs` / rules; no env/murmur formula implemented; viewer gap noted.
 
 ## Job 285 — Both games separately: equal buildings close together sound as one cluster (rule, position, bank counts, ClusterEvent, stop) (subagents exe/ship/refute + parent 2026-12-31)
+
+**[confirmed 2026-12-31 by files (Opus 5.6, Medium), Anno 1800 only: the same sound of the same asset, the middle of the members, `gp_cluster_count` = n, and the count from
+`ClusterCount` on (`0x140c3b8a8`). WRONG, 2026-12-31: the join condition of Anno 1800 stands the wrong way round in part (a); the rule with its formulas is in "Many that are
+alike sound as one". Anno 117's part was not read again.]**
 
 Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 about/short/code/callers`), shipped `GlobalSoundEventConfig` 9899009 and Audio templates confirmed with `about`/streaming; **all addresses below plain code (<`0x1478ed000`) in both games; no protected address read**; no game/viewer run. Job 279 keeps environment sound and murmur.
 

@@ -44,6 +44,7 @@ mod proof;
 mod property;
 mod rebase;
 mod records;
+mod register;
 mod said;
 mod serializers;
 mod settings;
@@ -166,6 +167,11 @@ In the exe:
     anno_research 1800 confirm <doc.md>          for every address of a doc: does an instruction still
                                                  begin there, are the texts and bytes of its line there;
                                                  it lists the lines to read again
+    anno_research 1800 register <file>           every place of the exe that a table of our docs explains:
+                                                 what the code does, what we use it for, what finds it
+                                                 again, who confirmed it and when, where the long note
+                                                 stands, and what its row lacks; kept as
+                                                 docs/<game>/engine/names/REGISTER.tsv
     anno_research 1800 rebase <old exe> <new exe> after an update: where every address of our Rust code
                                                  is in the new exe, and how it was found
     anno_research 117 number 57.2957795 ...      where a number stands as a constant, and the code that
@@ -744,6 +750,10 @@ fn run() -> Result<String, String> {
             let notes = our_notes(&options);
             let depth = if options.depth == DEPTH { UP } else { options.depth };
             return each(&exe, &options, |own| up::told(&exe, address(own)?, depth, &notes));
+        }
+        "register" => {
+            let [to] = &options.values[..] else { return Err("wanted: the file to write".into()) };
+            return register::write(&exe, &project()?, options.game == "117", Path::new(to));
         }
         "confirm" => {
             return options.values.iter().map(|own| confirm::told(&exe, Path::new(own))).collect();
