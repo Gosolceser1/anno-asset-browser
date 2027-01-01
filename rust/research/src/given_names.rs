@@ -115,9 +115,10 @@ impl Row {
                 taken.map_or("no field".into(), |own| format!("+{own:#x}"))
             )),
             Place::Slot(at) => {
+                let offset = slot_offset(at).ok_or(format!("slot {at} byte offset overflows"))?;
                 let own = slot(exe, self.table, at).ok_or(format!("the table has no slot {at}"))?;
                 let is_inside = exe.owner(self.proof) == exe.jump(own).unwrap_or(own);
-                (is_inside || taken == Some(8 * at as i64)).then_some(()).ok_or(format!(
+                (is_inside || taken == Some(offset)).then_some(()).ok_or(format!(
                     "{:#x} is neither in the function of slot {at}, {own:#x}, nor a call of it",
                     self.proof
                 ))
@@ -148,9 +149,14 @@ impl Row {
     }
 }
 
+/// A slot must fit both the signed operand displacement and the table address.
+fn slot_offset(at: usize) -> Option<i64> {
+    i64::try_from(at).ok()?.checked_mul(8)
+}
+
 /// The function in slot *at* of a table.
 fn slot(exe: &Exe, table: u64, at: usize) -> Option<u64> {
-    let place = table.checked_add(8 * at as u64)?;
+    let place = table.checked_add_signed(slot_offset(at)?)?;
     if exe.in_code(place) {
         return None;
     }
@@ -500,6 +506,20 @@ mod tests {
         "0x140002000|CTrain|field|0x30|Speed|ours|0x140001000|2027-01-01|its constructor";
     const SLOT: &str =
         "0x140002000|CTrain|slot|1|Go|game: \"Go\" at 0x1|0x140001006|2027-01-01|its constructor";
+
+    #[test]
+    fn oversized_slots_never_alias_a_small_index() {
+        let exe = exe();
+        for index in [1_u64 << 60, (1 << 61) + 1, (1 << 61) + 2, (1 << 61) + 3, u64::MAX] {
+            let invalid = SLOT.replace("|1|", &format!("|{index}|"));
+            let names = Fields::read(&file(&[&invalid, SLOT]), &exe);
+            assert_eq!(names.rows.len(), 1);
+            assert_eq!(names.rows[0].place, Place::Slot(1));
+            assert_eq!(names.wrong.len(), 1);
+            assert!(names.wrong[0].1.contains("byte offset overflows"));
+        }
+        assert_eq!(slot(&exe, u64::MAX, 1), None);
+    }
 
     #[test]
     fn a_row_without_its_proof_is_not_taken() {
