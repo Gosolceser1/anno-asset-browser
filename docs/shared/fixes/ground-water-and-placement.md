@@ -4506,10 +4506,55 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent pieces a (states/colou
 - **Running-state / collapse / upgrade details (from answers):** 117 running `0x1424bb7b0` (`t` switch `b[rec+0x18]-2`: type 2 built → kind 16/1, colour -1; type 3 fade alpha `trunc(A/255*(1-t)*255)`; types 5/6 collapse → kind 11/12 and `node+0x50 |= 0x200000` so normal model stays drawn; type 7 upgrade → kind 14; type 10 → kind 18 moving highlight). 1800 node `0x141caa610`: type 6 upgrade → kind 14; type 5 collapse skipped if `IgnoreRuinState` (`+0x15a`), CPU tilt angles, kind 11/12; type 2 built → kind 16/1 colour -1; plan bit19 → kind 15. `GhostMovingHighlight` band 117: `alpha = clamp((0.5 - |posAlongDir - t|)/0.5, 0, 1)`, colour `GammaToLinear(GetGhostColor)`.
 - **Target-mode colours (chosen/to be torn down/to be moved/to be upgraded):** 1800 has no `TargetModes` struct; colours in ColorConfig 140577 (`SelectionCircleColors` block +0x350: border default/copy add/remove/Demolish +0x35c/Upgrade +0x360/Downgrade +0x364/Move +0x368/Attack +0x36c; nested DeleteColors +0x370.., UpgradeColors +0x384.., DowngradeColors +0x398.., PipetteColors +0x3ac.., MoveColors +0x3c0.., SelectionRectangleColors +0x3d4.., PickingBorderColor +0x3f4; top-level defaults DeleteColors +0x2ac.., UpgradeColors +0x2c0.., SkinColors +0x2d4, MultiMoveColors +0x3f8; getter `0x1402784a0`; unpack `0x140284b30`/`0x140284ee0`; shipped asset 140577 values in helper a). 117 has `TargetModes` (asset 185956, reader `0x142aa4620` into ColorConfig `+0x3008`) and per-region `SelectionCircleColors.<Region>` (reader `0x142aa0060`; Demolish slot 21 `0x142fdf980` returns DeleteColors as RGBA floats; shipped per-region and TargetModes values in helper a). Move has no proven ghost colour write on the old building in 117 (Job 223); chosen/selected tint via ghost.fx NOT PROVEN (CoSelect/Hover/Holographic techniques exist 1800 10/11/16/17, 117 10/11/14/15, no below-line writer found: do not tint the selected building).
 - **Protected part marks (117, >=0x1478ed000):** `0x14c5fc950` ColorConfig getter, `0x1500794c0` ARGB pack/override, `0x15007d550` reset sentinel, `0x1500668f0` record refresh, `0x14a3a2f30` cmd 330 border-rect, `0x14f92da30` Path B status solver (thunk `0x143508cd0`) — bodies not read here (leads).
-- **UNKNOWN / not checked:** exact hex of 117 CopyColors/UpgradeColors/MultiMoveColors beyond quoted decimals; 1800 target handler→tool mapping beyond `0x140274ff0`/`0x140279100`; 117 target-mode draw consumers; screen/output of pulses; 1800 writer `0x141e3bad0` details and GhostLines invocation (leads); 117 kind 18 colour word; `GhostUpgradeable` progress consumer; no frame/viewer run.
+- **UNKNOWN / not checked:** exact hex of 117 CopyColors/UpgradeColors/MultiMoveColors beyond quoted decimals; 1800 target handler→tool mapping beyond `0x140274ff0`/`0x140279100`; 117 target-mode draw consumers; screen/output of pulses; **WRONG, 2027-01-01 by main (GPT-6 Luna, Max):** “1800 writer `0x141e3bad0` details” is too broad as an unknown—the packed colour load→spill→stage route below was re-read. The full writer, upstream state/action source, GhostLines invocation, and pass resource/state contract remain UNKNOWN; 117 kind 18 colour word; `GhostUpgradeable` progress consumer; no frame/viewer run.
 - **Refuter summary:** BluePrintBody RGB is untinted (tint line commented out in shipped source; only `alpha = diffuse.a*ghostColor.a`); GhostSolid does not sample the building texture; pulse is CPU 750 ms sine; sources differ (1800 typed constants vs 117 ColorConfig); status 0 (117) and states 0,5 (1800) static; colour is packed uint not float4; placed plans white/blueprint colour not status colour; collapse/upgrade keep normal model drawn.
 
 Bottom line for window/drawing: use color words and pulse formulas above; draw ghost through `ghost.fx` techniques per kind; do not tint normal model; selected-building tint NOT PROVEN (leave as normal).
+
+### Main re-read — packed ghost-colour routes only (2027-01-01)
+
+main (GPT-6 Luna, Max), 2027-01-01. These are narrow confirmations from today's
+installed exes and the 117 group table. They do not re-confirm the preceding
+state/action colour tables or the full rendering path.
+
+- **Anno 1800 — packed-word staging PROVEN.** Writer `0x141e3bad0` loads the
+  dword at `node+0xac` at `0x141e3bb35` (`8B 87 AC 00 00 00`), spills it at
+  `0x141e3bb3b` (`89 44 24 74`), then stages its bits at `+0xe8`
+  (`cGhostParam3.x`) at `0x141e3c0fa`
+  (`F3 41 0F 11 84 CE E8 00 00 00`). The writer is called from
+  `0x141e3b5c0` at `0x141e3b9ba`. *Meaning:* the ordinary ghost writer copies
+  the node's packed colour word into the per-instance shader parameters.
+  *Viewer:* not used; `rust/render/src/planned.rs` still uses its own GLSL.
+  *Find it again:* `1800 short/code 0x141e3bad0` at the load, spill and store
+  sites above.
+- **Anno 117 — technique-group/writer route PROVEN.** Manager `0x142579b80`
+  loads the group table `0x14558f550` at `0x142579e0c`
+  (`48 8D 15 3D 57 01 03`), indexes its technique byte at `0x142579e23`
+  (`46 0F B6 3C 2A`), passes the byte as writer argument five at `0x142579eac`
+  (`44 88 7C 24 20`), and calls `0x14257aff0` at `0x142579eb7`
+  (`E8 34 11 00 00`). `117 bytes 0x14558f550 25` reports current table bytes
+  `00 00 01 01 01 03 09 0a 04 05 06 07 08 0b 0d 0d 0e 0e
+  0f 0f 0f 0f 11 12 13`; techniques 0/1 map to group 0 and 18/20 to group 15
+  (`0x0f`). The writer starts with the packed word from `node+0x8c`
+  (`0x14257b06c 8B 86 8C 00 00 00`).
+  Its alternate-source test loads `0x75C06` at `0x14257b1de`
+  (`B9 06 5C 07 00`) and tests the group at `0x14257b1e3`
+  (`0F A3 F9`), then branches at `0x14257b1e6` (`0F 83 87 02 00 00`).
+  For groups 0 and 15 it does not take the alternate load `[r9+0x30]`
+  (writer argument four) at `0x14257b467` (`41 8B 41 30`). Those groups
+  therefore retain `node+0x8c`; the selected word is staged at
+  `GhostParams+0x30` by
+  `0x14257b588` (`C4 C1 7A 11 47 30`). *Meaning:* this writer selects the
+  packed per-instance colour source by technique group. *Viewer:* not used;
+  no engine pass is bound by the current `planned.rs` path. *Find it again:*
+  manager `short/code 0x142579b80`, writer `short/code 0x14257aff0`, table
+  `bytes` above, and the `GetGhostColor` getter in shipped `ghost.fx`.
+- **Still UNKNOWN / not checked:** the producer of 117's alternate
+  `[arg4+0x30]` word; the upstream state/action-to-colour writers in both
+  games; the window action inputs and files reader contract; live pass
+  activation and the complete pass resource/state/binding contract; and any
+  live-frame or image result. This re-read establishes no rendering feature
+  implementation and does not prove a selected-building tint.
 
 ## Job 320 — Both games: the price of a pulled street and what a replaced one gives back (2027-01-01)
 
