@@ -214,7 +214,7 @@ impl Woodcutters {
     pub fn of(&self, building: i64, does: Does) -> Result<&[Look], String> {
         let Some(own) = self.all.get(&building) else { return Ok(&[]) };
         match does {
-            _ if own.taps => Err("who taps resin: the game names nothing that they play".into()),
+            _ if own.taps => Err("NOT FOUND: what he does at the tree".into()),
             Does::Fells => Ok(&own.fells),
             Does::Gathers => Ok(&own.gathers),
         }
