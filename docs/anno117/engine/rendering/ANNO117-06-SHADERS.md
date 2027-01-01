@@ -2690,6 +2690,32 @@ Large, Medium and Small. The generated Grass records are separate. The
 island-to-set link, actual bound buffers, quality path, complete pass and
 visible result remain unverified here. No all-island run.
 
+**D326 stored defaults, drawing (GPT-6 Luna, Max), confirmed 2027-01-01.**
+The two absent fields above have PROVEN initial values in the per-ground
+entry. These are distinct from defaults in a temporary parse buffer.
+
+1. In `0x142425820` the call at `0x142425b2c` parses a temporary. For the
+   stored read, `0x142425c43..c4a` skips a count of three or more at entry
+   +0x180. Otherwise `0x142425c59..c84` takes the ground lookup result plus
+   128 bytes times that count as the material destination. It calls the
+   same GrassMaterial reader, then increments the count at `0x142425c9b`.
+   Find the check by `80 B8 80 01 00 00 03 73 55`.
+2. In that lookup `0x142437f30`, find the unique load and store
+   `C5 FE 6F 0D DB 0E EF 03 C5 FC 11 4C 24 70` at `0x142437f9d`.
+   The new entry initializes three records. The +0x40 vector from
+   `0x146328e80` starts with Glossiness 0.200000003. The +0x60 vector
+   loaded at `0x142437fab` from `0x146327e00` has RimFadeFactor 1.0
+   at lane 5 (zero-based). The same vectors populate the second and
+   third records at `0x142437fce..fd7` and `0x142437ff2..ffb`.
+3. In scalar reader `0x14042e8e0`, find `80 B9 91 00 00 00 00` at
+   `0x14042e904`. With byte +0x91 nonzero, a missing node or empty list
+   branches at `0x14042ea13` or `0x14042ea1c` to warning handling at
+   `0x14042ea59`, bypassing the destination read call at `0x14042ea8a`.
+   Two synthetic research-tool runs with those cases returned zero
+   without reporting destination writes. Conditional evidence only.
+   UNKNOWN actual parser state for each installed omission, malformed
+   fields and subsequent adjustments. No runtime use in rust/render.
+
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent piece read 2027-01-01 (`deepseek's subagent, not read again by deepseek`); parent merged.
 
 **Short answers:**
