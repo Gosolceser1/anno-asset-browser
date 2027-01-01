@@ -1767,6 +1767,53 @@ fields (`agriculture_04`, `field_wheat`), with `all_shows_are_played` in `rust/a
 - Not looked into yet: on the wheat farm "Growing", "Lifted off", "Rebuilt" (empty for 0.5 to 1 s), "Shaken" and the storm (nothing moves for
   1.0 to 1.4 s at the start); "Felled" on chain 500434 (1.53 s).
 
+### When the center of a farm is out in its fields
+
+**PROVEN in the viewer by shows (Codex desktop, Astra, Extra High), 2027-01-01.**
+RC2 compared with the corrected quick build. This is our film camera. No game rule changed.
+
+1. `stage_of` in `rust/app/src/show.rs` frames the standing pieces. The camera starts
+   centered on the entire farm. In `rust/effects/src/film_camera.rs`, `Films::adds_of`
+   can put the standing pieces in view by panning. That assumes the signed distance
+   to the old center stays positive. When that center is out in the fields, the
+   camera can pass it. The requested distance then hits the film minimum. The viewer
+   also has a minimum distance proportional to the model radius. Once the latter
+   is larger, `own_away` multiplies the clamped distance by the previous zoom, so
+   the next zoom grows again. `Films::begin` now uses its existing moving-center
+   mode for the entire shot when the pivot is outside the subject's X/Z bounds.
+   That also puts the camera at the entrance to a flythrough before it starts moving.
+2. **Fresh playback.** On Anno 117 `field_wheat.cfg` with `--fields`, record
+   "Shaken down by an earthquake" with `--check --dots 3840x2400 --record <folder>`
+   and `--short --sheet 0.5 --from 13 --limit 17`. Each run sampled 105 frames and
+   saved nine separate native PNGs. Peak zoom fell from 6.198 × 10^54 to 5.938.
+   At 15, 15.5, 16 and 17 seconds the center went from empty to showing the house.
+   On Anno 1800 `agriculture_04.cfg`, peak zoom stayed at 1.586 and all nine
+   corresponding PNGs had identical hashes.
+3. **All routes.** With `--fields --check --dots 3840x2400 --ways` and no show
+   filter, the wheat farm previously lost its home view during the earthquake.
+   That and 21 later routes reported NaN zoom. All 39 routes now return home
+   without a leap in 36,185 frames. All 39 potato routes gave the same result
+   lines before and after in 44,364 frames. Each farm skipped two unavailable
+   camera shots. These counts measure the camera, not visibility through debris.
+4. **Flythrough.** With `--as-window` on a fresh "Blown up, bullet time: flown
+   through", native 3840 × 2400 images at 15 and 16 seconds showed an empty center
+   before and walls with windows afterwards. The 17 second sample changed from
+   very close thatch to a wall and window. At ticks 161 and 162 of 60 per second
+   there was no obvious leap in either first playback. Each PNG matched all
+   9,216,000 pixels of the viewer's TGA. In contrast, `--ways --show` first
+   starts the show in `check::at_second` and starts it again in `film_ways::told`.
+   This restart had a 0.303 model-size step at 2.70 seconds on wheat. The largest
+   step is now 0.023. Potato stayed at 0.010. Both isolated restarts still report
+   a full-turn yaw difference of 6.2832 when they return.
+
+**Still open.** The earlier 2.97 second empty interval was not reproduced by
+`show::numbers::all_shows_are_played` on either farm or chain 500434. This test uses
+a different starting angle. A separate experiment sampling the start, middle and end
+of slow motion reduced wheat brightness jumps from 11 to zero across 481 frames
+at 18.5 to 26.5 seconds but left very close views of the roof. It is excluded.
+The pivot change does not prove continuous visibility throughout a flythrough or
+resolve the remaining farm and chain pauses. No island runs.
+
 ## S323 · Anno 117 figure visibility during a sequence
 
 **PROVEN, confirmed 2027-01-01 by shows (Codex desktop, Astra, Extra High).**
