@@ -102,7 +102,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Versions" of a file and the page of patched files have one limit for a text that is compared line by line (2,000,000 bytes); a larger one is named and not compared.
 - Chains: where the game says how many modules a building needs to work at its best, it gets so many, and not the most that may be built.
 - Build menu: a building that has an icon for that menu alone gets it (8 houses and others of Anno 1800, 41 buildings of Anno 117); its card keeps the usual one.
-- Anno 1800: a goods train opened alone comes with the ten wagons of a full load. In the oil chain it has as many as the chain's load gives it, 3 to 10 by the game's own rule, and its facts say so.
+- Anno 1800: a goods train opened alone comes with the ten wagons of a full load; the game gives it 3 to 10 by what it carries, and its facts say so.
 - Anno 117: who leads a troop stands at its head. Open the officer and his soldiers stand behind him; open a soldier and the text says which file leads the troop. War machines have no leader, as in the game.
 
 ### Fixed
