@@ -1736,3 +1736,12 @@ NOT FOUND: what a cart does when its street is taken away (job 269 has to answer
   the guest of the bath is at the edge of the picture from about 27 to 30 s, a board fills the picture at the medici cart at 26.5 s, and at the floor of
   the museum one sees little but the floor. The check was not changed, so its number stays 41.
 - The check of all shows stands at 41 faults on 120 objects (counted before this change); the number may only fall.
+
+## The camera comes down to what is flat without a kick (2026-12-31)
+
+- `effects/src/aim.rs`, `pitch` (OURS, the film camera): on the way from above to below the height at which the user looks, the steep way down changed at once
+  into the short one that is left over a flat model: 18 degrees a second became 2 within two pictures. Now it goes over within a quarter of the way on both sides.
+- Counted with the check of all shows, 60 objects of each game, after main was taken in: 50 faults without it, 41 with it; kicks 10 and 2. The two left are
+  "Shelled from far away" at `dlc11_scenario03_newspapers_02`: the swing just before the shell hits, 79 and 80 degrees a second where the check allows 80.
+- OPEN, came with main and not with this: `agriculture_colony01_04_field_02` "never shows the inside" in eight shows, only when the check plays both games in
+  one run (615 points of it are followed then, else 610). Alone, and in a run of Anno 1800 alone, its floor is seen for 2.7 to 35 s. Cause not known.
