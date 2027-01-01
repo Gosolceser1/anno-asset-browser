@@ -89,7 +89,10 @@ pub enum Drives {
     /// Percent: how far a sound spreads around where it comes from, and how far its channels move together.
     Width,
     Focus,
-    /// Sends and all else: not played here.
+    /// Decibels: the level of a copy to one of the buses for echoes, and what the distance makes of all those (`echo`).
+    Send(u8),
+    FarSend,
+    /// All else: not played here.
     Other,
 }
 

@@ -9,6 +9,7 @@ use crate::cone;
 use crate::crowd;
 use crate::curves::Values;
 use crate::ear::Hearing;
+use crate::echo;
 use crate::filter;
 use crate::happens::What;
 use crate::index::Index;
@@ -79,6 +80,10 @@ pub trait Rules: Send + Sync {
     }
     /// How much quieter they are beside where they go to. None: as above, and that does not count.
     fn cones(&self) -> Option<cone::Numbers> {
+        None
+    }
+    /// How copies of them become echoes. None: as above, and there are none.
+    fn echoes(&self) -> Option<echo::Numbers> {
         None
     }
     /// The highest rank of a sound (`limits`). None: which of too many sounds goes is not known for that game, or not found,

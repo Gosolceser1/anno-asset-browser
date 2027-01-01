@@ -165,6 +165,7 @@ impl Library {
     pub fn ears(&self) -> Ears {
         let mut own = Ears::new(self.hearing.clone(), self.rules.filters());
         (own.sides, own.cones) = (self.rules.sides(), self.rules.cones());
+        own.echoes = self.rules.echoes();
         own
     }
 
@@ -1065,6 +1066,104 @@ mod tests {
             assert_eq!(found.is_some(), wanted.is_some(), "{folder}: {:?}", own.problems());
             let far = found.zip(wanted).map(|(own, wanted)| own.furthest(&wanted));
             assert!(far.is_none_or(|own| own < 1e-6), "{folder}: {found:?}");
+        }
+    }
+
+    /// ANNO_GAMES as above. Which sounds have copies for echoes that are played, and which ones are told and not played.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn what_has_an_echo() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Library::open(Path::new(folder)).unwrap();
+            let is_1800 = own.game.which == Which::Anno1800;
+            let far = own.rules().echoes().map(|own| own.furthest(&crate::echo::tests::numbers()));
+            assert_eq!(far.map(|own| own < 1e-6), is_1800.then_some(true), "{far:?}");
+            let told = own.told(&Values::new(), &Around::default());
+            let mut count: std::collections::BTreeMap<String, (usize, String)> = Default::default();
+            let (mut all, mut with) = (0, 0);
+            for (&guid, audio) in &own.rules().index().audio {
+                let Some(event) = own.event(guid, &told, &mut Vec::new()) else { continue };
+                let notes = event.playback.notes.iter().filter(|own| own.contains("the echoes of"));
+                for note in notes {
+                    count.entry(format!("note: {note}")).or_default().0 += 1;
+                }
+                for voice in event.playback.voices() {
+                    all += 1;
+                    with += usize::from(!voice.echoes.is_empty());
+                    let is_placed = voice.side.placing.by_place != 0;
+                    for echo in &voice.echoes {
+                        let of = if echo.is_of_bus { "of a bus" } else { "its own" };
+                        let has = |of| echo.live.iter().any(|own| own.drives == of);
+                        let far = if echo.is_of_bus { Drives::Volume } else { Drives::FarSend };
+                        let name = format!(
+                            "{} {of}, placed {is_placed}, by distance {}, send {:.0}",
+                            echo.bus,
+                            has(far),
+                            echo.send
+                        );
+                        let entry = count.entry(name).or_default();
+                        (entry.0, entry.1) =
+                            (entry.0 + 1, format!("{} {:.1}", audio.name, echo.more));
+                    }
+                }
+            }
+            for (name, (count, one)) in count {
+                println!("ECHO {name}: {count}, as {one}");
+            }
+            println!("ECHOES {folder}: {with} of {all} sounds");
+            assert_eq!(with > 0, is_1800);
+        }
+    }
+
+    /// ANNO_GAMES and ANNO_OBJECTS as above. What the echoes change in how loud an object is.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn how_loud_the_echoes_are() {
+        const SECONDS: usize = 6;
+        const BLOCK: usize = 2400;
+        let count: usize = std::env::var("ANNO_OBJECTS").unwrap().parse().unwrap();
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Arc::new(Library::open(Path::new(folder)).unwrap());
+            let mut all: Vec<_> = own.rules().index().shown.keys().cloned().collect();
+            all.sort_unstable();
+            all.retain(|cfg| {
+                let lists = own.playing(cfg, &own.shows(cfg, &Play::default()).0).loops;
+                lists.iter().any(|list| !own.rules().index().sounds_of(cfg, list).is_empty())
+            });
+            let mut took = [0.0; 2];
+            for cfg in all.iter().step_by(all.len().div_ceil(count)) {
+                let asked = Asked { cfg: cfg.clone(), ..Asked::default() };
+                let mut heard = |has_echo: bool| {
+                    own.engine.iter().for_each(|own| own.begins_again());
+                    let set = own.set(&asked, &Around::default());
+                    let mut ears = own.ears();
+                    ears.echoes = ears.echoes.filter(|_| has_echo);
+                    let mut mixer = crate::mixer::Mixer::new(set.ambient, ears);
+                    let begun = std::time::Instant::now();
+                    let blocks = SECONDS * crate::clip::RATE as usize / BLOCK;
+                    let mut sound = Vec::new();
+                    (0..blocks).for_each(|_| sound.extend(mixer.render(BLOCK, 1.0)));
+                    took[usize::from(has_echo)] += begun.elapsed().as_secs_f64();
+                    let each = || sound.iter().flatten().map(|own| f64::from(*own));
+                    let sum: f64 = each().map(|own| own * own).sum();
+                    let middle = (sum / (2 * sound.len()) as f64).sqrt() / f64::from(i16::MAX);
+                    let most = each().fold(0.0, |most: f64, own| most.max(own.abs()));
+                    [20.0 * middle.max(1e-6).log10(), most / f64::from(i16::MAX)]
+                };
+                for far in [10.0, 60.0] {
+                    own.looks(view(far * 0.6, far * 0.8));
+                    let (was, now) = (heard(false), heard(true));
+                    let more = now[0] - was[0];
+                    println!(
+                        "LOUD {far} m: {:6.1} {more:+5.2} dB, most {:.2} {:.2} {cfg}",
+                        was[0], was[1], now[1]
+                    );
+                    if own.game.which == Which::Anno117 {
+                        assert_eq!(was, now, "{cfg}");
+                    }
+                }
+            }
+            println!("LOUD {folder}: took {:.2} s without, {:.2} with", took[0], took[1]);
         }
     }
 

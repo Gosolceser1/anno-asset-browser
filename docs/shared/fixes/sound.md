@@ -35,6 +35,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [What the sound costs in memory (F16, 2026-12-28)](#what-the-sound-costs-in-memory-f16-2026-12-28)
 - [How many sounds may play at once (Anno 1800, 2026-12-31)](#how-many-sounds-may-play-at-once-anno-1800-2026-12-31)
 - [Many that are alike sound as one (Anno 1800, 2026-12-31)](#many-that-are-alike-sound-as-one-anno-1800-2026-12-31)
+- [The echoes (Anno 1800, 2027-01-01)](#the-echoes-anno-1800-2027-01-01)
 - [The noise of a place (Anno 1800, 2027-01-01)](#the-noise-of-a-place-anno-1800-2027-01-01)
 - [The noise of a place, Anno 117: read, not built](#the-noise-of-a-place-anno-117-read-not-built-2027-01-01)
 - [What people murmur at a place, and the speech of Anno 1800 (2026-12-31)](#what-people-murmur-at-a-place-and-the-speech-of-anno-1800-2026-12-31)
@@ -51,7 +52,7 @@ The Rust program:
   0x1204 and 1 of 0x1303, Anno 117 has 119 of 0x1E03 (counted 2026-12-12). **[WRONG counts as all-live-bank counts, 2026-12-30 (Job 237/237b): all live banks have 1800 Seek 0x1E03 74, 0x1204 107, 0x1303 2 (and 0x1901 2); 117 0x1E03 1,328 raw = 332 unique × 4 language copies, 0x1204 264, 0x1303 58; old numbers counted a subset; exact record tails/layouts and exe readers in sound.md Job 237.]** **[Job 257, confirmed 2026-12-31: bank 3951764496 en_us parsed 84,918 objects, 332 `0x1E03`; ×4 language copies = 1,328 raw, matches Job 237b; see Job 257.]**
 - **BUILT for Anno 1800, 2026-12-31 ("How many sounds may play at once (Anno 1800, 2026-12-31)"); still OPEN for Anno 117, where which voice goes is not known.** Was: OPEN, both games: voice limits. In the game a container that starts a child at a fixed rate starts the next copy also while the last one still plays; ours keeps one copy when the child
   never ends (`timeline.rs`), because how the engines choose which voice to drop is not decoded. 33 such pairs in the banks of Anno 1800 (2026-12-23); not counted in Anno 117. **[Job 194, 2026-12-29: 1800 limits/priority/victim selection now decoded (`0x1449f97d0`, `0x144a00340/510`, `0x144a14cc0`, priority `0x1449ff220`/`0x1449fa8d0`); 117 limits/priority/call sites decoded below 0x1478ed000, victim selection `0x15617dcc0` above boundary UNKNOWN; STMG 512/120 confirmed, max dangerous virtual 1000 both; 33 pairs not reproduced: today 28 pairs/19 containers in 1800, 4/4 in 117 under viewer endless rule; see animation-and-feedback.md "Job 194".]**
-- OPEN, both games: no echo sends; see "Sound panning left/right and echo sends, both games". Sound for more than two loudspeakers: **built for Anno 1800 on 2026-12-31 (57.6)**, NOT FOUND for Anno 117, which plays on two. **[Job 265, confirmed viewer 2026-12-31: viewer stereo-only end to end (clip Frame [i16;2], mixer [f64;2], output channels 2, side Sides [[f64;2];2]); both engines do have >2-speaker rules (1800 `0x144a33670` placed sharing / `0x144a37791` 2ch→5.1/7.1; 117 `0x145015da0` types 0/1/2 + placed sector split `0x14500f670`), speaker angles only protected/NOT FOUND in both games; see Job 265.]**
+- **BUILT for Anno 1800, 2027-01-01, where the echo is an equaliser ("The echoes (Anno 1800, 2027-01-01)"); OPEN there: the room and the delay, whose formulas are not read whole. OPEN, Anno 117: all of it.** Was: OPEN, both games: no echo sends; see "Sound panning left/right and echo sends, both games". Sound for more than two loudspeakers: **built for Anno 1800 on 2026-12-31 (57.6)**, NOT FOUND for Anno 117, which plays on two. **[Job 265, confirmed viewer 2026-12-31: viewer stereo-only end to end (clip Frame [i16;2], mixer [f64;2], output channels 2, side Sides [[f64;2];2]); both engines do have >2-speaker rules (1800 `0x144a33670` placed sharing / `0x144a37791` 2ch→5.1/7.1; 117 `0x145015da0` types 0/1/2 + placed sector split `0x14500f670`), speaker angles only protected/NOT FOUND in both games; see Job 265.]**
 - NOT FOUND, Anno 117: the nine numbers of a third stage that lifts the high tones; see "Filters of a sound: the rule that is built" in "The sounds in Rust".
 - INFERRED, Anno 117: that a bus is among the objects whose make-up gain is read; see "Anno 117: does the make-up gain of a bus reach the sound?".
 - NOT CHECKED in any section: by ear, beside the running game.
@@ -1543,8 +1544,8 @@ the package of 2026-12-27, 07:00.
     (416), waves (158), rain (80). In the game wind and rain are wide, ours come from the middle.
   - 16,063 sounds have prop `0x47` between 50 and 90: how far place counts against the set side (INFERRED from the public tools).
   - The curves for width by distance (uses 5 and 6) begin at 50 or 100 for most and end at 0 far away (5), or rise from 0 to 10-50 (6).
-- **Echo: missing.** 35,342 sounds reach one: 34,879 through a bus that sends to it, 9,686 by a send of their own, 9,223 by both. Own means here: from the nearest node that overrides (bit 2 of the byte before the four numbers,
-  INFERRED), 5,772 of these at -6 dB or louder. Many follow the height of the ear (curves 39 and 41: 8,114 sounds of the moods are dry near the ground and get half
+- **Echo: missing (WRONG since 2027-01-01 for the equalisers: built, see "The echoes (Anno 1800, 2027-01-01)").** 35,342 sounds reach one: 34,879 through a bus that sends to it, 9,686 by a send of their own, 9,223 by both. Own means here: from the nearest node that overrides (bit 2 of the byte before the four numbers,
+  INFERRED; confirmed 2027-01-01 by files (Opus 5.6, Medium): bit value 4, `0x144a01e00`), 5,772 of these at -6 dB or louder. Many follow the height of the ear (curves 39 and 41: 8,114 sounds of the moods are dry near the ground and get half
   of it from 50 up).
 
   | Echo | Sounds of their own | Buses that send there |
@@ -5195,7 +5196,7 @@ Other plugin vtables found (neighbours): `0x144f6f0d8` Compressor-like dynamics 
   - **internal type 4:** `w=tan(...)`; `t6=w^2+1; t7=1/(t6+w·sqrt2); t8=−2·t7; v1=(1−w^2)·t8; v2=t8; v3=(t6−w·sqrt2)·t7; v4=t7; v5=t7; v6=1`.
   - **internal types 5/6:** `s=sin(2π·min(0.45·fs, f)/fs)`; `t9=s·(0.5/Q)` → coefficients `(1±t9, s·−2, 1, 1, t9)` variants (exact assignment of variants to types 5/6 not expanded).
   - **internal types 0/7/2/1/8 (shelves/peaking with gain):** gain dB→linear via Wwise approximation (`g·0.025` then constants `27866352`, `0.325189769`, `0.0208057724`, `0.653043449`, `−37`), `cos/sin(2πf/fs)`, `sqrt(g)`, Q → 5 coefficients (not expanded line-by-line).
-  - **Not read/UNKNOWN:** complete per-type formulas for types 5/6 and 0/1/2/7/8 (only skeleton/partials), exact per-sample state update recurrence, raw blob→80-B param parser (0x1597e0590 not read), RTPC parameter-id mapping (tails drive plugin params 1,2,6; correlation with band gains INFERRED only). **The coefficient types 3/4 formulas and the type map are proven; full PEQ sample formula stops here.**
+  - **Not read/UNKNOWN:** complete per-type formulas for types 5/6 and 0/1/2/7/8 (only skeleton/partials), exact per-sample state update recurrence, raw blob→80-B param parser (0x1597e0590 not read), RTPC parameter-id mapping (tails drive plugin params 1,2,6; correlation with band gains INFERRED only). **The coefficient types 3/4 formulas and the type map are proven; full PEQ sample formula stops here.** **[confirmed 2027-01-01 by files (Opus 5.6, Medium): all seven kinds are written out in `rust/sound/src/echo.rs` (`Band::factors`) and agree with what `0x1449ab170` calculates itself (`anno_research 1800 run`): within 0.000003, when ours gets the gain that the game makes of -4 dB with its short formula for powers of ten (0.79614; the exact power, which ours uses, is 0.79433: 0.02 dB). Order of the arguments: five places for b0, b1, b2, a1, a2, then kind, samples a second, hertz, decibels, Q.]**
 
 ### 4. ROOMVERB — effect `0x76` (bank id 7733251)
 
@@ -5358,6 +5359,31 @@ and incidents (`0x140230f70`), the event at a monument (`0x140231120`): none of 
 its own (`AudioLanguage`, `0x140a6fb8c`). Anno 117: not built, its place in the program is not read by files.
 
 The noise of the ground (the other half of job 279): "The noise of a place".
+
+## The echoes (Anno 1800, 2027-01-01)
+
+What is heard of a sound beside itself: a copy goes to a bus for echoes, is changed there and is added. files (Opus 5.6, Medium), 2027-01-01; the
+instructions read in today's `Anno1800.exe`.
+
+- **The rule** with its formulas and addresses stands in the head of `rust/sound/src/echo.rs`. Read from the banks by `bank.rs` and `bank_135.rs`, put together
+  by `tree.rs` (`echoes`, `sent`), how loud by `ear.rs`, mixed by `mixer.rs`.
+- **Who says where it goes.** The reader of a node (`0x144a01e00`) keeps in a byte before the four buses whether the node says its own (bit value 4) and whether
+  four numbers follow (8). `0x144a13dc0` takes the nearest node with the first, or the topmost. A bus that names such buses sends a copy of all that goes through it
+  (`0x144a83010`, `0x144a29650`).
+- **By distance** a copy has a curve of its own (the third of an attenuation, `0x144a2db20` into +0x38). Without one it stays as loud as at the
+  sound itself: each record begins with 1 (`0x1449f4fd2`), and only 157 copies of a node's own in the whole game have none. The cone of a sound counts only for the
+  sound, not for its copies (+0x30 alone).
+- **What the buses do** (bank 1355168291): `FX_REV_EXT_PARK` (535442016) lowers what is below 500 Hz by 2 dB; `FX_REV_EXT_WALD` (573902860) takes away what
+  is below 50 Hz and 4 dB around 800 Hz. So these two are no room that rings on, but a second, slightly thinner copy. In the program they make an object fuller,
+  not wetter.
+- **CHECKED** with the installed games: the constants in the exe; the five factors of all seven kinds of filter beside what `0x1449ab170` itself calculates
+  (`anno_research 1800 run`), largest difference 0.000003; 15,229 of 53,943 sounds of Anno 1800 have copies that play. 24 objects, 10 m and 60 m away, 6 s each, with
+  echoes against without: those that reach one are 0.3 to 1.8 dB louder, the others the same, and nothing goes over the limit. Anno 117: 24 objects, no difference at all.
+- **NOT there**, and told in the log: a room (`1666979807`, music; `2094656510`, animals and savanna) and a delay (`3197392747`, music at buildings), together 366 uses by
+  events. Their formulas are not read whole (Job 271). The two filters that each send can have of its own (+0x14 and +0x18 of the record of `0x1449f3ad0`) are not used.
+  A curve that changes an equaliser while it plays is not read; the two above have none.
+- **Cost:** the mixer took 7.8 s instead of 5.2 s for those 288 s of sound (profile `quick`).
+- Not heard by a person yet, and not compared with the running game.
 
 ## The noise of a place (Anno 1800, 2027-01-01)
 

@@ -19,6 +19,7 @@ use crate::bank::{
     Unsaid, What, object,
 };
 use crate::curves::{Curve, Drives, Filter, Values, sum};
+use crate::echo::{Echo, Equaliser};
 use crate::filter::{PASSES, Take, Takes, joined};
 use crate::limits::{Below, Group, Rank};
 
@@ -83,6 +84,8 @@ pub struct Voice {
     pub groups: Vec<Group>,
     pub rank: Rank,
     pub below: Below,
+    /// The copies of it that go to buses for echoes.
+    pub echoes: Vec<Echo>,
 }
 
 impl Voice {
@@ -582,7 +585,8 @@ impl<'a> Tree<'a> {
         let (live, fixed) = self.split(curves.iter().copied().filter(|own| own.is_loudness()));
         let add = |of| sum(fixed.iter().copied(), of, &self.told.values);
         let to_bus = nearest.and_then(|own| above[own].props.get(Prop::OutputBusVolume));
-        let volume = added(&[Prop::Volume, Prop::MakeupGain])
+        let alone = added(&[Prop::Volume, Prop::MakeupGain]);
+        let volume = alone
             + to_bus.unwrap_or(0.0)
             + buses.iter().map(of_bus).sum::<f64>()
             + stated(Drives::Volume)
@@ -590,6 +594,7 @@ impl<'a> Tree<'a> {
             + add(Drives::Fade);
         let live = live.into_iter().chain(by_distance.iter().filter(|own| own.is_loudness()));
         let live = live.cloned().collect();
+        let echoes = self.echoes(&above, &buses, &by_distance, volume);
         let far = |of| by_distance.iter().find(|own| own.drives == Drives::Filter(of)).cloned();
         let curves_to_bus = nearest.map_or(vec![], |own| acting(&above, own));
         let to_bus = nearest.map(|own| above[own]);
@@ -634,7 +639,111 @@ impl<'a> Tree<'a> {
             groups,
             rank,
             below: Below::of(below, loops == 0),
+            echoes,
         }
+    }
+
+    /// The copies that go to buses for echoes (`echo`): what the nearest node *above* with sends of its own says, or the
+    /// topmost, and what each of its *buses* says. *volume*: that of the sound with all of these.
+    fn echoes(
+        &mut self,
+        above: &[&'a Object],
+        buses: &[&'a Object],
+        by_distance: &[Curve],
+        volume: f64,
+    ) -> Vec<Echo> {
+        let mut all = Vec::new();
+        let own = above.iter().position(|own| own.sends.is_own).or(above.len().checked_sub(1));
+        if let Some(at) = own {
+            let curves: Vec<_> = (0..above.len()).flat_map(|own| acting(above, own)).collect();
+            let far = by_distance.iter().filter(|own| own.drives == Drives::FarSend);
+            let (fixed, mut live) = self.loudness(above, &curves, &LOUD);
+            live.extend(far.cloned());
+            all.extend(self.sent(above[at], &acting(above, at), fixed - volume, &live, false));
+        }
+        let Some(nearest) = above.iter().position(|own| own.bus != 0) else { return all };
+        for at in (0..buses.len()).filter(|&own| buses[own].sends.buses != [0; 4]) {
+            let (through, last) = (&buses[..at], buses[at]);
+            let nodes = [above, &buses[..=at]].concat();
+            let mut curves: Vec<_> = (0..above.len()).flat_map(|own| acting(above, own)).collect();
+            curves.extend(buses[..=at].iter().flat_map(|own| &own.curves));
+            let (mut fixed, mut live) = self.loudness(&nodes, &curves, &[]);
+            let said = |own: &Object, of: &[Prop]| -> f64 {
+                of.iter().filter_map(|&prop| own.props.get(prop)).sum()
+            };
+            fixed += above.iter().map(|own| said(own, &LOUD)).sum::<f64>();
+            fixed += said(above[nearest], &[Prop::OutputBusVolume]);
+            fixed += through.iter().map(|own| said(own, &VOLUMES_OF_BUS)).sum::<f64>();
+            // What it gives on to the next bus does not count for what it sends (0x144a83010).
+            fixed += said(last, &[Prop::Volume, Prop::BusVolume, Prop::MakeupGain]);
+            live.extend(by_distance.iter().filter(|own| own.is_loudness()).cloned());
+            let curves: Vec<_> = last.curves.iter().collect();
+            all.extend(self.sent(last, &curves, fixed - volume, &live, true));
+        }
+        all
+    }
+
+    /// Decibels of *props*, states and *curves* of *nodes*, and those of the curves that follow the camera.
+    fn loudness(
+        &mut self,
+        nodes: &[&'a Object],
+        curves: &[&Curve],
+        props: &[Prop],
+    ) -> (f64, Vec<Curve>) {
+        let of = |own: &&Object| props.iter().filter_map(|&of| own.props.get(of)).sum::<f64>();
+        let said: f64 = nodes.iter().map(of).sum();
+        let stated = self.stated(nodes).into_iter().map(|own| own.1);
+        let stated: f64 = stated.filter(|own| own.0 == Drives::Volume).map(|own| own.1).sum();
+        let (live, fixed) = self.split(curves.iter().copied().filter(|own| own.is_loudness()));
+        let add = |of| sum(fixed.iter().copied(), of, &self.told.values);
+        let fixed = said + stated + add(Drives::Volume) + add(Drives::Fade);
+        (fixed, live.into_iter().cloned().collect())
+    }
+
+    /// The copies that *node* sends. *curves*: its own; *more* and *live*: how loud it is, as in `Echo`.
+    fn sent(
+        &mut self,
+        node: &'a Object,
+        curves: &[&Curve],
+        more: f64,
+        live: &[Curve],
+        is_of_bus: bool,
+    ) -> Vec<Echo> {
+        let mut all = Vec::new();
+        for (slot, bus) in (0..).zip(node.sends.buses).filter(|own| own.1 != 0) {
+            let of = Drives::Send(slot);
+            let stated = self.stated(&[node]).into_iter().map(|own| own.1);
+            let stated: f64 = stated.filter(|own| own.0 == of).map(|own| own.1).sum();
+            let (own, fixed) = self.split(curves.iter().copied().filter(|own| own.drives == of));
+            let fixed = sum(fixed, of, &self.told.values);
+            let send = node.props.get(Prop::Send(slot)).unwrap_or(0.0) + stated + fixed;
+            let Some(effects) = self.effects(bus) else { continue };
+            let buses = self.buses(bus);
+            let on: Vec<_> = buses.iter().flat_map(|own| &own.curves).collect();
+            let (loud, more_live) = self.loudness(&buses, &on, &VOLUMES_OF_BUS);
+            let own = own.into_iter().cloned();
+            let live = live.iter().cloned().chain(own).chain(more_live).collect();
+            let more = more + loud;
+            all.push(Echo { bus, effects, is_of_bus, slot, send, more, live });
+        }
+        all
+    }
+
+    /// What the bus for echoes with that number does to all that it gets. None: it cannot be played, and that was told.
+    fn effects(&mut self, bus: u32) -> Option<Vec<Equaliser>> {
+        let Some(own) = object(self.banks, bus) else {
+            self.notes(format!("the echoes of {bus} are not in the loaded banks"));
+            return None;
+        };
+        let of = |id: &u32| match object(self.banks, *id).map(|own| &own.what) {
+            Some(What::Effect(own)) => *own,
+            _ => None,
+        };
+        let all: Option<Vec<_>> = own.effects.iter().map(of).collect();
+        if all.is_none() {
+            self.notes(format!("the echoes of {bus} are not played: how is NOT FOUND"));
+        }
+        all
     }
 
     /// The nearest node with a rank of its own says it, or the topmost (Anno1800.exe 0x1449ff220). None: not known.
@@ -742,6 +851,9 @@ fn groups(above: &[&Object]) -> Vec<Group> {
     let last = above.iter().position(|own| own.crowd.alone).map_or(above.len(), |own| own + 1);
     above[..last].iter().filter_map(|own| Group::of(own.id, &own.crowd)).collect()
 }
+
+/// What a node says of how loud its sounds are.
+const LOUD: [Prop; 2] = [Prop::Volume, Prop::MakeupGain];
 
 /// What makes all that plays into a bus louder.
 const VOLUMES_OF_BUS: [Prop; 4] =
