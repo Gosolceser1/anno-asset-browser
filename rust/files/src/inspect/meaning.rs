@@ -1,5 +1,5 @@
 //! What is different between two versions of a file of the games' XML kinds (.cfg, .ifo, .fc, .prp and others), part by
-//! part: what was stored in another order, or with other blanks, is no change.
+//! part: other blanks, or another order of parts with different names, are no change; another order in a list is one.
 //!
 //! Told apart are a stamp, which no one sees in the game, and a number that was only rounded. Which those are is OURS.
 use super::settings::{Both, Change, elements};
@@ -148,11 +148,14 @@ mod tests {
             "<Config><Name>roof</Name><A>1</A></Config>",
         );
         let wet = one.replace(">0<", ">1<");
-        // The order is no change, and a part that changed is found by its name.
-        assert!(told(&of(&format!("{one}{two}")), &of(&format!("{two}\n{one}"))).is_empty());
+        // A mesh names its material by the number: another order is a change, also beside others. Of parts with
+        // different names the order is none.
+        let order = "/Config/Materials/Config (order): \"wall\", \"roof\" -> \"roof\", \"wall\"";
+        assert_eq!(told(&of(&format!("{one}{two}")), &of(&format!("{two}\n{one}"))), [order]);
+        assert!(told("<I><a>1</a><b>2</b></I>", "<I><b>2</b><a>1</a></I>").is_empty());
         assert_eq!(
             told(&of(&format!("{one}{two}")), &of(&format!("{two}{wet}"))),
-            ["/Config/Materials/Config \"wall\"/PUDDLES: 0 -> 1"]
+            [order, "/Config/Materials/Config \"wall\"/PUDDLES: 0 -> 1"]
         );
         // One that got another name is still the one that was there.
         assert_eq!(
@@ -188,6 +191,53 @@ mod tests {
         let new = "<C><Bias [Decal]></Bias [Decal]><Tiling [Common]></Tiling [Common]><x>1</x></C>";
         assert_eq!(told(old, new), ["/C/x: 0 -> 1", "/C/Tiling [Common]: none -> "]);
         assert_eq!(in_one(b"Item k=\"a b\""), b"Item k=\"a b\"");
+    }
+
+    #[test]
+    fn of_a_row_of_values_the_stretch_that_differs_is_told() {
+        let of = |own: &str| {
+            let all = own.split(' ').map(|own| format!("<i>{own}</i>")).collect::<String>();
+            format!("<Map><Width>2</Width>{all}</Map>")
+        };
+        assert_eq!(told(&of("0 1 0 2"), &of("0 0 1 2")), ["/Map/i[2 to 3]: 1, 0 -> 0, 1"]);
+        assert_eq!(told(&of("0 1 2"), &of("0 5 2")), ["/Map/i[2]: 1 -> 5"]);
+        assert_eq!(told(&of("7 8"), &of("7 9 8")), ["/Map/i[2]: none -> 9"]);
+        assert_eq!(told(&of("1.0000001 5"), &of("1 5")), ["0 stamps, 1 rounded"]);
+        // What has parts of its own is no such row: there it is the order that changed.
+        let (a, b) = ("<P><x>1</x></P>", "<P><x>2</x></P>");
+        let order = "/I/P (order): [2], [3] -> [3], [2]";
+        assert_eq!(told(&format!("<I>{a}{b}{a}</I>"), &format!("<I>{a}{a}{b}</I>")), [order]);
+        let order = "/I/P (order): [1], [2] -> [2], [1]";
+        assert_eq!(told(&format!("<I>{a}{b}</I>"), &format!("<I>{b}{a}</I>")), [order]);
+    }
+
+    #[test]
+    fn an_order_is_told_only_where_it_is_sure() {
+        let of = |all: &[(&str, &str)]| {
+            let one = |own: &(&str, &str)| format!("<P><v>{}</v>{}</P>", own.0, own.1);
+            format!("<I>{}</I>", all.iter().map(one).collect::<String>())
+        };
+        // 1 went and 9 came, and 2 and 3 have no name.
+        let all =
+            told(&of(&[("1", ""), ("2", ""), ("3", "")]), &of(&[("3", ""), ("9", ""), ("2", "")]));
+        let order =
+            "/I/P (order): none -> another one, or others came in their place: these have no name";
+        assert_eq!(all, [order, "/I/P[2]/v: 1 -> 9"]);
+        let (a, b) = (("2", "<Name>a</Name>"), ("3", "<Name>b</Name>"));
+        let all = told(&of(&[("1", ""), a, b]), &of(&[b, ("9", ""), a]));
+        assert_eq!(all, ["/I/P (order): \"a\", \"b\" -> \"b\", \"a\"", "/I/P[2]/v: 1 -> 9"]);
+    }
+
+    #[test]
+    fn an_attribute_of_a_part_with_parts_is_told() {
+        let of = |own: &str| format!("<C k=\"{own}\"><Item k=\"{own}\"><x>0</x></Item></C>");
+        let all =
+            ["/C (attributes): k=\"1\" -> k=\"2\"", "/C/Item (attributes): k=\"1\" -> k=\"2\""];
+        assert_eq!(told(&of("1"), &of("2")), all);
+        assert_eq!(
+            told("<C k=\"1\"><x/></C>", "<C><x/></C>"),
+            ["/C (attributes): k=\"1\" -> none"]
+        );
     }
 
     #[test]

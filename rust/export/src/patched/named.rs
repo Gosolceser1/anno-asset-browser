@@ -30,8 +30,8 @@ const TOO_LARGE: &str = "text, too large for its lines";
 const LONG: usize = 300;
 const STAMP: &str = "only the stamp of the version that wrote the file";
 const ROUNDED: &str = "only numbers that differ after the sixth digit";
-const ORDER: &str = "only blanks, the ends of lines or the order of parts";
-/// Changed, and nothing of it is seen in the game: told by themselves, without sizes.
+const ORDER: &str = "only blanks, the ends of lines or the order of parts with different names";
+/// Changed, and by our rules nothing that matters in the game: told by themselves, without sizes.
 const QUIET: [&str; 3] = [STAMP, ROUNDED, ORDER];
 const PICTURES: [&str; 6] = ["dds", "png", "psd", "jpg", "tga", "bmp"];
 const MODELS: [&str; 2] = ["rdm", "glb"];

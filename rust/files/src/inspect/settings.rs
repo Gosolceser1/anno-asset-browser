@@ -199,7 +199,7 @@ impl<'a> Both<'a> {
     }
 
     pub(super) fn goes(&mut self, old: Place, new: Place, path: &str) {
-        let (of_old, of_new) = (elements(self.old, old), elements(self.new, new));
+        let (mut of_old, mut of_new) = (elements(self.old, old), elements(self.new, new));
         if of_old.is_empty() && of_new.is_empty() {
             let [was, is] = [value(self.old, old), value(self.new, new)];
             let have_same = self.old.attributes(old) == self.new.attributes(new);
@@ -222,7 +222,14 @@ impl<'a> Both<'a> {
             self.changes.push(Change { path: path.into(), old: Some(was), new: Some(is) });
             return self.replaces(old, path);
         }
+        // No part of the settings that has parts of its own has attributes, in both games: so a mod puts none back.
+        if self.are_paired {
+            self.attributes([old, new], path);
+        }
         let (mut names_old, mut names_new) = (names(self.old, &of_old), names(self.new, &of_new));
+        if self.are_paired {
+            self.rows((&mut of_old, &mut names_old), (&mut of_new, &mut names_new), path);
+        }
         if self.is_by_name {
             let known = (own_names(self.old, &of_old), own_names(self.new, &of_new));
             if let (Some(old), Some(new)) = known {
@@ -260,6 +267,114 @@ impl<'a> Both<'a> {
         self.back.push(Back { does: "replace", path: path.into(), content });
     }
 
+    /// Several bare values with one tag are a row, as the heights of a map: what is told is the stretch that differs, and
+    /// they go out of the lists.
+    fn rows(
+        &mut self,
+        (old, tags_old): (&mut Vec<Place>, &mut Vec<String>),
+        (new, tags_new): (&mut Vec<Place>, &mut Vec<String>),
+        path: &str,
+    ) {
+        fn row(tree: &Tree, all: &[Place], tags: &[String], tag: &str) -> Option<Vec<String>> {
+            let own = all.iter().zip(tags).filter(|own| own.1 == tag);
+            let value = |(own, _): (&Place, &String)| {
+                let is_bare = elements(tree, *own).is_empty() && tree.attributes(*own).is_empty();
+                is_bare.then(|| said(&tree.text(*own)))
+            };
+            own.map(value).collect()
+        }
+        fn without(all: &mut Vec<Place>, tags: &mut Vec<String>, tag: &str) {
+            let mut is_kept = tags.iter().map(|own| own != tag).collect::<Vec<_>>().into_iter();
+            all.retain(|_| is_kept.next().unwrap_or(true));
+            tags.retain(|own| own != tag);
+        }
+        let mut seen = HashSet::new();
+        for tag in tags_old.iter().chain(tags_new.iter()).cloned().collect::<Vec<_>>() {
+            if !seen.insert(tag.clone()) {
+                continue;
+            }
+            let was = row(self.old, old, tags_old, &tag);
+            let is = row(self.new, new, tags_new, &tag);
+            let (Some(was), Some(is)) = (was, is) else { continue };
+            if was.len().max(is.len()) < 2 {
+                continue;
+            }
+            without(old, tags_old, &tag);
+            without(new, tags_new, &tag);
+            let begin = was.iter().zip(&is).take_while(|own| own.0 == own.1).count();
+            let back = was[begin..].iter().rev().zip(is[begin..].iter().rev());
+            let end = back.take_while(|own| own.0 == own.1).count();
+            let [was, is] = [&was, &is].map(|own| &own[begin..own.len() - end]);
+            let path = match was.len().max(is.len()) {
+                0 => continue,
+                1 => format!("{path}/{tag}[{}]", begin + 1),
+                many => format!("{path}/{tag}[{} to {}]", begin + 1, begin + many),
+            };
+            let value = |own: &[String]| (!own.is_empty()).then(|| own.join(", "));
+            self.changes.push(Change { path, old: value(was), new: value(is) });
+        }
+    }
+
+    fn attributes(&mut self, [old, new]: [Place; 2], path: &str) {
+        let said = |tree: &Tree, own: Place| {
+            let all = tree.attributes(own).into_iter();
+            all.map(|(name, value)| format!("{name}=\"{value}\"")).collect::<Vec<_>>().join(" ")
+        };
+        let (was, is) = (said(self.old, old), said(self.new, new));
+        if was != is {
+            let value = |own: String| (!own.is_empty()).then_some(own);
+            let path = format!("{path} (attributes)");
+            self.changes.push(Change { path, old: value(was), new: value(is) });
+        }
+    }
+
+    /// Where entries stand in another order than before: a mesh of a .cfg names its material by the number in the list.
+    /// *known*: the entry there and here. *changed*: the tags of entries that have no name and are not the same: then the
+    /// others without one may have moved, or others came in their place.
+    fn order(
+        &mut self,
+        known: &[(usize, usize)],
+        changed: &HashSet<&String>,
+        (tags, places): (&[String], &[String]),
+        path: &str,
+    ) {
+        let mut told: Vec<&String> = Vec::new();
+        for tag in known.iter().map(|own| &tags[own.0]) {
+            if told.contains(&tag) {
+                continue;
+            }
+            told.push(tag);
+            let of_tag = known.iter().filter(|own| tags[own.0] == *tag).copied();
+            let is_sure =
+                |own: &(usize, usize)| !changed.contains(tag) || places[own.0].ends_with('"');
+            let (mut all, mut others): (Vec<_>, Vec<_>) = of_tag.partition(is_sure);
+            all.sort_unstable();
+            others.sort_unstable();
+            let path = format!("{path}/{tag} (order)");
+            if !others.is_sorted_by_key(|own| own.1) {
+                let new =
+                    "another one, or others came in their place: these have no name".to_string();
+                self.changes.push(Change { path: path.clone(), old: None, new: Some(new) });
+            }
+            if all.is_sorted_by_key(|own| own.1) {
+                continue;
+            }
+            let was = all.clone();
+            all.sort_unstable_by_key(|own| own.1);
+            // Only the stretch that differs.
+            let begin = was.iter().zip(&all).take_while(|own| own.0 == own.1).count();
+            let end = was.iter().rev().zip(all.iter().rev()).take_while(|own| own.0 == own.1);
+            let end = was.len() - end.count();
+            let said = |all: &[(usize, usize)]| {
+                let head = path.len() - " (order)".len();
+                let name =
+                    |own: &(usize, usize)| places[own.0].get(head..).unwrap_or_default().trim();
+                Some(all[begin..end].iter().map(name).collect::<Vec<_>>().join(", "))
+            };
+            self.changes.push(Change { old: said(&was), new: said(&all), path });
+        }
+    }
+
     /// The entries of a list without those that are the same in both. What is left here is taken for the one with the
     /// same tag and `Name` there, then for the first with the same tag.
     fn pairs(
@@ -276,13 +391,21 @@ impl<'a> Both<'a> {
             same.entry(xml(self.new, *own)).or_default().push(at);
         }
         let mut is_left = vec![true; new.len()];
-        let mut left = Vec::new();
+        let (mut left, mut known) = (Vec::new(), Vec::new());
         for (at, own) in old.iter().enumerate() {
             match same.get_mut(&xml(self.old, *own)).and_then(Vec::pop) {
-                Some(there) => is_left[there] = false,
+                Some(there) => {
+                    is_left[there] = false;
+                    known.push((at, there));
+                }
                 None => left.push(at),
             }
         }
+        let is_bare = |own: &usize| !places_old[*own].ends_with('"');
+        let mut changed: HashSet<&String> =
+            left.iter().filter(|own| is_bare(own)).map(|own| &tags_old[*own]).collect();
+        let more = (0..new.len()).filter(|own| is_left[*own] && !places_new[*own].ends_with('"'));
+        changed.extend(more.map(|own| &tags_new[own]));
         let mut pairs = Vec::new();
         for is_by_name in [true, false] {
             left.retain(|at| {
@@ -297,8 +420,12 @@ impl<'a> Both<'a> {
                 }
                 there.is_none()
             });
+            if is_by_name {
+                known.extend(pairs.iter().filter(|own| places_old[own.0].ends_with('"')));
+            }
         }
         pairs.sort_unstable();
+        self.order(&known, &changed, (tags_old, &places_old), path);
         for (at, there) in pairs {
             self.goes(old[at], new[there], &places_new[there]);
         }
