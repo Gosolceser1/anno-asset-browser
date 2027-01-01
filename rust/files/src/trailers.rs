@@ -27,7 +27,7 @@
 //! `wagons = min(MaxWagonCount, max(1, load / max(1, NewWagonThreshold)))`, whole numbers. Nor are they of the lists of the
 //! train: they are of the first style of `TrailerStyleToCfgs` of the session (0x140c0ad28 gives the style, 0 for each,
 //! 0x140ee43a0 fills the lists; the names of the styles lie at 0x1452d22f0). A file alone has no load: here it is the
-//! least that is sent (ours, and told). Job 298 of DeepSeek, read again by files (Opus 5.6, Medium), 2027-01-01.
+//! most that is sent (ours, and told). Job 298 of DeepSeek, read again by files (Opus 5.6, Medium), 2027-01-01.
 //!
 //! Which variation it is the game draws from the number of the vehicle, by `RelativeProbability`.
 //! A file alone has no such number: here it is the likeliest, the first of several (ours, and
@@ -59,7 +59,7 @@ pub struct Trailer {
     pub end: Vec<(String, i64)>,
     /// From middle to middle, of the vehicle and the first part and of two parts. None: nothing says so.
     pub spacing: Option<[f64; 2]>,
-    /// What makes the count of a train that carries goods; the count is then that of the least load.
+    /// What makes the count of a train that carries goods; the count is then that of the full load.
     pub by_load: Option<ByLoad>,
 }
 
@@ -190,7 +190,7 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Trailer>> {
             });
             // NOT FOUND: none of them, `hang` says it.
             own.by_load = *by_load;
-            own.count = by_load.map_or(0, |own| own.wagons(own.sent[0]));
+            own.count = by_load.map_or(0, |own| own.wagons(own.sent[1]));
             (own.middle, own.end) = (vec![], wagons.clone().unwrap_or_default());
         }
         for file in assets.first(&line, |own| vehicles(own, game)) {
@@ -285,7 +285,9 @@ pub fn hang(cfg: &str, own: &Trailer, game: &Game, found: &mut Mounted) {
     }
     if let Some(by_load) = own.by_load {
         let [least, most] = by_load.sent.map(|own| by_load.wagons(own));
-        found.told.push(format!("wagons: {least} to {most} by what it carries, here the fewest"));
+        found
+            .told
+            .push(format!("wagons: {least} to {most} by what it carries, here with all it can"));
     } else if own.kind.eq_ignore_ascii_case(BY_LOAD) {
         found.notes.push("how many wagons it has for its load is NOT FOUND".to_owned());
     }
@@ -439,7 +441,7 @@ mod tests {
                 println!("SIDES {least} {most}");
                 assert!(least > 0.0 && most == -least);
             }
-            // The train of the oil: three wagons, each as far behind the one before as the data says.
+            // The train of the oil: all wagons of a full load, each as far behind the one before as the data says.
             if game.which == Which::Anno1800 {
                 let train = &all["data/graphics/vehicle/railway_01/railway_01.cfg"];
                 let found =
@@ -447,7 +449,9 @@ mod tests {
                 let [first, rest] = train.spacing.unwrap();
                 let wagons = found.all.iter().filter(|own| own.label.ends_with("that it pulls"));
                 let at: Vec<_> = wagons.map(|own| own.place.position).collect();
-                assert_eq!(at, [0, 1, 2].map(|own| [-first - f64::from(own) * rest, 0.0, 0.0]));
+                let wanted = |own: usize| [-first - own as f64 * rest, 0.0, 0.0];
+                assert!(train.count > 0);
+                assert_eq!(at, (0..train.count).map(wanted).collect::<Vec<_>>());
             }
             println!("PULLS {:?}: {} files, {none} show nothing", game.which, all.len());
             assert!(!all.is_empty());
