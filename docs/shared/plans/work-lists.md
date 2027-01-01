@@ -59,8 +59,8 @@ Keep the older window worktree intact while reconciling its pending changes.
 |---|---|---|
 | main | `main` | Queue builds and isolated tests, record verdicts, merge approved work and hold installation until the final checks pass. |
 | drawing | `codex/notes-drawing` | D317, check ash inputs and missing defaults in the Anno 117 atmosphere map. Send the verified fields and remaining gaps to files and checks. |
-| files | `codex/files-f325` | F325 metadata, F314 sound reader and corrections in `docs/shared/fixes/sound.md`, then D317 phase coverage. Keep playback separate from metadata evidence. |
-| shows | `codex/shows-w323` in `notes-shows` | W323 daylight timing. Preserve the unrelated edit to `collapsing.rs`. Keep S322 and S323 evidence on separate branches. |
+| files | `codex/files-f325` | F316d field recovery, explicit read errors and Anno 117 RitualGUID proof in separate commits. Keep playback separate from metadata evidence. |
+| shows | `codex/shows-w323` in `notes-shows` | W323 daylight merged. Follow S323 animation timing in the shows documentation. Preserve the unrelated edit to `collapsing.rs`. |
 | checks | `codex/notes-checks` | C5, verify each submitted diff against its base and both games, then send scoped OK or BACK to main and the owner. |
 
 Use the existing `notes-<chat>` worktrees for helpers. Each chat has one active
