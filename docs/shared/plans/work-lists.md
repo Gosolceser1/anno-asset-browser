@@ -72,6 +72,29 @@ Send each hand-in to main and checks. Keep review and implementation in separate
 
 ### Previous work to carry forward
 
+#### Tools follow-up after the v0.0.20 candidate
+
+Keep the tested candidate at `85a971dc` separate from these changes. Reproduce each
+failure before editing. Test the failing input and a valid input, in both games where
+applicable. Review and install only the affected tool, keeping a verified backup.
+
+- [>] Checks owns `rust/binja/src/main.rs`. Keep a completed answer when `out=`
+  fails. Main reproduced exit 1 with the only answer deleted in a disposable queue.
+  Verify retry with the same ID followed by normal cleanup. No live database writes.
+- [>] Files owns `rust/research`. Both installed games return success and the default
+  list for `fields missing-a.tsv missing-b.tsv`. Reject extra paths to fields and
+  rebase before opening files. Retain zero and one optional path. Verify exit codes,
+  file names and default row counts. Check the queue CLI separately, including help
+  and status with extra arguments. Keep legacy hook tests isolated.
+- [>] Drawing checks `rust/screen` and reports film findings to files in `rust/export`.
+  Shows checks the bench CLI against its documentation for checks in `rust/bench`.
+  Each owner sends reproductions and focused regression tests to main and checks.
+- Keep the game's programs, settings, user mods and third-party converters intact.
+  Test interfaces with disposable inputs. No changes to the running game. Preserve
+  Blender integration and Python compatibility until their individual checks pass.
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+
 The project folders under `CHATS` are reference material. Preserve the named owners'
 notes, tours and proof inputs. Use the current Rust tools and current worktrees. Older
 scripts refer to retired scratch folders and other sessions. Do not start those sessions.
