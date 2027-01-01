@@ -29,6 +29,12 @@ worth as much as who wrote it (`AGENTS.md`, section 3: what is decoded already i
 | `deepseek` | OpenCode in the main folder, not a session of the app; decodes, writes only `.md` | DeepSeek V4.1 Flash 1214, through the OpenCode API | Max, always | the user's picture, 2026-12-31, 23:08 |
 | `<name>'s subagent` | started by one of the seven for a piece of its job; the one that started it keeps the job and signs for it | as it was started (DeepSeek's: what OpenCode gives them, not looked up) | as it was started | not looked up |
 
+**Current environment override (user, 2027-01-01):** GPT-6 Luna, Max is the only available model in this run; there is
+no active DeepSeek or Claude session. The table above records the older app setup. Current owners keep their file
+boundaries, but GPT-6 may do both research and implementation; no job waits for DeepSeek. Prior findings remain leads
+until confirmed in the current game exe/data. `checks` is a separate-context, same-model review, not a different-model
+check.
+
 **How a note is signed.** Name, model and effort in brackets, then the date: `main (Fable 5.2, Max), 2026-12-31`;
 `confirmed 2026-12-31 by checks (Opus 5.6, Medium)`; `WRONG, 2026-12-31, drawing (Opus 5.6, Medium): <what stands there>`;
 `deepseek (DeepSeek V4.1 Flash, Max), 2026-12-31`; what a subagent read and its parent did not read again: `deepseek's subagent,

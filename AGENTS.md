@@ -250,6 +250,12 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   answer, and what will one see, hear or feel then? No answer to that, no decoding, whatever an `OPEN` or `UNKNOWN` in a doc
   says. What is needed is then done whole (section 2). A chat that needs something tells the main chat, which puts it into
   the queue.
+- **Current model override (user, 2027-01-01):** GPT-6 Luna, Max is the only model available in this environment; there is
+  no active DeepSeek or Claude session. This overrides older DeepSeek/Claude role assignments and model profiles for the
+  current run. The assigned GPT-6 owner may decode and implement within its worktree and file boundary; no job waits for
+  an unavailable agent. Existing findings remain leads and must be confirmed in today's game exe/data before use.
+  `checks` is a separate-context review in the same model, not an independent-model review. Keep the evidence, ownership,
+  tests, UNKNOWN-gap and main-merge gates.
 - **DeepSeek decodes, Claude writes the Rust code (user rule, 2026-12-26).** DeepSeek works from the top through its queue in
   `docs/shared/plans/engine-work-plan.md` (section E, with the form of an answer) and writes only `.md` files
   under `docs/`: exe addresses, instruction bytes, rules. It changes no code, tool, game data or database. The Claude
