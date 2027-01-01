@@ -993,6 +993,22 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
 >
 > **Job 215, 2026-12-30 (confirmed in today's exe and shipped `ghost.fx`/`tonemap.fxh`/`default.pfx`, see "Job 215" at the end of this file):** `GetUnshadedExposureFactor` is `1/cExposureBuffer[6]` (if `GCF_EYE_ADAPT`) and blueprint body/lines are **not** laid on afterwards: they blend into `RTT_DEFAULT` in the Ghost Transparent pass (pass 0x05; `0x1422aeb90`→`0x14250a960` ids include 18,20; Ghost Opaque `0x1422ae9f0` only id 13) and pass through ResolveDarken (`cDarkeningFactor` — 0.4 while a build grid exists), ColorGrade, Tonemap (`×cExposureBuffer[0]`, `×cExposure` ambient, `FixLows` 0.1/0.7, `ApproxACES`, `FixBanding`) and final `ExactLinearToGamma`. `[0]`/`[6]` cancel in steady state while `1 ≤ raw ≤ 12`; static ambient exposure (Roman/Celtic 0.55, Egypt 0.28) and the tone curve always apply. `psDiffuse`/`psGhostLines` formulas confirmed (see Job 210 and Job 215).
 
+**D319 pass-registration re-read, confirmed 2027-01-01 by drawing (GPT-6 Luna, Max):** installed
+`0x1422aca10` registers Ghost Shadows (`0x1422ae6e0`) for pass ids 7-10,
+Ghost Opaque (`0x1422ae9f0`) for pass 4 and Ghost Transparent
+(`0x1422aeb90`) for pass 5. The shadow callback gates on `[arg1+0x10]`
+and dispatches techniques 3 and 17; opaque dispatches 13; transparent enters
+`0x14250a960`, whose list includes techniques 18 and 20. Shipped `ghost.fx`
+makes `BluePrintBody` technique 18 call `psDiffuse` (`:2731-2742`,
+`:1749-1786`): it multiplies texture alpha by `ghostColor.a`, clips at 0.01
+and leaves its RGB tint line commented out (`:1757-1763`). This is static
+registration/callback and source evidence, not a live frame or a complete
+pass resource/state decode. *Viewer:* no engine pass binding;
+`rust/render/src/planned.rs` uses its own GLSL. W319's state/action inputs
+remain missing; no viewer run was made. *Finds again:* pass-name strings and
+registration calls in `0x1422aca10`, callback addresses above, and the two
+shipped shader paths.
+
 ### Job 111 (Anno 117), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
 
 confirmed 2026-12-28 by `checks`, read again in the shipped `ghost.fx` and `functions.fxh` of Anno 117: `psDiffuse`, `psGhostLines` with
@@ -1034,6 +1050,26 @@ kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durat
   flags for the bindless `GhostParams` buffer. *Viewer:* not used (viewer `rust/render/src/planned.rs` uses its own
   GLSL). *Finds again:* calls at `0x142579eb7`, time block `0x14257b0dc..1a4`, store block `0x14257b648..ba93` (see
   `short`), constants `1.5`/`0.6`/`0.5`/`-1`/`524287`.
+- **D319 writer-colour re-read, confirmed 2027-01-01 by drawing (GPT-6 Luna, Max):**
+  installed `0x14257aff0` loads the default packed word from `node+0x8c`
+  (`0x14257b06c 8B 86 8C 00 00 00`) and keeps it in its local
+  (`0x14257b081`). For a technique-group byte `g` with
+  `g <= 18 && ((0x75C06 >> g) & 1) != 0` (`0x14257b1d4..1e6`), it replaces
+  that word from `[r9+0x30]` at `0x14257b467 41 8B 41 30`; the selected word
+  is stored at `GhostParams+0x30` by `0x14257b588 C4 C1 7A 11 47 30`.
+  Manager `0x142579b80` supplies the technique group from table
+  `0x14558f550` and calls the writer at `0x142579eb7`. That table maps
+  technique ids 0/1 to group 0 and ids 18/20 to group 15; neither group
+  selects the alternate source, so those build/blueprint techniques use
+  `node+0x8c`. At `0x142579eb7` the manager passes `v92` as writer arg4.
+  The manager routine is a table entry at `0x145597d58` slot 0; `callers`
+  finds no direct code call to it, and `short` leaves its incoming `farg4`
+  unresolved. Therefore the source of the writer's alternate `[r9+0x30]`
+  input remains **UNKNOWN**.
+  This confirms the renderer's color-word route, not a window action/status
+  mapping or selected-building tint. *Viewer:* not used. *Finds again:*
+  the manager call and table (`callers`/`refs`/`slots`), writer bytes above,
+  group-table bytes at `0x14558f550`, and `GetGhostColor` in shipped `ghost.fx`.
 - **Colour and plan bit, writer `0x142f53780` (1160 B; raw `code` checked at `0x142f53822..870`):** for a placed plan
   the request is built with `s_cc/s_c4 = -1` (`0x142f53861 48 C7 45 AC FF FF FF FF`, `0x142f53869 C7 45 B4 FF FF FF
   FF` = colour **0xFFFFFFFF**, alpha 1.0), flag bit 19 set by `0x142f5382f B8 00 00 08 00 mov eax,80000h` +
@@ -1724,6 +1760,14 @@ how the errors become the status 0 to 4, the callers, `0x14257aff0`, everything 
 - **Shipped `ghost.fx` (117, read today):** `BluePrintBody` line 2731: `sbGhostSolid`, `vsGhost(0,0,0,NONE)`, `psDiffuse()` (line 1749: sRGB diffuse, `alpha=diffuse.a*ghostColor.a`, `clip(alpha-0.01)`, RGB not tinted (`//diffuse.rgb *=`), `PbrLighting` albedo=diffuse.rgb gloss 0.1 metal 0, premultiply); `BluePrintLines` line 2763: LineList, `vsGhost(0.0004,0,0,NONE)`, `gsGhostLines2(3.5)`, `psGhostLines(true,false,6.0,0.0,0.25)` (line 2775), `sbGhostLines2`. `GhostSolid` line 2278: p0 `sbGhostDepth`+`psGhostDepth(false)`; p1 `sbGhostSolid`+`psGhostSolid(GetGhostColor,0.2,false,true,false,0,0,false)` (line 331: rgb=color*2; edge=1−dot(normalize(cam−pos),normalize(n)); rim=Pow4(edge); rim=rim*(1−minAlpha)+minAlpha (0.2); rim*=cloud*0.05+0.03; a*=color.a*rim; premultiply). `GhostLines` line 2301: `psGhostLines(false,false,2.0,1.0,1.0)` (117 differs from BluePrint/Anno 1800: no flash, glow 2, sparkle 1, alpha 1): a=colour.a, clip(a−0.01), rgb=colour.rgb*2; sparkle=|frac(0.1t+phase)*2−1|^32·amp, rgb*=1+sparkle*128; cloud*0.5+0.5; premultiply. `psGhostLines` also has `GhostFlash(PositionWS)=AbsPow(sin((x+y+z)*0.1+t*0.8)*0.5+0.5,200)` (addFlash only) and `GetCloudNoise=(sin(t+x*2)*0.5+0.5)*(sin(t+y*1.17)*0.5+0.5)`. Technique order/registration from job 111 unchanged.
 - **ColorConfig readers used by ghost/build colours:** `0x142aa6190` (5835 B full ColorConfig: TextColors, SlotGhostColor, QuestOutlineColor, ItemRarityColors, BuildColors `0x142a9e6d0`, SelectionCircleColors, MeshGraphColors `0x142aa2080`/`0x142aa2910`→`0x142aa17c0`, ColorBlindnessNames) and `0x142aa50c0` (1583 B TextColors/SlotGhostColor). `0x142aa17c0` (433 B) MeshGraphColors EdgeTintColors: `BlueprintColor +8`, `InvalidColor +0x1c`, `DestroyColor +0x30`, `UpgradeColor +0x44`, `MoveColor +0x58`, `CopyColor +0x6c`, `DowngradeColor +0x80`, `SkinHoverColor +0x94`, `SkinSelectionColor +0xa8` (not the placing ghost; used for mesh graph edges). BuildColors region block fields from job 117 parser: `+0x298 ValidBorderRectColor`, `+0x2ac InvalidBorderRectColor`, `+0x2c0 InvalidObjectBaseColor` (e.g. Roman InvalidObjectBaseColor None = -926920627).
 
+**WRONG, 2027-01-01 by drawing (GPT-6 Luna, Max):** the `0x75C06` statement in
+the preceding **Colour into shader** bullet indexed the technique-group byte,
+not the ghost kind or technique id. The writer tests
+`((0x75C06 >> group) & 1) != 0` and uses `[arg4+0x30]` on that branch;
+groups 0 and 15 (techniques 0/1 and 18/20) use the default `node+0x8c`.
+The source of the alternate `arg4` input remains UNKNOWN; see the signed D319
+writer-colour re-read above.
+
 ### (b) Colours, constants, formulas whole
 
 - **Base colour (ColorConfig 140577):** `0x143508eb8 mov rcx,[0x14746f648]; 0x143508ebf BA 21 25 02 00 mov edx,22521h; vt3; 0x142a05890→0x14c5fc950` = values block `r8`; region `r3=0x142eb2600()` → `w[r3+0x10]`; mode `i[0x14746f640]`; `0x143508f0a 8B 8C 90 98 07 00 00 mov ecx,[rax+rdx*4+798h]` (bytes at `0x143508f06`: `03 48 03 d1 8b 8c 90 98 07 00 00 8b c1 c1`) with `rdx = region*0x142 (322) + mode`. Because region blocks are 0x508 bytes at +0x4d8 (Meta), +0x9e0 (Roman), +0xee8 (Celtic), +0x13f0 (Egyptian), `+0x798 + region*0x508 + mode*4` = **`BuildColors.<Region> + 0x2c0 + 4*mode` = `InvalidObjectBaseColor[mode]`**. Mode order (0 None, 1 Deuteranopia, 2 Protanopia, 3 Tritanopia, 4 HighContrast). Shipped values (identical Meta/Roman/Celtic/Egyptian, `ColorMode Accessibility`):
@@ -1739,7 +1783,7 @@ how the errors become the status 0 to 4, the callers, `0x14257aff0`, everything 
   - **3** (`0x143508fae`): `(R, 0.4 + 0.2u, 0.4 + 0.2u, A)` = `0.4 + (f+1)×0.1`, range 0.4..0.6.
   - **4 allowed**: no colour set; `0x15007d550` (via `0x14375ca60`, `0x143508fa4`) writes `state+0x48 = 0x00FF00FF` sentinel; record colours stay `0xFFFFFFFF`.
 - **Packing & write (`0x1500794c0`, via `0x14375c9b0` at `0x14350904c`):** `w = (trunc(255·a)<<24) | (trunc(255·r)<<16) | (trunc(255·g)<<8) | trunc(255·b)` (trunc each, `vcvttss2si`; 255 at `0x146324540`); if `w == 0x00FF00FF` → `w = 0x00FF00FE`; compare with `state+0x48`, if different store and call `0x1500668f0(comp,1)`.
-- **Record flags carried:** bit31 + colour1=colour2 = `w` (`0x14375b3e6..41b`); bit19 from blueprint (`0x14375b2ee..347`); bit7 from `Mesh+0x2d&2` (`0x14375b2af..b9`); bit24 from `Mesh+0x2e&4` (`0x14375b2bb..c5`, status 0 only). Node colour2 at `node+0x8c` (`0x1424b441b`) → GhostParam3.x (`0x14257b06c`/`0x14257b588`); GhostParam3.y bit22 = `(node+0x88>>2)&0x400000` = record bit24 (`0x14257b55a..569`), key low 22 bits.
+- **Record flags carried:** bit31 + colour1=colour2 = `w` (`0x14375b3e6..41b`); bit19 from blueprint (`0x14375b2ee..347`); bit7 from `Mesh+0x2d&2` (`0x14375b2af..b9`); bit24 from `Mesh+0x2e&4` (`0x14375b2bb..c5`, status 0 only). Node colour2 at `node+0x8c` (`0x1424b441b`) is the default GhostParam3.x source for groups 0/15 (`0x14257b06c`/`0x14257b588`); other technique groups may use the writer's `[arg4+0x30]` path (`0x14257b467`). GhostParam3.y bit22 = `(node+0x88>>2)&0x400000` = record bit24 (`0x14257b55a..569`), key low 22 bits.
 - **Shader use of colour:** `BluePrintBody`: only `ghostColor.a` (alpha); RGB unused (tint line commented out). `BluePrintLines`: `a=colour.a×0.25`, `rgb=colour.rgb×6`, `+ flash×colour.rgb×8` (flash true here), ×cloud noise, sparkle off. `GhostSolid`: `rgb=colour.rgb×2`, `a=output.a×colour.a×rim`, premultiplied. `GhostLines`: `a=colour.a`, `rgb=colour.rgb×2×(1+sparkle×128)×cloud`.
 
 ### (c) Is the building model itself drawn under it?
@@ -1767,7 +1811,7 @@ how the errors become the status 0 to 4, the callers, `0x14257aff0`, everything 
 | `0x1424bbf13 0F BA E9 15` | default kind sets `node+0x50 bit21` = normal model list (`0x1424b4630 test [rbx+50h],200000h`) | not used | bytes `0x1424bbf0f…`, `0x1424b462c…` |
 | `0x1424b441b 89 83 8C 00 00 00` | node+0x8c = record+0x34 (colour2) | not used | bytes |
 | `0x14257adb0` (456 B) | kind→techniques: 0→{0,1}, 15→{18,20}; 16→{19,21}; 14→{16,17}; 19→{24} | not used | `0x14257aebf–aed9` |
-| `0x14257b06c 8B 86 8C 00 00 00`; `0x14257b588 C4 C1 7A 11 47 30` | GhostParam3.x = `i[node+0x8c]` (colour) | not used | bytes; mask `0x75C06` at `0x14257b1de–1e6` |
+| `0x14257b06c 8B 86 8C 00 00 00`; `0x14257b467 41 8B 41 30`; `0x14257b588 C4 C1 7A 11 47 30` | Default GhostParam3.x = `i[node+0x8c]`; selected technique groups replace it from `[arg4+0x30]` when `((0x75C06 >> group) & 1) != 0` | not used | bytes; group input from `0x142579b80`/`0x14558f550`; alternate source UNKNOWN |
 | `0x14257b55a 8B 86 88 00 00 00 … C1 E8 02` | GhostParam3.y bit22 = record/node bit24 (NoTerrainAdapt) | not used | bytes |
 | `ghost.fx` 2278/2301/2731/2763, 331/630/1749 | GhostSolid(0)/GhostLines(1)/BluePrintBody(18)/BluePrintLines(20) techniques and shaders | not used | shipped `data/shaders/fx/ghost.fx`, `constants_ghost.fxh` |
 
@@ -2326,7 +2370,7 @@ The ghost shaders pre-multiply their colour by **`GetUnshadedExposureFactor()`**
 
 | Factor | Formula / value | Source (shipped / exe) |
 |---|---|---|
-| Ghost colour `C` | `UintToColor(asuint(GhostParam3.x))`: `a=((argb>>24)&255)/255`, `r=((argb>>16)&255)/255`, `g=((argb>>8)&255)/255`, `b=(argb&255)/255`; **no gamma conversion** here | `ghost.fx:33`, `functions.fxh:257-265`; `GhostParam3.x` written `0x14257b588 c4 c1 7a 11 47 30` from `node+0x8c` (`0x14257b06c 8b 86 8c 00 00 00`), itself record `+0x34` (`0x1424b4418 8b 45 34; 0x1424b441b 89 83 8c 00 00 00`). Default white `0xFFFFFFFF`: `-1` defaults in `0x14375b1c0` (`0x14375b1e1/1ed`) and plan writer `0x142f53861`/`0x142f53869`. (Warning/refused preview can override colour via ColorConfig 140577, Job 210; placed plans/blueprints are white.) |
+| Ghost colour `C` | `UintToColor(asuint(GhostParam3.x))`: `a=((argb>>24)&255)/255`, `r=((argb>>16)&255)/255`, `g=((argb>>8)&255)/255`, `b=(argb&255)/255`; **no gamma conversion** here | `ghost.fx:33`, `functions.fxh:257-265`; default `GhostParam3.x` comes from `node+0x8c` (`0x14257b06c` → `0x14257b588`), itself record `+0x34` (`0x1424b4418/41b`); selected technique groups may replace it from `[arg4+0x30]` at `0x14257b467` under mask `0x75C06` (alternate source UNKNOWN). Default white `0xFFFFFFFF`: `-1` defaults in `0x14375b1c0` (`0x14375b1e1/1ed`) and plan writer `0x142f53861`/`0x142f53869`. Warning/refused preview can override colour via ColorConfig 140577, Job 210; D319 confirms groups 0/15 use the node default. |
 | Eye-adaptation flag | `GCF_EYE_ADAPT = 1<<1 (2)`; set in `cGlobalFlags` when `manager+0xc30 != 0 && (V+0x28 & 1) != 0`; writer `0x142564bd0` (`0x142565cb0 83 c8 02` = `or eax,2`, store `[arg1+0x124]`) | `defines.fxh` flag constant; exe bytes verified |
 | Unshaded factor `U` | `1` if `GCF_EYE_ADAPT` clear, else **`1 / cExposureBuffer[6]`** | `functions_eye_adaptation.fxh:11-19` (shipped); `[6]` from `eye_adaptation.fx:256` |
 | Exposure buffer `[0]`, `[6]`, `[7]` | `[0]` = final progressive exposure clamped `[cMinExposure=1, cMaxExposure=12]`; `[6] = max(cMinExposure, newExposureDirectUnclamped)`; `[7] = min(cMaxExposure, newExposureDirectUnclamped)`; `newExposureDirect = cExposureTarget / exp2(avgLogLuminance)`; `cExposureTarget = 0.18 * (night*ca8 + day*ca0 + (1-night)*(1-day)*ca4) = 0.18` (all `ca` = 1); histogram trims 20%..90% of central 80%x80% image, 64 log2 bins `[-12,4]`, luminance weights `(0.299,0.587,0.114)`; `cMinExposure 1.0` seed `[0]=1.0`; progressive `fac = 1 - exp(-0.6*(diff-0.7)*dt*adaptSpeed)` (`adaptSpeed=0.8` rising, `1.0` falling) | `eye_adaptation.fx:134-258` (`cExposureOut[0]` line 239, `[6]` line 256, `[7]` line 258); defaults `0x1425b51fb` 1.0, `cMaxExposure` 12 from `globals.xml` (`EyeAdaptionMaxExposure 12`); target `0.18` at `0x146323994`; `EFFECT-BINDING.md` §6.6 (previous job) |
@@ -2419,7 +2463,7 @@ Reading: with a build grid active (building in hand) the game darkens the whole 
 | `0x1422aeb90` 5 B; `0x1422aeb90`→`0x14250a960` 297 B | Ghost Transparent pass callback: calls `0x14250a960`, which asks the technique tree `0x14250aa90(arg1,id)` for ids 6,0,1,7,5,8,9,10,12,11,14,15,16,18,20,19,21,22,2,23,24 (includes 18 BluePrintBody and 20 BluePrintLines); pass registered in `0x1422aca10` at `0x1422adc3d` | not used; own GLSL in `scene.frag`/`plan_lines.frag` | call site `0x1422adc3d`; id list; `used at 0x1422adc3d` |
 | `0x1422ae9f0` 10 B | Ghost Opaque pass callback: calls `0x14250aa90(arg1,13)` only (collapse); so BluePrint techniques are not in pass 0x04 | not used | bytes `arg1,13`; `used at 0x1422ad974` |
 | `0x1424b4418 8b 45 34`; `0x1424b441b 89 83 8c 00 00 00` | Node mesh-record apply: copies record `+0x34` colour into `node+0x8c` | not used (renderer uses `u_plan_color`) | bytes; `record+0x34` |
-| `0x14257b06c 8b 86 8c 00 00 00`; `0x14257b50d c5 fa 10 45 80`; `0x14257b588 c4 c1 7a 11 47 30` | Fills GhostParams: loads `node+0x8c` colour bits and stores them as `GhostParam3.x` at `[r15+0x30]` (`GhostParams` 4×float4, shader `GetGhostColor`) | not used | bytes; `ghost.fx:33`; `GhostParam3.x` |
+| `0x14257b06c 8b 86 8c 00 00 00`; `0x14257b467 41 8b 41 30`; `0x14257b588 c4 c1 7a 11 47 30` | Fills GhostParams: default `node+0x8c` colour bits, optionally replaced by `[arg4+0x30]` for selected technique groups, then stored as `GhostParam3.x` | not used | bytes; group table `0x14558f550`; alternate source UNKNOWN; `ghost.fx:33` |
 | `0x142f53861 48 c7 45 ac ff ff ff ff`; `0x142f53869 c7 45 b4 ff ff ff ff` | Placed-plan record builder writes `-1` qword at record `+0x2c..+0x33` and `-1` dword at `+0x34` → colour `0xFFFFFFFF` white (and bit 31 `0x80000000` at `0x142f539bf` when `b[arg1+4]!=0`) | viewer `rust/files/src/plans.rs` reads white from `0x142f53869` (Job 173) | bytes; record offsets; `0x142f539bf` |
 | `0x14375b2af f6 43 2d 02`; `0x14375b343 0f ba ea 13`; `0x1424bbdb0 41 c6 41 6c 0f` | `0x14375b1c0` sets record bit 19 from `Mesh+0x2d` bit3 or `StateBits` bit5 (blueprint); `0x1424bbd80` maps bit19 to kind 15; `0x14257adb0` maps kind 15 to techniques 18+20 | not used | bytes; `ghost.fx` technique indices; Job 210 |
 | `0x14375b1e1 41 c7 00 ff ff ff ff`; `0x14375b1ed 41 c7 01 ff ff ff ff` | `0x14375b1c0` initialises record `colour1=-1`, `colour2=-1` (default white) before optional override | not used | bytes; record `+0x34` |

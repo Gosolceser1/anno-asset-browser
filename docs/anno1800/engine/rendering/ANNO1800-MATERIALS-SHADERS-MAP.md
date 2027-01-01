@@ -697,7 +697,7 @@ the durations and the shader constants are all confirmed in today's exe/shipped 
   `0xB` or `0xC` time becomes `1.5 * t` (`0x141e3bc2d..4f`); the box/centre/direction calculation for the outline kinds
   fills `0x141e3bca1..0x141e3bfb9` (object transform scale 0.6 at `0x141e3be3d`/`0x141e3beb5`, matrix helper
   `0x141f37000` at `0x141e3bf5d`). NoTerrainAdapt flag param3.y = `(i[obj+0x94] & 0x1000000) != 0` (`0x141e3c11b..131`).
-  param3.x is stored from `s_104` read at `0x141e3bb3b` from `i[q[arg3]+0xac]` (`0x141e3c0fa` `f[t28+0xe8] = s_104`).
+  param3.x is stored from `s_104` after the dword load at `0x141e3bb35` (`8B 87 AC 00 00 00`) reads `i[q[arg3]+0xac]`; `0x141e3bb3b` spills that dword, and `0x141e3c0fa` stores it at `f[t28+0xe8]`. **WRONG, 2027-01-01 by drawing (GPT-6 Luna, Max):** the earlier load citation `0x141e3bb3b` is the stack spill, not the load; see D319 re-read below.
   *Meaning:* packs every ghost instance's box, time, direction, height, colour word and terrain flag for `cbGhost`.
   *Viewer:* not used (viewer's `rust/render/src/planned.rs` uses its own GLSL, see old note line 616). *Finds again:*
   stores at `0x141e3c0d0/df/fa/108/131/143`, clock chain `0x1462bc7d0 -> +0x4d60 -> +0x34`, kind tests
@@ -783,8 +783,8 @@ the durations and the shader constants are all confirmed in today's exe/shipped 
   `arg4` 0..17 (raw `short` shows branches 0,1,3..17; 2 no techniques; branch 15/16 = BluePrint pairs per old note);
   pass order `0x141e3b140` calls `0x141e3b250` for technique ids 15,6,0,1,7,5,8,9,10,12,11,16,17,18,20,22,21,23,24
   (raw, 19 calls, confirmed old list). *What:* the exe fills per-pass sorted lists of ghost instances by technique.
-- **Colour word link (resolved 2026-12-28, job 110a):** the colour word in `param3.x` comes from `node+0xac` read at
-  `0x141e3bb3b` and stored at `0x141e3c0fa`; `node+0xac` is copied by the model draw node `0x141caa610` from the state
+- **Colour word link (resolved 2026-12-28, job 110a):** the colour word in `param3.x` comes from `node+0xac`; raw load at
+  `0x141e3bb35` loads it, `0x141e3bb3b` spills it, and `0x141e3c0fa` stores it; **WRONG, 2027-01-01 by drawing (GPT-6 Luna, Max):** the earlier citation of `0x141e3bb3b` as the load names the stack spill instead. `node+0xac` is copied by the model draw node `0x141caa610` from the state
   record's ghost colour `state+0x2C` (`0x141caae...`; `i[arg1+0xac] = ...`), so the record colour `+0x2C` IS the source —
   old lead `record+0x2C` confirmed.
 - **UNKNOWN (b):** whether the compiled `.fxo` of BluePrintBody differs from the shipped source (source has no RGB tint);
@@ -905,8 +905,25 @@ NOT read again: the monuments, the sequences while building, the modules' build 
   (`0x141c39494..b3`); **#39 Opaque Ghost Effects** `0x141c39640` (`0x141c38ee3`) draws 13,2 (`0x141c39654..66`);
   **#57 Ghost Transparent** `0x141c397b0 -> 0x141e3b140` draws 15,6,0,1,7,5,8,9,10,12,11,16,17,18,20,22,21,23,24 (raw
   `0x141e3b140` list); dispatcher `0x141e3b250`, draw buckets `0x141e3b350`, `0x141e3bad0` writes `cbGhost` from node
-  values (`node+0xac` read at `0x141e3bb3b` -> `cGhostParam3.x` at `0x141e3c0fa`). *Meaning:* per-pass technique order and
+  values (`node+0xac` loaded at `0x141e3bb35`, spilled at `0x141e3bb3b`, then staged as `cGhostParam3.x` at `0x141e3c0fa`). **WRONG, 2027-01-01 by drawing (GPT-6 Luna, Max):** `0x141e3bb3b` is not the load site; it spills the dword. *Meaning:* per-pass technique order and
   buckets; *viewer:* own look stages in `planned.rs`, no engine pass order.
+
+- **D319 renderer re-read, confirmed 2027-01-01 by drawing (GPT-6 Luna, Max):** installed
+  `0x141c389b0` registers "Ghost Shadows", "Opaque Ghost Effects" and
+  "Ghost Transparent" at `0x141c38c78`, `0x141c38ef5` and `0x141c39147`,
+  to callbacks `0x141c39480`, `0x141c39640` and `0x141c397b0`. The transparent
+  callback enters `0x141e3b140`; writer `0x141e3bad0` loads the packed node word
+  from `+0xac` at `0x141e3bb35` (`8B 87 AC 00 00 00`) and spills it at `0x141e3bb3b` before staging it at `+0xe8` at `0x141e3c0fa`
+  (`cGhostParam3.x`). In shipped `ghost.fx`, `BluePrintBody` selects `psDiffuse`
+  (`:2978-2989`); `psDiffuse` multiplies texture alpha by `ghostColor.a` and
+  clips at 0.01, while the RGB tint line is commented out (`:1883-1893`).
+  This is evidence for that technique, not every ghost look. *Viewer:* no engine
+  pass binding here; `rust/render/src/planned.rs` still uses its own GLSL.
+  W319's state/action inputs remain missing; no viewer run was made. This
+  confirms static registration, callback and writer facts, not a live frame or
+  the complete pass resource/state contract. *Finds again:* pass-name strings
+  and call sites above, `anno_research.exe 1800 short/code` at the named
+  callbacks/writer, and `data/shaders/fx/ghost.fx`.
 
 ##### (c) What a building site shows while it is built (models, sequence, order)
 
