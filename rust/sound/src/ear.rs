@@ -129,7 +129,7 @@ impl Stands {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = to;
     }
 
-    fn is(&self, other: &Self) -> bool {
+    pub(crate) fn is(&self, other: &Self) -> bool {
         std::sync::Arc::ptr_eq(&self.0, &other.0)
     }
 }
@@ -395,6 +395,11 @@ impl Ears {
             from,
         });
         Now { loud, takes, sides }
+    }
+
+    /// How far the camera is from *place*, as the curves by distance have it. None: not known.
+    pub fn far(&mut self, place: &Stands) -> Option<f64> {
+        self.values(place).get(&FAR).copied()
     }
 
     /// What the sounds of an object at *place* follow now.

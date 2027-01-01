@@ -127,10 +127,12 @@ def write_project(blend_path, game="", source="", import_mode=""):
         detached = _detach_glb_unsafe_links()
         try:
             # Hidden engine helpers (IFO/FC wireframes) stay out of the preview.
+            # No movements: the app reads none from it (rust/export/src/opened.rs), and Blender would work
+            # through every frame of each at every save, minutes for a building with people.
             with blender_glb_images.each_picture_once(_log):
                 result = bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB",
                                                    use_visible=True, export_extras=True,
-                                                   export_animations=True)
+                                                   export_animations=False)
         finally:
             _reattach(detached)
         if detached:

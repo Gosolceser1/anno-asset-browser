@@ -426,13 +426,14 @@ class ShaderTemplate:
 
     def add_emission(self, diffuse, emission_key, night_glow_key):
         
-        #Emission
+        # The light of windows by night: dark here. How strong it is stands in the program of the game, which an
+        # add-on cannot read (10 was invented); "Open in Blender" adds it with the game's own strength (blender_night.py).
         scaled_emissive_color = self.add_shader_node(self.anno_shader, "ShaderNodeVectorMath",         
                             operation = "SCALE",
                             name = "EmissionScale",
                             position = (1, -1),
                             default_inputs = {
-                                "Scale": 10.0,
+                                "Scale": 0.0,
                             },
                             inputs = {
                                 "Vector" : self.inputs[emission_key],

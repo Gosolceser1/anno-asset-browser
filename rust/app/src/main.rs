@@ -86,7 +86,6 @@ mod hand;
 mod hanging;
 mod hanging_sheets;
 mod heard;
-mod holes;
 mod hover;
 mod hunt;
 mod ifo_lines;

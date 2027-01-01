@@ -86,7 +86,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The Annoversary Rocket's firework above its platform; the lighthouse's glow; heavy_04 orange at night.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The count of parts one can see (files asked); D14 the rows of hand-written-values.md; the bar of the streets' picture test.
 
-- [ ] **D26 The ground in a building's radius is bare: no grass, no plants, only the flat green picture (user, 2026-12-30, picture
+- [x] (main, 2026-12-31: on main 7a3840c with 2c50ccce; LEFT, job 261 with checks: Anno 117's loose blades, Anno 1800's grass of the map files; the soft edge round trees NOT FOUND) **D26 The ground in a building's radius is bare: no grass, no plants, only the flat green picture (user, 2026-12-30, picture
   of Anno 117's Apiary in v0.0.19: "empty field no grass no nothing just green terrain?").** Find first what the game itself puts
   on that ground, each game apart, and say it before building: (a) the terrain's own grass and small plants (which file of the
   region or island names them, how dense, which shader, how the wind moves them); (b) what belongs to the building's kind of work
@@ -106,7 +106,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   ANNO1800-ISLAND-DATA-MAP.md "Grass occupancy grid", OBJECT-STATE-MAP "Job 179" (grass goes only with `HideGrassInRange`).
   So (a) is a build job on these leads, each read again first. Our radius ground has no island under it: which material layers
   and which prop set it takes must come from the region's ground the same way D20 chose its picture, and be said.
-- [ ] **D25 A laid street is drawn, both games (after D24's shader mend).** Anno 1800: a street tile is a decal of the style's
+- [x] (main, 2026-12-31: on main 38c92d4; Anno 117's bends 79230413 with checks; LEFT: Anno 117's corner and half pieces, 30 of 41 files of a set, user's order of 2026-12-31) **D25 A laid street is drawn, both games (after D24's shader mend).** Anno 1800: a street tile is a decal of the style's
   atlas cell (insets 2.5/(cols*256), 0x141dc8010; cell = picture / StyleCols, picture % StyleCols, 0x141dcade0), props by
   `CfgFileName`, `HidePropsAfterBuilding`; "Job 227" (c). Anno 117: the pieces are .cfg models of the tile set, on the terrain;
   wedges at doors. Read each address again first. Input: files' F64 list of pieces. Check: pixels of 20 shapes against the atlas
@@ -160,7 +160,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") People whole in "Blown up"; flags and canopies like glass in the storm; the whirlwind's dust.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Rails of a mine and water channels (job 197); a show played on a chain with streets.
 
-- [ ] **S37 Anno 117: hives, cages, nets and animals stand in the work area, and two workers go between them (user, 2026-12-30,
+- [x] (main, 2026-12-31: on main 08a07d2, `free_area`) **S37 Anno 117: hives, cages, nets and animals stand in the work area, and two workers go between them (user, 2026-12-30,
   the Apiary's empty radius; main read the game's files).** Ten buildings have a `FreeAreaConfig` row in their region's feedback
   asset: workers (2), things (5 to 8) with their .cfg, fixed places or not: the table in animation-and-feedback.md, "What Anno 117
   sets into a free work area". Read the rows at run time (files' work_area.rs gets the reader: ask files, or your yes-line there),
@@ -168,14 +168,14 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   job 235 of DeepSeek: until it is answered and read again, build the reader and the units, and place nothing by a rule of ours
   (section 2: an INFERRED rule is a question for the exe). Anno 1800 apart: look whether it has the like, in its own files.
   Check: the Apiary shows 8 hives and 2 beekeepers; all ten buildings counted against the table.
-- [ ] **S36 Carts and trains drive on roads and rails (user, 2026-12-30: "that cart guy needs to carry on the road not on the empty
+- [x] (main, 2026-12-31: on main f047c2d and 05c50d40: carts on the streets of a chain; LEFT: trains, and what a cart does where a tile was taken away, job 269) **S36 Carts and trains drive on roads and rails (user, 2026-12-30: "that cart guy needs to carry on the road not on the empty
   space like a game"; "will train work").** Anno 1800: only `IsLogicRoad` tiles of the cart's `PathLayers`; the door tile; way time
   D_ms = trunc((2 + C)/v*1000) + 1000 with C = sum of int(12/SpeedFactor)/12 over the tiles, v = `TransporterSpeed`; loading wait;
   rails are Street 1010136 on layer Railway, the refinery 101331 sends its transporter 120025, oil harbours hold 3/4/5/7 trains
   (`TrainStation/MaxTrainCount`): "Job 227" (d), (f), (g). Anno 117: jobs 130 to 156 (door, way, speed, step). All read again
   first. In a chain scene the roads are laid by the game's own tool rule between door and warehouse (W37's function), carts only
   on them. Check: 0 cart steps off a road tile over all chains; way times against the formula by hand. After S35's overlaps.
-- [ ] **S35 In a whole chain every building that needs free land gets its own (user, 2026-12-30: "anything related to radius it
+- [x] (main, 2026-12-31: on main f047c2d: chains without overlap) **S35 In a whole chain every building that needs free land gets its own (user, 2026-12-30: "anything related to radius it
   cannot overlap", "we need those").** Anno 1800: the 28 `FreeAreaProductivity` assets (`InfluenceRadius`, `NeededAreaPercent`;
   `free-area.md`, read again first). Measure how many work areas overlap in today's chain scenes and each one's free share; place
   them so each reaches its threshold, radius from the asset; count again: none below it. Anno 117 only what job 230 (d) proves.
@@ -220,7 +220,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## files
 
-- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") F31: an object's animation is the timelines of all its files.
+- [x] (main, 2026-12-31: done since v0.0.16, files' word; the rocket's box offers its 24.1 s, window's tour of 2026-12-31) (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") F31: an object's animation is the timelines of all its files.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Blender: bumps upside down, the invented glow x10, corner colours in a GLB, the round-trip check that says OK when props are missing.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Sound: voice limits and echo sends (jobs 194, 244), 5.1/7.1.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") Rails of Anno 1800 by job 258; F4 the ice floe (facts only); the rows of the two Rust audits (F24).
@@ -381,7 +381,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 ## window
 
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The tree tool: planting and painting trees (Anno 117's planting by hand is ours and says so).
-- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") W35: the style check in the window.
+- [x] (main, 2026-12-31: on main 2348a69c, fa5efe76, e2897aea; window's word) (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") W35: the style check in the window.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The Animation box offers what the object itself has (after files' F31).
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") W34's rest: copy a rectangle, palace wings, zoo enclosures; the card's three numbers.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") W33 and W4: the rest of python-to-rust.md by tour; W11 docs and notes.
@@ -427,13 +427,13 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 - [x] W25 (chain button, 49bc436), W26 and W30 (looks, GLB with fields, 3bcf937), W31 (every module of a farm gets its look, piers and pathways join; e13a468). **Merged 2026-12-29.**
 - [w] W32 (2ac848e: Open from outside the game, the card's line, a mod's buildings in list and build menu), W33 part 1 (0c57cc1: the Assets page by tour), the map seed pages (7aa338f), "The build mode" in both state docs (264646d): with checks.
 - [>] **W34 (2026-12-29; user: "currently we have just idea not a 1 to 1 feature"): the games' build mode.** Step 1 done (the list: 31 lines for Anno 1800, 30 for Anno 117). Step 2: a building in hand over the game's grid, turned, next look, placed, pulled, taken away. Rules behind jobs 166 to 174; 172 (the mouse pointer) is their root.
-- [ ] W35: the style check in the window: stand it beside the game's, the card's report, copy the report, the region's kit.
+- [x] (main, 2026-12-31: on main 2348a69c, fa5efe76, e2897aea; window's word) W35: the style check in the window: stand it beside the game's, the card's report, copy the report, the region's kit.
 - [ ] W33: the rest of `python-to-rust.md` by tour.
 
 
 ## checks
 
-- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The red fence test: since which merge.
+- [x] (main, 2026-12-31: never a merge: the test counted people who stand by chance; mended db4381b5, green three times on main (checks)) (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The red fence test: since which merge.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") C10: the hour-long run on today's main, both games: the gate of v0.0.20.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The three sound tests with their settings; R1's three numbers against v0.0.19; C11.
 
@@ -811,7 +811,7 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 
 **The last two Python-only parts (user, 2026-12-28, 23:05: "Move them to Rust")**
 - [x] (DROPPED, user, 2026-12-31: "anno2070 i dont have that game so dont need it") F45 (files): Anno 2070's archives read by the Rust program as the Python one reads them, compared file by file.
-- [ ] F46 (files): the maps as XML for Blender's island import, written by Rust, the same bytes as Python writes for three maps of each game.
+- [x] (main, 2026-12-31: Rust since 2026-12-29, `--islands-xml`) F46 (files): the maps as XML for Blender's island import, written by Rust, the same bytes as Python writes for three maps of each game.
 
 **Drawing and light** (`rendering-and-materials.md`, `particles-and-effects.md`, `performance.md`)
 - [ ] The Annoversary Rocket's firework stands far above its platform; the lighthouse's glow has hard edges.
@@ -828,7 +828,7 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 - [ ] Nothing was compared by ear beside the running game.
 
 **Animation** (`animation-and-feedback.md`)
-- [ ] The giant dromedary of Anno 117 opens without its animal (its files say sequence 0). **[Job 193, answered 2026-12-29 for 117: Mesh default is 0 (Legacy/LegacyDefault v1 -> 0, hidden); visible rest sequence is 100691457 (Neutral Idle 1) from GlobalConfig/SequenceEvents/CitylifeDefaultIdle via ResidentCamInteraction/AppearSequence Radius 18; see animation-and-feedback.md "Job 193".]**
+- [x] (main, 2026-12-31: on main 08a07d2) The giant dromedary of Anno 117 opens without its animal (its files say sequence 0). **[Job 193, answered 2026-12-29 for 117: Mesh default is 0 (Legacy/LegacyDefault v1 -> 0, hidden); visible rest sequence is 100691457 (Neutral Idle 1) from GlobalConfig/SequenceEvents/CitylifeDefaultIdle via ResidentCamInteraction/AppearSequence Radius 18; see animation-and-feedback.md "Job 193".]**
 - [ ] Anno 1800's baked poses: one entry each 0.1 s, how the game blends between two. **[Job 192, WRONG 2026-12-29: table has N=ceil(T/0.1) intervals and N+1 entries at k*T/N (spacing <=0.1 s), blended by linear component-wise 4x4 matrix mix; see animation-and-feedback.md "Job 192".]**
 
 **Blender and export** (`blender-and-export.md`)

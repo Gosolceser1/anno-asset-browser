@@ -37,6 +37,24 @@ pub const NONE: &str = "names none";
 /// Fewer of its kind than this set no rule of what each of them plays. Our own choice.
 const KIND: usize = 20;
 
+/// What it is, its value, and the file that has it.
+pub(crate) type Trait = (String, String, String);
+
+/// What the pictures of a material are for, as `of_picture` names them.
+pub(crate) const ROLES: [&str; 3] = ["colour", "normals", "metal"];
+
+/// The format and the sizes of a picture as traits.
+pub(crate) fn of_picture(
+    role: &str,
+    effect: &str,
+    (format, sizes): &(String, String),
+) -> [(String, String); 2] {
+    [
+        (format!("format of the {role} for {effect}"), format.clone()),
+        (format!("sizes of the {role}"), sizes.clone()),
+    ]
+}
+
 /// How often an object has each value of each trait.
 type Counts = BTreeMap<String, BTreeMap<String, usize>>;
 
@@ -46,7 +64,7 @@ type Counts = BTreeMap<String, BTreeMap<String, usize>>;
 pub(crate) struct Sheet {
     /// The pictures of each material that has one of colours.
     paints: Vec<Paint>,
-    traits: Vec<(String, String, String)>,
+    traits: Vec<Trait>,
     names: Vec<String>,
     states: BTreeSet<i64>,
     glows: bool,
@@ -106,7 +124,7 @@ pub struct Compared {
 }
 
 /// The format of a .dds and whether it has every smaller size, as its head says.
-fn picture(file: &[u8]) -> Option<(String, String)> {
+pub(crate) fn picture(file: &[u8]) -> Option<(String, String)> {
     let number = |at: usize| Some(u32::from_le_bytes(file.get(at..at + 4)?.try_into().ok()?));
     if !file.starts_with(b"DDS ") {
         return None;
@@ -178,23 +196,16 @@ fn of_material(
     }
     into.traits.push(("the shader of a material".into(), "known".into(), cfg.into()));
     into.paints.extend(Paint::of(own));
-    let roles = [
-        ("colour", DIFFUSE, &own.diffuse),
-        ("normals", NORMAL, &own.normal),
-        ("metal", METALLIC, &own.metallic),
-    ];
-    for (role, names, file) in roles {
+    let roles = [(DIFFUSE, &own.diffuse), (NORMAL, &own.normal), (METALLIC, &own.metallic)];
+    for (role, (names, file)) in ROLES.into_iter().zip(roles) {
         let is_named = names.iter().any(|own| !node.value(own).is_empty());
         let says = if is_named { "names a picture" } else { NONE };
         into.traits.push((format!("{role} of a material with {effect}"), says.into(), cfg.into()));
         let Some(file) = file else { continue };
-        let Some((format, sizes)) =
-            once(&heads.pictures, file, || picture(&game.bytes(file).ok()?))
-        else {
-            continue;
-        };
-        into.traits.push((format!("format of the {role} for {effect}"), format, file.clone()));
-        into.traits.push((format!("sizes of the {role}"), sizes, file.clone()));
+        let read = once(&heads.pictures, file, || picture(&game.bytes(file).ok()?));
+        let traits = read.map(|own| of_picture(role, &effect, &own));
+        let traits = traits.into_iter().flatten();
+        into.traits.extend(traits.map(|(what, value)| (what, value, file.clone())));
     }
 }
 
@@ -403,13 +414,20 @@ fn measured(own: &Counts, buildings: &[Counts]) -> Vec<Odd> {
     found
 }
 
+type Pictures = HashMap<String, Vec<Trait>>;
+
+fn of_props(cfg: &str, all: &Pictures) -> Sheet {
+    Sheet { traits: all.get(cfg).cloned().unwrap_or_default(), ..Sheet::default() }
+}
+
 /// Compare the object *cfg* of an open mod with the *buildings* of the game, and its states and
-/// its light at night with those of its *kind*. *its*: what is read of the mod; *games*: of the game.
+/// its light at night with those of its *kind*. *its*: what is read of the mod; *games*: of the game, each with what
+/// `Shapes::traits` says of its pictures, among them those of props.
 pub fn compared(
     cfg: &str,
     (buildings, kind): (&[String], &[String]),
-    its: &mut Sheets,
-    games: &mut Sheets,
+    (its, its_pictures): (&mut Sheets, &Pictures),
+    (games, games_pictures): (&mut Sheets, &Pictures),
 ) -> Compared {
     let game = its.game;
     let mut states: BTreeMap<i64, usize> = BTreeMap::new();
@@ -420,7 +438,9 @@ pub fn compared(
     let mut usual = Vec::new();
     for one in buildings {
         let object = games.object(one);
-        usual.push(counts(object.iter().map(|own| (own.0.as_str(), &*own.1))));
+        let pictures = of_props(one, games_pictures);
+        let files = object.iter().map(|own| (own.0.as_str(), &*own.1));
+        usual.push(counts(files.chain([("", &pictures)])));
     }
     for one in kind {
         let object = games.object(one);
@@ -436,7 +456,7 @@ pub fn compared(
     found.own = object.iter().filter(is_own).count();
     found.glows = object.iter().any(|own| own.1.glows);
     // The pieces of the game that a mod borrows are as they are.
-    let own: Vec<(&str, Sheet)> = object
+    let mut own: Vec<(&str, Sheet)> = object
         .iter()
         .filter(is_own)
         .map(|(name, own)| {
@@ -445,6 +465,9 @@ pub fn compared(
             (name.as_str(), Sheet { traits: traits.cloned().collect(), ..Sheet::default() })
         })
         .collect();
+    let mut props = of_props(cfg, its_pictures);
+    props.traits.retain(|own| !game.is_modded(cfg) || game.is_modded(&own.2));
+    own.push(("", props));
     let its = counts(own.iter().map(|own| (own.0, &own.1)));
     found.odd = measured(&its, &usual);
     for one in &mut found.odd {

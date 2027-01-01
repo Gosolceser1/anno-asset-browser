@@ -2230,6 +2230,14 @@ For record i with `FileName` → model, count `n = min(len(PositionsXZ)/8, len(R
 
 ## Job 261 — The two missing ground grasses: 117 loose blades and 1800 `.tmc` grass (subagents 261A/261B; merged 2026-12-31)
 
+**Read again by `checks` in today's exes, 2026-12-31.** (b) Anno 1800, all that is needed to draw it: confirmed 2026-12-31 in 0x141ddf610. 112 bytes for
+each kind of grass (0x141ddf7a5); as many pieces as the shortest of the three lists (0x141ddf83d); place by the six numbers of the island (X from +0x44, +0x48,
++0x4c, Z from +0x50, +0x54, +0x58); the three grids that hide a piece (+0x158, +0x178, +0x198); turn = byte / 255 * 2 pi, halved for the quaternion (0x141ddfa18);
+the height on the ground (0x141ddfb1b); the third list is the HEIGHT of the piece, byte / 255 (0x141ddfae2, stored at +0x60 in 0x141ddfb5f), its width and depth stay 1; the picture
+row from the place (0x141ddfcbc). (a) Anno 117: confirmed 2026-12-31 the values a material has when its tag is missing (0x142425aed to 0x142425b10, all as
+listed) and the table of the quality 0, 1, 2, 3, 3 (0x145599818). NOT read again: the shader parts of (a), the sample of `.tmc` files, who writes the size of a patch
+(island +0x1d0, UNKNOWN in the answer too: without it the number of blades on a tile is not known).
+
 Scope: each game in its own exe and shipped files. Anno 117 read below `0x1478ed000` only (protected targets named as call targets/UNKNOWN; bodies NOT read). Anno 1800 no boundary issue. Static only; no game/viewer run. Source answers `job261\a.md` and `job261\b.md` (scratch deleted when job closed; section self-contained).
 
 ### Short answer (a) Anno 117: loose blades of grass

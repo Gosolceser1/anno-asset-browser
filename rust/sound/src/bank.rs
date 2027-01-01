@@ -57,6 +57,9 @@ pub enum Prop {
     Filter(Filter),
     /// How much louder the high tones are as a whole (Anno 117).
     Shelf,
+    /// How much it counts when too many play, 0 to 100, and what is added to that far away (Anno 1800).
+    Rank,
+    RankAfar,
     /// Set to a side, -100 left to 100 right (Anno 1800).
     Across,
     /// Percent that its place counts, the rest is the set side (Anno 1800).
@@ -86,6 +89,8 @@ pub struct Unsaid {
     pub share: Option<f64>,
     /// `Prop::Stretch`. None: a game whose banks are not asked for it.
     pub stretch: Option<f64>,
+    /// `Prop::Rank` and `Prop::RankAfar`. None: as above.
+    pub ranks: [Option<f64>; 2],
 }
 
 impl Unsaid {
@@ -98,20 +103,29 @@ impl Unsaid {
         let numbers: Vec<u8> = known.iter().map(|own| own.number).collect();
         let all = table(&numbers)?;
         let (mut chance, mut loops, mut share, mut stretch) = (None, None, None, None);
+        let mut ranks = [None; 2];
         for (own, raw) in known.iter().zip(all) {
             match own.prop {
                 Prop::Probability => chance = Some(f32::from_bits(raw).into()),
                 Prop::Loop => loops = Some((raw as i32).into()),
                 Prop::Share => share = Some(f32::from_bits(raw).into()),
                 Prop::Stretch => stretch = Some(f32::from_bits(raw).into()),
+                Prop::Rank => ranks[0] = Some(f32::from_bits(raw).into()),
+                Prop::RankAfar => ranks[1] = Some(f32::from_bits(raw).into()),
                 _ if raw != 0 => {
                     return Err(format!("the property {:#x} begins at {raw:#x}", own.number));
                 }
                 _ => {}
             }
         }
-        let found =
-            chance.zip(loops).map(|(chance, loops)| Self { chance, loops, silent, share, stretch });
+        let found = chance.zip(loops).map(|(chance, loops)| Self {
+            chance,
+            loops,
+            silent,
+            share,
+            stretch,
+            ranks,
+        });
         found.ok_or_else(|| "not in the table".into())
     }
 }
@@ -398,9 +412,68 @@ pub struct Object {
     pub placing: Option<Placing>,
     pub curves: Vec<Curve>,
     pub states: Vec<ByState>,
+    pub crowd: Crowd,
     /// Where it lies in the bank.
     pub(crate) body: Range<usize>,
 }
+
+/// What a node says of too many sounds at once (`limits`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Crowd {
+    /// 0: any number.
+    pub most: u16,
+    pub older_stay: bool,
+    pub can_wait: bool,
+    pub for_all: bool,
+    /// The limits of those above it do not count for it.
+    pub alone: bool,
+    /// Its own ranks count, not those of the one above it.
+    pub has_rank: bool,
+    /// `Prop::RankAfar` counts.
+    pub by_distance: bool,
+    /// The number for `limits::Below`; None: as the one above it. The topmost always has one.
+    pub below: Option<u8>,
+    pub usual_below: u8,
+}
+
+impl Crowd {
+    /// The last bytes of a node before its states: six, read at 0x144a15270 of Anno1800.exe. *rank*: the byte behind
+    /// its parent, read at 0x144a021ff.
+    pub(crate) fn of_node(from: &mut Reader, rank: u8) -> Result<Self, String> {
+        let flags = from.u8()?;
+        from.skip(1)?; // how it goes on when it is heard again
+        let most = from.u16()? & MOST;
+        let usual_below = from.u8()? & 0xf;
+        from.skip(1)?;
+        Ok(Self {
+            most,
+            older_stay: flags & 1 != 0,
+            can_wait: flags & 2 != 0,
+            for_all: flags & 4 != 0,
+            alone: flags & 8 != 0,
+            has_rank: rank & 1 != 0,
+            by_distance: rank & 2 != 0,
+            below: (flags & 16 != 0).then_some(usual_below),
+            usual_below,
+        })
+    }
+
+    /// Those of a bus: three bytes, read at 0x144a2b07e of Anno1800.exe. It has one limit for all objects.
+    fn of_bus(from: &mut Reader) -> Result<Self, String> {
+        let flags = from.u8()?;
+        Ok(Self {
+            most: from.u16()? & MOST,
+            older_stay: flags & 1 != 0,
+            can_wait: flags & 2 != 0,
+            for_all: true,
+            alone: flags & 4 != 0,
+            ..Self::default()
+        })
+    }
+}
+
+/// The bits of a limit.
+const MOST: u16 = 0x3ff;
 
 /// What every node of a tree has.
 #[derive(Default)]
@@ -413,12 +486,14 @@ pub(crate) struct Node {
     pub placing: Option<Placing>,
     pub curves: Vec<Curve>,
     pub states: Vec<ByState>,
+    pub crowd: Crowd,
 }
 
 impl Node {
     pub fn with(self, what: What) -> Object {
-        let Self { props, parent, bus, reach, placing, curves, states } = self;
-        Object { id: 0, what, props, parent, bus, reach, placing, curves, states, body: 0..0 }
+        let Self { props, parent, bus, reach, placing, curves, states, crowd } = self;
+        let (id, body) = (0, 0..0);
+        Object { id, what, props, parent, bus, reach, placing, curves, states, crowd, body }
     }
 }
 
@@ -702,7 +777,7 @@ pub(crate) fn place(from: &mut Reader) -> Result<Option<Placing>, String> {
     if from.u8()? & 8 != 0 {
         from.skip(16)?;
     }
-    from.skip(10)?;
+    from.skip(4)?;
     Ok((place & 1 != 0).then_some(own))
 }
 
@@ -733,16 +808,18 @@ impl Reach {
 
 /// The rest of a mixing bus up to its curves: where it is, what it lowers while it sounds and its effects of so many
 /// bytes, with *more* behind them.
-pub(crate) fn skip_bus(from: &mut Reader, effect: usize, more: usize) -> Result<(), String> {
+pub(crate) fn skip_bus(from: &mut Reader, effect: usize, more: usize) -> Result<Crowd, String> {
     place(from)?;
-    from.skip(10)?;
+    let crowd = Crowd::of_bus(from)?;
+    from.skip(13)?;
     let lowered = from.u32()? as usize;
     from.skip(18 * lowered)?;
     let effects = from.u8()?;
     if effects > 0 {
         from.skip(1 + effect * usize::from(effects))?;
     }
-    from.skip(more)
+    from.skip(more)?;
+    Ok(crowd)
 }
 
 /// The cone and the curves by distance: each of the *uses* has one, or -1 for none.
@@ -818,7 +895,14 @@ mod tests {
         let half = 50.0_f32.to_bits();
         assert_eq!(
             read([0, half, 2]),
-            Ok(Unsaid { chance: 50.0, loops: 2, silent: -99.0, share: None, stretch: None })
+            Ok(Unsaid {
+                chance: 50.0,
+                loops: 2,
+                silent: -99.0,
+                share: None,
+                stretch: None,
+                ranks: [None; 2]
+            })
         );
         assert!(read([half, half, 2]).is_err());
     }

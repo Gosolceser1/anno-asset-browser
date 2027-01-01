@@ -1,5 +1,5 @@
 //! Anno 117: a quay or a pattern of the ground opens as an area, laid from its pieces as the game lays them
-//! (`fields::ground`). The shape of the area is the viewer's own: one that has a place for each kind of piece.
+//! (`fields::ground`), a quay with the walls along its edge. The shape of the area is the viewer's own: one that has a place for each kind of piece.
 use anno_files::catalogue::Ground;
 use anno_files::game::Game;
 use anno_files::scene::Stand;
@@ -33,13 +33,11 @@ fn covers() -> Vec<bool> {
 
 /// The pieces of that *ground*, and what of it is not drawn.
 pub fn of(game: &Game, ground: &Ground) -> Result<(Vec<Stand>, Option<String>), String> {
-    let (all, bare) =
-        fields::ground(game, &ground.files, ground.is_directed, &covers(), 4 * TILES[0])?;
+    let (all, lacks) = fields::ground(game, ground, &covers(), 4 * TILES[0])?;
     if all.is_empty() {
         return Err("no piece of it has a name that says where it lies".into());
     }
-    let lacks = (bare > 0).then(|| format!("{bare} tiles of the ground that no piece fits on"));
-    Ok((all, lacks))
+    Ok((all, (!lacks.is_empty()).then(|| lacks.join(", "))))
 }
 
 #[cfg(test)]
@@ -70,7 +68,7 @@ mod tests {
                 let Some(ground) = thing.files.first().and_then(|own| all.ground(own)) else {
                     continue;
                 };
-                let kinds = ground.files.len();
+                let kinds = ground.files.len() + ground.walls.len();
                 match of(&game, ground) {
                     Ok((stands, lacks)) => {
                         let used: std::collections::HashSet<_> =
