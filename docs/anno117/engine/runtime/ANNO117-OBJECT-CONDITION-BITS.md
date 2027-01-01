@@ -770,7 +770,7 @@ confirmed 2026-12-28 by `checks`, read again in today's exe:
 
 - **No own property type, block or reader: same `ModuleOwner` property 346 (`0x15A`).** `ProductionEmbankmentModuleOwner` is only an XML template name (`about ProductionEmbankmentModuleOwner`: 13 assets by `Template`, template at `templates.xml` line 6613; exe: no string/text). The 13 assets use the ordinary `ModuleOwner` property block `0xA0` bytes, vtable `0x14564d250`, XML reader `0x14270ab00` (see (a)); registrar `0x143ad9d00` at `0x143adc6bb mov dword [rbp+47Ch],15Ah` + `0x143adc6cc` loads `0x14563bc60 "ModuleOwner"`. *Viewer:* one `ModuleOwner` reader for all 117 field assets; no separate embankment reader. *Finds again:* vtable `0x14564d250` slot 1 (`0x14564d258`), immediate `5A 01 00 00` with `0x142a91a10`, tag strings `0x145640088…`.
 - **What the template adds is in the Building block:** `Building/TerrainType2 Embankment` and `ModuleOwner/ModuleBuildRadius 8` (templates.xml lines 6621/6745); the 13 assets override `ModuleBuildRadius` to 0 (about ModuleBuildRadius: kind ProductionEmbankmentModuleOwner 13× value 0), `FarmType PlantFarm`, limits 60–140 (data).
-  - **`TerrainType2` → Building block bitmask `+0x48`** read by Building reader `0x142a78c40`: bit0 = 1 Water, bit1 = 2 Coast, **bit2 = 4 Embankment**, bit3 = 8 NormalLand, bit4 = 16 Marsh, bit5 = 32 MarshStatic (`i[arg1+(idx>>5)*4+0x48] |= 1<<(idx&31)` at `0x142a7943f`, semicolon split at `0x142a79333`; strings `TerrainType2` `0x14568ec88`). **`EmbankmentReplacement` → Building `+0x1B4` int asset GUID** (`0x142a7ac22 lea r8,[r12+1B4h]`, `0x142a7ac35 call 0x140402180`; string `0x14568e6c8`). *Viewer:* not used today; add to the 117 Building reader if embankment variants are shown. *Finds again:* strings and operand `[r12+1B4h]`.
+  - **`TerrainType2` → Building block bitmask `+0x48`** read by Building reader `0x142a78c40` **[confirmed 2026-12-31 (Job 296): raw bits exactly; default NormalLand 0x8 (properties.xml line 2594); getter `0x1429f5210`; `0x143530240` translates to placement `+0x84` mask Water→0x2, Coast→0x4, Embankment→0x400, NormalLand→0x1, Marsh→0x8, MarshStatic→0x100 tested by `0x14352c5b0`; line checks never call this]**: bit0 = 1 Water, bit1 = 2 Coast, **bit2 = 4 Embankment**, bit3 = 8 NormalLand, bit4 = 16 Marsh, bit5 = 32 MarshStatic (`i[arg1+(idx>>5)*4+0x48] |= 1<<(idx&31)` at `0x142a7943f`, semicolon split at `0x142a79333`; strings `TerrainType2` `0x14568ec88`). **`EmbankmentReplacement` → Building `+0x1B4` int asset GUID** (`0x142a7ac22 lea r8,[r12+1B4h]`, `0x142a7ac35 call 0x140402180`; string `0x14568e6c8`). *Viewer:* not used today; add to the 117 Building reader if embankment variants are shown. *Finds again:* strings and operand `[r12+1B4h]`.
   - Shipped pairing: `EmbankmentReplacement` is bidirectional: 151993↔155404, 152142↔155405, 151994↔155406, 152143↔155407, 152144↔155408, 152151↔155409; 12 of 13 carry it; **151997 "Production Riverbank Egyptian Reed" has none** (embankment-only); 6 of 13 carry own `TerrainType2`, other 7 inherit `Embankment` from template (which six override INFERRED: six non-riverbank assets to NormalLand).
 - **The embankment rule in code (PROVEN):**
   - **Terrain flags for a placement ghost `0x1434f48e0`** (called from build-mode update `0x1434f70d0` at `0x1434f748a`, vtable `0x145716230`, named `0x14314bda0`): reads Building block `r10` `i[cfg+0x48]`: `b[arg1+0x498h]=v&1` Water; `b[+0x499h]=(v>>3)&1` NormalLand; `b[+0x49Ah]=(v>>4)&1` Marsh; `b[+0x49Bh]=(v>>5)&1` MarshStatic; `b[+0x49Dh]=(v>>2)&1` Embankment (`0x1434f5084 C1 E8 02`, `0x1434f5089 41 88 85 9D 04 00 00`). **If `i[cfg+0x1B4h] != 0`: sets `b[+0x49Dh] = 1` and `b[+0x499h] = 1`** (`0x1434f5090 83 BF B4 01 00 00 00 cmp [rdi+1B4h],0`, `0x1434f5099/50a1 C6 85 9D/99 04 00 00 01`): a replacement building accepts **both NormalLand and Embankment**. *Viewer:* not used (build mode); *finds again:* `cmp dword [rdi+1B4h],0` and two stores of 1.
@@ -2909,7 +2909,7 @@ Module radius (0x14f934120 -> 0x143604fb0/0x143604d90):
   centre(cx,cz) = (float(trunc((maxX+minX)/2))+0.5, float(trunc((maxZ+minZ)/2))+0.5)  # 0x14229f7f0 rect
   accept iff float(int32(R_eff*R_eff)) >= (ownerX-cx)^2 + (ownerZ-cz)^2; if sameHarbor: harbourId(owner)==harbourId(cand)
 
-Terrain mask check 0x14352c5b0(cell, flags):
+Terrain mask check 0x14352c5b0(cell, flags):   # confirmed 2026-12-31 (main); whole, with the mask's branches and where a line's flags come from: the part below this block
   allowed = i[flags] & 0x1fff; mask = 0x1432e4c90(cell) (bit0 land, bit1 water, bit3 marsh, bit10 embankment, bit11 always-block; others from 0x1432e50a0)
   if allowed==0 -> pass
   if allowed subset of {0x2 Water, 0x4 Coast}: pass iff (mask & 0x4)!=0 or (mask & 0x2)!=0
@@ -2941,6 +2941,66 @@ Status colour (0x143508d70): table d = ColorConfig 140577 prop549[(i16(regionId)
   x = (cos(((r mod 750)/750 - 0.5)*2*pi)+1)*0.5 in [0,1]
   status 0 = (R,G,B,A) refused; 1=(0.75-0.5x)^3,A; 2=(R,0.75-0.5x,0.75-0.5x,A); 3=(R,0.4+0.2x,0.4+0.2x,A); 4 = free/normal component 448 path
 ```
+
+### On which ground a line may end: aqueduct, wall, street, canal, sewer (read by main in today's exe, 2026-12-31)
+
+**Why it was read.** Job 296: since game version 3.0 (2026-11-05) an aqueduct no longer ends in water and a wall no longer follows a river. The patch archives changed no file of theirs that says where they may stand, and the settings of game version 2.0 have the same limits as today's (the user's pages in `reports/patch-finder/` and `reports/settings-117-v2.0-to-today/`), so the rule was looked for in the program. **Our program uses none of it yet** ("not used"); it is what `rust/app/src/desk/streets.rs` and `rust/files/src/streets_117/nets.rs` need to refuse a line where the game refuses it.
+
+**Confirmed 2026-12-31** (each read again with `short`, the small ones with `bytes`): the ground test `0x14352c5b0`, the tile's mask `0x1432e4c90` / `0x1432e50a0` and the record maker `0x143530240` of the formulas above and of the table rows below. **WRONG, 2026-12-31, in what main told on that day before this reading:** "the tile search tests the piece's ground kinds". It does not: a line's allowed ground is a number typed in the program for each kind of line (below); the piece's `Building/TerrainType2` is read by `0x143530240`, which 16 functions call (among them `CBuildModeManager::BuildGameObject` `0x143150c30` and the placing of single buildings `0x143502da0`); none of them is one of the six end functions of the lines (`0x143543a90` aqueduct, `0x14354b880` canal, `0x143552d70` hedge, `0x14355a290` sewer, `0x1435616b0`, `0x143568b10` wall).
+
+**1. The tile's ground mask, whole** (`0x1432e4c90(out, tile)` gathers seven facts about the tile's quarter and calls `0x1432e50a0`; our program: not used; finds it again: the constants `2048`, `0x420`, `0x28`, `0x261`, `0x22`, `0x1080`, `0x24`, `0x320`, `0x10` in one function of 294 bytes):
+
+```
+M = 0x1432e50a0(out, coast, marsh, marshStatic, embankment, blocked, &height, regionKind)
+  M = 0
+  if blocked     (0x14304d3a0):            M = 0x800
+  if embankment  (0x14318a0c0):            M |= 0x420 ; finished
+  if marsh       (0x14304d6e0):            M |= 0x28
+  else:
+     h     = ground height at the quarter's point (0x142d26880; point = tile + 0.5 + quarter offset / 3; 0 when there is none)
+     level = f[cfg + 0x98], cfg = the asset 2001241 (0x1e8959) through 0x14c5fa860 (protected part)   # which setting: UNKNOWN; "the water level" is INFERRED
+     if h > level or marshStatic:          M |= (coast ? 0x22 : 0x261) | 0x1080
+     else:                                 M |= 0x2 ; if regionKind != 3: M |= 0x20
+  if coast       (0x142cf2c20, a grid):    M |= 0x24
+  if marshStatic (0x14304db80):            M |= 0x320
+  else if (M & 0x2) == 0:                  M |= 0x10
+```
+
+Bits of `M`. The kinds of ground as `0x143530240` maps `TerrainType2`: `0x1` NormalLand, `0x2` Water, `0x4` Coast, `0x8` Marsh, `0x100` MarshStatic, `0x400` Embankment. The rest: `0x10` "not water" (what property 367 asks for), `0x800` blocked, and **one bit for each kind of line**: `0x20` street, `0x40` aqueduct, `0x80` wall, `0x1000` sewer, `0x200` the sixth graph (hedge: INFERRED, its manager was not matched). So: dry ground outside the coast grid carries `0x1 | 0x20 | 0x40 | 0x80 | 0x200 | 0x1000`; dry ground inside the coast grid `0x2 | 0x4 | 0x20 | 0x80 | 0x1000` (no aqueduct, no hedge, no NormalLand); ground at or below the level `0x2`, and `0x20` (a street may cross it) in every region kind but 3; a tile of the coast grid gets `0x4 | 0x20` on top in every case.
+
+**2. The ground test** (`0x14352c5b0(tile, &allowed)`, 591 bytes; callers `0x14352c090` (footprint of a building), `0x14352d870` (end tile of a line), `0x14352e250`; our program: not used; finds it again: `call 0x1432e4c90` followed by `and …, 0x1fff` and a compare with `0x1fff`):
+
+```
+if allowed == 0:                              pass
+M = 0x1432e4c90(tile)
+if allowed is a subset of {0x2 Water, 0x4 Coast}:   refused iff (M & 0x4) == 0 and (M & 0x2) == 0
+else:                                         refused iff (M & allowed) == 0
+then, only when allowed is NormalLand alone, Marsh alone, or has 0x10: the area test
+  area = q[q[thread + 0x1f0] + 0xc8]; none -> pass; needs b[area + 0x50] != 0 and w[area + 0x5c] == 1
+  tile outside an area (0x14309e610 gives 0xFF): NormalLand alone passes, Marsh alone is refused
+  inside: NormalLand alone passes iff (r10 == 0 or 0x142c9c190 != 0); Marsh alone iff (r10 != 0 and 0x142c9c190 == 0)   # r10: the tool could not follow it, UNKNOWN
+```
+
+**3. Where `allowed` comes from for a line.** The end function of each tool (aqueduct `0x143543a90`, 1649 bytes, slot 60 of the tool's table `0x14573fd30`; wall `0x143568b10`, 2552 bytes) builds the search record on its own stack, writes `record + 0x84 = 1` (NormalLand, typed) and then replaces it: `r1 = tool.vt53()` is the session's manager of that kind (aqueduct `q[session + 0x50]` by `0x140b294a0`, wall `q[session + 0x160]` by `0x142c9c800`), and `record + 0x84 = i[(r1 + 0x50).vt6()]`. Slot 6 of every such manager's table at `+0x50` is the same 11 bytes at `0x142d4ff60`, `48 8b 41 08 48 05 50 02 00 00 c3`: `return q[this + 8] + 0x250`, and `q[manager + 0x58]` is the manager's graph object. So `allowed = i[graph object + 0x250]`. That number is written by slot 5 (`+0x28`) of the graph object's own table, a function of one or a few instructions with the value typed in it (who calls slot 5 and when: not read; no direct call, only the tables):
+
+| Kind | Session manager (its name text; its maker) | Maker of the graph object; its table | Slot 5: the function that types the value | `allowed` |
+|---|---|---|---|---|
+| Aqueduct | `AreaAqueductManager` `0x1456f92e8`; `0x14d719310` (protected part), table at `+0x50`: `0x1456cec88` | `0x14d871670` (protected part; 800 bytes); `0x1456c8330` | `0x142eb27a0` (94 bytes) | `0x40`; `0x40 \| 0x4` when the region kind is 3 |
+| Wall | `AreaWallManager` `0x14573b7f0`; `0x14d72ce00` (protected part), `0x1456ce5f8` | `0x14d8736b0` (protected part; 672 bytes); `0x1456c8d20` | `0x142ee44c0`: `c7 81 50 02 00 00 80 00 00 00 c3` | `0x80` |
+| Street | `AreaStreetManager` `0x1456fc058`; `0x14d706c60` (protected part), `0x1456cffa8` | `0x14df24530` (protected part); `0x1456f41a0` | `0x142edcac0`: `c7 81 50 02 00 00 20 00 00 00 c3` | `0x20` |
+| Canal | `AreaCanalManager` `0x1456f92b0`; `0x14d723080` (protected part), `0x1456cf550` | `0x14d873480` (protected part; 600 bytes); `0x1456c7fe0` | `0x142ec6e70` (183 bytes) | `0x1`; `0x100` when the region kind is 2; `0x1 \| 0x4` when it is 3 |
+| Sewer | `AreaSewerManager` `0x1456fc158`; `0x142d60670`, `0x1456cdff8` | `0x142d98670` (600 bytes); `0x1456c8680` | `0x142eda300`: `c7 81 50 02 00 00 00 10 00 00 c3` | `0x1000` |
+| not matched (hedge: INFERRED) | not read | `0x142d985a0`; `0x1456c89d0` | `0x142ec6f30`: `c7 81 50 02 00 00 00 02 00 00 c3` | `0x200` |
+
+The region kind in `0x142eb27a0` and `0x142ec6e70` is `w[X + 0x10]`, `X = 0x14c702240(q[0x14746f648].vt3(q[0x14746f648], 0x14e962700(0x140472030())))` (protected part): a word of the asset of the session's region. Which region is 2 and which 3: UNKNOWN (INFERRED: 2 the marsh province, 3 the Egyptian one of game version 3.0, because its aqueduct piece 149792 is the only one that names `Coast;NormalLand`, and 3 is where this function adds Coast).
+
+**4. What follows for the end tile of a line** (the tile test `0x14352d870`, step A: all four quarters of the tile must pass the ground test, and bit 9 of the blocking profile `0x14308fc60` must be 0):
+
+- **Aqueduct:** every quarter needs `M & 0x40`: ground above the level (or static marsh) that is not in the coast grid. At or below the level, and anywhere in the coast grid, it is refused; in region kind 3 the coast grid passes too (`M & 0x4`).
+- **Wall:** every quarter needs `M & 0x80`: ground above the level (or static marsh), coast grid or not. At or below the level it is refused.
+- No ModOp reaches these: the two numbers are instructions of the program, and the mask's branches are too.
+
+**Not read, so UNKNOWN:** whether the pieces between the two ends are tested with the same bit; where the build problems 25 `NoOrthogonalCrossing` and 29 `BlockedByWater` are raised; who uses `AllowedStepHeight`, `AllowedDistance`, `AllowedCliffDistance` of asset 142880; whether the tile of a river lies at or below the level or in the coast grid; who calls slot 5. **That game version 3.0 changed these typed numbers or the mask's branches is INFERRED:** no program from before 3.0 is on this PC to compare with.
 
 ### Address / byte table (what code does · viewer use · finds again)
 
