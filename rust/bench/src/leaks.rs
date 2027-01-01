@@ -144,9 +144,15 @@ fn told(
             faults.push(format!("{} (no {}) was never shown", own.name, number + 1));
         }
         let (Some(first), Some(last)) = (mine.first(), mine.last()) else {
+            faults.push(format!("{} (no {}) has no samples", own.name, number + 1));
             ends.push(None);
             continue;
         };
+        if own.shown.is_some_and(|shown| last.at < shown) {
+            faults.push(format!("{} (no {}) sampled only while opening", own.name, number + 1));
+            ends.push(None);
+            continue;
+        }
         let cpu = 100.0 * (last.worked - first.worked) / (last.at - first.at).max(0.001);
         let load = mean(mine.iter().map(|own| own.load));
         _ = writeln!(
@@ -459,6 +465,23 @@ mod tests {
     }
 
     #[test]
+    fn an_opening_with_no_sample_after_display_fails_even_if_the_round_has_others() {
+        let at = |n: usize| n as f64 * 10.0;
+        let all: Vec<_> = (0..8)
+            .map(|n| Opened { name: "a".into(), asked: at(n), shown: Some(at(n) + 1.0) })
+            .collect();
+        let mut samples: Vec<_> =
+            (0..8).map(|n| Sample { at: at(n) + 1.0, ..Sample::default() }).collect();
+        assert!(told(&all, &samples, 2, 7.0, LIMITS).1.is_empty());
+        samples[3].at -= 0.5;
+        let (_, faults) = told(&all, &samples, 2, 7.0, LIMITS);
+        assert_eq!(faults, ["a (no 4) sampled only while opening"]);
+        samples.remove(3);
+        let (_, faults) = told(&all, &samples, 2, 7.0, LIMITS);
+        assert_eq!(faults, ["a (no 4) has no samples"]);
+    }
+
+    #[test]
     fn a_sample_without_the_card_does_not_take_its_round_away() {
         let at = |own: usize| 10.0 * own as f64;
         let all: Vec<_> = (0..8)
@@ -481,6 +504,8 @@ mod tests {
     fn what_grows_with_each_opening_is_a_fault() {
         assert_eq!(rounds(0.0).1, Vec::<String>::new());
         assert_eq!(rounds(4.0).1, Vec::<String>::new());
+        assert!(rounds(5.0).1.is_empty());
+        assert!(!rounds(5.01).1.is_empty());
         let (text, faults) = rounds(20.0);
         assert_eq!(faults, ["memory MB grow by 20.00 with each opening, 5 are allowed"]);
         assert!(text.contains("memory MB +20.00 (5)"), "{text}");

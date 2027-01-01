@@ -8,12 +8,14 @@ use anno_files::{png, png_read};
 pub struct Picture {
     pub size: [usize; 2],
     pub pixels: Vec<[u8; 3]>,
+    /// Opacity for comparison. RGB sources and the RGB contact sheets have no alpha plane.
+    pub alpha: Option<Vec<u8>>,
 }
 
 impl Picture {
     /// All of one colour.
     pub fn even(size: [usize; 2], color: [u8; 3]) -> Self {
-        Self { size, pixels: vec![color; size[0] * size[1]] }
+        Self { size, pixels: vec![color; size[0] * size[1]], alpha: None }
     }
 
     pub fn read(path: &str) -> Result<Self, String> {
@@ -25,9 +27,10 @@ impl Picture {
 
     fn of_png(file: &[u8]) -> Option<Self> {
         let own = png_read::read(file)?;
-        let pixels =
-            own.pixels.chunks_exact(own.channels).map(|own| [own[0], own[1], own[2]]).collect();
-        Some(Self { size: own.size, pixels })
+        let source = own.pixels.chunks_exact(own.channels);
+        let alpha = (own.channels == 4).then(|| source.clone().map(|pixel| pixel[3]).collect());
+        let pixels = source.map(|pixel| [pixel[0], pixel[1], pixel[2]]).collect();
+        Some(Self { size: own.size, pixels, alpha })
     }
 
     fn of_tga(file: &[u8]) -> Option<Self> {
@@ -36,8 +39,14 @@ impl Picture {
         let head: &[u8; 18] = file.first_chunk()?;
         let [across, down] =
             [12, 14].map(|at| usize::from(u16::from_le_bytes([head[at], head[at + 1]])));
-        let each = usize::from(head[16] / 8);
-        if head[2] != COLORS || !(3..=4).contains(&each) || across == 0 || down == 0 {
+        // With zero attribute bits the fourth byte is padding, even in a 32-bit TGA.
+        let (each, opacity) = match (head[16], head[17] & 15) {
+            (24, 0) => (3, false),
+            (32, 0) => (4, false),
+            (32, 8) => (4, true),
+            _ => return None,
+        };
+        if head[2] != COLORS || across == 0 || down == 0 {
             return None;
         }
         let first = head.len() + usize::from(head[0]);
@@ -45,11 +54,10 @@ impl Picture {
         let rows = bytes.chunks_exact(across * each);
         let rows: Vec<&[u8]> =
             if head[17] & FROM_THE_TOP == 0 { rows.rev().collect() } else { rows.collect() };
-        let pixels = rows
-            .into_iter()
-            .flat_map(|own| own.chunks_exact(each))
-            .map(|own| [own[2], own[1], own[0]]);
-        Some(Self { size: [across, down], pixels: pixels.collect() })
+        let source = rows.into_iter().flat_map(|own| own.chunks_exact(each));
+        let alpha = opacity.then(|| source.clone().map(|pixel| pixel[3]).collect());
+        let pixels = source.map(|pixel| [pixel[2], pixel[1], pixel[0]]).collect();
+        Some(Self { size: [across, down], pixels, alpha })
     }
 
     pub fn write(&self, path: &str) -> Result<(), String> {
@@ -61,7 +69,7 @@ impl Picture {
         std::fs::write(path, file).map_err(|why| format!("{path}: {why}"))
     }
 
-    /// As wide as that; each pixel is the average of those that it covers.
+    /// RGB sheet preview. Each pixel is the average of those that it covers.
     pub fn as_wide_as(&self, wide: usize) -> Self {
         let [across, down] = self.size;
         let size = [wide, (down * wide).div_ceil(across).max(1)];
@@ -83,6 +91,7 @@ impl Picture {
         };
         Self {
             size,
+            alpha: None,
             pixels: (0..size[1])
                 .flat_map(|y| (0..wide).map(move |x| [x, y]))
                 .map(|[x, y]| one(x, y))
@@ -104,6 +113,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn opacity_follows_row_order_and_ignores_tga_padding() {
+        let mut tga = vec![0; 18];
+        (tga[2], tga[12], tga[14], tga[16]) = (2, 1, 2, 32);
+        tga.extend([3, 2, 1, 0, 6, 5, 4, 42]);
+        assert_eq!(Picture::of_tga(&tga).unwrap().alpha, None);
+        tga[17] = 8;
+        let picture = Picture::of_tga(&tga).unwrap();
+        assert_eq!(picture.alpha, Some(vec![42, 0]));
+        let bytes = png::packed(&[4, 5, 6, 42, 1, 2, 3, 0], 1, 4).unwrap();
+        assert_eq!(Picture::of_png(&bytes), Some(picture));
+        tga[17] = 0x28;
+        assert_eq!(Picture::of_tga(&tga).unwrap().alpha, Some(vec![0, 42]));
+        tga[17] = 3;
+        assert_eq!(Picture::of_tga(&tga), None);
+    }
+
+    #[test]
     fn a_tga_is_read_from_the_top() {
         let mut file = vec![0; 18];
         (file[2], file[12], file[14], file[16]) = (2, 1, 2, 24);
@@ -118,9 +144,11 @@ mod tests {
     fn a_smaller_one_has_the_average() {
         let own = Picture {
             size: [4, 2],
+            alpha: None,
             pixels: [0, 2, 10, 20, 4, 6, 30, 40].map(|own| [own; 3]).to_vec(),
         };
-        assert_eq!(own.as_wide_as(2), Picture { size: [2, 1], pixels: vec![[3; 3], [25; 3]] });
+        let half = Picture { size: [2, 1], pixels: vec![[3; 3], [25; 3]], alpha: None };
+        assert_eq!(own.as_wide_as(2), half);
         assert_eq!(own.as_wide_as(4), own);
         assert_eq!(own.as_wide_as(8).size, [8, 4]);
     }
