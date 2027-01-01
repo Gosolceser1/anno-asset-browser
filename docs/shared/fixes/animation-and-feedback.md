@@ -2732,7 +2732,7 @@ if AdditionalModule pair (ModuleOwner+0x28 object handle) alive (0x140ae19a0 tru
 if FertilizerModule pair (ModuleOwner+0x38 handle) alive and working (same test):
     mask |= 4                              // Fertilizer 2 needs the silo
 ```
-`0x140beeb00` then sums person slots only: `areaTotal += round(float(slotTarget) · qualityFactor)` with `qualityFactor = 0x140ee4340(unitManager)` (shipped 0.3/0.6/1/1.2/1.5); vehicle slots (`slot+0x29 != 0`) are skipped, so vehicle counts have no quality factor.
+(confirmed 2027-01-01, shows (Opus 5.6, Low)) `0x140beeb00` then sums person slots only: `areaTotal += round(float(slotTarget) · qualityFactor)` with `qualityFactor = 0x140ee4340(unitManager)` (shipped 0.3/0.6/1/1.2/1.5); vehicle slots (`slot+0x29 != 0`) are skipped, so vehicle counts have no quality factor.
 
 ### F3. MainLimit and bonus fields — `0x140ee43a0` (record in unitManager map +0x6ba48, stride 0x58)
 ```
@@ -4271,7 +4271,7 @@ Walk speed factor in `0x143d618a0`: default `0.25`; if TrafficFeedbackUnit prope
 
 - `rust/app/src/field_workers.rs` handles only the `FarmFieldConfig` field-worker mechanism (`rust/files/src/field_hands.rs`) for plant fields; for a pasture it prints `"no farm hands come here in the game: who is on a pasture belongs to it"` and returns none. Pasture animals are **not** added there.
 - The generic `.fc` actor planner already in the viewer (`rust/files/src/people/`: `document.rs`, `mod.rs`, `script.rs`, `track.rs`, `timeline.rs`, `dice.rs`, reached from `rust/app/src/cast.rs::opening`/`Model::of_scene`) does draw `.fc` actors for any object/module whose cfg has a sibling `.fc`, including the pasture building and module stands when those cfgs are in the scene. Against the engine read above:
-  1. **Missing per-actor quality thinning** (`rust/files/src/people/mod.rs::plan` calls `dice.share()` and keeps every actor, comment "both games draw here and refuse nobody"). In 117 the engine drops each actor when `u24 > scale` with `scale = 0.2 / 0.6 / 1.0` from the active graphics preset. At preset level giving 1.0 (or when `[0x14746ec58]` is null/zero) the viewer matches; at lower presets the viewer shows more animals than the game (25 %/60 % of configs' actors at 0.2/0.6).
+  1. (confirmed 2027-01-01 by shows (Opus 5.6, Low), and built: see "The level of the street life" at the end of this file) **Missing per-actor quality thinning** (`rust/files/src/people/mod.rs::plan` calls `dice.share()` and keeps every actor, comment "both games draw here and refuse nobody"). In 117 the engine drops each actor when `u24 > scale` with `scale = 0.2 / 0.6 / 1.0` from the active graphics preset. At preset level giving 1.0 (or when `[0x14746ec58]` is null/zero) the viewer matches; at lower presets the viewer shows more animals than the game (25 %/60 % of configs' actors at 0.2/0.6).
   2. **Type 12 / event choice** matches: `script.rs::PLAY_ONE_OF` for 117 uses `cast.event(element.whole("sequenceeventid", -1))`, ignores `sequenceids`, filters by actor cfg lengths, weighted pick with event usual fallback; `play_ms` uses same inclusive time/count formulas; `random_walk` uses same polar formula and radius; `show`/`fade` uses 1200 ms wait/1000 ms ramp; count and CreateChance use same rejection sampling (`dice.below(100)` is bit-for-bit the engine's `2^32 mod 100 = 96` test; `between` inclusive matches `0x142263280`).
   3. **Branch rule not proven for 117** (`script.rs::element` BRANCH: new `dice.below(sure)` for each branch in turn, `percent >= 100` sure; finds first passing). If 117's protected type-3 compile uses a single draw or different order, multi-branch cases (many pasture show/fade and sequence branches) differ; cannot be settled without the protected code or a game frame.
   4. Viewer dummy placement uses object frame + `standing()` on even ground; engine uses `0x14339d130` with per-dummy `HeightAdaptationMode` (pasture mode 1 = terrain probe at the dummy x,z). On slopes a pasture animal's height may differ; not tested.
@@ -7410,3 +7410,38 @@ Question: a soldier or worker stopping, starting or turning goes over into the n
 
 ### Gaps
 - Writer/meaning of `P+0x130` and looked-up dword P+0x110; byte P+0x124 writer/meaning; meaning of `P+0x118` non-zero source values (`0x1482f3710` -400/-1000 offsets) and `0x1482f3710` itself; writer of `A+0x450` base; command opcode 0x8F of `0x1422d3500` not re-checked; protected body `0x1547fdb80` (packed->numeric seq id), protected expiry `0x14ac7f800`, protected fade time `0x14a200460` via `0x1422abb90`; receiver chain `0x1424ce3e0/0x1424cf340` only leads re-sender; shader `csBlendBones` formula from old note not re-read in `animation.fx` today; semantic name of vtable 0x1456849a0 class UNKNOWN; 8 other assets with `SequenceBlendTimeOverride` not individually re-checked for `DetachedElement`; other asset classes/non-CPropertyUnit sequences not searched; env flag `b[env+0x91]=1` during asset load implied only; no game/viewer run.
+
+## The level of the street life: how many people are out (2027-01-01)
+
+Read in today's exes and the shipped files by shows (Opus 5.6, Low), 2027-01-01. The level is `FeedbackQualityLevel` of the
+graphics settings, 0 to 4. That the word at +0x60 of a preset is this level: a preset begins at +0x48 and has the level at
++0x18 (`rust/files/src/quality/rules_117.rs`), and the getter of the factor reads the same word.
+
+**The factor.** `UnitCountFactorByQualitySetting` of the FeedbackParametersGlobal (asset 2002022), both games: 0.3, 0.6, 1, 1.2,
+1.5 for level 0 to 4. A level that is not in the list: 1. Our program reads it from assets.xml (`field_hands.rs`, `factors`).
+
+**Hands on the fields of a farm.**
+- Anno 1800: `total = sum over the entries of roundf(number * factor)`, a half away from zero; entry by entry is filled, none
+  beyond its own number. So level 3 and 4 bring nobody more.
+- Anno 117: `total = trunc(number of the whole farm * factor)`; what each one is is drawn, so level 4 has one and a half times as
+  many.
+
+**Who stands about (a `.fc`).**
+- Anno 117: for each actor that is neither the main object nor always visible: `u = (draw >> 8) / 2^24`; it is left out when
+  `u > limit`, limit = 0.2, 0.6, 1 for level 0, 1, 2; above 2 as 2. `u` is below 1, so from level 2 on everybody is there.
+- Anno 1800: the same draw, and nobody is left out at any level.
+
+| Address | What the code does | Our program | Finds it again |
+|---|---|---|---|
+| 1800 `0x140ee4340` | gives the factor of the level that is set, else 1 | `FieldHands::factor` | its 7 callers; text "QualityLevel - Unit Count Factor:" stands at one of them |
+| 1800 `0x140beeb00` | adds up how many hands a farm may have | `field_workers.rs`, `who_comes` | called first in the farm manager's spawner `0x140bef4e0` |
+| 1800 `0x140bef6d2` | looks for the first entry with fewer than its number | the same | `0x140bef4e0`, slot 25 of the table `0x14510fba8` |
+| 1800 `0x1400783c0` | `xor al,al`: slot 17 of that table, "multiply by the factor": no, it is in the sum already | not used | slot 17 |
+| 1800 `0x140ed4c54` | draws for an actor of a `.fc` and refuses nobody | `people/mod.rs` | `f6 83 b8 00 00 00 05` before it |
+| 117 `0x143c48e40` | gives the factor of the level, else 1 | `FieldHands::factor` | its 8 callers, one with "QualityLevel - Unit Count Factor:" |
+| 117 `0x143c36263` to `0x143c3628c` | each group of units: wanted number * factor, cut, when its slot 21 says so | `who_comes` | in `0x143c35da0`, after the calls of slots 17 and 18 |
+| 117 `0x1403d4d70` | `mov al,1`: slot 21 of the field workers' table `0x1457819c0`: yes | not used | the table that holds `0x143d4a5d0` (wanted number, slot 17) |
+| 117 `0x143c2d4cc`, `0x143c2d4d8`, `0x143c2d50e` | load the three limits | `people/numbers.rs`, `out` | in `0x143c2d470`, the spawner of a `.fc` |
+| 117 `0x143c2d6e2` to `0x143c2d713` | draws and leaves the actor out | `people/mod.rs` | `41 f6 84 24 a4 00 00 00 05` |
+
+Not done: other groups of Anno 117 that our program counts by itself (carts, people of a work area) were not followed here.

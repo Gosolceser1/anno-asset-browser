@@ -3,14 +3,14 @@
 //!
 //! What a level does is in the readers of the rules, which ask `anno_files::quality::level`:
 //! ViewDistance when people get simpler meshes and when small parts are left out, Shadow how the
-//! map of the sun's shadow is cut.
+//! map of the sun's shadow is cut, FeedbackQualityLevel how many people are out.
 use std::path::PathBuf;
 use std::ptr::null_mut;
 
 use anno_files::game::{Game, Which};
 use anno_files::json::Json;
 use anno_files::options_menu::key_of;
-use anno_files::quality::{Choice, Quality, takes};
+use anno_files::quality::{Choice, Quality, STREET_LIFE, takes};
 
 use crate::kept::Kept;
 use crate::system::SHGetFolderPathW;
@@ -18,7 +18,6 @@ use crate::window::say;
 
 const DOCUMENTS: i32 = 5; // CSIDL_PERSONAL
 const LONGEST: usize = 260; // MAX_PATH
-const STREET_LIFE: &str = "FeedbackQualityLevel";
 const PRESET: &str = "GraphicsQuality";
 
 /// Where the user has the documents, which can be in OneDrive.
@@ -79,7 +78,8 @@ impl Graphics {
     fn counts(&self) {
         let Some(now) = &self.now else { return };
         let levels = now.levels.all.iter().map(|&own| own.into());
-        let all = self.quality.settings.iter().map(|own| own.name.clone()).zip(levels).collect();
+        let levels = levels.chain([now.levels.street_life as usize]);
+        let all = self.keys().map(String::from).zip(levels).collect();
         takes(self.which, all);
         say(&format!("Graphics settings of the game: {}", self.told(now)));
     }

@@ -10,11 +10,12 @@
 //! follows the productivity and the quality setting.
 use std::collections::HashMap;
 use std::f64::consts::PI;
+use std::iter::repeat_n;
 
 use anno_files::carts::Look;
 use anno_files::cfg::{Node, Place};
 use anno_files::field_hands::{FieldHands, Hands, Rules, Wanders};
-use anno_files::game::Game;
+use anno_files::game::{Game, Which};
 use anno_files::markers::{BUILDS, Markers};
 use anno_files::modules::{Module, Owner, Owners};
 use anno_files::people::{Actor, Step, Timeline};
@@ -470,6 +471,24 @@ fn drivers(
 
 /// Those who work on the *fields* of the farm with that file, as it sees them, and what is to be
 /// said of them.
+/// Of which entry each one is who comes, where so many of each are said, by the *factor* of the
+/// street life; each game by its rule (`anno_files::field_hands`).
+fn who_comes(many: &[u32], factor: f64, which: Which) -> Vec<usize> {
+    let times = |own: u32| own as f32 * factor as f32; // as the games calculate it
+    let all: Vec<usize> =
+        many.iter().enumerate().flat_map(|(at, &own)| repeat_n(at, own as usize)).collect();
+    match which {
+        Which::Anno1800 => {
+            let wanted = many.iter().map(|&own| times(own).round() as usize).sum();
+            all.into_iter().take(wanted).collect()
+        }
+        Which::Anno117 => {
+            let wanted = times(many.iter().sum()) as usize;
+            all.iter().copied().cycle().take(wanted).collect()
+        }
+    }
+}
+
 fn of(
     game: &Game,
     all: &FieldHands,
@@ -518,34 +537,33 @@ fn of(
     let mut does_as = HashMap::new();
     // With a tractor barn others come, in another number (0x140beee60).
     let has_barn = fields.added.iter().any(|own| own.0 == BARN);
-    for (at, own) in hands.iter().enumerate() {
-        let many = own.with_tractor.filter(|_| has_barn).unwrap_or(own.many);
-        for _ in 0..many {
-            let kind = match rules.wanders {
-                Some(_) => picked(&mixed, chance.0.roll()).map_or(at, |own| own.guid as usize),
-                None => at,
-            };
-            let own = &hands[kind];
-            let Some(Look { file, unit, .. }) = picked(&own.looks, chance.0.roll()) else {
-                continue;
-            };
-            let does = does_as
-                .entry((kind, file.clone()))
-                .or_insert_with(|| does(game, file, own, rules, size));
-            let Some(does) = &*does else {
-                said.push(format!("NOT DRAWN: {file}: it does not walk or work"));
-                continue;
-            };
-            let told = match &rules.wanders {
-                Some(wanders) => ground.lives(does, own.works_for, (rules, wanders), &chance),
-                None => ground.rounds(does, own.works_for, &chance),
-            };
-            // Not all at once: each somewhere in its round.
-            let told =
-                told.and_then(|own| own.begun((own.lasts() * chance.share()).floor()).timeline());
-            if let Some(told) = told.and_then(|own| cast::smoothed(game, *unit, own)) {
-                found.push(Actor::going(file.clone(), told.sized(size)));
-            }
+    let many = |own: &Hands| own.with_tractor.filter(|_| has_barn).unwrap_or(own.many);
+    let many: Vec<u32> = hands.iter().map(many).collect();
+    for at in who_comes(&many, all.factor(game.which), game.which) {
+        let kind = match rules.wanders {
+            Some(_) => picked(&mixed, chance.0.roll()).map_or(at, |own| own.guid as usize),
+            None => at,
+        };
+        let own = &hands[kind];
+        let Some(Look { file, unit, .. }) = picked(&own.looks, chance.0.roll()) else {
+            continue;
+        };
+        let does = does_as
+            .entry((kind, file.clone()))
+            .or_insert_with(|| does(game, file, own, rules, size));
+        let Some(does) = &*does else {
+            said.push(format!("NOT DRAWN: {file}: it does not walk or work"));
+            continue;
+        };
+        let told = match &rules.wanders {
+            Some(wanders) => ground.lives(does, own.works_for, (rules, wanders), &chance),
+            None => ground.rounds(does, own.works_for, &chance),
+        };
+        // Not all at once: each somewhere in its round.
+        let told =
+            told.and_then(|own| own.begun((own.lasts() * chance.share()).floor()).timeline());
+        if let Some(told) = told.and_then(|own| cast::smoothed(game, *unit, own)) {
+            found.push(Actor::going(file.clone(), told.sized(size)));
         }
     }
     said.insert(0, format!("{} work on the fields", found.len()));
@@ -557,6 +575,21 @@ fn of(
 mod tests {
     use super::*;
     use anno_files::layouts::{Drawn, Layout};
+
+    #[test]
+    fn the_street_life_says_how_many_come() {
+        let come = |many: &[u32], factor, which| who_comes(many, factor, which);
+        for which in [Which::Anno1800, Which::Anno117] {
+            assert_eq!(come(&[2, 1], 1.0, which), [0, 0, 1]);
+            assert!(come(&[], 1.5, which).is_empty());
+        }
+        // Anno 1800 rounds each 1.5 by itself, Anno 117 cuts the 3 of all.
+        assert_eq!(come(&[3, 3], 0.5, Which::Anno1800), [0, 0, 0, 1]);
+        assert_eq!(come(&[3, 3], 0.5, Which::Anno117), [0, 0, 0]);
+        // Nobody beyond the number in Anno 1800.
+        assert_eq!(come(&[2, 1], 1.5, Which::Anno1800), [0, 0, 1]);
+        assert_eq!(come(&[2, 1], 1.5, Which::Anno117), [0, 0, 1, 0]);
+    }
 
     const WANDERS: Wanders = Wanders { least: 0.5, most: 3.0, tries: 5, of: 101, each: 5 };
 

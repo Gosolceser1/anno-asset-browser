@@ -13,7 +13,7 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 pub struct Rig {
     /// Radians around the model.
     pub around: f64,
-    /// From 0, as high as it was, to 1, the eyes of somebody on the ground, or to -1, high above.
+    /// From 0, about as high as it was, to 1, the eyes of somebody on the ground, or to -1, high above.
     pub low: f64,
     /// A share of the way to the model.
     pub nearer: f64,

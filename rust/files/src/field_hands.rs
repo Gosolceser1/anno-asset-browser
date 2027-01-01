@@ -30,9 +30,16 @@
 //!
 //! The vehicles of Anno 1800 (`VehicleSpawners`) are of `farm_vehicles`.
 //!
-//! LEFT OUT: the
-//! factor of the number of people by the quality setting, and that nobody works in a sandstorm or
-//! the like (Anno 117, 0x143d4a5f4: which weather was not read).
+//! The level of the street life changes the number (`UnitCountFactorByQualitySetting` of the
+//! FeedbackParametersGlobal, `FieldHands::factor`); read 2027-01-01, each game by its own rule:
+//! - Anno 1800, 0x140beeb00: the farm has the sum of `round(number * factor)` over its entries, a
+//!   half away from zero. 0x140bef4e0 fills one entry after the other, none beyond its number: a
+//!   factor above 1 brings nobody more.
+//! - Anno 117, 0x143c36263 to 0x143c3628c: `number * factor` of the whole farm, cut to a whole
+//!   number. Who each one is is drawn, so more than the number can come.
+//!
+//! LEFT OUT: that nobody works in a sandstorm or the like (Anno 117, 0x143d4a5f4: which weather was
+//! not read).
 use std::collections::HashMap;
 
 use crate::assets::{Reading, Wanted};
@@ -43,6 +50,7 @@ use crate::farm_vehicles::{self, Drives, Limits, Vehicle};
 use crate::game::{Game, Which};
 use crate::operands::{loads, written};
 use crate::program::Program;
+use crate::quality;
 use crate::{assets, catalogue, inherited, opens_117, states_1800, street_units, woodcutters};
 
 const DESCRIBED: &str = "feedbacksessiondescription";
@@ -117,6 +125,8 @@ pub struct FieldHands {
     pub rules: Option<Rules>,
     /// How large the game draws them, against their models; None: NOT FOUND.
     pub size: Option<f64>,
+    /// By the level of the street life.
+    factors: Vec<f64>,
     /// What of the game was not found.
     pub lost: Vec<String>,
 }
@@ -160,6 +170,24 @@ fn rules(game: &Game, raw: &[u8]) -> Result<Rules, String> {
             Ok(Rules { walks, works, comes, goes, wanders: Some(wanders) })
         }
     }
+}
+
+/// `UnitCountFactorByQualitySetting`, which only one asset has; empty: NOT FOUND.
+fn factors(raw: &[u8]) -> Vec<f64> {
+    const LIST: &str = "UnitCountFactorByQualitySetting>";
+    let text = || {
+        let find = |from: usize, what: String| {
+            let what = what.as_bytes();
+            Some(from + raw[from..].windows(what.len()).position(|own| own == what)?)
+        };
+        let from = find(0, format!("<{LIST}"))?;
+        let end = find(from, format!("</{LIST}"))?;
+        Some(String::from_utf8_lossy(&raw[from..end]).into_owned())
+    };
+    let each = |own: &str| own.split('<').next()?.trim().parse().ok();
+    text()
+        .and_then(|own| own.split("<UnitCountFactor>").skip(1).map(each).collect())
+        .unwrap_or_default()
 }
 
 /// What an entry of that *list* has where it says nothing.
@@ -236,12 +264,23 @@ impl FieldHands {
         let small = size.is_none().then(|| "NOT FOUND: how large the game draws them".to_owned());
         found.lost.extend(rules.as_ref().err().cloned().into_iter().chain(small));
         (found.rules, found.size) = (rules.ok(), size);
+        found.factors = factors(&raw);
+        if found.factors.is_empty() {
+            found.lost.push("NOT FOUND: how many people each level of the street life has".into());
+        }
         Ok(found)
     }
 
     /// Who works for that *farm*; empty: nobody.
     pub fn of(&self, farm: i64) -> &[Hands] {
         self.farms.get(&farm).map_or(&[], Vec::as_slice)
+    }
+
+    /// By what the level of the street life that counts now multiplies their number. Both games
+    /// take 1 for a level that is not in the list (0x140ee4340, 0x143c48e40).
+    pub fn factor(&self, which: Which) -> f64 {
+        let level = quality::level(which, quality::STREET_LIFE);
+        level.and_then(|own| self.factors.get(own)).copied().unwrap_or(1.0)
     }
 
     /// What drives for that *farm* in the game, and how many fields it may have.
@@ -262,6 +301,7 @@ mod tests {
             let game = Game::open(folder.as_ref()).unwrap();
             let own = FieldHands::read(&game).unwrap();
             println!("HANDS {:?} {:?} {:?} {:?}", game.which, own.rules, own.size, own.lost);
+            assert_eq!(own.factors, [0.3, 0.6, 1.0, 1.2, 1.5]);
             let mut all: Vec<_> = own.farms.iter().collect();
             all.sort_by_key(|own| own.0);
             let rules = own.rules.as_ref().unwrap();

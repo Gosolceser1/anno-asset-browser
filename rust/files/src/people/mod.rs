@@ -46,6 +46,7 @@ pub use unmet::unmet;
 
 use crate::cfg::Place;
 use crate::game::{Game, Which};
+use crate::quality;
 
 // HeightAdaptationMode (0x140cad270 of Anno 1800, 0x14339b8e0 of Anno 117). 0 keeps the height of the object.
 const ON_GROUND: i64 = 1;
@@ -292,6 +293,12 @@ impl People {
             document.places.has_mode(&[ON_FLOOR]).then(|| assets::beside(cfg, game)).flatten();
         let floor = text.and_then(|text| Floor::read(&text, no_floor));
         let grounded = document.places.changed(|dummy| standing(dummy, floor.as_ref(), ground));
+        // Anno 117 leaves some out below its best levels (0x143c2d6e2, the limits 0x143c2d4cc);
+        // Anno 1800 draws too and refuses nobody (0x140ed4c54).
+        let out = numbers.own_117.as_ref().map_or(f64::INFINITY, |own| {
+            let level = quality::level(game.which, quality::STREET_LIFE).unwrap_or(usize::MAX);
+            own.out[level.min(own.out.len() - 1)]
+        });
         let mut tracks = Vec::new();
         for (number, config) in document.configs.iter().enumerate() {
             let is_actor = !config.is_main_object;
@@ -300,8 +307,9 @@ impl People {
                 continue;
             }
             for index in 0..count(document, config, &dice) {
-                if is_actor && !config.is_always_visible {
-                    dice.share(); // both games draw here and refuse nobody
+                if is_actor && !config.is_always_visible && dice.share() > out {
+                    found.skipped.push((number, "not here at this level of the street life"));
+                    continue;
                 }
                 let chosen = choose(config, forced, &cast, &dice);
                 let (guid, variation) = chosen.unwrap_or_default();
