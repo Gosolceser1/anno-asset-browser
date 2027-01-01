@@ -171,7 +171,9 @@ pub fn paints(
     };
     match shelf.land(cfg, (&tiles, OF_PLOT), whose) {
         Ok(mut own) => {
-            let hidden = Built::of(hidden(shelf, all).into_iter());
+            // OURS: without the trees that take its place in the game the grass stays, or the field would be empty.
+            let hidden = if trees.is_empty() { Vec::new() } else { hidden(shelf, all) };
+            let hidden = Built::of(hidden.into_iter());
             let bare = Bare { is_built: &|at| built.is_on(at), is_hidden: &|at| hidden.is_on(at) };
             own.grows(&shelf.game, (&tiles, OF_PLOT), trees, bare);
             drop(gives.send(own));

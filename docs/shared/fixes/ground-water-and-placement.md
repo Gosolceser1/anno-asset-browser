@@ -107,6 +107,8 @@ Inside a section, entries are in the order they were written; a later one can co
       first, then straight: only about building, nothing to draw.
     - The mod loader's page on Anno 117 (https://jakobharder.github.io/anno-mod-loader/changes-117) says nothing of streets. NOT FOUND: a page that names `MeshGraphStyle`, `TileSetCfgFolder` or the files of a road set.
   - NOT there: the wedge at a building's door (117), HidePropsAfterBuilding (1800), the light over a street being built.
+- FIXED 2027-01-01, grey tufts on top of an aqueduct (Anno 117, `above_the_ground` in `rust/app/src/model.rs`): the dirt at the foot of its pillars (material Decals_terrain_adapt,
+  ADJUST_TO_TERRAIN_HEIGHT 1) follows the ground, and a laid piece counted its own height as the ground. Now 2.8 or 5 m lower. OPEN: at the edge of the shown ground one sees the pillars go on below it.
 - ADDED 2026-12-31, painted trees in a scene, both games (`rust/app/src/painted_trees.rs`, used by `scene_with_trees` in `rust/app/src/shelf.rs`): full grown and still, nobody fells them.
   Which files a tree has: `rust/files/src/brush.rs`. Where it stands on its tile, its turn and its size: the rules of each game for a woodcutter's trees (`rust/files/src/planted.rs`), which
   Anno 1800's brush shares (`0x1408d44a0`, which plants one tree, called by `0x140298f60`, the planting of a whole stroke; jobs 176 and 229 in cloth-and-plants.md, not read again here).
