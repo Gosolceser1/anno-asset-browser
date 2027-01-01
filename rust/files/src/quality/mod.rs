@@ -16,7 +16,7 @@ use crate::program::Program;
 use crate::shadow::find;
 
 /// The setting of the street life. It is no level like the others and has no largest one in the exe.
-const STREET_LIFE: &str = "FeedbackQualityLevel";
+pub const STREET_LIFE: &str = "FeedbackQualityLevel";
 const VIEW_DISTANCE: &str = "ViewDistance";
 
 /// The levels that count in this program, by the names of the settings, for Anno 1800 and Anno 117.

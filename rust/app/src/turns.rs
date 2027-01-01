@@ -252,6 +252,9 @@ impl<T> Drop for Making<T> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
     use super::*;
 
     const NOW: Duration = Duration::ZERO;
@@ -283,25 +286,29 @@ mod tests {
 
     #[test]
     fn what_needs_no_card_does_not_hold_the_picture() {
-        let mut work = Making::begins(|| {
+        let pictures = Arc::new(AtomicU32::new(0));
+        let drawn = pictures.clone();
+        let mut work = Making::begins(move || {
             let text = String::from("borrowed");
             let long = beside(|| {
-                thread::sleep(Duration::from_millis(30));
+                // It takes as long as two pictures, however busy the PC is.
+                while drawn.load(Ordering::Relaxed) < 2 {
+                    thread::sleep(NAP);
+                }
                 text.len()
             });
             Ok(long)
         })
         .unwrap();
-        let mut pictures = 0;
         let long = loop {
             if let Some(own) = work.goes(NOW) {
                 break own;
             }
-            pictures += 1;
+            pictures.fetch_add(1, Ordering::Relaxed);
             thread::sleep(NAP);
         };
         assert_eq!(long, Ok(8));
-        assert!(pictures > 1, "{pictures}");
+        assert!(pictures.load(Ordering::Relaxed) > 1);
         assert_eq!(beside(|| 5), 5, "no work: simply done");
     }
 

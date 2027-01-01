@@ -42,6 +42,9 @@ pub(super) struct Own117 {
     pub random_walk_factor: f64,
     /// The height of a cell of a floor that has none.
     pub no_floor: f64,
+    /// Which part of those who stand about is there, by the level of the street life; the last
+    /// one from there on.
+    pub out: [f64; 3],
     /// Names of properties, and of a kind of building.
     pub race_track: String,
     pub monument_event: String,
@@ -418,6 +421,11 @@ impl Numbers {
                 old_speed_share: own.float(0x14457223E, "c5fa5905")?,
                 random_walk_factor: f32::from_bits(own.bits(0x14456C8A8, "c74028", 4)?).into(),
                 no_floor: own.float(0x142D2634C, "c57a102d")?,
+                out: [
+                    own.float(0x143C2D4CC, "c5fa1005")?,
+                    own.float(0x143C2D4D8, "c5fa100d")?,
+                    own.float(0x143C2D50E, "c5fa1005")?,
+                ],
                 race_track: property(own.whole(0x143725328, "ba", 4)?)?,
                 monument_event: property(own.whole(0x143725D99, "ba", 4)?)?,
                 movement_feedback: property(own.whole(0x1429F90A3, "b8", 4)?)?,
