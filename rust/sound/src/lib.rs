@@ -35,6 +35,7 @@ pub mod shape;
 pub mod side;
 pub mod slowed;
 pub mod speakers;
+pub mod surroundings;
 pub mod timeline;
 mod transform;
 pub mod tree;

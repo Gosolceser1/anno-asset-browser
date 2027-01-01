@@ -22,6 +22,7 @@ use crate::filter;
 use crate::index::gather;
 use crate::side::{self, AHEAD, AS_IT_IS, From, Heard, Sides};
 use crate::speakers::Speakers;
+use crate::surroundings::Cells;
 use crate::timeline::Placed;
 
 /// The number in the curves of `bank::What::Attenuation`, which name none: how far the object is.
@@ -40,6 +41,8 @@ pub struct View {
     pub place: Point,
     /// One long.
     pub ahead: Point,
+    /// How far the picture goes to each side and up at a depth of 1. None: not known, or it has no perspective.
+    pub edges: Option<[f64; 2]>,
 }
 
 /// What the asset SessionSoundConfig says about the ear.
@@ -156,7 +159,7 @@ impl Stands {
 
 impl View {
     /// To the right, up and ahead.
-    fn axes(&self) -> [Point; 3] {
+    pub(crate) fn axes(&self) -> [Point; 3] {
         let ahead = self.ahead;
         let right = [-ahead[2], 0.0, ahead[0]];
         let right = right.map(|own| own / length(right).max(f64::MIN_POSITIVE));
@@ -238,6 +241,8 @@ pub struct Hearing {
     quietest: f64,
     /// None: nothing was in the picture yet.
     view: Mutex<Option<View>>,
+    /// What lies around in the scene that is shown.
+    cells: Mutex<Option<Cells>>,
 }
 
 impl Hearing {
@@ -246,12 +251,18 @@ impl Hearing {
         let of = |kind: u8| usual.iter().find(|own| own.1.built_in == kind).map(|own| *own.0);
         let built = Built { distance: of(built_in::DISTANCE), azimuth: of(built_in::AZIMUTH) };
         let quietest = quietest.map_or(0.0, |own| 10_f64.powf(own / 20.0));
-        Self { rule, usual, built, quietest, view: Mutex::default() }
+        let (view, cells) = Default::default();
+        Self { rule, usual, built, quietest, view, cells }
     }
 
     /// The camera of the picture is there now.
     pub fn looks(&self, view: View) {
         *self.view.lock().unwrap_or_else(PoisonError::into_inner) = Some(view);
+    }
+
+    /// That lies around from now on.
+    pub(crate) fn is_among(&self, cells: Option<Cells>) {
+        *self.cells.lock().unwrap_or_else(PoisonError::into_inner) = cells;
     }
 
     #[cfg(test)]
@@ -284,6 +295,9 @@ impl Hearing {
         let [right, _, _] = view.axes();
         let side = dot(way, right).atan2(dot(way, view.ahead)).to_degrees();
         found.extend(self.built.azimuth.map(|own| (own, side)));
+        if let Some(own) = &*self.cells.lock().unwrap_or_else(PoisonError::into_inner) {
+            found.extend(own.known(view, ear).iter().map(|own| (*own.0, *own.1)));
+        }
         found
     }
 
@@ -316,6 +330,15 @@ impl Hearing {
                 Some(From { way: axes.map(|axis| dot(way, axis)), turned, ahead: own[2], counts })
             }
         }
+    }
+
+    /// The value of that number for an object at *place* now. None: nothing tells it.
+    pub fn value(&self, number: u32, place: Point) -> Option<f64> {
+        let view = (*self.view.lock().unwrap_or_else(PoisonError::into_inner))?;
+        let cells = self.cells.lock().unwrap_or_else(PoisonError::into_inner);
+        let own = cells.as_ref().and_then(|own| own.value(number, &view, self.rule.ear(&view)));
+        drop(cells);
+        own.or_else(|| self.values(&view, place).get(&number).copied())
     }
 
     /// What *curves* add to one property for an object at *place* now.
@@ -484,7 +507,7 @@ pub(crate) mod tests {
     /// A camera so high that looks so many degrees up from straight down, along -z.
     fn view(height: f64, angle: f64) -> View {
         let (sin, cos) = angle.to_radians().sin_cos();
-        View { place: [0.0, height, 10.0], ahead: [0.0, -cos, -sin] }
+        View { place: [0.0, height, 10.0], ahead: [0.0, -cos, -sin], edges: None }
     }
 
     fn near(one: Point, other: Point) -> bool {
@@ -556,7 +579,7 @@ pub(crate) mod tests {
         let [now_left, now_right] = both(ears.hears(&left_one));
         assert!(now_right > now_left, "{now_left} {now_right}");
         // Behind the camera the sides change places when it turns round.
-        own.looks(View { place: [0.0, 3.0, -10.0], ahead: [0.0, 0.0, 1.0] });
+        own.looks(View { place: [0.0, 3.0, -10.0], ahead: [0.0, 0.0, 1.0], edges: None });
         let [left, right] = both(ears.hears(&right));
         assert!(left > right, "{left} {right}");
     }

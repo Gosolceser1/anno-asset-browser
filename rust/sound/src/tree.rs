@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use crate::around::Situation;
 use crate::bank::{
-    Added, Bank, By, Change, Cone, Jump, Object, Placing, Prop, Reach, Source, Steps, Turns,
+    Added, Bank, By, Change, Cone, Fade, Jump, Object, Placing, Prop, Reach, Source, Steps, Turns,
     Unsaid, What, object,
 };
 use crate::curves::{Curve, Drives, Filter, Values, sum};
@@ -93,6 +93,31 @@ impl Voice {
     }
 }
 
+/// A switch that goes by a value of the camera.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Turned {
+    pub id: u32,
+    pub wait: Wait,
+    pub steps: Steps,
+    /// The value where nothing tells it.
+    pub value: f64,
+    /// Which of the nodes each switch plays.
+    pub switches: Vec<(u32, Vec<usize>)>,
+    /// What plays for a switch that it does not have.
+    pub back: Vec<usize>,
+    /// None: it cannot be played.
+    pub nodes: Vec<(Option<Item>, Fade)>,
+}
+
+impl Turned {
+    /// The switch that is on at *value*, and the nodes that play then.
+    pub fn at(&self, value: f64) -> (Option<u32>, &[usize]) {
+        let on = self.steps.at(value);
+        let own = self.switches.iter().rev().find(|own| Some(own.0) == on);
+        (on, own.map_or(&self.back, |own| &own.1))
+    }
+}
+
 /// A container that plays one after another, in order or at random.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
@@ -133,6 +158,8 @@ impl Row {
 pub enum Item {
     Voice(Arc<Voice>),
     Row(Arc<Row>),
+    /// Other ones when the camera moves.
+    Turned(Arc<Turned>),
     /// All of them together.
     Layer(Wait, Vec<Item>),
     /// Only so many percent of the times.
@@ -157,6 +184,9 @@ impl Item {
             Self::Row(own) => {
                 own.choices.iter().filter_map(|own| own.1.as_ref()).for_each(|own| own.gather(all));
             }
+            Self::Turned(own) => {
+                own.nodes.iter().filter_map(|own| own.0.as_ref()).for_each(|own| own.gather(all));
+            }
             Self::Layer(_, own) => own.iter().for_each(|own| own.gather(all)),
             Self::Chance(_, own) | Self::Late(_, own) | Self::Jumps(_, own) => own.gather(all),
         }
@@ -174,6 +204,13 @@ impl Item {
                 };
                 row.choices = row.choices.into_iter().filter_map(has).collect();
                 (!row.choices.is_empty()).then(|| Self::Row(row.into()))
+            }
+            Self::Turned(own) => {
+                let mut own = (**own).clone();
+                for (node, _) in &mut own.nodes {
+                    *node = node.take().and_then(|own| own.only(recording));
+                }
+                own.nodes.iter().any(|own| own.0.is_some()).then(|| Self::Turned(own.into()))
             }
             Self::Layer(wait, own) => {
                 let own: Vec<_> = own.iter().filter_map(|own| own.only(recording)).collect();
@@ -196,6 +233,10 @@ impl Item {
                     || own.loops_range != [0; 2]
             }
             Self::Layer(wait, own) => varies(wait) || own.iter().any(Self::draws),
+            Self::Turned(own) => {
+                let mut nodes = own.nodes.iter().filter_map(|own| own.0.as_ref());
+                varies(&own.wait) || nodes.any(Self::draws)
+            }
             _ => true,
         }
     }
@@ -296,6 +337,11 @@ impl<'a> Tree<'a> {
         }
     }
 
+    /// Whether that value follows the camera.
+    fn is_live(&self, own: &Steps) -> bool {
+        self.rule.live.contains(&own.parameter)
+    }
+
     /// The switch that is on; None: nobody says which.
     fn turned(&mut self, by: Option<By>) -> Option<u32> {
         match by? {
@@ -310,7 +356,7 @@ impl<'a> Tree<'a> {
             }
             By::Object(group) => {
                 let own = *self.follows.get(&group)?;
-                if self.rule.live.contains(&own.parameter) {
+                if self.is_live(own) {
                     self.notes(format!("switch {group} does not follow the camera here"));
                 }
                 own.at(self.told.values.get(&own.parameter).copied().unwrap_or(0.0))
@@ -420,7 +466,42 @@ impl<'a> Tree<'a> {
                 Some(Item::Row(Arc::new(Row { id, wait: Wait::of(own), turns, live, choices })))
             }
             What::Blend { children, .. } => Some(self.layer(own, children, &seen)),
-            What::Switch { by, usual, switches } => {
+            What::Switch { by: Some(By::Object(group)), usual, switches, fades: Some(fades) }
+                if self.follows.get(group).is_some_and(|own| self.is_live(own)) =>
+            {
+                let steps = self.follows[group].clone();
+                let mut ids: Vec<u32> = switches.iter().flat_map(|own| own.1.clone()).collect();
+                ids.sort_unstable();
+                ids.dedup();
+                let at = |own: &u32| ids.binary_search(own).ok();
+                let switches: Vec<(u32, Vec<usize>)> = switches
+                    .iter()
+                    .map(|own| (own.0, own.1.iter().filter_map(at).collect()))
+                    .collect();
+                let back = switches.iter().rev().find(|own| Some(own.0) == *usual);
+                let back = back.filter(|_| self.rule.falls_back);
+                let back = back.map_or_else(Vec::new, |own| own.1.clone());
+                let fade = |id: u32| fades.iter().find(|own| own.0 == id).map(|own| own.1);
+                let nodes: Vec<_> = ids
+                    .iter()
+                    .map(|&id| (self.item(id, &seen, false), fade(id).unwrap_or_default()))
+                    .collect();
+                if nodes.iter().all(|own| own.0.is_none()) {
+                    return None;
+                }
+                let value = self.told.values.get(&steps.parameter).copied().unwrap_or(0.0);
+                let wait = Wait::of(own);
+                Some(Item::Turned(Arc::new(Turned {
+                    id,
+                    wait,
+                    steps,
+                    value,
+                    switches,
+                    back,
+                    nodes,
+                })))
+            }
+            What::Switch { by, usual, switches, .. } => {
                 let nodes = |wanted: Option<u32>| {
                     let own = switches.iter().rev().find(|own| Some(own.0) == wanted);
                     own.map(|own| &own.1[..])
@@ -722,7 +803,8 @@ mod tests {
     /// 10 plays the sound 100 and is the usual one, 20 plays 200.
     fn switched(by: By, settings: Settings) -> Bank {
         let switches = vec![(10, vec![100]), (20, vec![200])];
-        let own = made(SWITCH, What::Switch { by: Some(by), usual: Some(10), switches });
+        let own =
+            made(SWITCH, What::Switch { by: Some(by), usual: Some(10), switches, fades: None });
         let all = event(SWITCH).into_iter().chain([own, sound(100), sound(200)]).collect();
         Bank::made(all, settings)
     }

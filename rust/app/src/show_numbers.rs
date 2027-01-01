@@ -118,7 +118,8 @@ fn the_airship_is_heard_from_where_it_flies() {
                 let at = step as f64 / STEPS as f64;
                 let ([eye, to], now) = (show.ride(at, last), show.airship(at).unwrap());
                 let (ahead, long) = (minus(to, eye), far(to, eye));
-                sounds.looks(ear::View { place: eye, ahead: ahead.map(|own| own / long) });
+                let ahead = ahead.map(|own| own / long);
+                sounds.looks(ear::View { place: eye, ahead, edges: None });
                 if flies {
                     place.moves(now.place);
                 }

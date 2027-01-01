@@ -13,6 +13,7 @@ use anno_files::cfg::Node;
 
 use crate::crowd::Gathers;
 use crate::murmur::{self, Murmurs};
+use crate::surroundings::{self, Surroundings};
 
 /// A sound asset.
 #[derive(Clone, Debug, PartialEq)]
@@ -55,6 +56,8 @@ pub struct Said {
     pub has_ruin: Option<bool>,
     /// What people murmur at it, in small letters. None: it does not say.
     pub murmur: Option<String>,
+    /// What it is for the noise of its place, in small letters. None: it does not say.
+    pub surrounds: Option<String>,
 }
 
 #[derive(Default)]
@@ -66,6 +69,8 @@ pub struct Index {
     pub gathers: HashMap<i64, Gathers>,
     /// How people murmur at a place. None: not found, or not known for that game.
     pub murmurs: Option<Arc<Murmurs>>,
+    /// The noise of a place. None: not found, or not known for that game.
+    pub surroundings: Option<Arc<Surroundings>>,
     pub said: HashMap<i64, Said>,
     pub base: HashMap<i64, i64>,
     pub template_of: HashMap<i64, String>,
@@ -154,7 +159,13 @@ impl Said {
             speed: own.number("forwardspeed"),
         });
         let ruin = down(values, &[body, "hasruinstate"]).map(|own| own.text.trim() == "1");
-        Self { lists: Lists::of(values), walking, has_ruin: ruin, murmur: murmur::kind(values) }
+        Self {
+            lists: Lists::of(values),
+            walking,
+            has_ruin: ruin,
+            murmur: murmur::kind(values),
+            surrounds: surroundings::kind(values),
+        }
     }
 
     /// What of it *own* says as well counts.
@@ -165,6 +176,7 @@ impl Said {
         }
         self.has_ruin = own.has_ruin.or(self.has_ruin);
         self.murmur = own.murmur.or(self.murmur.take());
+        self.surrounds = own.surrounds.or(self.surrounds.take());
     }
 }
 
@@ -295,6 +307,12 @@ impl Index {
             let said = self.levels(*guid).iter().find_map(|own| own.murmur.as_deref())?;
             rule.event(said).map(|_| said)
         };
+        self.assets_of(cfg).iter().find_map(of)
+    }
+
+    /// What the object *cfg* is for the noise of its place: what the first of its assets says that says anything.
+    pub fn surrounds(&self, cfg: &str) -> Option<&str> {
+        let of = |guid: &i64| self.levels(*guid).iter().find_map(|own| own.surrounds.as_deref());
         self.assets_of(cfg).iter().find_map(of)
     }
 

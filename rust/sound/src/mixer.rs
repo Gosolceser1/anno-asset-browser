@@ -150,7 +150,7 @@ impl Mixer {
     /// For the speakers that it plays on.
     pub fn wide(&mut self, count: usize, volume: f64) -> Vec<Wide> {
         let (start, stop) = (self.frame, self.frame + count as i64);
-        let until = stop as f64 / f64::from(RATE);
+        let (since, until) = (self.seconds(), stop as f64 / f64::from(RATE));
         self.ears.go_on(count as f64 / f64::from(RATE));
         let begun = |own: Placed, key| Active {
             start: frames(own.start),
@@ -192,8 +192,12 @@ impl Mixer {
         for ((Active { start: begins, own, loud, ends: is_stopped, .. }, now), fate) in sounding {
             let is_quiet = *fate != Fate::Stays;
             let now_loud = if is_quiet { 0.0 } else { now.loud };
-            let ends = now.sides.map(|own| own.map(|own| own * now_loud));
-            let first = loud.replace(ends).unwrap_or(ends);
+            let ends_as = |at: f64| {
+                let own_loud = now_loud * own.level(at);
+                now.sides.map(|own| own.map(|own| own * own_loud))
+            };
+            let ends = ends_as(until);
+            let first = loud.replace(ends).unwrap_or_else(|| ends_as(since.max(own.start)));
             let mut chain = own.chain.lock().unwrap_or_else(PoisonError::into_inner);
             if [first, ends].iter().flatten().flatten().all(|own| *own == 0.0) {
                 // What is not played begins anew when it is heard again.
@@ -229,7 +233,8 @@ impl Mixer {
                 own.ends = true;
             }
         }
-        self.active.retain(|own| !own.ends && own.start + own.own.frames.len() as i64 > stop);
+        let is_gone = |own: &Active| own.ends || own.own.is_gone(until);
+        self.active.retain(|own| !is_gone(own) && own.start + own.own.frames.len() as i64 > stop);
         self.frame = stop;
         self.limiter.holds(&mut mix);
         mix.into_iter().map(|own| own.map(|own| own as i16)).collect()

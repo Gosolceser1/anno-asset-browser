@@ -165,9 +165,10 @@ pub fn has_at_home([homes, unseen]: [HashSet<usize>; 2]) {
     change(|own| (own.homes, own.unseen) = (Arc::new(homes), Arc::new(unseen)));
 }
 
-/// The camera is at *place* and looks *ahead*.
-pub fn looks(place: [f64; 3], ahead: [f64; 3]) {
-    change(|own| own.view = Some(View { place, ahead }));
+/// The camera is at *place* and looks *ahead*, and sees as its *projection* says.
+pub fn looks(place: [f64; 3], ahead: [f64; 3], projection: &[f64; 16]) {
+    let edges = (projection[11] != 0.0).then(|| [1.0 / projection[0], 1.0 / projection[5]]);
+    change(|own| own.view = Some(View { place, ahead, edges }));
 }
 
 /// It is that time of day.

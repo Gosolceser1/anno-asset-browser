@@ -35,6 +35,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [What the sound costs in memory (F16, 2026-12-28)](#what-the-sound-costs-in-memory-f16-2026-12-28)
 - [How many sounds may play at once (Anno 1800, 2026-12-31)](#how-many-sounds-may-play-at-once-anno-1800-2026-12-31)
 - [Many that are alike sound as one (Anno 1800, 2026-12-31)](#many-that-are-alike-sound-as-one-anno-1800-2026-12-31)
+- [The noise of a place (Anno 1800, 2027-01-01)](#the-noise-of-a-place-anno-1800-2027-01-01)
 - [What people murmur at a place, and the speech of Anno 1800 (2026-12-31)](#what-people-murmur-at-a-place-and-the-speech-of-anno-1800-2026-12-31)
 
 ## Open issues
@@ -5355,7 +5356,35 @@ Left out, each by name: what the state of a building adds (riot, fire, illness),
 and incidents (`0x140230f70`), the event at a monument (`0x140231120`): none of these happen in the viewer. The speech goes with the language of the texts; the game keeps one of
 its own (`AudioLanguage`, `0x140a6fb8c`). Anno 117: not built, its place in the program is not read by files.
 
-OPEN: the noise of the ground (the other half of job 279).
+The noise of the ground (the other half of job 279): "The noise of a place".
+
+## The noise of a place (Anno 1800, 2027-01-01)
+
+Over an industry, homes, a field or a harbour one hears what the game mixes for such a place, as one endless sound that follows the camera. files (Opus 5.6,
+Medium), 2027-01-01; the instructions read in today's `Anno1800.exe`.
+
+- **The rule** with its formulas and addresses stands in the head of `rust/sound/src/surroundings.rs`: cells of 4 m, four squares around the ear, and for each
+  kind percent = count * 100 / n^2 under the number that `EnvironmentTypeMapping/<kind>/AssociatedGameParameterSector1` to `4` names. Read by
+  `rules_1800.rs` (`surroundings`), begun by `library.rs` (`surrounds`), told by `ear.rs`.
+- **Switches that turn while something plays.** The event (`atmo_environment`, 9818358) chooses its recordings with 64 switches that go by those percents. A
+  switch whose container says so looks again while it plays (the byte after the usual switch, kept as bit 1 of +0xBE, `0x144a6b525`), and when it
+  turns, `0x144a6a640` ends what the new one does not play and begins what the old one did not:
+  `loud(t) = (t - t0) / comes` for what begins and `1 - (t - t0) / goes` for what ends, both straight, in milliseconds from the 14 bytes of each
+  child (`0x144a6b8a7`: number; bits 1 first only, 2 stays; mode; goes; comes). Only mode 1 has a fade when it ends (`0x144a6bd5e`). At the first
+  start nothing fades in (`0x144a6aa10`). Ours: `bank_135.rs` (`Fade`), `tree.rs` (`Turned`), `timeline.rs` (`TurnedTrack`, `Level`),
+  `mixer.rs`. Of all events of Anno 1800 only this one has such switches, so no other sound changed.
+- **CHECKED** with the installed game, one object in the picture, camera 30 m high, 4 s, loudness against the same without any percents (-50.9 dB, the
+  sound of the bed alone): an industry of one mine +1.5 dB at 6 %, homes of scholars +1.1, a hotel +1.0 at 25 %; a field, a harbour and
+  the homes of the first tier change it by less than 0.1 dB with one building. An object of the kind `None` has no such sound at all. How many shown files
+  have which kind: 158 fog, 153 field, 83 industry, 44 and 33 homes, 13 homes of no tier, 11 harbour, 3 scholars, 4,786 none.
+- **NOT there:** the ground itself (meadow, forest, coast, water), as a scene has no map: its cells are counted and told to nobody. How a percent glides to
+  its next value before a switch sees it (INFERRED: it does not matter for a camera that stands). A switch that was the same at the last start
+  of the same event leaves out children with bit 1 (`0x144a6ae2e`): not built, as this event starts once. Pictures without perspective have the bed alone.
+- **Anno 117:** nothing of it. Its rule lies at `0x1432603e0` and `0x14325c8c0` (job 279, not read again), and what looks again while it plays is not
+  read from its banks (`bank_172.rs`); it plays as before.
+- **Cost** (profile `quick`, other work running): 32 runs: the slowest 100 ms of a run took under 7 ms in 27 of them, 8 to 50 ms in the others (INFERRED:
+  a recording is read for a switch that turns); the first 100 ms took 29 to 88 ms, in seven runs 0.2 to 1.3 s. The program has 2.5 s waiting (`output.rs`), so that is not heard.
+- Not heard by a person yet.
 
 CHECKED with the installed game, 2026-12-31: 414 buildings of 48 kinds; 46 kinds are heard within 90 seconds, and the other two (`wwe_voc_mur_highlife_monument_phase_conversation_01`
 and `_03`) have a chance of 30 in 100 in their bank and fell out of it in this run. All 1,147 recordings of what is murmured are there in each language that can be

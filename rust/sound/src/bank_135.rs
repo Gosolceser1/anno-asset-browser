@@ -1,8 +1,8 @@
 //! The objects in the banks of Anno 1800. Each is read whole and has to end on its last byte, so that a wrong width
 //! shows as an error and not as a wrong sound.
 use crate::bank::{
-    By, ByState, Change, Crowd, Jump, Node, Numbered, Object, Prop, Props, Reach, Source, What,
-    added, attenuation, blend, curves, kinds, place, silence, skip_bus, skip_changed, turns,
+    By, ByState, Change, Crowd, Fade, Jump, Node, Numbered, Object, Prop, Props, Reach, Source,
+    What, added, attenuation, blend, curves, kinds, place, silence, skip_bus, skip_changed, turns,
 };
 use crate::bytes::Reader;
 use crate::curves::{Curve, Drives, Filter, Pass};
@@ -127,12 +127,19 @@ pub(crate) fn object(kind: u8, from: &mut Reader) -> Result<Option<Object>, Stri
             let node = node(from)?;
             let by = Some(By::of(from.u8()?, from.u32()?));
             let usual = Some(from.u32()?);
-            from.skip(1)?; // whether it looks again while it plays
+            let looks_again = from.u8()? != 0;
             from.list(Reader::u32)?;
             let switches = from.list(|own| Ok((own.u32()?, own.list(Reader::u32)?)))?;
-            let more = from.u32()? as usize;
-            from.skip(14 * more)?;
-            node.with(What::Switch { by, usual, switches })
+            let fades = from.list(|own| {
+                let id = own.u32()?;
+                let (flags, goes) = (own.u8()?, own.u8()?);
+                let [out, comes] = [own.i32()?, own.i32()?].map(|own| f64::from(own) / 1000.0);
+                // The first bit counts only for an event that starts again with the same switch on.
+                let out = if goes & 7 == 1 { out } else { 0.0 };
+                Ok((id, Fade { stays: flags & 2 != 0, out, comes }))
+            })?;
+            let fades = looks_again.then_some(fades);
+            node.with(What::Switch { by, usual, switches, fades })
         }
         kinds::MIXER => {
             let node = node(from)?;
