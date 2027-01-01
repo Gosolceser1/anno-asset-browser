@@ -19,9 +19,11 @@ tools\dev\anno_research.exe 117 callers 0x1450648e0  # who calls it, each call a
 tools\dev\anno_research.exe 117 code 0x1450648e0 2>$null | Set-Content "$s\117_1450648e0.txt"    # the function once into a file; $s: your scratch folder
 Select-String "$s\117_1450648e0.txt" -Pattern 'r12|119h|"' | Select-Object -First 40    # then only what you follow: register, offset, texts
 Get-ChildItem docs -Recurse -Filter *.md | Select-String '1450648e0' | Select-Object -First 10    # who named it before
+[IO.File]::ReadLines((Resolve-Path 'tools\settings\anno1800\assets.xml')) | Select-Object -Skip 2341860 -First 66    # 66 lines of a settings file from line 2341861 on; NEVER Get-Content, ReadAllText or [xml] on an assets.xml
 ```
 
-3. Questions that do not need each other go into one turn. The same dump twice, or more than 40 lines of one in your context: that is the slow way.
+3. **Never load a whole `assets.xml`** (`Get-Content`, `ReadAllText`, `[xml]`): it takes 8 GB of memory and holds back every build of the team (2026-12-31, twice). `about <number or tag>` names the line; the last line of the block above shows the lines around it; `Select-String` on the file is fine.
+   Questions that do not need each other go into one turn. The same dump twice, or more than 40 lines of one in your context: that is the slow way.
    **Straight to the answer (user rule, 2026-12-27):** answer what the job's *Wanted* asks and stop; never work registers out by hand, `short` has done it; the second
    "wait" about the same lines means: write what you have as `[partly]` and take the next job. The four lines stand at the top of section E of the plan.
    **With subagents (user rule, 2026-12-27):** a subagent gets a piece, you keep the job: work on a piece of your own while they run, read and check what comes
