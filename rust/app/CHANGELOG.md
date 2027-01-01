@@ -64,6 +64,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 1800: rails are laid as in the game: straight, bend, T, cross, end, a single tile, and a track that crosses a dirt road or a paved street. Two tracks pulled side by side stay two tracks.
 - Anno 1800: the panel of an object says what influence it costs and what it costs while it is paused. Skins have the name and the text that the player sees (both games).
 - The build window shows kinds of trees and animals by the game's own name ("Turpentine Trees") where it had a file name.
+- What did a patch change? Tools > Look inside the archives > Find a file has the button "In patches": type a word (aqueduct, wall) and a page opens that says patch by patch, the oldest first and each with its date, which files with that word in their name it replaced, added or took away, and for texts which lines changed. The same change in many files is said once, and files that were only stored again with the same bytes are named apart. The page is one file that you can send on: no folder of your PC stands on it. In a terminal: `--ask patched <game folder> <word> [archive] [--report <to.html>]`.
 
 ### Changed
 - Anno 1800: a crowd of the same sounds no longer piles up. Each kind has a limit in the game's sound files (7,566 of 20,896 sounds); when more want to play, those that count least go, as in the game.
@@ -87,6 +88,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The fields, pastures and sties that a chain lays beside a farm get their look by the rule of each game, and the square ones are turned by it too: the Pig Farm has five different sties.
 - The sound of a repaired building left the Sound menu's "Sounds of what does not happen here": one hears it when a building is repaired.
 - Build mode: the frame you pull over several buildings, and the borders of those it chose, have the colours of the game's own move tool: green in Anno 1800, orange in Anno 117.
+- "Versions" of a file and the page of patched files have one limit for a text that is compared line by line (2,000,000 bytes); a larger one is named and not compared.
 
 ### Fixed
 - Blender: saving a building with many people could take many minutes.
@@ -141,6 +143,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- "In patches": what the game's settings (assets.xml) said before a patch is not on the page yet (Anno 117's archives hold only today's settings, Anno 1800's hold 25 versions); changes that are nearly the same in many .cfg files are told file by file; a file with a text's name whose bytes are no text is named without its reason.
 - Blender: streets of Anno 117 have no bends there yet, and trees painted into a scene are not in the file.
 - Anno 117: walls and hedges from the build menu vanish when they are laid.
 - Carts drive on where a tile of a chain's street was taken away. A chain that was saved with all its streets taken away has them again after loading.
