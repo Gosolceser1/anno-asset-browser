@@ -292,7 +292,11 @@ pub unsafe extern "C" fn anno_files_assets(
         // SAFETY: as above.
         let count = unsafe { write(count, 1) }?;
         let wanted = Wanted::new(section, tags)?;
-        let entries = assets::entries(text, &wanted, Reading::of(reading)?)?.into_boxed_slice();
+        let mut entries = assets::entries(text, &wanted, Reading::of(reading)?)?;
+        // Python has always been told -1.
+        let without = entries.iter_mut().filter(|own| own.base == assets::NO_BASE);
+        without.for_each(|own| own.base = -1);
+        let entries = entries.into_boxed_slice();
         count[0] = entries.len();
         found[0] = Box::into_raw(entries).cast();
         Some(())
