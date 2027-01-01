@@ -7471,6 +7471,32 @@ Bottom line for shows: collapse = own mesh deformed by ghost shader, not a parti
 
 ## Job 322 — Both games: how fast feet move (2027-01-01, partly)
 
+### Installed movement clips, confirmed 2027-01-01 by shows (GPT-6 Luna, Max)
+
+**PROVEN for the four CFGs only.** I re-extracted the files with `anno_research files`
+from each installation's maindata. For each track I matched `ModelID` to its model and
+`AnimationID` to that model's animation, both zero-based. The last column lists
+`model/animation → Scale`. The speed column is the sequence's own `Speed`.
+
+| Game and file | Sequence | Speed | Animation scales |
+|---|---|---|---|
+| 1800, A | 2000 | 0.9 | 0/3 → 0.8994, 1/3 → 1, 2/3 → 1 |
+| 1800, A | 6001 | 0.9 | 0/0 → 0.6, 1/0 → 1, 2/0 → 0.7 |
+| 1800, B | 2000 | 0.6 | 0/2 → 0.5 |
+| 117, C | 234914561 | 1 | 0/23 → 0.4, 3/0 → 0.4 |
+| 117, C | 234914562 | 1 | 0/25 → 0.5, 2/2 → 0.5 |
+| 117, D | 234914561 and 234914562 | 0.3 | 0/1 → 0.25 in both |
+
+- A in `data8.rda` is `data/graphics/vehicle/economy_market_cart_02/economy_market_cart_02.cfg`.
+- B in `data18.rda` is `data/graphics/units/inhabitants/special/lumberjack/lumberjack.cfg`.
+- C in `graphics_roman.rda` is `data/base/graphics/roman/units/vehicles/roman_economy_market_cart_01/economy_market_cart_02.cfg`.
+- D in `zz_patchfiles_200.rda` is `data/base/graphics/roman/units/vehicles/roman_oxen_cart_01/roman_oxen_cart_front_01.cfg`.
+
+`rust/app/src/figure.rs::gets_paces` reads the sequence speed for Anno 1800 actors
+whose actor GUID is zero and bypasses this adjustment for Anno 117. These files alone
+do not establish ground speed, cornering, blending or any runtime clock. Those parts
+of the worked examples below remain unverified by this check.
+
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent piece read 2027-01-01 (`deepseek's subagent, not read again by deepseek`); parent merged. **Partly:** no stride/step-length/cycle-distance term exists in either exe path (NOT FOUND as data term; exhaustive tag census not run); some 117 protected addresses and old-note-only numbers remain UNKNOWN.
 
 **Short answers:**
