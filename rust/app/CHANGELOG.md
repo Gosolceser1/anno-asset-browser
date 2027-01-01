@@ -91,6 +91,11 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The research tool suggests spelling corrections and explains why it rejected a
   field. Ambiguous fields keep their numeric offsets. Unreadable field lists now
   produce an error when requested explicitly.
+- The developer tools reject extra field paths, invalid screen timings, and video
+  sizes or bitrates the encoder cannot represent. Film output reports skipped frames
+  when numbered scene folders take priority.
+- The benchmark reports an incomplete memory test as a failure. Empty measurement
+  lists, zero repeats and nonfinite limits are rejected.
 - Anno 1800: a crowd of the same sounds no longer piles up. Each kind has a limit in the game's sound files (7,566 of 20,896 sounds); when more want to play, those that count least go, as in the game.
 - Lines on the ground show only the part of a street that is being pulled, and streets of which the game itself draws nothing (12 kinds of Anno 1800, like the ground under a bridge).
 - A chain that was saved before streets were kept has them after loading.
@@ -188,8 +193,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ### Known problems
 - Some tree scenes report falling trees without a matching worker.
-- Research across different game builds remains unverified. Pass one file at
-  a time to `fields`. Extra paths can cause it to use the default list.
+- Research across different game builds remains unverified.
 - "In patches": the two large pages were measured but not opened in a browser yet. Where the entries of a list have no name and some of them changed too, one line says that it cannot be told which moved.
 - Blender: trees painted into a scene are not in the file. A bend of an Anno 117 street with a picture on the ground (a decal) was not tried there.
 - Anno 117: at the edge of the shown ground the pillars of an aqueduct are seen going on below it. Not looked at yet: the Celtic and the Egyptian aqueduct, the high ones, and an aqueduct on a slope.

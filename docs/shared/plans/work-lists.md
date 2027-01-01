@@ -74,7 +74,7 @@ Send each hand-in to main and checks. Keep review and implementation in separate
 
 #### Tools follow-up after the v0.0.20 candidate
 
-Keep the tested candidate at `85a971dc` separate from these changes. Reproduce each
+Keep the first candidate at `85a971dc` separate from these changes. Reproduce each
 failure before editing. Test the failing input and a valid input, in both games where
 applicable. Review and install only the affected tool, keeping a verified backup.
 
@@ -648,6 +648,20 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+- [>] main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01. Candidate
+  `85a971dc` built, Windows archive unpacked and executable hash verified. No
+  tag or install. Camera failed at the residence during Shelled from far away
+  with 31 steps over the limit and peak 0.269 at 3.12 s. Drawing owns the
+  correction. Repeat release checks on the replacement. The street picture
+  passed 78/78 and street exports left zero pieces in both games.
+- [x] The tree assertion now checks the assigned worker. Shows reproduced four
+  false failures in 64 fixed layouts. Checks reviewed `46248981` and main
+  merged it in `759fcdff`. All 4,023 fixed events passed. Seven zero-worker
+  cases remain excluded. The first failure lacked an event trace.
+- [x] Main installed backed-up builds of research, screen, film, bench and bn
+  through `0a01f208`. Bench rejects incomplete tours. Failed bn output keeps
+  the answer for retry. Only the client was replaced. Do not replace quietly
+  during a queue run. Rebase conflict handling in `14bc61a9` needs a new build.
 - [x] main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01. The app
   suite on main passed 605 tests with 132 ignored. Repeated the disconnected
   gun reader test alone and confirmed it produces the expected warning.
