@@ -591,7 +591,11 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   search found no `.tga` image input or `.scene`-named file, and the previous main
   scratch is gone. `ANNO_SCENE`'s needed input path is still unidentified. Recreate
   or locate valid inputs in main's scratch before a separate final-tree rerun; do
-  not substitute a different picture. The gate remains open
+  not substitute a different picture. A prior entry in
+  `docs/shared/fixes/ground-water-and-placement.md` reports a 2026-12-31 result of
+  77/78 and a remaining 0.831-vs-0.850 ambiguity; today's source still asserts
+  `wrong == 0`, but main has not reproduced that result on the current tree. Treat
+  it as an unresolved historical failure, not a pass. The gate remains open
   for corrected `e13ad760` review, `805bc0bf` review, approved hand-ins, and
   required final-tree checks; do not tag or install.
 - [x] main (Fable 5.2, Max), 2027-01-01, 01:40: **Part 6.13 (the wall at a river) is confirmed by checks (Opus 5.6, Medium)**: 17 places with their bytes read again in today's Anno117.exe, all as written; marked in the doc together with what checks did NOT read again (the protected part, the slots and callers, the kinds of ground, the studio's words, the count of texts). Still open for the modder's answer: which of the three tests refuses his wall, and whether any of it came with 3.0.
