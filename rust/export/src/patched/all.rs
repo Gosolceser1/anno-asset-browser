@@ -65,11 +65,15 @@ fn patch(own: &Patch) -> Json {
 }
 
 impl Named {
+    /// The data of the page alone, for the tools of others.
+    pub fn data(&self) -> String {
+        Json::List(self.patches.iter().map(patch).collect()).to_string()
+    }
+
     /// *title*: what stands over it; *generated*: the time, as it stands on the page.
     pub fn whole_page(&self, title: &str, generated: &str) -> String {
-        let data = Json::List(self.patches.iter().map(patch).collect()).to_string();
         // Nothing in it may end the script that holds it.
-        let data = data.replace("</", "<\\/").replace("<!--", "<\\u0021--");
+        let data = self.data().replace("</", "<\\/").replace("<!--", "<\\u0021--");
         let problems = self.problems.iter();
         let problems: String =
             problems.map(|own| format!("<p>Could not be read: {}</p>", plain(own))).collect();

@@ -22,6 +22,9 @@ use super::{ending, reading};
 const SHOWN: usize = 24;
 /// Of all files together so many of a change are kept (OURS): the page has to open in a browser.
 const KEPT: usize = 60;
+/// With more replaced files than this a word is answered as all files are (OURS): a page with every line of them does
+/// not open.
+const MANY: usize = 1500;
 /// Of these the terminal names the first.
 const FIRST: usize = 5;
 const NO_TEXT: &str = "holds data that is no text";
@@ -78,6 +81,8 @@ pub struct Patch {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Named {
     pub word: String,
+    /// Told as all files are: of each change the first lines, and the page for that.
+    pub is_short: bool,
     /// Names that have the word, and how many of them a later archive replaced.
     pub names: usize,
     pub replaced: usize,
@@ -280,18 +285,20 @@ fn of(
 ) -> Named {
     let has = |own: &str| own.to_lowercase().replace('\\', "/").contains(word);
     let patch = patch.map(str::to_lowercase);
-    let most = if word.is_empty() { KEPT } else { usize::MAX };
+    let is_asked = |own: &str| patch.as_ref().is_none_or(|word| own.to_lowercase().contains(word));
+    let asked = all.steps.iter().filter(|own| is_asked(&own.name)).flat_map(|own| &own.replaced);
+    let is_short = word.is_empty() || asked.filter(|own| has(&own.name)).count() > MANY;
+    let most = if is_short { KEPT } else { usize::MAX };
     let mut names = HashSet::new();
     let (mut replaced, mut texts, mut never) = (names.clone(), names.clone(), names.clone());
-    let mut own = Named { word: word.into(), ..Named::default() };
+    let mut own = Named { word: word.into(), is_short, ..Named::default() };
     for (at, step) in all.steps.iter().enumerate() {
         goes(at, all.steps.len());
         let added: Vec<String> = step.added.iter().filter(|own| has(own)).cloned().collect();
         names.extend(added.iter().map(|own| own.to_lowercase()));
         never.extend(step.never.iter().filter(|own| has(own)).map(|own| own.to_lowercase()));
         let is_patch = !step.replaced.is_empty() || !step.gone.is_empty();
-        let is_asked = patch.as_ref().is_none_or(|own| step.name.to_lowercase().contains(own));
-        if !is_patch || !is_asked {
+        if !is_patch || !is_asked(&step.name) {
             continue;
         }
         let gone = step.gone.iter().filter(|own| has(&own.0)).map(|own| own.0.clone()).collect();
@@ -338,7 +345,7 @@ fn of(
         found.groups.sort_by_key(|own| {
             let (files, lines) = (own.files.len(), own.lines.len() + own.left);
             // By name: what most files have; of all: what changed most.
-            std::cmp::Reverse(if word.is_empty() { (lines, files) } else { (files, lines) })
+            std::cmp::Reverse(if is_short { (lines, files) } else { (files, lines) })
         });
         if found.replaced + found.added.len() + found.gone.len() > 0 {
             own.patches.push(found);
@@ -443,7 +450,7 @@ impl Named {
         let mut all = vec![self.head()];
         for patch in &self.patches {
             all.extend([String::new(), patch.head()]);
-            if self.word.is_empty() {
+            if self.is_short {
                 all.extend(patch.most_changed());
                 continue;
             }

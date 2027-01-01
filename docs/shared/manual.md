@@ -307,7 +307,8 @@ the last digits or the order changed stand apart); and *Show layers of*, which s
 
 **What changed in the rules of the game, and the way back** (in a terminal): `--ask settings-changes <game folder> <older> [word or number]
 [--report <to.html>] [--mod <new folder>]`. *Older* is an older *assets.xml*, a folder that has one, or an archive of the game (Anno 1800
-keeps every version, Anno 117 only the newest); `data31.rda..data32.rda` compares two of them. It lists each asset that is new, gone or
+keeps every version, Anno 117 only the newest); `data31.rda..data32.rda` compares two of them. A report whose name ends in `.json`
+(here and with `patched`) is the bare data of the page, for tools of your own. It lists each asset that is new, gone or
 changed, value by value with the old and the new one. `--mod` writes a small mod that puts the old values back, into a new folder and never
 into that of the game or its mods. An old value only helps where the game of today still reads it.
 The lists of names (*datasets.xml*), the templates, the defaults of each property (*properties.xml*) and the English texts are compared too,

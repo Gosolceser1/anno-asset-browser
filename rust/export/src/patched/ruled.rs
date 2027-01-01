@@ -266,6 +266,12 @@ fn data(own: &Settings) -> String {
     Json::Object(all).to_string().replace("</", "<\\/").replace("<!--", "<\\u0021--")
 }
 
+/// The data of the page alone, for the tools of others, with the two versions it is from.
+pub fn file(own: &Settings, [from, to]: &[String; 2]) -> String {
+    let [from, to] = [from, to].map(|own| Json::from(own.as_str()).to_string());
+    format!("{{\"from\":{from},\"to\":{to},\"data\":{}}}\n", data(own))
+}
+
 pub fn page(own: &Settings, between: &[String; 2], title: &str, generated: &str) -> String {
     let problems = own.problems.iter();
     let problems: String =

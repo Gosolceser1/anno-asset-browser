@@ -166,6 +166,7 @@ files, 136. *number*: bits, sizes and places in what the exe or a file has, and 
 | export/patched/ruled.rs | number: SHOWN, LETTERS, FEW, OFTEN, TOGETHER (how much is said, and from how many assets on it is said once): ours; `Anno` 7 or 8 and `Difficulty` of a modinfo.json: what the mod loader's documentation asks for (jakobharder.github.io/anno-mod-loader, read 2026-12-31), not read in the exe |
 | export/patched/new_names.rs | number: RENAMED, three quarters and half a name: when a part that went and one that came are told as a likely new name: ours |
 | files/inspect/meaning.rs | STAMPS (`VersionNumber`) and FINE, a part in a million: what of an XML file counts as a stamp or as only rounded; the page says so: ours |
+| export/patched/named.rs | number: MANY, replaced files from which on a word is answered as all files are: ours |
 | export/patched/named.rs | number: LONG, letters of a value that are kept: ours |
 | files/inspect/settings_lists.rs | path: where each game has its datasets.xml, as its archives list it |
 | export/patched/page.rs | number: WIDE 8, HIGH 25, HIGH 91 |

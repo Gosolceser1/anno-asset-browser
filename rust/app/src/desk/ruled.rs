@@ -34,6 +34,11 @@ fn of_archive(game: &Game, name: &str) -> Option<Result<Settings, String>> {
     })
 }
 
+/// The bare data is wanted and not the page.
+pub(super) fn is_data(page: &Path) -> bool {
+    page.extension().is_some_and(|own| own.eq_ignore_ascii_case("json"))
+}
+
 fn day(time: u64) -> String {
     date(time).chars().take(10).collect()
 }
@@ -115,7 +120,10 @@ pub(super) fn changes(
     if let Some(to) = page {
         let about = if word.is_empty() { String::new() } else { format!(": \"{word}\"") };
         let title = format!("{}: what changed in its settings{about}", is(shelf.which()));
-        let text = ruled::page(&own, &between, &title, &saved::stamp());
+        let text = match is_data(to) {
+            true => ruled::file(&own, &between),
+            false => ruled::page(&own, &between, &title, &saved::stamp()),
+        };
         std::fs::write(to, text).map_err(|why| format!("{}: {why}", to.display()))?;
         lines.extend([String::new(), format!("  page    {}", to.display())]);
     }
