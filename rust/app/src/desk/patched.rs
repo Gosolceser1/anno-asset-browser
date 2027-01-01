@@ -11,6 +11,7 @@ use super::fields::Field;
 use super::job::{End, Works};
 use super::list::thousands;
 use super::report::{size, table};
+use super::ruled::is_data;
 use super::{State, is};
 use crate::shelf::Shelf;
 use crate::{dialog, journal, saved};
@@ -165,11 +166,14 @@ pub(super) fn by_name(
     let mut lines = vec![format!("{game}: what the patches changed")];
     lines.extend(own.lines());
     if let Some(to) = page {
-        let text = match word {
-            Some(_) => own.page(game, &minutes()),
-            None => {
+        let text = match (is_data(to), own.is_short) {
+            (true, _) => own.data(),
+            (_, false) => own.page(game, &minutes()),
+            _ => {
                 let what = patch.map_or_else(|| "the patches".into(), |own| format!("\"{own}\""));
-                own.whole_page(&format!("{game}: all that {what} changed"), &minutes())
+                let about = word.map_or(String::new(), |own| format!(" of \"{own}\""));
+                let title = format!("{game}: all that {what} changed{about}");
+                own.whole_page(&title, &minutes())
             }
         };
         std::fs::write(to, text).map_err(|why| format!("{}: {why}", to.display()))?;

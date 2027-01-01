@@ -29,7 +29,8 @@ fn patch(own: &Patch) -> Json {
         Json::List(vec![folders(own.files.iter().map(String::as_str)), lines, own.left.into()])
     });
     let too_large: Vec<String> =
-        own.others.iter().filter(|own| !own.why.is_empty()).map(other).collect();
+        own.untold().filter(|own| !own.why.is_empty()).map(other).collect();
+    let quiet = own.quiet();
     let not_text = own.others.iter().filter(|own| own.why.is_empty());
     let lists = [
         (
@@ -44,7 +45,8 @@ fn patch(own: &Patch) -> Json {
             own.same.iter().map(String::as_str).collect(),
         ),
     ];
-    let lists = lists.into_iter().filter(|own| !own.1.is_empty());
+    let quiet = quiet.iter().map(|own| (own.0, own.1.iter().map(String::as_str).collect()));
+    let lists = lists.into_iter().chain(quiet).filter(|own| !own.1.is_empty());
     let lists = lists.map(|(what, names)| {
         // With sizes before the name there is no folder to keep them by.
         let names = if what.contains("line by line") {
@@ -63,11 +65,15 @@ fn patch(own: &Patch) -> Json {
 }
 
 impl Named {
+    /// The data of the page alone, for the tools of others.
+    pub fn data(&self) -> String {
+        Json::List(self.patches.iter().map(patch).collect()).to_string()
+    }
+
     /// *title*: what stands over it; *generated*: the time, as it stands on the page.
     pub fn whole_page(&self, title: &str, generated: &str) -> String {
-        let data = Json::List(self.patches.iter().map(patch).collect()).to_string();
         // Nothing in it may end the script that holds it.
-        let data = data.replace("</", "<\\/").replace("<!--", "<\\u0021--");
+        let data = self.data().replace("</", "<\\/").replace("<!--", "<\\u0021--");
         let problems = self.problems.iter();
         let problems: String =
             problems.map(|own| format!("<p>Could not be read: {}</p>", plain(own))).collect();
