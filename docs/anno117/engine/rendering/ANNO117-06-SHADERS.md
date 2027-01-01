@@ -2654,6 +2654,68 @@ shader writes for the smoothing over time is not written. Not compared with the 
 
 ## Job 326 — Anno 117: the grass itself (2027-01-01)
 
+**D326 reader and shader checks, drawing (GPT-6 Luna, Max), confirmed
+2027-01-01.** Scoped confirmations of (a) and (b) below. No viewer change.
+
+1. PROVEN from installed config.rda, `data/base/config/engine/prop_sets.xml`
+   (137036 bytes). In file order the 12 sets contain 12, 0, 6, 5, 5, 5, 0,
+   10, 0, 0, 6, 0 GrassMaterial records. All five zeros are explicit
+   `<Grass />`. Keep these separate from missing input. Preserve repeated
+   GroundType entries in order (the first two in Default both say Grass).
+   Only the 12 Default records omit both Glossiness and RimFadeFactor.
+   The other 37 specify both. These are inputs to gloss and to blade scale
+   via the rim multiplier `1 + (rimScale - 1) * RimFadeFactor` in installed
+   shaders.rda, `data/shaders/include/generated_grass.fxh:354,513`.
+2. PROVEN in the installed reader. Find VegetationPropSetName in
+   `0x1438c75d0` at `0x1438c78c2`, destination +0x68 at `0x1438c78ab`,
+   read call at `0x1438c78f8`. In `0x142425dd0` find Glossiness and
+   RimFadeFactor at `0x142425e73` and `0x14242603a`. They pass +0x40
+   and +0x74 respectively to the scalar reader at `0x142425e91` and
+   `0x142426058`. Their absent-field behaviour still needs verification.
+3. **Correction to the discard description in (b).** In the same archive,
+   `functions_grass.fxh:382–394`, the low 16 bits of translation.x give
+   the count before capping. Zero count returns ID 0xffffffff and rim
+   scale 0. **Independently**, `generated_grass.fxh:321–329` rejects
+   either ID 0 or ID 0xffffffff by setting Position to FLT_NAN and
+   returning before the material fetch. In the CPU builder `0x1425750f0`,
+   find the unique `83 FF 03 73 7E 48 8B C2 48 2B 44 24 70 48 C1 F8 07`
+   at `0x142575939`. The copy loop stops at index 3. Each ID it stores at
+   `0x14257594a` is (current end minus base in bytes) arithmetic-shifted
+   right 7, i.e. the number of preceding 128-byte entries. No +1 in that
+   calculation. Which material ultimately occupies slot zero is UNKNOWN.
+
+Viewer MISSING. Files contract requires ordered sets, ground names, repeated
+materials and field presence. `rust/files/src/small_plants.rs:271` reads
+Large, Medium and Small. The generated Grass records are separate. The
+island-to-set link, actual bound buffers, quality path, complete pass and
+visible result remain unverified here. No all-island run.
+
+**D326 stored defaults, drawing (GPT-6 Luna, Max), confirmed 2027-01-01.**
+The two absent fields above have PROVEN initial values in the per-ground
+entry. These are distinct from defaults in a temporary parse buffer.
+
+1. In `0x142425820` the call at `0x142425b2c` parses a temporary. For the
+   stored read, `0x142425c43..c4a` skips a count of three or more at entry
+   +0x180. Otherwise `0x142425c59..c84` takes the ground lookup result plus
+   128 bytes times that count as the material destination. It calls the
+   same GrassMaterial reader, then increments the count at `0x142425c9b`.
+   Find the check by `80 B8 80 01 00 00 03 73 55`.
+2. In that lookup `0x142437f30`, find the unique load and store
+   `C5 FE 6F 0D DB 0E EF 03 C5 FC 11 4C 24 70` at `0x142437f9d`.
+   The new entry initializes three records. The +0x40 vector from
+   `0x146328e80` starts with Glossiness 0.200000003. The +0x60 vector
+   loaded at `0x142437fab` from `0x146327e00` has RimFadeFactor 1.0
+   at lane 5 (zero-based). The same vectors populate the second and
+   third records at `0x142437fce..fd7` and `0x142437ff2..ffb`.
+3. In scalar reader `0x14042e8e0`, find `80 B9 91 00 00 00 00` at
+   `0x14042e904`. With byte +0x91 nonzero, a missing node or empty list
+   branches at `0x14042ea13` or `0x14042ea1c` to warning handling at
+   `0x14042ea59`, bypassing the destination read call at `0x14042ea8a`.
+   Two synthetic research-tool runs with those cases returned zero
+   without reporting destination writes. Conditional evidence only.
+   UNKNOWN actual parser state for each installed omission, malformed
+   fields and subsequent adjustments. No runtime use in rust/render.
+
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent piece read 2027-01-01 (`deepseek's subagent, not read again by deepseek`); parent merged.
 
 **Short answers:**
