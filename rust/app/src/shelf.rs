@@ -499,7 +499,7 @@ impl Shelf {
     }
 
     /// None: there are none, or it is told why not.
-    fn lays_streets(&self, tiles: &Tiles) -> Option<streets::Laid> {
+    pub fn lays_streets(&self, tiles: &Tiles) -> Option<streets::Laid> {
         if tiles.is_empty() {
             return None;
         }

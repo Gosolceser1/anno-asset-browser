@@ -90,6 +90,18 @@ pub struct Order<'a> {
     pub random: &'a dyn Fn() -> u32,
     /// No side of a picture is longer: the largest shipped size that fits is taken. None: the largest there is.
     pub side: Option<u32>,
+    /// What lies on the ground beside the parts.
+    pub flats: &'a [Flat],
+}
+
+/// Pictures on the ground that belong to no .cfg of an object: all tiles of one street.
+pub struct Flat {
+    /// The .cfg that has the material.
+    pub cfg: String,
+    pub material: Material,
+    pub mesh: Model,
+    /// The size of the *mesh* in metres.
+    pub scale: [f64; 3],
 }
 
 /// How far it is: so many of all parts are in.
@@ -514,12 +526,37 @@ impl<'a> Maker<'a> {
             self.report.placed += 1;
             standing.insert(number, Standing { node, held, mesh, place });
         }
+        self.flats(order.flats, lowered.iter().copied().fold(0.0, f64::max), &mut roots);
         self.others(order, &found, &standing);
         self.steps(&found, &standing);
         self.lamps(&found, &standing, &mut roots);
         self.smokes(&found, &standing, &mut roots);
         told(Progress { done: found.all.len(), all: found.all.len() });
         Ok(roots)
+    }
+
+    /// Under all pictures that belong to objects, which go down as far as *lowest*.
+    fn flats(&mut self, all: &[Flat], lowest: f64, roots: &mut Vec<usize>) {
+        for own in all {
+            self.report.all += 1;
+            let name = format!("street of {}", own.cfg);
+            let mesh = Rc::new(own.mesh.clone());
+            let materials = std::slice::from_ref(&own.material);
+            // Two of the same street are two shapes.
+            let pose = format!("street {}", roots.len());
+            let of = (own.cfg.as_str(), pose.as_str());
+            let Some((node, _)) = self.stand(&mesh, &name, Some(materials), None, of) else {
+                continue;
+            };
+            let place = Place {
+                position: [0.0, -ground::below(lowest), 0.0],
+                scale: own.scale,
+                ..Place::default()
+            };
+            self.glb.nodes[node].matrix = Some(place.matrix());
+            self.report.placed += 1;
+            roots.push(node);
+        }
     }
 
     /// The node that carries a *person*, and what brings a place on the object into it.

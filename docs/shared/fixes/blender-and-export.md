@@ -27,6 +27,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Smoke, fire and sparks in Blender (F60, step 4, 2026-12-31)](#smoke-fire-and-sparks-in-blender-f60-step-4-2026-12-31)
 - [Holes in the ground in Blender (F60, 2026-12-31)](#holes-in-the-ground-in-blender-f60-2026-12-31)
 - [People walk in Blender (F60, 2026-12-31)](#people-walk-in-blender-f60-2026-12-31)
+- [Laid streets and areas in Blender (F60, 2026-12-31)](#laid-streets-and-areas-in-blender-f60-2026-12-31)
 - [Every movement as an action (F60, step 5, 2026-12-31)](#every-movement-as-an-action-f60-step-5-2026-12-31)
 - [Sounds as speakers (F60, step 6, 2026-12-31)](#sounds-as-speakers-f60-step-6-2026-12-31)
 
@@ -519,6 +520,22 @@ the scene, which grows to the longest way.
 - **Saving took minutes, mended.** `blender_project.py` writes a GLB beside the scene at every save, and Blender's exporter goes through
   every frame of every movement of every figure for all objects (979 frames for one idle movement; not done after 9 minutes with
   224 objects). The program reads no movement from that file (`rust/export/src/opened.rs`), so it is written without.
+
+## Laid streets and areas in Blender (F60, 2026-12-31)
+
+- ADDED: the streets of a scene are in the GLB and in Blender (`Of::Scene` in `app/src/desk/export.rs` has them, laid by `Shelf::lays_streets` as for the
+  picture). A saved scene given to `--ask glb` brings its streets too.
+  - Anno 1800: all tiles of one street are one mesh with the picture of the street's .cfg (`Flat` in `export/src/lib.rs`, named "street of ..."). It lies
+    under all other pictures on the ground (`ground::below`; the step of 4 mm is ours, as in "Pictures on the ground"). What stands on it are parts as others.
+  - Anno 117: each piece is a .cfg of its own and stands where it is laid, with its length (`Place::scale`).
+- ADDED: a quay or pattern of the ground of Anno 117 goes into the GLB and into the picture that Blender draws as the area that the window shows. "Open in
+  Blender" still takes the single piece: that is what one changes.
+- CHECKED 2026-12-31, one building beside a street with one corner in each game (`a_scene_has_its_streets`): no piece of the window is missing in the GLB and
+  none is left over. Anno 1800: 36 pieces of the building and one picture of the street, largest difference 0.004 m, which is the step of ours. Anno 117: 202
+  pieces of the building and 10 files of the street, difference 0.0000. Both opened in Blender 5.3 and looked at; they took 3,440 MB and 4,969 MB. NOT
+  checked: a whole town (Blender's memory), a street that is mirrored or stretched.
+- OPEN: bends of the streets of Anno 117 (they come with `Piece.bend`), painted trees of a scene, and the rails of Anno 1800, whose picture is not the
+  right one yet.
 
 ## Every movement as an action (F60, step 5, 2026-12-31)
 
