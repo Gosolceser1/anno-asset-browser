@@ -1726,3 +1726,7 @@ NOT FOUND: what a cart does when its street is taken away (job 269 has to answer
   had 2 of their 5 looks, at the chosen one 5.
 - Counted over the farms that lay at least 3 modules with several looks: Anno 1800 47 of 48 show more than one, Anno 117 12 of 12. The one is the Alpaca
   Farm (101272): the layout that the game ships has the same pasture four times.
+- Seen in 4K pictures, 2026-12-31 (`reports/screenshots/shows/`): the sausage chain with five different sties and their pigs (`pig-farm-five-sties.png`), and
+  "Blown up, bullet time: flown through" at the pig pasture of Anno 117 (`bullet-time-pig-pasture.png`): the pasture is in view at all eight moments drawn
+  between 2 and 13 s. The two posts below that pasture belong to its model and are there at rest too.
+- The check of all shows stands at 41 faults on 120 objects (counted before this change); the number may only fall.
