@@ -41,6 +41,8 @@ pub enum Task {
     /// What the fields of "Look inside the archives" name.
     File,
     InAssets,
+    /// What the patches did with the files of that name.
+    InPatches,
     Layers,
     Usual(usize),
     /// What of the open object is missing.
@@ -112,6 +114,7 @@ impl State {
             Task::WritesSums => self.writes_sums(),
             Task::VerifiesSums => self.verifies_sums(),
             Task::File => self.finds_file(),
+            Task::InPatches => self.finds_patched(),
             Task::InAssets => {
                 let text = self.entries.text(Field::FindFile);
                 if !text.trim().is_empty() {

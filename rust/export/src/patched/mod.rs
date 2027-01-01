@@ -2,6 +2,7 @@
 //! of the pictures that the newest archive changed. The twin of the command `overwrites --focus latest
 //! --content-diffs --visual-diffs --html` of app/anno_rda_extract.py.
 mod images;
+mod named;
 mod page;
 mod scaled;
 mod texts;
@@ -16,7 +17,9 @@ use anno_files::inspect::Progress;
 use anno_files::inspect::changes::{Changes, changes, latest};
 
 pub use images::Images;
-pub use texts::{Texts, is_text};
+pub use named::{Named, named};
+pub use texts::{LARGEST, Texts, is_text};
+pub use words::date;
 
 const MOST: usize = 20; // folders and files that are named
 

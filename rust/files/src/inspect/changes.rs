@@ -26,7 +26,9 @@ pub struct Replaced {
 pub struct Step {
     pub name: String,
     /// Its number in the game.
-    archive: usize,
+    pub archive: usize,
+    /// When the newest file in it was made, in seconds since 1970; 0: not said.
+    pub made: u64,
     /// Files that were never there before.
     pub new: usize,
     /// Bytes of all that was not there, also of what had been taken away.
@@ -37,6 +39,8 @@ pub struct Step {
     /// What it takes away, with the size.
     pub gone: Vec<(String, u64)>,
     pub gone_bytes: u64,
+    /// Files that it takes away and that no archive before it had.
+    pub never: Vec<String>,
     /// The names of all that was not there.
     pub added: Vec<String>,
     /// So many files are there after it.
@@ -111,7 +115,9 @@ fn of(archives: &[Archive], order: &[usize], most: usize) -> Changes {
     let lists = archive::each(order, |&at| files(&archives[at]));
     for (at, (&number, list)) in order.iter().zip(lists).enumerate() {
         let archive = &archives[number];
-        let mut step = Step { name: archive.name.clone(), archive: number, ..Step::default() };
+        let made = archive.entries.iter().map(|own| own.time).max().unwrap_or(0);
+        let mut step =
+            Step { name: archive.name.clone(), archive: number, made, ..Step::default() };
         for (key, number) in list {
             let entry = &archive.entries[number];
             let (place, size) = ((at, number), entry.size);
@@ -159,8 +165,14 @@ fn of(archives: &[Archive], order: &[usize], most: usize) -> Changes {
             state.bytes += size;
         }
         for entry in archive.entries.iter().filter(|own| own.is_deleted()) {
-            let state = known.get(&entry.name.to_lowercase()).map(|&at| &mut states[at]);
-            let Some(state) = state.filter(|own| own.is_there) else { continue };
+            let Some(&known) = known.get(&entry.name.to_lowercase()) else {
+                step.never.push(entry.name.clone());
+                continue;
+            };
+            let state = &mut states[known];
+            if !state.is_there {
+                continue;
+            }
             state.is_there = false;
             state.place = (at, state.place.1);
             step.gone.push((state.name.clone(), state.size));
@@ -240,6 +252,7 @@ mod tests {
             [told(0), told(1), told(2)],
             [(2, 30, 0, 0, 0, 2), (0, 0, 1, 10, 1, 1), (0, 5, 1, 11, 0, 2)]
         );
+        assert_eq!(own.steps[1].never, ["a/none"]);
         assert_eq!((own.files, own.several, latest(&own.steps)), (2, 2, Some(2)));
         // Its name makes no patch of one that only brings new files.
         let all = [
