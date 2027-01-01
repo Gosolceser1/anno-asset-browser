@@ -5,8 +5,12 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::thread;
 
+use anno_files::game::Game;
+
+use crate::asset;
 use crate::exe::Exe;
 use crate::meant;
+use crate::property;
 use crate::said::{self, Line};
 use crate::settings::{self, Found, Place};
 use crate::shown;
@@ -20,6 +24,15 @@ pub struct Asked {
     pub exe: PathBuf,
 }
 
+/// How much is told.
+pub struct How {
+    /// Also the files of all objects, and the texts that only hold the word.
+    pub is_all: bool,
+    /// A few lines without samples.
+    pub is_brief: bool,
+    pub limit: usize,
+}
+
 /// Lists that `names` writes. They repeat what the exe says, and are looked through by themselves.
 pub const LISTS: [&str; 1] = ["names"];
 const CODE: [&str; 5] = [".rs", ".frag", ".vert", ".comp", ".glsl"];
@@ -28,6 +41,7 @@ pub const NOT_OURS: [&str; 5] = ["target", "research", "binja", "binja-host", ".
 const COUNTS: usize = 8; // values that are told with how often they are there
 const INSIDE: usize = 24; // elements inside of it whose readers are looked for
 const SAME: usize = 6; // files that say the same are named
+const TAKERS: usize = 3; // lines on the exe in a short answer
 const SMALL: i64 = 0x400; // such numbers are everywhere in the code
 
 fn counts(of: &HashMap<String, usize>) -> String {
@@ -200,7 +214,31 @@ fn address(exe: &Exe, path: &Path, address: u64, told: &mut String) {
     }
 }
 
-fn of_game(game: &Asked, word: &Word, is_all: bool, most: usize) -> Result<String, String> {
+/// What the asset or the text with that number is.
+fn head(folder: &Path, guid: i64) -> Result<String, String> {
+    let files = asset::Files::read(&Game::open(folder)?)?;
+    let how = asset::How { only: None, is_changed: false, is_brief: true };
+    Ok(asset::Known::of(&files)?.told(guid, &how))
+}
+
+/// The same told in a few lines: no samples, and the first of what the exe does with it.
+fn brief(told: &str) -> String {
+    let (mut short, mut of_exe) = (String::new(), 0);
+    for line in told.lines().filter(|own| !own.starts_with("      ")) {
+        of_exe += usize::from(line.starts_with("  exe: "));
+        if !line.starts_with("  exe: ") || of_exe <= TAKERS {
+            short += line;
+            short.push('\n');
+        }
+    }
+    if of_exe > TAKERS {
+        let _ = writeln!(short, "  exe: {} more lines without --brief", of_exe - TAKERS);
+    }
+    short
+}
+
+fn of_game(game: &Asked, word: &Word, how: &How, most: usize) -> Result<String, String> {
+    let is_all = how.is_all;
     let mut told = format!("Anno {}\n", game.number);
     let read = |is_rest| settings::found(&game.folder, word, is_rest, most);
     let is_file = !matches!(word.is, Is::Address(_));
@@ -209,12 +247,27 @@ fn of_game(game: &Asked, word: &Word, is_all: bool, most: usize) -> Result<Strin
         let is_name = word.is == Is::Name;
         let meant = || meant::told(&game.folder, game.number == "117", word);
         let meant = is_name.then(|| scope.spawn(meant));
+        let head = match word.is {
+            Is::Number(own) => Some(scope.spawn(move || head(&game.folder, own))),
+            _ => None,
+        };
         let found = if is_file { read(false) } else { Ok(Default::default()) };
-        let meant = meant.map(|own| own.join().expect("the definitions"));
+        let meant = meant.or(head).map(|own| own.join().expect("the definitions or the asset"));
         (exe.join().expect("the exe"), meant, found)
     });
     told += &meant.transpose()?.unwrap_or_default();
     let (exe, (mut found, mut unread)) = (exe?, found?);
+    // Of a whole property its tags come first; `property` tells all of them.
+    let whole = format!("  is: {}: a property", word.typed());
+    if told.lines().any(|own| {
+        own.len() >= whole.len()
+            && own.is_char_boundary(whole.len())
+            && own[..whole.len()].eq_ignore_ascii_case(&whole)
+    }) {
+        let how = property::How { field: None, is_brief: true };
+        let none = HashMap::new();
+        told += &property::told(&Game::open(&game.folder)?, &exe, &none, word.typed(), &how)?;
+    }
     // A word that the settings files hold only inside a text is no element there: the other
     // files (prop files, object files) are asked then too.
     let is_plain = found.iter().all(|own| own.elements == 0);
@@ -228,6 +281,19 @@ fn of_game(game: &Asked, word: &Word, is_all: bool, most: usize) -> Result<Strin
         found.extend(more);
         unread.extend(not);
     }
+    // A name that only stands inside of a sentence of the game says nothing of the tag.
+    if word.is == Is::Name && !is_all {
+        let is_talk = |own: &Found| own.elements == 0 && own.short().starts_with("texts_");
+        let talk: usize = found.iter().filter(|own| is_talk(own)).map(|own| own.said).sum();
+        if talk > 0 {
+            let _ = writeln!(
+                told,
+                "  ({} in the sentences of the game: --all shows them)",
+                times(talk)
+            );
+        }
+        found.retain(|own| !is_talk(own));
+    }
     for (index, own) in found.iter().enumerate() {
         if !found[..index].iter().any(|one| one.is_like(own)) {
             let same = found[index + 1..].iter().filter(|one| own.is_like(one));
@@ -235,7 +301,7 @@ fn of_game(game: &Asked, word: &Word, is_all: bool, most: usize) -> Result<Strin
         }
     }
     if is_file && found.is_empty() {
-        told += "  in no text file\n";
+        told += "  in no text file as a tag or a value\n";
     }
     unread.iter().for_each(|why| told += &format!("  NOT READ {why}\n"));
     match word.is {
@@ -258,7 +324,7 @@ fn of_game(game: &Asked, word: &Word, is_all: bool, most: usize) -> Result<Strin
         Is::Number(own) => number(&exe, own, &mut told),
         Is::Address(own) => address(&exe, &game.exe, own, &mut told),
     }
-    Ok(told)
+    Ok(if how.is_brief { brief(&told) } else { told })
 }
 
 /// The first *most* of the lines, and where the others are.
@@ -280,25 +346,20 @@ fn lines(what: &str, all: &[Line], most: usize) -> String {
     told
 }
 
-/// *project*: the folder with docs and rust in it. *limit*: how much is shown.
-pub fn told(
-    question: &str,
-    games: &[Asked],
-    project: &Path,
-    is_all: bool,
-    limit: usize,
-) -> Result<String, String> {
+/// *project*: the folder with docs and rust in it.
+pub fn told(question: &str, games: &[Asked], project: &Path, how: &How) -> Result<String, String> {
     let word = Word::of(question);
     if word.is_empty() {
         return Err("wanted: a name, the number of an asset or an address".into());
     }
-    let places = (limit / 20).max(1);
+    let limit = how.limit;
+    let places = if how.is_brief { 0 } else { (limit / 20).max(1) };
     let (notes, code) = (project.join("docs"), project.join("rust"));
     let (parts, notes, code) = thread::scope(|scope| {
         let word = &word;
         let running: Vec<_> = games
             .iter()
-            .map(|game| scope.spawn(move || of_game(game, word, is_all, places)))
+            .map(|game| scope.spawn(move || of_game(game, word, how, places)))
             .collect();
         let notes = scope.spawn(|| said::lines(&notes, &[".md"], &LISTS, word));
         let code = said::lines(&code, &CODE, &NOT_OURS, word);

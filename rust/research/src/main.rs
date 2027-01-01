@@ -2,6 +2,7 @@
 mod about;
 mod apart;
 mod archives;
+mod asset;
 mod blocks;
 mod brief;
 mod called;
@@ -10,9 +11,11 @@ mod carried;
 mod census;
 mod classes;
 mod code;
+mod copies;
 mod crosscheck;
 mod database;
 mod decode;
+mod every;
 mod exe;
 mod fields;
 mod flow;
@@ -30,11 +33,13 @@ mod notes;
 mod numbers;
 mod patterns;
 mod proof;
+mod property;
 mod records;
 mod said;
 mod serializers;
 mod settings;
 mod shown;
+mod sign;
 mod sources;
 mod states;
 mod sweeps;
@@ -67,7 +72,24 @@ First of all, one question for everything (one to three seconds):
                                                  code that has its number
     anno_research both about 0x14348c290         the same of an address: who uses it, notes and code
                                                  Night* or *Timespans: all that begin or end so; --all: also
-                                                 the files of all objects; --limit 200: shows more
+                                                 the files of all objects and the texts that only hold the
+                                                 word; --limit 200: shows more; --brief: a dozen lines,
+                                                 without samples
+    anno_research 117 asset 38158                an asset, whole: every property that it carries, each tag
+                                                 with its value and from whom it is (the asset, its base, its
+                                                 template, the default), * where it differs from the default,
+                                                 and what a number or a choice in it means. --only Building:
+                                                 that property; --changed: only the *; --brief: the head and
+                                                 the first of its own values
+    anno_research 117 property InfoTipBalancing  a property, whole: of each tag its type, choices, limits and
+                                                 default, the studio's sentence, how many assets say it and
+                                                 what most say, the function of the exe that takes it and its
+                                                 field, and who of us names it. --field 0x18: which tag that
+                                                 field is; --brief: the first ten
+    anno_research 117 copy <folder>              are the settings files copied there still the game's?
+    anno_research 117 settings <game> <folder rust> <out.tsv> [said]  the same for every tag of the game in
+                                                 one table (docs/<game>/engine/names); said: with the studio's
+                                                 sentences, which stay out of the repository
 
 In the exe:
     anno_research 117 text \"Eye Adaptation\"      strings that hold the text, and the code that uses them
@@ -111,6 +133,9 @@ In the exe:
     anno_research 117 pattern 488b01ba????????ff5018 ...  code with these bytes, ?? being any: in another
                                                  build, or where the same is done again; what stands in
                                                  the open parts, and where they lead
+    anno_research 117 sign 0x1426525f0 ...       the fewest bytes from there on that stand nowhere else, ??
+                                                 for what an update moves: put beside an address in our
+                                                 notes, `pattern` finds the place again in a newer exe
     anno_research 117 number 57.2957795 ...      where a number stands as a constant, and the code that
                                                  takes it
     anno_research 117 class 0x144f7e3c0          a table of functions (one for each class): who names it,
@@ -203,6 +228,10 @@ struct Options {
     depth: usize,
     is_all: bool,
     is_bare: bool,
+    is_brief: bool,
+    is_changed: bool,
+    only: Option<String>,
+    field: Option<u64>,
 }
 
 impl Options {
@@ -210,6 +239,7 @@ impl Options {
         let (mut plain, mut exe, mut out, mut other) = (Vec::new(), None, None, None);
         let (mut span, mut limit) = (None, 60);
         let (mut depth, mut is_all, mut is_bare) = (6, false, false);
+        let (mut is_brief, mut is_changed, mut only, mut field) = (false, false, None, None);
         while let Some(word) = words.next() {
             let mut next = || words.next().ok_or(format!("{word}: a value is missing"));
             match word.as_str() {
@@ -220,6 +250,10 @@ impl Options {
                 "--depth" => depth = address(&next()?)? as usize,
                 "--all" => is_all = true,
                 "--bare" => is_bare = true,
+                "--brief" => is_brief = true,
+                "--changed" => is_changed = true,
+                "--only" => only = Some(next()?),
+                "--field" => field = Some(address(&next()?)?),
                 "--limit" => limit = whole(&next()?)?.try_into().map_err(|_| "--limit: below 0")?,
                 _ => plain.push(word),
             }
@@ -235,7 +269,23 @@ impl Options {
         if values.is_empty() && !matches!(what.as_str(), "sections" | "database") {
             return Err(format!("{what}: what to look for is missing"));
         }
-        Ok(Self { game, what, values, exe, out, other, span, limit, depth, is_all, is_bare })
+        Ok(Self {
+            game,
+            what,
+            values,
+            exe,
+            out,
+            other,
+            span,
+            limit,
+            depth,
+            is_all,
+            is_bare,
+            is_brief,
+            is_changed,
+            only,
+            field,
+        })
     }
 
     fn path(&self) -> Result<PathBuf, String> {
@@ -303,8 +353,56 @@ fn about(options: &Options) -> Result<String, String> {
         })
         .collect::<Result<Vec<_>, String>>()?;
     let project = project()?;
-    let one = |own: &String| about::told(own, &games, &project, options.is_all, options.limit);
-    options.values.iter().map(one).collect()
+    let how = about::How {
+        is_all: options.is_all,
+        is_brief: options.is_brief,
+        limit: if options.is_brief { 0 } else { options.limit },
+    };
+    options.values.iter().map(|own| about::told(own, &games, &project, &how)).collect()
+}
+
+/// Properties with all their tags.
+fn property(options: &Options) -> Result<String, String> {
+    let how = property::How { field: options.field, is_brief: options.is_brief };
+    let named = every::named(&project()?.join("rust"))?;
+    let mut told = String::new();
+    for number in ["1800", "117"].into_iter().filter(|own| [own, "both"].contains(&&*options.game))
+    {
+        let game = anno_files::game::Game::open(&installed_folder(number)?)?;
+        let exe = match &options.exe {
+            Some(path) => Exe::open(path)?,
+            None => installed(number)?,
+        };
+        for own in &options.values {
+            told += &property::told(&game, &exe, &named, own, &how)?;
+        }
+    }
+    Ok(told)
+}
+
+/// Are the copies in these folders still what the game has?
+fn copies(options: &Options) -> Result<String, String> {
+    let folder = installed_folder(&options.game)?;
+    options.values.iter().map(|own| copies::told(Path::new(own), &folder)).collect()
+}
+
+/// Assets with all that they have and from whom.
+fn asset(options: &Options) -> Result<String, String> {
+    let how = asset::How {
+        only: options.only.as_deref(),
+        is_changed: options.is_changed,
+        is_brief: options.is_brief,
+    };
+    let guids: Vec<i64> = options.values.iter().map(|own| whole(own)).collect::<Result<_, _>>()?;
+    let mut told = String::new();
+    for number in ["1800", "117"].into_iter().filter(|own| [own, "both"].contains(&&*options.game))
+    {
+        let game = anno_files::game::Game::open(&installed_folder(number)?)?;
+        let files = asset::Files::read(&game)?;
+        let known = asset::Known::of(&files)?;
+        guids.iter().for_each(|own| told += &known.told(*own, &how));
+    }
+    Ok(told)
 }
 
 /// The likely twins of functions in the other game, or in another build. `@<file>`: from the lines of a file, each
@@ -384,6 +482,12 @@ fn run() -> Result<String, String> {
             known::load(&options.path()?);
         }
         return about(&options);
+    }
+    match options.what.as_str() {
+        "asset" => return asset(&options),
+        "property" => return property(&options),
+        "copy" => return copies(&options),
+        _ => {}
     }
     if let Some(told) = in_archives(&options) {
         return told;
@@ -465,6 +569,12 @@ fn run() -> Result<String, String> {
                 }
             }
         }
+        "sign" => {
+            for value in &options.values {
+                told += &sign::told(&exe, address(value)?);
+            }
+            return Ok(told);
+        }
         "tag" => return tag(&exe, &options),
         "twin" => return twin(&exe, &options),
         "schema" => return schema(&exe, &options),
@@ -531,6 +641,11 @@ fn in_archives(options: &Options) -> Option<Result<String, String>> {
         ("index", [folder, out]) => archives::index(folder, out),
         ("census", [folder, out]) => archives::census(folder, out),
         ("lacks", [folder, out]) => lacks::write(folder, out),
+        ("settings", [folder, rust, out, how @ ..]) if how.len() < 2 => {
+            let is_told = how.first().is_some_and(|own| *own == Path::new("said"));
+            options.open().and_then(|exe| every::write(folder, &exe, rust, out, is_told))
+        }
+        ("settings", _) => Err("wanted: the folder of a game, our folder rust, a file".into()),
         ("sweep", [what, folder, out]) => sweeps::write(&what.to_string_lossy(), folder, out),
         ("sweep", _) => Err("wanted: meshes, materials, cloth or effects, the folder of a game, a file".into()),
         ("lacks", _) => Err("wanted: the folder of a game and the file to write".into()),
