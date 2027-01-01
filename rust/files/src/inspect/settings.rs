@@ -7,6 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
+use super::settings_lists::List;
 use crate::archive;
 use crate::assets::{self, Entry, Reading, Wanted};
 use crate::patch::tree::{Kind, Place, TOP, Tree};
@@ -57,6 +58,8 @@ pub struct Settings {
     /// Numbers that more than one asset has: the last one counts here.
     pub twice: Vec<i64>,
     pub problems: Vec<String>,
+    /// The other settings files, where they were compared.
+    pub lists: Vec<List>,
 }
 
 type Found<'a> = HashMap<i64, (usize, Entry, &'a [u8])>;
@@ -79,11 +82,11 @@ fn read(inside: &[u8]) -> Result<Tree, String> {
     Tree::read([b"<Asset>", inside, b"</Asset>"].concat())
 }
 
-fn said(own: &[u8]) -> String {
+pub(super) fn said(own: &[u8]) -> String {
     String::from_utf8_lossy(own).trim().into()
 }
 
-fn elements(tree: &Tree, own: Place) -> Vec<Place> {
+pub(super) fn elements(tree: &Tree, own: Place) -> Vec<Place> {
     tree.below(own).filter(|own| tree.kind(*own) == Kind::Element).collect()
 }
 
@@ -128,7 +131,7 @@ fn xml(tree: &Tree, own: Place) -> String {
 }
 
 /// What stands for a part in the list of changes: the bare value, or its XML.
-fn value(tree: &Tree, own: Place) -> String {
+pub(super) fn value(tree: &Tree, own: Place) -> String {
     if elements(tree, own).is_empty() { said(&tree.text(own)) } else { xml(tree, own) }
 }
 
@@ -141,15 +144,28 @@ fn has_twice(names: &[String]) -> bool {
     !names.iter().all(|own| seen.insert(own))
 }
 
-struct Both<'a> {
+pub(super) struct Both<'a> {
     old: &'a Tree,
     new: &'a Tree,
-    changes: Vec<Change>,
+    /// Whether the entries of a list are known by their `Name`, as in datasets.xml.
+    is_by_name: bool,
+    pub(super) changes: Vec<Change>,
     back: Vec<Back>,
 }
 
-impl Both<'_> {
-    fn goes(&mut self, old: Place, new: Place, path: &str) {
+/// The `Name` of each, when all have one and no two the same.
+fn own_names(tree: &Tree, all: &[Place]) -> Option<Vec<String>> {
+    let name = |own: &Place| Some(said(&tree.text(tree.child(*own, b"Name")?)));
+    let names: Vec<String> = all.iter().map(name).collect::<Option<_>>()?;
+    (!has_twice(&names)).then_some(names)
+}
+
+impl<'a> Both<'a> {
+    pub(super) fn of(old: &'a Tree, new: &'a Tree, is_by_name: bool) -> Self {
+        Self { old, new, is_by_name, changes: Vec::new(), back: Vec::new() }
+    }
+
+    pub(super) fn goes(&mut self, old: Place, new: Place, path: &str) {
         let (of_old, of_new) = (elements(self.old, old), elements(self.new, new));
         if of_old.is_empty() && of_new.is_empty() {
             let [was, is] = [value(self.old, old), value(self.new, new)];
@@ -173,7 +189,13 @@ impl Both<'_> {
             self.changes.push(Change { path: path.into(), old: Some(was), new: Some(is) });
             return self.replaces(old, path);
         }
-        let (names_old, names_new) = (names(self.old, &of_old), names(self.new, &of_new));
+        let (mut names_old, mut names_new) = (names(self.old, &of_old), names(self.new, &of_new));
+        if self.is_by_name {
+            let known = (own_names(self.old, &of_old), own_names(self.new, &of_new));
+            if let (Some(old), Some(new)) = known {
+                (names_old, names_new) = (old, new);
+            }
+        }
         if has_twice(&names_old) || has_twice(&names_new) {
             return self.lists((old, &of_old, &names_old), (&of_new, &names_new), path);
         }
@@ -249,7 +271,7 @@ impl Both<'_> {
 fn one(guid: i64, old: &[u8], new: &[u8]) -> Result<Option<Changed>, String> {
     let (old, new) = (read(old)?, read(new)?);
     let root = |tree: &Tree| tree.first(TOP).ok_or("an asset without a beginning");
-    let mut both = Both { old: &old, new: &new, changes: Vec::new(), back: Vec::new() };
+    let mut both = Both::of(&old, &new, false);
     both.goes(root(&old)?, root(&new)?, "");
     let Both { changes, back, .. } = both;
     let who = who(guid, &new);

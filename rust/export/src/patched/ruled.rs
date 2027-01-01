@@ -4,14 +4,18 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use anno_files::game::Which;
-use anno_files::inspect::settings::{Changed, Settings, Who, mod_ops};
+use anno_files::inspect::settings::{Change, Changed, Settings, Who, mod_ops};
+use anno_files::inspect::settings_lists::{List, Named};
 use anno_files::json::Json;
 
+use super::new_names::{place, renamed};
 use super::words::{filled, plain, thousands};
 
 /// So many assets, and letters of a value, are shown in the terminal; the page has them all.
 const SHOWN: usize = 40;
 const LETTERS: usize = 120;
+/// So many entries of each other settings file, and changes of one, are shown in the terminal.
+const FEW: usize = 8;
 /// So many of the changes that several assets share stand on the page.
 const OFTEN: usize = 40;
 /// So many assets that changed in the same places and nowhere else are said together (OURS).
@@ -32,7 +36,21 @@ pub fn only(own: Settings, word: &str) -> Settings {
     let changed = |own: &Changed| {
         has(&own.who, word) || own.changes.iter().any(|own| own.path.to_lowercase().contains(word))
     };
+    let is_named = |own: &Named| {
+        own.name.to_lowercase().contains(word)
+            || own.changes.iter().any(|own| {
+                let texts = [Some(&own.path), own.old.as_ref(), own.new.as_ref()];
+                texts.into_iter().flatten().any(|own| own.to_lowercase().contains(word))
+            })
+    };
+    let list = |mut own: List| {
+        [&mut own.added, &mut own.gone, &mut own.changed]
+            .into_iter()
+            .for_each(|all| all.retain(is_named));
+        own
+    };
     Settings {
+        lists: own.lists.into_iter().map(list).collect(),
         added: own.added.into_iter().filter(|own| has(own, word)).collect(),
         gone: own.gone.into_iter().filter(|own| has(own, word)).collect(),
         changed: own.changed.into_iter().filter(changed).collect(),
@@ -57,19 +75,50 @@ pub fn head(own: &Settings, between: &[String; 2]) -> String {
     )
 }
 
-/// The places of an asset that changed, without the numbers of the entries of lists.
+/// What is said of one of the other settings files.
+fn head_of(own: &List) -> String {
+    let many = |own: usize| thousands(own as u64);
+    match &own.not {
+        Some(why) => format!("{}: not compared: {why}", own.file),
+        None => format!(
+            "{} ({} entries, now {}): {} changed, {} added, {} taken away",
+            own.file,
+            many(own.counts[0]),
+            many(own.counts[1]),
+            many(own.changed.len()),
+            many(own.added.len()),
+            many(own.gone.len())
+        ),
+    }
+}
+
+fn line(own: &Change) -> String {
+    format!("    {}: {} -> {}", own.path, short(own.old.as_ref()), short(own.new.as_ref()))
+}
+
+fn lines_of(own: &List) -> Vec<String> {
+    let mut all = vec![String::new(), format!("  {}", head_of(own))];
+    for own in own.changed.iter().take(FEW) {
+        all.push(format!("   {}", own.name));
+        all.extend(own.changes.iter().take(FEW).map(line));
+    }
+    for (what, own) in [("added", &own.added), ("taken away", &own.gone)] {
+        if !own.is_empty() {
+            let names: Vec<&str> = own.iter().take(SHOWN).map(|own| &*own.name).collect();
+            all.push(format!("   {what}: {}", names.join(", ")));
+        }
+    }
+    if own.changed.len() > FEW || own.added.len().max(own.gone.len()) > SHOWN {
+        all.push("   … the page has them all".into());
+    }
+    all
+}
+
+/// The places of an asset that changed.
 fn places(own: &Changed) -> String {
     let mut all: Vec<String> = Vec::new();
     for own in &own.changes {
-        let mut place = String::new();
-        let mut is_number = false;
-        for letter in own.path.chars() {
-            is_number |= letter == '[';
-            if !is_number {
-                place.push(letter);
-            }
-            is_number &= letter != ']';
-        }
+        let place = place(&own.path);
         if !all.contains(&place) {
             all.push(place);
         }
@@ -104,15 +153,23 @@ fn short(own: Option<&String>) -> String {
 pub fn lines(own: &Settings, between: &[String; 2]) -> Vec<String> {
     let mut all = vec![head(own, between)];
     let same = together(&own.changed);
+    for own in renamed(&own.changed) {
+        all.push(format!("  {}", own.head()));
+        let text = |own: &str| short(Some(&own.to_string()));
+        all.extend(
+            own.values
+                .iter()
+                .take(FEW)
+                .map(|own| format!("    {} -> {} ({} assets)", text(own.0), text(own.1), own.2)),
+        );
+    }
     for (places, own) in &same {
         all.push(format!("  {} assets changed only in {places}", thousands(own.len() as u64)));
     }
     let is_alone = |own: &&Changed| !same.iter().any(|one| one.0 == places(own));
     for own in own.changed.iter().filter(is_alone).take(SHOWN) {
         all.extend([String::new(), format!("  {}", title(&own.who))]);
-        all.extend(own.changes.iter().map(|own| {
-            format!("    {}: {} -> {}", own.path, short(own.old.as_ref()), short(own.new.as_ref()))
-        }));
+        all.extend(own.changes.iter().map(line));
     }
     for (what, own) in [("added", &own.added), ("taken away", &own.gone)] {
         if !own.is_empty() {
@@ -126,6 +183,7 @@ pub fn lines(own: &Settings, between: &[String; 2]) -> Vec<String> {
             format!("  Only the first {SHOWN} of each: the page has them all"),
         ]);
     }
+    own.lists.iter().for_each(|own| all.extend(lines_of(own)));
     all.extend(own.problems.iter().map(|own| format!("  could not be read: {own}")));
     all
 }
@@ -170,7 +228,34 @@ fn data(own: &Settings) -> String {
         }
         Json::Object(all)
     });
+    let entry = |own: &Named| {
+        let rows = own.changes.iter();
+        let rows = rows
+            .map(|own| Json::List(vec![own.path.as_str().into(), text(&own.old), text(&own.new)]));
+        Json::Object(vec![
+            ("name".into(), own.name.as_str().into()),
+            ("rows".into(), rows.collect()),
+        ])
+    };
+    let lists = own.lists.iter().map(|own| {
+        Json::Object(vec![
+            ("head".into(), head_of(own).as_str().into()),
+            ("changed".into(), own.changed.iter().map(entry).collect()),
+            ("added".into(), own.added.iter().map(entry).collect()),
+            ("gone".into(), own.gone.iter().map(entry).collect()),
+        ])
+    });
+    let new_names = renamed(&own.changed).into_iter().map(|own| {
+        let head = own.head();
+        let values = own.values.iter();
+        let values = values.map(|own| {
+            Json::List(vec![own.2.to_string().as_str().into(), own.0.into(), own.1.into()])
+        });
+        Json::List(vec![head.as_str().into(), values.collect()])
+    });
     let all = vec![
+        ("lists".into(), lists.collect::<Json>()),
+        ("renamed".into(), new_names.collect()),
         ("changed".into(), changed.collect::<Json>()),
         ("added".into(), whos(&own.added)),
         ("gone".into(), whos(&own.gone)),
@@ -251,7 +336,6 @@ pub fn writes_mod(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use anno_files::inspect::settings::Change;
 
     fn changed(guid: i64, path: &str) -> Changed {
         let who = Who { guid, template: "Wall".into(), name: format!("</script> {guid}") };

@@ -7,6 +7,7 @@ use anno_files::catalogue::sources;
 use anno_files::game::Game;
 use anno_files::inspect;
 use anno_files::inspect::settings::settings;
+use anno_files::inspect::settings_lists::{self, List};
 use anno_files::inspect::spared::{mods_folders, spares};
 
 use super::is;
@@ -54,11 +55,37 @@ fn older(game: &Game, own: &str) -> Result<Settings, String> {
     Ok((format!("\"{name}\" ({from})"), text))
 }
 
-fn newest(game: &Game) -> Result<Settings, String> {
+/// The archive that has the newest settings.
+fn newest_archive(game: &Game) -> Result<String, String> {
     let name = sources(game.which).assets;
     let (_, all) = inspect::layers(game, name).ok_or(format!("{name}: NOT FOUND"))?;
-    let last = all.last().ok_or(format!("{name}: NOT FOUND"))?;
-    of_archive(game, &last.archive).ok_or(format!("{}: NOT FOUND", last.archive))?
+    all.last().map(|own| own.archive.clone()).ok_or(format!("{name}: NOT FOUND"))
+}
+
+/// Another file of the version *own*, as `older` takes it: in the archives up to that one, or beside the assets.xml.
+fn beside(game: &Game, own: &str, name: &str) -> Result<Vec<u8>, String> {
+    let all = game.archives();
+    if let Some(at) = all.iter().position(|one| one.name.eq_ignore_ascii_case(own)) {
+        let same = |own: &str| own.replace('\\', "/").eq_ignore_ascii_case(name);
+        let found = all[..=at].iter().rev().find_map(|archive| {
+            let entry = archive.entries.iter().rfind(|own| same(&own.name))?;
+            (!entry.is_deleted()).then_some(Live { archive, entry })
+        });
+        return archive::bytes(&found.ok_or(format!("NOT FOUND in the archives up to {own}"))?);
+    }
+    let path = Path::new(own);
+    let folder = if path.is_file() { path.parent().unwrap_or(path) } else { path };
+    let short = name.rsplit('/').next().unwrap_or(name);
+    let file = [folder.join(short), folder.join(name)].into_iter().find(|own| own.is_file());
+    let file = file.ok_or("NOT FOUND beside the older assets.xml")?;
+    std::fs::read(&file).map_err(|why| format!("{short}: {why}"))
+}
+
+/// The other settings files of the two versions. One that is missing says so and is not compared.
+fn lists(game: &Game, [old, new]: [&str; 2]) -> Vec<List> {
+    settings_lists::all(game.which, |name| {
+        beside(game, old, name).and_then(|own| Ok((own, beside(game, new, name)?)))
+    })
 }
 
 /// *older*: one version, or two as `data10.rda..data11.rda`; *word*: only what has it. *page* and *folder*: where the
@@ -75,12 +102,14 @@ pub(super) fn changes(
         let folders = mods_folders((game.which, &game.folder), &documents)?;
         [page, folder].into_iter().flatten().try_for_each(|to| spares(to, &folders))?;
     }
-    let (old, new) = match from.split_once("..").filter(|own| of_archive(game, own.0).is_some()) {
-        Some((old, new)) => (older(game, old)?, older(game, new)?),
-        None => (older(game, from)?, newest(game)?),
-    };
+    let last = newest_archive(game)?;
+    let pair = from.split_once("..").filter(|own| of_archive(game, own.0).is_some());
+    let pair = pair.unwrap_or((from, &last));
+    let (old, new) = (older(game, pair.0)?, older(game, pair.1)?);
     let between = [old.0, new.0];
-    let own = ruled::only(settings(&old.1, &new.1)?, word);
+    let mut own = settings(&old.1, &new.1)?;
+    own.lists = lists(game, pair.into());
+    let own = ruled::only(own, word);
     let mut lines = vec![format!("{}: what changed in its settings", is(shelf.which()))];
     lines.extend(ruled::lines(&own, &between));
     if let Some(to) = page {

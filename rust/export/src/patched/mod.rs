@@ -4,6 +4,7 @@
 mod all;
 mod images;
 mod named;
+mod new_names;
 mod page;
 pub mod ruled;
 mod scaled;
