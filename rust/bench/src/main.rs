@@ -13,6 +13,9 @@ mod watched;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
+    anno_bench --help | -h
+    anno_bench --version
+
 Pictures are .tga files as the program writes them with --check, or .png files.
 
     anno_bench compare <a> <b> [<a> <b> ...] [--out <picture.png>]
@@ -84,9 +87,19 @@ impl Asked {
 }
 
 /// Whether everything is as wanted.
-fn run() -> Result<bool, String> {
-    let mut words = std::env::args().skip(1);
+fn run(mut words: impl Iterator<Item = String>) -> Result<bool, String> {
     let command = words.next().unwrap_or_default();
+    if matches!(command.as_str(), "--help" | "-h" | "--version") {
+        if words.next().is_some() {
+            return Err(format!("anno_bench {command} takes no arguments"));
+        }
+        if command == "--version" {
+            println!("anno_bench {}", env!("CARGO_PKG_VERSION"));
+        } else {
+            print!("{USAGE}");
+        }
+        return Ok(true);
+    }
     let mut asked = |known: &[&str]| Asked::of(words.by_ref(), known);
     match command.as_str() {
         "compare" => compare::run(&asked(&["--out"])?),
@@ -108,7 +121,7 @@ fn run() -> Result<bool, String> {
 }
 
 fn main() -> ExitCode {
-    match run() {
+    match run(std::env::args().skip(1)) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(why) => {
@@ -121,6 +134,15 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queries_are_standalone_and_empty_commands_still_fail() {
+        assert!(run(std::iter::empty()).is_err());
+        for option in ["--help", "-h", "--version"] {
+            assert_eq!(run([option.to_owned()].into_iter()), Ok(true));
+            assert!(run([option, "extra"].into_iter().map(str::to_owned)).is_err());
+        }
+    }
 
     #[test]
     fn switches_stand_anywhere() {
