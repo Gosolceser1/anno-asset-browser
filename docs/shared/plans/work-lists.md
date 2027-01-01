@@ -46,7 +46,7 @@ Keep the older window worktree intact while reconciling its pending changes.
 | main | `main` | Queue builds and isolated tests, record verdicts, merge approved work and hold installation until the final checks pass. |
 | drawing | `codex/notes-drawing` | D317, check ash inputs and missing defaults in the Anno 117 atmosphere map. Send the verified fields and remaining gaps to files and checks. |
 | files | `codex/files-f325` | F325 metadata, F314 sound reader and corrections in `docs/shared/fixes/sound.md`, then D317 phase coverage. Keep playback separate from metadata evidence. |
-| shows | `codex/notes-shows` | S318 smoke timing and behavioral tests, S322 and S323 evidence. Review W318–W325 separately before taking over window changes. |
+| shows | `codex/shows-w323` in `notes-shows` | W323 daylight timing. Preserve the unrelated edit to `collapsing.rs`. Keep S322 and S323 evidence on separate branches. |
 | checks | `codex/notes-checks` | C5, verify each submitted diff against its base and both games, then send scoped OK or BACK to main and the owner. |
 
 Use the existing `notes-<chat>` worktrees for helpers. Each chat has one active
@@ -175,7 +175,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 ## drawing
 
 - [>] (main, 2027-01-01; isolated branch `codex/notes-drawing`) **D317 first — Anno 117 AshDensity cover; SnowDrift is unresolved separate scope.** *Goal:* the viewer shows the proven ash cover on the ground. Keep D317 AshDensity-only; do not claim that Anno 117 has no lying-snow system: installed ambient data and `environment.fx` contain SnowDrift, but live pass binding and constant writers remain UNKNOWN. Do not implement SnowDrift until that path is proven in a separate scope. *Files:* `rust/render` and drawing-owned `rust/app/src` modules only. *Known:* `ANNO117-06-ATMOSPHERE.md`, Job 317, is a lead; confirm its writer, shipped inputs and shader path in today's game. Do not invent the still-UNKNOWN inputs. *Check:* one commit for this slice, Rust tests that belong to it, fmt, changed-crate Clippy, workspace check and offline build; no viewer run. *Result:* main and checks; request any `main.rs` module line from main.
-- [w] **D319 next — build-mode tint rendering.** *Goal:* drawn build states use only the proven game colours/strengths. *Files:* `rust/render` and drawing-owned app modules; not `desk/`. *Known:* Job 319's main re-read and per-game notes confirm only packed-word writer routes: 1800 `node+0xac` load→spill→stage; 117 manager table groups techniques 0/1 and 18/20 and the default `node+0x8c` source for those groups. The 117 alternate `[arg4+0x30]` source, window action/state inputs, files reader contract, full pass bind/resource/state contract, runtime activation and live-frame proof remain UNKNOWN. No rendering implementation is claimed. *Check:* separate commit; preserve unknown states/pulse rules; fmt, Clippy, workspace check and offline build. *Result:* main/checks; window owns state/action inputs.
+- [w] **D319 next — build-mode tint rendering.** *Goal:* drawn build states use only the proven game colours/strengths. *Files:* `rust/render` and drawing-owned app modules; not `desk/`. *Known:* Job 319's main re-read and per-game notes confirm only packed-word writer routes: 1800 `node+0xac` load→spill→stage; 117 manager table groups techniques 0/1 and 18/20 and the default `node+0x8c` source for those groups. WRONG, 2027-01-01, main (GPT-6 Luna, Max). The older `[arg4+0x30]` description confused an integer with a later list entry. See D319 in `ANNO117-06-SHADERS.md` for the selected entry and one conditional writer. The active request, window action/state inputs, files reader contract, full pass bind/resource/state contract, runtime activation and live-frame proof remain UNKNOWN. No rendering implementation is claimed. *Check:* separate commit; preserve unknown states/pulse rules; fmt, Clippy, workspace check and offline build. *Result:* main/checks; window owns state/action inputs.
 - [w] **D321 — Anno 1800 rail-crossing and rusty-rail visuals.** *Goal:* render the files helper's proven crossing and rail inputs, without choosing an asset by a viewer rule. *Files:* `rust/render` and drawing-owned app modules only. *Known:* Job 321 in `ANNO1800-TERRAIN-MAP.md` is a lead; wait for files' input contract. ParadeTrain spacing is NOT FOUND, so do not add spacing behavior. *Check:* separate commit and the drawing checks above. *Result:* main/checks; report any missing files-owned input.
 - [w] **D326 — Anno 117 generated grass.** *Goal:* draw island grass from the shipped terrain/PropSet inputs and engine quality rules. *Files:* `rust/render` and drawing-owned app modules only. *Known:* Jobs 205/326 in `ANNO117-06-SHADERS.md` are leads; re-confirm the input path and shader facts. *Check:* separate commit; retain unsupported/UNKNOWN fields as gaps; fmt, Clippy, workspace check and offline build. *Result:* main/checks; name any reader contract needed from files.
 - [w] **D327 — quay-edge walls and street ground paint.** *Goal:* show the proven quay edge and stop the street's ground paint at the game's boundary. *Files:* `rust/render` and drawing-owned app modules only. *Known:* Job 327 in `ground-water-and-placement.md` is a lead; re-confirm both games independently and wait for files' data contract. *Check:* separate commit, tests for the proven cases, fmt, Clippy, workspace check and offline build. *Result:* main/checks. Do not take Job 318 or 323 files owned by shows/window.
@@ -606,6 +606,31 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+- [>] main (GPT-6 Luna, Max), 2027-01-01. Research CLI changes merged as
+  `8628d43f`, approved by checks (GPT-6 Luna, Max), 2027-01-01. The two typos
+  `117 assset 144837` and `1800 fieldz` produce one line each and exit 2.
+  Both games' accepted field output matches the preceding development build.
+  The four 1800 and three 117 rejected rows now name the rejected field and
+  report why. No tables changed. Examples merged as `d3c8e1c4`.
+- [x] main (GPT-6 Luna, Max), 2027-01-01. D317 and D319 documentation alone
+  reviewed by checks (GPT-6 Luna, Max), 2027-01-01 and merged in `1c667b86`,
+  `60bb7e6a` and `d44d9efe`. Main checked the colour list walk. Other
+  raw evidence was checked by drawing and checks. The merge includes the
+  old `e13ad760` in ancestry only. No superseded approval was restored.
+- [x] main (GPT-6 Luna, Max), 2027-01-01. On the app sources at `05d69fe1`
+  the four separate ignored tests passed. The regenerated 3840×2400 overhead
+  view matched 78/78 street tiles across 54 cell and rotation pairs in 92.83 s.
+  The test input conversion preserved all 9,216,000 RGB pixels. Reference scene:
+  `CHATS/main/tours/st_1800.annoscene.json`. Proof in
+  `reports/screenshots/main/street-1800-overhead-78-20270101.png`.
+  The first debug render overflowed the picture thread stack. The rerun used
+  `RUST_MIN_STACK=33554432` for the process. No production setting was changed.
+  The original 77/78 run was not reproduced. The log records a missing building
+  dust effect and 13 driver texture warnings. The smoke input test passed for
+  173 and 134 particles. The tree test passed in 25.84 s, with 800 and 223
+  matched falls and 219 and 40 unmatched falls on the same seven zero-worker
+  rows. The GLB check passed in 259.18 s. Both files were byte-identical to the
+  earlier exports. Repeat the gates when app inputs change. No install approval.
 - [>] main (GPT-6 Luna, Max), 2027-01-01. W318 help assertion passed on main.
   S318 test only merged as `4d1613bd` after checks (GPT-6 Luna, Max), 2027-01-01
   cleared `956c2b9c`. No suppression of smoke. D317 evidence from `647f3602`
