@@ -805,3 +805,55 @@ main (GPT-6 Luna, Max), 2027-01-01.
 - **Installed data and reader — PROVEN.** `both about SnowDrift` reports Anno 117 ambient records containing `SnowDrift`. In today's installed `Anno117.exe`, `0x1422f64d1` (`48 8D 05 20 1D 27 03`) loads the `"SnowDrift"` tag at `0x1455681f8`; `0x1422f653c` (`E8 AF E3 FF FF`) calls child reader `0x1422f48f0` into the light record at `+0x240`. That child reads `Color`, `Intensity`, `ShadowIntensity`, `Stretch`, `Speed`, `Scale` and `SwitchSpeed`. *What it does:* reads each ambient area's SnowDrift values. *Viewer:* no Rust consumer (`both about` reports none). *Find it again:* the `SnowDrift` tag and child-field strings, plus the tag-load and child-call bytes above.
 - **Shipped shader and texture — PROVEN.** Today's installed archive search finds `data/base/graphics/engine/environment/snowdrift.dds` in `graphics_engine.rda`. The 273 `.fx`/`.fxh` sources extracted from Anno 117 include `data/shaders/fx/environment.fx`: it declares `cSnowdriftIntensity` and `cSnowdriftTexture` (lines 211 and 300), defines `psSnowDrift` (2626), and declares `SnowDrift` and `SnowDriftEgypt` techniques (5685–5711). A full search of those sources finds no `functions_snow.fxh`, `mSnow` or `cSnowDensity`; that is a symbol-specific absence, not evidence against SnowDrift. *Viewer:* no SnowDrift consumer. *Find it again:* the archive paths and `cSnowdrift*`, `psSnowDrift`, `SnowDrift` symbols.
 - **Runtime use — UNKNOWN.** This recheck proves shipped ambient inputs and shader source only. Which executable pass binds or activates the techniques, its constant-buffer writers and inputs, and the activation conditions were not traced. Do not implement SnowDrift under D317 or claim it is active; keep D317 AshDensity-only and SnowDrift as separate unresolved scope.
+
+
+### D317 — Anno 117 ash records before sequence selection
+
+drawing (GPT-6 Luna, Max), confirmed 2027-01-01. This qualifies both “omitted = 0”
+entries above. Zero is the initial point strength. Inheritance can change that input.
+
+1. **PROVEN, installed data.** Reproduce with `both about AshDensity`,
+   `117 about PhaseSequence` and `117 files <maindata> /assets.xml /properties.xml --out <scratch>`.
+   Stream config.rda's data/base/config/export/assets.xml. The only PhaseSequence
+   tags are at lines 1555210 and 1555280 (Prelude 144831 and Eruption 144837).
+   AshDensity is at 1555334, 1555559 and 1555753 (Eruption 144837, Winter 145212,
+   Bloom 145213). Of four points, two omit Strength and all omit AtPhasePercentage.
+   Eruption omits the start strength and Bloom the end strength. No VectorElement
+   or InheritedIndex occurs in these three phase records. The exported properties.xml
+   gives PhaseSequence Action Legacy and Info LegacyDefault at 10659, with no
+   EnvironmentEffect or AdditionalStrengthPoints element in that file.
+2. **PROVEN, initial state.** Find EnvironmentSettings in phase reader
+   0x142bcf1b0. At 0x142bcfe63..0x142bcfec5 it selects the source phase's
+   settings at +0x88 or calls 0x142bcd590 for the default, copies settings and
+   passes the source to 0x142bcc300. The default initializer calls 0x142bccd20
+   at 0x142bcd609 (E8 12 F7 FF FF). The loop starts at the first fade field
+   +0x4c, advances 0x28 bytes and runs three times (48 83 C3 28 83 FF 03).
+   Its first-initialization branch at 0x142bcce87..0x142bcceb9 clears the vector,
+   active byte and all three floats. These are initial values only. The separate
+   ContainerValues / EnvironmentEffect reader 0x142bcd090 can populate the
+   shared defaults. It clears and reads the point at 0x142bcd405..0x142bcd41b
+   and resets the effect and reads it at 0x142bcd4a0..0x142bcd4c2.
+3. **PROVEN, override order.** Find AshDensity in 0x142bcc300. At
+   0x142bcca36..0x142bccad1 the source is the supplied settings +0x70 when present.
+   The active byte, start, end, maximum and point vector are seeded before the tag
+   test. The call E8 3A F1 FF FF reads overrides into destination +0x70.
+   The float helper 0x14042e8e0 used by the effect and point readers exits the
+   XML lookup on missing node or exhausted siblings via 0x14042ea59 without
+   writing the destination (48 8B 5B 30 48 85 DB 75 D9).
+4. **PROVEN, point source.** Find VectorElement and InheritedIndex in
+   0x142bcbc10. The clear at 0x142bcbd13 is conditional. For an inherited
+   index i with source vector [begin,end), the bounds check at 0x142bcc09d
+   uses unsigned i < (end − begin) / 24. The source is begin + 24 × i bytes.
+   Missing vector metadata, index −1 or absent parent selects the default point.
+   An out-of-range index calls 0x142bcbb80 for that same static point.
+   Its initialization at 0x142bcc1d7..0x142bcc1ee writes zero strength,
+   percentage, absolute-time flag and time. Both append paths (inline and
+   0x142bead20 on growth) copy those four fields from the selected source
+   before E8 A0 F9 FF FF at 0x142bcc11b calls 0x142bcbac0 to read overrides.
+
+**Viewer MISSING.** None of these rules is used by `rust/files/src/phases.rs` in
+this tree. Collect ash inputs by phase GUID before Phase::of requires an explicit
+sequence and a resolved number. Otherwise Winter and Bloom disappear before
+Phases::playing can look anything up. **UNKNOWN** here are the effective runtime
+parent for each phase, any further template or mod overrides, all vector merge modes,
+the complete curve calculation and the material pass. No viewer or build run.
