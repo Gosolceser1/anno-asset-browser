@@ -19,7 +19,7 @@ unsafe extern "system" {
 }
 
 /// The numbers of all programs that run.
-fn all() -> Vec<u32> {
+pub fn all() -> Vec<u32> {
     let (mut found, mut used) = (vec![0; MOST], 0);
     let room = size_of_val(found.as_slice()) as u32;
     // SAFETY: Windows writes no more than *room* bytes into *found*.
@@ -28,19 +28,30 @@ fn all() -> Vec<u32> {
     found
 }
 
+/// What *asks* says of the program with that *number*, which is open until then. None: it runs no
+/// more, or Windows does not let this user ask.
+pub fn with<T>(number: u32, asks: impl FnOnce(Handle) -> T) -> Option<T> {
+    // SAFETY: only numbers are handed over.
+    let own = unsafe { OpenProcess(ASKS, 0, number) };
+    if own.is_null() {
+        return None;
+    }
+    let found = asks(own);
+    // SAFETY: opened above, and closed only here.
+    unsafe { CloseHandle(own) };
+    Some(found)
+}
+
 /// The file of the program with that *number*; None: it is not told, or runs no more.
 fn file_of(number: u32) -> Option<PathBuf> {
+    with(number, name_of).flatten()
+}
+
+/// The file of a program that is open as *own*.
+pub fn name_of(own: Handle) -> Option<PathBuf> {
     let (mut name, mut long) = ([0; LONGEST], LONGEST as u32);
-    // SAFETY: the name has room for *long* letters, and the handle is closed once.
-    let is_told = unsafe {
-        let own = OpenProcess(ASKS, 0, number);
-        if own.is_null() {
-            return None;
-        }
-        let is_told = QueryFullProcessImageNameW(own, 0, name.as_mut_ptr(), &mut long) != 0;
-        CloseHandle(own);
-        is_told
-    };
+    // SAFETY: the name has room for *long* letters; a handle that is not good is refused.
+    let is_told = unsafe { QueryFullProcessImageNameW(own, 0, name.as_mut_ptr(), &mut long) != 0 };
     is_told.then(|| std::ffi::OsString::from_wide(&name[..long as usize]).into())
 }
 
