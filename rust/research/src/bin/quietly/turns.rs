@@ -265,8 +265,10 @@ mod tests {
     /// Somebody who tells when it has its turn, and keeps it until the other end of the second one is gone.
     fn comes(name: &'static str, looks: bool, tell: Sender<&'static str>) -> Sender<()> {
         let (ends, waits): (Sender<()>, Receiver<()>) = channel();
+        let (starts, runs) = channel();
         spawn(move || {
             let turns = ours("anno_test_turns");
+            starts.send(()).unwrap();
             turns.next(LONG).unwrap();
             if looks { turns.look(LONG) } else { turns.build(LONG) }.unwrap();
             if !looks {
@@ -275,6 +277,7 @@ mod tests {
             tell.send(name).unwrap();
             let _ = waits.recv();
         });
+        hears(&runs);
         sleep(soon());
         ends
     }
@@ -388,9 +391,9 @@ mod tests {
         tell: &Sender<(&'static str, usize, bool)>,
     ) -> Sender<()> {
         let (tell, (ends, waits)) = (tell.clone(), channel::<()>());
+        LINE.lock().unwrap().push(name); // here: the threads may start in another order
         spawn(move || {
             let turns = ours("anno_test_beside");
-            LINE.lock().unwrap().push(name);
             let is_next = |place| {
                 let line = LINE.lock().unwrap();
                 // A long one does not stand in the way of a short one in the first place.

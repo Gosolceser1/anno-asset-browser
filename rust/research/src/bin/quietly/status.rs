@@ -14,7 +14,7 @@ quietly status     who works, who waits and in which order, who takes the memory
 quietly --help     this
 
 Exit code: that of the command; 75: no turn, or ended for memory: ask again; 127: did not start.
-What draws waits by the time that the same command took before; a new one counts as 60 s, and after
+What draws waits by the time that the same command took before; a new one counts as 145 s, and after
 15 minutes it goes before all that asked later. Each job leaves a line in logs/quietly.log.";
 
 const PLACES: [&str; 2] = ["first place", "second place"];
@@ -81,7 +81,7 @@ fn each_job_has_its_line_and_those_that_draw_their_order() {
         "works, second place",
         "held back",
         "waits to draw, number 1 (took 9 s before)",
-        "waits to draw, number 2 (not known, counts as 60 s)",
+        "waits to draw, number 2 (not known, counts as 145 s)",
         "waits (took 70 s before)",
     ];
     assert_eq!(begins, wanted);

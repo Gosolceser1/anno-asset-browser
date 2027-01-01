@@ -517,8 +517,13 @@ fn main() -> ExitCode {
             }
         };
     }
-    match words.peek().and_then(|own| own.to_str()) {
-        None | Some("--help" | "-h") => {
+    // A word that is no text is the name of a program.
+    match words.peek().map(|own| own.to_str().unwrap_or_default()) {
+        None => {
+            println!("{}", status::HELP);
+            return ExitCode::from(2); // a script that lost its command must not count as done
+        }
+        Some("--help" | "-h") => {
             println!("{}", status::HELP);
             return ExitCode::SUCCESS;
         }
@@ -704,17 +709,18 @@ mod tests {
 
     #[test]
     fn a_job_tells_what_it_used_and_which_programs_it_holds() {
-        const NUMBER: u32 = u32::MAX - 7; // no program has it
+        // No program has it, and no other chat that tests at the same time.
+        let number = u32::MAX - std::process::id();
         let busy = ["/c", "for /L %i in (1,1,2000000000) do @rem"];
         let child = Command::new("cmd").args(busy).spawn().unwrap();
-        let job = Job::made(child.as_raw_handle().cast(), Some(NUMBER)).unwrap();
+        let job = Job::made(child.as_raw_handle().cast(), Some(number)).unwrap();
         sleep(Duration::from_secs(3));
         let (gb, seconds) = job.used().unwrap();
-        let held = job::holds(NUMBER);
+        let held = job::holds(number);
         job.ends();
         assert!(gb > 0.0001 && gb < 1.0 && seconds < 5, "{gb} GB, {seconds} s");
         assert!(held.contains(&child.id()), "{held:?}");
-        assert_eq!(job::holds(NUMBER - 1), [NUMBER - 1]);
+        assert_eq!(job::holds(number - 1), [number - 1]);
     }
 
     #[test]

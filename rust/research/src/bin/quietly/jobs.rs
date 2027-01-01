@@ -18,12 +18,15 @@ const WRITES: u32 = 0x4000_0000 | 0x1_0000; // GENERIC_WRITE | DELETE
 /// FILE_SHARE_READ | _WRITE. Not _DELETE: so nobody can take away the line of a job that lives.
 const NOT_TAKEN_AWAY: u32 = 1 | 2;
 const GOES_WITH_ME: u32 = 0x0400_0000; // FILE_FLAG_DELETE_ON_CLOSE
-/// What a command counts as that the record does not know, in seconds.
-pub const UNKNOWN: u64 = 60;
+/// What a command counts as that the record does not know, in seconds: what such jobs took in the middle, counted over
+/// 1,052 jobs that drew until 2026-12-31.
+pub const UNKNOWN: u64 = 145;
 /// So long somebody waits behind shorter ones; then it comes before all that asked later.
 const BEHIND: Duration = Duration::from_mins(15);
 
 pub const WAITS: &str = "waits";
+/// It has its place to draw; what it waits for then is told when it is memory.
+pub const HAS_PLACE: &str = "has its place, waits to begin";
 pub const NO_MEMORY: &str = "waits for memory";
 pub const WORKS: &str = "works";
 pub const HELD: &str = "held back";
@@ -192,10 +195,10 @@ impl Note {
         self.writes();
     }
 
-    /// It has that place from now on, and waits for memory.
+    /// It has that place from now on.
     pub fn has(&self, place: usize) {
         self.own.borrow_mut().places = vec![place];
-        self.is(NO_MEMORY);
+        self.is(HAS_PLACE);
     }
 
     /// Whether nobody else should have this place before it.
