@@ -7116,6 +7116,13 @@ Scope: Anno 117 only, installed `Anno117.exe` build 390 below `0x1478ed000` + sh
 
 ## Job 263 — Anno 117: what the resin worker plays at the tree (subagents ship/exe/docs/refute, 2026-12-31)
 
+**Read again by `checks` in today's exe, 2026-12-31: confirmed 2026-12-31:** the event 183 for who taps resin (0x143d40b62), 184 for his ways
+(0x143d40533), the clock of the scene for every kind but 5 and 6 (0x143d403c5 to 0x143d403ee), the end only when the time is past (0x143d403fd to 0x143d40412), the
+time of a round (0x14372ae98 to 0x14372aead: radius / 0.3 * 1000 + 15000 ms) and the speed 0.25 where no walk is found (0x143d61a61). So the game's readable
+code and files name nothing that he plays at the tree, and **nothing may be drawn there as if the game did it**; what the call at 0x143d40b84 does lies in the protected
+part and is not known. NOT confirmed, and not to be cited: the steps 0x14a276b10 and 0x14a34a3d0 in the rows and in formula 5: both lie above 0x1478ed000, in the
+part nobody reads until the user says yes. NOT read again: the files of the six workers, the resolver 0x14497a740.
+
 Scope: Anno 117 only, installed `Anno117.exe` build 390 below `0x1478ed000`, shipped `maindata` (`assets.xml`, `properties.xml`, `datasets.xml`, 6 worker `.cfg`, building `.cfg`/`.fc`), viewer files read-only. Protected targets (`0x151093d70`, `0x1510cb630`, `0x1547fdb80`) named as call targets only, bodies NOT read/UNKNOWN. No game/viewer run. Source reports: `job263_docs`, `job263_exe`, `job263_ship`, `job263_refute`.
 
 ### Short answer
