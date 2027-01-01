@@ -37,6 +37,14 @@ impl Pattern {
             && self.0.iter().zip(data).all(|(own, byte)| own.is_none_or(|own| own == *byte))
     }
 
+    /// The first four known bytes that stand together, and how far inside.
+    pub fn anchor(&self) -> Option<(usize, [u8; 4])> {
+        self.0.windows(4).enumerate().find_map(|(at, own)| match own {
+            [Some(a), Some(b), Some(c), Some(d)] => Some((at, [*a, *b, *c, *d])),
+            _ => None,
+        })
+    }
+
     /// Does it stand at *address*?
     pub fn is_at(&self, exe: &Exe, address: u64) -> bool {
         exe.offset(address).is_some_and(|at| self.fits(&exe.data[at..]))

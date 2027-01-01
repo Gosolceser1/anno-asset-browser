@@ -39,6 +39,28 @@ fn written(bytes: &[u8], open: Option<usize>, to: &mut String) -> usize {
     bytes.len() - if open.is_some() { 4 } else { 0 }
 }
 
+/// The patterns for *address*, each an instruction longer than the one before, the first with enough known bytes to be
+/// looked for. None where no instruction begins.
+pub fn grown(exe: &Exe, address: u64) -> Vec<String> {
+    let all = flow::instructions(exe, exe.owner(address));
+    let (mut next, mut known) = (address, 0);
+    let (mut text, mut found) = (String::new(), Vec::new());
+    for (_, code) in all.iter().skip_while(|own| own.0 != address) {
+        let bytes = exe.offset(next).and_then(|at| exe.data.get(at..at + code.length));
+        let Some(bytes) = bytes else { break };
+        let Some(own) = Code::read(bytes) else { break };
+        known += written(bytes, open(bytes, &own), &mut text);
+        next += bytes.len() as u64;
+        if known >= FIRST {
+            found.push(text.clone());
+        }
+        if text.len() / 2 > LONGEST {
+            break;
+        }
+    }
+    found
+}
+
 /// The pattern for *address*, and how many other places it fits.
 pub fn of(exe: &Exe, address: u64) -> Result<(String, Vec<u64>), String> {
     let all = flow::instructions(exe, exe.owner(address));

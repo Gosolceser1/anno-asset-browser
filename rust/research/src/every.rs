@@ -13,12 +13,13 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use anno_files::cfg::Node;
-use anno_files::game::{Game, Which};
+use anno_files::game::Which;
 
 use crate::exe::Exe;
 use crate::meant::{self, inside, plain};
 use crate::property::{self, Taken};
-use crate::{about, sources};
+use crate::unpacked::Shipped;
+use crate::{about, map, sources};
 
 const SHOWN: usize = 3; // names of templates and files in a row
 const KEPT: usize = 400; // different values of a tag that are counted
@@ -150,7 +151,7 @@ impl Table {
             set: value("dataset"),
             limits,
             said,
-            area: area.to_owned(),
+            area: area.replace("&amp;", "&"),
         });
         inside(own).for_each(|one| self.describe(one, at, area));
     }
@@ -214,7 +215,7 @@ impl Table {
     }
 
     /// The tags that a game describes; nothing is counted yet.
-    pub fn described(game: &Game) -> Result<Self, String> {
+    pub fn described(game: &Shipped) -> Result<Self, String> {
         let from = meant::source(game.which == Which::Anno117);
         let read = |file: &str| -> Result<String, String> {
             Ok(String::from_utf8_lossy(&game.bytes(file)?).into_owned())
@@ -388,6 +389,30 @@ impl Table {
     }
 }
 
+/// The group of each property by the defaults: the groups of properties.xml have names where those of the description
+/// of Anno 117 have none.
+fn groups(own: &Node, path: &str, to: &mut HashMap<String, String>) {
+    for one in &own.children {
+        match &*one.name {
+            "group" => {
+                let name = one.value("name");
+                let (name, both) = (name.trim(), !path.is_empty());
+                let path = match name {
+                    "" => path.to_owned(),
+                    _ => format!("{path}{}{name}", if both { "/" } else { "" }),
+                };
+                groups(one, &path, to);
+            }
+            "defaultvalues" | "defaultcontainervalues" => {
+                for own in &one.children {
+                    to.entry(own.name.to_lowercase()).or_insert_with(|| path.into());
+                }
+            }
+            _ => groups(one, path, to),
+        }
+    }
+}
+
 /// The files of ours that say a word in a text of their code, by the word in small letters.
 pub fn named(rust: &Path) -> Result<HashMap<String, BTreeSet<String>>, String> {
     let mut found: HashMap<String, BTreeSet<String>> = HashMap::new();
@@ -405,6 +430,13 @@ pub fn shown(names: &BTreeSet<String>) -> String {
     let more = names.len().saturating_sub(SHOWN);
     let own = names.iter().take(SHOWN).map(String::as_str).collect::<Vec<_>>().join(", ");
     if more > 0 { format!("{own} and {more} more") } else { own }
+}
+
+/// In how many functions the value of a tag is used. Empty: the map of the exe does not know its reader.
+fn used(reader: Option<u64>, tag: &str) -> String {
+    let said = reader.and_then(|own| map::loaded()?.said(own, tag));
+    let said = said.and_then(|own| own.split_once("; ").map(|own| own.1.to_owned()));
+    said.unwrap_or_default()
 }
 
 /// What a table that is there already says of each area; it is written by hand and is kept.
@@ -440,7 +472,7 @@ fn told(
         let word = judged.get(area).unwrap_or(&UNSEEN);
         let _ = writeln!(text, "{AREA}{area}\t{all}\t{said}\t{named}\t{word}");
     }
-    text += "tag\tis\tchoices\tlimits\tusual\tassets\tmost say\ttemplates\tthe exe takes it\tinto\tnamed in";
+    text += "tag\tis\tchoices\tlimits\tusual\tassets\tmost say\ttemplates\tthe exe takes it\tinto\tused in\tnamed in";
     text += if is_told { "\tthe game says\n" } else { "\n" };
     for (path, at) in rows {
         let own = &table.tags[at];
@@ -456,8 +488,13 @@ fn told(
         let _ = write!(text, "{path}\t{}\t{}\t{}\t{usual}", is.kind, is.set, is.limits);
         let most = table.common(at, COMMON);
         let exe = taken.get(&at).map_or(String::new(), |own| format!("{:#x}", own.function));
-        let field = taken.get(&at).and_then(|own| own.field.as_deref()).unwrap_or("");
-        let _ = write!(text, "\t{}\t{most}\t{templates}\t{exe}\t{field}\t{files}", own.assets);
+        let field = taken.get(&at).and_then(|own| own.field.as_deref());
+        // A register that was set somewhere before says nothing of the place.
+        let field = field.filter(|own| !own.contains("(set ")).unwrap_or("");
+        // "used in 3 functions: .." from the map of the exe (`map`), where there is one.
+        let used = used(taken.get(&at).map(|own| own.function), &own.name);
+        let _ =
+            write!(text, "\t{}\t{most}\t{templates}\t{exe}\t{field}\t{used}\t{files}", own.assets);
         text += &if is_told { format!("\t{}\n", is.said) } else { "\n".into() };
     }
     text
@@ -471,13 +508,22 @@ pub fn write(
     out: &Path,
     is_told: bool,
 ) -> Result<String, String> {
-    let game = Game::open(folder)?;
+    let game = Shipped::open(folder)?;
     let is_117 = game.which == Which::Anno117;
     let files = anno_files::catalogue::sources(game.which);
     let mut table = Table::described(&game)?;
     let described = table.tags.len() - 1;
     table.walk(&game.bytes(files.properties)?, Of::Defaults);
     table.walk(&game.bytes(files.templates)?, Of::Templates);
+    // The description of Anno 117 has one group without a name for all.
+    let mut known = HashMap::new();
+    groups(&Node::read(&String::from_utf8_lossy(&game.bytes(files.properties)?)), "", &mut known);
+    for own in table.tags.iter_mut().filter(|own| own.above == ROOT) {
+        if let Some(is) = own.is.as_mut().filter(|own| own.area.is_empty()) {
+            let area = known.get(&own.name.to_lowercase());
+            is.area = area.map_or("in no group with defaults", String::as_str).into();
+        }
+    }
     let before = table.entries;
     table.walk(&game.bytes(files.assets)?, Of::Assets);
     let (assets, rows) = (table.entries - before, table.tags.len() - 1);
@@ -541,12 +587,25 @@ mod tests {
     }
 
     #[test]
+    fn a_property_is_in_the_group_that_has_its_defaults() {
+        let own = Node::read(
+            "<P><Groups><Group><Name>Objects</Name><DefaultValues><Farm><A>1</A></Farm></DefaultValues>\
+             <Groups><Group><Name>Animals</Name><DefaultValues><Herd/></DefaultValues></Group></Groups>\
+             </Group></Groups></P>",
+        );
+        let mut found = HashMap::new();
+        groups(&own, "", &mut found);
+        assert_eq!((&*found["farm"], &*found["herd"]), ("Objects", "Objects/Animals"));
+        assert_eq!(found.len(), 2);
+    }
+
+    #[test]
     fn what_is_said_of_an_area_is_kept() {
         let named = HashMap::from([("limit".to_owned(), BTreeSet::from(["a.rs".to_owned()]))]);
         let first = told(&table(), &named, &HashMap::new(), "", false);
         assert!(first.contains("# area\tA\t6\t6\t1\tnobody looked at it yet\n"), "{first}");
         assert!(first.contains(
-            "Farm/Limits/Limit\tInteger\t\tat least 1\t7\t1\t2 (1), 3 (1)\t0\t\t\ta.rs\n"
+            "Farm/Limits/Limit\tInteger\t\tat least 1\t7\t1\t2 (1), 3 (1)\t0\t\t\t\ta.rs\n"
         ));
         let again = told(&table(), &named, &HashMap::new(), &first.replace(UNSEEN, "used"), false);
         assert!(again.contains("# area\tA\t6\t6\t1\tused\n"));

@@ -12,6 +12,7 @@ mod carried;
 mod census;
 mod classes;
 mod code;
+mod confirm;
 mod consumers;
 mod copies;
 mod crosscheck;
@@ -32,13 +33,16 @@ mod lift;
 mod many;
 mod map;
 mod matching;
+mod math;
 mod meant;
+mod name_tables;
 mod named;
 mod notes;
 mod numbers;
 mod patterns;
 mod proof;
 mod property;
+mod rebase;
 mod records;
 mod said;
 mod serializers;
@@ -54,7 +58,10 @@ mod takers;
 mod text;
 mod together;
 mod twins;
+mod unpacked;
+mod up;
 mod uses;
+mod whole;
 mod word;
 mod worded;
 mod written;
@@ -153,6 +160,14 @@ In the exe:
     anno_research 117 sign 0x1426525f0 ...       the fewest bytes from there on that stand nowhere else, ??
                                                  for what an update moves: put beside an address in our
                                                  notes, `pattern` finds the place again in a newer exe
+    anno_research 1800 up 0x140ddbc40            who calls it, who calls those and so on, as a tree
+                                                 (--depth <steps>, default 4); what only a table of
+                                                 functions holds is told with the table and the slot
+    anno_research 1800 confirm <doc.md>          for every address of a doc: does an instruction still
+                                                 begin there, are the texts and bytes of its line there;
+                                                 it lists the lines to read again
+    anno_research 1800 rebase <old exe> <new exe> after an update: where every address of our Rust code
+                                                 is in the new exe, and how it was found
     anno_research 117 number 57.2957795 ...      where a number stands as a constant, and the code that
                                                  takes it
     anno_research 117 class 0x144f7e3c0          a table of functions (one for each class): who names it,
@@ -187,6 +202,17 @@ Fields of a structure, also those below 0x80:
     anno_research 1800 callers 0x140401a70 --uses [--field 0x10]
                                                  what the callers do with what it gives back: which fields
                                                  they read and write, and which numbers they compare with
+    anno_research 1800 whole 0x141100838:t15     one formula written out whole: everything from other lines
+                                                 and blocks put in, down to what the function is given, what
+                                                 it reads, its numbers and its calls; the conditions on the
+                                                 way to it, and each leaf with the instruction that reads
+                                                 it. The address is that of a line of `short`, `:t15` what
+                                                 has that name there; without it all of that line. lerp(a,
+                                                 b, t) is a + (b - a) * t, mix(a, b, t) is (1 - t) * a + t * b
+    anno_research 1800 run 0x144999cf0 xmm0=0..3.2/0.1
+                                                 a row of values: a line for each, a curve to look at
+    `short` and `whole` know the C library's math by what it gives back for fixed numbers; that is kept in
+    tools/Anno1800.exe.math, which can be deleted (--no-run: no function is called to find out)
     anno_research 1800 short 0x141c17090 --to 0x141c17200
                                                  only the lines that the value there is made of;
                                                  --from <address>: what is made of it
@@ -262,6 +288,8 @@ struct Options {
     /// Any width, not only floats; what callers do with what comes back.
     is_any: bool,
     is_uses: bool,
+    /// Nothing of the exe is called to find out what it is.
+    is_still: bool,
     /// The file of the map of settings.
     map: Option<PathBuf>,
     way: Option<slice::Way>,
@@ -269,13 +297,17 @@ struct Options {
     field: Option<u64>,
 }
 
+/// How deep `schema` goes, and how many steps `up` goes.
+const DEPTH: usize = 6;
+const UP: usize = 4;
+
 impl Options {
     fn read(mut words: impl Iterator<Item = String>) -> Result<Self, String> {
         let (mut plain, mut exe, mut out, mut other) = (Vec::new(), None, None, None);
         let (mut span, mut limit) = (None, 60);
-        let (mut depth, mut is_all, mut is_bare) = (6, false, false);
+        let (mut depth, mut is_all, mut is_bare) = (DEPTH, false, false);
         let (mut is_plain, mut is_any, mut is_uses) = (false, false, false);
-        let (mut map, mut way) = (None, None);
+        let (mut map, mut way, mut is_still) = (None, None, false);
         let (mut is_brief, mut is_changed, mut only, mut field) = (false, false, None, None);
         while let Some(word) = words.next() {
             let mut next = || words.next().ok_or(format!("{word}: a value is missing"));
@@ -292,6 +324,7 @@ impl Options {
                 "--plain" => is_plain = true,
                 "--any" => is_any = true,
                 "--uses" => is_uses = true,
+                "--no-run" => is_still = true,
                 "--map" => map = Some(PathBuf::from(next()?)),
                 "--to" => way = Some(slice::Way::To(address(&next()?)?)),
                 "--from" => way = Some(slice::Way::From(address(&next()?)?)),
@@ -328,6 +361,7 @@ impl Options {
             is_changed,
             is_plain,
             is_any,
+            is_still,
             is_uses,
             map,
             way,
@@ -386,7 +420,14 @@ fn installed_exe(name: &str) -> Option<PathBuf> {
     let programs = PathBuf::from(std::env::var_os("ProgramFiles(x86)")?);
     let games = std::fs::read_dir(programs.join("Steam/steamapps/common")).ok()?.flatten();
     let own = games.map(|own| own.path().join("Bin/Win64").join(name)).find(|own| own.is_file())?;
-    eprintln!("{}: the installed game's", own.display());
+    // One question asks for it several times; once is enough to know which file answers.
+    static SAID: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    if let Ok(mut said) = SAID.lock()
+        && !said.contains(&own)
+    {
+        eprintln!("{}: the installed game's", own.display());
+        said.push(own.clone());
+    }
     Some(own)
 }
 
@@ -404,7 +445,12 @@ fn project() -> Result<PathBuf, String> {
         .flatten()
         .flat_map(|start| start.ancestors().map(PathBuf::from).collect::<Vec<_>>())
         .find(|folder| folder.join("docs").is_dir() && folder.join("rust/Cargo.toml").is_file())
-        .ok_or("the project's folder with docs and rust: not found".into())
+        .ok_or(
+            "this question also looks into our notes and our code, in the project's folder with docs and rust: that is \
+             neither above this program nor above the folder it was started in. Start it there, or ask what needs only \
+             the exe (`code`, `short`, `callers`) with --exe"
+                .into(),
+        )
 }
 
 /// All that is known of each of the values.
@@ -440,7 +486,7 @@ fn property(options: &Options) -> Result<String, String> {
     let mut told = String::new();
     for number in ["1800", "117"].into_iter().filter(|own| [own, "both"].contains(&&*options.game))
     {
-        let game = anno_files::game::Game::open(&installed_folder(number)?)?;
+        let game = unpacked::Shipped::open(&installed_folder(number)?)?;
         let exe = match &options.exe {
             Some(path) => Exe::open(path)?,
             None => installed(number)?,
@@ -474,7 +520,7 @@ fn asset(options: &Options) -> Result<String, String> {
     let mut told = String::new();
     for number in ["1800", "117"].into_iter().filter(|own| [own, "both"].contains(&&*options.game))
     {
-        let game = anno_files::game::Game::open(&installed_folder(number)?)?;
+        let game = unpacked::Shipped::open(&installed_folder(number)?)?;
         let files = asset::Files::read(&game)?;
         let known = asset::Known::of(&files)?;
         let none = |_: &str, _: &str| String::new();
@@ -556,6 +602,9 @@ impl Lines<'_> {
 
 fn run() -> Result<String, String> {
     let options = Options::read(std::env::args().skip(1))?;
+    if let Ok(own) = std::env::current_exe() {
+        unpacked::keeps_beside(&own);
+    }
     if options.what == "about" {
         // The names from the database are those of one exe: with both games asked, none.
         if options.game != "both" {
@@ -580,14 +629,23 @@ fn run() -> Result<String, String> {
             .map(|at| u8::from_str_radix(digits.get(at..at + 2)?, 16).ok())
             .collect();
         let exe = Exe::of_code(&bytes.ok_or("wanted: the bytes of instructions, as hex digits")?);
-        return brief::told(&exe, exe.sections[0].start, &notes::Notes::default(), true);
+        let start = exe.sections[0].start;
+        let told = brief::told(&exe, start, &notes::Notes::default(), true)?;
+        return Ok(told + &typed(&exe, start, digits.len() as u64 / 2));
     }
     let exe = options.open()?;
     let path = options.path()?;
     known::load(&path);
     carried::load(&path);
-    if !options.is_plain && options.game == "1800" && options.what == "short" {
+    if !options.is_plain
+        && options.game == "1800"
+        && matches!(options.what.as_str(), "short" | "whole")
+    {
         map::load(&exe, &options.map_file(&path));
+    }
+    if !options.is_plain && matches!(options.what.as_str(), "short" | "whole") {
+        let file = options.map_file(&path).with_extension("math");
+        math::load(&exe, &path, file, !options.is_still);
     }
     let mut told = String::new();
     let mut lines = Lines { exe: &exe, span: options.span, lines: Vec::new() };
@@ -614,6 +672,18 @@ fn run() -> Result<String, String> {
             return each(&exe, &options, one);
         }
         "short" => return in_short(&exe, &options),
+        "whole" => {
+            return many::told(
+                &options.asked(TOGETHER),
+                |own| whole::told(&exe, own),
+                |_, _| String::new(),
+            );
+        }
+        "tries" => {
+            let all =
+                options.values.iter().map(|own| address(own)).collect::<Result<Vec<_>, _>>()?;
+            return called::tries(&exe, &path, &all);
+        }
         "callers" => {
             let limit = options.limit.min(24);
             let field = options.field.map(|own| own as i64);
@@ -670,6 +740,26 @@ fn run() -> Result<String, String> {
             let none = |_: &str, _: &str| String::new();
             let one = |own: &str| consumers::told(&exe, own, &notes, options.is_brief);
             return many::told(&options.asked(1), one, none);
+        }
+        "up" => {
+            let notes = our_notes(&options);
+            let depth = if options.depth == DEPTH { UP } else { options.depth };
+            return each(&exe, &options, |own| up::told(&exe, address(own)?, depth, &notes));
+        }
+        "confirm" => {
+            return options.values.iter().map(|own| confirm::told(&exe, Path::new(own))).collect();
+        }
+        "rebase" => {
+            let [old, new, rust @ ..] = &options.values[..] else {
+                return Err("wanted: the old exe, the new exe".into());
+            };
+            let rust = match rust {
+                [own] => PathBuf::from(own),
+                _ => project()?.join("rust"),
+            };
+            let other = if options.game == "117" { "1800" } else { "117" };
+            let (old, new) = (Exe::open(Path::new(old))?, Exe::open(Path::new(new))?);
+            return rebase::told(&old, &new, &rust, other);
         }
         "sign" => {
             return each(&exe, &options, |own| Ok(sign::told(&exe, address(own)?)));
@@ -745,6 +835,39 @@ fn in_short(exe: &Exe, options: &Options) -> Result<String, String> {
     many::told(&options.asked(TOGETHER), one, head)
 }
 
+/// How typed bytes were cut into instructions, and what stands outside of them: one byte too many makes others of all
+/// that come after it.
+fn typed(exe: &Exe, start: u64, many: u64) -> String {
+    let (mut told, mut at, mut is_back) =
+        (String::from("the bytes as instructions:"), start, false);
+    let all: BTreeMap<u64, decode::Code> = flow::instructions(exe, start).into_iter().collect();
+    while let Some(own) = all.get(&at).filter(|_| at < start + many) {
+        let from = exe.offset(at).unwrap_or(0);
+        let bytes = &exe.data[from..from + own.length];
+        let bytes: Vec<String> = bytes.iter().map(|own| format!("{own:02x}")).collect();
+        let _ = write!(told, " {}", bytes.concat());
+        is_back = own.map == 0 && matches!(own.opcode, 0xC2 | 0xC3);
+        at += own.length as u64;
+    }
+    if at < start + many {
+        let _ = write!(told, "; not gone through: the last {}", start + many - at);
+    }
+    if !is_back {
+        told += "; NO RETURN at the end: a byte too many or too few, or only a part of a function";
+    }
+    let read = blocks::Read::new(exe, start);
+    let outside = read.lifter.read_by.keys().filter_map(|own| {
+        let formula::Node::Load(address, _) = read.lifter.pool.node(*own) else { return None };
+        read.lifter.pool.is_number(address).filter(|own| !(start..start + many).contains(own))
+    });
+    let outside: BTreeSet<String> = outside.map(|own| format!("{own:#x}")).collect();
+    if !outside.is_empty() {
+        let all: Vec<String> = outside.into_iter().collect();
+        let _ = write!(told, "; it reads {}, which is not among these bytes", all.join(", "));
+    }
+    told + "\n"
+}
+
 /// The same question for each of the addresses.
 fn each(
     exe: &Exe,
@@ -767,7 +890,12 @@ fn in_archives(options: &Options) -> Option<Result<String, String>> {
         ("lacks", [folder, out]) => lacks::write(folder, out),
         ("settings", [folder, rust, out, how @ ..]) if how.len() < 2 => {
             let is_told = how.first().is_some_and(|own| *own == Path::new("said"));
-            options.open().and_then(|exe| every::write(folder, &exe, rust, out, is_told))
+            options.open().and_then(|exe| {
+                if options.game == "1800" {
+                    map::load(&exe, &options.map_file(&options.path()?));
+                }
+                every::write(folder, &exe, rust, out, is_told)
+            })
         }
         ("settings", _) => Err("wanted: the folder of a game, our folder rust, a file".into()),
         ("sweep", [what, folder, out]) => sweeps::write(&what.to_string_lossy(), folder, out),
@@ -1187,7 +1315,10 @@ fn differ(exe: &Exe, options: &Options) -> Result<String, String> {
     let one = |value: &String| {
         let wanted = address(value)?;
         let found = all.iter().find(|own| own.address == wanted);
-        found.ok_or(format!("{value}: no table that code names"))
+        found.ok_or(format!(
+            "{value}: no table of functions that code names. Wanted: the addresses of two or more of them, as \
+             `class <address of a function>` tells the tables that a function is in"
+        ))
     };
     let tables = options.values.iter().map(one).collect::<Result<Vec<_>, String>>()?;
     let rows = classes::differing(&tables);
@@ -1280,7 +1411,8 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(problem) => {
-            eprintln!("{}", problem.trim_end());
+            // On the same way as the answers, so that it is seen also where the other one is thrown away.
+            println!("NO ANSWER: {}", problem.trim_end());
             ExitCode::from(2)
         }
     }

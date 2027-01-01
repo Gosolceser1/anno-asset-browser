@@ -98,6 +98,35 @@ pub fn code_refs(exe: &Exe, target: u64) -> Vec<(u64, &'static str)> {
     })
 }
 
+/// Every address of the *span* that an instruction names, and where: counted from behind itself, or from the beginning
+/// of the program beside an index (`[base + index * 8 + table]`).
+pub fn uses_in(exe: &Exe, span: std::ops::Range<u64>) -> Vec<(u64, u64)> {
+    let data = &exe.data;
+    exe.search(true, |range, section| {
+        let address = |at: usize| section.start + (at - section.offset) as u64;
+        let end = (section.offset + section.size).min(data.len()).saturating_sub(6);
+        let one = |at: usize| {
+            let (modrm, sib) = (data[at], data[at + 1]);
+            let (is_relative, from) = match modrm & 0xC7 {
+                0x05 => (true, at + 1),
+                0x84 if sib != 0x24 => (false, at + 2),
+                _ => return None,
+            };
+            let there = i32::from_le_bytes(data[from..from + 4].try_into().ok()?);
+            let to = |counted: u64| counted.wrapping_add_signed(i64::from(there));
+            let near = if is_relative { to(address(from + 4)) } else { to(exe.base) };
+            if !(span.start..span.end + 4).contains(&near) {
+                return None;
+            }
+            let first = Instruction::before(data, at).first;
+            let size = Code::read(&data[first..])?.length;
+            let exact = if is_relative { to(address(first + size)) } else { near };
+            (first + size >= from + 4 && span.contains(&exact)).then(|| (exact, address(first)))
+        };
+        (range.start.max(section.offset + 1)..range.end.min(end)).filter_map(one).collect()
+    })
+}
+
 /// A constant that an instruction takes: where, what it does with it, the constant's address
 /// and the four floats there.
 pub type Constant = (u64, &'static str, u64, [f32; 4]);
