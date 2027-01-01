@@ -10,6 +10,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+### Fixed
+- In both games, daylight advances at 0.1× speed and holds steady when paused.
+
 ### Changed
 - Build mode help explains that right-click removes buildings from the current scene.
   This action has no effect on your in-game stock.

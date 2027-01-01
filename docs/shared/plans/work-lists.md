@@ -36,6 +36,14 @@ worth as much as who wrote it (`AGENTS.md`, section 3: what is decoded already i
 
 ### Active team for 2027-01-01
 
+| Role | Started by | Harness reported by the agent | Runtime family | Runtime variant and effort |
+|---|---|---|---|---|
+| main | user | Codex desktop | GPT-6 | unknown |
+| drawing | main | Codex desktop | GPT-6 | unknown |
+| files | main | Codex desktop | GPT-6 | unknown |
+| shows | main | Codex desktop | GPT-6 | unknown |
+| checks | main | Codex desktop | GPT-6 | unknown |
+
 The user started main in Codex desktop. Main delegated drawing, files, shows and checks
 through Codex. The user supplied **Astra, Extra High** as this run's display label.
 The session identifies the model family as GPT-6. The display label in signatures is
@@ -98,7 +106,10 @@ scripts refer to retired scratch folders and other sessions. Do not start those 
 Main (Codex Astra, Extra High), 2027-01-01. Project references only. Files inventoried its
 own settings leads, which main has not independently verified.
 
-**How a note is signed.** Name, model and effort in brackets, then the date: `main (Fable 5.2, Max), 2026-12-31`;
+**How a note is signed.** Include the role, harness, model, effort and date, as in
+`main (Codex desktop, Astra, Extra High), 2027-01-01`. The roster records the source
+of each label. Use `unknown` for missing details. Historical signatures include
+`main (Fable 5.2, Max), 2026-12-31`;
 `confirmed 2026-12-31 by checks (Opus 5.6, Medium)`; `WRONG, 2026-12-31, drawing (Opus 5.6, Medium): <what stands there>`;
 `deepseek (DeepSeek V4.1 Flash, Max), 2026-12-31`; what a subagent read and its parent did not read again: `deepseek's subagent,
 not read again by deepseek`. This holds for whatever tells a finding or a verdict that others may build on: an entry in a doc, a
@@ -612,6 +623,17 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+- [x] main (Codex Astra, Extra High), 2027-01-01. W323 daylight merged in
+  `92d3f793` after review by checks (Codex Astra, Extra High), 2027-01-01.
+  Shows and checks verified both object tours at 0.1×, from 13:00 to 13:03,
+  then two stopped readings at 13:03. Main did not repeat the tours. Zero
+  islands tested. Animation timing and real-time calibration remain open.
+- [>] main (Codex Astra, Extra High), 2027-01-01. F316b and F316c merged
+  as `07c0e71c` and `942b27b0`. All 137 Anno 1800 rows pass validation.
+  Matching now handles the minimum signed value. Files reports that the
+  same-executable test recovered 136 of 137 rows. F316d follows the missing
+  HasMotorizingModulePlaced proof. Also require an explicit error when a
+  requested fields file cannot be read or decoded.
 - [>] main (Codex Astra, Extra High), 2027-01-01. Research CLI changes merged as
   `8628d43f`, approved by checks (Codex Astra, Extra High), 2027-01-01. The two typos
   `117 assset 144837` and `1800 fieldz` produce one line each and exit 2.
