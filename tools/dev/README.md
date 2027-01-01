@@ -24,6 +24,10 @@ job C17; build them from `rust/binja` and `rust/binja-host`); `anno_radius.exe` 
 never tried there). `anno_research.exe` looks for the games where Steam installs them by default; `--exe <file>` names
 another place.
 
+Each download reflects its release tag. Check its `DOWNLOAD.txt` before using examples
+from a newer checkout. The version printed by `quietly --version` is the Rust package
+version and does not identify the app release.
+
 ## What each one is for
 
 | Script | Purpose |
@@ -83,6 +87,35 @@ The last command identifies Anno 117's “Phase 2 - Eruption” and lists its pr
 If you type `117 assset 144837`, the tool suggests `asset`. For `1800 fieldz` it
 suggests `field` or `fields`. Both typos exit with code 2. Run the corrected command
 yourself.
+
+### Checking command arguments and incomplete runs
+
+checks (Codex desktop, Astra, Extra High), 2027-01-01. Source through `0a01f208`.
+In these PowerShell examples, substitute your own executable paths and frame folder.
+
+```powershell
+tools/dev/anno_research.exe 117 fields docs/anno117/engine/names/FIELDS.tsv
+tools/dev/anno_research.exe 1800 rebase old/Anno1800.exe new/Anno1800.exe rust
+tools/dev/quietly.exe --version
+tools/dev/anno_screen.exe --help
+tools/dev/quietly.exe look tools/dev/anno_film.exe frames scene.mp4 12.5 1080
+```
+
+- `fields` accepts one optional TSV path. After the two executables, `rebase` accepts
+  one optional Rust folder. Extra paths or an unreadable field table give exit code 2.
+- Run `quietly status`, `--help`, `-h` or `--version` alone. Extra words give exit code 2.
+- For a timed screen measurement use `anno_screen.exe <decimal-window-handle> 5`.
+  The window must be open and the duration finite and positive. A failed table
+  write is reported.
+- Film bitrate in megabits per second must fit 1 through 4,294,967,295 bits per
+  second. Height must be at least two pixels and the frame must fit the encoder
+  buffer. Numbered scene folders take priority and skipped root frames are counted.
+- For `anno_bench leaks`, try `--rounds 4 --limits 5,5,1,0.3`. A timeout or a
+  short opening count fails even when the completed rounds look stable. Read
+  `told.txt` for partial results. Limits must be finite. For both `leaks` and
+  `shows`, use a nonempty list and positive repetitions and durations.
+- If saving a successful `bn.exe` answer fails, retry with the same ID as described
+  in [Binary Ninja instructions](binja/README.md#retrying-an-answer).
 
 For the games and for Blender:
 

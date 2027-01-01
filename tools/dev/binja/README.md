@@ -40,6 +40,20 @@ Copy-Item tools\dev\binja\anno_binja_host.dll "$env:APPDATA\Binary Ninja\plugins
 Set-Content "$env:APPDATA\Binary Ninja\plugins\anno_binja_host.txt" "$PWD\tools" -Encoding utf8
 ```
 
+## Retrying an answer
+
+checks (Codex desktop, Astra, Extra High), 2027-01-01. Client change in `6515ebb2`.
+If a successful answer cannot be written to the output file or console, the client
+keeps it and prints its ID. Choose a writable destination and use the reported ID.
+
+```powershell
+$answerId = Read-Host 'Answer ID'
+tools\dev\bn.exe "out=$env:TEMP\calls-$answerId.txt" answer $answerId
+```
+
+Successful delivery removes the queued answer. A server error is reported and consumed.
+The retry only retrieves an existing answer and does not submit the question again.
+
 ## Use
 
 ```powershell
