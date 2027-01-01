@@ -14,6 +14,9 @@ logs/
 *.exe.map
 *.exe.known
 *.exe.carried
+*.exe.math
+# The settings that the research tool unpacks beside itself at the first question (about 300 MB, made anew)
+/tools/dev/*.settings
 # Game files that were extracted into the top folder
 /cloud_01
 /perlin_noise
