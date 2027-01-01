@@ -88,6 +88,8 @@ pub struct Ground {
     pub files: Vec<String>,
     /// They lie along a direction (`Polygon/IsDirected`).
     pub is_directed: bool,
+    /// The .cfg files of the walls along its edge (`Polygon/FencePath`), by their names; empty: it has none.
+    pub walls: Vec<String>,
 }
 
 #[derive(Debug, Default)]
@@ -134,6 +136,8 @@ pub struct Catalogue {
     named: Vec<(String, Vec<i64>)>,
     /// Where each of them is in `named`.
     places: HashMap<String, usize>,
+    /// The template of the first asset of each of them, in the order of `named`.
+    templates: Vec<String>,
     /// Which look of a thing each of them is, and who else has it.
     pub looks: Looks,
 }
@@ -155,6 +159,8 @@ struct Asset {
     /// Anno 117: the folder of the pieces from which its ground is laid (Polygon/Path), without a line at its end. A quay,
     /// a field or a fence of a pasture names no .cfg, only this.
     folder: String,
+    /// The same of the walls along its edge (Polygon/FencePath); None: it does not say.
+    wall: Option<String>,
     /// Its pieces lie along a direction (Polygon/IsDirected); None: it does not say.
     is_directed: Option<bool>,
     /// Its pieces are beds of a farm (Polygon/Category is Field); None: it does not say.
@@ -262,6 +268,12 @@ fn of_node(guid: i64, base: i64, node: &Node, game: &Game) -> Asset {
                 if own.is_empty() { String::new() } else { resolved("", own.trim_end_matches('/')) }
             }
         },
+        wall: match at(node, &["values", "polygon", "fencepath"]).trim() {
+            own if game.which == Which::Anno117 && !own.is_empty() => {
+                Some(resolved("", own.trim_end_matches('/')))
+            }
+            _ => None,
+        },
         is_directed: match at(node, &["values", "polygon", "isdirected"]).trim() {
             "" => None,
             own => Some(own == "1"),
@@ -331,6 +343,7 @@ impl Asset {
             self.looks.clone_from(&from.looks);
         }
         self.is_directed = self.is_directed.or(from.is_directed);
+        self.wall = self.wall.take().or_else(|| from.wall.clone());
         self.is_field = self.is_field.or(from.is_field);
         self.fall = self.fall.or(from.fall);
         self.destroyed.fills(&from.destroyed);
@@ -369,6 +382,7 @@ fn inherit(assets: &mut [Asset]) {
                 own.looks.clone_from(&from.looks);
             }
             own.is_directed = own.is_directed.or(from.is_directed);
+            own.wall = own.wall.take().or_else(|| from.wall.clone());
             own.is_field = own.is_field.or(from.is_field);
             own.fall = own.fall.or(from.fall);
             own.opens.fill(&from.opens);
@@ -892,11 +906,13 @@ impl Catalogue {
         others.sort_unstable();
         let mut files: Vec<(String, Vec<i64>)> = Vec::new();
         let mut places: HashMap<String, usize> = HashMap::new();
+        let mut first_templates: Vec<String> = Vec::new();
         for one in &assets[..of_main] {
             for file in &one.files {
                 let place = *places.entry(file.clone()).or_insert(files.len());
                 if place == files.len() {
                     files.push((file.clone(), Vec::new()));
+                    first_templates.push(one.template.clone());
                 }
                 files[place].1.push(one.guid);
             }
@@ -973,7 +989,7 @@ impl Catalogue {
                 lasts.entry(file.clone()).or_insert(one.lasts); // the first asset with it
             }
         }
-        let grounds = grounds(&assets);
+        let grounds = grounds(&assets, game);
         let mut things = things(&assets, &shown, &by_template);
         let mut names_told = None;
         match other {
@@ -1021,12 +1037,18 @@ impl Catalogue {
             opens_usual,
             named: files,
             places,
+            templates: first_templates,
         })
     }
 
     /// The assets that show the file *cfg*, in the order of assets.xml.
     pub fn assets_of(&self, cfg: &str) -> &[i64] {
         self.places.get(cfg).map_or(&[], |&place| &self.named[place].1)
+    }
+
+    /// The template of the first asset that shows the file *cfg*, such as "Portrait"; None: no asset names that file.
+    pub fn template_of(&self, cfg: &str) -> Option<&str> {
+        self.places.get(&cfg.to_lowercase()).map(|&place| self.templates[place].as_str())
     }
 
     /// The .cfg files that assets name, in the order of assets.xml.
@@ -1286,9 +1308,19 @@ fn laid_of(assets: &mut [Asset], game: &Game) {
     }
 }
 
+/// The .cfg files of a *folder*, by their names.
+fn lying_in(folder: &str, game: &Game) -> Vec<String> {
+    let is_there = |own: &&str| {
+        own.ends_with(".cfg") && own.rsplit_once('/').is_some_and(|own| own.0 == folder)
+    };
+    let mut found: Vec<_> = game.names().filter(is_there).map(str::to_owned).collect();
+    found.sort_unstable();
+    found
+}
+
 /// What opens as an area. A field does not, though the game lays it so too: who opens one wants to see the bed, and it is
 /// laid round its farm (`modules`).
-fn grounds(assets: &[Asset]) -> HashMap<String, Ground> {
+fn grounds(assets: &[Asset], game: &Game) -> HashMap<String, Ground> {
     let lies_there = |own: &Asset| {
         let within = |file: &String| file.rsplit_once('/').is_some_and(|at| at.0 == own.folder);
         own.is_field != Some(true) && !own.folder.is_empty() && own.files.iter().all(within)
@@ -1297,7 +1329,10 @@ fn grounds(assets: &[Asset]) -> HashMap<String, Ground> {
     for own in assets.iter().filter(|own| lies_there(own)) {
         let Some(first) = own.files.first() else { continue };
         let is_directed = own.is_directed.unwrap_or(false);
-        let ground = || Ground { files: own.files.clone(), is_directed };
+        let ground = || {
+            let walls = own.wall.as_ref().map_or_else(Vec::new, |own| lying_in(own, game));
+            Ground { files: own.files.clone(), is_directed, walls }
+        };
         found.entry(first.clone()).or_insert_with(ground); // the first asset with it
     }
     found
@@ -1425,6 +1460,7 @@ mod tests {
             icon,
             files: vec![file.into()],
             folder: String::new(),
+            wall: None,
             is_directed: None,
             is_field: None,
             looks: Vec::new(),
@@ -1605,7 +1641,7 @@ mod tests {
             laid.iter().for_each(|own| *kinds.entry(own.template.as_str()).or_default() += 1);
             println!("  {} laid from pieces: {kinds:?}", laid.len());
             let mut areas: std::collections::BTreeMap<(&str, bool), usize> = Default::default();
-            let own = grounds(&assets);
+            let own = grounds(&assets, &game);
             for one in &laid {
                 *areas.entry((&one.template, own.contains_key(&one.files[0]))).or_default() += 1;
             }
@@ -1706,6 +1742,22 @@ mod tests {
     }
 
     /// Each language of both games: the rows are those of the English list, and what the second file costs.
+    #[test]
+    #[ignore = "needs the games"]
+    fn portraits_say_their_template() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let own = Catalogue::read_in(&game, None).unwrap();
+            assert_eq!(own.named.len(), own.templates.len());
+            let all: Vec<&str> =
+                own.named().filter(|cfg| own.template_of(cfg) == Some("Portrait")).collect();
+            println!("PORTRAITS {:?}: {} files, such as {:?}", game.which, all.len(), all.first());
+            assert!(!all.is_empty());
+            assert_eq!(own.template_of(&all[0].to_uppercase()), Some("Portrait"));
+            assert_eq!(own.template_of("no such.cfg"), None);
+        }
+    }
+
     #[test]
     #[ignore = "needs the games"]
     fn every_language_has_the_rows_of_the_english_list() {

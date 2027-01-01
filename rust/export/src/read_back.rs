@@ -61,10 +61,15 @@ fn wanted(game: &Game, order: &Order) -> Counts {
     let all = whole(order.name, &order.around, &wish, game).all;
     let (day, animations) = (Hour::plain(false), Animations::open(game).unwrap());
     let mut own = Counts::default();
+    let read = |part: &Part| rdm::read(&game.bytes(&part.mesh).unwrap(), true).unwrap();
+    let cutting = all.iter().filter(|own| cuts::is_any(own) && cuts::stays(own));
+    let holes: Vec<_> = cutting.flat_map(|own| cuts::of(own, &read(own))).collect();
     for part in all.iter().filter(|own| own.time_slices.iter().all(|&own| day.shows(own))) {
         let model = match part.kind {
-            Kind::Decal => shapes::flat_square(),
-            _ => rdm::read(&game.bytes(&part.mesh).unwrap(), true).unwrap(),
+            Kind::Decal => {
+                cuts::square(part, &holes).map_or_else(shapes::flat_square, |own| (*own).clone())
+            }
+            _ => read(part),
         };
         own.said.extend(model.meshes.iter().flat_map(|own| &own.colors));
         let is_seen =
@@ -208,6 +213,7 @@ fn differs(game: &Game, name: &str, mounts: &[Mount]) -> Option<String> {
         parts: None,
         random: &|| 0,
         side: Some(256),
+        flats: &[],
     };
     let (file, report) = made(game, &order, &AtomicBool::new(false), |_| {}).unwrap();
     if let Ok(folder) = std::env::var("ANNO_GLB") {
@@ -263,6 +269,7 @@ fn a_hole_counts_only_when_its_mesh_cannot_be_read() {
             parts: None,
             random: &|| 0,
             side: Some(256),
+            flats: &[],
         };
         let counts = |is_broken: bool| {
             let mut own = Maker::new(&game, &order);
@@ -358,6 +365,7 @@ fn each_way_of_the_wind_is_in_a_file() {
                 parts: None,
                 random: &|| 0,
                 side: Some(256),
+                flats: &[],
             };
             let started = std::time::Instant::now();
             let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
@@ -423,6 +431,7 @@ fn windows_that_shine_by_night_are_in_a_file() {
                 parts: None,
                 random: &|| 0,
                 side: Some(256),
+                flats: &[],
             };
             let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
             if let Ok(folder) = std::env::var("ANNO_GLB") {
@@ -482,6 +491,7 @@ fn depth_by_heights_is_in_a_file() {
                 parts: None,
                 random: &|| 0,
                 side: Some(256),
+                flats: &[],
             };
             let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
             if let Ok(folder) = std::env::var("ANNO_GLB") {
@@ -539,6 +549,7 @@ fn pictures_over_pictures_are_in_a_file() {
                     parts: None,
                     random: &|| 0,
                     side: Some(512),
+                    flats: &[],
                 };
                 let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
                 if let Ok(folder) = std::env::var("ANNO_GLB") {

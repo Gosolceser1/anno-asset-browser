@@ -25,6 +25,9 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Second pictures, rooms, and pictures that change or slide in Blender (F60, step 3, 2026-12-31)](#second-pictures-rooms-and-pictures-that-change-or-slide-in-blender-f60-step-3-2026-12-31)
 - [The scene in Blender against the viewer (2026-12-31)](#the-scene-in-blender-against-the-viewer-2026-12-31)
 - [Smoke, fire and sparks in Blender (F60, step 4, 2026-12-31)](#smoke-fire-and-sparks-in-blender-f60-step-4-2026-12-31)
+- [Holes in the ground in Blender (F60, 2026-12-31)](#holes-in-the-ground-in-blender-f60-2026-12-31)
+- [People walk in Blender (F60, 2026-12-31)](#people-walk-in-blender-f60-2026-12-31)
+- [Laid streets and areas in Blender (F60, 2026-12-31)](#laid-streets-and-areas-in-blender-f60-2026-12-31)
 - [Every movement as an action (F60, step 5, 2026-12-31)](#every-movement-as-an-action-f60-step-5-2026-12-31)
 - [Sounds as speakers (F60, step 6, 2026-12-31)](#sounds-as-speakers-f60-step-6-2026-12-31)
 
@@ -35,9 +38,14 @@ Inside a section, entries are in the order they were written; a later one can co
   other way). Blender and glTF expect it to count up. Neither `add_normal` (`shaders/shader_node_templates.py`) nor the normal
   map builder in `glb_materials.py` turns it, so light from above would shade bumps as dents. Read back from a saved `.blend`: green
   goes into the Normal Map node unturned. Not yet looked at in a Blender picture; a fix changes every exported material. The rocks' stone is not affected, it has its own turned direction.
-- OPEN 2026-12-24: the round-trip check says OK when props are missing; it does not count the add-on's warnings.
+- SOLVED 2026-12-31, was OPEN 2026-12-24: the round-trip check said OK when props were missing. What the add-on cannot bring in (a model, a prop, a sub-file) it
+  now tells as an error, not as a warning; `open_model.py` keeps what it tells, and `blender_check.py` fails with "N parts are missing" and their names. Its other
+  warnings are listed. For a finished GLB the check counts the meshes of the file against those of the scene. A part that the game itself does not ship counts too.
 - SOLVED 2026-12-30 ("Depth by a map of heights in Blender"), was OPEN, from "Open in Blender looked soft and flat (2026-12-23)": parallax depth (`cParallaxScale`, 117 `functions_parallax.fxh`) is not drawn in Blender.
-- OPEN, from the same section: `cEmissiveColor` is not made linear in the add-on, because its glow strength (x10) is itself an invented preview value. LEAD (2026-12-23): 117's `globals.xml` has `GlowFactor` 10, but the engine also multiplies by `GlowBrightness` ^ 2.2 (see "Glow strength of both games" in rendering-and-materials.md); the add-on is unchanged.
+- SOLVED 2026-12-31: the glow strength x10 of the add-on was invented and is gone (`add_emission` in `shaders/shader_node_templates.py`: 0). It was for windows by
+  night and shone by day, which no game does. The real strength stands in the program of each game, which an add-on cannot read: "Open in Blender" brings it
+  (`blender_night.py`, "Windows by night, brighter gusts and small waves in Blender"); a .cfg imported by the add-on alone has dark windows. What follows is the old note.
+- Was OPEN, from the same section: `cEmissiveColor` is not made linear in the add-on, because its glow strength (x10) is itself an invented preview value. LEAD (2026-12-23): 117's `globals.xml` has `GlowFactor` 10, but the engine also multiplies by `GlowBrightness` ^ 2.2 (see "Glow strength of both games" in rendering-and-materials.md); the add-on is unchanged.
 - OPEN, from the same section: custom normals of a mesh modelled from scratch (no `anno_keep_normals` property) are bent when it is exported to RDM.
 - OPEN, from "The same joint rule in Blender exports (2026-12-20, sixteenth pass)": a ready-made `<model>_a_<clip>.glb` beside the model is used as it is.
 
@@ -192,6 +200,9 @@ Blender is developed at projects.blender.org.
   the domain `POINT` (`mesh.attributes.new(name, type, 'POINT')`), with no option to switch on. So `_WIND` and the like need nothing
   from our add-on but to be written into the GLB. `COLOR_n` becomes a `BYTE_COLOR` colour attribute (`Color`, `Color.001`): bytes, so
   not the place for exact numbers.
+- **Appearing and disappearing in a GLB (2026-12-31).** glTF has official extensions for it
+  ([KHR_node_visibility](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_node_visibility), moved by KHR_animation_pointer, in steps). The importer of the
+  installed Blender 5.3 does not read it: in its folder `blender/imp` nothing names that extension, and the exporter only has a remark on it ("in the future"); KHR_animation_pointer itself it reads. So our add-on goes on setting it itself.
 - **Extras arrive as custom properties.** `blender/com/extras.py`, `set_extras`: each key of a glTF `extras` dict is written as a
   custom property on the mesh, the object and the bones (`blender/imp/node.py`, `create_object`). Option `import_scene_extras`
   (default on; read from a summary, not the raw line). What the export puts there for particles and materials can be read back
@@ -484,6 +495,50 @@ shown at once, forward and backward.
   water, when an effect comes and goes by a condition, and the effects that people have with them. NOT done: the soft edge where
   smoke meets a wall, thinning from afar, the shadow of smoke in itself, the light of lamps on it by the games' own rule (Blender's
   own light falls on it).
+
+## Holes in the ground in Blender (F60, 2026-12-31)
+
+Pools, pits and docks have models that cut the ground open (`CUT_OUT_TERRAIN`). The pictures that the games paint on their terrain lay over
+them in the file. Now each such picture (`decal_terrain.fx`, no other decal) is written as what is left of its square between the holes
+(`rust/export/src/cuts.rs`), with the same triangles as in the window: seen from above, by `anno_files::holes`, which both use. A picture that
+lies whole in a hole is left out and told. NOT there: a hole that opens only at times or moves with something (told), and holes in water: the file
+has no water around an object.
+
+Measured over every object with such a model: Anno 1800 387 objects with 343 cut pictures, 2 pictures whole in a hole; Anno 117 472 with 397, 1
+whole in a hole, 5 objects whose holes come and go. At points of a grid the cut picture and the holes agree up to the grid's own
+fineness. Looked at beside the window: steelworks heavy_02 and the marsh drainage pump.
+
+## People walk in Blender (F60, 2026-12-31)
+
+Until now everybody stood at the first moment of their way. `rust/export/src/walks.rs` asks the viewer's own people (`anno_files::people`) for
+the whole way and puts it into the GLB, at the node of each of them, as `annoRda.walks`: a lead that is seen once and then a round
+that comes again and again; the keys (second, place, turn, size), how much of them is seen, and which movement plays from when to when.
+`tools/blender-scripts/blender_walks.py` makes of it keys on the timeline and a strip for each movement ("Anno people"), up to the end of
+the scene, which grows to the longest way.
+
+- A key is kept only where a straight line between its neighbours would be off; looked at every 0.01 s.
+- The key after the end of the scene is set too: without it the last piece of a way stood still (up to 0.17 off in the last second).
+- How long the scene is: 85 to 223 seconds for the four people of the steelworks `heavy_02`, 121 to 163 for the six of the
+  `marsh_drainage_pump` of Anno 117.
+- **Saving took minutes, mended.** `blender_project.py` writes a GLB beside the scene at every save, and Blender's exporter goes through
+  every frame of every movement of every figure for all objects (979 frames for one idle movement; not done after 9 minutes with
+  224 objects). The program reads no movement from that file (`rust/export/src/opened.rs`), so it is written without.
+
+## Laid streets and areas in Blender (F60, 2026-12-31)
+
+- ADDED: the streets of a scene are in the GLB and in Blender (`Of::Scene` in `app/src/desk/export.rs` has them, laid by `Shelf::lays_streets` as for the
+  picture). A saved scene given to `--ask glb` brings its streets too.
+  - Anno 1800: all tiles of one street are one mesh with the picture of the street's .cfg (`Flat` in `export/src/lib.rs`, named "street of ..."). It lies
+    under all other pictures on the ground (`ground::below`; the step of 4 mm is ours, as in "Pictures on the ground"). What stands on it are parts as others.
+  - Anno 117: each piece is a .cfg of its own and stands where it is laid, with its length (`Place::scale`).
+- ADDED: a quay or pattern of the ground of Anno 117 goes into the GLB and into the picture that Blender draws as the area that the window shows. "Open in
+  Blender" still takes the single piece: that is what one changes.
+- CHECKED 2026-12-31, one building beside a street with one corner in each game (`a_scene_has_its_streets`): no piece of the window is missing in the GLB and
+  none is left over. Anno 1800: 36 pieces of the building and one picture of the street, largest difference 0.004 m, which is the step of ours. Anno 117: 202
+  pieces of the building and 10 files of the street, difference 0.0000. Both opened in Blender 5.3 and looked at; they took 3,440 MB and 4,969 MB. NOT
+  checked: a whole town (Blender's memory), a street that is mirrored or stretched.
+- OPEN: bends of the streets of Anno 117 (they come with `Piece.bend`), painted trees of a scene, and the rails of Anno 1800, whose picture is not the
+  right one yet.
 
 ## Every movement as an action (F60, step 5, 2026-12-31)
 

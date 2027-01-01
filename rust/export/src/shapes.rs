@@ -237,13 +237,18 @@ pub fn posed(own: &Model, pose: &[Matrix]) -> Model {
     found
 }
 
+/// Where in its picture that place of a decal's square lies.
+pub fn on_a_decal([x, z]: [f32; 2]) -> [f32; 2] {
+    [0.5 + 0.5 * x, 0.5 - 0.5 * z]
+}
+
 /// What a decal lies on: from -1 to 1 along x and z, seen from above (`parts::Kind::Decal`).
 pub fn flat_square() -> Model {
     let corners = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
     let mesh = Mesh {
         positions: corners.map(|[x, z]| [x, 0.0, z]).to_vec(),
         normals: vec![[0.0, 1.0, 0.0]; 4],
-        uvs: corners.map(|[x, z]: [f32; 2]| [0.5 + 0.5 * x, 0.5 - 0.5 * z]).to_vec(),
+        uvs: corners.map(on_a_decal).to_vec(),
         indices: vec![0, 2, 1, 0, 3, 2],
         groups: vec![Group { material: 0, first: 0, count: 6 }],
         ..Mesh::default()

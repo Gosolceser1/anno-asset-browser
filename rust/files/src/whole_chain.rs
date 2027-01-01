@@ -160,6 +160,17 @@ fn below<'a>(entries: &'a [Entries], found: &mut Vec<(&'a Named, &'a Step, &'a [
     }
 }
 
+/// The buildings below *entries* that the menu shows by themselves.
+fn single(entries: &[Entries], found: &mut Vec<i64>) {
+    for own in entries {
+        match &own.kind {
+            Kind::Category(inside) => single(inside, found),
+            Kind::Building(_) => found.push(own.own.guid),
+            Kind::Chain(..) => {}
+        }
+    }
+}
+
 /// All chains of the *menu*, each once.
 fn chains(menu: &Menu) -> Vec<(&Named, &Step, &[Step])> {
     let mut found = Vec::new();
@@ -223,7 +234,7 @@ fn instead(all: &[assets::Entry], raw: &[u8], reader: &Reader) -> Vec<Instead> {
 /// By the number of a building or a module: what it does, and what makes it faster.
 type Does = HashMap<i64, (Works, Helps)>;
 
-/// What the buildings of all chains do, and their modules; `Instead`, and the carts.
+/// What the buildings of all chains and of the build menu do, and their modules; `Instead`, and the carts.
 fn all_works(
     game: &Game,
     menu: &Menu,
@@ -240,6 +251,8 @@ fn all_works(
     for (_, last, help) in chains(menu) {
         std::iter::once(last).chain(help).for_each(|own| numbers(own, &mut waiting));
     }
+    let lists = menu.regions.iter().flat_map(|own| &own.lists);
+    lists.for_each(|own| single(&own.entries, &mut waiting));
     let mut found = HashMap::new();
     while let Some(guid) = waiting.pop() {
         if !found.contains_key(&guid)

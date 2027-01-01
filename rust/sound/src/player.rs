@@ -6,11 +6,20 @@ use std::time::Duration;
 
 use crate::clip::{Clip, Frame, RATE};
 use crate::output::{BLOCK, Output};
+use crate::speakers::{self, Speakers, Wide};
 
 /// What the output plays.
 pub trait Feed: Send + 'static {
-    /// The next samples.
+    /// The next samples, for two speakers.
     fn render(&mut self, count: usize, volume: f64) -> Vec<Frame>;
+
+    /// Before the first samples: what it plays on.
+    fn plays_on(&mut self, _on: Speakers) {}
+
+    /// The next samples, for the speakers that it plays on. Two channels are in front on every arrangement.
+    fn wide(&mut self, count: usize, volume: f64) -> Vec<Wide> {
+        self.render(count, volume).into_iter().map(speakers::in_front).collect()
+    }
 
     /// Whether what waits in the output, so many seconds, still belongs to the picture.
     fn fits(&mut self, _waiting: f64) -> bool {
@@ -37,6 +46,14 @@ pub trait Feed: Send + 'static {
 impl Feed for crate::mixer::Mixer {
     fn render(&mut self, count: usize, volume: f64) -> Vec<Frame> {
         Self::render(self, count, volume)
+    }
+
+    fn plays_on(&mut self, on: Speakers) {
+        Self::plays_on(self, on);
+    }
+
+    fn wide(&mut self, count: usize, volume: f64) -> Vec<Wide> {
+        Self::wide(self, count, volume)
     }
 
     fn is_over(&self) -> bool {
@@ -125,6 +142,7 @@ impl Shared {
             return Ok(());
         }
         let mut output = Output::open()?;
+        feed.plays_on(output.speakers());
         loop {
             let (may, ends) = *self.state.lock().unwrap_or_else(PoisonError::into_inner);
             if ends {
@@ -152,7 +170,7 @@ impl Shared {
             }
             feed.place(output.waiting(), EACH);
             let volume = f64::from_bits(self.volume.load(Ordering::Relaxed));
-            output.write(feed.render(BLOCK, volume))?;
+            output.write(&feed.wide(BLOCK, volume))?;
         }
     }
 }

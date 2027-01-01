@@ -193,13 +193,19 @@ arrange it, undo each step with `Ctrl+Z`. It is the building itself that
 hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is
 in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
 place), and you may build it anyway. With nothing in your hand, a click on a building opens its card: goods a minute, productivity and
-what holds it back; these numbers are not counted yet, and the card says so.
+what holds it back. Productivity is counted for buildings that work on free ground (lumberjacks, hunters, beekeepers), with all that stands and
+lies around them; of the others the card says *not counted yet*, and gives the goods at 100 %. What items, silos and tractor barns add is left out.
 **Streets, rails, quays and canals** are pulled tile by tile: choose one in the build menu while something stands on the ground.
 While you pull, the line at the bottom says how long it is and what it costs in the game (in Anno 117 "about": how that game rounds is not known).
 What a replaced street gives back is not counted: that goes by the difficulty of a game.
 A click begins it and the next click lays it; `Shift`+drag does both in one. `Shift`+click sets a point that it goes through. It goes around buildings by the own rule of each game;
 in Anno 117 by the one for right angles, slanted streets cannot be laid yet. A right-click goes back by one point or ends it, or takes a laid tile away; `Ctrl+Z` undoes. Once laid they are drawn with the
-pieces of the game, also in a saved scene and in a chain. In Anno 117 the bends still show notches. Single trees cannot be planted by hand yet.
+pieces of the game, also in a saved scene and in a chain. In Anno 117 the bends still show notches.
+**Trees** are planted by hand too: choose one in the build menu (Anno 1800), or *Plant trees* at the bottom while your hand is empty. A click plants
+one, a drag with Shift plants a round wood between the two ends, as dense as the game's own data says for that kind; `V` takes the next kind. The line at the bottom says how
+many there will be and what they cost. No tree comes onto a building, a street or another tree, and what you build later takes the place of the
+trees under it. A right-click takes one away, and a frame takes away all in it; trees are not copied or moved. In Anno 117 no player can plant
+trees: there it is an addition of this program.
 
 ---
 

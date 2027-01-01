@@ -2,10 +2,12 @@
 use std::sync::{Arc, PoisonError};
 
 use crate::clip::{Frame, RATE};
-use crate::ear::Ears;
+use crate::ear::{Ears, Now};
 use crate::filter::Chain;
 use crate::limiter::Limiter;
+use crate::limits::{self, Fate, Playing};
 use crate::side::Sides;
+use crate::speakers::{Each, Speakers, Wide};
 use crate::timeline::{Placed, Timeline};
 
 /// Sounds of a sequence at once; the busiest one of Anno 117 begins 6 together. The viewer's choice.
@@ -31,7 +33,7 @@ struct Active {
     own: Placed,
     /// None: it belongs to what plays from the start.
     key: Option<usize>,
-    /// How loud each channel was left and right at the end of the last block; None: it begins.
+    /// How loud each channel was on each speaker at the end of the last block; None: it begins.
     loud: Option<Sides>,
     /// It was stopped.
     ends: bool,
@@ -90,7 +92,63 @@ impl Mixer {
         self.active.is_empty() && self.live.is_empty() && self.ambient.iter().all(is_done)
     }
 
+    /// So many sound now, or are too quiet to be heard.
+    #[cfg(test)]
+    pub(crate) fn count(&self) -> usize {
+        self.active.len()
+    }
+
+    /// Of each limited group how many are heard after the last block, for sounds on one object.
+    #[cfg(test)]
+    pub(crate) fn crowds(&self) -> Vec<(limits::Group, usize)> {
+        let mut all: Vec<(limits::Group, Vec<*const limits::Life>)> = Vec::new();
+        let is_heard = |own: &&Active| own.loud.iter().flatten().flatten().any(|own| *own > 0.0);
+        for own in self.active.iter().filter(is_heard) {
+            let life = std::sync::Arc::as_ptr(&own.own.life);
+            for group in &own.own.voice.groups {
+                let at = all.iter().position(|one| one.0.node == group.node);
+                let at = at.unwrap_or_else(|| {
+                    all.push((*group, vec![]));
+                    all.len() - 1
+                });
+                if !all[at].1.contains(&life) {
+                    all[at].1.push(life);
+                }
+            }
+        }
+        all.into_iter().map(|own| (own.0, own.1.len())).collect()
+    }
+
+    /// Which of them are too many now. *heard*: how each of them is heard.
+    fn fates(&mut self, heard: &[Now]) -> Vec<Fate> {
+        if self.active.iter().all(|own| own.own.voice.groups.is_empty()) {
+            return vec![Fate::Stays; heard.len()];
+        }
+        let far: Vec<_> = self.active.iter().map(|own| self.ears.far(&own.own.place)).collect();
+        let playing = self.active.iter().zip(heard).zip(far).map(|((own, now), far)| Playing {
+            // One that was stopped fades out and is not counted.
+            groups: if own.ends { &[] } else { &own.own.voice.groups },
+            below: own.own.voice.below,
+            rank: own.own.voice.rank.at(far),
+            life: &own.own.life,
+            place: &own.own.place,
+            is_heard: now.loud > 0.0,
+        });
+        limits::judged(&playing.collect::<Vec<_>>())
+    }
+
+    /// What it plays from now on is for those speakers.
+    pub fn plays_on(&mut self, on: Speakers) {
+        self.ears.on = on;
+    }
+
+    /// For two speakers.
     pub fn render(&mut self, count: usize, volume: f64) -> Vec<Frame> {
+        self.wide(count, volume).into_iter().map(|own| [own[0], own[1]]).collect()
+    }
+
+    /// For the speakers that it plays on.
+    pub fn wide(&mut self, count: usize, volume: f64) -> Vec<Wide> {
         let (start, stop) = (self.frame, self.frame + count as i64);
         let until = stop as f64 / f64::from(RATE);
         self.ears.go_on(count as f64 / f64::from(RATE));
@@ -124,11 +182,17 @@ impl Mixer {
                 }
             }
         });
-        let mut mix = vec![[0.0_f64; 2]; count];
+        let mut mix: Vec<Each> = vec![Each::default(); count];
+        let speakers = self.ears.on.count();
         let mut sounds = Vec::new();
-        for Active { start: begins, own, loud, ends: is_stopped, .. } in &mut self.active {
-            let now = self.ears.hears(own);
-            let ends = now.sides.map(|own| own.map(|own| own * now.loud));
+        let hears = |own: &Active| self.ears.hears(&own.own);
+        let all: Vec<Now> = self.active.iter().map(hears).collect();
+        let fates = self.fates(&all);
+        let sounding = self.active.iter_mut().zip(&all).zip(&fates);
+        for ((Active { start: begins, own, loud, ends: is_stopped, .. }, now), fate) in sounding {
+            let is_quiet = *fate != Fate::Stays;
+            let now_loud = if is_quiet { 0.0 } else { now.loud };
+            let ends = now.sides.map(|own| own.map(|own| own * now_loud));
             let first = loud.replace(ends).unwrap_or(ends);
             let mut chain = own.chain.lock().unwrap_or_else(PoisonError::into_inner);
             if [first, ends].iter().flatten().flatten().all(|own| *own == 0.0) {
@@ -146,17 +210,23 @@ impl Mixer {
             }
             // From block to block it changes evenly.
             let step = |one: usize, to: usize| (ends[one][to] - first[one][to]) / count as f64;
-            let more = [0, 1].map(|one| [0, 1].map(|to| step(one, to)));
+            let more: Sides = std::array::from_fn(|one| std::array::from_fn(|to| step(one, to)));
             let fades = count.min(FADES);
             let heard = if *is_stopped { fades } else { count };
             for ((number, to), own) in mix.iter_mut().enumerate().take(heard).skip(at).zip(&sounds)
             {
                 let left = if *is_stopped { 1.0 - number as f64 / fades as f64 } else { 1.0 };
                 let volume = volume(number) * left;
-                for side in 0..2 {
+                for side in 0..speakers {
                     let gain = |one: usize| first[one][side] + more[one][side] * number as f64;
                     to[side] += volume * (own[0] * gain(0) + own[1] * gain(1));
                 }
+            }
+        }
+        for (own, fate) in self.active.iter_mut().zip(&fates) {
+            if *fate == Fate::Ends {
+                own.own.life.ends(until);
+                own.ends = true;
             }
         }
         self.active.retain(|own| !own.ends && own.start + own.own.frames.len() as i64 > stop);

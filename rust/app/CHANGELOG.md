@@ -11,6 +11,18 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- Trees can be planted in the build mode, in every kind the game offers (Anno 1800 fifteen, Anno 117 three). In the picture they are still marks.
+- The building's card shows three more numbers of the game.
+- Anno 117: walls and hedges keep their outline while you lay them.
+- Anno 1800: sounds come from up to eight speakers, as the game sets them. Not heard on more than two.
+- The style check of a mod also says how many people, particles and sounds an object has for each tile of ground, beside the game's own buildings of its kind, and whether the pictures of small props have the game's format and sizes.
+- Blender: pools, pits and docks are open (the picture on the ground ends at the hole). People walk their whole way around a building with their movements, as in the window.
+- A quay of Anno 117 opens with the walls along its edge, with corners and posts, also around holes, notches and slanted sides.
+- A scene with streets has them in its GLB and in "Open in Blender", in both games. A quay or a ground pattern of Anno 117 goes into the GLB too.
+- When a wrecked building stands again at the end of a show, one hears the game's own sound of a repaired building.
+- Build mode: a street that you lay is drawn with the game's own pieces, with its bends, ends and crossings, in both games. They stay when the build mode ends, and a loaded scene shows them.
+- A production chain has its streets: the dirt road, or the street the game takes first in that region, joined at crossings and leading to each door. You can add to them, take tiles away, save and undo.
+- Blender: what the games draw as long ribbons (waterfalls, sprays, sparks, molten metal, tall flames) is in the file and moves at every frame of the timeline, forward and backward. Until now it was left out and told so.
 - The ground of a work area has the game's grass, bushes and flowers, in both games, as thick as the game's files say. They stay put in the shows.
 - Build mode: while a street is pulled, the line at the bottom says its length and its price in the game, for example "9 new tiles · 23 Coins" (Anno 1800) or "11.0 tiles long · about 55 Denarii" (Anno 117). Only what is new is counted.
 - Anno 117: around a building with a free work area stand the things that the game puts there (hives, ponies, cockles, hippos ...), and its workers walk from one to the next, work there and go home. The apiary has 8 hives and 2 beekeepers.
@@ -47,8 +59,13 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Open in Blender": plants, grass, fields, river plants and rippling cloth of both games move in Blender by the game's own wind.
 - "Open in Blender": an empty "Night" in the scene lights the windows; gusts are brighter and small waves move.
 - "Open in Blender" and the GLB export carry the numbers that say at each corner how wind and ground move it.
+- Anno 117: a street goes round a bend in one smooth curve, as in the game. Before, straight pieces left notches there.
+- Trees that are painted into a scene stand there full grown, each on its tile, in the kinds of the game, turned and sized differently; the ground lies under them and small plants grow round them (both games).
 
 ### Changed
+- Anno 1800: a crowd of the same sounds no longer piles up. Each kind has a limit in the game's sound files (7,566 of 20,896 sounds); when more want to play, those that count least go, as in the game.
+- Lines on the ground show only the part of a street that is being pulled, and streets of which the game itself draws nothing (12 kinds of Anno 1800, like the ground under a bridge).
+- A chain that was saved before streets were kept has them after loading.
 - Opening a mod that only changes settings says which entries of the game it changes, at the top of the messages, in place of "nothing in it can be seen: only settings" and of lines about 0 files.
 - After opening a mod that changes objects of the game its object stays in front; what it changes stands in Menu > Logs > Extractions and checks.
 - A farm opened with its fields shows the most compact of the arrangements that the game ships for it, as in a production chain, and no longer the first one, which could have notches and tails.
@@ -63,8 +80,15 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The ground of a region ends softer, and the grid's lines stop before it.
 - The style report only tells, and no longer blames, a building that does not glow at night or lacks a sequence where more than one in ten of the game's own of that kind lack it too.
 - "Road", rails and trees of the build menu say that they are not built by hand yet, and nothing hangs on the mouse.
+- Anno 117: when a building is taken away in the build mode, its ground, cloth, lamps and smoke stay for half of the time and then fade, as in the game. Where a building only fades (both games), these parts stay for half of the time and then go, slowly first.
+- The fields, pastures and sties that a chain lays beside a farm get their look by the rule of each game, and the square ones are turned by it too: the Pig Farm has five different sties.
+- The sound of a repaired building left the Sound menu's "Sounds of what does not happen here": one hears it when a building is repaired.
+- Build mode: the frame you pull over several buildings, and the borders of those it chose, have the colours of the game's own move tool: green in Anno 1800, orange in Anno 117.
 
 ### Fixed
+- Blender: saving a building with many people could take many minutes.
+- The Blender check said OK when a model or prop could not be read; now it names it as missing. Windows no longer shine in a plain import with an invented strength; "Open in Blender" lights them as the game does.
+- After a mod of trees was opened, "Work area and trees" stayed on for every object after it. Now what was chosen before comes back with the next object or scene.
 - A mod of Anno 117 that only changes settings was laid over Anno 1800 when that game was chosen, and nothing of it was found.
 - Anno 117: the giant dromedary opened as an empty place; now one sees the animal.
 - Anno 1800: smoke and flames that play once, and that somebody carries who comes into sight later (torches of rioters), begin with that person instead of when the object is opened.
@@ -95,6 +119,13 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - In the text view of a settings file, a remark written `<!--> words -->` is shown as one remark.
 - Anno 117 mods: of some mods only the props were seen and the building was missing (its material says opacity 0, which the game does not use there).
 - The Blender add-on's import no longer loses pictures of which only a smaller copy was made when Blender saves.
+- A portrait of either game opens facing you, seen as the game's own camera has it, instead of from the side. The home key brings that view back, and after a show the camera glides back to it.
+- Two long bars stood out of Hannah's back, and smaller ones out of three more portraits of Anno 1800.
+- "Blown up, bullet time: flown through" showed an empty picture for seconds on some small and low models (a pig pasture, fields, a silo). The camera now takes its way between the pieces as they are seen, or goes around the model. Three of 120 objects are still empty for a while.
+- Anno 117's streets are whole at every corner: sharp bends, slanted crossings and side streets, zigzags, squares and streets two or three tiles wide; where corners meet close by, the pieces follow the game's own rule. Before, many of these had bare spots, and the plain corner lay a quarter turn wrong.
+- Anno 117: no thin dark lines between the pieces of a slanted street any more.
+- The ground of a scene lies under its streets too, and grass, bushes and flowers grow everywhere on it (with buildings of an odd and an even size side by side most of them were missing).
+- Anno 117: the grass round trees has its soft edge again.
 
 ### Faster
 - The first object after the start opens about a second sooner, because its ground is made behind the start page (Anno 1800 2.9 to 1.9 s, Anno 117 2.8 to 1.45 s). It costs about 200 MB of memory at its most.
@@ -105,12 +136,16 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
-- The small plants cost 2 to 3.6 ms a picture at 4K in a work area. Anno 117: the grass round trees has a sharp edge (the number that softens it is NOT FOUND); its loose blades are missing, and so is the grass that Anno 1800 stores in its map files.
+- Blender: streets of Anno 117 have no bends there yet, and trees painted into a scene are not in the file.
+- Anno 117: walls and hedges from the build menu vanish when they are laid.
+- Carts drive on where a tile of a chain's street was taken away. A chain that was saved with all its streets taken away has them again after loading.
+- Anno 117: the painted ground of a chain can end before the street does (Hemp chain).
+- Blender: trails behind a shot or a ship are not in the file (told by that name).
+- The small plants cost 2 to 3.6 ms a picture at 4K in a work area. Anno 117: the loose blades of the grass are missing, and so is the grass that Anno 1800 stores in its map files.
 - Anno 117: the price of a pulled street says "about": the code that rounds it cannot be read. What a replaced street gives back is not counted in both games.
 - "Clockwork" and "Growing" on fields and other flat things still show only a few tips for the first 1 to 2 seconds. In Anno 117's work areas one building names a unit where a class belongs, so nobody goes there, and one has no workers.
 - The walls at the edge of a laid quay are not there. A lumberjack shows a tree mod's forest only with "work area" chosen. A missing mod is not opened by itself: open both. Anno 117's looping sounds that begin anywhere are not played yet (332, named by the program).
-- Anno 117: when a building is taken away, its cloth, lights, smoke and ground picture stay until the end.
-- A laid street knows its pieces in both games, but the window still shows lines. In Anno 1800 15 of 72 street kinds have no piece for every shape; slanted crossings and filled squares of Anno 117 have no middle piece. Not in Blender: sparks and trails, the hole a building cuts into the ground, the ways people walk.
+- A laid street knows its pieces in both games, but the window still shows lines. In Anno 1800 15 of 72 street kinds have no piece for every shape; the crossing of some quays of Anno 117 ships without a middle, and the small joining piece where a street passes a building's corner is not laid yet. Not in Blender: sparks and trails, the hole a building cuts into the ground, the ways people walk.
 - The streets of a chain are planned but not drawn yet, so carts still seem to drive over open ground. The feet of horses and people still slide a little. Nobody taps resin in Anno 117: the game's files do not say what such a worker plays.
 - With "Ground of its region" on, the ground is a hard grey rectangle in the two new inspect views.
 - Pulled streets show only as lines so far, a saved scene does not keep them, and there are no slanted streets, crossings with rails or prices yet. The building card's three numbers say "not counted yet".
@@ -122,6 +157,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - In Anno 117, a second building clicked while the first is still landing can leave its place empty for some seconds.
 - A farm in a scene has no people on its fields yet. In "Build on one ground" a building still moves alone and its fields stay.
 - A ground pattern or quay opens as a single piece, not as an area yet. A mod that changes which trees a woodcutter plants is read but not shown yet.
+- A bush beside a street may hang over it: the game leaves a plant where a third of its tiles are free.
+- Build mode: the games also tint the chosen buildings themselves; that is not drawn yet.
 
 ## v0.0.19, 2026-12-30, about 17:30
 

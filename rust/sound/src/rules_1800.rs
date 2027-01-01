@@ -208,6 +208,7 @@ pub struct Sounds {
     sides: Option<side::Numbers>,
     cones: Option<cone::Numbers>,
     unsaid: Option<Unsaid>,
+    highest_rank: Option<f64>,
     known: Option<Known>,
     buses: Option<Arc<Bank>>,
     /// The sounds that belong to no asset that stands somewhere.
@@ -345,6 +346,11 @@ impl Sounds {
         let cones = cones.map_err(|why| told("where sounds go to", why)).ok();
         let unsaid =
             unsaid(&code).map_err(|why| told("what counts where the banks say nothing", why)).ok();
+        // movss xmm7, highest; xorps xmm8, xmm8; movss xmm1, [rax]; movss xmm0, [rax+4]: between that and zero every rank is held.
+        let highest = "f30f103d????????450f57c0f30f1008f30f104004";
+        let highest_rank = code.float(0x1449FA90A, highest);
+        let highest_rank =
+            highest_rank.map_err(|why| told("which of too many sounds go", why)).ok();
         let known = known(&code, &metas, &sessions, &index.audio);
         let known =
             known.map_err(|why| told("how sounds learn of the place and the time", why)).ok();
@@ -370,6 +376,7 @@ impl Sounds {
             sides,
             cones,
             unsaid,
+            highest_rank,
             known,
             buses,
             everywhere: everywhere.unwrap_or_default(),
@@ -412,6 +419,10 @@ impl Rules for Sounds {
 
     fn unsaid(&self) -> Option<Unsaid> {
         self.unsaid
+    }
+
+    fn highest_rank(&self) -> Option<f64> {
+        self.highest_rank
     }
 
     fn filters(&self) -> Option<filter::Numbers> {

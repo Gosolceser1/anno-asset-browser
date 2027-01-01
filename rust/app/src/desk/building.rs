@@ -2,7 +2,7 @@
 //! the hand, over the tiles of the game; the picture holds it (`town`), and what stands there is
 //! the scene, so that it is saved, undone and arranged as one.
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::field_looks::Built;
@@ -10,9 +10,11 @@ use anno_files::footprints::Rules;
 use anno_files::game::Which;
 use anno_files::modules;
 use anno_files::placement::Placement;
-use anno_files::plot::Piece;
-use anno_files::scene::Stand;
+use anno_files::plot::{Piece, eighths};
+use anno_files::scene::{self, Stand};
+use anno_files::shared_ground::Stands;
 use anno_files::whole_building::Spots;
+use anno_files::whole_chain::Chains;
 
 use super::bars::Line as Row;
 use super::does::Does;
@@ -21,11 +23,13 @@ use super::in_hand::{Plot, Plots};
 use super::list::Chosen;
 use super::look::{Font, Letters, Theme};
 use super::part::{Kind as Shape, Part, Side};
+use super::scenes::Floor;
 use super::street_way::Kinds;
-use super::streets::{Hold, Laid};
+use super::streets::Hold;
 use super::town::{Held, Order, Shown, Starts, Thing, Town};
+use super::trees::{self, Woods};
 use super::whole;
-use super::{News, State, leads, output, piece};
+use super::{News, State, leads, output, piece, streets};
 use crate::Told;
 use crate::journal;
 use crate::plays::Picks;
@@ -50,6 +54,10 @@ const NOTCHES: &str = "The bends of streets are not closed yet in Anno 117: they
 
 const MOVES: &str = "Click puts it down there · Right-click leaves it where it was";
 const GROUP: &str = "Click builds all that have room there · Right-click puts them away";
+
+const TREES: &str = "Click plants one, Shift+drag plants a round wood · Right-click takes one away";
+/// Its own tool for it plants nothing (`trees`).
+const TREES_117: &str = "Trees are planted by hand here only: Anno 117 lets no player do it";
 
 /// `TerrainType` of Anno 1800 (one name) and `TerrainType2` of Anno 117 (one or more, of which
 /// 0x142a78c40 makes bits), as words: "water including coast", "coast or normal land".
@@ -80,6 +88,8 @@ pub enum Act {
     Moves,
     /// The one that is moved stays where it was.
     Drops,
+    /// Trees go into the hand.
+    Plants,
 }
 
 /// The rules of a game, and what was read of its buildings; read once, never on the window's
@@ -95,6 +105,10 @@ pub struct Book {
     homes: Mutex<HashMap<String, Option<Arc<Home>>>>,
     /// Once a street is asked for.
     streets: OnceLock<Result<Arc<Kinds>, String>>,
+    /// The same of the trees.
+    trees: OnceLock<Result<Woods, String>>,
+    /// What each building makes, once a card asks for it. None: not readable, and the log says so.
+    chains: OnceLock<Option<Chains>>,
 }
 
 impl Book {
@@ -114,6 +128,8 @@ impl Book {
             pieces: Mutex::default(),
             homes: Mutex::default(),
             streets: OnceLock::new(),
+            trees: OnceLock::new(),
+            chains: OnceLock::new(),
         })
     }
 
@@ -270,7 +286,77 @@ impl Book {
         Ok(kind.map(|kind| Hold { kind, kinds, name: name.into() }))
     }
 
-    fn town(&self, shelf: &Shelf, all: Vec<Stand>, laid: &Laid) -> Town {
+    /// What *own* brings, one of *all*, with the streets *laid*.
+    fn output(&self, shelf: &Shelf, all: &[Stand], laid: &Floor, own: &Stand) -> output::Output {
+        let works = self.chains(shelf).and_then(|all| all.works.get(&self.built(shelf, &own.cfg)));
+        self.ground(shelf, all, laid, own).with(works)
+    }
+
+    fn chains(&self, shelf: &Shelf) -> Option<&Chains> {
+        let fails =
+            |why: &String| journal::tells(&format!("NOT FOUND: what buildings make: {why}"));
+        let read = || Chains::read(&shelf.game).inspect_err(fails).ok();
+        self.chains.get_or_init(read).as_ref()
+    }
+
+    /// The asset of that file that a player builds, 0: none. A scene keeps only the file, and
+    /// several can have it: the hut of the lumberjack in Anno 1800 is also one of a quest, which
+    /// needs far less ground. The one that makes goods in the build menu comes first.
+    fn built(&self, shelf: &Shelf, cfg: &str) -> i64 {
+        let lead = leads::of(shelf, cfg).guid;
+        let things = shelf.catalogue.things.iter();
+        let all = things.filter(|own| own.files.iter().any(|own| own == cfg));
+        let mut all = lead.into_iter().chain(all.flat_map(|own| own.guids.iter().copied()));
+        let works = self.chains(shelf).map(|own| &own.works);
+        let makes = |own: &i64| {
+            let own = works.and_then(|all| all.get(own));
+            own.is_some_and(|own| own.seconds.is_some())
+        };
+        all.find(makes).or(lead).unwrap_or(0)
+    }
+
+    /// The same of the free ground around it alone.
+    fn ground(&self, shelf: &Shelf, all: &[Stand], laid: &Floor, own: &Stand) -> output::Output {
+        let fails = |why: &&str| journal::tells(&format!("NOT FOUND: the work areas: {why}"));
+        let Some(areas) = shelf.areas().inspect_err(fails).ok() else {
+            return output::Output::default();
+        };
+        let mut known = Vec::new();
+        for own in all {
+            let guid = self.built(shelf, &own.cfg);
+            known.extend(self.piece(shelf, guid, &own.cfg).map(|piece| (own, guid, piece)));
+        }
+        let there: Vec<_> = known.iter().map(|own| (own.0, Some(&*own.2))).collect();
+        let off = scene::offset(&there, &self.placement);
+        let stands = known.iter().map(|(own, guid, piece)| Stands {
+            guid: *guid,
+            cfg: &own.cfg,
+            piece,
+            place: own.on_map(off),
+            eighths: eighths(own.turn.to_radians() as f32),
+        });
+        let stands: Vec<_> = stands.collect();
+        let Some(at) = known.iter().position(|one| one.0 == own) else {
+            return output::Output::default();
+        };
+        let streets: HashSet<_> =
+            streets::tiles(&laid.0, off).into_keys().map(|own| own.map(i64::from)).collect();
+        output::of(areas, &self.placement, &stands, &streets, at)
+    }
+
+    /// All kinds of trees of the game, and which of them the asset *guid* is, or that has that
+    /// file; without both the first.
+    fn trees(&self, shelf: &Shelf, asked: Option<(i64, &str)>) -> Result<(Woods, usize), String> {
+        let all = self.trees.get_or_init(|| trees::read(&shelf.game)).clone()?;
+        let Some((guid, file)) = asked else { return Ok((all, 0)) };
+        let is_it = |own: &trees::Hold| own.guid == guid;
+        let has = |own: &trees::Hold| own.looks.iter().any(|own| own == file);
+        let at = all.iter().position(is_it).or_else(|| all.iter().position(has));
+        let why = "the game's own tool does not plant it";
+        at.map(|at| (all, at)).ok_or_else(|| why.into())
+    }
+
+    fn town(&self, shelf: &Shelf, all: Vec<Stand>, laid: &Floor) -> Town {
         let piece = |own: Stand| {
             let guid = leads::of(shelf, &own.cfg).guid.unwrap_or(0);
             let piece = self.piece(shelf, guid, &own.cfg);
@@ -292,7 +378,10 @@ pub enum Read {
     /// Picked up from the ground, with where it stood; whether it is moved.
     Stood(Vec<Arc<Thing>>, Stand, bool),
     Ground(Box<Town>),
+    /// What the building brings that was clicked.
+    Output(output::Output),
     Street(Hold),
+    Trees(Woods, usize),
 }
 
 pub type Answer = (u32, Arc<Shelf>, Arc<Book>, Read);
@@ -304,7 +393,7 @@ pub struct Building {
     on: Cell<Option<Which>>,
     book: RefCell<Option<(Which, Arc<Book>)>>,
     /// The numbers of the last questions, for a building and for the ground.
-    asked: [Cell<u32>; 2],
+    asked: [Cell<u32>; 3],
     /// Read, but the picture of the scene is not there yet.
     waits: RefCell<Option<Box<Town>>>,
     is_coming: Cell<bool>,
@@ -314,12 +403,15 @@ pub struct Building {
     things: RefCell<Vec<Arc<Thing>>>,
     /// The same, when that was a street.
     street: RefCell<Option<Hold>>,
+    trees: RefCell<Option<(Woods, usize)>>,
     /// What stands there, as the picture has it.
     stands: RefCell<Vec<Stand>>,
-    laid: RefCell<Laid>,
+    laid: RefCell<Floor>,
     held: RefCell<Option<Held>>,
     /// The building that the card tells about.
     pub(super) clicked: RefCell<Option<Stand>>,
+    /// What it brings, as far as that was counted.
+    output: RefCell<output::Output>,
     says: RefCell<String>,
     /// The files whose models are being read for the mouse, and those that cannot be.
     reads: Arc<Mutex<Vec<String>>>,
@@ -349,6 +441,9 @@ impl Building {
         let does = |own| Some(Does::Building(own));
         line.end(Shape::Button, "Done", does(Act::Done));
         let held = self.held.borrow();
+        if held.is_none() && self.is_there.get() {
+            line.end(Shape::Button, "Plant trees", does(Act::Plants));
+        }
         if held.as_ref().is_some_and(|own| own.is_moved) {
             line.end(Shape::Button, "Leave it", does(Act::Drops));
         }
@@ -357,12 +452,13 @@ impl Building {
                 let text = if own.is_group { "Put them away" } else { "Put it away" };
                 line.end(Shape::Button, text, does(Act::Drops));
             }
-            if !own.is_street {
+            if !own.is_street && !own.is_trees {
                 line.end(Shape::Button, "Turn (R)", does(Act::Turns(1)));
             }
             if own.is_picked {
                 let text = match own.looks {
                     1 => "Next one (V)".into(),
+                    many if own.is_trees => format!("Kind {} of {many} (V)", own.look + 1),
                     many => format!("Look {} of {many} (V)", own.look + 1),
                 };
                 line.end(Shape::Button, &text, does(Act::Looks(1)));
@@ -376,6 +472,7 @@ impl Building {
             ("", Some(own)) if own.is_moved => (MOVES.into(), theme.soft),
             ("", Some(own)) if own.is_group => (GROUP.into(), theme.soft),
             ("", Some(own)) if own.is_street => (STREET.into(), theme.soft),
+            ("", Some(own)) if own.is_trees => (TREES.into(), theme.soft),
             ("", Some(own)) => (how(&own.needs), theme.soft),
             ("", None) => (CHOOSE.into(), theme.soft),
             (own, _) => (own.to_owned(), theme.text),
@@ -396,6 +493,7 @@ impl State {
             Act::Copies => self.tells_building(Plots::Town(Order::Picks { moves: false })),
             Act::Moves => self.tells_building(Plots::Town(Order::Picks { moves: true })),
             Act::Drops => self.tells_building(Plots::Town(Order::Drops)),
+            Act::Plants => self.plants(None),
         }
     }
 
@@ -442,7 +540,7 @@ impl State {
     fn first_building(&self, cfg: String) {
         let stand = Stand { cfg, ..Stand::default() };
         self.building.is_coming.set(true);
-        self.changes_scene(vec![stand], Laid::new(), NAME);
+        self.changes_scene(vec![stand], Floor::default(), NAME);
         self.asks_ground();
     }
 
@@ -451,7 +549,11 @@ impl State {
         let is_on = self.building.on.get().is_some_and(|own| self.which.get() == Some(own));
         if is_on && own.file.ends_with(".prp") {
             // To open it alone would take what was built out of the view.
-            self.say(format!("{}: trees cannot be planted by hand here yet", own.lead.name));
+            self.plants(Some((
+                own.lead.guid.unwrap_or(0),
+                own.file.clone(),
+                own.lead.name.clone(),
+            )));
             return true;
         }
         if !is_on || !own.file.ends_with(".cfg") {
@@ -493,10 +595,25 @@ impl State {
         true
     }
 
+    /// Trees go into the hand: the asset or the file that was chosen, or the first of the game.
+    fn plants(&self, own: Option<(i64, String, String)>) {
+        let Some(shelf) = self.shelf().filter(|_| self.building.is_on()) else { return };
+        let name = own.as_ref().map_or("Trees", |own| &own.2).to_owned();
+        if self.stands().is_empty() {
+            return self.say(no_ground(&name));
+        }
+        self.say(format!("Taking {name} in hand…"));
+        self.reads_building(0, shelf, move |shelf, book| {
+            let asked = own.as_ref().map(|own| (own.0, own.1.as_str()));
+            let fails = |why| format!("{name} cannot be planted here: {why}");
+            book.trees(shelf, asked).map(|(all, at)| Read::Trees(all, at)).map_err(fails)
+        });
+    }
+
     /// What stands in the scene is read, each with its ground.
     pub(super) fn asks_ground(&self) {
         let (Some(shelf), all) = (self.shelf(), self.stands()) else { return };
-        let laid = self.laid();
+        let laid = self.floor();
         self.building.laid.replace(laid.clone());
         self.building.is_there.set(false);
         self.building.waits.take();
@@ -532,7 +649,11 @@ impl State {
             Err(why) => return self.say(why),
         };
         own.book.replace(Some((shelf.which(), book)));
-        let what = usize::from(matches!(read, Read::Ground(_)));
+        let what = match read {
+            Read::Ground(_) => 1,
+            Read::Output(_) => 2,
+            _ => 0,
+        };
         if own.on.get() != Some(shelf.which()) || own.asked[what].get() != number {
             return; // another one was asked for, or it is over
         }
@@ -540,7 +661,18 @@ impl State {
             Read::Street(hold) => {
                 self.say(if hold.kinds.by_steps { NOTCHES.into() } else { String::new() });
                 own.things.take();
+                own.trees.take();
                 own.street.replace(Some(hold));
+                if own.is_there.get() {
+                    self.holds_building();
+                }
+            }
+            Read::Trees(all, at) => {
+                let is_ours = shelf.which() == Which::Anno117;
+                self.say(if is_ours { TREES_117.into() } else { String::new() });
+                own.things.take();
+                own.street.take();
+                own.trees.replace(Some((all, at)));
                 if own.is_there.get() {
                     self.holds_building();
                 }
@@ -548,6 +680,7 @@ impl State {
             Read::Holds(things, first) => {
                 self.say(String::new());
                 own.street.take();
+                own.trees.take();
                 own.things.replace(things);
                 if let Some(file) = first.filter(|_| self.stands().is_empty()) {
                     self.first_building(file);
@@ -558,11 +691,16 @@ impl State {
             Read::Stood(things, stand, moves) => {
                 self.say(String::new());
                 own.street.take();
+                own.trees.take();
                 own.things.replace(things.clone());
                 if own.is_there.get() {
                     let brings = Order::Brings { things, stand, moves };
                     self.tells_building(Plots::Town(brings));
                 }
+            }
+            Read::Output(counted) => {
+                own.output.replace(counted);
+                self.lay_out();
             }
             Read::Ground(town) => {
                 own.waits.replace(Some(town));
@@ -577,6 +715,8 @@ impl State {
             self.tells_building(Plots::Town(Order::Holds(things)));
         } else if let Some(own) = self.building.street.borrow().clone() {
             self.tells_building(Plots::Town(Order::Street(own)));
+        } else if let Some((all, at)) = self.building.trees.borrow().clone() {
+            self.tells_building(Plots::Town(Order::Trees(all, at)));
         }
     }
 
@@ -602,7 +742,7 @@ impl State {
             return;
         }
         own.is_coming.set(false);
-        let is_other = *own.stands.borrow() != self.stands() || *own.laid.borrow() != self.laid();
+        let is_other = *own.stands.borrow() != self.stands() || *own.laid.borrow() != self.floor();
         if is_other || is_new && own.is_there.get() {
             return self.asks_ground(); // undone, loaded or arranged meanwhile
         }
@@ -619,6 +759,7 @@ impl State {
             self.building.waits.take();
             self.building.things.take();
             self.building.street.take();
+            self.building.trees.take();
             self.building.held.take();
             self.building.clicked.take();
             self.building.says.take();
@@ -636,6 +777,7 @@ impl State {
         if own.is_dropped {
             its.things.take();
             its.street.take();
+            its.trees.take();
         }
         if let Some((stand, moves)) = own.picks {
             self.takes_up(stand, moves);
@@ -644,17 +786,23 @@ impl State {
         its.says.replace(own.says);
         if let Some(own) = own.clicked {
             its.clicked.replace(own);
+            its.output.take();
+            self.counts_output();
         }
         if own.held.is_some() {
             its.clicked.take();
         }
+        if let (Some(held), Some(trees)) = (&own.held, its.trees.borrow_mut().as_mut()) {
+            trees.1 = held.look; // that kind stays when the ground is read anew
+        }
         its.held.replace(own.held);
         // The scene with a row comes when the row is laid: it is set down in the one before.
-        let is_other = *its.stands.borrow() != own.stands || *its.laid.borrow() != own.streets;
+        let is_other = *its.stands.borrow() != own.stands || *its.laid.borrow() != own.floor;
         if !own.is_pulled && is_other {
             its.stands.replace(own.stands);
-            its.laid.replace(own.streets);
+            its.laid.replace(own.floor);
             rings(self.window.get(), PAUSE, PAUSE_MS);
+            self.counts_output();
         }
         self.lay_out();
     }
@@ -664,7 +812,19 @@ impl State {
         let own = self.building.clicked.borrow().clone()?;
         let shelf = self.shelf()?;
         let name = leads::of(&shelf, &own.cfg).name;
-        output::card(&name, &self.building.stands.borrow(), &own)
+        let output = self.building.output.borrow();
+        output::card(&name, &self.building.stands.borrow(), &own, &output)
+    }
+
+    /// Count what the clicked building brings, with what stands around it now.
+    fn counts_output(&self) {
+        let own = self.building.clicked.borrow().clone();
+        let (Some(own), Some(shelf)) = (own, self.shelf()) else { return };
+        let all = self.building.stands.borrow().clone();
+        let laid = self.building.laid.borrow().clone();
+        self.reads_building(2, shelf, move |shelf, book| {
+            Ok(Read::Output(book.output(shelf, &all, &laid, &own)))
+        });
     }
 
     /// Read the model of that file for the mouse; until it is there the frame shows where it goes.
@@ -704,7 +864,9 @@ impl State {
         }
         let all = self.building.stands.borrow().clone();
         let laid = self.building.laid.borrow().clone();
-        let (many, before) = (all.len() + laid.len(), self.stands().len() + self.laid().len());
+        let on = |own: &Floor| own.0.len() + own.1.len();
+        let was = self.floor();
+        let (many, before) = (all.len() + on(&laid), self.stands().len() + on(&was));
         let what = match many.cmp(&before) {
             std::cmp::Ordering::Less => "Take away",
             std::cmp::Ordering::Equal => "Move",
@@ -732,6 +894,108 @@ mod tests {
         assert_eq!(grounds(&own(&["Coast", "NormalLand"])), "coast or normal land");
         assert_eq!(how(&grounds(&[])), HOW);
         assert!(how("coast").ends_with("it stands on coast: not checked here"));
+    }
+
+    /// Each kind of tree: one by a click, a round wood by a pull with its price, none on the
+    /// building or the street, all gone where a building comes, and the same after the file.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn trees_are_planted_and_give_way() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let book = Book::read(&shelf).unwrap();
+            let mut files = shelf.catalogue.things.iter().flat_map(|own| &own.files);
+            let house = files.find(|own| shelf.modules().unwrap().of(own).is_some()).unwrap();
+            let there = vec![Stand { cfg: house.clone(), ..Stand::default() }];
+            let laid = ([([-122, 2], 7)].into(), Default::default());
+            let (woods, _) = book.trees(&shelf, None).unwrap();
+            println!("{:?}: {} kinds", shelf.which(), woods.len());
+            for (at, kind) in woods.iter().enumerate() {
+                let mut town = book.town(&shelf, there.clone(), &laid);
+                town.does(Order::Trees(woods.clone(), at));
+                let click = |town: &mut Town, from: [f64; 2], to: [f64; 2]| {
+                    town.goes(Some(from));
+                    town.lays_on(true);
+                    town.lays();
+                    town.goes(Some(to));
+                    let says = town.news().map_or_else(String::new, |own| own.says);
+                    town.lays_on(false);
+                    (says, town.news().unwrap().floor.1)
+                };
+                // A click without a pull: the picture says nothing of the button.
+                for (many, x) in [(1, 60.5), (2, -90.5)] {
+                    town.goes(Some([x, 0.5]));
+                    assert!(town.lays());
+                    let news = town.news().unwrap();
+                    assert_eq!(news.floor.1.len(), many, "{}", kind.name);
+                    assert_eq!(news.says, "", "the one just planted is not refused");
+                }
+                assert_eq!(town.takes(false).len(), 0);
+                assert_eq!(town.news().unwrap().floor.1.len(), 1);
+                assert_eq!(click(&mut town, [30.5, 0.5], [30.5, 0.5]).1.len(), 1, "on the street");
+                assert_eq!(click(&mut town, [0.5, 0.5], [0.5, 0.5]).1.len(), 1, "in the house");
+                let (says, wood) = click(&mut town, [70.5, -10.5], [90.5, 9.5]);
+                // A circle 21 tiles wide has 346 of them.
+                let share = (wood.len() - 1) as f64 / 346.0 * 100.0;
+                println!("  {}: {} %, {says}, {share:.0} of 100", kind.name, kind.percent);
+                assert!((share - kind.percent.min(100.0)).abs() < 9.0, "{share}");
+                assert!(wood.values().all(|own| *own == kind.guid));
+                assert!(says.starts_with(&format!("{} trees", wood.len() - 1)), "{says}");
+                // As the file has it, on the same tiles.
+                let mut again = book.town(&shelf, there.clone(), &(laid.0.clone(), wood.clone()));
+                again.does(Order::Drops);
+                assert_eq!(again.news().unwrap().floor.1, wood);
+                // A building in the middle of the wood takes its place.
+                let stand = Stand { x: 0.0, ..there[0].clone() };
+                let things = book.stood(&shelf, &stand, &[]).unwrap();
+                town.does(Order::Brings { things, stand, moves: false });
+                town.goes(Some([80.1, 0.1]));
+                assert!(town.lays());
+                town.lays_on(false);
+                let less = town.news().unwrap().floor.1;
+                assert!(less.len() < wood.len(), "{} of {}", less.len(), wood.len());
+                // One is taken away.
+                town.does(Order::Drops);
+                town.goes(Some([60.5, 0.5]));
+                assert!(town.takes(false).is_empty());
+                assert_eq!(town.news().unwrap().floor.1.len(), less.len() - 1);
+            }
+        }
+    }
+
+    /// Each building that works on free ground: alone it has all that it needs or says how much not,
+    /// and with four of its kind on its circle less, or as much where there is ground to spare.
+    /// One that works on none says nothing.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn a_neighbor_takes_ground_away() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let book = Book::read(&shelf).unwrap();
+            let areas = shelf.areas().unwrap();
+            let (mut known, mut less, mut other) = (0, 0, 0);
+            for file in shelf.catalogue.things.iter().filter_map(|own| own.files.first()) {
+                let own = Stand { cfg: file.clone(), ..Stand::default() };
+                let beside = [[6.0, 0.0], [-6.0, 0.0], [0.0, 6.0], [0.0, -6.0]];
+                let beside = beside.map(|[x, z]| Stand { x, z, ..own.clone() });
+                let all: Vec<_> = [own.clone()].into_iter().chain(beside).collect();
+                let of = |all: &[Stand]| book.output(&shelf, all, &Default::default(), &own);
+                let alone = of(std::slice::from_ref(&own));
+                let Some(percent) = alone.percent else {
+                    if areas.number(file).is_none() && other < 20 {
+                        assert_eq!(of(&all).percent, None);
+                        other += 1;
+                    }
+                    continue;
+                };
+                let five = of(&all);
+                println!("  {file}: {percent:.1} % alone, {:?}, {five:?}", alone.makes);
+                assert!(five.percent.unwrap() <= percent && percent <= 100.0, "{file}");
+                (known, less) = (known + 1, less + usize::from(five.percent < alone.percent));
+            }
+            println!("{:?}: {known} work on free ground, {less} lose some", shelf.which());
+            assert!(known > 0 && less > 0);
+        }
     }
 
     /// Shift+drag over the ground with an empty hand.
@@ -821,7 +1085,7 @@ mod tests {
                 if things[0].homes.is_empty() {
                     continue;
                 }
-                let mut town = book.town(&shelf, there, &Laid::new());
+                let mut town = book.town(&shelf, there, &Floor::default());
                 town.does(Order::Holds(things));
                 town.goes(Some([400.1, 0.1]));
                 let own = town.news().unwrap();
@@ -882,14 +1146,14 @@ mod tests {
             let house = files.find(|own| shelf.modules().unwrap().of(own).is_some()).unwrap();
             let there = vec![Stand { cfg: house.clone(), ..Stand::default() }];
             // On the map one lies at 30, 0 and one at 0, 200.
-            let laid = Laid::from([([-122, 2], 7), ([-2, 802], 7)]);
+            let laid = ([([-122, 2], 7), ([-2, 802], 7)].into(), Default::default());
             let mut town = book.town(&shelf, there.clone(), &laid);
             let town = &mut town;
             frames(town, [29.6, -0.6], [31.6, 0.9]);
             town.goes(Some([30.5, 0.5]));
             assert!(town.takes(false).is_empty());
             let own = town.news().unwrap();
-            assert_eq!((own.stands.len(), own.streets.len()), (1, 1));
+            assert_eq!((own.stands.len(), own.floor.0.len()), (1, 1));
         }
     }
 
@@ -916,7 +1180,7 @@ mod tests {
             let stand = Stand { farm: 1, ..alone };
             let things = book.stood(&shelf, &stand, &there).unwrap();
             assert_eq!((things[0].guid, things[0].homes.len()), (module.guid, 1));
-            let mut town = book.town(&shelf, there, &Laid::new());
+            let mut town = book.town(&shelf, there, &Floor::default());
             town.does(Order::Holds(things));
             let mut now = String::new();
             let mut says = std::collections::BTreeMap::<String, (usize, [i32; 2])>::new();
@@ -1017,7 +1281,7 @@ mod tests {
                 slowest = slowest.max(clock.elapsed().as_secs_f64());
                 looks += own[0].looks.len();
                 let first = Stand { cfg: file, farm: 7, ..Stand::default() };
-                let mut town = book.town(&shelf, vec![first], &Laid::new());
+                let mut town = book.town(&shelf, vec![first], &Floor::default());
                 town.does(Order::Holds(own));
                 town.goes(Some([0.1, 0.1]));
                 let said = town.news().unwrap();
@@ -1089,7 +1353,7 @@ mod tests {
                 let after = town.lines(-1.0, 0.0);
                 assert_eq!(lines.len(), after.len());
                 copies_and_moves(&book, &shelf, &mut town);
-                let mut town = book.town(&shelf, vec![last.stands[0].clone()], &Laid::new());
+                let mut town = book.town(&shelf, vec![last.stands[0].clone()], &Floor::default());
                 frames_and_moves(&book, &shelf, &mut town);
                 built += 1;
             }

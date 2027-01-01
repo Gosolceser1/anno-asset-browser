@@ -8,6 +8,7 @@ use std::sync::mpsc::Sender;
 
 use anno_files::cfg::Place;
 use anno_files::footprints::Ground;
+use anno_files::mounts::Mount;
 use anno_files::scene::Stand;
 use anno_files::work_area::Tile;
 
@@ -35,10 +36,13 @@ fn plots(shelf: &Shelf, all: &[(&str, Place)]) -> Vec<(usize, Tile)> {
     found
 }
 
-/// All tiles between those of a scene too, so that all stands on one piece of ground: OURS, as in the game the island is
-/// everywhere. The line around them is the shortest one.
+/// All tiles between those of a scene and its streets too, so that all stands on one piece of ground: OURS, as in the
+/// game the island is everywhere. The line around them is the shortest one. All lie on the grid of the first: plots with
+/// an odd and an even number of tiles lie half a tile apart, and who asks for a tile (`Laid::grows`) knows one grid.
 fn with_all_between(tiles: &[Tile]) -> Vec<Tile> {
-    let mut all: Vec<[f64; 2]> = tiles.iter().map(|own| own.middle).collect();
+    let Some(first) = tiles.first().map(|own| own.middle) else { return Vec::new() };
+    let on_grid = |own: [f64; 2]| [0, 1].map(|at| first[at] + (own[at] - first[at]).round());
+    let mut all: Vec<[f64; 2]> = tiles.iter().map(|own| on_grid(own.middle)).collect();
     all.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
     all.dedup();
     let turns = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| {
@@ -67,28 +71,60 @@ fn with_all_between(tiles: &[Tile]) -> Vec<Tile> {
     let places = columns.flat_map(|x| (0..=(top - bottom) as usize).map(move |z| [x, z]));
     let between =
         places.map(|[x, z]| [low[0] + x as f64, bottom + z as f64]).filter(|at| is_in(*at));
-    let between = between.map(|middle| Tile { middle, quarters: [true; 4] });
-    tiles.iter().copied().chain(between).collect()
+    between.map(|middle| Tile { middle, quarters: [true; 4] }).collect()
+}
+
+/// The tiles that are taken, by twice their middle: some lie half a tile beside the others.
+struct Built(HashSet<[i64; 2]>);
+
+impl Built {
+    fn of(middles: impl Iterator<Item = [f64; 2]>) -> Self {
+        Self(middles.map(|own| own.map(|own| (own * 2.0).round() as i64)).collect())
+    }
+
+    fn is_on(&self, at: [f64; 2]) -> bool {
+        // On each axis it is on one tile of either grid.
+        let of = |own: f64| [2 * own.floor() as i64 + 1, 2 * own.round() as i64];
+        let [x, z] = at.map(of);
+        x.iter().any(|x| z.iter().any(|z| self.0.contains(&[*x, *z])))
+    }
+}
+
+/// What stands on the ground.
+pub struct Stood<'a> {
+    /// The objects, and where.
+    pub all: &'a [(&'a str, Place)],
+    /// The middle of each tile of a street.
+    pub streets: &'a [[f64; 2]],
+    /// The painted trees.
+    pub trees: &'a [Mount],
 }
 
 /// Paint the ground under *all*, where each stands, and send it; for a thread of its own, as the first time in a region
 /// takes a second or two. The region is that of the first.
 /// On what is left free grow the small plants of the region, not where a plot or a street is, whose tiles have their
-/// middle at *streets*.
+/// middle at *streets*, and thicker beside the *trees*.
 pub fn paints(
     shelf: &Shelf,
-    (all, streets): (&[(&str, Place)], &[[f64; 2]]),
+    Stood { all, streets, trees }: Stood,
     whose: Whose,
     gives: Sender<Laid>,
 ) {
     let mut tiles = plots(shelf, all);
-    let corner = |[x, z]: [f64; 2]| [x.floor() as i64, z.floor() as i64];
-    let built: HashSet<_> =
-        tiles.iter().map(|own| own.1.middle).chain(streets.iter().copied()).map(corner).collect();
+    let built = Built::of(tiles.iter().map(|own| own.1.middle).chain(streets.iter().copied()));
     let any = !tiles.is_empty();
     tiles.retain(|own| shelf.is_for_land(all[own.0].0));
     let mut tiles: Vec<Tile> = tiles.into_iter().map(|own| own.1).collect();
     if whose == Whose::Scene {
+        if !tiles.is_empty() {
+            let one = |own: &[f64; 2]| Tile { middle: *own, quarters: [true; 4] };
+            tiles.extend(streets.iter().map(one));
+            let under = |own: &Mount| {
+                let [x, _, z] = own.place.position;
+                [x, z].map(|own| own.floor() + 0.5)
+            };
+            tiles.extend(trees.iter().map(under).map(|own| one(&own)));
+        }
         tiles = with_all_between(&tiles);
     }
     let Some((cfg, _)) = all.first().filter(|_| !tiles.is_empty()) else {
@@ -97,8 +133,7 @@ pub fn paints(
     };
     match shelf.land(cfg, (&tiles, OF_PLOT), whose) {
         Ok(mut own) => {
-            let is_built = |at: [f64; 2]| built.contains(&corner(at));
-            own.grows(&shelf.game, (&tiles, OF_PLOT), &[], &is_built);
+            own.grows(&shelf.game, (&tiles, OF_PLOT), trees, &|at| built.is_on(at));
             drop(gives.send(own));
         }
         Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
@@ -106,12 +141,17 @@ pub fn paints(
 }
 
 /// The same for a scene.
-pub fn paints_scene(shelf: &Shelf, stands: &[Stand], streets: &Tiles, gives: Sender<Laid>) {
+pub fn paints_scene(
+    shelf: &Shelf,
+    stands: &[Stand],
+    (streets, trees): (&Tiles, &[Mount]),
+    gives: Sender<Laid>,
+) {
     let all: Vec<_> = stands.iter().map(|own| (own.cfg.as_str(), own.place())).collect();
     // The picture has x the other way round.
     let streets: Vec<_> =
         streets.keys().map(|[x, z]| [-*x as f64 / 4.0, *z as f64 / 4.0]).collect();
-    paints(shelf, (&all, &streets), Whose::Scene, gives);
+    paints(shelf, Stood { all: &all, streets: &streets, trees }, Whose::Scene, gives);
 }
 
 #[cfg(test)]
@@ -119,11 +159,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_tile_on_either_grid_is_taken_as_far_as_it_goes() {
+        let own = Built::of([[0.5, 0.5], [4.0, 2.5]].into_iter());
+        assert!(own.is_on([0.1, 0.9]) && !own.is_on([-0.1, 0.5]) && !own.is_on([1.1, 0.5]));
+        assert!(own.is_on([3.6, 2.1]) && own.is_on([4.4, 2.9]) && !own.is_on([4.6, 2.5]));
+    }
+
+    #[test]
     fn a_scene_stands_on_one_piece() {
         let one = |x: f64, z: f64| Tile { middle: [x, z], quarters: [true; 4] };
         let is_there = |all: &[Tile], x: f64, z: f64| all.contains(&one(x, z));
         let all = with_all_between(&[one(0.0, 0.0), one(4.0, 0.0), one(0.0, 4.0)]);
         assert!(is_there(&all, 1.0, 1.0) && is_there(&all, 2.0, 2.0) && !is_there(&all, 3.0, 3.0));
+        // Two that lie half a tile apart come onto one grid.
+        let all = with_all_between(&[one(0.5, 0.5), one(4.0, 0.0), one(0.0, 4.0)]);
+        assert!(all.iter().all(|own| own.middle.iter().all(|own| own.rem_euclid(1.0) == 0.5)));
         // In one row, and one alone.
         let all = with_all_between(&[one(0.5, 0.5), one(3.5, 0.5)]);
         assert!(is_there(&all, 1.5, 0.5) && is_there(&all, 2.5, 0.5) && !is_there(&all, 1.5, 1.5));

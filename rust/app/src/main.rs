@@ -86,7 +86,6 @@ mod hand;
 mod hanging;
 mod hanging_sheets;
 mod heard;
-mod holes;
 mod hover;
 mod hunt;
 mod ifo_lines;
@@ -120,6 +119,7 @@ mod others;
 mod own_bits;
 mod owned;
 mod pace;
+mod painted_trees;
 mod panes;
 mod picture;
 mod pieces;
@@ -354,7 +354,7 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             }
             let text = std::fs::read_to_string(&name).map_err(|why| format!("{name}: {why}"))?;
             let own = scene::Kept::read(&text)?;
-            shelf.scene_on(&own.stands, &own.streets, &[], picks)
+            shelf.scene_with_trees(&own.stands, (&own.streets, &own.trees), &[], picks)
         }
         _ => Ok(stand_in::model()),
     }
