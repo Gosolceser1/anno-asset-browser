@@ -1192,6 +1192,7 @@ meshes sooner, which one can see) or a coarser shadow of the sun (a setting of t
   which turn was the long one. Who reads the table: compare it with "each in a row".
 - Others for comparison, in the middle / in a row: charcoal burner 7.9 / 6.8, residence of tier 1 7.6 / 5.0, theatre 18.1 / 8.4, large Colosseum (4,161 people) 12.9 / 10.5.
 - So for the Hippodrome what is left is the people on the program's side (3.8 to 5.1 ms, files of `shows`) and fewer triangles, which the game's own rule does not give.
+- **Tried and taken back, 2026-12-31, by drawing (Opus 5.6, Medium):** the table of own times as a list instead of a map, and nothing worked out for people who are out of sight and whom nobody hangs on. Every movement stayed the same (11 openings of 10 files of both games, three runs each, the same people in both versions, at rest and with some of them held), but the gain is within the noise: where everybody on the Hippodrome is took 2.64, 2.74 and 3.89 ms before and 2.33, 2.58 and 4.74 ms after, of a picture of 24 ms. Alone on the PC, 1,080 walkers, without drawing. Not measured: a whole picture, and a picture in the middle of a show. Left to try: threads that stay, and one pose for people with the same clip at the same time.
 
 ## Opening, told by the program itself (2026-12-27, D2)
 
