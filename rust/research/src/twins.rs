@@ -435,6 +435,20 @@ impl<'a> Pair<'a> {
     }
 }
 
+/// The functions in *theirs* that are surely the twins of those around these addresses, by address.
+pub fn sure(ours: &Exe, theirs: &Exe, addresses: &[u64]) -> HashMap<u64, u64> {
+    let (one, other) = (Index::of(ours), Index::of(theirs));
+    let common = Common::of(&one, &other);
+    let pair = Pair { ours: &one, theirs: &other, common: &common, side: 0 };
+    let matching = Matching::of(&pair, [&classes::all(ours), &classes::all(theirs)]);
+    let there = |address: &u64| {
+        let own = ours.owner(*address);
+        let at = *one.places.get(&ours.jump(own).unwrap_or(own))?;
+        Some((*address, other.all[matching.there[at]?.0].start))
+    };
+    addresses.iter().filter_map(there).collect()
+}
+
 /// The likely twins of the function around each of the *addresses*, the best *most* of them. With an address there that
 /// is known to be the twin only its place among them is told: that is how the search itself is tested.
 pub fn told(

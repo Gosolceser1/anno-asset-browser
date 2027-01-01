@@ -5,6 +5,7 @@ use crate::blocks::Read;
 use crate::exe::{Exe, number};
 use crate::formula::{Form, How, Id, Kind, Node, One, Two};
 use crate::map::Given;
+use crate::math;
 use crate::shown;
 use crate::text::short;
 use crate::uses::{Uses, size_of};
@@ -17,7 +18,13 @@ pub struct Words<'a> {
     pub numbers: BTreeMap<u64, String>,
     /// Lines that belong before the one that is written now.
     pub before: Vec<String>,
+    /// The same, as what they are called in the line that is written now.
+    pub defined: Vec<(String, Id, Kind)>,
     names: HashMap<Id, String>,
+    /// The calls of the C library's math: its name and what it is given, by the place of the call.
+    pub math: BTreeMap<u64, (String, Vec<Id>)>,
+    /// Whether one formula is written whole: math stands in it, and `clamp` and the like have their names.
+    pub is_whole: bool,
     /// The groups of settings that the function asks for.
     given: Given,
     count: [usize; 3],
@@ -146,6 +153,9 @@ impl<'a> Words<'a> {
             uses,
             numbers: BTreeMap::new(),
             before: Vec::new(),
+            defined: Vec::new(),
+            math: BTreeMap::new(),
+            is_whole: false,
             names: HashMap::new(),
             count: [0; 3],
         }
@@ -160,6 +170,37 @@ impl<'a> Words<'a> {
         let own = format!("{letter}{}", self.count[at]);
         self.names.insert(id, own.clone());
         own
+    }
+
+    /// What has that name.
+    pub fn named(&self, name: &str) -> Option<Id> {
+        self.names.iter().find(|own| own.1 == name).map(|own| *own.0)
+    }
+
+    /// The names of terms go; what a call gives or a loop changes keeps its own.
+    pub fn forget(&mut self) {
+        self.names.retain(|_, own| !own.starts_with('t'));
+        self.count[0] = 0;
+        self.before.clear();
+        self.defined.clear();
+        self.is_whole = true;
+    }
+
+    /// `clamp`, `lerp` and `length`, where it is exactly that.
+    fn meant(&mut self, id: Id) -> Option<String> {
+        let (exe, lifter) = (self.exe, &self.read.lifter);
+        let number = |own: Id| match lifter.pool.node(own) {
+            Node::Number(own) => Some(f32::from_bits(own as u32)),
+            Node::Load(address, Kind::Float) => {
+                lifter.constant(address, 4)?;
+                let at = exe.offset(lifter.pool.is_number(address)?)?;
+                Some(f32::from_le_bytes(crate::exe::number(&exe.data, at)?))
+            }
+            _ => None,
+        };
+        let (name, kind, parts) = crate::whole::meant(&lifter.pool, id, number)?;
+        let parts: Vec<String> = parts.into_iter().map(|own| self.told(own, kind).0).collect();
+        Some(format!("{name}({})", parts.join(", ")))
     }
 
     /// Gives something the name that something else has.
@@ -199,7 +240,7 @@ impl<'a> Words<'a> {
     fn number(&self, value: u64, kind: Kind) -> String {
         match kind {
             Kind::Float if value == 0 => "0".into(),
-            Kind::Float => short(f32::from_bits(value as u32)),
+            Kind::Float => math::told(f32::from_bits(value as u32)),
             Kind::Double => format!("{}", f64::from_bits(value)),
             Kind::Int => match as_float(value) {
                 Some(own) => format!("{}f", short(own)),
@@ -248,11 +289,11 @@ impl<'a> Words<'a> {
             let own: Option<Vec<f32>> = (0..many).map(|one| float(at + 4 * one)).collect();
             let own = own?;
             let is_same = own.iter().all(|one| one.to_bits() == own[0].to_bits());
-            let own: Vec<String> = own.into_iter().map(short).collect();
+            let own: Vec<String> = own.into_iter().map(math::told).collect();
             Some(if is_same { format!("all({})", own[0]) } else { format!("({})", own.join(", ")) })
         };
         let own = match kind {
-            Kind::Float => short(float(at)?),
+            Kind::Float => math::told(float(at)?),
             Kind::Double => format!("{}", f64::from_le_bytes(number(&self.exe.data, at)?)),
             Kind::Four => all(4)?,
             Kind::Eight => all(8)?,
@@ -276,6 +317,7 @@ impl<'a> Words<'a> {
                 } else {
                     let name = self.name(id, 't');
                     self.before.push(format!("{name} = {own}"));
+                    self.defined.push((name, id, kind));
                 }
             }
             return (self.names[&id].clone(), ATOM);
@@ -286,6 +328,18 @@ impl<'a> Words<'a> {
     /// The same, whether it has a name or not.
     fn spelt(&mut self, id: Id, kind: Kind) -> (String, u8) {
         let node = self.read.lifter.pool.node(id);
+        if self.is_whole {
+            if let Some(own) = self.meant(id) {
+                return (own, ATOM);
+            }
+            if let Node::Back(at, 16) = node
+                && let Some((name, parts)) = self.math.get(&at).cloned()
+            {
+                let parts: Vec<String> =
+                    parts.into_iter().map(|own| self.told(own, Kind::Float).0).collect();
+                return (format!("{name}({})", parts.join(", ")), ATOM);
+            }
+        }
         let form_kind = |form: Form| match form {
             Form::Double | Form::Doubles => Kind::Double,
             _ => Kind::Float,

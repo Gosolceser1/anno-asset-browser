@@ -14,6 +14,7 @@ use crate::catalogue::sources;
 use crate::cfg::{Node, resolved};
 use crate::facts::entry::{Entry, Reader};
 use crate::game::{Game, Which};
+use crate::interface_117::{Folders, shipped};
 
 /// Something with a name, as the game shows it, and an icon.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -134,11 +135,23 @@ fn numbers(node: &Node, tag: &str) -> Vec<i64> {
 
 struct Walk<'a> {
     reader: &'a Reader<'a>,
+    game: &'a Game,
+    folders: Option<Folders>,
     lost: Vec<i64>,
 }
 
-fn named(entry: &Entry) -> Named {
-    Named { guid: entry.guid, name: entry.name(), icon: entry.icon() }
+/// The icon that an asset has for the build menu alone. Each game has its own tag for it, read by the exe:
+/// Anno 1800 `Constructable/ConstructionMenuIcon` (0x14217e63a, into +0x18 of that group), the number of an asset whose
+/// icon is taken; Anno 117 `Building/ConstructionMenuIconOverride` (0x142a78ed9, into +0x38), a file. Who draws it was
+/// not found in either exe: that it is for this menu stands in its name and in the studio's description of it.
+fn own_icon(entry: &Entry, which: Which) -> String {
+    match which {
+        Which::Anno1800 => {
+            let other = entry.linked("constructable/constructionmenuicon");
+            other.map_or(String::new(), |own| own.icon())
+        }
+        Which::Anno117 => entry.value("building/constructionmenuiconoverride"),
+    }
 }
 
 /// The file of the first look. Walls, hedges and aqueducts of Anno 117 are laid of pieces, and name
@@ -153,6 +166,14 @@ fn look(entry: &Entry) -> Option<String> {
 }
 
 impl Walk<'_> {
+    /// With its icon for this menu, or the usual one where it has none or the game does not ship that.
+    fn named(&self, entry: &Entry) -> Named {
+        let own = own_icon(entry, self.game.which);
+        let is_there = !own.is_empty() && shipped(self.game, self.folders.as_ref(), &own).is_some();
+        let icon = if is_there { own } else { entry.icon() };
+        Named { guid: entry.guid, name: entry.name(), icon }
+    }
+
     fn lose(&mut self, guid: i64) {
         if !self.lost.contains(&guid) {
             self.lost.push(guid);
@@ -166,7 +187,11 @@ impl Walk<'_> {
             return None;
         };
         let from = node.child(&format!("tier{tier}")).map(|own| self.steps(own, tier + 1));
-        Some(Step { building: named(&entry), look: look(&entry), from: from.unwrap_or_default() })
+        Some(Step {
+            building: self.named(&entry),
+            look: look(&entry),
+            from: from.unwrap_or_default(),
+        })
     }
 
     fn steps(&mut self, list: &Node, tier: usize) -> Vec<Step> {
@@ -194,7 +219,7 @@ impl Walk<'_> {
             } else {
                 Kind::Building(look(&entry))
             };
-            found.push(Entries { own: named(&entry), kind });
+            found.push(Entries { own: self.named(&entry), kind });
         }
         found
     }
@@ -223,7 +248,9 @@ impl Menu {
                 icon: icon.map(|own| own.icon()).unwrap_or_default(),
             });
         }
-        let mut work = Walk { reader: &reader, lost: Vec::new() };
+        // Without the folders a picture counts as not shipped, and the usual icon stays.
+        let folders = Folders::read(game).unwrap_or_default();
+        let mut work = Walk { reader: &reader, game, folders, lost: Vec::new() };
         for &(kind, group, path, tag) in lists(game.which) {
             for region in whole.child(group).into_iter().flat_map(|own| &own.children) {
                 let Some(list) = below(region, path) else { continue };
@@ -257,6 +284,42 @@ mod tests {
                        <Item><Category>7</Category></Item></A>");
         assert_eq!(numbers(&list, "category"), [5, 7]);
         assert_eq!(numbers(&of("<A><Material>9</Material></A>"), "material"), [9]);
+    }
+
+    /// The assets with an icon for the menu alone, and those of them whose file is not shipped.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn icons_of_the_menu_are_taken_where_they_are_shipped() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(std::path::Path::new(folder)).unwrap();
+            let raw = game.bytes(sources(game.which).assets).unwrap();
+            let wanted = Wanted::new(b"", b"<Building>").unwrap();
+            let all = assets::entries(&raw, &wanted, Reading::Bytes).unwrap();
+            let reader = Reader::new(&game, &raw, &all).unwrap();
+            let folders = Folders::read(&game).unwrap();
+            let work = Walk { reader: &reader, game: &game, folders, lost: Vec::new() };
+            let (mut own, mut missing) = (Vec::new(), Vec::new());
+            for entry in all.iter().filter_map(|own| reader.entry(own.guid)) {
+                let icon = own_icon(&entry, game.which);
+                if icon.is_empty() {
+                    continue;
+                }
+                let named = work.named(&entry);
+                if named.icon == icon {
+                    own.push((entry.guid, entry.icon() == icon));
+                } else {
+                    assert_eq!(named.icon, entry.icon());
+                    missing.push((entry.guid, icon));
+                }
+            }
+            println!(
+                "ICONS {:?}: {} taken {own:?}, not shipped {missing:?}",
+                game.which,
+                own.len()
+            );
+            let wanted = if game.which == Which::Anno1800 { 1010344 } else { 80590 };
+            assert!(own.iter().any(|one| one.0 == wanted));
+        }
     }
 
     /// Categories, chains, buildings; of these the ones without a file, and with one not shipped.

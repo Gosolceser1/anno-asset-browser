@@ -1746,7 +1746,15 @@ impl<'a> Lifter<'a> {
             _ => 0x8000_0000_8000_0000,
         };
         let four = |own: &Self, id: Id| -> Option<u64> {
-            let Node::Load(address, Kind::Four) = own.pool.node(id) else { return None };
+            let address = match own.pool.node(id) {
+                Node::Load(address, Kind::Four) => address,
+                // One number alone: zeros above it, as a scalar formula does not look at them.
+                Node::Load(address, Kind::Float) => {
+                    return own.constant(address, 4).map(|own| own | own << 32);
+                }
+                Node::Load(address, Kind::Double) => return own.constant(address, 8),
+                _ => return None,
+            };
             let low = own.constant(address, 8)?;
             let next = own.exe.offset(own.pool.is_number(address)? + 8)?;
             let high = number(&own.exe.data, next).map(u64::from_le_bytes)?;

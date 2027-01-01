@@ -83,8 +83,10 @@ const BUSES: &[u8] = b"Init";
 
 #[derive(Debug, Default)]
 pub struct Banks {
-    /// Those of each event, without those of a language: objects have no sounds in them.
+    /// Those of each event, without those of a language.
     pub events: HashMap<u32, Vec<String>>,
+    /// Those with speech: the language in small letters, the bank and its events.
+    pub spoken: Vec<(String, String, Vec<u32>)>,
     pub buses: Option<String>,
 }
 
@@ -122,8 +124,13 @@ fn bank(walk: &mut Walk, found: &mut Banks) -> Option<()> {
         }
         Some(())
     })?;
-    if matches!(language, b"SFX" | b"") && !path.is_empty() {
-        let path = String::from_utf8_lossy(path).replace("\\\\", "/").to_lowercase();
+    if path.is_empty() {
+        return Some(());
+    }
+    let path = String::from_utf8_lossy(path).replace("\\\\", "/").to_lowercase();
+    if !matches!(language, b"SFX" | b"") {
+        found.spoken.push((String::from_utf8_lossy(language).to_lowercase(), path, own));
+    } else {
         if name == BUSES {
             found.buses = Some(path.clone());
         }
@@ -151,6 +158,7 @@ mod tests {
             {"Path": "Three.bnk", "IncludedEvents": [{"Id": "7"}]}]}}"#;
         let own = super::read(text).unwrap();
         assert_eq!(own.buses.as_deref(), Some("many.bnk"));
+        assert_eq!(own.spoken, [("en_us".into(), "two.bnk".into(), vec![7])]);
         let own = own.events;
         assert_eq!(own[&7], ["sub/one.bnk", "three.bnk"]);
         assert_eq!((own.len(), &own[&9][..]), (2, &["sub/one.bnk".to_owned()][..]));

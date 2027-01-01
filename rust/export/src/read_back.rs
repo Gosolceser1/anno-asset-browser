@@ -214,6 +214,7 @@ fn differs(game: &Game, name: &str, mounts: &[Mount]) -> Option<String> {
         random: &|| 0,
         side: Some(256),
         flats: &[],
+        meshes: &[],
     };
     let (file, report) = made(game, &order, &AtomicBool::new(false), |_| {}).unwrap();
     if let Ok(folder) = std::env::var("ANNO_GLB") {
@@ -270,6 +271,7 @@ fn a_hole_counts_only_when_its_mesh_cannot_be_read() {
             random: &|| 0,
             side: Some(256),
             flats: &[],
+            meshes: &[],
         };
         let counts = |is_broken: bool| {
             let mut own = Maker::new(&game, &order);
@@ -366,6 +368,7 @@ fn each_way_of_the_wind_is_in_a_file() {
                 random: &|| 0,
                 side: Some(256),
                 flats: &[],
+                meshes: &[],
             };
             let started = std::time::Instant::now();
             let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
@@ -432,6 +435,7 @@ fn windows_that_shine_by_night_are_in_a_file() {
                 random: &|| 0,
                 side: Some(256),
                 flats: &[],
+                meshes: &[],
             };
             let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
             if let Ok(folder) = std::env::var("ANNO_GLB") {
@@ -492,6 +496,7 @@ fn depth_by_heights_is_in_a_file() {
                 random: &|| 0,
                 side: Some(256),
                 flats: &[],
+                meshes: &[],
             };
             let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
             if let Ok(folder) = std::env::var("ANNO_GLB") {
@@ -550,6 +555,7 @@ fn pictures_over_pictures_are_in_a_file() {
                     random: &|| 0,
                     side: Some(512),
                     flats: &[],
+                    meshes: &[],
                 };
                 let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
                 if let Ok(folder) = std::env::var("ANNO_GLB") {

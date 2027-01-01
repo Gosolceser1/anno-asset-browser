@@ -155,9 +155,10 @@ pub(crate) fn object(kind: u8, from: &mut Reader) -> Result<Option<Object>, Stri
 
 fn sound(from: &mut Reader) -> Result<Object, String> {
     let (plugin, stream, media) = (from.u32()?, from.u8()?, from.u32()?);
-    from.skip(5)?;
+    from.skip(4)?;
+    let is_speech = from.u8()? & 1 != 0;
     let silence = silence(from, plugin)?;
-    let source = Source { plugin, stream, media, silence, ..Source::default() };
+    let source = Source { plugin, stream, media, silence, is_speech, ..Source::default() };
     Ok(node(from)?.with(What::Sound(source)))
 }
 

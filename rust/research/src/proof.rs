@@ -78,6 +78,13 @@ fn typed_in(folder: &Path, root: &Path, found: &mut Vec<Typed>) -> Result<(), St
     Ok(())
 }
 
+/// Every address in the code below *folder*, and the file and line that has it.
+pub fn addresses_in(folder: &Path) -> Result<Vec<(u64, String)>, String> {
+    let mut found = Vec::new();
+    typed_in(folder, folder, &mut found)?;
+    Ok(found.into_iter().map(|own| (own.address, own.place)).collect())
+}
+
 /// Let every reader of the *game* read. What they did not find.
 fn read_all(game: &Game) -> Vec<String> {
     let mut wrong = Vec::new();

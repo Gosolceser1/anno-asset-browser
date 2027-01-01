@@ -32,6 +32,20 @@ pub fn names(game: &Game, guids: &[i64]) -> Result<HashMap<i64, String>, String>
     of_each(game, guids, |entry| Some(entry.name()).filter(|own| !own.is_empty()))
 }
 
+/// The English texts with the numbers *ids*, as the game's own lists of texts have them: a text of Anno 117 has a number
+/// of its own and is no asset. One is left out that is not there.
+/// Reads all of assets.xml: call it once, for all of them.
+pub fn texts(game: &Game, ids: &[i64]) -> Result<HashMap<i64, String>, String> {
+    let from = catalogue::sources(game.which);
+    let raw = game.bytes(from.assets)?;
+    let wanted = Wanted::new(b"", b"<Building>").ok_or("no tags")?;
+    let entries = assets::entries(&raw, &wanted, Reading::Bytes);
+    let entries = entries.ok_or_else(|| format!("{}: not readable", from.assets))?;
+    let reader = Reader::new(game, &raw, &entries)?;
+    let one = |id: &i64| Some((*id, reader.text(&id.to_string())?));
+    Ok(ids.iter().filter_map(one).collect())
+}
+
 fn of_each<T>(
     game: &Game,
     guids: &[i64],
@@ -84,6 +98,22 @@ mod tests {
             };
             assert_eq!(found[&guid].per, per);
             assert!(found[&guid].goods.iter().all(|own| !own.1.is_empty() && own.2 > 0));
+        }
+    }
+
+    /// What the game says where a radius overlaps: a text that is no building.
+    #[test]
+    #[ignore = "needs the games (ANNO_GAMES)"]
+    fn a_text_is_told_by_its_number() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let id = match game.which {
+                Which::Anno1800 => 13497,
+                Which::Anno117 => -6_914_846_255_187_725_606,
+            };
+            let found = texts(&game, &[id, 1]).unwrap();
+            println!("TEXT {:?}: {found:?}, as an asset {:?}", game.which, names(&game, &[id]));
+            assert!(!found[&id].is_empty() && !found.contains_key(&1));
         }
     }
 

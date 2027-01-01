@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::cfg::Node;
 use anno_files::game::{Game, Which};
+use anno_files::markers::{BUILDS, Markers};
 use anno_files::program::Program;
 use anno_files::sequence::{Play, Script, Sequence, Sequences};
 
@@ -13,12 +14,14 @@ use crate::bank::{Bank, Source};
 use crate::books;
 use crate::chance::Engine;
 use crate::clip::{Clip, RATE};
+use crate::crowd::{Crowd, Seat};
 use crate::cues::{self, Acting, Cue};
 use crate::curves::Values;
 use crate::ear::{Ears, Hearing, Stands, View};
 use crate::happens::{What, Whose};
 use crate::media::Sound;
 use crate::mixer::{Makes, Mixer};
+use crate::murmur::{Building, Crowds};
 use crate::rules::{Picked, Playing, Rules, Shows, StandsIn};
 use crate::rules_117;
 use crate::rules_1800;
@@ -89,6 +92,10 @@ pub struct Asked {
     pub cfg: String,
     /// Where it stands in the picture.
     pub place: [f64; 3],
+    /// In degrees.
+    pub turn: f64,
+    /// Where others of it stand, and how they are turned.
+    pub also: Vec<([f64; 3], f64)>,
     /// The files of its own moving parts, without those of people, and the sequence that each plays (`Timed::plays`).
     pub files: Vec<(String, Option<i64>)>,
     /// What the object plays.
@@ -472,20 +479,128 @@ impl Library {
 
     /// Of a scene its first objects, each as it sounds alone. *around*: where and when that is.
     pub fn sets(self: &Arc<Self>, asked: &[Asked], around: &Around) -> Set {
-        if let [own] = asked {
-            return self.set(own, around);
-        }
         let mut all = Set::default();
-        asked.iter().take(OF_SCENE).for_each(|own| all.takes(self.set(own, around)));
+        let gathered = self.gathered(asked, around, &mut all);
+        if let [own] = asked {
+            let mut own = self.set_without(own, around, &gathered);
+            own.takes(all);
+            self.murmurs(asked, around, &mut own);
+            return own;
+        }
+        let first = asked.iter().take(OF_SCENE);
+        first.for_each(|own| all.takes(self.set_without(own, around, &gathered)));
         let silent = asked.iter().skip(OF_SCENE);
         let told = |own: &Asked| {
-            format!("{}: silent (a scene plays the first {OF_SCENE} assets)", own.cfg)
+            let but =
+                if gathered.is_empty() { "" } else { ", but for what sounds as one with others" };
+            format!("{}: silent (a scene plays the first {OF_SCENE} assets{but})", own.cfg)
         };
         all.notes.extend(silent.map(told));
+        self.murmurs(asked, around, &mut all);
         all
     }
 
+    /// Let people murmur now and then at the buildings that the ear comes to (`murmur`).
+    fn murmurs(self: &Arc<Self>, asked: &[Asked], around: &Around, set: &mut Set) {
+        let index = self.rules.index();
+        let (Some(rule), Some(engine)) = (index.murmurs.clone(), self.engine.clone()) else {
+            return;
+        };
+        let Some(hearing) = self.hearing.clone() else { return };
+        let mut all = Vec::new();
+        for own in asked {
+            let Some(kind) = index.murmur_of(&own.cfg.to_lowercase()) else { continue };
+            let outlines = Markers::read(&own.cfg, &self.game).outlines;
+            let blocker = outlines.iter().filter(|own| own.0 == BUILDS);
+            let blocker: Vec<[f64; 2]> = blocker.flat_map(|own| own.1.iter().copied()).collect();
+            let stands = [(own.place, own.turn)].into_iter().chain(own.also.iter().copied());
+            all.extend(stands.map(|(at, turn)| Building::new(kind.into(), &blocker, at, turn)));
+        }
+        let count = index.audio.get(&rule.count).map(|own| own.event);
+        let delay = rule.delay;
+        let Some(mut crowds) = Crowds::of(rule, &all) else { return };
+        let told = self.told(&Values::default(), around);
+        for guid in crowds.events() {
+            let own = self.event(guid, &told, &mut set.notes);
+            set.names.extend(own.map(|own| (own.name, "Murmur".into())));
+        }
+        let library = self.clone();
+        let next = move |at| {
+            let own = crowds.next(hearing.hears_from()?, &mut || engine.between([0.0, 1.0]))?;
+            let mut told = told.clone();
+            told.values.extend(count.map(|number| (number, own.count)));
+            let event = library.event(own.event, &told, &mut Vec::new())?;
+            Some(library.makes(&event, "", own.place)(at))
+        };
+        set.ambient.push(Timeline::again(delay, Box::new(next)));
+    }
+
+    /// Begin what several objects have and the game plays as one where they stand close together (`crowd`). Which
+    /// sounds these are.
+    fn gathered(self: &Arc<Self>, asked: &[Asked], around: &Around, set: &mut Set) -> HashSet<i64> {
+        let index = self.rules.index();
+        let mut found = HashSet::new();
+        if asked.iter().map(|own| 1 + own.also.len()).sum::<usize>() < 2 || index.gathers.is_empty()
+        {
+            return found;
+        }
+        let mut values = Vec::new();
+        type Places = Vec<([f64; 3], usize)>;
+        let mut all: Vec<(i64, Places)> = Vec::new();
+        for (number, own) in asked.iter().enumerate() {
+            let playing = self.playing(&own.cfg, &self.shows(&own.cfg, &own.play).0);
+            let sounds = playing.loops.iter();
+            for guid in sounds.flat_map(|list| index.sounds_of(&own.cfg.to_lowercase(), list)) {
+                if !index.gathers.contains_key(&guid) {
+                    continue;
+                }
+                let places = [own.place].into_iter().chain(own.also.iter().map(|own| own.0));
+                let places = places.map(|own| (own, number));
+                match all.iter_mut().find(|own| own.0 == guid) {
+                    Some(own) => own.1.extend(places),
+                    None => all.push((guid, places.collect())),
+                }
+            }
+            values.push(playing.values);
+        }
+        for (guid, places) in all {
+            let rule = index.gathers[&guid];
+            let crowd = Crowd::of(rule, places.iter().map(|own| own.0).collect());
+            let Some(crowd) = crowd.map(Arc::new) else { continue };
+            let mut begins = |guid: i64, values: &Values, group: Option<usize>, list: String| {
+                let Some(own) = self.event(guid, &self.told(values, around), &mut set.notes) else {
+                    return false;
+                };
+                set.names.push((own.name.clone(), list));
+                let cfg = &asked[places[0].1].cfg;
+                set.ambient.push(self.makes(&own, cfg, Seat { crowd: crowd.clone(), group })(0.0));
+                true
+            };
+            let together = crowd.groups().iter().enumerate().all(|(number, own)| {
+                let all: Vec<&Values> = own.iter().map(|&own| &values[places[own].1]).collect();
+                let list = format!("ClusterEvent of {}", all.len());
+                begins(rule.event, &self.rules.together(&all), Some(number), list)
+            });
+            // Without the sound for all of them each is heard as before.
+            if together {
+                begins(guid, &values[places[0].1], None, String::new());
+                found.insert(guid);
+            }
+        }
+        found
+    }
+
     pub fn set(self: &Arc<Self>, asked: &Asked, around: &Around) -> Set {
+        self.set_without(asked, around, &HashSet::new())
+    }
+
+    /// *gathered*: what is begun already.
+    fn set_without(
+        self: &Arc<Self>,
+        asked: &Asked,
+        around: &Around,
+        gathered: &HashSet<i64>,
+    ) -> Set {
         let mut set = Set::default();
         let (cfg, place) = (&asked.cfg[..], asked.place);
         let (shows, sequence) = self.shows(cfg, &asked.play);
@@ -493,7 +608,8 @@ impl Library {
         let told = self.told(&playing.values, around);
         let loops = self.of_lists(cfg, &playing.loops, &told, &mut set);
         let once = self.of_lists(cfg, &playing.once, &told, &mut set);
-        set.ambient = loops.iter().map(|own| self.makes(&own.1, cfg, place)(0.0)).collect();
+        let alone = loops.iter().filter(|own| !gathered.contains(&own.0));
+        set.ambient = alone.map(|own| self.makes(&own.1, cfg, place)(0.0)).collect();
         let which = self.game.which;
         let mut cues = sequence.as_ref().map_or(vec![], |own| cues::of_sequence(cfg, own, which));
         for (file, plays) in &asked.files {
@@ -846,7 +962,7 @@ mod tests {
         assert!(!own.problems().iter().any(|own| own.contains("plays nothing")));
     }
 
-    /// ANNO_GAMES as above. Anno 117: the voices in each language that can be picked: whether every recording that a
+    /// ANNO_GAMES as above. The voices in each language that can be picked: whether every recording that a
     /// sound names is there in that folder, and some of them read.
     #[test]
     #[ignore = "reads the installed games of ANNO_GAMES"]
@@ -854,9 +970,6 @@ mod tests {
         use anno_files::language::{Languages, takes};
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let game = Game::open(folder.as_ref()).unwrap();
-            if game.which != Which::Anno117 {
-                continue;
-            }
             let all = Languages::read(&game).unwrap();
             let mut firsts = HashSet::new();
             for name in &all.names {
@@ -864,7 +977,11 @@ mod tests {
                 let own = Library::open(folder.as_ref()).unwrap();
                 let told = own.told(&Values::new(), &Around::default());
                 let (mut speech, mut events) = (HashMap::new(), 0);
-                for &guid in own.rules().index().audio.keys() {
+                for (&guid, audio) in &own.rules().index().audio {
+                    // Of the 22,613 of Anno 1800 only what people murmur: each is asked of its bank.
+                    if game.which == Which::Anno1800 && !audio.name.starts_with("wwe_voc_mur") {
+                        continue;
+                    }
                     let Some(event) = own.event(guid, &told, &mut Vec::new()) else { continue };
                     let before = speech.len();
                     let voices = event.playback.voices();
@@ -873,6 +990,10 @@ mod tests {
                     events += usize::from(speech.len() > before);
                 }
                 let mut speech: Vec<Source> = speech.into_values().collect();
+                let all = speech.len();
+                // The short ones of Anno 1800 lie whole in the bank.
+                speech.retain(|source| own.rules().file(source).is_some());
+                println!("{} of {all} in a bank", all - speech.len());
                 speech.sort_unstable_by_key(|own| own.media);
                 let file = |source: &Source| own.rules().file(source).unwrap();
                 let lost = speech.iter().filter(|source| !own.game.has(&file(source))).count();
@@ -1547,6 +1668,154 @@ mod tests {
                 println!("LOUD {} {cfg}", told.join(" | "));
             }
             println!("PROBLEMS {:?}", own.problems());
+        }
+    }
+
+    /// ANNO_GAMES: as above. Each building at which something is murmured, in the middle of the picture and looked at from
+    /// near by: that it comes, how long it is, and not again while nobody goes away.
+    #[test]
+    #[ignore = "reads the installed games"]
+    fn what_people_murmur() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Arc::new(Library::open(Path::new(folder)).unwrap());
+            let index = own.rules().index();
+            let Some(rule) = &index.murmurs else {
+                assert_eq!(own.game.which, Which::Anno117, "{:?}", own.problems());
+                continue;
+            };
+            println!("{rule:?}");
+            let (mut kinds, mut silent) = (HashMap::new(), Vec::new());
+            let mut all: Vec<_> = index.shown.keys().collect();
+            all.sort_unstable();
+            let mut heard = 0;
+            for cfg in all {
+                let Some(kind) = index.murmur_of(cfg) else { continue };
+                let number = kinds.entry(kind.to_owned()).or_insert(0);
+                *number += 1;
+                if *number > 1 {
+                    continue;
+                }
+                let asked = Asked { cfg: cfg.clone(), ..Asked::default() };
+                // The cell under its middle is heard from half a cell beside it.
+                own.looks(view(6.0, 6.0));
+                let ear = own.hearing.as_ref().unwrap().hears_from().unwrap();
+                let asked = Asked { place: [ear[0] + 4.0, 0.0, ear[2] - 4.0], ..asked };
+                let mut set = Set::default();
+                own.murmurs(&[asked], &Around::default(), &mut set);
+                assert_eq!(set.ambient.len(), 1, "{cfg}: {:?}", set.notes);
+                let begun: Vec<f64> = (1..=900)
+                    .flat_map(|own| set.ambient[0].pull(f64::from(own) / 10.0))
+                    .map(|own| own.start + own.frames.len() as f64 / f64::from(RATE))
+                    .collect();
+                match begun.iter().copied().reduce(f64::max) {
+                    Some(end) => {
+                        heard += 1;
+                        println!("  {kind}: {} to {end:.1} s, {:?}", begun.len(), set.names);
+                    }
+                    None => {
+                        silent.push(format!("{kind} {cfg} {:?} {:?}", set.names, set.notes));
+                        let is_it = |own: &&i64| index.audio[*own].name == set.names[0].0;
+                        let guid = *index.audio.keys().find(is_it).unwrap();
+                        let told = own.told(&Values::default(), &Around::default());
+                        let (event, mut lines) = (own.event(guid, &told, &mut vec![]), Vec::new());
+                        told_event(guid, event.as_ref(), &mut lines);
+                        println!("{}", lines.join("\n"));
+                    }
+                }
+            }
+            println!("{} buildings, {heard} kinds heard: {kinds:?}", kinds.values().sum::<i32>());
+            println!("SILENT: {silent:#?}");
+        }
+    }
+
+    /// ANNO_GAMES: folders of games, `;` between them. Ten of each building side by side: from far away they sound as one,
+    /// with the recording that the game has for that, and who stands between them hears the nearest alone.
+    #[test]
+    #[ignore = "reads the installed games"]
+    fn many_that_are_alike_sound_as_one() {
+        use anno_files::catalogue::{sequence_ids, sources};
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Arc::new(Library::open(Path::new(folder)).unwrap());
+            let index = own.rules().index();
+            if own.game.which == Which::Anno117 {
+                assert!(index.gathers.is_empty());
+                continue;
+            }
+            let (mut count, mut lost, mut louder) = (0, Vec::new(), Vec::new());
+            let mut kinds: HashMap<String, usize> = HashMap::new();
+            for rule in index.gathers.values() {
+                let own = format!("{} {} {}", rule.range, rule.count, rule.near);
+                *kinds.entry(own).or_default() += 1;
+            }
+            println!("{} gather; range, count, near: {kinds:?}", index.gathers.len());
+            let mut all: Vec<_> = index.shown.keys().cloned().collect();
+            all.sort_unstable();
+            // They are at work, as some are silent without that.
+            let raw = own.game.bytes(sources(own.game.which).assets).unwrap();
+            let sequence = sequence_ids(&raw).iter().find(|own| own.0 == "work01").map(|own| own.1);
+            let play = Play { sequence, ..Play::default() };
+            let only = std::env::var("ANNO_ONLY").unwrap_or_default();
+            for cfg in all.into_iter().filter(|own| own.contains(&only)) {
+                let lists = own.playing(&cfg, &own.shows(&cfg, &play).0).loops;
+                let sounds = lists.iter().flat_map(|list| index.sounds_of(&cfg, list));
+                let Some(guid) = sounds.into_iter().find(|own| index.gathers.contains_key(own))
+                else {
+                    continue;
+                };
+                let rule = index.gathers[&guid];
+                count += 1;
+                // In two rows, so close that all are in the range.
+                let apart = rule.range / 4.0;
+                let place =
+                    |own: usize| ([(own / 2) as f64 * apart, 0.0, (own % 2) as f64 * apart], 0.0);
+                let also: Vec<_> = (1..10).map(place).collect();
+                let ten = Asked { cfg: cfg.clone(), also, play: play.clone(), ..Asked::default() };
+                // Alone where the middle of the ten is.
+                let place = [2.0 * apart, 0.0, 0.5 * apart];
+                let one = Asked { place, also: vec![], ..ten.clone() };
+                let level = |asked: &Asked, view: View| {
+                    own.engine.iter().for_each(|own| own.begins_again());
+                    own.looks(view);
+                    let set = own.sets(std::slice::from_ref(asked), &Around::default());
+                    let begun = set.ambient.len();
+                    let mut mixer = Mixer::new(set.ambient, own.ears());
+                    let sound: Vec<_> = (0..100).flat_map(|_| mixer.render(4800, 0.5)).collect();
+                    let sum: f64 = sound.iter().flatten().map(|own| f64::from(*own).powi(2)).sum();
+                    let level = (sum / (2 * sound.len()) as f64).sqrt() / f64::from(i16::MAX);
+                    (20.0 * level.max(1e-6).log10(), begun, set.names, set.notes)
+                };
+                let far = view(20.0, 20.0);
+                let (alone, were, _, _) = level(&one, far);
+                let (together, are, names, notes) = level(&ten, far);
+                let gathered = names.iter().filter(|own| own.1.starts_with("ClusterEvent")).count();
+                if gathered == 0 {
+                    lost.push(format!("{cfg}: {guid} {rule:?} {notes:?}"));
+                    continue;
+                }
+                assert!(are > were, "{cfg}");
+                // The same sound for all of them: silent only where chance or a wait keeps it so.
+                if guid == rule.event && alone > -90.0 && together < alone - 10.0 {
+                    println!("  LOWER {alone:.1} -> {together:.1} {cfg}");
+                }
+                if together < -90.0 && alone > -70.0 {
+                    // Silent for these ten seconds: what it waits for, or how far it goes.
+                    let event = own.event(rule.event, &Situation::default(), &mut vec![]);
+                    let mut lines = vec![format!("  QUIET {alone:.1} -> {together:.1} {cfg}")];
+                    told_event(rule.event, event.as_ref(), &mut lines);
+                    lines.extend(notes.clone());
+                    let voices = event.as_ref().map_or(vec![], |own| own.playback.voices());
+                    let live = voices.iter().take(2).map(|own| format!("{:?}", own.live));
+                    lines.extend(live);
+                    println!("{}", lines.join("\n"));
+                }
+                louder.push((together - alone, format!("{alone:.1} -> {together:.1} {cfg}")));
+            }
+            louder.sort_by(|one, other| one.0.total_cmp(&other.0));
+            println!("{count} objects, {} without a sound for all: {lost:#?}", lost.len());
+            let middle = louder[louder.len() / 2].clone();
+            let few = louder.len().min(8);
+            println!("dB: {:?}\n {middle:?}", &louder[..few]);
+            println!(" {:?}", &louder[louder.len() - few..]);
         }
     }
 }

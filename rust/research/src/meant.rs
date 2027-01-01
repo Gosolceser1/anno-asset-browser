@@ -3,9 +3,9 @@
 //! sentence is a lead: what the program does with the tag stands in the exe.
 use std::path::Path;
 
-use anno_files::archive::{kept, live, open_all};
 use anno_files::cfg::Node;
 
+use crate::unpacked::Shipped;
 use crate::word::Word;
 
 const SHOWN: usize = 3; // properties that have such a tag and are told whole
@@ -146,17 +146,18 @@ fn lines(definitions: &Node, sets: Option<&Node>, word: &Word) -> String {
     told
 }
 
+/// The lists of names that the game ships.
+pub fn sets(folder: &Path, is_117: bool) -> Option<Node> {
+    let bytes = Shipped::open(folder).ok()?.bytes(source(is_117).names).ok()?;
+    Some(Node::read(&String::from_utf8_lossy(&bytes)))
+}
+
 /// What the game in *folder* says the *word* is, a line for each property that has it. Empty: it is no such name.
 pub fn told(folder: &Path, is_117: bool, word: &Word) -> Result<String, String> {
     let from = source(is_117);
-    let archives = open_all(&folder.join("maindata"))?;
-    let files = live(&archives, |name| name == from.definitions || name == from.names);
-    let read = kept(&files);
-    let of = |name: &str| {
-        let at = files.iter().position(|own| own.entry.name == name);
-        at.and_then(|at| read[at].as_ref().ok())
-            .map(|own| Node::read(&String::from_utf8_lossy(own)))
-    };
+    let game = Shipped::open(folder)?;
+    let of =
+        |name: &str| game.bytes(name).ok().map(|own| Node::read(&String::from_utf8_lossy(&own)));
     let Some(definitions) = of(from.definitions) else {
         return Ok(format!("  is: NOT FOUND, {} is not readable\n", from.definitions));
     };

@@ -34,11 +34,15 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Anno 117: does the make-up gain of a bus reach the sound? (job 90, 2026-12-28, installed exe raw code/short + field scan)](#anno-117-does-the-make-up-gain-of-a-bus-reach-the-sound-job-90-2026-12-28-installed-exe-raw-codeshort--field-scan)
 - [What the sound costs in memory (F16, 2026-12-28)](#what-the-sound-costs-in-memory-f16-2026-12-28)
 - [How many sounds may play at once (Anno 1800, 2026-12-31)](#how-many-sounds-may-play-at-once-anno-1800-2026-12-31)
+- [Many that are alike sound as one (Anno 1800, 2026-12-31)](#many-that-are-alike-sound-as-one-anno-1800-2026-12-31)
+- [What people murmur at a place, and the speech of Anno 1800 (2026-12-31)](#what-people-murmur-at-a-place-and-the-speech-of-anno-1800-2026-12-31)
 
 ## Open issues
 
 The Rust program:
 
+- OPEN, Anno 117: equal buildings close together are not heard as one; one number of the rule is not confirmed. Built for Anno 1800. See "Many that are
+  alike sound as one".
 - OPEN, Anno 117: what an event sets before it plays (actions of the type 0x1901) is not carried out, so a small and a large building sound like a medium one when they are placed or torn **[Job 217B, 2026-12-30: self-destroy events `51725/51727/51729/51731` and 4 water events default `sw_building_size=medium`; their own ActionSetSwitch (`0x1901`) sets small/medium/large/small_wood, but viewer drops non-Play actions (`tree.rs:315-318`), so small/large buildings sound medium; see "Job 217" 217B]**
   down; the order in the exe was not read. See "OPEN: what an event sets before it plays (Anno 117)" in "The sounds of the shows". **[Job 195, 2026-12-29: 0x1901 is Wwise ActionSetSwitch (154 actions in 1412296107.bnk match XML 154 ActionSetSwitchEntry); viewer still drops it (bank_172.rs:108-113 reads only kind/target/props; tree.rs:315-318 filters PLAYS only), so construction events still play the medium Default branch; event also carries ActionSetState 0x1204 also dropped; event-dispatcher execution order/lifetime remains UNKNOWN (protected >=0x1478ed000); see animation-and-feedback.md "Job 195".]**
 - OPEN, both games: of an event only the actions that play something are followed (`tree.rs::action`); the others are named in the log. Of those Anno 1800 has 31 that jump in a sound (Seek), 3 of
@@ -5264,3 +5268,88 @@ Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 ab
 - **Clusters re-read:** Audio-template readers only (1800 `0x142070d40` ClusterCount +0xd0; 117 `0x142a6b970` IsLooping+0x18, Cluster+0xe0, ClusterRange+0xe4, ClusterCount+0xe8, ActivationRangeOffset+0xec, MaxAttenuation+0xf0, StopEvent+0xf4, ClusterEvent+0xf8 old note; **Job 285 proved ClusterEvent is +0x100 and +0xf8 = SoundEventType**); no consumer found in this pass; rule in Job 285.
 - **Corrections:** 1800 EnvironmentTypeMapping runtime array **23 slots** (base +0x8ec, stride 20 B, 23×20=0x1cc ends +0xab8; 22 XML entries base + 1) — clarified; 117 GlobalSoundGameObjects ordinals from old doc (Environment 8, AmbientMood 9, Murmur1..4 10..13) conflict with dataset Ids (Environment 6, AmbientMood 7, Murmur1..4 8..11, Voice2D 5) and exe calls use name strings not ordinals → UNCHECKED/likely WRONG; Murmur counts 342/551 not recounted (about gives 490 elements 1800; 584 117 incl 38 SessionSoundConfig mapping +20 name-only) UNCHECKED plausible; EnvironmentTypeMapping 23 slots.
 - **Gaps:** 117 EnvironmentMoodTheme/LocationTheme/EnvironmentMoodConfig consumers and whole mood picker; 0x143dec7d0 42 s weight blend role; 1800 environment grid filler 0x140c4e320/0x140c40dd0.., how DynamicEnvironmentType/EnvironmentTypePriorities/tree-lake-irrigation factors become grid types; 1800 divisor v69; Audio template +0xdc; 117 protected 0x15070e2d0 field; fade in bank; 1800 RNG callee; caller of 0x1410fa... none.
+
+## Many that are alike sound as one (Anno 1800, 2026-12-31)
+
+Written and read in the exe by files (Opus 5.6, Medium), 2026-12-31.
+
+`rust/sound/src/crowd.rs`, begun by `library.rs::gathered`, moved by `ear.rs`. Job 285 named the functions; every line here was
+read again in today's Anno1800.exe (confirmed 2026-12-31). One hears: a row of equal workshops or farms far away is one fuller
+place with a recording of its own, and who comes near hears the nearest one alone.
+
+- **Who gathers.** An `Audio` with `Cluster` 1 (335 of 22,613 in Anno 1800). `0x140c3b560` makes the record of a cluster from
+  it: `+4` the sound, `+0xc` `ClusterCount`, `+0x10` `ClusterRange`, `+0x14` the `ClusteringDistance` that the asset with
+  `GlobalSoundEventConfig` has for its `SoundEventType`. What an asset does not say comes from properties.xml: range 5, count 4,
+  type Default; a type that is not in the list has 8.
+- **Each frame** `0x140c42a50` goes through the looped sounds near enough to be heard, begins a cluster with each and hands it to
+  `0x140c42f50`, which lets others join. With D = ClusteringDistance, R = ClusterRange, n members at p_i (metres), the ear at e:
+  - the same sound (`0x140c43396`);
+  - **farther from the ear than D**: `0x140c43442 comiss D^2, |p - e|^2`, `0x140c43445 ja` leaves it out when D^2 > |p - e|^2.
+    **Job 285 had this the wrong way round** (it says that one joins when it is nearer than D);
+  - middle m = (sum of p_i) / n with it in it, and |p_i - m|^2 <= R^2 for every member (`0x140c43566`, `0x140c435b3`);
+  - it counts from `ClusterCount` members on (`0x140c3b8a8`: n < count is no cluster). Its members are taken out of the list of
+    what is played (`0x140c7dc50` through `0x140c92dc0`), so they are silent.
+- **One that stands already** loses the members nearer than D (`0x140c43258`); then, in `0x140c3bc70`, as long as
+  max |p_i - m|^2 > R^2 the furthest goes and m is made anew.
+- **What is played** is not the same sound several times: `ClusterEvent` names another one (`AudioLink`), of which most are
+  recordings of their own with `_CL` in the name (329 of the 335 name one; 271 another sound than their own, 58 the same).
+- **What the bank is told** (`0x140c3bc70`): `gp_cluster_count` (0x6E3683B7) = n at `0x140c3c7af`;
+  `gp_cluster_productive_building_count` (0x69AE5C66) = how many members have a productivity (0xFD0D19E5) above 0 at
+  `0x140c3c7c8`; and of every other value that its members are told the middle one, sorted[(n - 1) >> 1] (`0x140c3c638`).
+
+- **A silenced member takes nobody's place.** The game does not play it at all, so it does not count for a limit of voices. Ours keeps it ready and silent, and
+  `mixer.rs::fates` leaves it out (`Now::is_there`). Before that the small playground, whose `ClusterEvent` is its own sound with room for one, was silent.
+
+Left out, each by name: `ClusterSmoothPositioning` (a middle that glides; nothing that gathers walks in our scenes); members that
+change from one cluster to another while the camera moves (the groups are made once for a scene, with all members); the limit of
+80 m and the activation range before the grouping. Of those that are heard alone the viewer plays the nearest (its own choice, as
+before: a scene plays equal objects once). Six sounds gather but name no `ClusterEvent`: played as before.
+
+**Anno 117: not built.** The same rule stands there in the plain code: the ear at `0x143259007` and `0x143259272` (again
+D^2 > distance^2 leaves it out), the middle and the range at `0x143259373` to `0x1432593b4`, the two numbers at `0x14325281a` and
+`0x143252835`; and its sounds name 303 `ClusterEvent`s in `audio_generated.xml`. But what compares the number of members with
+`ClusterCount` is `0x14edbdf90` (protected part), which files has not read; job 285 says `member_count >= ClusterCount`. Until that is
+confirmed `Index::gathers` stays empty for that game and nothing changes.
+
+- CHECKED, 2026-12-31, by files (Opus 5.6, Medium): all 676 objects with such a sound, one alone beside ten of it, for 10 s, at work. All have their sound
+  for all; none is silent together that is heard alone; the middle one of them is 4.1 dB louder than one alone. One is more than 10 dB lower with its own sound for all
+  (`pumpkincompeti`, -56.9 to -68.3; why was not looked at, it is a random choice). Where the sound for all is another recording
+  than the single one, it can be up to 27 dB lower (`production_colony02_24`): that is the game's own file. In 4 s, or without work, some were silent: their calls come every 6 to 20 s.
+
+## What people murmur at a place, and the speech of Anno 1800 (2026-12-31)
+
+Written and read in the exe by files (Opus 5.6, Medium), 2026-12-31.
+
+`rust/sound/src/murmur.rs`, begun by `library.rs::murmurs`, pulled again and again by `timeline.rs::again`. Job 279 named the functions; every line
+here was read again in today's Anno1800.exe (confirmed 2026-12-31). One hears: who comes near a market, a mine or homes hears people speak there every 20
+seconds or so, in the picked language.
+
+- **Who has one.** `AmbientMoodProvider/Murmur` of an asset (335 assets and 7 templates say one; 114 kinds are mapped to a sound, a priority and a weight in the
+  asset with `SessionSoundConfig`). An unsaid priority counts as 0 (`0x1420b9183`).
+- **The grid** (`0x1402304a0`, `0x140230890`, `0x140230950`): cells of 8 by 8 m (`0x140267419`), each with how many of each kind stand in it. A building adds 1 to the
+  cell under its middle and, if the area of its BuildBlocker is over 25 m^2 (`0x140230a2a`), 1 to that under each of its four corners (`0x140c7fdd0`).
+- **When** (`0x140c4a0b0`): now > end of the last one + `DelayBetweenMurmur` (20 s). If its length is not known yet: begin + delay + 15 s.
+- **Which** (`0x140c4adc0`), with e the ear on the ground, p = e / 8 m and s = `MurmurSectorSize` (1):
+  - the cells from trunc(p - (s - 0.5)) to before trunc(p + (s - 0.5)) on both axes; those where that same kind was heard last do not count for it;
+  - only the kinds with the highest priority; weight = count * `WeightFactor`; r = rand / 32767 * (sum of the weights); going through them the
+    first with weight >= r is taken, else r = r - weight. The cell is drawn in the same way by its count;
+  - it sounds at ((i + 0.5) * 8 m, ground, (j + 0.5) * 8 m), and its bank is told the value of asset 200088 = the sum of the counts in the cells
+    with |dx| + |dz| <= `MurmurCellRange` (1). Those cells stay "heard last" until another one is heard.
+- **The speech.** The sounds of the murmur lie only in the banks of a language (`4028561937.bnk`, BNK_VO_MURMUR), which our list of events left out
+  ("objects have no sounds in them": WRONG). Which folder: `0x1407281b0` takes `GlobalConfig/Languages/<name>/AudioLanguage` of asset 2001270 (+0x518 +
+  0x40 * number) and hands the word as it is to `0x1440213f0`, which sets the language of the sound engine (`0x144aa00e0`). `0x14401b400` makes the path of each
+  file: root, then, if the flag +0x18 of the request is set (`0x14401b5fb`), that word and a slash, then `<number>.wem` or `.bnk`. Ours:
+  `files/src/language_1800.rs::speech`, used by `rules_1800.rs`. Found again by `%u.wem` and by `ba 76 89 1e 00` (the number of the asset).
+  That the lowest bit of the last of the nine bytes before the silence in a bank is that flag: counted in the files, not read in the exe: all
+  1,147 recordings of what is murmured have it, and all lie in the folders of the languages.
+- **WRONG in job 279:** `0x140c4e320` does not fill the grid of the surroundings; it sets the states of the region and the level of civilisation.
+
+Left out, each by name: what the state of a building adds (riot, fire, illness), attractiveness (`0x140230ce0`, `0x140230b80`), happiness (`0x140230e50`), festivals
+and incidents (`0x140230f70`), the event at a monument (`0x140231120`): none of these happen in the viewer. The speech goes with the language of the texts; the game keeps one of
+its own (`AudioLanguage`, `0x140a6fb8c`). Anno 117: not built, its place in the program is not read by files.
+
+OPEN: the noise of the ground (the other half of job 279).
+
+CHECKED with the installed game, 2026-12-31: 414 buildings of 48 kinds; 46 kinds are heard within 90 seconds, and the other two (`wwe_voc_mur_highlife_monument_phase_conversation_01`
+and `_03`) have a chance of 30 in 100 in their bank and fell out of it in this run. All 1,147 recordings of what is murmured are there in each language that can be
+picked, in four folders (en_us, fr_fr, de_de, ru_ru). NOT checked: listened to by ear, and a whole scene beside the game.

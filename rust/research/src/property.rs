@@ -9,11 +9,12 @@ use std::fmt::Write as _;
 
 use anno_files::assets::{self, Reading, Wanted};
 use anno_files::catalogue::sources;
-use anno_files::game::{Game, Which};
+use anno_files::game::Which;
 
 use crate::every::{Of, ROOT, Table};
 use crate::exe::Exe;
 use crate::takers::{self, Taker};
+use crate::unpacked::Shipped;
 
 const COMMON: usize = 3; // values that are told with how often they are said
 const CHOICES: usize = 8; // names of a choice
@@ -94,14 +95,14 @@ fn chosen(all: &[&Taker], count: usize) -> HashMap<String, Taken> {
 }
 
 /// The table of the game with the *property* counted in its assets. None: it has no such property.
-fn counted(game: &Game, property: &str) -> Result<(Table, Option<usize>), String> {
+fn counted(game: &Shipped, property: &str) -> Result<(Table, Option<usize>), String> {
     let from = sources(game.which);
     let mut table = Table::described(game)?;
     table.walk(&game.bytes(from.properties)?, Of::Defaults);
     table.walk(&game.bytes(from.templates)?, Of::Templates);
     let Some(root) = table.property(property) else { return Ok((table, None)) };
     let tag = format!("<{}>", table.name(root));
-    let raw = game.bytes(from.assets)?;
+    let raw = game.assets()?;
     let wanted = Wanted::new(b"", tag.as_bytes()).ok_or("no tags")?;
     let all = assets::entries(&raw, &wanted, Reading::Bytes);
     for own in all.ok_or("assets.xml: not readable")?.iter().filter(|own| own.tags != 0) {
@@ -112,7 +113,7 @@ fn counted(game: &Game, property: &str) -> Result<(Table, Option<usize>), String
 
 /// What is known of the property *name*.
 pub fn told(
-    game: &Game,
+    game: &Shipped,
     exe: &Exe,
     named: &HashMap<String, BTreeSet<String>>,
     name: &str,
@@ -220,7 +221,7 @@ mod tests {
     #[ignore = "needs the games: ANNO_GAMES"]
     fn a_property_has_the_tags_of_the_studio() {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
-            let game = Game::open(std::path::Path::new(folder)).unwrap();
+            let game = Shipped::open(std::path::Path::new(folder)).unwrap();
             let number = if game.which == Which::Anno117 { "117" } else { "1800" };
             let from = crate::meant::source(number == "117");
             let text = String::from_utf8(game.bytes(from.definitions).unwrap()).unwrap();

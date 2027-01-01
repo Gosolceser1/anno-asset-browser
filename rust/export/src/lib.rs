@@ -92,6 +92,8 @@ pub struct Order<'a> {
     pub side: Option<u32>,
     /// What lies on the ground beside the parts.
     pub flats: &'a [Flat],
+    /// Meshes that no file has, by the name that the parts call them by.
+    pub meshes: &'a [(String, Rc<Model>)],
 }
 
 /// Pictures on the ground that belong to no .cfg of an object: all tiles of one street.
@@ -326,11 +328,12 @@ impl<'a> Maker<'a> {
             .ok();
         let turning =
             Rules::read(game).map_err(|why| report.left_out.push(format!("NOT FOUND: {why}"))).ok();
+        let models = order.meshes.iter().map(|own| (own.0.to_lowercase(), Ok(own.1.clone())));
         Self {
             game,
             animations,
             turning,
-            models: HashMap::new(),
+            models: models.collect(),
             files: HashMap::new(),
             smoke: None,
             nights: Vec::new(),

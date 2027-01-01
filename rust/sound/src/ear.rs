@@ -16,6 +16,7 @@ use crate::bank::Around;
 use crate::clip::RATE;
 use crate::code::Code;
 use crate::cone;
+use crate::crowd::Seat;
 use crate::curves::{Curve, Drives, Usual, Values, built_in, sum};
 use crate::filter;
 use crate::index::gather;
@@ -113,25 +114,43 @@ fn dot(one: Point, other: Point) -> f64 {
 
 /// Where an object is that sounds. All that have the same one go with it.
 #[derive(Clone, Debug, Default)]
-pub struct Stands(std::sync::Arc<Mutex<Point>>);
+pub struct Stands {
+    at: std::sync::Arc<Mutex<Point>>,
+    /// It is one of several that the game may play as one: where it is heard follows the ear.
+    seat: Option<Seat>,
+}
 
 impl std::convert::From<Point> for Stands {
     fn from(own: Point) -> Self {
-        Self(std::sync::Arc::new(Mutex::new(own)))
+        Self { at: std::sync::Arc::new(Mutex::new(own)), seat: None }
+    }
+}
+
+impl std::convert::From<Seat> for Stands {
+    fn from(own: Seat) -> Self {
+        Self { seat: Some(own.clone()), ..own.begins().into() }
     }
 }
 
 impl Stands {
     pub fn now(&self) -> Point {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        *self.at.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn moves(&self, to: Point) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = to;
+        *self.at.lock().unwrap_or_else(PoisonError::into_inner) = to;
+    }
+
+    /// Go where that *ear* hears it. Whether it is heard.
+    fn follows(&self, ear: Option<Point>) -> bool {
+        let Some(seat) = &self.seat else { return true };
+        let at = seat.at(ear);
+        at.into_iter().for_each(|at| self.moves(at));
+        at.is_some()
     }
 
     pub(crate) fn is(&self, other: &Self) -> bool {
-        std::sync::Arc::ptr_eq(&self.0, &other.0)
+        std::sync::Arc::ptr_eq(&self.at, &other.at)
     }
 }
 
@@ -273,6 +292,12 @@ impl Hearing {
         view.map(|view| self.values(&view, place))
     }
 
+    /// Where the ear is. None: nothing was in the picture yet.
+    pub(crate) fn hears_from(&self) -> Option<Point> {
+        let view = *self.view.lock().unwrap_or_else(PoisonError::into_inner);
+        view.map(|view| self.rule.ear(&view))
+    }
+
     /// Where *own* sounds now, for the ear; None: it has no place, or nothing was in the picture yet.
     fn from(&self, own: &Placed, numbers: &side::Numbers) -> Option<From> {
         let view = (*self.view.lock().unwrap_or_else(PoisonError::into_inner))?;
@@ -317,6 +342,8 @@ fn loud_enough(quietest: Option<f64>, gain: f64, curves: &[Curve], values: &Valu
 pub struct Now {
     /// 0: too quiet to be played.
     pub loud: f64,
+    /// No: another sound is played for it, and it takes nobody's place (`crowd`).
+    pub is_there: bool,
     /// What its filters take away.
     pub takes: Vec<f64>,
     pub sides: Sides,
@@ -359,6 +386,7 @@ impl Ears {
     /// How that sound is heard now.
     pub fn hears(&mut self, own: &Placed) -> Now {
         let (hearing, set) = (self.hearing.clone(), &own.voice.side);
+        let is_there = own.place.follows(hearing.as_ref().and_then(|own| own.hears_from()));
         let (numbers, cones, is_filtered) = (self.sides, self.cones, self.filters.is_some());
         let from = hearing.as_ref().zip(numbers.as_ref());
         let from = from.and_then(|(hearing, numbers)| hearing.from(own, numbers));
@@ -384,7 +412,8 @@ impl Ears {
         let quietest = hearing.as_ref().map(|own| own.quietest);
         let gain = own.gain * 10_f64.powf(share * outside / 20.0);
         let loud = loud_enough(quietest, gain, &own.voice.live, values);
-        let Some(numbers) = numbers else { return Now { loud, takes, sides: AS_IT_IS } };
+        let loud = if is_there { loud } else { 0.0 };
+        let Some(numbers) = numbers else { return Now { loud, is_there, takes, sides: AS_IT_IS } };
         // How high it is does not count for how wide it is (0x144a2efd7).
         let flat = from.map_or(0.0, |own| own.way[0].hypot(own.way[2]));
         let at = |curve: &Option<Curve>| curve.as_ref().map_or(0.0, |own| own.at(flat));
@@ -400,7 +429,7 @@ impl Ears {
             from,
         };
         let sides = numbers.sides(&heard, &self.on);
-        Now { loud, takes, sides }
+        Now { loud, is_there, takes, sides }
     }
 
     /// How far the camera is from *place*, as the curves by distance have it. None: not known.
@@ -413,7 +442,10 @@ impl Ears {
         let now = place.now();
         let known = self.places.iter().position(|one| one.0.is(place));
         // Those that begin where another stands share its values.
-        let known = known.or_else(|| self.places.iter().position(|one| one.0.now() == now));
+        let is_like = |one: &(Stands, Values)| {
+            one.0.seat.is_none() && place.seat.is_none() && one.0.now() == now
+        };
+        let known = known.or_else(|| self.places.iter().position(is_like));
         let at = known.unwrap_or_else(|| {
             let own = self.hearing.as_ref().and_then(|own| own.now(now));
             self.places.push((place.clone(), own.unwrap_or_default()));

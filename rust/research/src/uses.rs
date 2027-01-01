@@ -43,6 +43,12 @@ impl Default for Known {
 }
 
 impl Known {
+    /// Whether a function may be one of floats alone: it takes one or two and nothing else, or cannot be told.
+    pub fn is_of_floats(&mut self, exe: &Exe, target: u64, deep: usize) -> bool {
+        let own = self.takes(exe, target, deep);
+        own.is_none_or(|own| own.plain == 0 && own.more == 0 && matches!(own.floats, 1 | 3))
+    }
+
     /// None: it cannot be told, as it is too large, or lies too deep.
     fn takes(&mut self, exe: &Exe, target: u64, deep: usize) -> Option<Takes> {
         let target = exe.jump(target).unwrap_or(target);

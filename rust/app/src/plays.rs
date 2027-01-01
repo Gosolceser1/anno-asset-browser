@@ -260,7 +260,7 @@ fn waits_for_night(gates: &[Gate]) -> bool {
 }
 
 /// What the sounds of a scene go with. *objects*: where each stands, in their order; one that stands there twice is heard
-/// once (`scene_groups` in app/sequence_sounds.py).
+/// once, and says where the others are (`scene_groups` in app/sequence_sounds.py).
 pub fn heard_in_scene(
     objects: &[(&Stand, &Opening)],
     found: &Parts,
@@ -271,7 +271,9 @@ pub fn heard_in_scene(
     let mut all = Vec::new();
     for &(stand, opening) in objects {
         let cfg = &stand.cfg[..];
-        if known.iter().any(|own| own.eq_ignore_ascii_case(cfg)) {
+        if let Some(at) = known.iter().position(|own| own.eq_ignore_ascii_case(cfg)) {
+            let own: &mut Asked = &mut all[at];
+            own.also.push(([stand.x, 0.0, stand.z], stand.turn));
             continue;
         }
         known.push(cfg);
@@ -286,7 +288,7 @@ pub fn heard_in_scene(
         let movers = with_mounted(movers, found, is_its);
         let is_of_them = |who: &Range<usize>| is_of(who.start);
         let own = heard((cfg, opening), found, &movers, (&is_of_them, &mut people));
-        all.push(Asked { place: [stand.x, 0.0, stand.z], ..own });
+        all.push(Asked { place: [stand.x, 0.0, stand.z], turn: stand.turn, ..own });
     }
     all
 }

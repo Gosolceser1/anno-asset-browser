@@ -4,11 +4,15 @@
 //! on, then from its template, then from properties.xml. One that it has, even an empty one, takes the place of that, and
 //! an entry can keep one of those sounds by its number (0x1420dcee8 of Anno 1800, 0x14283d2a0 of Anno 117).
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use anno_files::assets::{self, Entry, Reading, Wanted};
 use anno_files::cfg::Node;
+
+use crate::crowd::Gathers;
+use crate::murmur::{self, Murmurs};
 
 /// A sound asset.
 #[derive(Clone, Debug, PartialEq)]
@@ -49,6 +53,8 @@ pub struct Said {
     pub walking: Option<Walking>,
     /// Whether a ruin of it stays when nothing is left of its health. None: it does not say.
     pub has_ruin: Option<bool>,
+    /// What people murmur at it, in small letters. None: it does not say.
+    pub murmur: Option<String>,
 }
 
 #[derive(Default)]
@@ -56,6 +62,10 @@ pub struct Index {
     /// The part of an asset that says `HasRuinState`: each game has it in another one.
     pub body: &'static str,
     pub audio: HashMap<i64, Audio>,
+    /// When several of a sound are heard as one. Empty: not known for that game.
+    pub gathers: HashMap<i64, Gathers>,
+    /// How people murmur at a place. None: not found, or not known for that game.
+    pub murmurs: Option<Arc<Murmurs>>,
     pub said: HashMap<i64, Said>,
     pub base: HashMap<i64, i64>,
     pub template_of: HashMap<i64, String>,
@@ -144,7 +154,7 @@ impl Said {
             speed: own.number("forwardspeed"),
         });
         let ruin = down(values, &[body, "hasruinstate"]).map(|own| own.text.trim() == "1");
-        Self { lists: Lists::of(values), walking, has_ruin: ruin }
+        Self { lists: Lists::of(values), walking, has_ruin: ruin, murmur: murmur::kind(values) }
     }
 
     /// What of it *own* says as well counts.
@@ -154,6 +164,7 @@ impl Said {
             self.walking.get_or_insert_default().under(&walking);
         }
         self.has_ruin = own.has_ruin.or(self.has_ruin);
+        self.murmur = own.murmur.or(self.murmur.take());
     }
 }
 
@@ -275,6 +286,16 @@ impl Index {
         let mut known = HashSet::new();
         let all = self.assets_of(cfg).iter().flat_map(|&guid| self.sounds(guid, list));
         all.filter(|&own| known.insert(own)).collect()
+    }
+
+    /// What people murmur at the object *cfg*: what the first of its assets says for which the game has a sound.
+    pub fn murmur_of(&self, cfg: &str) -> Option<&str> {
+        let rule = self.murmurs.as_ref()?;
+        let of = |guid: &i64| {
+            let said = self.levels(*guid).iter().find_map(|own| own.murmur.as_deref())?;
+            rule.event(said).map(|_| said)
+        };
+        self.assets_of(cfg).iter().find_map(of)
     }
 
     pub fn assets_of(&self, cfg: &str) -> &[i64] {

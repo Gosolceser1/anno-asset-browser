@@ -34,6 +34,9 @@ pub struct Sources {
     pub texts: &'static str,
 }
 
+/// The sounds of Anno 117 are assets too, in a file of their own.
+pub const SOUNDS_117: &str = "data/base/config/export/audio_generated.xml";
+
 pub fn sources(which: Which) -> Sources {
     match which {
         Which::Anno1800 => Sources {
