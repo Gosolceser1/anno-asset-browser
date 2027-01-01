@@ -290,6 +290,9 @@ pub fn read(file: &[u8]) -> Result<Saved, String> {
     let mut stands = vec![UNMOVED; nodes.len()];
     while let Some((number, above)) = left.pop() {
         let Some(node) = nodes.get(number).filter(|_| seen.insert(number)) else { continue };
+        if numbers(node.get("scale")) == [0.0; 3] {
+            continue; // nothing of it is seen
+        }
         stands[number] = times(&above, &matrix(node));
         order.push(number);
         let children = numbers(node.get("children"));

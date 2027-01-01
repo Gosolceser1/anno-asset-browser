@@ -10,7 +10,7 @@ use crate::said;
 
 const LONGEST: usize = 120; // letters of a line that are shown
 const BEFORE: usize = 34; // of these before the address
-const DIGITS: usize = 9; // of an address of the exes, 0x14.......
+pub const DIGITS: usize = 9; // of an address of the exes, 0x14.......
 const OTHER: usize = 10_000; // further than any place in a line: the line is about something else
 const NAMED: usize = 48; // letters of a name that stands before an address
 const SHORTEST: usize = 4; // letters of a text
@@ -106,7 +106,7 @@ pub fn names_itself(exe: &Exe, start: u64) -> Option<String> {
 }
 
 /// Which game a line speaks of, when it says so.
-fn game(line: &str) -> Option<bool> {
+pub fn game(line: &str) -> Option<bool> {
     match (line.contains("117"), line.contains("1800")) {
         (true, false) => Some(true),
         (false, true) => Some(false),
@@ -150,7 +150,7 @@ fn of_file(path: &Path, is_117: bool, found: &mut HashMap<u64, (usize, String)>)
     }
 }
 
-fn without_addresses(line: &str) -> String {
+pub fn without_addresses(line: &str) -> String {
     line.split("0x")
         .map(|own| own.trim_start_matches(|one: char| one.is_ascii_hexdigit()))
         .collect()

@@ -13,6 +13,80 @@ use crate::exe::Exe;
 const AT_ONCE: usize = 8;
 const FEW: usize = 3; // lines of a field when several are told
 
+/// What stands between the brackets of the call in a *line*, argument by argument.
+fn given<'a>(line: &'a str, target: &str) -> Option<Vec<&'a str>> {
+    let from = line.find(target)? + target.len();
+    let (mut depth, mut is_text, mut begin) = (0_usize, false, from);
+    let mut all = Vec::new();
+    for (at, own) in line[from..].char_indices() {
+        let at = from + at;
+        match own {
+            '"' => is_text = !is_text,
+            _ if is_text => {}
+            '(' | '[' | '{' => depth += 1,
+            ',' if depth == 0 => {
+                all.push(line[begin..at].trim());
+                begin = at + 1;
+            }
+            ')' | ']' | '}' if depth > 0 => depth -= 1,
+            ')' => {
+                all.push(line[begin..at].trim());
+                all.retain(|own| !own.is_empty());
+                return Some(all);
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// All direct calls of *target*, put together by what they hand over as argument number *at*, from 1 on.
+pub fn by(exe: &Exe, target: u64, at: usize) -> Result<String, String> {
+    if !exe.in_code(target) {
+        return Err(format!("{target:#x}: not in the code"));
+    }
+    let wanted = format!("{target:#x}(");
+    let (callers, found) = all(exe, target, usize::MAX);
+    let mut by: BTreeMap<(bool, i64, String), Vec<String>> = BTreeMap::new();
+    let mut lost = Vec::new();
+    for (caller, lines) in &found {
+        for line in lines {
+            let own = given(line, &wanted);
+            let Some(own) = own.as_ref().and_then(|own| own.get(at.checked_sub(1)?)) else {
+                lost.push(format!("{caller:#x}"));
+                continue;
+            };
+            // The place of the call stands before it; that of a longer formula can be another one.
+            let place = line.split_whitespace().next().unwrap_or_default();
+            let number = constant(own);
+            let key = (number.is_none(), number.unwrap_or(0), (*own).to_owned());
+            by.entry(key).or_default().push(format!("{place} in {caller:#x}"));
+        }
+    }
+    let calls: usize = by.values().map(Vec::len).sum();
+    let mut told = format!(
+        "{target:#x} is called directly from {callers} functions, {calls} calls read; by argument {at}:\n"
+    );
+    for ((.., own), places) in &by {
+        let _ = writeln!(told, "{own}: {} calls: {}", places.len(), places.join(", "));
+    }
+    if !lost.is_empty() {
+        let _ = writeln!(told, "without argument {at} in their short form: {}", lost.join(", "));
+    }
+    Ok(told)
+}
+
+/// The number that is written there, also with what it means behind it: `1000 (0x3e8)`.
+fn constant(text: &str) -> Option<i64> {
+    let own = text.split_whitespace().next()?;
+    let (sign, digits) = own.strip_prefix('-').map_or((1, own), |own| (-1, own));
+    let number = match digits.strip_prefix("0x") {
+        Some(own) => i64::from_str_radix(own, 16).ok(),
+        None => digits.parse().ok(),
+    };
+    number.map(|own| sign * own)
+}
+
 /// The lines of *caller*'s short form that call *target*; without any, why.
 fn lines(exe: &Exe, caller: u64, target: u64) -> Vec<String> {
     let wanted = format!("{target:#x}(");
@@ -28,11 +102,8 @@ fn lines(exe: &Exe, caller: u64, target: u64) -> Vec<String> {
     found
 }
 
-/// The direct calls of the function at *target*, at most *limit* calling functions.
-pub fn told(exe: &Exe, target: u64, limit: usize) -> Result<String, String> {
-    if !exe.in_code(target) {
-        return Err(format!("{target:#x}: not in the code"));
-    }
+/// How many functions call *target*, and the lines of the first *limit* of them.
+fn all(exe: &Exe, target: u64, limit: usize) -> (usize, Vec<(u64, Vec<String>)>) {
     let uses = code::code_refs(exe, target);
     let calls = uses.iter().filter(|own| own.1 == "call");
     let callers: BTreeSet<u64> = calls.map(|own| exe.owner(own.0)).collect();
@@ -46,15 +117,26 @@ pub fn told(exe: &Exe, target: u64, limit: usize) -> Result<String, String> {
             .collect();
         parts.into_iter().flat_map(|part| part.join().unwrap_or_default()).collect()
     });
-    let mut told = format!("{target:#x} is called directly from {} functions\n", callers.len());
+    (callers.len(), found)
+}
+
+/// The direct calls of the function at *target*, at most *limit* calling functions.
+pub fn told(exe: &Exe, target: u64, limit: usize) -> Result<String, String> {
+    if !exe.in_code(target) {
+        return Err(format!("{target:#x}: not in the code"));
+    }
+    let uses = code::code_refs(exe, target);
+    let (callers, found) = all(exe, target, limit);
+    let shown = found.len();
+    let mut told = format!("{target:#x} is called directly from {callers} functions\n");
     for (caller, lines) in found {
         let _ = writeln!(told, "in {caller:#x}:");
         for line in lines {
             let _ = writeln!(told, "{line}");
         }
     }
-    if callers.len() > shown.len() {
-        let _ = writeln!(told, "{} more not shown (--limit)", callers.len() - shown.len());
+    if callers > shown {
+        let _ = writeln!(told, "{} more not shown (--limit)", callers - shown);
     }
     let others = uses.len() - uses.iter().filter(|own| own.1 == "call").count();
     let tables = exe.find(&target.to_le_bytes(), false).len();
@@ -66,6 +148,7 @@ pub fn told(exe: &Exe, target: u64, limit: usize) -> Result<String, String> {
     );
     Ok(told)
 }
+
 /// What the callers of *target* do with what it gives back: by field of it, who reads and writes it, and with which
 /// numbers it is compared. *field*: only that one, with each line.
 pub fn uses(exe: &Exe, target: u64, field: Option<i64>, limit: usize) -> Result<String, String> {
@@ -153,6 +236,16 @@ fn plain(field: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_a_call_hands_over() {
+        let line =
+            "0x140001000  r1 = 0x140002000(f(a, 1), 25 (0x19), \"b, c\"@0x145)   ; notes: (x, y)";
+        let own = given(line, "0x140002000(").unwrap();
+        assert_eq!(own, ["f(a, 1)", "25 (0x19)", "\"b, c\"@0x145"]);
+        assert_eq!([constant(own[0]), constant(own[1])], [None, Some(25)]);
+        assert!(given("0x1 0x140002000()", "0x140002000(").unwrap().is_empty());
+    }
 
     #[test]
     fn the_numbers_of_a_comparison_are_taken() {

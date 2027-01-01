@@ -214,6 +214,21 @@ impl Index {
         self.all.len()
     }
 
+    /// Where a function begins.
+    pub fn start(&self, at: usize) -> u64 {
+        self.all[at].start
+    }
+
+    /// What a function works with, each as a number of its own.
+    pub fn marks(&self, at: usize) -> &[u64] {
+        &self.marks[at]
+    }
+
+    /// The same in words.
+    pub fn told(&self, at: usize) -> Vec<String> {
+        self.all[at].marks.iter().map(Mark::told).collect()
+    }
+
     /// The number of the function at that address.
     pub fn number(&self, address: u64) -> Option<usize> {
         self.places.get(&address).copied()
@@ -433,6 +448,20 @@ impl<'a> Pair<'a> {
         both.sort_by(|one, other| other.0.total_cmp(&one.0).then(one.1.cmp(other.1)));
         both.iter().take(REASONS).map(|own| own.1.told()).collect()
     }
+}
+
+/// The functions in *theirs* that are surely the twins of those around these addresses, by address.
+pub fn sure(ours: &Exe, theirs: &Exe, addresses: &[u64]) -> HashMap<u64, u64> {
+    let (one, other) = (Index::of(ours), Index::of(theirs));
+    let common = Common::of(&one, &other);
+    let pair = Pair { ours: &one, theirs: &other, common: &common, side: 0 };
+    let matching = Matching::of(&pair, [&classes::all(ours), &classes::all(theirs)]);
+    let there = |address: &u64| {
+        let own = ours.owner(*address);
+        let at = *one.places.get(&ours.jump(own).unwrap_or(own))?;
+        Some((*address, other.all[matching.there[at]?.0].start))
+    };
+    addresses.iter().filter_map(there).collect()
 }
 
 /// The likely twins of the function around each of the *addresses*, the best *most* of them. With an address there that

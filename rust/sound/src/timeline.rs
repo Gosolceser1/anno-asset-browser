@@ -3,7 +3,7 @@
 //!
 //! Left out: the effects and the ducking of the buses, the sends, and the curves of a fade from one sound into the next,
 //! which only overlap.
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::bank::Path;
 use crate::chance::{Engine, Turn};
@@ -12,7 +12,7 @@ use crate::curves::{Curve, Drives};
 use crate::ear::{Hearing, Stands};
 use crate::filter::Chain;
 use crate::limits::Life;
-use crate::tree::{Item, Playback, Row, Voice, Wait};
+use crate::tree::{Item, Playback, Row, Turned, Voice, Wait};
 
 /// How a container goes from one sound to the next (AkTransitionMode).
 mod transition {
@@ -46,6 +46,46 @@ pub struct Placed {
     pub life: Arc<Life>,
     /// Where the object is that it sounds on.
     pub place: Stands,
+    /// How the switches above it let it come and go.
+    pub levels: Vec<Arc<Level>>,
+}
+
+impl Placed {
+    /// How loud the switches leave it at that second.
+    pub fn level(&self, at: f64) -> f64 {
+        self.levels.iter().map(|own| own.at(at)).product()
+    }
+
+    /// Whether a switch has let it go for good.
+    pub fn is_gone(&self, at: f64) -> bool {
+        self.levels.iter().any(|own| own.gone().is_some_and(|end| end <= at))
+    }
+}
+
+/// What a switch plays comes and goes evenly (Anno1800.exe, the curve 4 at 0x144a6a86a and 0x144a6bd90).
+#[derive(Debug, Default)]
+pub struct Level {
+    /// From when on it comes, and in how many seconds.
+    comes: [f64; 2],
+    goes: Mutex<Option<[f64; 2]>>,
+}
+
+impl Level {
+    fn goes(&self) -> Option<[f64; 2]> {
+        *self.goes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// When it is silent for good.
+    fn gone(&self) -> Option<f64> {
+        self.goes().map(|[from, seconds]| from + seconds)
+    }
+
+    fn at(&self, at: f64) -> f64 {
+        let share = |[from, seconds]: [f64; 2]| {
+            if at >= from + seconds { 1.0 } else { ((at - from) / seconds).max(0.0) }
+        };
+        share(self.comes) * (1.0 - self.goes().map_or(0.0, share))
+    }
 }
 
 /// The object that an event plays on.
@@ -65,10 +105,12 @@ impl Default for Owner {
 }
 
 /// What one play of an event draws with.
+#[derive(Clone)]
 struct Play {
     engine: Option<Arc<Engine>>,
     clips: Clips,
     owner: Owner,
+    levels: Vec<Arc<Level>>,
 }
 
 impl Play {
@@ -110,6 +152,29 @@ enum Track {
     Voice(VoiceTrack),
     Layer(Vec<Track>, f64),
     Row(Box<RowTrack>),
+    Turned(Box<TurnedTrack>),
+}
+
+/// A switch. It looks which one is on as often as it is asked for more.
+struct TurnedTrack {
+    own: Arc<Turned>,
+    start: f64,
+    from: f64,
+    /// So far it was asked.
+    asked: f64,
+    /// The switch that is on; None: it has not begun.
+    on: Option<Option<u32>>,
+    /// Each with the number of its node.
+    now: Vec<(usize, Node)>,
+    /// Those that are going.
+    earlier: Vec<Node>,
+}
+
+/// What a node of a switch plays, and how it comes and goes.
+struct Node {
+    track: Track,
+    play: Play,
+    level: Arc<Level>,
 }
 
 /// The samples of a sound, and whether they are of one channel.
@@ -202,6 +267,15 @@ impl Track {
                     last_end: next,
                 }))
             }
+            Item::Turned(own) => Self::Turned(Box::new(TurnedTrack {
+                own: own.clone(),
+                start: start + play.wait(&own.wait),
+                from,
+                asked: start,
+                on: None,
+                now: Vec::new(),
+                earlier: Vec::new(),
+            })),
             Item::Layer(wait, own) => many(own, start + play.wait(wait)),
             Item::Chance(percent, own) => {
                 let happens = play.engine.as_ref().is_some_and(|own| own.happens(*percent));
@@ -223,6 +297,7 @@ impl Track {
             Self::Voice(own) => own.pull(until, play, out),
             Self::Layer(own, _) => own.iter_mut().for_each(|own| own.pull(until, play, out)),
             Self::Row(own) => own.pull(until, play, out),
+            Self::Turned(own) => own.pull(until, play, out),
         }
     }
 
@@ -246,6 +321,8 @@ impl Track {
                 let is_over = own.turn.is_over && own.now.is_none() && own.earlier.is_empty();
                 is_over.then_some(own.last_end)
             }
+            // Another switch may be on at any time.
+            Self::Turned(_) => None,
         }
     }
 
@@ -258,6 +335,7 @@ impl Track {
                 let mut sounding = own.earlier.iter().chain(own.now.iter().map(|own| &own.1));
                 sounding.any(Self::is_unlimited)
             }
+            Self::Turned(_) => true,
         }
     }
 
@@ -269,6 +347,7 @@ impl Track {
                 let mut sounding = own.earlier.iter().chain(own.now.iter().map(|own| &own.1));
                 own.turn.is_endless() || sounding.any(Self::is_endless)
             }
+            Self::Turned(_) => true,
         }
     }
 }
@@ -321,6 +400,7 @@ impl VoiceTrack {
                 chain: self.chain.clone(),
                 life: self.life.clone(),
                 place: play.owner.place.clone(),
+                levels: play.levels.clone(),
             }));
             self.count += 1;
         }
@@ -379,10 +459,91 @@ impl RowTrack {
     }
 }
 
-/// One play of an event.
+impl TurnedTrack {
+    /// Anno1800.exe 0x144a6a640: those that the new switch does not play go, and those come that the old one did not. At
+    /// first all of them begin at once (0x144a6aa10).
+    fn pull(&mut self, until: f64, play: &Play, out: &mut Vec<Placed>) {
+        if self.start >= until {
+            return;
+        }
+        let at = self.asked.max(self.start);
+        let hearing = play.owner.hearing.as_ref();
+        let value = hearing
+            .and_then(|own| own.value(self.own.steps.parameter, play.owner.place.now()))
+            .unwrap_or(self.own.value);
+        let (on, nodes) = self.own.at(value);
+        if self.on != Some(on) {
+            let is_first = self.on.replace(on).is_none();
+            let mut kept = Vec::new();
+            for (node, own) in std::mem::take(&mut self.now) {
+                let fade = self.own.nodes[node].1;
+                if fade.stays && nodes.contains(&node) {
+                    kept.push((node, own));
+                } else {
+                    *own.level.goes.lock().unwrap_or_else(PoisonError::into_inner) =
+                        Some([at, fade.out.max(SHORTEST)]);
+                    self.earlier.push(own);
+                }
+            }
+            self.now = kept;
+            for &node in nodes {
+                let (Some(item), fade) = &self.own.nodes[node] else { continue };
+                if self.now.iter().any(|own| own.0 == node) {
+                    continue;
+                }
+                let comes = [at, if is_first { 0.0 } else { fade.comes }];
+                let level = Arc::new(Level { comes, goes: Mutex::default() });
+                let mut play = play.clone();
+                play.levels.push(level.clone());
+                let track = Track::from(item, at, self.from, &play);
+                self.now.push((node, Node { track, play, level }));
+            }
+            self.from = 0.0;
+        }
+        self.earlier.retain(|own| own.level.gone().is_none_or(|end| end > at));
+        for own in self.now.iter_mut().map(|own| &mut own.1).chain(&mut self.earlier) {
+            own.track.pull(until, &own.play, out);
+        }
+        self.asked = until;
+    }
+}
+
+/// Gives what begins at that second; None: nothing now.
+pub type Next = Box<dyn FnMut(f64) -> Option<Timeline> + Send>;
+
+/// One play after the other, each of an event of its own.
+struct Later {
+    /// Seconds between the end of one and the next.
+    delay: f64,
+    next: Next,
+    now: Option<Box<Timeline>>,
+    /// From then on the next one may begin.
+    ready: f64,
+    /// So far it was asked.
+    asked: f64,
+}
+
+impl Later {
+    fn pull(&mut self, until: f64, out: &mut Vec<Placed>) {
+        if let Some(own) = &mut self.now {
+            out.extend(own.pull(until));
+            let Some(end) = own.end().filter(|&end| end < until) else { return };
+            (self.now, self.ready) = (None, end + self.delay);
+        }
+        let at = self.ready.max(self.asked);
+        if at < until {
+            self.now = (self.next)(at).map(Box::new);
+            out.extend(self.now.iter_mut().flat_map(|own| own.pull(until)));
+        }
+        self.asked = until;
+    }
+}
+
+/// One play of an event, or of one after the other.
 pub struct Timeline {
     play: Play,
     tracks: Vec<Track>,
+    later: Option<Later>,
 }
 
 impl Timeline {
@@ -394,21 +555,33 @@ impl Timeline {
         clips: Clips,
         owner: Owner,
     ) -> Self {
-        let play = Play { engine, clips, owner };
+        let play = Play { engine, clips, owner, levels: vec![] };
         let tracks = own.items.iter().map(|(wait, own)| Track::new(own, start + wait, &play));
         let tracks = tracks.collect();
-        Self { play, tracks }
+        Self { play, tracks, later: None }
+    }
+
+    /// What *next* gives each time that the one before it is over for *delay* seconds. It never ends.
+    pub fn again(delay: f64, next: Next) -> Self {
+        let clips: Clips = Arc::new(|_| None);
+        let play = Play { engine: None, clips, owner: Owner::default(), levels: vec![] };
+        let later = Later { delay, next, now: None, ready: 0.0, asked: 0.0 };
+        Self { play, tracks: Vec::new(), later: Some(later) }
     }
 
     /// What begins before *until* and was not given yet.
     pub fn pull(&mut self, until: f64) -> Vec<Placed> {
         let mut out = Vec::new();
         self.tracks.iter_mut().for_each(|own| own.pull(until, &self.play, &mut out));
+        self.later.iter_mut().for_each(|own| own.pull(until, &mut out));
         out
     }
 
     /// When all of it ends; None: that is not known yet, or never.
     pub fn end(&self) -> Option<f64> {
+        if self.later.is_some() {
+            return None;
+        }
         let ends = self.tracks.iter().map(|own| own.end().filter(|_| !own.is_endless()));
         ends.reduce(|last, own| Some(last?.max(own?))).unwrap_or(Some(0.0))
     }
@@ -417,9 +590,44 @@ impl Timeline {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::bank::Jump;
+    use crate::bank::{Fade, Jump, Steps};
     use crate::chance::tests::{numbers, row, voice};
     use crate::clip::RATE;
+
+    /// From 50 on the second of two comes in two seconds, and the first goes in one; a third stays.
+    #[test]
+    fn a_switch_turns_while_it_plays() {
+        let fade = |stays| Fade { stays, out: 1.0, comes: 2.0 };
+        let [first, second, third] = [1, 2, 3].map(|id| {
+            let Item::Voice(own) = voice(id) else { panic!() };
+            Some(Item::Voice(Arc::new(Voice { loops: 0, ..(*own).clone() })))
+        });
+        let own = |value| Turned {
+            id: 9,
+            wait: Wait::default(),
+            steps: Steps { parameter: 7, steps: vec![(0.0, 10), (50.0, 20)] },
+            value,
+            switches: vec![(10, vec![0, 2]), (20, vec![1, 2])],
+            back: vec![],
+            nodes: vec![
+                (first.clone(), fade(false)),
+                (second.clone(), fade(false)),
+                (third.clone(), fade(true)),
+            ],
+        };
+        let mut all = play(Item::Turned(Arc::new(own(0.0))));
+        let ids = |own: &[Placed]| own.iter().map(|own| own.voice.id).collect::<Vec<_>>();
+        let begun = all.pull(1.0);
+        assert_eq!((ids(&begun), all.end()), (vec![1, 3], None));
+        let Track::Turned(track) = &mut all.tracks[0] else { panic!() };
+        track.own = Arc::new(own(60.0));
+        let more = all.pull(2.0);
+        assert_eq!(ids(&more), [3, 2, 1]);
+        // Halfway the first is half gone, the second a quarter there, and the third as loud as ever.
+        assert_eq!([&begun[0], &more[1], &begun[1]].map(|own| own.level(1.5)), [0.5, 0.25, 1.0]);
+        assert!(begun[0].is_gone(2.0) && !begun[1].is_gone(2.0) && more[1].level(3.0) == 1.0);
+        assert_eq!(ids(&all.pull(2.7)), [3, 2]);
+    }
 
     /// Every sound is a second long.
     fn play(item: Item) -> Timeline {
@@ -439,6 +647,21 @@ pub(crate) mod tests {
         assert_eq!(starts(&mut own, 1.6), [0.5, 1.5]);
         assert_eq!((own.end(), starts(&mut own, 9.0)), (None, vec![2.5]));
         assert_eq!(own.end(), Some(3.5));
+    }
+
+    #[test]
+    fn what_comes_again_waits_for_the_last_one() {
+        // Each comes half a second after it was asked for and is a second long; nothing is there before 1.0.
+        let next: Next = Box::new(|at| {
+            let engine = Arc::new(Engine::seeded(numbers(), 3));
+            let own = Playback { items: vec![(0.5, voice(1))], notes: vec![] };
+            let clips: Clips = Arc::new(|_| Some(Clip::silence(1.0)));
+            (at >= 1.0).then(|| Timeline::new(&own, at, Some(engine), clips, Owner::default()))
+        });
+        let mut own = Timeline::again(2.0, next);
+        let blocks = (1..=100).map(|own| f64::from(own) / 10.0);
+        let found: Vec<f64> = blocks.flat_map(|until| starts(&mut own, until)).collect();
+        assert_eq!((found, own.end()), (vec![1.5, 5.0, 8.5], None));
     }
 
     #[test]

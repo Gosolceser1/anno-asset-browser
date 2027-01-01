@@ -4,8 +4,11 @@ use std::path::Path;
 use std::thread;
 
 use anno_files::archive::{Live, live, open_all, with_bytes};
+use anno_files::game::Which;
+use anno_files::which::which;
 
 use crate::kinds;
+use crate::unpacked;
 use crate::word::Word;
 
 const PART: usize = 1 << 22; // bytes that one core looks through at a time
@@ -315,6 +318,16 @@ pub fn found(
     is_rest: bool,
     most: usize,
 ) -> Result<(Vec<Found>, Vec<String>), String> {
+    // What is kept answers without an archive.
+    let is_117 = which(folder) == Some(Which::Anno117);
+    if let Some(own) = (!is_rest).then(|| unpacked::of(folder, is_117)).flatten() {
+        let look = |name: &str| Ok(in_text(name, &own.bytes(name)?, word, most));
+        let all: Vec<Result<Found, String>> = thread::scope(|scope| {
+            let running: Vec<_> = own.names().map(|name| scope.spawn(move || look(name))).collect();
+            running.into_iter().map(|own| own.join().expect("a settings file")).collect()
+        });
+        return Ok(sorted(all, false, most));
+    }
     let archives = open_all(&folder.join("maindata"))?;
     let is_wanted = |name: &str| match is_rest {
         true => kinds::is_read(name) && !name.contains("/texts_") && !is_setting(name),
@@ -322,8 +335,17 @@ pub fn found(
     };
     let files = live(&archives, is_wanted);
     let look = |one: &Live, bytes: &[u8]| in_text(&one.entry.name, bytes, word, most);
+    Ok(sorted(with_bytes(&files, look), is_rest, most))
+}
+
+/// What the files say, in the order in which it is told; *is_rest*: one for each ending.
+fn sorted(
+    read: Vec<Result<Found, String>>,
+    is_rest: bool,
+    most: usize,
+) -> (Vec<Found>, Vec<String>) {
     let (mut all, mut unread) = (Vec::<Found>::new(), Vec::new());
-    for own in with_bytes(&files, look) {
+    for own in read {
         match own {
             Ok(own) if own.is_empty() => {}
             Ok(mut own) if is_rest => {
@@ -339,7 +361,7 @@ pub fn found(
     }
     // assets.xml before assetspc.xml, as the short names are those that the games are built from.
     all.sort_by_key(|own| (own.short().len(), own.of.clone()));
-    Ok((all, unread))
+    (all, unread)
 }
 
 #[cfg(test)]

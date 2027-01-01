@@ -130,6 +130,8 @@ pub struct Bend {
     pub begins: f64,
     /// Where the last piece of the row ends, in the same.
     pub whole: f64,
+    /// How high above the ground all of it lies.
+    pub high: f64,
 }
 
 impl Bend {
@@ -152,7 +154,7 @@ impl Bend {
     /// Where a place of the piece lies.
     pub fn place(&self, [x, y, z]: [f64; 3]) -> [f64; 3] {
         let (at, way) = self.at(z);
-        [at[0] + x * way[1], y, at[1] - x * way[0]]
+        [at[0] + x * way[1], y + self.high, at[1] - x * way[0]]
     }
 
     /// The direction that one of the piece has at the place *z* along it.
@@ -223,8 +225,14 @@ float Other() { return 7.0; }";
 
     #[test]
     fn a_row_begins_and_ends_on_its_links() {
-        let own =
-            Bend { start: [-1.0, 0.0], knot: [0.0, 0.0], end: [0.0, 1.0], begins: 0.0, whole: 1.5 };
+        let own = Bend {
+            start: [-1.0, 0.0],
+            knot: [0.0, 0.0],
+            end: [0.0, 1.0],
+            begins: 0.0,
+            whole: 1.5,
+            high: 0.0,
+        };
         // Half a tile to each side, square to the link that it comes from and to the one that it goes to.
         assert!(near(&own.place([0.5, 0.0, 0.0]), &[-1.0, 0.0, -0.5]));
         assert!(near(&own.place([-0.5, 0.2, 0.0]), &[-1.0, 0.2, 0.5]));

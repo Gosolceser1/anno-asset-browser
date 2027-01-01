@@ -198,7 +198,7 @@ pub struct Source {
     pub media: u32,
     /// Seconds of the source that plays nothing.
     pub silence: Option<f64>,
-    /// Anno 117: its file lies in the folder of a language.
+    /// Its file lies in the folder of a language (0x14401b5fb of Anno1800.exe puts that before the name).
     pub is_speech: bool,
     /// Anno 117: it shakes the gamepad and sounds nowhere.
     pub is_motion: bool,
@@ -277,6 +277,9 @@ pub enum What {
         by: Option<By>,
         usual: Option<u32>,
         switches: Vec<(u32, Vec<u32>)>,
+        /// It looks again while it plays, and how each of its nodes comes and goes then. None: it does not, or that is not
+        /// read (Anno 117).
+        fades: Option<Vec<(u32, Fade)>>,
     },
     Mixer,
     /// The curves of its layers act on the children that they name.
@@ -300,6 +303,17 @@ pub struct Cone {
     pub outside: f64,
     /// What the filters take away there, 0 to 100: of the high tones and of the low ones.
     pub takes: [f64; 2],
+}
+
+/// How a node of a switch that turns while it plays comes and goes, evenly. Anno1800.exe reads it at 0x144a6b8a7.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Fade {
+    /// It goes on where the new switch plays it, too (0x144a6bcf5 and 0x144a6a7f9).
+    pub stays: bool,
+    /// Seconds in which it goes (0x144a6bd9d); without them it is cut off.
+    pub out: f64,
+    /// Seconds in which it comes (0x144a6a953).
+    pub comes: f64,
 }
 
 /// Who turns a switch, by the number of the group.

@@ -1609,7 +1609,7 @@ Our program: `rust/files/src/build_grid.rs` reads all of it, `rust/render/src/bu
 **Two places in the picture.** While one lays modules (`Scene::builds_on`, for the window's building plot) the lines come after the solid things and ask for the depth, as in the game (`ZEnable = TRUE`), so
 walls hide them; in Anno 1800 they do not. The grid that is always there (View > Ground grid) lies behind the model: the game has no such view, this one is ours.
 
-What our program does not do as the game: the pull of 0.02 towards the camera (`PositionPS.z += 0.02`) is left out, for how much it is hangs on the near plane of the game's camera, NOT FOUND; the ground is flat; the tiles that a building works
+What our program does not do as the game: the pull of 0.02 towards the camera (`PositionPS.z += 0.02`) is left out, for how much it is hangs on the near plane of the game's camera, NOT FOUND (its name is found, drawing (Opus 5.6, Medium), 2027-01-01: `RenderEngine/Camera/NearClip` of the program's own `engine.ini`, read by 0x143212c80, the reader of that file, into `+0x16c` of the settings, with the angle of view at `+0x168` and `FarClip` at `+0x170`; the file of this PC says 0.5, 0.7854 and 1000; what holds without the file is NOT FOUND); the ground is flat; the tiles that a building works
 on keep our own colour, since no style is given for them. Still not read: who raises GridHighlight and with which place (job 117).
 
 

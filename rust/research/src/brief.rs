@@ -7,6 +7,7 @@ use crate::blocks::{Block, End, Read};
 use crate::exe::Exe;
 use crate::formula::{How, Id, Kind, Node, Place, Two};
 use crate::lift::{Event, Target};
+use crate::math;
 use crate::notes::{self, Notes};
 use crate::shown;
 use crate::uses::{self, Known, Uses};
@@ -17,13 +18,27 @@ const MANY: usize = 60; // called functions that are told of in a line each
 const LONGEST: u64 = 30_000; // bytes of a function that is read for that
 const LINE: usize = 230; // letters of such a line
 
-struct Brief<'a> {
-    words: Words<'a>,
+pub struct Brief<'a> {
+    pub words: Words<'a>,
     notes: Option<&'a Notes>,
     known: Known,
     called: Vec<u64>,
     /// Blocks in which nothing happens, with where one comes out behind them.
     passed: BTreeMap<u64, u64>,
+    /// The formulas by the lines that they stand in.
+    lines: Vec<Line>,
+}
+
+/// A formula of the function: where it is worked out, in which block, and what its line calls it.
+#[derive(Clone, Debug)]
+pub struct Line {
+    pub at: u64,
+    pub block: u64,
+    pub name: String,
+    /// Where it is stored, and as what.
+    pub to: Option<(Id, Kind)>,
+    pub value: Id,
+    pub kind: Kind,
 }
 
 /// Which is taken when one comes from *from*, and a line about the names that differ by it.
@@ -40,8 +55,12 @@ impl<'a> Brief<'a> {
         if notes.is_some() {
             uses.name(&read);
         }
-        let words = Words::new(exe, read, uses);
-        Self { words, notes, known, called: Vec::new(), passed: BTreeMap::new() }
+        let mut words = Words::new(exe, read, uses);
+        if notes.is_some() {
+            words.math = of_math(&words, &mut known, deep);
+        }
+        let (called, passed, lines) = (Vec::new(), BTreeMap::new(), Vec::new());
+        Self { words, notes, known, called, passed, lines }
     }
 
     fn handed_on(&mut self, from: u64, to: u64) -> Option<String> {
@@ -76,6 +95,77 @@ impl<'a> Brief<'a> {
         }
     }
 
+    /// As `short` has it, for one of its formulas.
+    pub fn of(exe: &'a Exe, start: u64) -> Self {
+        static NONE: std::sync::OnceLock<Notes> = std::sync::OnceLock::new();
+        Self::new(exe, start, Some(NONE.get_or_init(Notes::default)), Known::default(), DEEP)
+    }
+
+    /// All its formulas with the names that `short` gives them.
+    pub fn formulas(&mut self) -> Vec<Line> {
+        self.listed();
+        let mut found = std::mem::take(&mut self.lines);
+        let blocks: Vec<Block> = self.words.read.blocks.values().cloned().collect();
+        for block in &blocks {
+            let add = |found: &mut Vec<Line>, at: u64, name: String, value: Id, kind: Kind| {
+                found.push(Line { at, block: block.start, name, to: None, value, kind });
+            };
+            for event in &block.events {
+                match event {
+                    Event::Store { at, to, kind, value } => {
+                        let name = self.words.at_place(*to, *kind);
+                        let (to, kind) = (Some((*to, *kind)), value_kind(*kind));
+                        let (at, block, value) = (*at, block.start, *value);
+                        found.push(Line { at, block, name, to, value, kind });
+                    }
+                    Event::Own { at, to, kind, value } => {
+                        add(&mut found, *at, own_place(*to), *value, value_kind(*kind));
+                    }
+                    Event::Call { at, .. } if self.words.math.contains_key(at) => {
+                        let back = self.words.read.lifter.pool.add(Node::Back(*at, 16));
+                        add(&mut found, *at, self.words.back(*at, 16), back, Kind::Float);
+                    }
+                    Event::Call { at, target, .. } => {
+                        let given = self.words.uses.handed.get(at).cloned().unwrap_or_default();
+                        let target = self.target(*target);
+                        for (number, own) in given.into_iter().enumerate() {
+                            let is_float = self.words.read.lifter.pool.is_float(own);
+                            let kind = if is_float { Kind::Float } else { Kind::Long };
+                            add(
+                                &mut found,
+                                *at,
+                                format!("number {} given to {target}", number + 1),
+                                own,
+                                kind,
+                            );
+                        }
+                    }
+                    Event::Keeps { .. } | Event::Copies { .. } => {}
+                }
+            }
+            match &block.end {
+                End::Either { at, when, .. } => {
+                    add(&mut found, *at, "jumps if".into(), *when, Kind::Long)
+                }
+                End::Table { at, by, .. } => {
+                    add(&mut found, *at, "chooses by".into(), *by, Kind::Long)
+                }
+                End::Back { at, plain, vector } => {
+                    for own in self.words.uses.result(*plain, *vector) {
+                        let (name, kind) = if own == *vector {
+                            ("xmm0", Kind::Float)
+                        } else {
+                            ("rax", Kind::Long)
+                        };
+                        add(&mut found, *at, format!("gives back in {name}"), own, kind);
+                    }
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+
     /// The line of an event, and those that belong before it.
     fn event(&mut self, event: &Event, told: &mut String) {
         let (at, line) = match event {
@@ -105,12 +195,22 @@ impl<'a> Brief<'a> {
         if let Some(line) = line {
             let _ = writeln!(told, "{at:#x}  {line}");
         }
+        self.keep(*at);
     }
 
     /// The lines on names that are used from here on.
     fn flush(&mut self, at: u64, told: &mut String) {
         for line in std::mem::take(&mut self.words.before) {
             let _ = writeln!(told, "{at:#x}  {line}");
+        }
+        self.keep(at);
+    }
+
+    /// What got a name in the line at *at*.
+    fn keep(&mut self, at: u64) {
+        for (name, value, kind) in std::mem::take(&mut self.words.defined) {
+            let block = self.words.read.blocks.range(..=at).next_back().map_or(at, |own| *own.0);
+            self.lines.push(Line { at, block, name, to: None, value, kind });
         }
     }
 
@@ -126,7 +226,10 @@ impl<'a> Brief<'a> {
             self.words.same(what, own);
             return None;
         }
-        Some(format!("{} = {own}", self.words.name(what, 't')))
+        let name = self.words.name(what, 't');
+        let kind = if is_float { Kind::Float } else { Kind::Long };
+        self.words.defined.push((name.clone(), what, kind));
+        Some(format!("{name} = {own}"))
     }
 
     /// What goes into so small a place, without what is cut off there anyway.
@@ -183,6 +286,13 @@ impl<'a> Brief<'a> {
     /// *given*: what stood in rcx, rdx, r8, r9, and then in xmm0 to xmm3.
     fn call(&mut self, at: u64, target: Target, given: &[Id; 8]) -> String {
         let handed = self.words.uses.handed.get(&at).cloned().unwrap_or_default();
+        if let Some((name, parts)) = self.words.math.get(&at).cloned() {
+            let parts: Vec<String> =
+                parts.into_iter().map(|own| self.words.told(own, Kind::Float).0).collect();
+            let to = self.words.back(at, 16);
+            let own = if let Target::Known(own) = target { own } else { at };
+            return format!("{to} = {name}({})   ; {own:#x}", parts.join(", "));
+        }
         let name = self.target(target);
         let kind = |at: usize, own: Id| match given.get(4 + at) == Some(&own) && given[at] != own {
             true => Kind::Float,
@@ -352,6 +462,7 @@ impl<'a> Brief<'a> {
             for line in std::mem::take(&mut self.words.before) {
                 let _ = writeln!(told, "    {line}");
             }
+            self.keep(block.start);
             let _ = writeln!(told, "    {names}");
         }
         let there = self.landing(there);
@@ -438,6 +549,34 @@ impl<'a> Brief<'a> {
         }
         told
     }
+}
+
+/// The calls of the C library's math in a function: what comes back in xmm0 is used, and floats alone go in.
+fn of_math(words: &Words, known: &mut Known, deep: usize) -> BTreeMap<u64, (String, Vec<Id>)> {
+    let pool = &words.read.lifter.pool;
+    let used: BTreeSet<u64> = words
+        .uses
+        .ids
+        .keys()
+        .filter_map(|own| if let Node::Back(at, 16) = pool.node(*own) { Some(at) } else { None })
+        .collect();
+    let mut calls = Vec::new();
+    for event in words.read.blocks.values().flat_map(|own| &own.events) {
+        if let Event::Call { at, target: Target::Known(to), given, .. } = event {
+            let to = words.exe.jump(*to).unwrap_or(*to);
+            if used.contains(at) && known.is_of_floats(words.exe, to, deep) {
+                calls.push((*at, to, [given[4], given[5]]));
+            }
+        }
+    }
+    let wanted: Vec<u64> = calls.iter().map(|own| own.1).collect();
+    let names = math::names(&wanted);
+    let named = |(at, to, given): (u64, u64, [Id; 2])| {
+        let name = names.get(&to)?.clone();
+        let many = if matches!(&*name, "atan2" | "fmod" | "pow" | "hypot") { 2 } else { 1 };
+        Some((at, (name, given[..many].to_vec())))
+    };
+    calls.into_iter().filter_map(named).collect()
 }
 
 fn hex(at: i64, kind: char) -> String {

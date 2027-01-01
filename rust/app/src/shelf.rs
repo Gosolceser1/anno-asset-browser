@@ -507,7 +507,7 @@ impl Shelf {
                 own.spawn(move || on_ground::paints_scene(self, stands, (streets, grown), gives));
                 comes
             });
-            Model::of_scene(&self.game, &all, &goes, picks, land, self.lays(streets, grown))
+            Model::of_scene(&self.game, &all, &goes, picks, land, self.lays(stands, streets, grown))
         })?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
@@ -538,8 +538,8 @@ impl Shelf {
     }
 
     /// The streets, and the *trees* that stand beside them. None: there are neither.
-    fn lays(&self, tiles: &Tiles, trees: &[Mount]) -> Option<streets::Laid> {
-        let mut found = self.lays_streets(tiles);
+    fn lays(&self, stands: &[Stand], tiles: &Tiles, trees: &[Mount]) -> Option<streets::Laid> {
+        let mut found = self.lays_streets_beside(stands, tiles);
         if !trees.is_empty() {
             found.get_or_insert_default().stands.extend_from_slice(trees);
         }
@@ -548,6 +548,11 @@ impl Shelf {
 
     /// None: there are none, or it is told why not.
     pub fn lays_streets(&self, tiles: &Tiles) -> Option<streets::Laid> {
+        self.lays_streets_beside(&[], tiles)
+    }
+
+    /// The same with what Anno 117 lays between them and the houses that *stand* there.
+    fn lays_streets_beside(&self, stands: &[Stand], tiles: &Tiles) -> Option<streets::Laid> {
         if tiles.is_empty() {
             return None;
         }
@@ -555,7 +560,10 @@ impl Shelf {
             Streets::read(&self.game)
                 .inspect_err(|why| say(&format!("NOT FOUND, no street: {why}")))
         };
-        let own = self.streets.get_or_init(read).as_ref().ok()?.lay(tiles, &self.game);
+        let own = self.streets.get_or_init(read).as_ref().ok()?;
+        let is_117 = self.game.which == Which::Anno117;
+        let built = if is_117 { on_ground::built(self, stands) } else { Vec::new() };
+        let own = own.lay_beside(tiles, Some(&streets::joins_of(tiles)), &built, &self.game);
         own.notes.iter().for_each(|own| say(&format!("NOT DRAWN: {own}")));
         Some(own)
     }

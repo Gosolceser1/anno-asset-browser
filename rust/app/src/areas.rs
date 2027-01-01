@@ -449,7 +449,14 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
         Ok(mut own) => {
             let outlines: Vec<_> = builds.of_kind(BUILDS).collect();
             let is_built = |at: [f64; 2]| is_built(&outlines, at);
-            own.grows(game, (under, land::OF_AREA), &trees, &is_built);
+            // The ground that is laid here is the area and a rim.
+            let is_hidden = |at: [f64; 2]| {
+                let is_on =
+                    |own: &Tile| [0, 1].iter().all(|&of| (own.middle[of] - at[of]).abs() <= 0.5);
+                area.hides_grass && under.iter().any(is_on)
+            };
+            let bare = land::Bare { is_built: &is_built, is_hidden: &is_hidden };
+            own.grows(game, (under, land::OF_AREA), &trees, bare);
             drop(gives.send(own));
         }
         Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),

@@ -537,8 +537,13 @@ the scene, which grows to the longest way.
   none is left over. Anno 1800: 36 pieces of the building and one picture of the street, largest difference 0.004 m, which is the step of ours. Anno 117: 202
   pieces of the building and 10 files of the street, difference 0.0000. Both opened in Blender 5.3 and looked at; they took 3,440 MB and 4,969 MB. NOT
   checked: a whole town (Blender's memory), a street that is mirrored or stretched.
-- OPEN: bends of the streets of Anno 117 (they come with `Piece.bend`), painted trees of a scene, and the rails of Anno 1800, whose picture is not the
+- OPEN (the bends of the streets of Anno 117 stood here too: FIXED 2026-12-31, next entry): painted trees of a scene, and the rails of Anno 1800, whose picture is not the
   right one yet.
+- FIXED, files (Opus 5.6, Medium), 2026-12-31: a bend of a street of Anno 117 is in the GLB and in Blender as one sees it in the window. Before, its pieces were left out. Each piece
+  that is laid along the curve goes in as a mesh of its own (`bent` in `app/src/desk/export.rs`, handed over as `Order::meshes`), made by the same function as
+  for the picture (`streets::bent`, `files/src/street_bend.rs`). CHECKED with the same scenes: Anno 117 202 pieces of the building, 8 files of the street,
+  4 bends of 4 pieces, none missing, none left over, difference 0.0000 m; Anno 1800 (no bends) as before, 0.0040 m. A decal of a bend is put at the
+  middle of its piece and not bent, as in the picture (INFERRED there). NOT checked: a bend with such a decal (this street has none), other streets.
 
 ## Every movement as an action (F60, step 5, 2026-12-31)
 
@@ -552,7 +557,11 @@ The .glb holds every sequence of the object's .cfg as an animation of its own, n
   `extras.annoRda.comes` (`rust/export/src/comes.rs`; `blender_comes.py` makes keys of it that begin again with each round). A lamp that
   is dark as the object opens was left out before; now it is there as strong as it ever is, with its times.
 - **What is there only by night** is in a second scene of the file, "By night"; programs open the first one. In Blender it is a
-  collection of that name, switched off. NOT there: a part of the night that hangs on a joint.
+  collection of that name, switched off. What hangs on something that is there by day, too (a lamp on an arm), cannot be in that scene: since
+  2027-01-01 a node without size holds it (`scale` 0, `extras.annoRda.byNight`), so other programs do not show it, and Blender gives it its
+  size and puts it into the same collection (`by_night` in `blender_smoke.py`). CHECKED: of all .cfg files 52 of Anno 117 have such parts (the torches of riders and warriors) and
+  none of Anno 1800, without what assets mount; three of them written and read again as the game has them; one opened in Blender 5.3
+  (241 MB): both torches, their lamps and their fire are in the collection, and at their full size when it is switched on. files (Opus 5.6, Medium), 2027-01-01.
 - NOT there: of a sequence with several clips one after the other the later ones ("N more clips of its sequence"); of several objects
   in one file all but the first movements; people keep to theirs. What another sequence shows or puts away does not follow its action, and
   people's own things keep no times.

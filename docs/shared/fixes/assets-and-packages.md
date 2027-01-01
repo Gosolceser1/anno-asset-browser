@@ -1558,6 +1558,15 @@ buildings of the game's list that take ground (`BuildBlocker`), never those of a
 or through others, the most used first; `users(file)` the buildings that name a file. Read once: 1,900 buildings of Anno 1800 in
 1.2 s, 675 of Anno 117 in 1.2 s. Nothing of an open mod is in it, and units, which take no ground, are not counted.
 
+### An older mod of Anno 117 that still writes `Building/TerrainType` (2027-01-01)
+
+It says nothing to today's game, and the viewer leaves it out as well: such a building stands where its template or the defaults let it
+(`TerrainType2`, by default `NormalLand`). The program has no text `TerrainType` any more (`anno_research 117 tag TerrainType`: "string not in the
+exe"); the settings of version 2.0 still had it (35 assets set it), with other words (`Terrain`, `Water_Including_Coast`), and today 69 assets set
+`TerrainType2`, which takes a list (`Coast;NormalLand`). Our reader: `files/src/footprints.rs`, a tag of its own for each game. Of the mods of
+Anno 117 looked at two write the tag, both the new one. NOT done: no warning that a mod writes the old one.
+files (Opus 5.6, Medium), 2027-01-01.
+
 ### What of a mod stands out beside the game's own buildings (F53, piece 2, 2026-12-29)
 
 `rust/files/src/style.rs` measures, `rust/files/src/style_report.rs` puts it into words, `modded::style` is for the window and

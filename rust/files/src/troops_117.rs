@@ -9,9 +9,14 @@
 //! `RadiusElementCollision` of the soldier (0x14359800b, 0x143598032). `Jaggedness` moves each a
 //! little (0x1435ae5d0). It looks along +x: the grid is turned by a quarter (0x1435ac84a).
 //!
-//! Ours, and told: the opened object is the first soldier, so all others stand around it. NOT
-//! FOUND yet, and told: at which place the leader with a model of its own stands, the banner, and
-//! how the wagon of a chariot hangs on its horses (`DetachedElement/Visual/Trailer`).
+//! The leader is the soldier with the number 0 and stands at the first place: the grid gives back 0
+//! (0x1435acdc7), kept as the leader's number (0x1435a317d) and handed on (0x1435a3adb). With
+//! `HasLeader` that one has the model `Models[LeaderIndex]`, whatever its weight (0x1437fed32);
+//! all others take theirs by weight. Read again 2027-01-01.
+//!
+//! Ours, and told: the opened object stands at the first place, so all others stand around it. Is
+//! it a common soldier, the leader is missing there: his own file shows the troop with him. NOT
+//! FOUND yet, and told: the banner, and how the wagon of a chariot hangs on its horses (`DetachedElement/Visual/Trailer`).
 //! The game goes to a second grid after 80 soldiers; no troop has so many.
 use std::collections::HashMap;
 
@@ -94,7 +99,8 @@ struct Troop {
     uneven: Uneven,
     /// The files of its soldiers and how often each is taken.
     models: Vec<(String, f64)>,
-    has_leader: bool,
+    /// The file of its leader, if he has one of his own.
+    leader: Option<String>,
     has_banner: bool,
 }
 
@@ -184,16 +190,19 @@ impl Troops {
                 radius.and_then(|own| own.value("radiuselementcollision").trim().parse().ok());
             let Some(mut troop) = radius.and_then(|radius| troop(&own, radius)) else { continue };
             let visual = assets.whole(&of, &MODELS[..2], &none);
-            troop.has_leader = visual.as_ref().is_some_and(|own| ships::is_on(own, "hasleader"));
             let wagon =
                 assets.whole(&of, &WAGON, &none).filter(|own| ships::is_on(own, "hastrailer"));
-            troop.models = models(visual.as_ref().and_then(|own| own.child(MODELS[2])), game);
+            let list = visual.as_ref().and_then(|own| own.child(MODELS[2]));
+            troop.models = models(list, game);
+            troop.leader = visual.as_ref().and_then(|own| leader(own, list?, game));
             let name_of = |own: Vec<String>, guid: i64| {
                 own.into_iter().next().unwrap_or_else(|| guid.to_string())
             };
             troop.name = name_of(assets.first(&line, name), line[0]);
             found.soldiers.insert(soldier, name_of(assets.first(&of, name), soldier));
-            for (file, _) in &troop.models {
+            let files = troop.models.iter().map(|own| &own.0);
+            let leads = troop.leader.iter().filter(|own| !files.clone().any(|file| file == *own));
+            for file in files.clone().chain(leads) {
                 if let Some(own) = &wagon {
                     found.wagons.insert(file.clone(), resolved("", own.value("modelpath")));
                 }
@@ -249,13 +258,28 @@ impl Troops {
             found.all.push(Mount { cfg: file.into(), place, joint: None, label });
         }
         found.told.push(format!("{}: {} stand around the opened one", troop.name, others.len()));
-        if troop.has_leader {
-            found.notes.push(format!("{}: its leader, at which place is not known", troop.name));
+        if let Some(own) = &troop.leader {
+            let (name, leader) = (&troop.name, own == cfg);
+            if leader {
+                found.told.push(format!("{name}: the opened one leads it"));
+            } else {
+                found.notes.push(format!("{name}: its leader stands there instead, {own}"));
+            }
         }
         if troop.has_banner {
             found.notes.push(format!("{}: its banner, where it floats is not known", troop.name));
         }
     }
+}
+
+/// The file that the leader has, whatever its weight.
+fn leader(visual: &Node, list: &Node, game: &Game) -> Option<String> {
+    if !ships::is_on(visual, "hasleader") {
+        return None;
+    }
+    let number: usize = visual.value("leaderindex").trim().parse().ok()?;
+    let own = list.children.iter().filter(|own| own.name == "item").nth(number)?;
+    Some(resolved("", own.value("modelpath"))).filter(|own| game.has(own))
 }
 
 fn models(list: Option<&Node>, game: &Game) -> Vec<(String, f64)> {
@@ -326,6 +350,12 @@ mod tests {
             println!("  {} parts, {:?} {:?}", found.all.len(), found.told, found.notes);
             assert_eq!(found.all.len() + 1, troop.count as usize, "{file}");
             assert!(mounts.on(file, None, &game).all.is_empty(), "{file}: alone it is one");
+            if let Some(own) = &troop.leader {
+                let found = mounts.on(own, Some(*guid), &game);
+                assert_eq!(found.all.len() + 1, troop.count as usize, "{own}");
+                assert!(found.all.iter().all(|one| one.cfg != own.as_str()), "{own}: one leader");
+                assert!(mounts.choices(own).contains(guid), "{own}");
+            }
             assert!(mounts.choices(file).contains(guid) && mounts.name(*guid) == Some(&troop.name));
         }
         let mut files: Vec<_> = troops.of.iter().collect();

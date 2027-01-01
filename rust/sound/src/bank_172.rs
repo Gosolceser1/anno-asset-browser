@@ -128,9 +128,12 @@ pub(crate) fn object(kind: u8, from: &mut Reader) -> Result<Option<Object>, Stri
             Node::default().with(What::Event(actions))
         }
         kinds::RANDOM => node(from)?.with(What::Random(unlinked())),
-        kinds::SWITCH => {
-            node(from)?.with(What::Switch { by: None, usual: None, switches: Vec::new() })
-        }
+        kinds::SWITCH => node(from)?.with(What::Switch {
+            by: None,
+            usual: None,
+            switches: Vec::new(),
+            fades: None,
+        }),
         kinds::MIXER => node(from)?.with(What::Mixer),
         kinds::BLEND => {
             let node = node(from)?;
@@ -287,6 +290,6 @@ fn switch(body: &[u8], named: &[u32]) -> Option<What> {
             let nodes = (0..count).map(|_| after.u32().ok()).collect::<Option<_>>()?;
             switches.push((id, nodes));
         }
-        Some(What::Switch { by, usual, switches })
+        Some(What::Switch { by, usual, switches, fades: None })
     })
 }

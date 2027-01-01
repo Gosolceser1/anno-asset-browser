@@ -46,7 +46,7 @@ pub fn file(path: &Path, tools: Option<&Path>) -> PathBuf {
 }
 
 /// What tells one build from another: its size and when it was linked.
-fn build(exe: &Exe) -> String {
+pub fn build(exe: &Exe) -> String {
     let at = number(&exe.data, 0x3C).map_or(0, |own| u32::from_le_bytes(own) as usize);
     let when = number(&exe.data, at + 8).map_or(0, u32::from_le_bytes);
     format!("{FORM} {} {when:x}", exe.data.len())

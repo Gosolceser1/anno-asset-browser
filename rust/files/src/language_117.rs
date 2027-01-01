@@ -45,7 +45,7 @@ pub(crate) fn read(program: &Program) -> Option<Languages> {
     Some(Languages { names, file, missing: None, setting: None, account, speech: None })
 }
 
-fn down<'a>(node: &'a Node, path: &[&str]) -> Option<&'a Node> {
+pub(crate) fn down<'a>(node: &'a Node, path: &[&str]) -> Option<&'a Node> {
     path.iter().try_fold(node, |node, name| node.child(name))
 }
 
@@ -55,7 +55,7 @@ fn first<'a>(node: &'a Node, found: &impl Fn(&'a Node) -> Option<&'a Node>) -> O
 }
 
 /// The whole asset with that number in the *text* of assets.xml.
-fn asset(text: &[u8], number: i32) -> Option<Node> {
+pub(crate) fn asset(text: &[u8], number: i32) -> Option<Node> {
     let at = memmem(text, format!("<GUID>{number}</GUID>").as_bytes())?;
     let tag = b"<Asset>";
     let start = text[..at].windows(tag.len()).rposition(|own| own == tag)?;

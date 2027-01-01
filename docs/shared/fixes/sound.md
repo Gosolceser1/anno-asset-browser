@@ -34,11 +34,17 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Anno 117: does the make-up gain of a bus reach the sound? (job 90, 2026-12-28, installed exe raw code/short + field scan)](#anno-117-does-the-make-up-gain-of-a-bus-reach-the-sound-job-90-2026-12-28-installed-exe-raw-codeshort--field-scan)
 - [What the sound costs in memory (F16, 2026-12-28)](#what-the-sound-costs-in-memory-f16-2026-12-28)
 - [How many sounds may play at once (Anno 1800, 2026-12-31)](#how-many-sounds-may-play-at-once-anno-1800-2026-12-31)
+- [Many that are alike sound as one (Anno 1800, 2026-12-31)](#many-that-are-alike-sound-as-one-anno-1800-2026-12-31)
+- [The noise of a place (Anno 1800, 2027-01-01)](#the-noise-of-a-place-anno-1800-2027-01-01)
+- [The noise of a place, Anno 117: read, not built](#the-noise-of-a-place-anno-117-read-not-built-2027-01-01)
+- [What people murmur at a place, and the speech of Anno 1800 (2026-12-31)](#what-people-murmur-at-a-place-and-the-speech-of-anno-1800-2026-12-31)
 
 ## Open issues
 
 The Rust program:
 
+- OPEN, Anno 117: equal buildings close together are not heard as one; one number of the rule is not confirmed. Built for Anno 1800. See "Many that are
+  alike sound as one".
 - OPEN, Anno 117: what an event sets before it plays (actions of the type 0x1901) is not carried out, so a small and a large building sound like a medium one when they are placed or torn **[Job 217B, 2026-12-30: self-destroy events `51725/51727/51729/51731` and 4 water events default `sw_building_size=medium`; their own ActionSetSwitch (`0x1901`) sets small/medium/large/small_wood, but viewer drops non-Play actions (`tree.rs:315-318`), so small/large buildings sound medium; see "Job 217" 217B]**
   down; the order in the exe was not read. See "OPEN: what an event sets before it plays (Anno 117)" in "The sounds of the shows". **[Job 195, 2026-12-29: 0x1901 is Wwise ActionSetSwitch (154 actions in 1412296107.bnk match XML 154 ActionSetSwitchEntry); viewer still drops it (bank_172.rs:108-113 reads only kind/target/props; tree.rs:315-318 filters PLAYS only), so construction events still play the medium Default branch; event also carries ActionSetState 0x1204 also dropped; event-dispatcher execution order/lifetime remains UNKNOWN (protected >=0x1478ed000); see animation-and-feedback.md "Job 195".]**
 - OPEN, both games: of an event only the actions that play something are followed (`tree.rs::action`); the others are named in the log. Of those Anno 1800 has 31 that jump in a sound (Seek), 3 of
@@ -5229,6 +5235,9 @@ Other plugin vtables found (neighbours): `0x144f6f0d8` Compressor-like dynamics 
 
 ## Job 279 — Both games separately: environment sound of a place and murmur of people (what picks kind, fades, murmur start, clusters) (subagents exe/ship/refute + parent 2026-12-31)
 
+**[confirmed 2026-12-31 by files (Opus 5.6, Medium), Anno 1800 only: the percentages of the four squares (`0x140c46750`) and when people murmur and which (`0x140c4a0b0`, `0x140c4adc0`).
+WRONG, 2026-12-31: `0x140c4e320` does not fill the grid of the surroundings; see "What people murmur at a place". Anno 117's part was not read again.]**
+
 Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 about/short/code/callers/refs`), shipped settings confirmed with `about`/streaming (no whole assets.xml); 117 protected addresses marked **(protected part)**; no game/viewer run. Job 285 keeps clustering answers (cross-ref).
 
 ### Short answers
@@ -5240,6 +5249,10 @@ Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 ab
 - **Viewer:** `rust/sound/src/rules_1800.rs` / rules; no env/murmur formula implemented; viewer gap noted.
 
 ## Job 285 — Both games separately: equal buildings close together sound as one cluster (rule, position, bank counts, ClusterEvent, stop) (subagents exe/ship/refute + parent 2026-12-31)
+
+**[confirmed 2026-12-31 by files (Opus 5.6, Medium), Anno 1800 only: the same sound of the same asset, the middle of the members, `gp_cluster_count` = n, and the count from
+`ClusterCount` on (`0x140c3b8a8`). WRONG, 2026-12-31: the join condition of Anno 1800 stands the wrong way round in part (a); the rule with its formulas is in "Many that are
+alike sound as one". Anno 117's part was not read again.]**
 
 Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 about/short/code/callers`), shipped `GlobalSoundEventConfig` 9899009 and Audio templates confirmed with `about`/streaming; **all addresses below plain code (<`0x1478ed000`) in both games; no protected address read**; no game/viewer run. Job 279 keeps environment sound and murmur.
 
@@ -5264,3 +5277,197 @@ Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 ab
 - **Clusters re-read:** Audio-template readers only (1800 `0x142070d40` ClusterCount +0xd0; 117 `0x142a6b970` IsLooping+0x18, Cluster+0xe0, ClusterRange+0xe4, ClusterCount+0xe8, ActivationRangeOffset+0xec, MaxAttenuation+0xf0, StopEvent+0xf4, ClusterEvent+0xf8 old note; **Job 285 proved ClusterEvent is +0x100 and +0xf8 = SoundEventType**); no consumer found in this pass; rule in Job 285.
 - **Corrections:** 1800 EnvironmentTypeMapping runtime array **23 slots** (base +0x8ec, stride 20 B, 23×20=0x1cc ends +0xab8; 22 XML entries base + 1) — clarified; 117 GlobalSoundGameObjects ordinals from old doc (Environment 8, AmbientMood 9, Murmur1..4 10..13) conflict with dataset Ids (Environment 6, AmbientMood 7, Murmur1..4 8..11, Voice2D 5) and exe calls use name strings not ordinals → UNCHECKED/likely WRONG; Murmur counts 342/551 not recounted (about gives 490 elements 1800; 584 117 incl 38 SessionSoundConfig mapping +20 name-only) UNCHECKED plausible; EnvironmentTypeMapping 23 slots.
 - **Gaps:** 117 EnvironmentMoodTheme/LocationTheme/EnvironmentMoodConfig consumers and whole mood picker; 0x143dec7d0 42 s weight blend role; 1800 environment grid filler 0x140c4e320/0x140c40dd0.., how DynamicEnvironmentType/EnvironmentTypePriorities/tree-lake-irrigation factors become grid types; 1800 divisor v69; Audio template +0xdc; 117 protected 0x15070e2d0 field; fade in bank; 1800 RNG callee; caller of 0x1410fa... none.
+
+## Many that are alike sound as one (Anno 1800, 2026-12-31)
+
+Written and read in the exe by files (Opus 5.6, Medium), 2026-12-31.
+
+`rust/sound/src/crowd.rs`, begun by `library.rs::gathered`, moved by `ear.rs`. Job 285 named the functions; every line here was
+read again in today's Anno1800.exe (confirmed 2026-12-31). One hears: a row of equal workshops or farms far away is one fuller
+place with a recording of its own, and who comes near hears the nearest one alone.
+
+- **Who gathers.** An `Audio` with `Cluster` 1 (335 of 22,613 in Anno 1800). `0x140c3b560` makes the record of a cluster from
+  it: `+4` the sound, `+0xc` `ClusterCount`, `+0x10` `ClusterRange`, `+0x14` the `ClusteringDistance` that the asset with
+  `GlobalSoundEventConfig` has for its `SoundEventType`. What an asset does not say comes from properties.xml: range 5, count 4,
+  type Default; a type that is not in the list has 8.
+- **Each frame** `0x140c42a50` goes through the looped sounds near enough to be heard, begins a cluster with each and hands it to
+  `0x140c42f50`, which lets others join. With D = ClusteringDistance, R = ClusterRange, n members at p_i (metres), the ear at e:
+  - the same sound (`0x140c43396`);
+  - **farther from the ear than D**: `0x140c43442 comiss D^2, |p - e|^2`, `0x140c43445 ja` leaves it out when D^2 > |p - e|^2.
+    **Job 285 had this the wrong way round** (it says that one joins when it is nearer than D);
+  - middle m = (sum of p_i) / n with it in it, and |p_i - m|^2 <= R^2 for every member (`0x140c43566`, `0x140c435b3`);
+  - it counts from `ClusterCount` members on (`0x140c3b8a8`: n < count is no cluster). Its members are taken out of the list of
+    what is played (`0x140c7dc50` through `0x140c92dc0`), so they are silent.
+- **One that stands already** loses the members nearer than D (`0x140c43258`); then, in `0x140c3bc70`, as long as
+  max |p_i - m|^2 > R^2 the furthest goes and m is made anew.
+- **What is played** is not the same sound several times: `ClusterEvent` names another one (`AudioLink`), of which most are
+  recordings of their own with `_CL` in the name (329 of the 335 name one; 271 another sound than their own, 58 the same).
+- **What the bank is told** (`0x140c3bc70`): `gp_cluster_count` (0x6E3683B7) = n at `0x140c3c7af`;
+  `gp_cluster_productive_building_count` (0x69AE5C66) = how many members have a productivity (0xFD0D19E5) above 0 at
+  `0x140c3c7c8`; and of every other value that its members are told the middle one, sorted[(n - 1) >> 1] (`0x140c3c638`).
+
+- **A silenced member takes nobody's place.** The game does not play it at all, so it does not count for a limit of voices. Ours keeps it ready and silent, and
+  `mixer.rs::fates` leaves it out (`Now::is_there`). Before that the small playground, whose `ClusterEvent` is its own sound with room for one, was silent.
+
+Left out, each by name: `ClusterSmoothPositioning` (a middle that glides; nothing that gathers walks in our scenes); members that
+change from one cluster to another while the camera moves (the groups are made once for a scene, with all members); the limit of
+80 m and the activation range before the grouping. Of those that are heard alone the viewer plays the nearest (its own choice, as
+before: a scene plays equal objects once). Six sounds gather but name no `ClusterEvent`: played as before.
+
+**Anno 117: not built.** The same rule stands there in the plain code: the ear at `0x143259007` and `0x143259272` (again
+D^2 > distance^2 leaves it out), the middle and the range at `0x143259373` to `0x1432593b4`, the two numbers at `0x14325281a` and
+`0x143252835`; and its sounds name 303 `ClusterEvent`s in `audio_generated.xml`. But what compares the number of members with
+`ClusterCount` is `0x14edbdf90` (protected part), which files has not read; job 285 says `member_count >= ClusterCount`. Until that is
+confirmed `Index::gathers` stays empty for that game and nothing changes.
+
+- CHECKED, 2026-12-31, by files (Opus 5.6, Medium): all 676 objects with such a sound, one alone beside ten of it, for 10 s, at work. All have their sound
+  for all; none is silent together that is heard alone; the middle one of them is 4.1 dB louder than one alone. One is more than 10 dB lower with its own sound for all
+  (`pumpkincompeti`, -56.9 to -68.3; why was not looked at, it is a random choice). Where the sound for all is another recording
+  than the single one, it can be up to 27 dB lower (`production_colony02_24`): that is the game's own file. In 4 s, or without work, some were silent: their calls come every 6 to 20 s.
+
+## What people murmur at a place, and the speech of Anno 1800 (2026-12-31)
+
+Written and read in the exe by files (Opus 5.6, Medium), 2026-12-31.
+
+`rust/sound/src/murmur.rs`, begun by `library.rs::murmurs`, pulled again and again by `timeline.rs::again`. Job 279 named the functions; every line
+here was read again in today's Anno1800.exe (confirmed 2026-12-31). One hears: who comes near a market, a mine or homes hears people speak there every 20
+seconds or so, in the picked language.
+
+- **Who has one.** `AmbientMoodProvider/Murmur` of an asset (335 assets and 7 templates say one; 114 kinds are mapped to a sound, a priority and a weight in the
+  asset with `SessionSoundConfig`). An unsaid priority counts as 0 (`0x1420b9183`).
+- **The grid** (`0x1402304a0`, `0x140230890`, `0x140230950`): cells of 8 by 8 m (`0x140267419`), each with how many of each kind stand in it. A building adds 1 to the
+  cell under its middle and, if the area of its BuildBlocker is over 25 m^2 (`0x140230a2a`), 1 to that under each of its four corners (`0x140c7fdd0`).
+- **When** (`0x140c4a0b0`): now > end of the last one + `DelayBetweenMurmur` (20 s). If its length is not known yet: begin + delay + 15 s.
+- **Which** (`0x140c4adc0`), with e the ear on the ground, p = e / 8 m and s = `MurmurSectorSize` (1):
+  - the cells from trunc(p - (s - 0.5)) to before trunc(p + (s - 0.5)) on both axes; those where that same kind was heard last do not count for it;
+  - only the kinds with the highest priority; weight = count * `WeightFactor`; r = rand / 32767 * (sum of the weights); going through them the
+    first with weight >= r is taken, else r = r - weight. The cell is drawn in the same way by its count;
+  - it sounds at ((i + 0.5) * 8 m, ground, (j + 0.5) * 8 m), and its bank is told the value of asset 200088 = the sum of the counts in the cells
+    with |dx| + |dz| <= `MurmurCellRange` (1). Those cells stay "heard last" until another one is heard.
+- **The speech.** The sounds of the murmur lie only in the banks of a language (`4028561937.bnk`, BNK_VO_MURMUR), which our list of events left out
+  ("objects have no sounds in them": WRONG). Which folder: `0x1407281b0` takes `GlobalConfig/Languages/<name>/AudioLanguage` of asset 2001270 (+0x518 +
+  0x40 * number) and hands the word as it is to `0x1440213f0`, which sets the language of the sound engine (`0x144aa00e0`). `0x14401b400` makes the path of each
+  file: root, then, if the flag +0x18 of the request is set (`0x14401b5fb`), that word and a slash, then `<number>.wem` or `.bnk`. Ours:
+  `files/src/language_1800.rs::speech`, used by `rules_1800.rs`. Found again by `%u.wem` and by `ba 76 89 1e 00` (the number of the asset).
+  That the lowest bit of the last of the nine bytes before the silence in a bank is that flag: counted in the files, not read in the exe: all
+  1,147 recordings of what is murmured have it, and all lie in the folders of the languages.
+- **WRONG in job 279:** `0x140c4e320` does not fill the grid of the surroundings; it sets the states of the region and the level of civilisation.
+
+Left out, each by name: what the state of a building adds (riot, fire, illness), attractiveness (`0x140230ce0`, `0x140230b80`), happiness (`0x140230e50`), festivals
+and incidents (`0x140230f70`), the event at a monument (`0x140231120`): none of these happen in the viewer. The speech goes with the language of the texts; the game keeps one of
+its own (`AudioLanguage`, `0x140a6fb8c`). Anno 117: not built, its place in the program is not read by files.
+
+The noise of the ground (the other half of job 279): "The noise of a place".
+
+## The noise of a place (Anno 1800, 2027-01-01)
+
+Over an industry, homes, a field or a harbour one hears what the game mixes for such a place, as one endless sound that follows the camera. files (Opus 5.6,
+Medium), 2027-01-01; the instructions read in today's `Anno1800.exe`.
+
+- **The rule** with its formulas and addresses stands in the head of `rust/sound/src/surroundings.rs`: cells of 4 m, four squares around the ear, and for each
+  kind percent = count * 100 / n^2 under the number that `EnvironmentTypeMapping/<kind>/AssociatedGameParameterSector1` to `4` names. Read by
+  `rules_1800.rs` (`surroundings`), begun by `library.rs` (`surrounds`), told by `ear.rs`.
+- **Switches that turn while something plays.** The event (`atmo_environment`, 9818358) chooses its recordings with 64 switches that go by those percents. A
+  switch whose container says so looks again while it plays (the byte after the usual switch, kept as bit 1 of +0xBE, `0x144a6b525`), and when it
+  turns, `0x144a6a640` ends what the new one does not play and begins what the old one did not:
+  `loud(t) = (t - t0) / comes` for what begins and `1 - (t - t0) / goes` for what ends, both straight, in milliseconds from the 14 bytes of each
+  child (`0x144a6b8a7`: number; bits 1 first only, 2 stays; mode; goes; comes). Only mode 1 has a fade when it ends (`0x144a6bd5e`). At the first
+  start nothing fades in (`0x144a6aa10`). Ours: `bank_135.rs` (`Fade`), `tree.rs` (`Turned`), `timeline.rs` (`TurnedTrack`, `Level`),
+  `mixer.rs`. Of all events of Anno 1800 only this one has such switches, so no other sound changed.
+- **CHECKED** with the installed game, one object in the picture, camera 30 m high, 4 s, loudness against the same without any percents (-50.9 dB, the
+  sound of the bed alone): an industry of one mine +1.5 dB at 6 %, homes of scholars +1.1, a hotel +1.0 at 25 %; a field, a harbour and
+  the homes of the first tier change it by less than 0.1 dB with one building. An object of the kind `None` has no such sound at all. How many shown files
+  have which kind: 158 fog, 153 field, 83 industry, 44 and 33 homes, 13 homes of no tier, 11 harbour, 3 scholars, 4,786 none.
+- **NOT there:** the ground itself (meadow, forest, coast, water), as a scene has no map: its cells are counted and told to nobody. How a percent glides to
+  its next value before a switch sees it (INFERRED: it does not matter for a camera that stands). A switch that was the same at the last start
+  of the same event leaves out children with bit 1 (`0x144a6ae2e`): not built, as this event starts once. Pictures without perspective have the bed alone.
+- **Anno 117:** nothing of it. Its rule lies at `0x1432603e0` and `0x14325c8c0` (job 279, not read again), and what looks again while it plays is not
+  read from its banks (`bank_172.rs`); it plays as before.
+- **Cost** (profile `quick`, other work running): 32 runs: the slowest 100 ms of a run took under 7 ms in 27 of them, 8 to 50 ms in the others (INFERRED:
+  a recording is read for a switch that turns); the first 100 ms took 29 to 88 ms, in seven runs 0.2 to 1.3 s. The program has 2.5 s waiting (`output.rs`), so that is not heard.
+- Not heard by a person yet.
+
+CHECKED with the installed game, 2026-12-31: 414 buildings of 48 kinds; 46 kinds are heard within 90 seconds, and the other two (`wwe_voc_mur_highlife_monument_phase_conversation_01`
+and `_03`) have a chance of 30 in 100 in their bank and fell out of it in this run. All 1,147 recordings of what is murmured are there in each language that can be
+picked, in four folders (en_us, fr_fr, de_de, ru_ru). NOT checked: listened to by ear, and a whole scene beside the game.
+
+## The noise of a place, Anno 117: read, not built (2027-01-01)
+
+files (Opus 5.6, Medium), 2027-01-01, read today in Anno117.exe and the copies of the settings; nothing of it is built. It is NOT the way of Anno
+1800: no numbers that one sound follows, but a sound of its own for each theme, that is started, stopped and made loud on each side.
+
+- **The themes.** `SessionSoundConfig/EnvironmentLocationConfig/LocationThemeConfig` names 23 assets `EnvironmentLocationTheme` (coast, forest, sea,
+  homes of the lower and of the higher tiers ..). Each has `GenericThemes` (kinds of place, a set of bits), `Threshold`, `PlayEvent`, `StopEvent`,
+  `Bus`. Read by 0x1429032c0: `WeightMultiplier` +0x10, `Threshold` +0x14, `PlayEvent` +0x18, `StopEvent` +0x1c, the set +0x20, `Bus` +0x28.
+  `WeightMultiplier`: the three functions below the protected part that ask for a theme do not use it.
+- **The count**, 0x14325c8c0 with 0x14325ce60, when the ear or the look changes (0x142d0e2bb): e is the ear, d the way the camera looks on the
+  ground (length 1), k = 0 to 3 a quarter around the ear;
+
+```text
+f = d turned by (k * 90 - 90) degrees, r = f turned by another 90 degrees
+D = the longest way from the ear (on the ground) along the four directions to an edge of the picture / 4 m, at least 1
+s = 4 m * min(2, max(0.5, D / 8))                                              the distance of two points, 2 to 8 m
+p(i, j) = e + s / 2 * (f + r) + s * (i * f + j * r),  i and j from 0 to 7;  its cell is trunc(p / 4 m)
+percent(k, kind) = count * 100 / 64                                            always of 64, also where cells lie outside
+```
+
+  A cell that fails the test at 0x14325d14b (INFERRED: what the game does not let one see) counts as kind 25.
+- **On and off**, 0x14325e740: v = the mean over the last second (0x14325eb70) of the sum of percent over the kinds of the theme and all four quarters;
+  v >= Threshold starts `PlayEvent`, v < Threshold starts `StopEvent`, each once. The percents go to 100: a threshold of 0.1 is less than one cell.
+- **How loud**, 0x14325bf30 (handed over at 0x14d601dd4, protected part, not read): for channel c of the quarter k,
+  `gain = min(1, max(0, sum over the kinds of the theme of percent(k, kind) / 100))`, a plain factor and not dB; k = 0 is channel 1, 1 is 0, 2 is 2,
+  3 is 3. INFERRED: it is for the `Bus` of the theme, and the channels are in front left, in front right, behind left, behind right.
+- **OPEN, asked as a job:** what writes the kind of a cell (the grid at `[0x140b257a0() + 0x98]`: width +0, height +4, bytes +8): is it
+  `AmbientMoodProvider/DynamicEnvironmentType` of the object there, with `EnvironmentTypePriorities` (`SessionSoundConfig` +0x18, 4 bytes for each
+  kind), as in Anno 1800? Until then no object of ours may say what its cell is.
+- Our program does not use it yet; later `rust/sound/src/surroundings.rs`, one sound for each theme. To find it again: the tag `GenericThemes`, its
+  reader, and who asks for that property (0x142a14d90).
+
+## Job 306 — Anno 117: what fills the grid of kinds of place that the noise of a quarter goes by (2027-01-01; [partly]: read/copy path and histogram formulas proven, runtime cell writer and object-priority rule NOT FOUND)
+
+deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Helpers a/b/c/d read 2027-01-01; parent merged and read key lines. Other readings are **deepseek's subagent, not read again by deepseek** where marked. Signatures: parent `deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01`.
+
+### Short answers
+
+- **(a) Who writes the bytes of the grid and when:** **runtime object/frame writer NOT FOUND / UNKNOWN** (helper a/b). Proven layout refinement: `W=0x140b257a0()` (27 insgns; returns `q[q[thread+0x1c0]+0x5b0]` with guards), `W+0x98` holds **"EnvironmentGrid"** (name string `0x1456d7838`; world serializer `0x142d37ad0` vtable `0x1456d0c68` slot22 `0x1456d0d18` pairs it via `0x142d4e3b0`), which is a holder `G=q[W+0x98]`; the grid struct is **`H=q[G]`**: `i32 width` at H+0, `i32 height` at H+4, **`qword data` pointer at H+8**, one byte per cell `b[data + width*z + x]`, cell size 4 m (`int(0.25*coord)`, constant 0.25 `0x1463239d4`). World ctor `0x142d36e90` allocates holder at `0x142d37264` (16-B block + 32-B block). Proven **byte writers are load/copy paths**: (1) serializer `0x142d37ad0` cases 14/18 → `0x142d83300` (414 B) takes `src=q[arg4+0x18]` and calls **`0x143c55540(src,H,&rect)`** (copy formula whole: src descriptor width `i[src]`, height `i[src+4]`, data `q[src+8]`, position floats +8/+0x10 offset `int(0.25*f)`, angle +0x20 snapped to quarter turns `0x14e0eaf10`→`0x142d7b0c0` rotation, mask bit-grid +0x68, strip scale `i[src+0x70]`/4; for each destination cell `(x,y)` if mask bit set copies `b[dst_data + y*dstW + (x+t5)] = b[src_data + y'*srcW + x']` for 4-cell strips; if mask 0 copies rect unrotated; bounds against dest width/height); (2) stream save/load `0x150cd8760`/`0x142433ba0` path (format unread); (3) wold grid rebuild cases 6/15/16/13/17 do NOT rebuild EnvironmentGrid (only `0x142d4e3b0` serializer; other bit grids Water/River/Ford use `0x142243c80`/`0x1422441f0`). Island gamedata lead (`ANNO117-12-GAMEDATA.md` 261/310, not re-read files): `WorldManager/EnvironmentGrid/EnvironmentGRid` documents with attributes `x`, `y`, `val` (196 documents in 117; `val` only for EnvironmentGRid) = per-cell values loaded into same grid (consistent with copy path; meaning of serializer cases 0/1/14/18 and source file/chunk UNKNOWN). Protected candidate `0x14d606e90` **(protected part)** is only user of string `"EnvironmentHandler"` (`0x1456d7390`), called from `0x142d0be80`, unread. Trigger/frequency (session start, object built/removed, frame tick) UNKNOWN; 54 caller functions of `0x140b257a0` touching +0x98 listed in helper b as next leads, none verified writer.
+- **(b) Cell rule for objects / highest `EnvironmentTypePriorities`:** **NOT PROVEN / UNKNOWN; refuted as a computation at the sampling point.** `0x14325ce60` (909 B) reads pre-stored grid byte `b[data+width*z+x]` (kind index 0..37) with **no object list, no AmbientMoodProvider, no priority lookup**; histogram 38 ints per sector. `AmbientMoodProvider/DynamicEnvironmentType` reader `0x142a5ab70` stores resolved word at block **`+0x32`** (text `0x14568cc18`, via `0x1427b5ca0` at `0x142a5b127`); `SessionSoundConfig/EnvironmentTypePriorities` reader `0x142810a20` stores **38 floats at `+0x18`** (4 B per kind; defaults `0x14280d230()`, per-kind `Priority` via `0x14042e8e0`; asset 9899004); **no consumer found** of `+0x18` priorities or of `+0x32` runtime word; no `None`, tie, footprint/strict ground/middle/radius, empty-cell rule read. Because grid is a world/map grid serialized by name and read as material index by `0x1432603e0` via `0x143bfc120` into 38-entry EnvironmentTypeMapping (`+0x53c` stride 24, MatchedMaterialType word `+0x550`), the cell byte is pre-stored map/environment data, not computed at sampling; whether a builder elsewhere fills it from object priority like names suggest is UNKNOWN and strongest counter-lead is gamedata `EnvironmentGRid` `val` bytes.
+- **(c) `WeightMultiplier`:** **not used** in `0x14325ce60` (cell counts), `0x14325e740` (theme start/stop) or `0x14325bf30` (0..1 loudness buffer); readers `0x1429032c0` (EnvironmentLocationTheme) and `0x1429037a0` (EnvironmentMoodTheme) store WeightMultiplier at `+0x10` (text `0x145679990`, only two uses of string; about: 41 elements values 1/4/5/2/3/6; properties default 1 only for EnvironmentMoodTheme line 6141; LocationTheme default unset/constructor unread). Sound functions use only `GenericThemes` bitmask (`+0x20` LocationTheme / `+0x18` MoodTheme), `Threshold` (`+0x14`), `PlayEvent` (`+0x18`), `StopEvent` (`+0x1c`), `Bus` (`+0x28`). Other consumer of `+0x10` outside four functions UNKNOWN (protected caller `0x14d601d10` **(protected part)** owns `0x14325bf30` output struct and mood picker `0x143dec7d0` unread). **Formulas whole:** (1) `0x14325ce60` per sector `s=0..3`: allocate 38 int zero; camera dir `n=(cx,cz)` normalized via `0x14325e600`; `θ=s*(π/2)−π/2`; rotate `n'=(cx·cos−cz·sin, cx·sin+cz·cos)`; `p=(−n'_z,n'_x)`; 8×8 samples `P(i,j)=C+S·((i+0.5)·n'+(j+0.5)·p)` (i,j=0..7); cell `ix=trunc(0.25*Px), iz=trunc(0.25*Pz)`; if in bounds kind `b[data+width*iz+ix]`; optional override if flag `b[q[arg1+0x18]]!=0`, second grid `G2=q[q[q[arg1+8]]+0x60]` at 1 m cell and BSS byte `0x14746f96c]==0`: `al=0x143b3a340(G2,trunc(Px),trunc(Pz))`; if `(1<<b[q[arg1+0x10]]) & al ==0` then **kind=25** (0x19, name UNKNOWN); if kind<38 `count[kind]++`. (2) `0x14325c8c0` listener evaluator (only caller `0x142d0e130` when ear moved >1e-6): per sector/kind `pct = float(count)*100*0.015625 = count*100/64 = count*1.5625`, stored at float index `(sector+1)*38+kind` of 5×38 array; for each EnvironmentLocationTheme in SessionSoundConfig asset 9899004 vector `+0xa18`: `Sum(theme)=Σ_s Σ_{k in GenericThemes bits} pct[s][k]` (0..400) → `0x14325e740(themeId,Sum)`. (3) `0x14325e740` rolling 1 s average: append `{Sum,now_ms}` per theme in map `0x1472efc80` (`now_ms=trunc(1000*(now−start))`, QPC `0x140454280`); prune entries older >1000 ms; `avg=Σ/n` else 0; if `avg < Threshold` nothing; if `avg>=Threshold` and not active→insert active map `0x1472efc40`, play `PlayEvent` via `0x142ff7450`→`0x14e1f4230` **(protected part)**, arg4=8 Environment; if `Threshold > avg` and active→remove, play `StopEvent`; net sound runs while 1 s mean share ≥ Threshold. (4) `0x14325bf30` loudness buffer (only use at `0x14d601dd4` in protected `0x14d601d10` **(protected part)**): for s=0..3 `Sum_s=Σ_{k in GenericThemes bits} L[(s+1)*38+k]`; `V_s=clamp(Sum_s/100.0,0,1)`; destination row permutation `R={1,0,2,3}`, `c=b[arg1+0x0c]`, `rowStride=(c+7)&~7`; store `f[arg1]+R[s]*(rowStride+1)=V_s`; no Wwise inside.
+- **(d) Refuter:** at computation point kind comes from stored EnvironmentGrid byte, not object priority; grid serialized with world by name "EnvironmentGrid" and used as material index; gamedata `EnvironmentGRid` val per cell is competing source; writer still UNKNOWN, so "island map writes it" strongly supported but not proven down to writer; "only objects fill it" not proven and possibly wrong.
+- **(e) Bottom line for files (three sentences):** Our program can fill the same grid for a scene from the island's `WorldManager/EnvironmentGrid/EnvironmentGRid` gamedata `x,y,val` per 4 m cell (`val` kind 0..37) — the world serializer/loader path `0x142d37ad0`/`0x142d4e3b0`/`0x142d83300`/`0x143c55540` copies these bytes into `H=q[q[world+0x98]]={width+0,height+4,data+8}`; object tags `AmbientMoodProvider/DynamicEnvironmentType` (block+0x32) and `SessionSoundConfig/EnvironmentTypePriorities` (38 floats +0x18) exist in the data but no code joining them to a cell writer was found yet, so an object-priority builder is not proven. For `rust/sound/src/surroundings.rs` read the shipped EnvironmentGrid data (kinds 0..37, 4 m cells) and run the proven histogram formulas (`0x14325ce60` 8×8 samples/sector, `count*100/64`, 4×38, start/stop by 1 s mean vs Threshold, loudness clamp(sum/100,0,1)); do not invent a highest-priority object rule until the writer is found.
+
+### Address table (what code does · find again · viewer use)
+
+| Address | What code does | Find again | Viewer use |
+|---|---|---|---|
+| `0x140b257a0` | World getter `q[q[thread+0x1c0]+0x5b0]` guarded | 27 insns | `W` for grid |
+| `0x142d37ad0` | World grid serializer by case `i[arg3+0x10]-1`; "EnvironmentGrid" name paired with `q[W+0x98]` via `0x142d4e3b0` | names table `0x1456d0d18`; text `0x1456d7838` | names the grid |
+| `0x142d4e3b0` / `0x142d83300` / `0x143c55540` | EnvGrid wrapper/serializer/copy: cases 14/18 copy source descriptor rotated/masked into `H`; other cases stream write/read | calls `0x150cd8760`/`0x143c55540`; 0.25 constant `0x1463239d4` | load/copy path of cell bytes |
+| `0x14325ce60` | Histogram 38 ints per sector: 8×8 samples rotated, `trunc(0.25*pos)`, grid byte kind, optional kind 25 override, counts | only caller `0x14325c8c0@0x14325cc6c` | sampling formula |
+| `0x14325c8c0` | Listener evaluator 4×38 percentages `count*100/64`, theme sum `GenericThemes`, calls `0x14325e740` | caller `0x142d0e130@0x142d0e2bb` | per-sector kind percentages |
+| `0x14325e740` + `0x14325e9a0`/`0x14325eb70` | 1 s rolling average per theme, prune >1000 ms, vs Threshold; play PlayEvent/stop StopEvent via protected `0x14e1f4230` | only caller `0x14325c8c0@0x14325cdf8`; maps `0x1472efc80`/`0x1472efc40` | theme start/stop rule |
+| `0x14325bf30` | Loudness buffer per sector `clamp(sum/100,0,1)`, row map `{1,0,2,3}`, stride `(c+7)&~7` | use `0x14d601dd4` in protected `0x14d601d10` | loudness formula |
+| `0x143bfc120` / `0x1432603e0` | Read grid byte at pos `trunc(0.25*x/z)`; material index via 38-entry mapping `+0x53c` word `+0x550` | callers `0x142ff7870`, `0x143257830`, `0x143515ce0`, `0x143c32880`, `0x143ca59e0` | grid also material index source |
+| `0x142a5ab70` | AmbientMoodProvider reader: DynamicEnvironmentType → `w[block+0x32]` via `0x1427b5ca0` | tag `0x14568cc18` at `0x142a5b127` | object kind tag, consumer UNKNOWN |
+| `0x142810a20` | SessionSoundConfig reader: EnvironmentTypePriorities 38 floats `+0x18` (Priority per kind) | tag `0x14565f130`; defaults `0x14280d230` | priorities array, consumer UNKNOWN |
+| `0x1429032c0` / `0x1429037a0` | Theme readers: WeightMultiplier +0x10, Threshold/Play/Stop/GenericThemes/Bus; MoodTheme +0x10/+0x14/+0x18/+0x20 | text `0x145679990` | WeightMultiplier unused in sound formulas |
+| `0x14d606e90` **(protected part)** | Only user of "EnvironmentHandler" string, called `0x142d0be80`, unread | text `0x1456d7390` | candidate runtime environment handler UNKNOWN |
+| `0x1472e6618` | global pointer → +0x270 → +0x4f8 → +0xc0 listener array in `0x14325bf30` | read `0x14325bf50` | listener array chain |
+| `0x14746f96c` | BSS byte, nonzero disables second-grid override in `0x14325ce60` | bytes BSS | mask override switch UNKNOWN |
+
+### Old notes marked (2027-01-01)
+
+- Lead "grid at `[0x140b257a0()+0x98]`, width +0, height +4, one byte per 4 m cell from +8": **refined, 2027-01-01 (deepseek (DeepSeek V4.1 Flash, Max); read by deepseek's subagents a/b/d):** `W+0x98` holds holder `G`, grid struct is `q[G]` with width+0, height+4, **data pointer +8** (not inline bytes at +8).
+- Old sound.md Job 279 "listener evaluator 4×37 percentages of 64": **WRONG, 2027-01-01 (deepseek (DeepSeek V4.1 Flash, Max); read by deepseek's subagents b/c, not read again by deepseek):** 4 sectors × **38** kinds (38 ints, loop 0..37); value `count*100*0.015625 = count*100/64 = count*1.5625`; confirmed formula otherwise.
+- Old note `0x14325ce60` counts cells by kind: **confirmed 2027-01-01** with 8×8 samples/sector and optional kind=25 override via second grid `G2=q[q[q[arg1+8]]+0x60]` and `0x143b3a340` when flag/bit/BSS allow; EnvironmentType 25 name UNKNOWN.
+- Old note `0x14325e740` starts/stops one sound per EnvironmentLocationTheme: **confirmed/refined 2027-01-01:** rolling 1 s mean vs Threshold, PlayEvent/StopEvent via protected `0x14e1f4230`; args/global maps listed.
+- Old note `0x14325bf30` sets loudness: **refined 2027-01-01:** per-sector `clamp(sum/100,0,1)` into caller buffer rows `{1,0,2,3}`; no Wwise call; caller protected `0x14d601d10` UNKNOWN.
+- Old gap "grid builders/DynamicEnvironmentType writer": **unchanged partly, refined:** read/copy path and names proven; runtime cell writer NOT FOUND; consumer of priorities `+0x18` and DynamicEnvironmentType `+0x32` NOT FOUND; source file/chunk if any UNKNOWN; island gamedata EnvironmentGRid lead stands.
+- Old note "`0x142d37ad0` cases 14/18 load stored sub-grid" vs job e: EnvironmentGrid wrapper `0x142d4e3b0` cases 14/18 copy source into H; vtable slot22 caller/protected; Water/River/Ford cases 13/17; no EnvironmentGrid rebuild in 6/15/16.
+
+### Gaps / not checked
+
+- (a) Runtime writer of EnvironmentGrid cell bytes NOT FOUND; trigger/frequency UNKNOWN; 54 candidate callers of 0x140b257a0 touching +0x98 not inspected; protected `0x14d606e90` "EnvironmentHandler" and `0x142d0be80` unread; serializer case meaning/source file/chunk UNKNOWN; EnvironmentGrid byte source possibly gamedata `WorldManager/EnvironmentGrid/EnvironmentGRid` (`x,y,val`) not re-read from files here.
+- (b) None/tie/footprint/empty-cell rule UNKNOWN; consumer of EnvironmentTypePriorities +0x18 and of AmbientMoodProvider +0x32 runtime NOT FOUND; object priority hypothesis unproven/refuted at sampling point; EnvironmentType 25 name and override grid semantics UNKNOWN.
+- (c) Other consumer of WeightMultiplier +0x10 outside four functions UNKNOWN (protected caller 0x14d601d10 / mood picker unread); arg1 struct of 0x14325bf30 beyond +0/+0x0c UNKNOWN; identity of listener arrays not proven; camera direction fields sign convention not read; shipped Threshold/GenericThemes values not fetched; no `run` test.
+- (d) Writer still missing; "island map writes it" supported by name/serialization/material use but not proven down to writer.
+- This job marked `[partly]` for missing runtime writer and object-priority rule; next reading is 54 callers + protected 0x14d606e90 and gamedata loader `0x142d83300` cases.

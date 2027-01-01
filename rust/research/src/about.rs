@@ -5,17 +5,17 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use anno_files::game::Game;
-
 use crate::asset;
 use crate::exe::Exe;
 use crate::map;
 use crate::meant;
+use crate::name_tables;
 use crate::property;
 use crate::said::{self, Line};
 use crate::settings::{self, Found, Place};
 use crate::shown;
 use crate::takers::{self, Taker};
+use crate::unpacked::Shipped;
 use crate::word::{Is, Word};
 
 /// A game that is asked: its number, the folder that Steam installed, and its exe.
@@ -114,7 +114,13 @@ fn in_files(own: &Found, same: &[&str], told: &mut String) {
 }
 
 /// Functions that take the name, or several of the elements inside of it.
-fn takers(exe: &Exe, is_117: bool, names: &[String], inside: &[String], told: &mut String) {
+fn takers(
+    exe: &Exe,
+    is_117: bool,
+    names: &[String],
+    inside: &[String],
+    told: &mut String,
+) -> HashMap<String, Vec<u64>> {
     let wanted: Vec<String> = names.iter().chain(inside).cloned().collect();
     let (found, places) = takers::of_names(exe, is_117, &wanted);
     let mut by_function: BTreeMap<u64, Vec<&Taker>> = BTreeMap::new();
@@ -171,6 +177,7 @@ fn takers(exe: &Exe, is_117: bool, names: &[String], inside: &[String], told: &m
             names.join(" ")
         );
     }
+    places
 }
 
 fn number(exe: &Exe, number: i64, told: &mut String) {
@@ -221,7 +228,7 @@ fn address(exe: &Exe, path: &Path, address: u64, told: &mut String) {
 
 /// What the asset or the text with that number is.
 fn head(folder: &Path, guid: i64) -> Result<String, String> {
-    let files = asset::Files::read(&Game::open(folder)?)?;
+    let files = asset::Files::read(&Shipped::open(folder)?)?;
     let how = asset::How { only: None, is_changed: false, is_brief: true };
     Ok(asset::Known::of(&files)?.told(guid, &how))
 }
@@ -271,7 +278,7 @@ fn of_game(game: &Asked, word: &Word, how: &How, most: usize) -> Result<String, 
     }) {
         let how = property::How { field: None, is_brief: true };
         let none = HashMap::new();
-        told += &property::told(&Game::open(&game.folder)?, &exe, &none, word.typed(), &how)?;
+        told += &property::told(&Shipped::open(&game.folder)?, &exe, &none, word.typed(), &how)?;
     }
     // A word that the settings files hold only inside a text is no element there: the other
     // files (prop files, object files) are asked then too.
@@ -324,7 +331,11 @@ fn of_game(game: &Asked, word: &Word, how: &How, most: usize) -> Result<String, 
                     inside.push(own.clone());
                 }
             }
-            takers(&exe, game.number == "117", &names, &inside, &mut told);
+            let places = takers(&exe, game.number == "117", &names, &inside, &mut told);
+            let sets = meant::sets(&game.folder, game.number == "117");
+            for (name, places) in names.iter().filter_map(|own| places.get_key_value(own)) {
+                told += &name_tables::told(&exe, name, places, sets.as_ref());
+            }
         }
         Is::Number(own) => number(&exe, own, &mut told),
         Is::Address(own) => address(&exe, &game.exe, own, &mut told),

@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use anno_files::catalogue::{sequence_ids, sources};
 use anno_files::cfg::{Node, resolved};
 use anno_files::game::Game;
+use anno_files::language_1800::speech;
 
 use crate::around::{Known, META};
 use crate::bank::{Bank, Source, Unsaid};
@@ -25,13 +26,16 @@ use crate::bank_list;
 use crate::chance::Numbers;
 use crate::code::Code;
 use crate::cone;
+use crate::crowd::{self, Gathers};
 use crate::curves::Values;
 use crate::ear::{self, Hearing, Rule, SESSION, Session, Told};
 use crate::filter;
 use crate::happens::What;
 use crate::index::{Audio, Index, Said, assets, down, gather, template};
+use crate::murmur::Murmurs;
 use crate::rules::{Picked, Playing, Rules, Shows, StandsIn};
 use crate::side;
+use crate::surroundings::{self, Surroundings};
 
 const ROOT: &str = "data/sound/generatedsoundbanks/windows/";
 /// Measured on 114 objects over 20 seconds: from a usual place, 12 m high and 21 m away, 19 of 20 stay 3 dB below what
@@ -57,6 +61,8 @@ struct Emitter {
     productivity: u32,
     /// How many buildings share the sound (0x140c50d91 to 0x140c50dce).
     cluster: u32,
+    /// How many of them work (0x140c3c7c0).
+    at_work: u32,
     speed: u32,
     working: f64,
 }
@@ -69,6 +75,7 @@ impl Emitter {
         let death = "8b90????????488bcbe8????????4c8b05????????418b88????????ffc9be01000000";
         let productivity = "ba????????488bc8e8????????0fb64b28f6c120";
         let cluster = "ba????????488bcfe8????????90488b";
+        let at_work = "ba????????488bcfe8????????488b7308";
         let speed = "ba????????488bcfe8????????f30f10432c488b7308";
         let working = "f30f1035????????eb030f57f6e8????????4885c0741b0f2ef7";
         Ok(Self {
@@ -76,6 +83,7 @@ impl Emitter {
             work: place(code.number(0x140DB82FA, "3b81????????7517488b4b08e8")?)?,
             productivity: code.number(0x140DB8334, productivity)? as u32,
             cluster: code.number(0x140C50DCE, cluster)? as u32,
+            at_work: code.number(0x140C3C7C0, at_work)? as u32,
             speed: code.number(0x140DB83C7, speed)? as u32,
             working: code.float(0x140DB830F, working)?,
         })
@@ -178,6 +186,42 @@ fn ear(code: &Code, sessions: &HashMap<i64, Node>, usual: &[&Node]) -> Result<Ru
     Ok(Rule { session, told, near: None, bend: ear::bend_by_samples(bend) })
 }
 
+/// What murmur.rs says. *sessions* and *usual*: as in `ear`.
+fn murmurs(code: &Code, sessions: &HashMap<i64, Node>, usual: &[&Node]) -> Result<Murmurs, String> {
+    // mov edx, number; call [rax+18h]; xor r14d, r14d; test rax, rax: the picker asks for the asset.
+    let number = code.number(0x140C4AE0A, "ba????????ff50184533f64885c0")?;
+    let own = sessions.get(&number).ok_or_else(|| format!("the asset {number} is not there"))?;
+    // mov [rbx+20h], metres; mov ecx, 32; call: the grid of the murmur is made. That of the moods has another register.
+    let cell = code.number(0x140267419, "c74320????????b920000000e8")?;
+    // mulss xmm1, xmm0; comiss xmm1, square metres; jbe.
+    let large = code.float(0x140230A2A, "0f2f0d????????0f86????????488b4f40")?;
+    Murmurs::of(own, usual, cell as f64, large)
+}
+
+/// What surroundings.rs says. *metas* and *sessions*: what the assets say by their number.
+fn surroundings(
+    code: &Code,
+    metas: &HashMap<i64, Node>,
+    sessions: &HashMap<i64, Node>,
+    audio: &HashMap<i64, Audio>,
+) -> Result<Surroundings, String> {
+    // mov edx, number; call [rax+18h]; test rax, rax; je; mov rcx, rax; call: who tells the values, and who begins the sound.
+    let session = code.number(0x140C46DF0, "ba????????ff50184885c00f84????????488bc8e8")?;
+    let meta = code.number(0x1415B3BF9, "ba????????ff50184885c074c3488bc8e8")?;
+    let lost = |own: i64| format!("the asset {own} is not there");
+    let (meta, session) = (
+        metas.get(&meta).ok_or_else(|| lost(meta))?,
+        sessions.get(&session).ok_or_else(|| lost(session))?,
+    );
+    // mulss xmm9, cells; mulss xmm9, metres; addss. Then mulss xmm6, cells; addss xmm6, more; cvttss2si eax, xmm6.
+    let numbers = surroundings::Numbers {
+        cell: code.float(0x140C46AD2, "f3440f590d????????f3450f58cbf3450f5ccb")?,
+        most: code.float(0x140C46D0F, "f30f5935????????f30f5835????????f30f2cc6")?,
+        more: code.float(0x140C46D17, "f30f5835????????f30f2cc68d4802")?,
+    };
+    Surroundings::of(session, meta, numbers, |own| audio.get(&own).map(|own| own.event))
+}
+
 /// What around.rs says. *metas* and *sessions*: what the assets say by their number.
 fn known(
     code: &Code,
@@ -201,6 +245,8 @@ pub struct Sounds {
     /// The sequences in the order of the assets.
     sequences: Vec<(String, i64)>,
     events: HashMap<u32, Vec<String>>,
+    /// The folder of the speech; None: no speech is heard.
+    language: Option<String>,
     emitter: Option<Emitter>,
     numbers: Option<Numbers>,
     ear: Option<Rule>,
@@ -221,6 +267,9 @@ pub struct Sounds {
 /// What one asset says.
 struct One {
     audio: Option<Audio>,
+    /// What it says of playing with others of its kind.
+    gathers: Option<Node>,
+    global: Option<Node>,
     said: Said,
     files: Vec<String>,
     session: Option<Node>,
@@ -241,8 +290,10 @@ fn one(node: &Node) -> One {
     values.child("object").into_iter().for_each(|own| gather(own, "filename", &mut files));
     let files = files.iter().map(|own| resolved("", &own.text));
     let files = files.filter(|own| own.ends_with(".cfg")).collect();
-    let [session, meta, screen] = [SESSION, META, SCREEN].map(|own| values.child(own).cloned());
-    One { audio, said: Said::of(values, BODY), files, session, meta, screen }
+    let [session, meta, screen, global] =
+        [SESSION, META, SCREEN, crowd::GLOBAL].map(|own| values.child(own).cloned());
+    let gathers = values.child(crowd::AUDIO).filter(|own| own.value("cluster") == "1").cloned();
+    One { audio, gathers, global, said: Said::of(values, BODY), files, session, meta, screen }
 }
 
 /// What the build mode plays whatever is in hand. The program asks two assets for it by their numbers, which stand in
@@ -286,7 +337,7 @@ impl Sounds {
             (game.bytes(from.assets), events.join().ok().flatten())
         });
         // The init.bnk beside the bank of the buses is of an older build and not in that list.
-        let bank_list::Banks { events, buses } =
+        let bank_list::Banks { mut events, buses, spoken } =
             events.ok_or_else(|| format!("{list}: not readable"))?;
         let raw = raw?;
         let tags = [
@@ -298,12 +349,15 @@ impl Sounds {
             "<SessionSoundConfig>",
             "<MetaSoundConfig>",
             "<UISoundConfig>",
+            "<GlobalSoundEventConfig>",
+            "<AmbientMoodProvider>",
         ];
         let all =
             assets(&raw, &tags, one).ok_or_else(|| format!("{}: not readable", from.assets))?;
         let mut index = Index { body: BODY, ..Index::default() };
         let (mut sessions, mut metas) = (HashMap::new(), HashMap::new());
         let mut screens = HashMap::new();
+        let (mut gathers, mut global) = (Vec::new(), None);
         for (entry, own) in all {
             if entry.base != anno_files::assets::NO_BASE {
                 index.base.insert(entry.guid, entry.base);
@@ -315,6 +369,8 @@ impl Sounds {
             let Some(own) = own else { continue };
             index.audio.extend(own.audio.map(|own| (entry.guid, own)));
             sessions.extend(own.session.map(|own| (entry.guid, own)));
+            gathers.extend(own.gathers.map(|own| (entry.guid, own)));
+            global = own.global.or(global);
             metas.extend(own.meta.map(|own| (entry.guid, own)));
             screens.extend(own.screen.map(|own| (entry.guid, own)));
             index.said.insert(entry.guid, own.said);
@@ -334,6 +390,27 @@ impl Sounds {
         let code = Code { program: anno_files::program::Program::open(&game.exe())? };
         let mut notes = Vec::new();
         let mut told = |what: &str, why: String| notes.push(format!("NOT FOUND: {what}: {why}"));
+        let has = |folder: &str| spoken.iter().any(|own| own.0 == folder);
+        let picked = anno_files::language::taken(&game);
+        let picked = picked.as_ref().and_then(|own| own.0.of_speech(&own.1));
+        let language = speech(&game, &raw, picked, has);
+        let language = language.map_err(|why| told("the language of the speech", why)).ok();
+        for (_, bank, own) in spoken.iter().filter(|own| Some(&own.0) == language.as_ref()) {
+            own.iter().for_each(|id| events.entry(*id).or_default().push(bank.clone()));
+        }
+        let global = global.unwrap_or_default();
+        for (guid, own) in gathers {
+            match Gathers::of(&own, &[&properties], &global) {
+                Ok(own) => index.gathers.extend(own.map(|own| (guid, own))),
+                Err(why) => told(&format!("when several of the sound {guid} are one"), why),
+            }
+        }
+        let murmurs = murmurs(&code, &sessions, &[&properties]);
+        let murmurs = murmurs.map_err(|why| told("what people murmur", why)).ok();
+        index.murmurs = murmurs.map(Arc::new);
+        let places = surroundings(&code, &metas, &sessions, &index.audio);
+        let places = places.map_err(|why| told("the noise of a place", why)).ok();
+        index.surroundings = places.map(Arc::new);
         let emitter =
             Emitter::read(&code).map_err(|why| told("which sounds go with a sequence", why));
         let numbers = numbers(&code).map_err(|why| told("how sounds are picked", why));
@@ -369,6 +446,7 @@ impl Sounds {
             index,
             sequences,
             events,
+            language,
             emitter,
             numbers,
             ear,
@@ -587,6 +665,18 @@ impl Rules for Sounds {
         playing
     }
 
+    /// Beside that how many they are and how many of them work (0x140c3c7af, 0x140c3c7c8).
+    fn together(&self, all: &[&Values]) -> Values {
+        let mut told = crowd::told(all);
+        if let Some(emitter) = &self.emitter {
+            let works =
+                |own: &&&Values| own.get(&emitter.productivity).is_some_and(|own| *own > 0.0);
+            let at_work = all.iter().filter(works).count();
+            told.extend([(emitter.cluster, all.len() as f64), (emitter.at_work, at_work as f64)]);
+        }
+        told
+    }
+
     fn banks(&self, event: u32) -> Result<Vec<Arc<Bank>>, String> {
         let name = self.events.get(&event).and_then(|own| own.first());
         let own = self.bank(name.ok_or_else(|| format!("the event {event} is in no bank"))?)?;
@@ -594,7 +684,13 @@ impl Rules for Sounds {
     }
 
     fn file(&self, own: &Source) -> Option<String> {
-        (own.stream != 0).then(|| format!("{ROOT}{}.wem", own.media))
+        // 0x14401b400 puts the folder of the language before the name.
+        let folder = match &self.language {
+            Some(language) if own.is_speech => format!("{language}/"),
+            None if own.is_speech => return None,
+            _ => String::new(),
+        };
+        (own.stream != 0).then(|| format!("{ROOT}{folder}{}.wem", own.media))
     }
 
     fn gain(&self) -> f64 {

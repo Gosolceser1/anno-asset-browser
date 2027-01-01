@@ -10,10 +10,11 @@ use std::thread;
 
 use anno_files::assets::{self, Entry, Reading, Wanted};
 use anno_files::catalogue::sources;
-use anno_files::game::{Game, Which};
+use anno_files::game::Which;
 
 use crate::every::{In, Of, ROOT, Table};
 use crate::meant::plain;
+use crate::unpacked::Shipped;
 
 const LONGEST: usize = 160; // letters of a value that are shown
 const CHOICES: usize = 8; // names of a choice that are shown
@@ -94,14 +95,17 @@ pub struct Files {
 }
 
 impl Files {
-    pub fn read(game: &Game) -> Result<Self, String> {
+    pub fn read(game: &Shipped) -> Result<Self, String> {
         let from = sources(game.which);
         let read = |name: &str| {
             let own = game.bytes(name)?;
             String::from_utf8(own).map_err(|why| format!("{name}: {why}"))
         };
         let (assets, table, texts) = thread::scope(|scope| {
-            let assets = scope.spawn(|| read(from.assets));
+            let assets = scope.spawn(|| {
+                let all = String::from_utf8(game.assets()?);
+                all.map_err(|why| format!("{}: {why}", from.assets))
+            });
             let texts = scope.spawn(|| read(from.texts));
             let table = Table::described(game);
             (assets.join().expect("the assets"), table, texts.join().expect("the texts"))
@@ -537,7 +541,7 @@ mod tests {
     #[ignore = "needs the games: ANNO_GAMES"]
     fn what_is_told_stands_in_the_files() {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
-            let game = Game::open(Path::new(folder)).unwrap();
+            let game = Shipped::open(Path::new(folder)).unwrap();
             let clock = std::time::Instant::now();
             let files = Files::read(&game).unwrap();
             let known = Known::of(&files).unwrap();

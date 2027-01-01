@@ -23,12 +23,23 @@ use anno_files::material::{self, Material};
 use anno_files::mounts::Mount;
 use anno_files::quay_1800::streets as streets_1800;
 use anno_files::rdm::{self, Mesh};
+use anno_files::scene::Joins;
 use anno_files::street_bend::Bend;
 use anno_files::streets_117::{self, Link};
 
 /// The middle of each tile in the picture, x and z in quarters of a metre, and which street lies there
 /// (`anno_files::scene::Kept::streets`).
 pub type Tiles = BTreeMap<[i64; 2], i64>;
+
+/// A tile, in quarters of a metre.
+const TILE: i64 = 4;
+
+/// Every two *tiles* that lie side by side, as if one pull had gone through all of them: how a scene without joins is laid.
+/// A tile alone is in no pair.
+pub fn joins_of(tiles: &Tiles) -> Joins {
+    let beside = |&[x, z]: &[i64; 2]| [[[x, z], [x + TILE, z]], [[x, z], [x, z + TILE]]];
+    tiles.keys().flat_map(beside).filter(|own| tiles.contains_key(&own[1])).collect()
+}
 
 /// All streets of a game.
 pub enum Streets {
@@ -183,7 +194,22 @@ impl Streets {
         own.ok_or_else(|| "the streets of the game".into())
     }
 
+    /// All of them as if one pull had gone through those that lie side by side, and nothing built beside them.
     pub fn lay(&self, tiles: &Tiles, game: &Game) -> Laid {
+        self.lay_beside(tiles, None, &[], game)
+    }
+
+    /// The same; *joins*: between which two tiles a rail of Anno 1800 leads, as it was pulled; what is no rail does not ask for
+    /// them, and neither does Anno 117. None: between all that lie side by side.
+    /// *built*: the middles of the tiles of the houses' plots, in the space of the game. Anno 117 fills the ground between them
+    /// and a slanted street.
+    pub fn lay_beside(
+        &self,
+        tiles: &Tiles,
+        joins: Option<&Joins>,
+        built: &[[f64; 2]],
+        game: &Game,
+    ) -> Laid {
         let Some(first) = tiles.keys().next() else { return Laid::default() };
         // From the picture, which has x the other way round, to the game: tile + 0.5 + off.
         let there = |[x, z]: [i64; 2]| [-x as f64 / 4.0, z as f64 / 4.0];
@@ -196,7 +222,9 @@ impl Streets {
         match self {
             Self::Anno1800(own) => {
                 let tiles = tiles.map(|(own, street)| (own.map(|own| own as i32), street));
-                flat(own.lay(&tiles.collect(), game), off, game)
+                let pair = |own: &[[i64; 2]; 2]| own.map(|own| tile(&own).map(|own| own as i32));
+                let joins = joins.map(|own| own.iter().map(pair).collect());
+                flat(own.lay_joined(&tiles.collect(), joins.as_ref(), game), off, game)
             }
             Self::Anno117(own) => {
                 // Only what is of one net meets: a hedge does not grow out of a street.
@@ -205,9 +233,18 @@ impl Streets {
                     nets.entry(own.net(street)).or_default().insert(at, street);
                 }
                 let all = nets.values().flat_map(|all| links(all, |street| own.is_gate(street)));
-                let way = own.lay(&all.collect::<Vec<_>>());
-                let mut found = Laid { notes: way.notes, ..Laid::default() };
-                for own in way.pieces {
+                let all: Vec<_> = all.collect();
+                let way = own.lay(&all);
+                // A house half a tile beside the raster of the street touches none of its tiles whole.
+                let on = |own: &[f64; 2]| {
+                    let own = [0, 1].map(|axis| own[axis] - 0.5 - off[axis]);
+                    let is_on = own.iter().all(|own| (own - own.round()).abs() < 0.1);
+                    is_on.then(|| own.map(|own| own.round() as i64))
+                };
+                let beside = own.beside(&all, &built.iter().filter_map(on).collect());
+                let notes = [way.notes, beside.notes].concat();
+                let mut found = Laid { notes, ..Laid::default() };
+                for own in way.pieces.into_iter().chain(beside.pieces) {
                     match own.bend {
                         Some(bend) => found.bends.push((own.cfg, bend.moved(off))),
                         None => found.stands.push(mount(&own.cfg, own.place, off)),
@@ -315,6 +352,39 @@ mod tests {
         assert_eq!(row(&[7, 9, 9, 9, 7]), [(0.0, 2.0, 9), (2.0, 4.0, 9)]);
         assert_eq!(row(&[9, 7, 7]), [(-1.0, 1.0, 9), (1.0, 2.0, 7)]);
         assert_eq!(row(&[7, 9]), [(0.0, 2.0, 9)]);
+    }
+
+    #[test]
+    fn all_that_lie_side_by_side_are_joined() {
+        let tiles: Tiles = [[2, 2], [6, 2], [6, 6], [14, 2], [10, 10]].map(|own| (own, 7)).into();
+        let all: Vec<_> = joins_of(&tiles).into_iter().collect();
+        assert_eq!(all, [[[2, 2], [6, 2]], [[6, 2], [6, 6]]]);
+    }
+
+    /// Anno 1800: two rails side by side stay two where the pulls say so; an old scene is laid as before.
+    #[test]
+    #[ignore = "needs the installed game: ANNO_1800"]
+    fn rails_lead_where_they_were_pulled() {
+        let game = Game::open(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
+        let own = Streets::read(&game).unwrap();
+        let Streets::Anno1800(all) = &own else { panic!() };
+        let uvs = |tiles: &Tiles, joins: Option<&Joins>| {
+            let laid = own.lay_beside(tiles, joins, &[], &game);
+            laid.flats.iter().map(|own| format!("{:?}", own.mesh.meshes[0].uvs)).collect::<Vec<_>>()
+        };
+        let mut apart = Vec::new();
+        for street in all.all() {
+            let rows = (0..5).flat_map(|x| [[4 * x + 2, 2], [4 * x + 2, 6]]);
+            let tiles: Tiles = rows.map(|own| (own, street)).collect();
+            let all = joins_of(&tiles);
+            assert_eq!(uvs(&tiles, None), uvs(&tiles, Some(&all)), "{street}");
+            let along: Joins = all.into_iter().filter(|own| own[0][1] == own[1][1]).collect();
+            if uvs(&tiles, None) != uvs(&tiles, Some(&along)) {
+                apart.push(street);
+            }
+        }
+        println!("streets that ask for the pulls: {apart:?}");
+        assert!(!apart.is_empty());
     }
 
     /// Both games: each tile of a street lies where the scene says, with the cell of its picture worked out by hand.

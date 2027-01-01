@@ -18,12 +18,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use crate::exe::Exe;
+use crate::math;
 use crate::text::short;
 
 const AS_IT_LIES: u32 = 1; // DONT_RESOLVE_DLL_REFERENCES
 const ROOM: usize = 1 << 16; // bytes of each room that a function can read and write
 const LISTED: usize = 48; // numbers that it wrote
 const LONGEST: Duration = Duration::from_secs(5);
+const ROWS: f64 = 2000.0; // values of a row
 const MORE: usize = 8; // numbers after the first four
 /// Where the first four numbers of a call go, whole ones and others.
 const WHOLE: [&str; 4] = ["rcx", "rdx", "r8", "r9"];
@@ -142,8 +144,25 @@ fn given(text: &str) -> Result<(Place, Vec<(String, Value)>), String> {
     let is_float = matches!(to, Place::Float(_));
     let size = if matches!(to, Place::Whole(_) | Place::More(_)) { 8 } else { 4 };
     let one = |own: &str| Ok((own.to_owned(), value(own, is_float, size)?));
-    let values = values.split(',').map(one).collect::<Result<Vec<_>, String>>()?;
+    let all = values.split(',').map(row).collect::<Result<Vec<_>, String>>()?;
+    let values = all.iter().flatten().map(|own| one(own)).collect::<Result<Vec<_>, String>>()?;
     Ok((to, values))
+}
+
+/// `0..1/0.1`: 0, 0.1 and so on to 1; without the step a hundredth of the way. Anything else is one value.
+fn row(text: &str) -> Result<Vec<String>, String> {
+    let Some((from, rest)) = text.split_once("..") else { return Ok(vec![text.to_owned()]) };
+    let (to, step) = rest.split_once('/').map_or((rest, None), |own| (own.0, Some(own.1)));
+    let number = |own: &str| own.parse::<f64>().map_err(|_| format!("{text}: from..to/step"));
+    let (from, to) = (number(from)?, number(to)?);
+    let step = step.map_or(Ok((to - from) / 100.0), number)?;
+    let many = ((to - from) / step + 1e-6).floor();
+    if !(0.0..ROWS).contains(&many) {
+        return Err(format!(
+            "{text}: at most {ROWS} values, and the step leads from the first to the last"
+        ));
+    }
+    Ok((0..=many as u32).map(|at| short((from + f64::from(at) * step) as f32)).collect())
 }
 
 /// What is asked for: for whoever tells that it stopped.
@@ -155,6 +174,8 @@ struct Asked {
 
 static ASKED: OnceLock<Asked> = OnceLock::new();
 static AT: AtomicU64 = AtomicU64::new(0);
+/// Instead of a call: all came back, nobody needs to watch any more.
+const DONE: u64 = u64::MAX;
 
 /// Tells where the function stopped, and ends the program: nothing goes on after that.
 ///
@@ -271,15 +292,8 @@ fn floats(own: __m128) -> String {
     told
 }
 
-/// Calls the function at *address* once for each of the values that one of *all* has.
-pub fn told(exe: &Exe, path: &Path, address: u64, all: &[String]) -> Result<String, String> {
-    let given = all.iter().map(|own| given(own)).collect::<Result<Vec<_>, _>>()?;
-    let calls = given.iter().map(|own| own.1.len()).max().unwrap_or(1);
-    if given.iter().any(|own| own.1.len() != 1 && own.1.len() != calls) {
-        return Err(
-            "two lists of different lengths: the first of one goes with that of the other".into()
-        );
-    }
+/// Windows lays the exe into this program: where it begins now. What stops it ends this program.
+fn laid(exe: &Exe, path: &Path) -> Result<u64, String> {
     let absolute = std::path::absolute(path).map_err(|why| format!("{}: {why}", path.display()))?;
     let name: Vec<u16> = OsStr::new(&absolute).encode_wide().chain([0]).collect();
     // SAFETY: the name ends with 0 and outlives the call; no code of the exe runs by this.
@@ -294,10 +308,76 @@ pub fn told(exe: &Exe, path: &Path, address: u64, all: &[String]) -> Result<Stri
     // SAFETY: the handler is a function of this program, with the type that Windows calls.
     unsafe { AddVectoredExceptionHandler(1, stopped) };
     std::thread::spawn(|| {
-        std::thread::sleep(LONGEST);
-        println!("STOPPED: call {} did not come back in 5 seconds.", AT.load(Ordering::Relaxed));
-        std::process::exit(3);
+        let mut before = AT.load(Ordering::Relaxed);
+        loop {
+            std::thread::sleep(LONGEST);
+            let now = AT.load(Ordering::Relaxed);
+            if now == DONE {
+                return;
+            }
+            if now == before {
+                println!("STOPPED: call {now} did not come back in 5 seconds.");
+                std::process::exit(3);
+            }
+            before = now;
+        }
     });
+    Ok(base)
+}
+
+/// For each function whether it is one of the C library's math, by what it gives back: a line each, at once, as one that
+/// needs more than numbers ends this program.
+pub fn tries(exe: &Exe, path: &Path, all: &[u64]) -> Result<String, String> {
+    let base = laid(exe, path)?;
+    for (at, address) in all.iter().enumerate() {
+        AT.store(at as u64 + 1, Ordering::Relaxed);
+        let function = address - exe.base + base;
+        let run = |floats: [[u8; 16]; 2]| {
+            // SAFETY: both are 16 bytes, and any bits are a __m128.
+            let [one, two] =
+                floats.map(|own| unsafe { std::mem::transmute::<[u8; 16], __m128>(own) });
+            // SAFETY: only zeros and numbers are handed over: what takes an address faults on them, which ends in
+            // `stopped` and with it this program, that does nothing else.
+            unsafe { call(function, [0; 4], [one, two, two, two], &[0; MORE]) }.1
+        };
+        let mut single = |one: f64, two: f64| {
+            let bytes = [one, two].map(|own| {
+                let mut all = [0; 16];
+                all[..4].copy_from_slice(&(own as f32).to_le_bytes());
+                all
+            });
+            // SAFETY: both are 16 bytes, and any bits are a float.
+            f64::from(unsafe { std::mem::transmute::<__m128, [f32; 4]>(run(bytes)) }[0])
+        };
+        let mut double = |one: f64, two: f64| {
+            let bytes = [one, two].map(|own| {
+                let mut all = [0; 16];
+                all[..8].copy_from_slice(&own.to_le_bytes());
+                all
+            });
+            // SAFETY: both are 16 bytes, and any bits are a double.
+            let back: [f64; 2] = unsafe { std::mem::transmute(run(bytes)) };
+            back[0]
+        };
+        let found = math::known(&mut single).or_else(|| math::known(&mut double));
+        let (name, proof) = found.unwrap_or(("-", String::new()));
+        println!("TRIED\t{address:#x}\t{name}\t{proof}");
+    }
+    AT.store(DONE, Ordering::Relaxed);
+    Ok(String::new())
+}
+
+/// Calls the function at *address* once for each of the values that one of *all* has.
+pub fn told(exe: &Exe, path: &Path, address: u64, all: &[String]) -> Result<String, String> {
+    let given = all.iter().map(|own| given(own)).collect::<Result<Vec<_>, _>>()?;
+    let calls = given.iter().map(|own| own.1.len()).max().unwrap_or(1);
+    if given.iter().any(|own| own.1.len() != 1 && own.1.len() != calls) {
+        return Err(
+            "two lists of different lengths: the first of one goes with that of the other".into()
+        );
+    }
+    let base = laid(exe, path)?;
+    let is_row = all.iter().any(|own| own.contains(".."));
     let mut told = String::new();
     for at in 0..calls {
         AT.store(at as u64 + 1, Ordering::Relaxed);
@@ -320,7 +400,8 @@ pub fn told(exe: &Exe, path: &Path, address: u64, all: &[String]) -> Result<Stri
         for (to, values) in &given {
             let (text, own) = &values[at.min(values.len() - 1)];
             if values.len() > 1 {
-                let _ = write!(line, "{text}: ");
+                let _ =
+                    if is_row { write!(line, "{text:>14}  ") } else { write!(line, "{text}: ") };
             }
             let bytes = match own {
                 Value::Bytes(own) => own.clone(),
@@ -390,6 +471,7 @@ pub fn told(exe: &Exe, path: &Path, address: u64, all: &[String]) -> Result<Stri
         }
         told.push('\n');
     }
+    AT.store(DONE, Ordering::Relaxed);
     Ok(told)
 }
 

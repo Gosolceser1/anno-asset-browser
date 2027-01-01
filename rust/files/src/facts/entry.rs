@@ -155,6 +155,11 @@ impl<'a> Reader<'a> {
         Some((own.0, own.1))
     }
 
+    /// The English text with that number, of an asset or of its own.
+    pub fn text(&self, id: &str) -> Option<String> {
+        self.texts.get(id).filter(|own| !own.is_empty()).cloned()
+    }
+
     pub fn entry(&self, guid: i64) -> Option<Entry<'_>> {
         let (mut template, values, mut base) = self.own(guid)?;
         let mut levels: Vec<Rc<Node>> = values.into_iter().collect();

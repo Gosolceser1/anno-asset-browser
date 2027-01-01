@@ -32,6 +32,8 @@ struct Unwind {
 pub struct Exe {
     pub data: Vec<u8>,
     pub base: u64,
+    /// Behind the last address that it has when it runs: what only then is filled is not in the file.
+    pub end: u64,
     pub sections: Vec<Section>,
     functions: Vec<Unwind>,
 }
@@ -76,7 +78,8 @@ impl Exe {
                 })
             })
             .collect::<Option<_>>()?;
-        let mut exe = Self { data, base, sections, functions: Vec::new() };
+        let end = base + u64::from(u32_at(&data, optional + 56)?);
+        let mut exe = Self { data, base, end, sections, functions: Vec::new() };
         let place = optional + 112 + 3 * 8; // the exception directory
         let first = exe.offset(base + u64::from(u32_at(&exe.data, place)?))?;
         let length = u32_at(&exe.data, place + 4)? as usize;
@@ -110,7 +113,19 @@ impl Exe {
             is_code: true,
             is_writable: false,
         };
-        Self { data, base: 0x1_4000_0000, sections: vec![section], functions: Vec::new() }
+        let (base, end) = (0x1_4000_0000, section.start + data.len() as u64);
+        Self { data, base, end, sections: vec![section], functions: Vec::new() }
+    }
+
+    /// Takes everything for no code that stands behind the first part of the code. How many functions that are.
+    pub fn first_code(&mut self) -> usize {
+        for own in self.sections.iter_mut().filter(|own| own.is_code).skip(1) {
+            own.is_code = false;
+        }
+        let all = std::mem::take(&mut self.functions);
+        let before = all.len();
+        self.functions = all.into_iter().filter(|own| self.in_code(own.start)).collect();
+        before - self.functions.len()
     }
 
     pub fn section(&self, address: u64) -> Option<&Section> {

@@ -39,6 +39,8 @@ pub struct Node {
     pub children: Vec<usize>,
     /// Its number in `Glb::lamps`.
     pub lamp: Option<usize>,
+    /// It has no size: what hangs on it is not seen.
+    pub is_hidden: bool,
     /// What it is in the game.
     pub extras: Vec<(String, Json)>,
 }
@@ -52,6 +54,7 @@ impl Node {
         add("matrix", self.matrix.map(Json::from_iter));
         add("rotation", self.stands.map(|own| Json::from_iter(own.0)));
         add("translation", self.stands.map(|own| Json::from_iter(own.1)));
+        add("scale", self.is_hidden.then(|| Json::from_iter([0.0; 3])));
         add("mesh", self.mesh.map(Json::from));
         add("skin", self.skin.map(Json::from));
         add("children", (!self.children.is_empty()).then(|| self.children.into_iter().collect()));

@@ -150,6 +150,7 @@ mod tests {
                     random: &|| 0,
                     side: Some(64),
                     flats: &[],
+                    meshes: &[],
                 };
                 let wish = anno_files::parts::Wish {
                     play: Default::default(),
@@ -207,6 +208,7 @@ mod tests {
                     random: &|| 0,
                     side: Some(64),
                     flats: &[],
+                    meshes: &[],
                 };
                 let (_, report) = crate::made(&game, &order, &Default::default(), |_| ()).unwrap();
                 println!("{name}: {} materials, {} pictures", report.materials, report.pictures);
