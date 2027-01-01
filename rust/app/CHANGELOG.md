@@ -79,6 +79,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 117: between a slanted street and a house lies the paving that the game puts there, instead of a gap of bare ground.
 - Rails and streets that lie beside older ones of a scene are joined with them only where they were pulled together.
 - Anno 1800: the ground under a building shows the small plants that its island has of its own, besides those that come from the brushes.
+- "In patches": an XML file of a game (.cfg, .ifo, .prp and others) is compared as what it means, not line by line: each change is the path of a part with its old and new value. Blanks and how an end is written are no change. Files where only a version stamp, digits after the sixth or the order of differently named parts changed stand in lists of their own, so what really changed comes first.
+- "In patches": beside each patch of Anno 117 stands the version its name seems to mean, for example "(reads as 3.0.2)"; the page says that the archive itself does not say so.
+- "In patches": a report whose name ends in .json is the bare data of the page, for the tools of modders. Where lines were left out, it says how many.
 
 ### Changed
 - Anno 1800: a crowd of the same sounds no longer piles up. Each kind has a limit in the game's sound files (7,566 of 20,896 sounds); when more want to play, those that count least go, as in the game.
@@ -159,6 +162,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - A street of Anno 117 that goes round a bend is whole in an exported GLB and in Blender. Its bent pieces were missing there, so the street had holes.
 - "Street life" in the graphics settings did nothing. Now it sets how many people and animals are out, as in each game. Anno 117: 4, 8, 14, 16 or 21 hands on a farm's fields by the level (before always 14), and below High some of those who stand about stay away. Anno 1800: 2, 5 or 8 hands on a potato farm (Low, Medium, High and above); who stands about is always there, as in the game.
 - Anno 117: an aqueduct stands at the height of its settings (2.8 or 4.3 above the ground) and no longer lies sunk in the ground. It no longer wears blurred grey patches on top; that dirt lies at the foot of its pillars.
+- "In patches": a changed attribute and another order of the entries of a list (for example two materials of a .cfg that changed places) were told as no change. A row of bare values (the heights of a map) tells the stretch that differs.
+- "In patches": the page of everything in one large patch and the listing of all files were 168 and 202 MB and opened in no browser. A very general word now gives the first 60 lines of each change and how many more there are (Anno 117's patch 3.0: 2.9 MB); a narrower word gives every line.
 
 ### Faster
 - The first object after the start opens about a second sooner, because its ground is made behind the start page (Anno 1800 2.9 to 1.9 s, Anno 117 2.8 to 1.45 s). It costs about 200 MB of memory at its most.
@@ -169,7 +174,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
-- "In patches": changes that are nearly the same in many .cfg files are told file by file. The page of one large patch with every change (Anno 117's 3.0: about 175 MB) is too heavy for a browser: ask with a word, or take the one page of all patches.
+- "In patches": the two large pages were measured but not opened in a browser yet. Where the entries of a list have no name and some of them changed too, one line says that it cannot be told which moved.
 - Blender: trees painted into a scene are not in the file. A bend of an Anno 117 street with a picture on the ground (a decal) was not tried there.
 - Anno 117: at the edge of the shown ground the pillars of an aqueduct are seen going on below it. Not looked at yet: the Celtic and the Egyptian aqueduct, the high ones, and an aqueduct on a slope.
 - Anno 117: a street that crosses a wall gets no gate by itself. The game makes one when a street is laid over a standing wall; which gate it takes there is not decoded yet.
