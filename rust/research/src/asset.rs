@@ -102,7 +102,10 @@ impl Files {
             String::from_utf8(own).map_err(|why| format!("{name}: {why}"))
         };
         let (assets, table, texts) = thread::scope(|scope| {
-            let assets = scope.spawn(|| read(from.assets));
+            let assets = scope.spawn(|| {
+                let all = String::from_utf8(game.assets()?);
+                all.map_err(|why| format!("{}: {why}", from.assets))
+            });
             let texts = scope.spawn(|| read(from.texts));
             let table = Table::described(game);
             (assets.join().expect("the assets"), table, texts.join().expect("the texts"))

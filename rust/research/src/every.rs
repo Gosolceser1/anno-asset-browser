@@ -525,7 +525,7 @@ pub fn write(
         }
     }
     let before = table.entries;
-    table.walk(&game.bytes(files.assets)?, Of::Assets);
+    table.walk(&game.assets()?, Of::Assets);
     let (assets, rows) = (table.entries - before, table.tags.len() - 1);
     let names: HashSet<String> =
         table.tags[1..].iter().map(|own| own.name.to_lowercase()).collect();

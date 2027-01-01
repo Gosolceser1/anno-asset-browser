@@ -102,7 +102,7 @@ fn counted(game: &Shipped, property: &str) -> Result<(Table, Option<usize>), Str
     table.walk(&game.bytes(from.templates)?, Of::Templates);
     let Some(root) = table.property(property) else { return Ok((table, None)) };
     let tag = format!("<{}>", table.name(root));
-    let raw = game.bytes(from.assets)?;
+    let raw = game.assets()?;
     let wanted = Wanted::new(b"", tag.as_bytes()).ok_or("no tags")?;
     let all = assets::entries(&raw, &wanted, Reading::Bytes);
     for own in all.ok_or("assets.xml: not readable")?.iter().filter(|own| own.tags != 0) {

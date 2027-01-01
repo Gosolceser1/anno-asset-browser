@@ -259,10 +259,9 @@ impl Whole<'_, '_> {
             let known = &mut HashMap::new();
             if let Comes::Value(own) =
                 self.through(top, block, place, &mut Vec::new(), known, &mut steps)
+                && self.cases(own) <= CASES
             {
-                if self.cases(own) <= CASES {
-                    return own;
-                }
+                return own;
             }
         }
         let all: Vec<(u64, Id)> =
