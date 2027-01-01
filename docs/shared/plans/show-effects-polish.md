@@ -1749,3 +1749,20 @@ NOT FOUND: what a cart does when its street is taken away (job 269 has to answer
   the number of faults goes up and down by eight with it. So compare 41 or 50 with each other only when the look is the same. Where the look is picked: not
   followed. WRONG, 2026-12-31 (this place said so for an hour, and commit 3b09d99a): that it came with main, and only when both games are played in one run.
   shows (Opus 5.6, Low), 2026-12-31
+
+## The shows on whole chains and farms, counted (2027-01-01)
+
+Every show was played by numbers on five chains (500091, 500434, 500506 of Anno 1800; 3222, 3264 of Anno 117) and two farms with their
+fields (`agriculture_04`, `field_wheat`), with `all_shows_are_played` in `rust/app/src/show_numbers.rs`: FILES takes `chain:<number>` and
+`farm:<file>` now. None stops the program, none leaps. shows (Opus 5.6, Low), 2027-01-01
+
+- **The soil of a field flew away in square plates** ("Torn away by a storm", potato farm, Anno 1800). Ground was only what is 0.3 of the
+  whole model wide, and one tile of a field never is. In a scene every piece that is nothing but paving (`Run::paving`) and reaches no
+  higher than half a tile is ground now (`paved` in `rust/app/src/pieces.rs`): 73 of 143 pieces there. One building alone is as before.
+  Before 14 faults, now 11. Picture: `reports/screenshots/shows/storm-on-a-farm-1800.png`.
+- **Open: the dust that settles is smeared** on what is long and narrow: its grain is stretched with the box (`scars.frag`, asked of `drawing`).
+- **Open: "flown through" on the wheat farm of Anno 117** has nothing in the picture for 2.97 s until 16.05 s; the sheet shows it nearly empty at 1.2 s.
+- **Left as it is:** "Swallowed by the ground" ends on 0.2 to 0.3 s of empty ground, which is the point of it. The storm's "empty for 5.92 s" counts
+  only what stands: the soil and the ruin are in the picture.
+- Not looked into yet: on the wheat farm "Growing", "Lifted off", "Rebuilt" (empty for 0.5 to 1 s), "Shaken" and the storm (nothing moves for
+  1.0 to 1.4 s at the start); "Felled" on chain 500434 (1.53 s).
