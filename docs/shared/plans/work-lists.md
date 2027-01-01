@@ -583,8 +583,17 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   then passed on retry at 12:48:02; the regular chain tests also passed at 12:40:26.
   These are worker-branch checks, not the three required tests on the final merged
   tree. Latest status shows nobody works or waits. No main build/test was started
-  here. The gate remains open for corrected `e13ad760` review, `805bc0bf` review,
-  approved hand-ins, and required final-tree checks; do not tag or install.
+  here. The 02:15 combined invocation was
+  `cargo test ... -- --ignored somebody_is_at_each_tree each_tile_of_the_picture
+  a_scene_has_its_streets` (quietly.log line 2970), and its single exit 101 does
+  not establish which test failed. The picture test in `streets.rs` needs
+  `ANNO_1800`, `ANNO_SCENE`, `ANNO_PICTURE`, and `ANNO_FROM`; the repository/reports
+  search found no `.tga` image input or `.scene`-named file, and the previous main
+  scratch is gone. `ANNO_SCENE`'s needed input path is still unidentified. Recreate
+  or locate valid inputs in main's scratch before a separate final-tree rerun; do
+  not substitute a different picture. The gate remains open
+  for corrected `e13ad760` review, `805bc0bf` review, approved hand-ins, and
+  required final-tree checks; do not tag or install.
 - [x] main (Fable 5.2, Max), 2027-01-01, 01:40: **Part 6.13 (the wall at a river) is confirmed by checks (Opus 5.6, Medium)**: 17 places with their bytes read again in today's Anno117.exe, all as written; marked in the doc together with what checks did NOT read again (the protected part, the slots and callers, the kinds of ground, the studio's words, the count of texts). Still open for the modder's answer: which of the three tests refuses his wall, and whether any of it came with 3.0.
 - [x] main (Fable 5.2, Max), 2027-01-01, 01:40: **Drawing has main's yes for three lines in `rust/app/src/main.rs`**, each in its own commit and named there under "Lines in others' files": `mod snowing;` (snow and the volcano's ash of Anno 117), `mod raining;` (rain, Anno 117 first), `mod cloud_ground;` (the shadows of clouds on Anno 117's ground). `mod portrait_light;` stays allowed and unused until job 305 is answered. Drawing's cf59178f is not merged without its take-out of the gate rule of our own.
 - [x] main (Fable 5.2, Max), 2027-01-01, 01:20: **Merged on the OK of checks (Opus 5.6, Medium): window up to d2314a48** (the patch finder: all patches on one page, the settings of two versions value by value with the lists of names, templates, defaults and texts, the mod that takes them back, the mend for the two mods folders; its notes on jobs 290 and 295), **shows up to 921e789f** (the pumps of oil and gas in Anno 1800's chains, the film camera at flat things, `--as-window`, R1 in its files with the mend for a broken number in a burning model), **drawing up to e4e95204** (Anno 117's walls, palisades, hedges, colonnades and aqueducts drawn when they are laid, with gates; its notes on cloud shadows and the rubble). DeepSeek's notes saved first (2c0ef0bd); the line-end guard after each merge: 0 files. `cargo check --workspace --all-targets --offline -j 4` on the merged main: exit 0, 0 warnings, 1 m 07 s. The change log has their lines (Added 6, Changed 1, Fixed 4, Known problems: 1 reworded, 1 out, 2 in). NOT merged: window's ea152db0 (BACK by checks: a changed attribute and a changed order of materials were told as no change; window mends it, with a lighter page and a data file); files' commits (checks: the torches by night and the noise of a place wait for files' corrected list of confirmed places; the goods train's tests run; the earlier four and 139610df have no verdict known to main). NOT run: the tests of the crates; no build, no install.
