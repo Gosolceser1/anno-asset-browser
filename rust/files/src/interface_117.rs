@@ -42,6 +42,16 @@ impl Folders {
     }
 }
 
+/// The file that holds the *icon* of a game: assets.xml says .png, the archives have <name>_0.dds or <name>.dds.
+/// *folders*: as `Folders::read` gives them. None: the game does not ship it.
+pub fn shipped(game: &Game, folders: Option<&Folders>, icon: &str) -> Option<String> {
+    let low = icon.replace('\\', "/").trim_start_matches('/').to_ascii_lowercase();
+    let low = folders.map_or(low.clone(), |own| own.asked(&low));
+    let stem = low.rsplit_once('.').map_or(low.as_str(), |own| own.0);
+    let names = [low.clone(), format!("{stem}_0.dds"), format!("{stem}.dds")];
+    names.into_iter().find(|own| !own.is_empty() && game.has(own))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

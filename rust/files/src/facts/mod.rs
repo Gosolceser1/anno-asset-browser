@@ -19,7 +19,7 @@ pub use homes::Home;
 pub use hosts::Hosts;
 pub use links::Link;
 use links::Works;
-pub use prices::{Price, names, prices};
+pub use prices::{Price, names, prices, texts};
 
 use crate::assets::{self, Reading, Wanted};
 use crate::catalogue::{self, Catalogue};
