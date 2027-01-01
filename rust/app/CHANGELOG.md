@@ -8,7 +8,7 @@ program, so a line here is seen by the user: plain words, what one sees, hears o
 the same step. The helpers write their lines into the entries they hand in, and the main chat puts them under "Not released yet" when it takes the work in. At the installation that part gets the
 number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, **Faster**, **Known problems**, **Checked**.
 
-## Not released yet
+## v0.0.20, 2027-01-01, about 02:45
 
 ### Added
 - Trees can be planted in the build mode, in every kind the game offers (Anno 1800 fifteen, Anno 117 three). In the picture they are still marks.
@@ -76,6 +76,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - For who decodes the games: the research tool tells what an update of a game changed, function by function (`changed <old exe> <new exe>`; not tried yet on two real versions of a game), puts the calls of a function together by what they hand over (`callers --by`), and names the number a group of settings has in the code (`group`). One list names every place in the games' programs that our notes explain, with what each note still lacks (`register`, `docs/<game>/engine/names/REGISTER.tsv`).
 - Anno 1800: an object that the game counts for its surroundings (industry, homes, fields, harbour, culture) has the quiet noise of such a place behind its own sounds. It follows the camera: the more of the picture is industry, the more one hears of it, and it fades over when that changes.
 - Anno 117: the torches that riders and warriors carry at night are in the GLB and in Blender, with their lamp and fire, in the collection "By night".
+- Anno 117: between a slanted street and a house lies the paving that the game puts there, instead of a gap of bare ground.
+- Rails and streets that lie beside older ones of a scene are joined with them only where they were pulled together.
+- Anno 1800: the ground under a building shows the small plants that its island has of its own, besides those that come from the brushes.
 
 ### Changed
 - Anno 1800: a crowd of the same sounds no longer piles up. Each kind has a limit in the game's sound files (7,566 of 20,896 sounds); when more want to play, those that count least go, as in the game.
@@ -104,6 +107,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Build menu: a building that has an icon for that menu alone gets it (8 houses and others of Anno 1800, 41 buildings of Anno 117); its card keeps the usual one.
 - Anno 1800: a goods train opened alone comes with the ten wagons of a full load; the game gives it 3 to 10 by what it carries, and its facts say so.
 - Anno 117: who leads a troop stands at its head. Open the officer and his soldiers stand behind him; open a soldier and the text says which file leads the troop. War machines have no leader, as in the game.
+- Anno 1800: a building that clears its ground in the game (the timber yard, for example) has no small plants on the free tiles of its work area when that area is shown with its trees. Shown without its work area it keeps its grass and small plants. Anno 117 is as it was.
 
 ### Fixed
 - Blender: saving a building with many people could take many minutes.
@@ -153,6 +157,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Where the film camera comes down to a field, a roof or another flat object, it slows down softly. Before, it stopped sinking from one picture to the next.
 - For mods: a burning hole in a building whose model holds a broken number no longer ends the program.
 - A street of Anno 117 that goes round a bend is whole in an exported GLB and in Blender. Its bent pieces were missing there, so the street had holes.
+- "Street life" in the graphics settings did nothing. Now it sets how many people and animals are out, as in each game. Anno 117: 4, 8, 14, 16 or 21 hands on a farm's fields by the level (before always 14), and below High some of those who stand about stay away. Anno 1800: 2, 5 or 8 hands on a potato farm (Low, Medium, High and above); who stands about is always there, as in the game.
+- Anno 117: an aqueduct stands at the height of its settings (2.8 or 4.3 above the ground) and no longer lies sunk in the ground. It no longer wears blurred grey patches on top; that dirt lies at the foot of its pillars.
 
 ### Faster
 - The first object after the start opens about a second sooner, because its ground is made behind the start page (Anno 1800 2.9 to 1.9 s, Anno 117 2.8 to 1.45 s). It costs about 200 MB of memory at its most.
@@ -165,8 +171,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Known problems
 - "In patches": changes that are nearly the same in many .cfg files are told file by file. The page of one large patch with every change (Anno 117's 3.0: about 175 MB) is too heavy for a browser: ask with a word, or take the one page of all patches.
 - Blender: trees painted into a scene are not in the file. A bend of an Anno 117 street with a picture on the ground (a decal) was not tried there.
-- Anno 117: an aqueduct lies too low: the grass of its pillars' feet is up at the water, and the pillars go down below the ground.
-- Anno 117: a street that crosses a wall gets no gate by itself.
+- Anno 117: at the edge of the shown ground the pillars of an aqueduct are seen going on below it. Not looked at yet: the Celtic and the Egyptian aqueduct, the high ones, and an aqueduct on a slope.
+- Anno 117: a street that crosses a wall gets no gate by itself. The game makes one when a street is laid over a standing wall; which gate it takes there is not decoded yet.
 - Carts drive on where a tile of a chain's street was taken away. A chain that was saved with all its streets taken away has them again after loading.
 - Anno 117: the painted ground of a chain can end before the street does (Hemp chain).
 - Blender: trails behind a shot or a ship are not in the file (told by that name).
@@ -192,6 +198,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Two skins of Anno 117 have no name in the game's texts and show none. The parade train of Anno 1800 has no distance between its wagons in the game's settings and is not placed.
 - The noise of a place (Anno 1800) counts only what stands there, not the ground (meadow, forest, coast, water), and one building alone adds little: 1.5 dB at most. Anno 117 has none of it yet. Nobody has listened to it in the window yet.
 - Not looked at in a picture yet: the goods train with its ten wagons, and a troop of Anno 117 behind its leader.
+- "Street life": not tried yet by choosing the level in the window while a model is open, and not measured whether more people cost time.
+- Anno 1800: how long the small plants of a large island take to come was not measured.
 
 ## v0.0.19, 2026-12-30, about 17:30
 
