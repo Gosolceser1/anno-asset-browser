@@ -73,6 +73,10 @@ pub struct Owner {
     /// `ModuleBuildRadius`, in tiles, as it stands there; 0 sets none. How each game counts it:
     /// `placement`. None: not said.
     pub radius: Option<f64>,
+    /// Anno 1800, `ModulesRequiredForFullProductivity`: with so many modules it works at its best. It does not limit how
+    /// many may be built (`limits` does), and 0 does not mean none: then it needs as many as its limit says. None: not
+    /// said, as always in Anno 117, which does not know it.
+    pub for_full: Option<u32>,
 }
 
 impl Owner {
@@ -330,6 +334,7 @@ impl Owners {
                 limits: limits.filter_map(limit).collect(),
                 modules,
                 radius: says.number("modulebuildradius"),
+                for_full: says.value("modulesrequiredforfullproductivity").trim().parse().ok(),
             });
         }
         Ok(found)
@@ -387,6 +392,13 @@ mod tests {
             assert_eq!(filled, own.filled.len());
             assert!(own.filled.values().all(|own| !own.files.is_empty()));
             println!("  {filled} filled enclosures");
+            let full = own.all.iter().filter_map(|own| Some((own.guid, own.for_full?)));
+            let mut full: Vec<_> = full.collect();
+            full.sort_unstable();
+            println!("  so many modules for all that it can make: {full:?}");
+            let is_old = game.which == Which::Anno1800;
+            assert_eq!(full.contains(&(101_331, 1)), is_old); // the pump of the refinery
+            assert_eq!(full.is_empty(), !is_old);
             let none = own.all.iter().filter(|own| own.files.is_empty());
             none.for_each(|own| println!("  has no file itself: {} {}", own.guid, own.name));
             for own in modules.values().filter(|own| own.files.is_empty() || !own.lost.is_empty()) {
