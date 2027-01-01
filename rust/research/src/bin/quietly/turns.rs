@@ -148,6 +148,12 @@ impl Turns {
         takes(&[self.places[BUILDS + place]], true, milliseconds).map(drop)
     }
 
+    /// A build that draws is one of the builds too: it takes a place of theirs beside its own, or neither.
+    pub fn draw_and_build(&self, place: usize, milliseconds: u32) -> io::Result<()> {
+        self.draw(place, milliseconds)?;
+        self.build(milliseconds).inspect_err(|_| gives(self.places[BUILDS + place]))
+    }
+
     /// The next one wants to be alone: it takes all places and stays at the gate.
     pub fn look(&self, milliseconds: u32) -> io::Result<()> {
         takes(&self.places, true, milliseconds).map(drop)
@@ -296,29 +302,47 @@ mod tests {
     fn who_draws_waits_for_no_build_but_for_a_look() {
         let turns = || ours("anno_test_beside_builds");
         let (ends, waits) = channel::<()>();
+        // Each tells when it has its place: a busy PC starts a thread late.
+        let (tell, told) = channel();
         let builds: Vec<_> = (0..BUILDS).map(|_| channel::<()>()).collect();
         let builds: Vec<_> = builds
             .into_iter()
             .map(|(ends, waits)| {
+                let tell = tell.clone();
                 let own = spawn(move || {
                     turns().build(LONG).unwrap();
+                    tell.send(()).unwrap();
                     _ = waits.recv();
                 });
                 (ends, own)
             })
             .collect();
-        sleep(soon());
+        (0..BUILDS).for_each(|_| hears(&told));
         assert!(turns().build(0).is_err(), "all places of the builds are taken");
+        assert!(turns().draw_and_build(1, 0).is_err(), "no fifth build");
+        assert!(
+            spawn(move || turns().draw(1, 0).is_ok()).join().unwrap(),
+            "it gave its place back"
+        );
         let draws = spawn(move || {
             turns().draw(0, 0).unwrap();
+            tell.send(()).unwrap();
             _ = waits.recv();
         });
-        sleep(soon());
+        hears(&told);
         for (ends, own) in builds {
             drop(ends);
             own.join().unwrap();
         }
         assert!(turns().has_work() && turns().look(0).is_err(), "one draws");
+        let one = spawn(move || {
+            turns().draw_and_build(1, 0).unwrap();
+            // Counted by another thread: Windows gives a thread what it has already.
+            let taken =
+                move || turns().places[..BUILDS].iter().filter(|own| is_taken(**own)).count();
+            assert_eq!(spawn(taken).join().unwrap(), 1, "it is one of the four");
+        });
+        one.join().unwrap();
         drop(ends);
         draws.join().unwrap();
         turns().look(LONG).unwrap();

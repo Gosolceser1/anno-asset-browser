@@ -19,7 +19,8 @@
 //!   ended like a look.
 //!   A `build` that draws on the graphics card (card.rs: a viewer, or `cargo test -p anno_app --
 //!   --ignored`) waits for the
-//!   second place by itself; it steps back like a build and may take as long as it needs.
+//!   second place by itself, and is one of the four builds too; it steps back like a build and may
+//!   take as long as it needs.
 //! * `unseen`, for a viewer whose window is used, but not to measure its speed: the window, its
 //!   menus and its boxes are on a desktop that no screen shows. It waits like a picture. Each of
 //!   the two that draw needs a folder of its own for its settings (APPDATA).
@@ -299,7 +300,10 @@ fn waits(turn: Turn, note: &Note) -> io::Result<Turns> {
         turns.next(left())?;
         // A build does not keep one back that has its place to draw: that one is done sooner.
         let is_polite = stood() <= POLITE;
-        let insists = || !is_polite && !(turn == Turn::Build && turns.has_picture_that_waits());
+        // One that waits for the user to close the program is not near its turn: that build goes on as ever.
+        let is_behind =
+            || turn == Turn::Build && !tested::is_open() && turns.has_picture_that_waits();
+        let insists = || !is_polite && !is_behind();
         // While the user has the program open no picture begins; and when nobody works, one that
         // waits for memory gets none by it that a build waits too.
         let gives_way = turn == Turn::Build
@@ -327,6 +331,7 @@ fn waits(turn: Turn, note: &Note) -> io::Result<Turns> {
             let wait = if insists() { left().min(STEP) } else { 0 };
             let has_it = match (turn, place) {
                 (Turn::Look, _) => turns.look(wait),
+                (Turn::Drawing, Some(own)) => turns.draw_and_build(own, wait),
                 (_, Some(own)) => turns.draw(own, wait),
                 _ => turns.build(wait),
             }

@@ -1,6 +1,6 @@
 //! What each job of the queue does now: one line in `logs/quietly.now/<number of its program>`. It
 //! lasts as long as the program: Windows takes the file away when the program ends, however it
-//! ends. The turns themselves are not in it (turns.rs), only the order of those who wait for a
+//! ends. Only a power cut leaves one behind; who looks next takes that away. The turns themselves are not in it (turns.rs), only the order of those who wait for a
 //! place that draws, and what `quietly status` tells.
 use std::cell::RefCell;
 use std::ffi::OsString;
@@ -15,7 +15,8 @@ const FOLDER: &str = "quietly.now";
 /// Each line has so many bytes, so that one write replaces it whole.
 const LENGTH: usize = 2048;
 const WRITES: u32 = 0x4000_0000 | 0x1_0000; // GENERIC_WRITE | DELETE
-const WITH_ALL: u32 = 1 | 2 | 4; // FILE_SHARE_READ | _WRITE | _DELETE
+/// FILE_SHARE_READ | _WRITE. Not _DELETE: so nobody can take away the line of a job that lives.
+const NOT_TAKEN_AWAY: u32 = 1 | 2;
 const GOES_WITH_ME: u32 = 0x0400_0000; // FILE_FLAG_DELETE_ON_CLOSE
 /// What a command counts as that the record does not know, in seconds.
 pub const UNKNOWN: u64 = 60;
@@ -128,7 +129,13 @@ pub fn all() -> Vec<Entry> {
 
 fn all_in(folder: &Path) -> Vec<Entry> {
     let Ok(files) = folder.read_dir() else { return Vec::new() };
-    let text = |own: std::fs::DirEntry| std::fs::read_to_string(own.path()).ok();
+    let text = |own: std::fs::DirEntry| {
+        // Windows refuses this while the job lives: what goes was left behind, and would keep its place for ever.
+        if std::fs::remove_file(own.path()).is_ok() {
+            return None;
+        }
+        std::fs::read_to_string(own.path()).ok()
+    };
     files.flatten().filter_map(text).filter_map(|own| Entry::read(&own)).collect()
 }
 
@@ -160,7 +167,7 @@ impl Note {
         let file = folder.and_then(|folder| {
             std::fs::create_dir_all(folder).ok()?;
             let mut how = OpenOptions::new();
-            how.write(true).create(true).access_mode(WRITES).share_mode(WITH_ALL);
+            how.write(true).create(true).access_mode(WRITES).share_mode(NOT_TAKEN_AWAY);
             how.custom_flags(GOES_WITH_ME).open(folder.join(own.number.to_string())).ok()
         });
         let own = Self { file, own: RefCell::new(own) };
@@ -259,6 +266,10 @@ mod tests {
         note.is(WORKS);
         let found = all_in(&folder);
         assert_eq!((found.len(), &*found[0].state, &*found[0].places), (1, WORKS, &[1][..]));
+        let left_behind = folder.join("8");
+        std::fs::write(&left_behind, one(8, 1, Some(1), &[0, 1]).line()).unwrap();
+        assert_eq!(all_in(&folder), found, "the one that lives stays, the other one goes");
+        assert!(!left_behind.exists() && folder.join("7").exists());
         drop(note);
         assert_eq!(all_in(&folder), []);
         std::fs::remove_dir(&folder).unwrap();
