@@ -63,11 +63,11 @@ pub struct Streets {
     refused: Vec<Tile>,
 }
 
-fn middle(own: Tile) -> [f64; 2] {
+pub(super) fn middle(own: Tile) -> [f64; 2] {
     own.map(|own| f64::from(own) + 0.5)
 }
 
-fn tiles(laid: &Laid, off: [f64; 2]) -> BTreeMap<Tile, i64> {
+pub(super) fn tiles(laid: &Laid, off: [f64; 2]) -> BTreeMap<Tile, i64> {
     let at = |own: &[i64; 2]| {
         let [x, z] = own.map(|own| own as f64 / 4.0);
         [off[0] - x, off[1] + z].map(|own| own.floor() as i32)
@@ -99,6 +99,11 @@ impl Streets {
     /// The ground was read anew: the one in hand stays there.
     pub fn goes_on(&mut self, before: &Self) {
         self.hand.clone_from(&before.hand);
+    }
+
+    /// The tiles that have one.
+    pub fn there(&self) -> impl Iterator<Item = Tile> {
+        self.all.keys().copied()
     }
 
     pub fn is_pulled(&self) -> bool {
