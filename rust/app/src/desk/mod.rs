@@ -9,9 +9,9 @@ mod asked;
 mod bars;
 mod beside;
 mod blender;
+mod brush;
 mod build_bar;
 mod build_menu;
-mod brush;
 mod building;
 pub mod caches;
 mod card;
@@ -93,8 +93,8 @@ mod title;
 mod toured;
 mod town;
 mod trail;
-mod trees;
 pub(crate) mod tree;
+mod trees;
 mod used;
 mod versions;
 pub mod views;
@@ -749,7 +749,8 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             is_same &= next.picks.is_some(); // not when one between them is left out
             own = next;
         }
-        let Wanted { shelf, file, picks, before, starts, stands, streets, carts, is_wider, with } = own;
+        let Wanted { shelf, file, picks, before, starts, stands, streets, carts, is_wider, with } =
+            own;
         let picks = picks.unwrap_or_else(|| {
             let before = before.unwrap_or_default();
             Picks { sequence: starts.or(before.sequence), ..before }
@@ -761,10 +762,17 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
         let read = match file == SCENE {
             true => {
                 let goes = carts.as_ref().map_or(&[][..], |own| &own.goes);
-                shelf.scene_on(&stands, &streets, goes, Picks { area: with == farms::With::Area, ..picks }).map(|mut model| {
-                    model.tour = carts.as_ref().and_then(|own| own.tour.clone());
-                    model
-                })
+                shelf
+                    .scene_on(
+                        &stands,
+                        &streets,
+                        goes,
+                        Picks { area: with == farms::With::Area, ..picks },
+                    )
+                    .map(|mut model| {
+                        model.tour = carts.as_ref().and_then(|own| own.tour.clone());
+                        model
+                    })
             }
             false => farms::opened(&shelf, &file, picks, with),
         };
