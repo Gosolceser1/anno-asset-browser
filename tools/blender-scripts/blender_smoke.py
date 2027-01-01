@@ -63,9 +63,14 @@ def by_night():
     """What the GLB has in its second scene goes into a collection that is off by day. Their names."""
     root = next((own for own in bpy.data.objects
                  if own.parent is None and own.name.startswith(BY_NIGHT)), None)
-    if root is None:
+    # What hangs on something that is there by day, too: the file gives it no size.
+    hangs = [own for own in bpy.data.objects
+             if (own.get("annoRda") or {}).get("byNight")]
+    for own in hangs:
+        own.scale = (1.0, 1.0, 1.0)
+    found = [part for own in filter(None, [root, *hangs]) for part in (own, *own.children_recursive)]
+    if not found:
         return set()
-    found = [root, *root.children_recursive]
     here = bpy.context.scene
     for own in found:
         for other in list(own.users_collection):
