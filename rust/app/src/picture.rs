@@ -52,7 +52,7 @@ use anno_render::trail::Trail;
 use crate::burn::crew::Archers;
 use crate::burn::fire::Fire;
 use crate::burn::loose::Loose;
-use crate::camera::{Camera, Matrix};
+use crate::camera::{Camera, Matrix, SeenAs};
 use crate::camera_shake::CameraShake;
 use crate::card::Card;
 use crate::carried::{Carried, Moved};
@@ -152,10 +152,14 @@ fn corner_of<'a>(mut outlines: impl Iterator<Item = &'a Outline>, side: f64) -> 
     points.reduce(|own, [x, z]| [own[0].min(x), own[1].min(z)])
 }
 
-/// The camera with that *yaw* before the model, as it is seen when it opens.
-pub fn first_look(block: &Block, yaw: f64) -> Camera {
+/// The camera with that *yaw* before the model, as it is seen when it opens, or as a file of the
+/// game has it *seen*; true beside that: the model is seen from the other side than in the game.
+pub fn first_look(block: &Block, yaw: f64, seen: Option<(&SeenAs, bool)>) -> Camera {
     let mut camera = Camera::new(block.middle(), 0.5 * block.diagonal());
     camera.yaw = yaw;
+    if let Some((seen, is_mirrored)) = seen {
+        camera.looks(seen, is_mirrored); // it met the model when that opened
+    }
     camera
 }
 
@@ -296,6 +300,8 @@ pub struct Scene {
     ways_in: WaysIn,
     /// The yaw of the camera before its front.
     front: f64,
+    /// How a file of the game has it seen instead, and whether it is mirrored here.
+    seen: Option<(SeenAs, bool)>,
     swung: f64,
     /// What a building that comes down leaves on the ground.
     lies: Option<Lies>,
@@ -372,6 +378,22 @@ fn way_out(projection: &Matrix, view: &Matrix) -> ([f64; 3], Option<[f64; 3]>) {
 }
 
 impl Scene {
+    /// Open as a file of the game has it *seen*: for whoever reads that, right after `new`. The
+    /// home key comes back to it. false: that view does not meet the model, all stays as it is.
+    pub fn opens_as(&mut self, seen: SeenAs) -> bool {
+        let is_mirrored = self.which.is_some_and(is_mirrored);
+        if !self.camera.looks(&seen, is_mirrored) {
+            return false;
+        }
+        self.seen = Some((seen, is_mirrored));
+        self.whole = None; // it is not to fill the picture
+        true
+    }
+
+    fn seen_as_in_game(&self) -> Option<(&SeenAs, bool)> {
+        self.seen.as_ref().map(|(seen, is_mirrored)| (seen, *is_mirrored))
+    }
+
     pub fn new(card: &Card, mut model: Model, clicked: Option<&Mark>) -> Result<Self, String> {
         opening_times::took("explosions");
         let choice = Choice::new(&model);
@@ -454,7 +476,7 @@ impl Scene {
         let follows = Follows::of(&model, &pieces.split, &copies.unwrap_or_default());
         model.carries(&pieces.split.numbers);
         let origins = Origins::of(&model, &pieces.split, clicked);
-        let (camera, mut day) = (first_look(&framed, front), model.day.take());
+        let (camera, mut day) = (first_look(&framed, front, None), model.day.take());
         let whole = choice.whole(&camera);
         // Of no game: neither gives way.
         let shaken = (model.which == Some(Which::Anno117))
@@ -564,6 +586,7 @@ impl Scene {
             cuts,
             ways_in,
             front,
+            seen: None,
             swung: 0.0,
             settles: None,
             clouds: Vec::new(),

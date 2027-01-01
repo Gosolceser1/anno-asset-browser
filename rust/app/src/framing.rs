@@ -1,7 +1,6 @@
 //! Where the camera stands so that an object just fills the picture: the twin of app/framing.py
 //! and of _fit in app/mesh_viewer.py. A camera shows what is near it larger, so the middle of an
 //! object is not the middle of its picture.
-use std::f64::consts::FRAC_PI_8;
 
 use crate::camera::{Camera, DISTANCE};
 
@@ -99,7 +98,7 @@ impl Framing {
         if wide <= SMALLEST || high <= SMALLEST {
             return false;
         }
-        let up = FILLED * FRAC_PI_8.tan(); // half of the 45 degrees that it sees
+        let up = FILLED * (0.5 * camera.field).tan();
         let [right, above, distance] = self.view(up * wide / high, up);
         let at = |axis: usize| {
             self.middle[axis] + right * self.ways[0][axis] + above * self.ways[1][axis]

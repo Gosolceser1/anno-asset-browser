@@ -99,6 +99,7 @@ impl Scene {
     fn film_alone(&mut self, shot: Shot, now: f64) {
         let site = Site::new(&self.pieces.model([0.0, 1.0]), &self.manner);
         let stage = show::stage_of(&site, self.opening.arranged(), self.ways_in.room.clone());
+        self.camera.widens();
         let mut eye = self.camera.eye();
         self.film.play(&mut eye, shot, stage, Playing { alone: true, ..Playing::default() }, now);
         self.camera.follows(&eye);
@@ -200,6 +201,7 @@ impl Scene {
         if let Some((shot, stage)) =
             show.filmed(self.ways_in.room.clone()).filter(|_| self.wishes.filmed)
         {
+            self.camera.widens();
             let mut eye = self.camera.eye();
             let how = Playing {
                 alone: false,
