@@ -686,8 +686,18 @@ impl Lines<'_> {
     }
 }
 
-fn run() -> Result<String, String> {
-    let options = Options::read(std::env::args().skip(1))?;
+fn run(words: Vec<String>) -> Result<String, String> {
+    if let Some(query @ ("--help" | "-h" | "--version")) = words.first().map(String::as_str) {
+        if words.len() != 1 {
+            return Err(format!("anno_research {query} takes no arguments"));
+        }
+        return Ok(if query == "--version" {
+            format!("anno_research {}\n", env!("CARGO_PKG_VERSION"))
+        } else {
+            HELP.to_owned()
+        });
+    }
+    let options = Options::read(words.into_iter())?;
     if let Ok(own) = std::env::current_exe() {
         unpacked::keeps_beside(&own);
     }
@@ -1544,8 +1554,21 @@ fn sections(exe: &Exe) -> String {
     told
 }
 
+#[test]
+fn help_and_version_are_standalone_questions() {
+    for option in ["--help", "-h", "--version"] {
+        let answer = run(vec![option.into()]).unwrap();
+        if option == "--version" {
+            assert_eq!(answer, format!("anno_research {}\n", env!("CARGO_PKG_VERSION")));
+        } else {
+            assert_eq!(answer, HELP);
+        }
+        assert!(run(vec![option.into(), "extra".into()]).is_err());
+    }
+}
+
 fn main() -> ExitCode {
-    match run() {
+    match run(std::env::args().skip(1).collect()) {
         Ok(told) => {
             print!("{told}");
             ExitCode::SUCCESS

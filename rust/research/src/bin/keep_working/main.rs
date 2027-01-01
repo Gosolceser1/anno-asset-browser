@@ -3,18 +3,54 @@
 //! sent back to it. It never stands in the way when the chat asks the user something, when its
 //! list says `paused`, or when anything here cannot be read.
 
-use std::io::Read;
+use std::io::{IsTerminal, Read};
+use std::process::ExitCode;
 
-fn main() {
-    let mut asked = String::new();
-    let lists = std::env::args().nth(1).and_then(|own| {
-        let folder = std::env::var("CLAUDE_PROJECT_DIR").unwrap_or_default();
-        std::fs::read_to_string(std::path::Path::new(&folder).join(own)).ok()
-    });
-    if std::io::stdin().read_to_string(&mut asked).is_err() {
-        return;
+const HELP: &str = "keep_working <work-lists.md>\nReads a stop event from redirected stdin.";
+
+#[derive(Debug, PartialEq)]
+enum Request<'a> {
+    Info(&'static str),
+    File(&'a str),
+}
+
+fn request(words: &[String]) -> Result<Request<'_>, &'static str> {
+    let [word] = words else { return Err(HELP) };
+    match word.as_str() {
+        "-h" | "--help" => Ok(Request::Info(HELP)),
+        "--version" => Ok(Request::Info(concat!("keep_working ", env!("CARGO_PKG_VERSION")))),
+        "" => Err(HELP),
+        name if name.starts_with('-') => Err(HELP),
+        name => Ok(Request::File(name)),
     }
-    if let Some(piece) = lists.and_then(|lists| next_piece(&asked, &lists)) {
+}
+
+fn main() -> ExitCode {
+    let words: Vec<_> = std::env::args().skip(1).collect();
+    let file = match request(&words) {
+        Ok(Request::Info(text)) => {
+            println!("{text}");
+            return ExitCode::SUCCESS;
+        }
+        Ok(Request::File(name)) => name,
+        Err(usage) => {
+            eprintln!("{usage}");
+            return ExitCode::from(2);
+        }
+    };
+    if std::io::stdin().is_terminal() {
+        eprintln!("{HELP}");
+        return ExitCode::from(2);
+    }
+    let folder = std::env::var("CLAUDE_PROJECT_DIR").unwrap_or_default();
+    let Ok(lists) = std::fs::read_to_string(std::path::Path::new(&folder).join(file)) else {
+        return ExitCode::SUCCESS;
+    };
+    let mut asked = String::new();
+    if std::io::stdin().read_to_string(&mut asked).is_err() {
+        return ExitCode::SUCCESS;
+    }
+    if let Some(piece) = next_piece(&asked, &lists) {
         let text = format!(
             "Your list in docs/shared/plans/work-lists.md still has an open piece: {piece} \
              Go on with it, or with the next one that needs no queue. Mark what is done with its \
@@ -23,6 +59,7 @@ fn main() {
         );
         println!("{{\"decision\":\"block\",\"reason\":\"{}\"}}", escaped(&text));
     }
+    ExitCode::SUCCESS
 }
 
 /// The piece this chat should go on with; none when it may end its turn.
@@ -83,6 +120,26 @@ fn escaped(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_one_file_can_request_input() {
+        assert!(request(&[]).is_err());
+        for word in ["", "--unknown"] {
+            assert!(request(&[word.into()]).is_err());
+        }
+        for word in ["-h", "--help", "--version"] {
+            let words = [word.into()];
+            let Ok(Request::Info(text)) = request(&words) else { panic!("expected help") };
+            if word == "--version" {
+                assert!(text.contains(env!("CARGO_PKG_VERSION")));
+            } else {
+                assert_eq!(text, HELP);
+            }
+            assert!(request(&[word.into(), "extra".into()]).is_err());
+        }
+        assert_eq!(request(&["list.md".into()]), Ok(Request::File("list.md")));
+        assert!(request(&["list.md".into(), "extra".into()]).is_err());
+    }
 
     const LISTS: &str = "# Lists\n\n## A\n\nChat: aa-1\n\n- [x] old\n- [>] now\n- [ ] later\n\n\
                          ## B\n\nChat: bb-2\n\n- [w] waits\n- [?] user\n\n\
