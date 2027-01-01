@@ -11,6 +11,10 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- Trees can be planted in the build mode, in every kind the game offers (Anno 1800 fifteen, Anno 117 three). In the picture they are still marks.
+- The building's card shows three more numbers of the game.
+- Anno 117: walls and hedges keep their outline while you lay them.
+- Anno 1800: sounds come from up to eight speakers, as the game sets them. Not heard on more than two.
 - The style check of a mod also says how many people, particles and sounds an object has for each tile of ground, beside the game's own buildings of its kind, and whether the pictures of small props have the game's format and sizes.
 - Blender: pools, pits and docks are open (the picture on the ground ends at the hole). People walk their whole way around a building with their movements, as in the window.
 - A quay of Anno 117 opens with the walls along its edge, with corners and posts, also around holes, notches and slanted sides.
