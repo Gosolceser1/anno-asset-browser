@@ -177,7 +177,7 @@ pub struct Fields {
 }
 
 impl Fields {
-    fn read(text: &str, exe: &Exe) -> Self {
+    pub(crate) fn read(text: &str, exe: &Exe) -> Self {
         let mut own = Self::default();
         let head = text.lines().next().unwrap_or("");
         if head.split('\t').ne(COLUMNS) {
@@ -221,6 +221,10 @@ impl Fields {
         let text = std::fs::read_to_string(file)
             .map_err(|error| format!("{}: {error}", file.display()))?;
         Ok(Self::read(&text, exe))
+    }
+
+    pub fn is_ambiguous(&self, row: &Row) -> bool {
+        self.ambiguous.contains(&(row.table, row.place))
     }
 
     fn of(&self, table: u64, place: Place) -> Option<&Row> {

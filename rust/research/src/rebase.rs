@@ -139,7 +139,7 @@ fn beside(ours: &Exe, theirs: &Exe, address: u64, there: u64) -> Option<Found> {
 
 /// The rows of FIELDS.tsv for the new exe. One that is not sure there says so, and no answer takes it.
 fn carried(theirs: &Exe, names: &Fields, found: &HashMap<u64, Found>) -> String {
-    if names.rows.is_empty() {
+    if names.rows.is_empty() && names.wrong.is_empty() {
         return String::new();
     }
     let there = |address: u64| match &found[&address] {
@@ -149,13 +149,40 @@ fn carried(theirs: &Exe, names: &Fields, found: &HashMap<u64, Found>) -> String 
         Found::Twin(own) => Err(format!("only its function is known, {own:#x}")),
         Found::Lost(why) => Err(why.clone()),
     };
-    let (mut told, mut lost) = (String::from("\nthe lines of FIELDS.tsv for the new exe:\n"), 0);
+    let mut told = String::new();
+    for (line, why) in &names.wrong {
+        let _ = writeln!(told, "source FIELDS.tsv line {line} is NOT TAKEN: {why}");
+    }
+    if names.rows.is_empty() {
+        return told;
+    }
+    // Distinct old tables or proofs must not collapse into a single new address.
+    let mut sources = BTreeMap::<_, BTreeSet<_>>::new();
+    for address in names.rows.iter().flat_map(|row| [row.table, row.proof]) {
+        if let Ok(new) = there(address) {
+            sources.entry(new).or_default().insert(address);
+        }
+    }
+    let unique = |address| {
+        let new = there(address)?;
+        let all = &sources[&new];
+        if all.len() > 1 {
+            return Err(format!("conflicting sources {all:x?} map to {new:#x}"));
+        }
+        Ok(new)
+    };
+    told.push_str("\nthe lines of FIELDS.tsv for the new exe:\n");
+    let mut lost = 0;
     for row in &names.rows {
-        let line =
-            row.carried(theirs, [there(row.table), there(row.proof)]).unwrap_or_else(|why| {
-                lost += 1;
-                row.lost(&why)
-            });
+        let result = if names.is_ambiguous(row) {
+            Err(format!("ambiguous source line {}, no formula label", row.line))
+        } else {
+            row.carried(theirs, [unique(row.table), unique(row.proof)])
+        };
+        let line = result.unwrap_or_else(|why| {
+            lost += 1;
+            row.lost(&why)
+        });
         let _ = writeln!(told, "{line}");
     }
     let _ = writeln!(told, "{} lines, {lost} of them not found again", names.rows.len());
@@ -391,6 +418,44 @@ mod tests {
         new.data[offset] = b'F';
         new.data[16 + 3] = 0x20;
         assert_eq!(check(&new, 1, 1), None);
+    }
+
+    #[test]
+    fn rebase_never_promotes_a_conflicting_source_name() {
+        let (exe, table) = fixture(2, b"FieldName\0");
+        let (at, proof) = (table.address, table.slots[0]);
+        let header = crate::given_names::COLUMNS.join("\t");
+        let row = format!("0x{at:x}\tC\tfield\t0x10\tName\tours\t0x{proof:x}\towner\tproof");
+        let alias = row.replace("Name", "Alias");
+        let names = Fields::read(&format!("{header}\n{row}\n{alias}"), &exe);
+        let found = HashMap::from([(at, Found::Bytes(at)), (proof, Found::Bytes(proof))]);
+        let report = carried(&exe, &names, &found);
+        assert!(report.contains("source FIELDS.tsv line 3 is NOT TAKEN: {C.~Alias}"));
+        assert!(report.contains("NOT FOUND AGAIN: ambiguous source line 2"));
+        assert!(!report.contains(&row));
+        let bad = Fields::read("invalid", &exe);
+        assert!(carried(&exe, &bad, &found).contains("line 1 is NOT TAKEN"));
+    }
+
+    #[test]
+    fn different_old_tables_cannot_claim_the_same_new_table() {
+        let (mut exe, table) = fixture(2, b"FieldName\0");
+        let (at, proof) = (table.address, table.slots[0]);
+        let other = exe.end;
+        exe.sections[1].size += 8;
+        exe.end += 8;
+        exe.data.extend(proof.to_le_bytes());
+        let header = crate::given_names::COLUMNS.join("\t");
+        let row = |t| format!("0x{t:x}\tC\tfield\t0x10\tName\tours\t0x{proof:x}\towner\tproof");
+        let names = Fields::read(&format!("{header}\n{}\n{}", row(at), row(other)), &exe);
+        let found = HashMap::from([
+            (at, Found::Bytes(at)),
+            (other, Found::Bytes(at)),
+            (proof, Found::Bytes(proof)),
+        ]);
+        let report = carried(&exe, &names, &found);
+        assert_eq!(report.matches("conflicting sources").count(), 2);
+        assert!(report.ends_with("2 lines, 2 of them not found again\n"));
     }
 
     /// The same exe as the new one: nothing moves, and nothing is found somewhere else.
