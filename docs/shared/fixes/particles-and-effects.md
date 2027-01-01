@@ -4771,5 +4771,7 @@ drawing (Opus 5.6, Medium), 2027-01-01, each address read in today's `Anno117.ex
 - **How a drop moves** (`csRainParticle`): position += way * seconds * 25, way = (wind x * strength, -2, wind z * strength) * 0.12, and gusts from
   the three-dimensional noise (`cRainGustIntensity`); near ground that lies flat (normal y > 0.8, nearer than 0.8) it becomes a splash for
   a quarter of a second. Behind something, or out of the picture, it begins anew within 50 units before the camera.
-- UNKNOWN: who writes `cRainAddDensity`, and what technique 29 reads back (one group; its result goes to a buffer that the program reads).
-  NOT READ: which of the shipped weather maps have blue.
+- UNKNOWN: who writes `cRainAddDensity`, and who takes what technique 29 reads back: the shader says what it is, the rain at the listener's place
+  (`csListenerPrecipitation`, one group, into `cPrecipitationReadback`); INFERRED: for the loudness of the rain (read 2027-01-01).
+  NOT READ: which of the shipped weather maps have blue. Counted in the installed game, 2027-01-01: 25 of the 101 light documents say `RainParticles` 1, among them
+  the usual light of both regions (`amb_roman_01`, `amb_egypt_01`); `RainGust` above 0 in 6, `Snow` above 0 in 11 (seven of the volcano, four of portraits).
