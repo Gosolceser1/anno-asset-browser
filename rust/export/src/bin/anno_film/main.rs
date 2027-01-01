@@ -51,6 +51,15 @@ fn scenes(folder: &Path) -> Result<Vec<Scene>, String> {
     let mut folders: Vec<_> = inside(folder)?.into_iter().filter(is_scene).collect();
     if folders.is_empty() {
         folders.push(folder.into());
+    } else {
+        let (root, _) = pictures(folder)?;
+        if !root.is_empty() {
+            println!(
+                "LEFT OUT {}: {} top-level pictures because numbered scene folders take priority",
+                folder.display(),
+                root.len()
+            );
+        }
     }
     let mut all = Vec::new();
     for own in folders {
@@ -65,19 +74,42 @@ fn scenes(folder: &Path) -> Result<Vec<Scene>, String> {
     if all.is_empty() { Err(format!("{}: no pictures", folder.display())) } else { Ok(all) }
 }
 
-fn joins(words: &[String]) -> Result<(), String> {
-    let [folder, to, megabits, high] = words else { return Err(HOW.into()) };
+fn settings(megabits: &str, high: &str) -> Result<([usize; 2], u32), String> {
     let megabits: f64 = megabits.parse().map_err(|_| HOW)?;
+    // At the upper endpoint, scaling the parsed decimal first rounds just above MAX.
+    if !(1e-6..=f64::from(u32::MAX) / 1e6).contains(&megabits) {
+        return Err(format!("bitrate must be between 1 and {} bits per second", u32::MAX));
+    }
     let high: usize = high.parse().map_err(|_| HOW)?;
     // H.264 keeps one colour for four pixels: both sides are even.
-    let size = [high * 16 / 9, high].map(|own| own & !1);
-    if size[1] == 0 || !megabits.is_finite() || megabits <= 0.0 {
-        return Err(HOW.into());
+    let wide = high.checked_mul(16).ok_or("height too large")? / 9;
+    let size = [wide, high].map(|own| own & !1);
+    if size[1] == 0 {
+        return Err("height must be at least two pixels".into());
     }
+    // Media Foundation takes the NV12 buffer length as a u32.
+    size[0]
+        .checked_mul(size[1])
+        .and_then(|n| n.checked_mul(3))
+        .and_then(|n| u32::try_from(n / 2).ok())
+        .ok_or("picture too large")?;
+    Ok((size, (megabits * 1e6).trunc() as u32))
+}
+
+fn joins(words: &[String]) -> Result<(), String> {
+    if matches!(words, [word] if matches!(word.as_str(), "--help" | "-h")) {
+        println!(
+            "{HOW}\nPNG or uncompressed TGA, sorted by name, 60 fps, silent H.264.\n\
+             Numbered scene folders take priority over top-level pictures."
+        );
+        return Ok(());
+    }
+    let [folder, to, megabits, high] = words else { return Err(HOW.into()) };
+    let (size, rate) = settings(megabits, high)?;
     let all = scenes(Path::new(folder))?;
     // It is written beside its place and moved there when it is whole.
     let half = format!("{to}.half.mp4");
-    let mut video = Video::new(Path::new(&half), size, PACE, (megabits * 1e6) as u32)?;
+    let mut video = Video::new(Path::new(&half), size, PACE, rate)?;
     let mut count = 0;
     let mut writes = || {
         for (name, files) in &all {
@@ -110,5 +142,29 @@ fn main() -> ExitCode {
             eprintln!("{why}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn valid_dimensions_and_bitrate_fit_encoder_types() {
+        assert_eq!(settings("12.5", "1080").unwrap(), ([1920, 1080], 12_500_000));
+        assert_eq!(settings("0.000001", "3").unwrap(), ([4, 2], 1));
+        assert_eq!(settings("4294.967295", "2").unwrap().1, u32::MAX);
+        for bad in ["NaN", "inf", "-1", "0", "0.0000009", "4294.967296", "1e308"] {
+            assert!(settings(bad, "1080").is_err(), "{bad}");
+        }
+        for height in [0, 1, 100_000, usize::MAX / 16, usize::MAX] {
+            assert!(settings("1", &height.to_string()).is_err());
+        }
+    }
+
+    #[test]
+    fn help_returns_without_opening_a_video() {
+        assert!(joins(&["--help".into()]).is_ok());
+        assert!(joins(&["--help".into(), "extra".into()]).is_err());
     }
 }
