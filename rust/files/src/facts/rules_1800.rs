@@ -1,5 +1,5 @@
 //! The lines that the assets of Anno 1800 give.
-use super::entry::{Entry, shown};
+use super::entry::{Entry, in_words, shown};
 use super::{Line, amount, economy, modules};
 
 /// Texts are filed under the asset's own number, or the one that it points to.
@@ -22,6 +22,13 @@ pub(super) fn lines(entry: &Entry) -> Vec<Line> {
     };
     let mut found = economy(entry);
     let mut line = |label, text: String| found.push(Line::new(label, text));
+    // `InactiveAmount` stands with each part of the upkeep, `InfluenceCostPoints` with the cost where its type is not None.
+    let paused = entry.goods_by("maintenance/maintenances", "product", "inactiveamount");
+    line("Upkeep while paused", in_words(&paused));
+    let kind = entry.value("cost/influencecosttype");
+    let is_paid = !kind.is_empty() && !kind.eq_ignore_ascii_case("None");
+    let influence = entry.number("cost/influencecostpoints");
+    line("Influence", if is_paid && influence != 0.0 { shown(influence) } else { String::new() });
     let level = entry.name_of(&entry.value("residence7/populationlevel7"));
     let most = entry.number("residence7/residentmax");
     line(

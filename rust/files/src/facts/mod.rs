@@ -134,9 +134,15 @@ fn of_entry(entry: &Entry) -> Facts {
         Line::new("Asset name", entry.own("standard/name")),
     ];
     let goods = GOODS.iter().map(|(label, ..)| (*label, goods(entry, label)));
+    // A skin has a name and a text of its own for the player; what it is called else is a working name.
+    let of_skin = |path: &str, usual: String| {
+        let own: String = entry.text(&entry.value(path)).into();
+        if own.is_empty() { usual } else { own }
+    };
+    let description = entry.text(&entry.value("standard/infodescription")).into();
     Facts {
-        name: entry.name(),
-        description: entry.text(&entry.value("standard/infodescription")).into(),
+        name: of_skin("skin/skinname", entry.name()),
+        description: of_skin("skin/skindescription", description),
         lines: said(lines),
         entry: said(known),
         variations: entry.own_texts(LOOKS, "filename"),
@@ -309,6 +315,39 @@ mod tests {
         dress(&mut all, &[(2, 1), (2, 3), (3, 1), (9, 1)]);
         assert_eq!(all[&2], facts("House", vec![Line::new("Skin of", "House"), line.clone()]));
         assert_eq!((&all[&3], all.len()), (&facts("Mine", vec![line]), 3));
+    }
+
+    /// Run by hand with the folders of the games in ANNO_GAMES: how many objects have these lines, and what skins are
+    /// called.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn what_the_games_say_of_looks_and_influence() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let book = Book::read(&game).unwrap();
+            let is_old = game.which == Which::Anno1800;
+            for label in ["Influence", "Upkeep while paused"] {
+                let of = |own: &(&i64, &Facts)| {
+                    own.1.lines.iter().find(|own| own.label == label).map(|own| own.text.clone())
+                };
+                let mut all: Vec<_> =
+                    book.all.iter().filter_map(|own| Some((*own.0, of(&own)?))).collect();
+                all.sort_unstable();
+                println!(
+                    "FACTS {:?} {label}: {} {:?}",
+                    game.which,
+                    all.len(),
+                    &all[..all.len().min(5)]
+                );
+                assert_eq!(all.is_empty(), !is_old);
+            }
+            let is_skin = |own: &&Facts| own.entry.iter().any(|own| own.text == "Skin");
+            let skins: Vec<_> = book.all.values().filter(is_skin).collect();
+            let mut names: Vec<_> = skins.iter().map(|own| own.name.as_str()).collect();
+            names.sort_unstable();
+            println!("FACTS {:?} skins: {} {names:?}", game.which, skins.len());
+            assert!(!names.is_empty());
+        }
     }
 
     #[test]
