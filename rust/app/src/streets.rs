@@ -23,6 +23,7 @@ use anno_files::material::{self, Material};
 use anno_files::mounts::Mount;
 use anno_files::quay_1800::streets as streets_1800;
 use anno_files::rdm::{self, Mesh};
+use anno_files::street_bend::Bend;
 use anno_files::streets_117::{self, Link};
 
 /// The middle of each tile in the picture, x and z in quarters of a metre, and which street lies there
@@ -49,6 +50,8 @@ pub struct Laid {
     pub flats: Vec<Flat>,
     /// What stands there, from the middle of the scene.
     pub stands: Vec<Mount>,
+    /// Anno 117: the pieces that are laid along a curve, by their .cfg.
+    pub bends: Vec<(String, Bend)>,
     pub notes: Vec<String>,
 }
 
@@ -176,12 +179,47 @@ impl Streets {
             }
             Self::Anno117(own) => {
                 let way = own.lay(&links(&tiles.collect()));
-                let one = |own: &streets_117::Piece| mount(&own.cfg, own.place, off);
-                let stands = way.pieces.iter().map(one).collect();
-                Laid { stands, notes: way.notes, ..Laid::default() }
+                let mut found = Laid { notes: way.notes, ..Laid::default() };
+                for own in way.pieces {
+                    match own.bend {
+                        Some(bend) => found.bends.push((own.cfg, bend.moved(off))),
+                        None => found.stands.push(mount(&own.cfg, own.place, off)),
+                    }
+                }
+                found
             }
         }
     }
+}
+
+/// The mesh of a piece whose part stands there by *place*, laid along the curve as the shader of the game does it. Its
+/// corners lie then where the scene has them.
+pub fn bent(own: &rdm::Model, place: &Place, bend: &Bend) -> rdm::Model {
+    let mut own = own.clone();
+    let matrix = place.matrix();
+    let there = |[x, y, z]: [f64; 3], w: f64| -> [f64; 3] {
+        [0, 1, 2].map(|at| {
+            matrix[at] * x + matrix[4 + at] * y + matrix[8 + at] * z + matrix[12 + at] * w
+        })
+    };
+    for mesh in &mut own.meshes {
+        let along: Vec<f64> =
+            mesh.positions.iter().map(|own| there(own.map(f64::from), 1.0)[2]).collect();
+        for own in &mut mesh.positions {
+            *own = bend.place(there(own.map(f64::from), 1.0)).map(|own| own as f32);
+        }
+        let turned = |own: [f32; 3], z: f64| {
+            bend.turned(there(own.map(f64::from), 0.0), z).map(|own| own as f32)
+        };
+        for (own, z) in mesh.normals.iter_mut().zip(&along) {
+            *own = turned(*own, *z);
+        }
+        for (own, z) in mesh.tangents.iter_mut().zip(&along) {
+            let [x, y, z] = turned([own[0], own[1], own[2]], *z);
+            *own = [x, y, z, own[3]];
+        }
+    }
+    own
 }
 
 fn flat(way: streets_1800::Way, off: [f64; 2], game: &Game) -> Laid {
@@ -275,7 +313,8 @@ mod tests {
         assert!(laid.stands.iter().all(|own| (-5.0..=0.0).contains(&own.place.position[0])));
     }
 
-    /// Anno 1800, a picture straight from above (ANNO_PICTURE, a .tga of the scene ANNO_SCENE): each tile looks like the
+    /// Anno 1800, a picture straight from above (ANNO_PICTURE, a .tga of the scene ANNO_SCENE) without the ground of the
+    /// region, whose grass is seen through the holes of a cell: each tile looks like the
     /// cell of its street's picture, in the turn it was given, more than like any other cell or turn.
     #[test]
     #[ignore = "needs the installed game and a picture: ANNO_1800, ANNO_SCENE, ANNO_PICTURE"]
@@ -433,7 +472,8 @@ mod tests {
                 own.tile, own.turn, other.0, other.1, other.2
             );
         }
-        println!("{} kinds of cell and turn, {wrong} of {} wrong", kinds.len(), drawn.len());
+        let all = drawn.len();
+        println!("{} kinds of cell and turn, {wrong} of {all} wrong", kinds.len());
         assert_eq!(wrong, 0);
     }
 }

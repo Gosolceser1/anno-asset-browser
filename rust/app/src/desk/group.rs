@@ -293,7 +293,7 @@ mod tests {
 
     #[test]
     fn those_that_are_moved_go_only_after_a_question() {
-        let many = Many { most: 10, destroys: true };
+        let many = Many { most: 10, destroys: true, colors: None };
         for (moves, which) in
             [(false, Which::Anno1800), (true, Which::Anno1800), (true, Which::Anno117)]
         {

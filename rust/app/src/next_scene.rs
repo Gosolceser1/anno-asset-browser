@@ -29,6 +29,7 @@ pub struct About {
     pub is_wider: bool,
     pub playing: Option<i64>,
     pub loops: Option<Loop>,
+    pub seen: Option<crate::camera::SeenAs>,
 }
 
 impl About {
@@ -41,6 +42,7 @@ impl About {
             is_wider: plays.is_wider,
             playing: plays.picks.sequence,
             loops: plays.loops,
+            seen: model.seen,
         }
     }
 }
