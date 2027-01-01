@@ -3,6 +3,29 @@
 None of these is part of the program for the user. Run them from the project root. The `.exe` files
 are built from `rust/`; of Python only `anno1800_radius_uncap.py` is left.
 
+## Download
+
+The programs themselves are not in the repository (a built program would stay in its history for good); they come with
+every release, as one zip: **[anno-dev-tools.zip](https://github.com/Gosolceser1/anno-asset-browser/releases/latest/download/anno-dev-tools.zip)**.
+Unpack it into your copy of the project, so that the programs lie in `tools/dev`; `DOWNLOAD.txt` in it says which commit they
+were built from. Or build them yourself (Rust 1.101, nothing is downloaded):
+
+```powershell
+cd rust
+$env:CARGO_TARGET_DIR = "$env:TEMP\anno-rust"
+cargo build --release --offline -p anno_research -p anno_bench -p anno_screen
+cargo build --release --offline -p anno_export --bin anno_film
+```
+
+In the zip: `anno_research.exe`, `anno_bench.exe`, `anno_film.exe`, `anno_screen.exe`, `quietly.exe`, `keep_working.exe` and this
+file. Not in it, and why: the games' own programs and settings files (they are the studio's: the tools read your own
+installed game); `bn.exe` and the plug-in for Binary Ninja (the plug-in still holds the folder of the PC it was built on,
+job C17; build them from `rust/binja` and `rust/binja-host`); `anno_radius.exe` (it writes into the running game and was
+never tried there). `anno_research.exe` looks for the games where Steam installs them by default; `--exe <file>` names
+another place.
+
+## What each one is for
+
 | Script | Purpose |
 |---|---|
 | `anno_research.exe` | Search a whole Anno exe (117 or 1800) or all archives of a game, built from `rust/research`. **First of all `both about <name, asset number or address>`** (about a second): first (`is:`) what the studio's own property file of each game says the tag is (type, default, limits, names; in Anno 1800 a sentence: a lead for what the code does), then what the settings files of both games say, with the defaults, who reads it in the exes, and what our notes and code say. `short <address>`: a whole function as short formulas, in half a second and about a tenth as long as `code` (`--bare`: without the lines on what it calls); read it first, and prove what you claim of a function with `code`. `formula <hex bytes>`: the same for instruction bytes that you type. `run <address> <values>`: a function of the game calculates with your numbers, to check a formula and never as a source of values. `twin`: the likely twin of a function in the other game, or in a newer build (`--other <exe>`); `pattern`: code by its bytes; `number`: where a constant stands and who takes it; `class`, `differ`: tables of functions, their family and where they differ; hits of `field`, `writers`, `global` and `refs` show their instruction. Then: strings and their users, references, who reads and writes fields, from a tag to its reader, whole readers with the classes inside, constants, tables of functions; every archive entry, the files the game sees, all tags; `addresses`: whether the decoded addresses in the Rust sources still fit both exes; `crosscheck`: our Rust code beside the shipped files and the exe (paths and names that are not there, tags that we never read, all readers); `where`: one tag in files, exe and our code. `<game> short <address>`: a whole function as short formulas, the map of it (what one cites comes from `code`); `<game> callers <address>`: who calls it, each call as a formula with what it hands over; `<game> field <offset>`: who reads or writes that place of a structure (all since 2026-12-27). Start it without words for help. Use it before a bridge scan. |
@@ -13,7 +36,7 @@ are built from `rust/`; of Python only `anno1800_radius_uncap.py` is left.
 
 The settings files of both games lie as copies in `tools/settings/anno1800` and `tools/settings/anno117` (since 2026-12-31; not in the repository; its `README.md` says what is there): quick to search, but leads only, perhaps older than the installed game. **Never load a whole `assets.xml` into memory** (`Get-Content` into a variable, `ReadAllText`, `[xml]`): it takes 8 GB and holds back every build. `anno_research <game> about <number or tag>` names the line; `[IO.File]::ReadLines((Resolve-Path 'tools\settings\anno1800\assets.xml')) | Select-Object -Skip 2341860 -First 66` shows lines from there; `Select-String` on the file is fine.
 
-What is installed here and what is newer in `rust/` (main, 2026-12-31): `anno_research.exe` is of 2026-12-29 and gets its next install with the job F61 (`asset`, `property`, `--brief`); `anno_bench.exe` is of 2026-12-28 and lacks two mends of the leak tool, `anno_film.exe` is not here yet: both come with the same install. `quietly.exe` has no help yet: started with `--help` it looks for a program of that name (job C15).
+What is installed here (main, 2026-12-31, 20:36): `anno_research.exe`, `anno_bench.exe`, `anno_film.exe` and `anno_screen.exe` were built that day from `main` and installed; the research tool answered seventeen trial questions as the one before did (thirteen to the byte, four differ only in the lines of our notes). `quietly.exe` is of 2026-12-31, 18:20; it has no help yet: started with `--help` it looks for a program of that name (job C15). `keep_working.exe`, `bn.exe` and `anno_radius.exe` are of 2026-12-26. The research tool's next parts (`asset`, `property`, `--brief`: job F61) come with their own install.
 
 For the games and for Blender:
 
