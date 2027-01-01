@@ -4089,7 +4089,11 @@ Range: kind ∈ 0..9 written to `b[N+0xd1]` (`0x1423d0567 88 03` after `add rbx,
   5→0.5, 6→0.5, 7..9→0, 10..13→0, 14→0.5, 15→1.5, 16→1.5, 17..22→0.5, 23..27→0). Kind→suffix table in `0x1423d5f50`
   (`mov dword [rbp+67h], 1312111Bh; mov dword [rbp+6Bh], 0A1514h`):
   `0→27(none), 1→17 _c, 2→18 _o, 3→19 _t, 4→20 _x, 5→21 _y, 6→10 _corner_360, 7→0 _straight`.
-- `0x1423d3c90` emits per kind:
+- `0x1423d3c90` emits per kind: **[drawing, 2026-12-31: read again. CONFIRMED: kinds 0 to 6 and 9, the tables `0x145586c10`/`c0f`/`c20`, the widths, the skips 26 and 27. ADDED: the links of a node are
+  in order of FALLING angle (`_t`: 0x1423d4023 to 0x1423d408d), so a piece, whose mesh lies at x above 0, fills the gap to the right of its link; `_c` takes the first link when the next lies 90 degrees from it in that
+  order (0x1423d3ee4 to 0x1423d3f21). The fan of kind 9 with its 15 special cases, the half pieces (`0x1423d4700`, `0x1423d5830`) and the double rows beside a square (`0x14248cf00`) are written out in
+  `docs/shared/fixes/ground-water-and-placement.md` (Anno 117's streets), used by `rust/files/src/streets_117/fans.rs`. WRONG: that `0x1423d2ad0` needs the protected target to be used: it hands it only the
+  comparison of five pairs (code, number); what the codes mean stays INFERRED.]**
   `0` nothing; `1` `0x1423d5b90(N,17,link from bin test,…)` (`_c`); `2` suffix 18 `_o`; `3` suffix 19 `_t`
   (finds link pair with bin==3); `4` suffix 20 `_x`; `5` suffix 21 `_y`; `6` suffix 10 `_corner_360`;
   `7` calls `0x1423d5b90(N, 0 _straight, first edge)` and again with second edge (two straight pieces along the two links);

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anno_crowd::cutting::people::Cutout;
 use anno_crowd::cutting::split::Run;
-use anno_files::cfg::Place;
+use anno_files::cfg::{Place, multiplied};
 use anno_files::destroyed_1800::Destroyed;
 use anno_files::game::{Game, Which};
 use anno_files::gate::Gate;
@@ -32,6 +32,7 @@ use anno_files::scene::{self, SCENE, Stand};
 use anno_files::sequence::Play;
 use anno_files::shakes_117::Shakes;
 use anno_files::stone_text::stone_text;
+use anno_files::street_bend::Bend;
 use anno_files::style_marks::Marks;
 use anno_files::surface::Mapping;
 use anno_files::surface_rules::SurfaceRules;
@@ -306,6 +307,40 @@ fn street(stands: &[Mount], opening: &Opening, game: &Game) -> Parts {
     let mut found = gathered("", &own, Place::default(), game);
     found.missing.retain(|own| !own.is_empty());
     found
+}
+
+/// The parts of the pieces that are laid along a curve. Each has a mesh of its own, which *making* gets.
+fn bends(all: &[(String, Bend)], opening: &Opening, making: &mut Making) -> Vec<Parts> {
+    let one = |(number, (cfg, bend)): (usize, &(String, Bend))| {
+        let mount = Mount {
+            cfg: cfg.clone(),
+            place: Place::default(),
+            joint: None,
+            label: "a street".into(),
+        };
+        let mut found = street(&[mount], opening, making.game);
+        for (at, part) in found.all.iter_mut().enumerate() {
+            let place = std::mem::take(&mut part.place);
+            if part.mesh.is_empty() {
+                // INFERRED: a decal is not bent. It stands where its middle lies on the curve.
+                let [x, _, z] = bend.turned([0.0, 0.0, 1.0], place.position[2]);
+                let half = x.atan2(z) / 2.0;
+                part.place = Place {
+                    position: bend.place(place.position),
+                    rotation: multiplied([0.0, half.sin(), 0.0, half.cos()], place.rotation),
+                    ..place
+                };
+                continue;
+            }
+            let name = format!("bend {number}.{at} of {}", part.mesh);
+            let mesh =
+                making.mesh(&part.mesh).map(|own| Rc::new(streets::bent(&own, &place, bend)));
+            making.meshes.insert(name.clone(), mesh);
+            part.mesh = name;
+        }
+        found
+    };
+    all.iter().enumerate().map(one).collect()
 }
 
 fn told_still(why: &&str) {
@@ -702,8 +737,14 @@ impl Model {
                     let last = (!goes.is_empty()).then(|| sent(name, opening, goes, game));
                     let stands = streets.iter().map(|own| own.stands.as_slice());
                     let stands = stands.filter(|own| !own.is_empty());
-                    let streets = stands.map(|own| street(own, opening, game));
-                    together(all.iter().map(one).chain(last).chain(streets).collect())
+                    let mut laid: Vec<Parts> =
+                        stands.map(|own| street(own, opening, game)).collect();
+                    if let Some(own) = &streets {
+                        laid.append(&mut bends(&own.bends, opening, &mut making));
+                    }
+                    // All streets are one object.
+                    let laid = (!laid.is_empty()).then(|| together(laid));
+                    together(all.iter().map(one).chain(last).chain(laid).collect())
                 }
             };
             let own = parts.all.iter().flat_map(|own| own.materials.iter());
@@ -1224,6 +1265,7 @@ impl Model {
         let first_block = self.blocks.len();
         opening_times::took("-");
         self.living = figure.and_then(|own| Living::join(self, own));
+        self.leaves_unheld(first);
         opening_times::took("joining what moves");
         let has_figure = self.living.is_some();
         for (at, places) in logos.iter().filter(|_| has_figure) {
@@ -1285,6 +1327,38 @@ impl Model {
             lacks.map(|own| format!(", {own}")).unwrap_or_default(),
             found.all.iter().filter(|own| !own.time_slices.is_empty()).count(),
             found.hidden
+        ));
+    }
+
+    /// A triangle with a corner that no bone holds shrinks to a point, from the corner *first* on. Both games divide by
+    /// the sum of the weights (`GetBoneWeightSum`, model_base.fxh of Anno 1800, functions_skinning.fxh of Anno 117):
+    /// 0 / 0 is no place, and the card draws no such triangle. Our shaders leave the corner where the mesh has it,
+    /// which may be far away: two bars stood out of the back of advisor_01.
+    fn leaves_unheld(&mut self, first: u32) {
+        use crate::figure::{EACH, held};
+        if self.living.is_none() {
+            return;
+        }
+        let is_unheld = |at: usize| {
+            let own = self.numbers.get(at * EACH..(at + 1) * EACH);
+            own.is_some_and(|own| held(&own[8..], &self.more, at).next().is_none())
+        };
+        let corners = first as usize..self.numbers.len() / EACH;
+        let unheld: HashSet<u32> =
+            corners.filter(|&at| is_unheld(at)).map(|at| at as u32).collect();
+        if unheld.is_empty() {
+            return;
+        }
+        let mut left = 0;
+        for own in self.first_like.as_chunks_mut::<3>().0 {
+            if own.iter().any(|at| unheld.contains(at)) {
+                *own = [own[0]; 3];
+                left += 1;
+            }
+        }
+        crate::journal::tells(&format!(
+            "{left} triangles are not drawn: no bone holds {} of their corners",
+            unheld.len()
         ));
     }
 
@@ -1800,6 +1874,112 @@ mod tests {
             let worn = own.add(("", &flat_square()), &Rc::new(vec![look]), &at, &mut making);
             assert_eq!(own.looks[worn.start].name, number.to_string());
         }
+    }
+
+    /// No side of a triangle of a portrait is longer than a third of the whole while it plays.
+    #[test]
+    #[ignore = "needs an installed game: ANNO_ONE, and the .cfg files of portraits in the file ANNO_WHICH"]
+    fn no_side_of_a_portrait_grows_long() {
+        use crate::figure::{EACH, held};
+        let game = std::env::var("ANNO_ONE").unwrap();
+        let shelf = crate::shelf::Shelf::read(game.as_ref()).unwrap();
+        let which = std::fs::read_to_string(std::env::var("ANNO_WHICH").unwrap()).unwrap();
+        let (mut all, mut bad) = (0, 0);
+        for file in which.lines() {
+            let model = match shelf.model(file, Default::default()) {
+                Ok(own) => own,
+                Err(why) => {
+                    println!("NOT OPENED {file}: {why}");
+                    continue;
+                }
+            };
+            let Some(living) = &model.living else {
+                println!("STILL {file}");
+                continue;
+            };
+            all += 1;
+            let mut used = model.first_like.clone();
+            used.sort_unstable();
+            used.dedup();
+            let bones_of = |at: usize| -> Vec<(usize, f64)> {
+                held(&model.numbers[at * EACH + 8..][..8], &model.more, at).collect()
+            };
+            let place = |bones: &[[f32; 16]], at: usize| {
+                let [x, y, z] = [0, 1, 2].map(|own| f64::from(model.numbers[at * EACH + own]));
+                let held = bones_of(at);
+                if held.is_empty() {
+                    return [x, y, z]; // as in scene_skinned.vert
+                }
+                let mut sum = [0.0; 3];
+                for (bone, weight) in held {
+                    let own = bones[bone].map(f64::from);
+                    for (axis, sum) in sum.iter_mut().enumerate() {
+                        let moved =
+                            own[axis] * x + own[axis + 4] * y + own[axis + 8] * z + own[axis + 12];
+                        *sum += weight * moved;
+                    }
+                }
+                sum
+            };
+            let mut sides = std::collections::BTreeSet::new();
+            for own in model.first_like.as_chunks::<3>().0 {
+                for (a, b) in [(own[0], own[1]), (own[1], own[2]), (own[2], own[0])] {
+                    sides.insert((a.min(b), a.max(b)));
+                }
+            }
+            let lies = |now: f64| -> std::collections::HashMap<u32, [f64; 3]> {
+                let bones = living.bones(now);
+                used.iter().map(|own| (*own, place(&bones, *own as usize))).collect()
+            };
+            let long = |all: &std::collections::HashMap<u32, [f64; 3]>, (a, b): (u32, u32)| {
+                let (a, b) = (all[&a], all[&b]);
+                (0..3).map(|own| (a[own] - b[own]).powi(2)).sum::<f64>().sqrt()
+            };
+            let first = lies(0.0);
+            let of = |axis: usize| {
+                let all = first.values().map(|own| own[axis]);
+                all.fold([f64::MAX, f64::MIN], |own, x| [own[0].min(x), own[1].max(x)])
+            };
+            let size = (0..3).map(|own| of(own)[1] - of(own)[0]).fold(0.0, f64::max);
+            let mut found = std::collections::HashMap::new();
+            for step in 0..160 {
+                let now = f64::from(step) * 0.25;
+                let all = lies(now);
+                for &side in &sides {
+                    let more = long(&all, side);
+                    let most = found.entry(side).or_insert((0.0, 0.0));
+                    if more > most.0 {
+                        *most = (more, now);
+                    }
+                }
+            }
+            // A staff or a rope has sides as long as that from the start.
+            let grows = |own: &((u32, u32), (f64, f64))| {
+                own.1.0 > 0.3 * size && own.1.0 > 1.5 * long(&first, own.0)
+            };
+            let mut off: Vec<_> = found.into_iter().filter(grows).collect();
+            off.sort_by(|a, b| b.1.0.total_cmp(&a.1.0));
+            println!(
+                "{} {file}: size {size:.2}, {} of {} sides grow long",
+                if off.is_empty() { "OK" } else { "BAD" },
+                off.len(),
+                sides.len()
+            );
+            bad += usize::from(!off.is_empty());
+            for ((a, b), (more, now)) in off.into_iter().take(8) {
+                let all = lies(now);
+                for at in [a, b] {
+                    println!(
+                        "   corner {at}: {more:.2} long at {now:.2} s, from {:.2?} to {:.2?}, held by {:?}",
+                        first[&at],
+                        all[&at],
+                        bones_of(at as usize)
+                    );
+                }
+            }
+        }
+        println!("{bad} of {all}");
+        assert_eq!(bad, 0);
     }
 
     #[test]
