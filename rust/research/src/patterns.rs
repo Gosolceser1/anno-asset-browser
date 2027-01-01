@@ -37,6 +37,11 @@ impl Pattern {
             && self.0.iter().zip(data).all(|(own, byte)| own.is_none_or(|own| own == *byte))
     }
 
+    /// Does it stand at *address*?
+    pub fn is_at(&self, exe: &Exe, address: u64) -> bool {
+        exe.offset(address).is_some_and(|at| self.fits(&exe.data[at..]))
+    }
+
     /// Where the code of an exe fits.
     pub fn places(&self, exe: &Exe) -> Vec<u64> {
         exe.search(true, |range, section| {

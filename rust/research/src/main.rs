@@ -2,27 +2,35 @@
 mod about;
 mod apart;
 mod archives;
+mod asset;
 mod blocks;
 mod brief;
 mod called;
 mod callers;
+mod calls;
 mod carried;
 mod census;
 mod classes;
 mod code;
+mod consumers;
+mod copies;
 mod crosscheck;
 mod database;
 mod decode;
+mod every;
 mod exe;
 mod fields;
 mod flow;
 mod formula;
+mod groups;
 mod instruction;
 mod kinds;
 mod known;
 mod lacks;
 mod leads;
 mod lift;
+mod many;
+mod map;
 mod matching;
 mod meant;
 mod named;
@@ -30,17 +38,21 @@ mod notes;
 mod numbers;
 mod patterns;
 mod proof;
+mod property;
 mod records;
 mod said;
 mod serializers;
 mod settings;
 mod shown;
+mod sign;
+mod slice;
 mod sources;
 mod states;
 mod sweeps;
 mod tags;
 mod takers;
 mod text;
+mod together;
 mod twins;
 mod uses;
 mod word;
@@ -67,7 +79,24 @@ First of all, one question for everything (one to three seconds):
                                                  code that has its number
     anno_research both about 0x14348c290         the same of an address: who uses it, notes and code
                                                  Night* or *Timespans: all that begin or end so; --all: also
-                                                 the files of all objects; --limit 200: shows more
+                                                 the files of all objects and the texts that only hold the
+                                                 word; --limit 200: shows more; --brief: a dozen lines,
+                                                 without samples
+    anno_research 117 asset 38158                an asset, whole: every property that it carries, each tag
+                                                 with its value and from whom it is (the asset, its base, its
+                                                 template, the default), * where it differs from the default,
+                                                 and what a number or a choice in it means. --only Building:
+                                                 that property; --changed: only the *; --brief: the head and
+                                                 the first of its own values
+    anno_research 117 property InfoTipBalancing  a property, whole: of each tag its type, choices, limits and
+                                                 default, the studio's sentence, how many assets say it and
+                                                 what most say, the function of the exe that takes it and its
+                                                 field, and who of us names it. --field 0x18: which tag that
+                                                 field is; --brief: the first ten
+    anno_research 117 copy <folder>              are the settings files copied there still the game's?
+    anno_research 117 settings <game> <folder rust> <out.tsv> [said]  the same for every tag of the game in
+                                                 one table (docs/<game>/engine/names); said: with the studio's
+                                                 sentences, which stay out of the repository
 
 In the exe:
     anno_research 117 text \"Eye Adaptation\"      strings that hold the text, and the code that uses them
@@ -111,6 +140,19 @@ In the exe:
     anno_research 117 pattern 488b01ba????????ff5018 ...  code with these bytes, ?? being any: in another
                                                  build, or where the same is done again; what stands in
                                                  the open parts, and where they lead
+    anno_research 1800 map                       every group of settings with its number, its getters, its
+                                                 fields and who uses each, once for a build of the game, into
+                                                 tools/<exe>.map; `short` then names settings at their places:
+                                                 f[r2 + 0x5c]{Walking.LeaningMaxAngle};
+                                                 --plain: without. The file can be deleted at any time: it is
+                                                 made again when it is needed (--map: another place for it)
+    anno_research 1800 consumers Walking/LeaningMaxAngle ...   which functions use a setting, and the
+                                                 line of each that does; without the tag every field
+                                                 of the group. What could not be followed is counted;
+                                                 --brief: the first few
+    anno_research 117 sign 0x1426525f0 ...       the fewest bytes from there on that stand nowhere else, ??
+                                                 for what an update moves: put beside an address in our
+                                                 notes, `pattern` finds the place again in a newer exe
     anno_research 117 number 57.2957795 ...      where a number stands as a constant, and the code that
                                                  takes it
     anno_research 117 class 0x144f7e3c0          a table of functions (one for each class): who names it,
@@ -140,6 +182,16 @@ In the other exe (about five seconds):
 
 Fields of a structure, also those below 0x80:
     anno_research 1800 readers 0x20 0x24 0x28    functions that load floats from all these offsets
+    anno_research 1800 readers --any 0x28 0x2c   functions that use all of them through one register in any
+                                                 width, each with its lines in short
+    anno_research 1800 callers 0x140401a70 --uses [--field 0x10]
+                                                 what the callers do with what it gives back: which fields
+                                                 they read and write, and which numbers they compare with
+    anno_research 1800 short 0x141c17090 --to 0x141c17200
+                                                 only the lines that the value there is made of;
+                                                 --from <address>: what is made of it
+    short, code, callers, sign, consumers, about, asset and property take several in one start, `@<file>`
+    the first word of each line of a file; --out <folder>: each answer into a file of its own, one line each
     anno_research 1800 storers 0x40 0x50 0x5c    functions that store to all these offsets
     anno_research 1800 writers 0x4d7c            all code that writes to an offset
     anno_research 1800 global 0x1462bc700 0x1b8 [bytes]  who reads and writes an offset of the thing
@@ -203,6 +255,18 @@ struct Options {
     depth: usize,
     is_all: bool,
     is_bare: bool,
+    is_brief: bool,
+    is_changed: bool,
+    /// Without the names of settings.
+    is_plain: bool,
+    /// Any width, not only floats; what callers do with what comes back.
+    is_any: bool,
+    is_uses: bool,
+    /// The file of the map of settings.
+    map: Option<PathBuf>,
+    way: Option<slice::Way>,
+    only: Option<String>,
+    field: Option<u64>,
 }
 
 impl Options {
@@ -210,6 +274,9 @@ impl Options {
         let (mut plain, mut exe, mut out, mut other) = (Vec::new(), None, None, None);
         let (mut span, mut limit) = (None, 60);
         let (mut depth, mut is_all, mut is_bare) = (6, false, false);
+        let (mut is_plain, mut is_any, mut is_uses) = (false, false, false);
+        let (mut map, mut way) = (None, None);
+        let (mut is_brief, mut is_changed, mut only, mut field) = (false, false, None, None);
         while let Some(word) = words.next() {
             let mut next = || words.next().ok_or(format!("{word}: a value is missing"));
             match word.as_str() {
@@ -220,6 +287,16 @@ impl Options {
                 "--depth" => depth = address(&next()?)? as usize,
                 "--all" => is_all = true,
                 "--bare" => is_bare = true,
+                "--brief" => is_brief = true,
+                "--changed" => is_changed = true,
+                "--plain" => is_plain = true,
+                "--any" => is_any = true,
+                "--uses" => is_uses = true,
+                "--map" => map = Some(PathBuf::from(next()?)),
+                "--to" => way = Some(slice::Way::To(address(&next()?)?)),
+                "--from" => way = Some(slice::Way::From(address(&next()?)?)),
+                "--only" => only = Some(next()?),
+                "--field" => field = Some(address(&next()?)?),
                 "--limit" => limit = whole(&next()?)?.try_into().map_err(|_| "--limit: below 0")?,
                 _ => plain.push(word),
             }
@@ -231,17 +308,58 @@ impl Options {
         if !matches!(game.as_str(), "117" | "1800" | "both") {
             return Err(format!("{game}: the games are 117 and 1800"));
         }
-        let values: Vec<String> = plain.collect();
-        if values.is_empty() && !matches!(what.as_str(), "sections" | "database") {
+        let values = many::values(plain.collect())?;
+        if values.is_empty() && !matches!(what.as_str(), "sections" | "database" | "map") {
             return Err(format!("{what}: what to look for is missing"));
         }
-        Ok(Self { game, what, values, exe, out, other, span, limit, depth, is_all, is_bare })
+        Ok(Self {
+            game,
+            what,
+            values,
+            exe,
+            out,
+            other,
+            span,
+            limit,
+            depth,
+            is_all,
+            is_bare,
+            is_brief,
+            is_changed,
+            is_plain,
+            is_any,
+            is_uses,
+            map,
+            way,
+            only,
+            field,
+        })
     }
 
     fn path(&self) -> Result<PathBuf, String> {
         match &self.exe {
             Some(path) => Ok(path.clone()),
             None => project_exe(&format!("Anno{}.exe", self.game)),
+        }
+    }
+
+    /// The file of the map: where --map says, beside the exe, or in the project's tools for that of the installed game,
+    /// whose folder nobody writes into.
+    fn map_file(&self, path: &Path) -> PathBuf {
+        let tools = project().ok().map(|own| own.join("tools"));
+        let is_ours = path.parent().is_some_and(|own| own.ends_with("tools"));
+        let tools = tools.filter(|_| !is_ours);
+        self.map.clone().unwrap_or_else(|| map::file(path, tools.as_deref()))
+    }
+
+    /// The values as questions of their own, *at_once* of them together.
+    fn asked(&self, at_once: usize) -> many::Asked<'_> {
+        many::Asked {
+            game: &self.game,
+            what: &self.what,
+            values: &self.values,
+            out: self.out.as_deref(),
+            at_once,
         }
     }
 
@@ -302,9 +420,68 @@ fn about(options: &Options) -> Result<String, String> {
             Ok(about::Asked { number: number.into(), folder: installed_folder(number)?, exe })
         })
         .collect::<Result<Vec<_>, String>>()?;
+    if let Some(own) = games.iter().find(|own| own.number == "1800") {
+        map::load(&Exe::open(&own.exe)?, &options.map_file(&own.exe));
+    }
     let project = project()?;
-    let one = |own: &String| about::told(own, &games, &project, options.is_all, options.limit);
-    options.values.iter().map(one).collect()
+    let how = about::How {
+        is_all: options.is_all,
+        is_brief: options.is_brief,
+        limit: if options.is_brief { 0 } else { options.limit },
+    };
+    let none = |_: &str, _: &str| String::new();
+    many::told(&options.asked(1), |own| about::told(own, &games, &project, &how), none)
+}
+
+/// Properties with all their tags.
+fn property(options: &Options) -> Result<String, String> {
+    let how = property::How { field: options.field, is_brief: options.is_brief };
+    let named = every::named(&project()?.join("rust"))?;
+    let mut told = String::new();
+    for number in ["1800", "117"].into_iter().filter(|own| [own, "both"].contains(&&*options.game))
+    {
+        let game = anno_files::game::Game::open(&installed_folder(number)?)?;
+        let exe = match &options.exe {
+            Some(path) => Exe::open(path)?,
+            None => installed(number)?,
+        };
+        // The map is there for Anno 1800 only.
+        if number == "1800"
+            && let Some(path) = options.exe.clone().or_else(|| installed_exe("Anno1800.exe"))
+        {
+            map::load(&exe, &options.map_file(&path));
+        }
+        let none = |_: &str, _: &str| String::new();
+        let one = |own: &str| property::told(&game, &exe, &named, own, &how);
+        told += &many::told(&many::Asked { game: number, ..options.asked(1) }, one, none)?;
+    }
+    Ok(told)
+}
+
+/// Are the copies in these folders still what the game has?
+fn copies(options: &Options) -> Result<String, String> {
+    let folder = installed_folder(&options.game)?;
+    options.values.iter().map(|own| copies::told(Path::new(own), &folder)).collect()
+}
+
+/// Assets with all that they have and from whom.
+fn asset(options: &Options) -> Result<String, String> {
+    let how = asset::How {
+        only: options.only.as_deref(),
+        is_changed: options.is_changed,
+        is_brief: options.is_brief,
+    };
+    let mut told = String::new();
+    for number in ["1800", "117"].into_iter().filter(|own| [own, "both"].contains(&&*options.game))
+    {
+        let game = anno_files::game::Game::open(&installed_folder(number)?)?;
+        let files = asset::Files::read(&game)?;
+        let known = asset::Known::of(&files)?;
+        let none = |_: &str, _: &str| String::new();
+        let one = |own: &str| Ok(known.told(whole(own)?, &how));
+        told += &many::told(&many::Asked { game: number, ..options.asked(1) }, one, none)?;
+    }
+    Ok(told)
 }
 
 /// The likely twins of functions in the other game, or in another build. `@<file>`: from the lines of a file, each
@@ -351,6 +528,7 @@ fn address(text: &str) -> Result<u64, String> {
 
 /// So many found lines are shown with their instruction in words.
 const WORDED: usize = 400;
+const TOGETHER: usize = 8; // functions that are read at once
 const CARRIED: &str = "carried"; // a use that only Binary Ninja's database knows
 const LEAD: &str = "carried: no bytes of that function show the address, an earlier instruction \
                     worked it out. A lead from Binary Ninja's database: read the function.\n";
@@ -385,6 +563,12 @@ fn run() -> Result<String, String> {
         }
         return about(&options);
     }
+    match options.what.as_str() {
+        "asset" => return asset(&options),
+        "property" => return property(&options),
+        "copy" => return copies(&options),
+        _ => {}
+    }
     if let Some(told) = in_archives(&options) {
         return told;
     }
@@ -402,6 +586,9 @@ fn run() -> Result<String, String> {
     let path = options.path()?;
     known::load(&path);
     carried::load(&path);
+    if !options.is_plain && options.game == "1800" && options.what == "short" {
+        map::load(&exe, &options.map_file(&path));
+    }
     let mut told = String::new();
     let mut lines = Lines { exe: &exe, span: options.span, lines: Vec::new() };
     match options.what.as_str() {
@@ -423,17 +610,17 @@ fn run() -> Result<String, String> {
         "differ" => return differ(&exe, &options),
         "number" => return number(&exe, &options),
         "code" => {
-            for value in &options.values {
-                told += &shown::function(&exe, &path, address(value)?)?;
-            }
-            return Ok(told);
+            let one = |own: &str| shown::function(&exe, &path, address(own)?);
+            return each(&exe, &options, one);
         }
         "short" => return in_short(&exe, &options),
         "callers" => {
-            let wanted: Vec<u64> =
-                options.values.iter().map(|own| address(own)).collect::<Result<_, _>>()?;
             let limit = options.limit.min(24);
-            return wanted.into_iter().map(|own| callers::told(&exe, own, limit)).collect();
+            let field = options.field.map(|own| own as i64);
+            return each(&exe, &options, |own| match options.is_uses {
+                true => callers::uses(&exe, address(own)?, field, options.limit),
+                false => callers::told(&exe, address(own)?, limit),
+            });
         }
         "run" => {
             let [function, given @ ..] = &options.values[..] else { return Err(HELP.into()) };
@@ -450,6 +637,10 @@ fn run() -> Result<String, String> {
                 lines.add(one.address, &format!("{} {}", one.what, field(one.offset)));
             }
         }
+        "readers" if options.is_any => {
+            let offsets = offsets(&options.values)?;
+            return Ok(together::told(&exe, &offsets, options.span, options.limit));
+        }
         "readers" => {
             return Ok(functions(&fields::loading(&exe, &offsets(&options.values)?), &options));
         }
@@ -464,6 +655,24 @@ fn run() -> Result<String, String> {
                     lines.add(place, &pattern.told(&exe, place).join(", "));
                 }
             }
+        }
+        "map" => {
+            if options.game == "117" {
+                return Err("Anno 117 is not followed yet".into());
+            }
+            return map::write(&exe, &options.map_file(&path));
+        }
+        "consumers" => {
+            if options.game == "117" {
+                return Err("Anno 117 is not followed yet".into());
+            }
+            let notes = our_notes(&options);
+            let none = |_: &str, _: &str| String::new();
+            let one = |own: &str| consumers::told(&exe, own, &notes, options.is_brief);
+            return many::told(&options.asked(1), one, none);
+        }
+        "sign" => {
+            return each(&exe, &options, |own| Ok(sign::told(&exe, address(own)?)));
         }
         "tag" => return tag(&exe, &options),
         "twin" => return twin(&exe, &options),
@@ -512,16 +721,41 @@ fn run() -> Result<String, String> {
     Ok(told)
 }
 
+/// What our notes say of the functions of the game that is asked.
+fn our_notes(options: &Options) -> notes::Notes {
+    project().map_or_else(
+        |_| notes::Notes::default(),
+        |folder| {
+            notes::Notes::read(&folder, options.game == "117", &about::LISTS, &about::NOT_OURS)
+        },
+    )
+}
+
 /// Whole functions in short, with what our notes say of those that they call.
 fn in_short(exe: &Exe, options: &Options) -> Result<String, String> {
-    let wanted = options.values.iter().map(|own| address(own)).collect::<Result<Vec<_>, _>>()?;
-    let notes = match project() {
-        Ok(folder) => {
-            notes::Notes::read(&folder, options.game == "117", &about::LISTS, &about::NOT_OURS)
-        }
-        Err(_) => notes::Notes::default(),
+    let notes = our_notes(options);
+    let is_bare = options.is_bare || options.way.is_some();
+    let one = |own: &str| {
+        let told = brief::told(exe, address(own)?, &notes, is_bare)?;
+        options.way.map_or(Ok(told.clone()), |way| slice::told(&told, way))
     };
-    wanted.into_iter().map(|own| brief::told(exe, own, &notes, options.is_bare)).collect()
+    let head = |own: &str, _: &str| {
+        address(own).map_or(String::new(), |own| many::function(exe, own, &notes))
+    };
+    many::told(&options.asked(TOGETHER), one, head)
+}
+
+/// The same question for each of the addresses.
+fn each(
+    exe: &Exe,
+    options: &Options,
+    one: impl Fn(&str) -> Result<String, String> + Sync,
+) -> Result<String, String> {
+    let notes = if options.out.is_some() { our_notes(options) } else { notes::Notes::default() };
+    let head = |own: &str, _: &str| {
+        address(own).map_or(String::new(), |own| many::function(exe, own, &notes))
+    };
+    many::told(&options.asked(TOGETHER), one, head)
 }
 
 /// The answer of a search in the archives; none if another one is wanted.
@@ -531,6 +765,11 @@ fn in_archives(options: &Options) -> Option<Result<String, String>> {
         ("index", [folder, out]) => archives::index(folder, out),
         ("census", [folder, out]) => archives::census(folder, out),
         ("lacks", [folder, out]) => lacks::write(folder, out),
+        ("settings", [folder, rust, out, how @ ..]) if how.len() < 2 => {
+            let is_told = how.first().is_some_and(|own| *own == Path::new("said"));
+            options.open().and_then(|exe| every::write(folder, &exe, rust, out, is_told))
+        }
+        ("settings", _) => Err("wanted: the folder of a game, our folder rust, a file".into()),
         ("sweep", [what, folder, out]) => sweeps::write(&what.to_string_lossy(), folder, out),
         ("sweep", _) => Err("wanted: meshes, materials, cloth or effects, the folder of a game, a file".into()),
         ("lacks", _) => Err("wanted: the folder of a game and the file to write".into()),

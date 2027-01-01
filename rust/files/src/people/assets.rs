@@ -394,7 +394,7 @@ impl Assets {
                 config =
                     down(&node, &["values", "globalconfig", "sequenceevents"]).cloned().or(config);
             }
-            said.base = Some(entry.base).filter(|&base| base != -1);
+            said.base = Some(entry.base).filter(|&base| base != assets::NO_BASE);
             said.template = cut(entry.template_start, entry.template_end).into_owned();
             own.all.insert(entry.guid, said);
         }

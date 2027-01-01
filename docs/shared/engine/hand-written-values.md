@@ -1022,7 +1022,7 @@ path, ending and name. No asset number, no value of an exe and no formula of a g
 | condition.rs, census.rs | dark, small, stretched, flat | none | OWN: when the debug report names something as odd |
 | lighting.rs `SLIDERS`, look.rs, emblem.rs, colored.rs, card.rs, hint.rs | ends of sliders, colours, sizes, times | none | OWN: the window |
 | street_way_117.rs `LENGTH`, `FOLLOW`, `SHARE`; street_way.rs `REACH`, `MARGIN`, `WEIGHT`, `STEP`; town.rs `LASTS`; plot.rs `TOUCHES` (2026-12-30) | addresses with their bytes | the exe | places: the numbers are read there |
-| street_way.rs `FAR` 150; town.rs `ROW` 60; streets.rs colours | tiles | none | OWN: how far one pull goes at most |
+| street_way.rs `FAR` 150; town.rs `ROW` 60; streets.rs colours; plot.rs `RIM`, `HOUSE`, `LAID`, `MAY`, `MAY_NOT` (2026-12-31) | tiles; colours of our lines over the ground | none for the lengths; for the colours the game has `ColorConfig` > `BuildColors` and ghost colours, NOT READ for these lines. Since 2026-12-31 the frame pulled over several buildings and the border of the chosen ones take `MultiMoveColors` (field.rs `ManyColors`; 1800 `0x1402868c0`, `0x1402863b1`; 117 `0x142fe2514`, `0x142fe26f0`), `HOUSE` only where that is NOT FOUND | OWN: how far one pull goes at most; what may lie there, what may not, what is laid |
 | sounds.rs `DONE`, `EVENTS` (2026-12-30) | names of the lists of `SoundEmitter` | assets.xml | names of the data: which line of the menu Sound a list gets |
 | beside.rs, near.rs, used.rs, report.rs, patched.rs | how many are named, how alike two words are, widths | none | OWN: the window |
 | the rest | messages, keys and styles of Windows | Windows | FORMAT |

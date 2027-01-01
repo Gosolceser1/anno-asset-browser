@@ -628,7 +628,7 @@ impl State {
         let chain = self.scenes.chain().and_then(|own| own.asked);
         let game = short(which).into();
         let (streets, trees) = self.floor();
-        let own = Kept { game, stands, chain, streets, trees };
+        let own = Kept { game, stands, chain, streets, trees, joins: None };
         match std::fs::write(&to, own.text()) {
             Ok(()) => self.saved("Scene saved", &to),
             Err(why) => self.tells("The scene was not saved", &format!("{}: {why}", to.display())),
@@ -645,7 +645,7 @@ impl State {
         };
         let read = std::fs::read_to_string(&file);
         let read = read.map_err(|own| format!("{}: {own}", file.display()));
-        let Kept { game, stands: mut all, chain, streets, trees } =
+        let Kept { game, stands: mut all, chain, streets, trees, .. } =
             match read.and_then(|own| Kept::read(&own)) {
                 Ok(own) => own,
                 Err(why) => return self.tells("The scene was not opened", &why),

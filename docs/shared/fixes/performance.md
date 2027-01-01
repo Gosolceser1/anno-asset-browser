@@ -1413,6 +1413,23 @@ built, tested and drew beside all of them, up to four at a time). Private memory
   did not tell the card's memory once, at the end of one object in round 2, and the tool made no mean of that round. It now takes the mean of what was told and says how often nothing was (`rust/bench/src/leaks.rs`).
 - NOT CHECKED: Anno 1800 with large objects, and an hour in one go.
 
+**Both games by turns, before v0.0.20: nothing grows but perhaps the private memory, and three rounds are too few to say** (`checks`, 2026-12-31, 22:11 to 22:26; main with the branches of all helpers that wait for a merge; on no
+screen, with settings of its own; other chats built beside it). One round: in Anno 1800 three large objects (`heavy_04`, the palace, `heavy_10`), then the chain Bread as a scene and "Build on one ground"; in Anno 117 the
+Hippodrome, `theatre_01`, `forest_wood`, then the same with Porridge. The queue ended the run after 15 minutes, in round 4. No step went wrong, nothing stopped. In MB, always at the same moment, the end of the half:
+
+| | Round | Private | In use | Card | Handles | Threads |
+| --- | --- | --- | --- | --- | --- | --- |
+| Porridge, Anno 117 | 1 | 5,936 | 3,058 | 2,596 | 618 | 32 |
+| | 2 | 6,049 | 2,666 | 2,596 | 618 | 31 |
+| | 3 | 6,139 | 2,363 | 2,827 | 618 | 31 |
+| Bread, Anno 1800 | 2 | 4,752 | 3,298 | 1,227 | 618 | 31 |
+| | 3 | 4,829 | 2,863 | 1,249 | 618 | 31 |
+
+- Private memory is 77 to 113 MB higher in each round. OPEN: whether it goes on. In the hour of 2026-12-29 it rose until about round 8 and stayed there; at the third large object of Anno 1800 it did not rise (4,378, 4,508 and
+  4,484 MB in rounds 2 to 4). The hour on the program that becomes v0.0.20 decides it: 12 rounds.
+- The highest moment is the Hippodrome opened after the scene of Anno 1800: 12.0 GB private, 6.1 GB in use, 6.0 GB of the card, for about 20 s.
+- How: `quietly unseen --long` with the tour `hour_both.txt` (the chat folder of `checks`), Windows asked every 10 s from outside. The first four minutes were not measured.
+
 **Second mend (D3, 2026-12-28): which corners each block of a model has is found by all cores.** `Reach::new` (`rust/render/src/reach.rs`) sorted the corners of every block; now a list of who was seen last does it
 without sorting, and the blocks are shared out among the cores (`rust/render/src/cores.rs`, from 100,000 corners on; below that one core does it). `Alike::new` (`gather.rs`) goes the same way, without a gain that shows.
 

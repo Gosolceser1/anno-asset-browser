@@ -49,6 +49,15 @@ fn wait(id: &str, seconds: f64, out: Option<&Path>) -> Result<(), String> {
     Ok(())
 }
 
+/// The folder `tools`, with the games' exes: this program lies in `tools/dev`.
+fn tools() -> Result<PathBuf, String> {
+    let own = std::env::current_exe().map_err(|error| error.to_string())?;
+    let dev = own.parent().filter(|one| one.ends_with("dev"));
+    dev.and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .ok_or_else(|| format!("{}: it must lie in the folder tools/dev", own.display()))
+}
+
 fn ask() -> Result<(), String> {
     let (mut game, mut seconds, mut out, mut background) = (String::new(), 60.0, None, false);
     let mut words = std::env::args().skip(1).peekable();
@@ -79,13 +88,14 @@ fn ask() -> Result<(), String> {
     }
     // It takes minutes, and all short questions of the others would wait behind it.
     background |= words.iter().any(|word| word == "in=all");
+    let tools = tools()?;
     let now =
         SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |time| time.as_nanos());
     let id = format!("{now:020}-{}", std::process::id());
     let queue = folder().join("waiting");
     std::fs::create_dir_all(&queue).map_err(|error| format!("{}: {error}", queue.display()))?;
     let half = queue.join(format!("{id}.half"));
-    std::fs::write(&half, written(&id, &game, background, &words))
+    std::fs::write(&half, written(&id, &game, &tools, background, &words))
         .and_then(|()| std::fs::rename(&half, queue.join(format!("{id}.job"))))
         .map_err(|error| format!("{}: {error}", queue.display()))?;
     if background {

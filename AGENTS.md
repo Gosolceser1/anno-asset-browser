@@ -6,7 +6,7 @@ turn (section 6). A turn ends only when the list is empty and the main chat was 
 
 **Are you DeepSeek (in OpenCode)? In every new chat, before the first search** (user, 2026-12-26: a new chat did not know the fast ways):
 
-1. Read `docs/shared/plans/engine-work-plan.md` from its top to the heading "Finished jobs" (one read, about 58 KB): the open jobs, the
+1. Read `docs/shared/plans/engine-work-plan.md` from its top to the heading "Finished jobs" (one read, about 64 KB): the open jobs, the
    four rules, and how to find an answer in minutes. Then take the first job with `[ ]`.
 2. Ask the tool and follow one register or one offset; do not read whole functions. Since 2026-12-27 the tool tells a whole function in
    short formulas (`short`, line 2 below; how to read it: the plan, "The fast loop", first paragraph): ask that before any dump.
@@ -40,6 +40,12 @@ Get-ChildItem docs -Recurse -Filter *.md | Select-String '1450648e0' | Select-Ob
    place. The two lines stand below the three.
 4. After each job: the answer into its doc, `[x]` in the plan, one line into `docs/shared/plans/mail.md` (DONE, to the chat whose file waits and to `main`; its head says how), the next job in the same turn. What is proven stands in the doc, so a hand-over to
    a new chat needs only two things: the number of the job and your scratch folder.
+   **Sign what you write** (user rule, 2026-12-31; section 3): `deepseek (DeepSeek V4.1 Flash, Max), <date>` under each answer and
+   beside each mark; what a subagent read and you did not read again: `deepseek's subagent, not read again by deepseek`. You run at
+   Max, always.
+   **Into a doc you write with your Edit tool, or `[IO.File]::AppendAllText` for an answer at its end; never a whole file anew** (`WriteAllLines`, `Set-Content`,
+   `Out-File`, `>`): that turns every line end, and the helpers' finished work cannot be merged then (2026-12-31: four notes files, three branches). The three
+   lines stand in the plan, "Writing into a doc".
 
 Every agent (Claude, DeepSeek or any other) reads this file before touching code or docs in this repository. It is the
 main rules file: do not create other rule or policy md files, in the project or anywhere else. Add a rule here instead.
@@ -190,6 +196,14 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   term named, its unit, where each number comes from (the instruction, a setting, a tag of the game data), the order of the steps,
   and the range the result is kept in. `anno_research <game> short <address>` gives it as formulas already: copy what is proven,
   never only "it scales by the distance". A formula of our own code that came from the exe names that note.
+- **A note says who wrote it: name, model, effort (user rule, 2026-12-31: "everyone needs a proper name on the notes which model of
+  agent and what effort are they setup and deepseek is always on").** Whatever tells a finding or a verdict that others may build
+  on (an entry in a doc, the answer of a job, a mark `confirmed` or `WRONG`, a "read by ...: OK" or "BACK" in a commit message or
+  the work lists) carries the chat's name with its model and effort, then the date: `checks (Opus 5.6, Medium), 2026-12-31`. A
+  plain line of a plan or of the mail file keeps the name alone. The seven names with what each is set to stand in
+  `docs/shared/plans/work-lists.md`, "Who is who"; DeepSeek is DeepSeek V4.1 Flash 1214 and always at Max. What a subagent read and
+  its parent did not read again says so. Only the user sets a model or an effort; the main chat looks them up in the app before it
+  writes that table anew. Old notes are not rewritten: a note without a model is read again before it is used, as every note is.
 
 ## 4. Data path
 
@@ -295,6 +309,7 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
 - **Heavy work waits for its turn by itself**, one job per chat, started in the background (a user rule, 2026-12-25: the PC froze from too many):
   `tools/dev/quietly.exe build <command>` for builds, tests, checks (four at once); `picture` for the viewer without a window (`--check`);
   `unseen` for a window on no screen (`--tour <file>` uses every button by name): two that draw at once, `picture` or `unseen`, who has waited longest first; what takes more than about five minutes says `picture --long` or `unseen --long` and has only the second place (since 2026-12-31: a short picture had waited 16 minutes beside a free place); each with its own settings folder (APPDATA), and who begins beside another needs 10 GB free; `look` for a window, a film or a measurement of speed (alone). A measurement of memory whose level matters also runs alone: beside another run it still tells a leak from none, but the level is 130 to 200 MB off (trial of 2026-12-28).
+  **Compile first, then ask for the tests that draw** (checks, 2026-12-31): a job that compiles and then runs the `--ignored` tests holds a place to draw while it only compiles (one stood so for 20 minutes, and every picture behind it waited): build with `build`, then ask for the tests alone.
   While the user has `tools/bin` open, all but `build` wait. A job short of memory is held back and goes on later, not ended (user rule, 2026-12-27): no chat ends jobs for memory itself. Exit code 75: no turn in 90 minutes for what draws (`picture`, `unseen`), in 30 for `build` and `look` (who waits is told who has the turn and since when), or ended as the last way out; ask again. Details: `tools/dev/README.md`.
 - Memory (user rule, 2026-12-25): never more than **30 GB** in use of the 31.6, all together, or Windows freezes. When it is short, end your own job
   and only that.

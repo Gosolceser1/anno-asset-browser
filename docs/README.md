@@ -76,6 +76,7 @@ Binary Ninja. Look here first when you search for something in an exe.
 | `ANNO<game>-NAMES-FILES.md` | Files that the code names |
 | `ANNO<game>-NAMES-MESSAGES.md` | Errors, logs, labels |
 | `ANNO<game>-NAMES-CLASSES.md` | The few classes whose names are not scrambled, with their function tables |
+| `ANNO<game>-PROPERTIES.tsv` | Every gameplay property of the game's `properties.xml` with the functions of the exe that take its name: tag, text, place, function, register, field, reader (an index written by a tool on 2026-12-28; a lead, read the code again before you cite it) |
 
 - From a name to its code: search the word, then go to the function in Binary Ninja (key G, paste the address).
 - From an unknown function to its meaning: search its address, `sub_143212c80` as `0x143212c80`, in all five files.

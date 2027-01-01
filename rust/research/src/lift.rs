@@ -145,6 +145,13 @@ fn form(code: &Code) -> Form {
 }
 
 impl<'a> Lifter<'a> {
+    /// *apart*: small functions that are not read where they are called.
+    pub fn with(exe: &'a Exe, apart: &[u64]) -> Self {
+        let mut own = Self::new(exe);
+        own.small.extend(apart.iter().map(|own| (*own, None)));
+        own
+    }
+
     pub fn new(exe: &'a Exe) -> Self {
         Self {
             exe,

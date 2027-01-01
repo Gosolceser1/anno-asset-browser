@@ -154,11 +154,11 @@ Participant sections merged from the former ANNO1800-PARTICIPANTS-AI-MAP.md (mig
     UI registration `0x1431b7380`) carries string properties `SessionIcon`, `BuildingName`, `IncidentIcon`, `WorkforceIcon`,
     `ProductivityPercentage` etc., no camera or model field — [PROVEN UI properties].
   - The only live picture-camera resource found is for **character Portrait assets, not buildings**:
-    `PortraitCameraAmbientConfig` reader `0x1423343f0` reads `AmbientName` and `CamFile` (`CamFile -> [rdi+8]`);
+    `PortraitCameraAmbientConfig` reader `0x1423343f0` reads `AmbientName` and `CamFile` (`CamFile -> [rdi+8]`); **[Job 293, confirmed/refined 2026-12-31: `0x1423343f0` is the defaults/template reader (reads default item into 0x1423342f0; also VideoPresentation/Idle/Talk sequences); `0x142334c70` is the full Portrait asset reader (Idle/Talk sequences, PortraitName/Color, 2 VideoPresentation entries +0x30, 36 PortraitCameraAmbientConfig entries +0x50 stride 24, IsFemale +0x3b0; not "IdleSequences only")]**
     `0x142334c70` reads `IdleSequences` (only class via `0x14008c250`/`0x14008b280`). 44 `<PortraitCameraAmbientConfig>`
     elements in main `assets.xml` (88 open/close tag lines) are all inside `<Template>Portrait</Template>` assets. 84
-    `data/config/portraitcam/*.portraitcam*` files (132 B each; real shipped names include `default.portraitcamleft`/
-    `default.portraitcamright`; `default.portraitcam` appears only as a default path string in `properties.xml:11088`;
+    `data/config/portraitcam/*.portraitcam*` files (132 B each; **[Job 293, 2026-12-31: 84 files count confirmed, sizes NOT all 132 B: some 224 B e.g. yaosca.portraitcamright]** real shipped names include `default.portraitcamleft`/
+    `default.portraitcamright`; `default.portraitcam` appears only as a default path string in `properties.xml:11088`; **[WRONG, 2026-12-31 Job 293: `data/config/portraitcam/default.portraitcam` is shipped (data16.rda, 132 B)]**
     tags `ViewDescription`, `Direction`, `Up`, `From`, `At`, `FoV`); loader `0x144227240` calls parser `0x141e01fe0`
     (reads `FoV` default `0.790000021` near `0x145202b48`, `From`, `At`, `Up`, `Direction`, `ViewDescription`
     `0x145202b38`) — [PROVEN data/exe; no building asset names a portraitcam].

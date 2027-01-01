@@ -282,7 +282,7 @@ fn readers_of(side: &Side, ours: &HashSet<String>) -> (String, String) {
     let took = serializers::took(&side.exe, &functions, side.number == "117");
     let mut text = String::from("function\tname\tfield\tcall\tkind\tfiles\tour_code\n");
     let mut typed: BTreeMap<u64, (usize, BTreeMap<&str, usize>)> = BTreeMap::new();
-    for Took { function, name, call, field } in took {
+    for Took { function, name, call, field, .. } in took {
         let Some(tag) = side.kinds.tags.get(&name) else { continue };
         let kind = tag.main_kind();
         if let Some(call) = call {

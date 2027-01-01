@@ -299,7 +299,8 @@ A model that you or another modder made opens with the game's own files behind i
 Under *More tools* (*Fewer tools* shuts it): *Check for missing Blender files…*, *Audit descriptor chains*, *Write checksums…*, *Verify checksums…*,
 *Open debug log*, *Open last object trace*, *Open reports folder*, *Open cache folder*, *Clear caches*; *Look inside the archives*
 with *Load order*, *Profile sizes*, *Folder sizes* (`F9`) and *Compare with index*; *Find a file*, which lists every archive with that file, or
-takes the search over with *Show in Assets*; and *Show layers of*, which says which archive has which version of one file
+takes the search over with *Show in Assets*, or says with *In patches* what each patch changed in the files with that in their name, as a
+page that stands alone (in a terminal: `--ask patched <game folder> <word> [archive] [--report <to.html>]`); and *Show layers of*, which says which archive has which version of one file
 (*assets.xml*, *templates.xml* and *texts_english.xml* are ready to click).
 
 **Messages.** What a job says is on the page *Messages*, its files on *Files*: *☰* → *Logs* → *Extractions and checks*. The page has its own

@@ -879,10 +879,11 @@ impl Town {
 
     /// How many go on from the first when the mouse was pulled by *way*, and its sides as they lie
     /// on the map. With b = one of the two sides (its direction by its length) and d = the way of
-    /// the mouse: the whole part of (b * d) / |b|^2, for each side (Anno 117 0x14f9314a0; Anno 1800
-    /// 0x140b2d5e7 the same along x and z). L is how many rows the building allows: with s0 > s1
-    /// it is n1 = min(s1, L - 1) and n0 = min(s0, max(30 L, 100) / (n1 + 1)), else the other way
-    /// round. Here L = 1, and `ROW` for the last number.
+    /// the mouse: the whole part of (b * d) / |b|^2, for each side (Anno 117 0x14f9314a0,
+    /// protected part; Anno 1800 0x140b2d5e7 the same along x and z). L is how many rows the
+    /// building allows: with s0 > s1 it is n1 = min(s1, L - 1) and
+    /// n0 = min(s0, max(30 L, 100) / (n1 + 1)), else the other way round. Here L = 1, and
+    /// `ROW` for the last number.
     fn steps(&self, piece: &Piece, place: [f64; 2], way: [f64; 2]) -> ([i32; 2], [[f64; 2]; 2]) {
         let turn = f64::from((self.turn % 2) as f32 * FRAC_PI_4);
         let (sin, cos) = if self.turn % 2 == 0 { (0.0, 1.0) } else { turn.sin_cos() };
@@ -1244,7 +1245,8 @@ impl Town {
         }
         (self.fresh, self.clicked) = (Some(place), self.over);
         if self.which == Which::Anno117 {
-            // The next one has another look (0x143501ae6 asks 0x14f907c80 again after each).
+            // The next one has another look (0x143501ae6 asks 0x14f907c80, protected part,
+            // again after each).
             self.look = self.thing().map_or(0, |own| own.starts(self.which, &self.dice));
         }
         self.changed();
@@ -1503,10 +1505,13 @@ impl Town {
             let [x, z, by] = [x, z, by].map(f64::from);
             vec![vec![[x, z], [x + by, z], [x + by, z + by], [x, z + by]]]
         };
+        // OURS, where the game's data has no colours for it: that of the building.
+        let colors = self.starts.many.and_then(|own| own.colors);
+        let (frame, around) = colors.map_or((HOUSE, HOUSE), |own| (own.frame, own.around));
         if let Some(own) = &self.pulled {
             let [least, behind] = own.frame.map(|own| own.map(|own| own as f64));
             let corners = [least, [behind[0], least[1]], behind, [least[0], behind[1]]];
-            all.push((HOUSE, here(vec![corners.to_vec()])));
+            all.push((frame, here(vec![corners.to_vec()])));
         }
         let mut chosen = Vec::new();
         for own in self.all.iter().filter(|own| self.chosen.0.contains(&own.own)) {
@@ -1514,7 +1519,7 @@ impl Town {
             chosen.extend(own.piece.as_ref().map_or_else(Vec::new, |own| here(border(own))));
         }
         chosen.extend(self.chosen.1.iter().flat_map(|own| here(tile(own.0, 1))));
-        all.push((HOUSE, chosen));
+        all.push((around, chosen));
         let Some(group) = self.group.as_ref().filter(|own| !own.is_fresh) else { return };
         let (mut may, mut may_not) = (Vec::new(), Vec::new());
         for (own, lies) in group.all.iter().zip(&group.lies) {
