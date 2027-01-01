@@ -1182,6 +1182,17 @@ close by 5.7 and 5.7 ms, halfway 7.0 and 6.4, all in view 3.6 and 3.6 (once, thr
 **What stays after D5.** No single part stands out any more: the sun, the corner shade and the model go over the same corners, about 6 to 10 ms each. Less time only comes from fewer corners (coarser
 meshes sooner, which one can see) or a coarser shadow of the sun (a setting of the game).
 
+**MEASURED 2026-12-31: the same again with finer clocks, 4K, all in view, alone on the PC.** In the middle 24 to 27 ms (three runs), 17.4 to 18.0 with the pictures drawn in a row.
+
+- The card is the limit: it works about 19 ms for a picture, at full clock (2745 MHz), with little coming from main memory. The program waits 9 to 11 ms of each picture for it.
+- Counted: one pass over the model is about 8 million triangles, 5.0 of them people (20,236 copies in 1,368 orders, about 824 triangles each, in the levels that the game's own rule gives) and 3.0 the building. It is gone
+  over for the normals, for the parts of the sun's shadow and for the picture.
+- **The step "rubble comes to the card" is no work of a standing picture**, though the table of the trace gives it 0.8 to 6 ms of the program and as much of the card. In it `Debris::comes` brings the rubble to the card, in small turns during
+  the first pictures, and the table is the mean of all pictures with those in it. On the theatre of Anno 117 it is 5.9 / 5.9 ms in that mean, and the slowest of 100 pictures took 182 ms, 272 at most. INFERRED: those are the same pictures; the clock does not say
+  which turn was the long one. Who reads the table: compare it with "each in a row".
+- Others for comparison, in the middle / in a row: charcoal burner 7.9 / 6.8, residence of tier 1 7.6 / 5.0, theatre 18.1 / 8.4, large Colosseum (4,161 people) 12.9 / 10.5.
+- So for the Hippodrome what is left is the people on the program's side (3.8 to 5.1 ms, files of `shows`) and fewer triangles, which the game's own rule does not give.
+
 ## Opening, told by the program itself (2026-12-27, D2)
 
 Every opening writes one line into the journal, `OPENED <file> in N ms`, with its parts in ms: they do not overlap and add up to N, from the click until the first
