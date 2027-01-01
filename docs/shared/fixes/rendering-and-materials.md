@@ -2232,6 +2232,15 @@ For record i with `FileName` → model, count `n = min(len(PositionsXZ)/8, len(R
 
 Scope: each game in its own exe and shipped files. Anno 117 read below `0x1478ed000` only (protected targets named as call targets/UNKNOWN; bodies NOT read). Anno 1800 no boundary issue. Static only; no game/viewer run. Source answers `job261\a.md` and `job261\b.md` (scratch deleted when job closed; section self-contained).
 
+**Leads from the web (read 2026-12-31, nothing run):**
+
+- Ubisoft and Intel, "Bringing Anno 1800 to Laptop Gamers Around the World" (PDF on intel.com). Anno 1800 has a grass auto-generator: it scatters thousands of grass and bush meshes onto empty ground and along the edges of forests, by what
+  the camera sees, and is off at low quality. That fits the second path below, `0x141f02fa0` with the `<PropSet>`s of `prop_sets.xml`; the plants in the `.tmc` are another path. INFERRED that it is the same: to be read in the exe. So an island of Anno 1800
+  has more grass than its map file holds. Objects are left out by their size on the screen and fade before that; their shadows fade with holes. CONFIRMED already in the exe for both (`ANNO1800-*`/`ANNO117-OPTIMIZATION-MAP.md`, the least size).
+- Ubisoft, "DevBlog: Island Creation in Anno 117" (https://www.anno-union.com/devblog-island-creation-in-anno-117-pax-romana): larger plants were scattered with Houdini and then placed by hand, so they lie in the island's file. Nothing on loose
+  blades; the size of a patch (`i[island+0x1d0]`) stays UNKNOWN.
+- Ubisoft, "The Blooming Cities Pack" (https://www.anno-union.com/?p=23173): its gardens use the polygons of the farm fields; a tile of 1 x 1 is one of 3 or 4 pieces by chance. Not looked up in the files.
+
 ### Short answer (a) Anno 117: loose blades of grass
 
 - **Loose single blades are GPU-generated, not props/meshes/assets.** File `data/base/config/engine/prop_sets.xml` (config.rda, 137,036 B): `<PropSets>/<GroundTypes>` 19 names in order (All, None, Grass, Bushes, Bigbushes, Soil, Sand, Rock, Pebble, GrassDry, GrassDryHigher, GrassDryBushes, GrassGreen, GrassGreenHigher, GrassGreenBushes, Marsh, MarshGreen, Flowers, GrassOnly); 12 `<PropSet>` (7 with `<Grass>` = 49 `<GrassMaterial>` records: Default 12, ls_heartlands_test_01 6, ls_heartlands_01 5, ls_heartlands_01_arid 5, ls_heartlands_01_volcanic 5, ls_wetlands_01 10, ls_egypt_01 6; 5 empty `<Grass />`; 273 `<Prop>`, 55 `<Vegetate>1</>`). Tags per `<GrassMaterial>`: GroundType, ColorBase1/2, ColorTop1/2, Glossiness, BladeHeight(+Variation), BushelHeightVariation, BladeWidth(+Variation), BladeFlexibility(+Variation), Density(+Variation), SpreadFrequency/Amplitude/Offset, RimFadeFactor. No `GroundGrass`/`GrassFeature`/`ScatterGrass`/`GeneratedGrass` tags exist; `GenerateGrassOnDecal` is a decal hide/show tag in 2,708 `.cfg` DECAL configs (4,311 entries, 753=1/3,558=0; 0 occurrences in prop_sets.xml).

@@ -1713,3 +1713,13 @@ Two windows at once, the second clears the store while the first lives (that one
 | `agriculture_colony01_06` (1800) | 2,721 / 3,502 | 524 / 653 |
 
 First openings are about as before. Memory of the program (private): typically 5.3 to 5.9 GB before and 5.6 to 6.3 now in Anno 117, 3.7 to 4.2 and 4.0 to 4.5 in Anno 1800: 0.3 to 0.4 GB more, and no growth from one opening to the next.
+
+### Many people at once: what other programs do (web, 2026-12-31) and what it means for the Hippodrome
+
+The Hippodrome has 6,092 people: 7.4 ms of the processor for them, 5.9 ms for the shade in corners (measured before this note). Anno 117 itself leaves people out by quality (chance 0.2, 0.6 or 1), fades them by distance and has five levels
+of mesh; no slower update far away was found in it (`docs/anno117/engine/data-loading-speed.md`, lines 525 to 529 and 583). Those rules come first and are built.
+
+- NVIDIA, GPU Gems 3, chapter 2 (https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch02.html): all frames of all clips lie in one texture; a person is a place, a clip and a frame, and the card finds the bones. 9,547 people on a card of 2007 at 34 pictures a
+  second. Anno 117 does the same (`csSampleCurves`, `csBlendBones`), and we have it behind `--poses`; it won nothing when it was built, so the time is not in the posing alone: measure its parts first.
+- A forum post on three.js (https://discourse.threejs.org/t/one-draw-call-massive-crowd-performance-engineering-in-three-js/89928): people far away get a new pose less often, spread over the pictures. Own statement, no measurement. It would be ours, not the game's.
+- Ideas to measure, in this order: the table of own times made once a picture and not three times; threads that stay instead of new ones for each picture; one pose for people with the same clip at the same time; the corners moved once for depth and colour.

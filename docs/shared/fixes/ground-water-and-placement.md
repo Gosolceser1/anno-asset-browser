@@ -68,7 +68,32 @@ Inside a section, entries are in the order they were written; a later one can co
   - DONE 2026-12-31, both games: the ground of a scene lies under its streets too (OURS: one piece under all, as before under the buildings alone). All its tiles lie on one grid now:
     plots with an odd and an even number of tiles lie half a tile apart, and then most of the plants were missing (a coal hut of Anno 117 with streets round it: 64 before, 510 now).
     A bush may hang over a street: by the exe a plant stays while 0.33 of the tiles under it are free (`small_plants.rs`, Room).
-  - OPEN, Anno 117: a street two tiles wide has bare corners, and a slanted crossing a bare middle: the fan of kind 9 is in protected code.
+  - DONE 2026-12-31, Anno 117: every node gets its pieces (`rust/files/src/streets_117/fans.rs`; before, sharp corners, slanted crossings and streets two tiles wide were bare, and 23 of the
+    pieces of a set were never laid). All read in Anno117.exe below 0x1478ed000, by drawing and by checks on their own; found again by the callers of 0x1423d5b90, which places every piece.
+    - `0x1423d3c90` lays the pieces of a node by its kind. For the corner `_c` it takes the first link when the next one lies an eighth-count of 2 (90 degrees) from it, else the second
+      (0x1423d3ee4 to 0x1423d3f21). WRONG until today in our code: it was laid a quarter turn off, its border on the inner side. The game has the links of a node by FALLING angle: for
+      `_t` it asks (angle of the link before - own angle) mod 2 pi = a half turn (0x1423d4023 to 0x1423d408d). Every piece lies at x above 0 of its mesh, to the right of its link.
+    - `0x1423d2ad0` gives, for each gap of a node of kind 9 between link i and the next: the ending, what it takes of both links, whether it looks along the next one turned over, whether half
+      pieces may fill the rest. g = eighths - 1. Without a special case: ending = `_corner_90_inner` when g = 1 and the gap is the corner of a little square, else the byte
+      0x145586c10[g] = 11, 5, 6, 27 (none), 7, 8, 9, 10; both links give up the float 0x145586c20[ending]. Read from the exe at run time.
+    - Special cases, when g, or the gap at the far end of one of the two links (r1, r2), is 45 degrees: 15 rules in `RULES`, each five pairs (code, number) for g, l1, l2, r1, r2. The numbers
+      and their order stand in readable code (0x1423d2ef9 to 0x1423d37ba) and are typed in our table. INFERRED, as the function that compares them (0x14a7e72f0) is protected and NOT
+      read: 0 is, 2 over, 3 at least, 5 at most, 6 any; the first that holds counts (0x1423d37bf asks whether the ending is still 26); each holds with the two links exchanged as well.
+    - `0x1423d5830`: a link gives up the larger of what the gaps on its two sides take. `0x1423d4700`: on the smaller side a half piece lies from min to max, at most to length - what the far
+      node takes; ending 2 (inner) beside a filled square, else 1 (outer); scale = (to - from) / its length.
+    - `0x14248cf00`: a link beside a filled square is laid as two rows of half pieces, one turned by 180 degrees. On a slanted link an inner one is narrower by sqrt(1/2).
+    - Proof: `the_pieces_of_a_street_close` lays 25 shapes for each of the 26 streets and looks for bare spots that the pieces enclose. Filled squares, two and three wide: none. Small triangles and
+      the star of eight: slits of 0.03 to 0.08 of a tile, which the shipped meshes leave. Some quays (28602, 27499 and their skins): the crossing `_x` ships without its middle, its `_t` has one.
+  - Anno 1800 has no slanted streets: the test `tiles_that_touch_at_a_corner_do_not_join` lays tiles that touch at a corner only, for 64 streets: each looks as it does alone. The one exception, 100452, is
+    the harbour's bollards (StreetBuilding), no road.
+  - Leads from the web, 2026-12-31 (read, nothing downloaded), each looked up in the files:
+    - Ubisoft, "DevBlog: All roads lead to Anno" (https://devtrackers.gg/anno-1800/p/23ff27b3-devblog-all-roads-lead-to-anno): Anno 117's streets are graphs, drawn from node to node; crossings at
+      45 degrees are not kept to one tile and lie over each other, so a small set of pieces is put in place by what is around. CONFIRMED by the nodes, links and kind 9 above. Anno 1800: a made
+      picture for each case of a tile. CONFIRMED (the 256 cases of `DecalMapping`). "A road is at least two tiles long": the set still ships `_1x1`; which one the game uses it for: not looked up.
+    - Ubisoft, "DevBlog: Roads & building in the grid" (https://www.anno-union.com/?p=20685): a street is drawn a little wider than its tile, so that no green gap shows. CONFIRMED: the straight pieces are 1.40 to 1.41
+      tiles wide. Where a street passes a building's corner at 45 degrees, a small piece joins them: the set ships `_building_connector`, which we do not lay yet. A street drawn in one go is slanted
+      first, then straight: only about building, nothing to draw.
+    - The mod loader's page on Anno 117 (https://jakobharder.github.io/anno-mod-loader/changes-117) says nothing of streets. NOT FOUND: a page that names `MeshGraphStyle`, `TileSetCfgFolder` or the files of a road set.
   - NOT there: the wedge at a building's door (117), HidePropsAfterBuilding (1800), the light over a street being built.
 - ADDED 2026-12-31, painted trees in a scene, both games (`rust/app/src/painted_trees.rs`, used by `scene_with_trees` in `rust/app/src/shelf.rs`): full grown and still, nobody fells them.
   Which files a tree has: `rust/files/src/brush.rs`. Where it stands on its tile, its turn and its size: the rules of each game for a woodcutter's trees (`rust/files/src/planted.rs`), which
