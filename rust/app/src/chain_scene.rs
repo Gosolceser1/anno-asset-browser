@@ -5,15 +5,16 @@
 //!
 //! Where they stand to each other is ours: no file of the games has such a place. The count is that
 //! of the game with everything at 100 %; of a share of a building a whole one stands here.
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use anno_effects::chain_ride::{Ride, Stop};
 use anno_files::cfg::Place;
+use anno_files::field_looks::FieldLooks;
 use anno_files::game::Game;
 use anno_files::helps::Added;
 use anno_files::layouts::{Layout, Layouts};
 use anno_files::markers::{BUILDS, Markers};
-use anno_files::modules::Owners;
+use anno_files::modules::{Module, Owners};
 use anno_files::people::Actor;
 use anno_files::scene::Stand;
 use anno_files::whole_chain::{Chain, Chains, Stage};
@@ -37,6 +38,9 @@ const STREET: f64 = 1.0;
 const HALF: f64 = 2.0;
 /// OURS, tiles: so far what is drawn may stand past the ground, over its half of a street.
 const OVER: f64 = STREET / 2.0;
+/// OURS: a scene lies nowhere on a map, and the looks of fields go by the tile of the map. So the
+/// farm stands on that one of so many places where the most of their looks are seen.
+const PLACES: i32 = 64;
 /// A share smaller than that is only rounding.
 const LITTLE: f64 = 1e-6;
 /// And so is that part of a tile.
@@ -209,8 +213,14 @@ fn columns_of(kinds: &[Kind]) -> Vec<Vec<Vec<Stand>>> {
 }
 
 /// So many of a module at the left of the building that takes that *ground*, side by side: the
-/// building stays at its street. *files*: its looks, by turns.
-fn block(ground: &mut Ground, module: &Ground, files: &[String], many: usize) -> Vec<Stand> {
+/// building stays at its street. *look*: the file of the one on a tile of the game, and how many
+/// quarters it is turned there; *number*: how many were laid before it.
+fn block(
+    ground: &mut Ground,
+    module: &Ground,
+    many: usize,
+    look: impl Fn(usize, (i32, i32)) -> (String, u8),
+) -> Vec<Stand> {
     let [wide, deep] = module.size();
     let columns = columns(many, [wide, deep]);
     let rows = many.div_ceil(columns);
@@ -218,12 +228,15 @@ fn block(ground: &mut Ground, module: &Ground, files: &[String], many: usize) ->
     let back = ((ground.z[0] + ground.z[1] - deep * rows as f64) / 2.0 - ground.z[0]).round();
     let back = back + ground.z[0];
     *ground = ground.with([left, back]).with([left, back + deep * rows as f64]);
-    let one = |number: usize| Stand {
-        cfg: files[number % files.len()].clone(),
-        x: left - module.x[0] + wide * (columns - 1 - number % columns) as f64,
-        z: back - module.z[0] + deep * (number / columns) as f64,
-        turn: 0.0,
-        farm: 0,
+    // Turned by a quarter it takes the same ground only then.
+    let is_square = wide == deep && [module.x, module.z].iter().all(|own| own[0] == -own[1]);
+    let one = |number: usize| {
+        let x = left - module.x[0] + wide * (columns - 1 - number % columns) as f64;
+        let z = back - module.z[0] + deep * (number / columns) as f64;
+        // The picture is mirrored: the x of the game runs the other way.
+        let (cfg, quarters) = look(number, ((-x).floor() as i32, z.floor() as i32));
+        let turn = if is_square { f64::from(quarters) * 90.0 } else { 0.0 };
+        Stand { cfg, x, z, turn, farm: 0 }
     };
     (0..many).map(one).collect()
 }
@@ -244,6 +257,21 @@ pub fn arrangement<'a>(
     arranged::chosen(&shipped, owners, [ground.x, ground.z])
 }
 
+/// The file of a *module* on that *tile* and its quarters, as the game varies what a player pulls
+/// over an area (`FieldLooks`). Where it goes by another rule, or the look it takes has no file:
+/// its looks by turns, which is OURS.
+fn by_tile_of(
+    module: &Module,
+    by: Option<&FieldLooks>,
+    number: usize,
+    tile: (i32, i32),
+) -> (String, u8) {
+    let look = by.and_then(|own| own.look(&module.built, tile, module.looks.len()));
+    let file = look.map(|own| &module.looks[own]).filter(|own| module.files.contains(own));
+    let file = file.unwrap_or_else(|| &module.files[number % module.files.len()]);
+    (file.clone(), by.map_or(0, |own| own.quarters(&module.built, tile)))
+}
+
 /// One building with what is built for it, and what is to be said of that.
 fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<String>), String> {
     let owners = shelf.modules()?;
@@ -256,6 +284,7 @@ fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<St
         return Ok((own.stands, std::iter::once(from).chain(lacks).collect()));
     }
     let (mut stands, mut said, mut ground) = (vec![farm], Vec::new(), ground);
+    let by_tile = FieldLooks::read(&shelf.game);
     for (limit, modules) in owners.numbered(guid).map(|own| own.by_limit()).unwrap_or_default() {
         // What is added once is a choice of the player: a tractor, a silo.
         let Some(module) = modules.into_iter().find(|own| !own.is_added) else { continue };
@@ -270,7 +299,21 @@ fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<St
             continue;
         };
         said.push(format!("{many} x {name}, the most that the game allows; their places are ours"));
-        stands.extend(block(&mut ground, &taken, &module.files, many as usize));
+        let laid = |place: i32| {
+            let mut ground = ground;
+            let look = |number, (x, z): (i32, i32)| {
+                by_tile_of(module, by_tile.as_ref(), number, (x + place, z))
+            };
+            (block(&mut ground, &taken, many as usize, look), ground)
+        };
+        let differ = |own: &(Vec<Stand>, Ground)| {
+            own.0.iter().map(|own| own.cfg.clone()).collect::<BTreeSet<_>>().len()
+        };
+        // Of several the first.
+        let best = (0..PLACES).rev().map(laid).max_by_key(differ);
+        let Some((found, over)) = best else { continue };
+        stands.extend(found);
+        ground = over;
     }
     Ok((stands, said))
 }
@@ -619,11 +662,56 @@ mod tests {
     fn fields_lie_beside_their_farm() {
         let module = Ground { x: [-0.5, 0.5], z: [-1.0, 1.0] };
         let mut ground = TILE;
-        let own = block(&mut ground, &module, &["a.cfg".into(), "b.cfg".into()], 7);
+        let look = |number: usize, _: (i32, i32)| (["a.cfg", "b.cfg"][number % 2].to_owned(), 1);
+        let own = block(&mut ground, &module, 7, look);
+        // Not square, so it is not turned.
+        assert!(own.iter().all(|own| own.turn == 0.0));
         assert_eq!((own.len(), own[0].cfg.as_str(), own[1].cfg.as_str()), (7, "a.cfg", "b.cfg"));
         let all: Vec<Ground> = own.iter().map(|own| moved(&module, own)).chain([TILE]).collect();
         all_are_apart(&all, "fields");
         assert!(all.iter().all(|own| own.x[0] >= ground.x[0] && own.x[1] <= TILE.x[1]));
+    }
+
+    /// What each farm of both games shows: of how many looks its modules are, and who says so.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn the_modules_of_a_farm_do_not_all_look_alike() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(Path::new(folder)).unwrap();
+            let owners = shelf.modules().unwrap();
+            let (mut alike, mut differ, mut fewer) = ([0; 2], [0; 2], 0);
+            for owner in &owners.all {
+                let Some(look) = owner.files.first() else { continue };
+                let is_shipped = arrangement(&shelf.game, owners, &shelf.layouts, look).is_some();
+                let Ok((stands, _)) = furnished(&shelf, owner.guid, look) else { continue };
+                for module in owner.modules.iter().filter(|own| own.looks.len() > 1) {
+                    let its = stands.iter().skip(1).filter(|own| module.files.contains(&own.cfg));
+                    let its: Vec<_> = its.map(|own| own.cfg.as_str()).collect();
+                    let kinds: BTreeSet<_> = its.iter().collect();
+                    if its.len() < 3 {
+                        continue;
+                    }
+                    let found = if kinds.len() > 1 { &mut differ } else { &mut alike };
+                    found[usize::from(is_shipped)] += 1;
+                    // All but one of those that there is room for.
+                    // Some assets name a file several times.
+                    let files: BTreeSet<_> = module.files.iter().collect();
+                    let most = files.len().min(its.len());
+                    fewer += usize::from(!is_shipped && kinds.len() + 1 < most);
+                    println!(
+                        "LOOKS {:?} {} {}: {} of {} looks on {} pieces, shipped {is_shipped}",
+                        shelf.game.which,
+                        owner.guid,
+                        module.name,
+                        kinds.len(),
+                        module.looks.len(),
+                        its.len()
+                    );
+                }
+            }
+            println!("ALIKE {:?}: ours, shipped {alike:?}; differ {differ:?}", shelf.game.which);
+            assert_eq!((alike[0], fewer), (0, 0), "farms whose place is ours show too few looks");
+        }
     }
 
     /// Anno 1800 cuts the picture of a street into so many tiles beside each other; Anno 117 ships

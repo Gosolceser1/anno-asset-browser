@@ -1716,3 +1716,13 @@ Read for carts, weather and building, on the user's yes. All are LEADS from the 
 | Anno 117, streets | [Roads, 2025](https://devtrackers.gg/anno-1800/p/23ff27b3-devblog-all-roads-lead-to-anno): a street is at least two tiles long, its curves come by themselves, it goes along the land and makes bridges | for the streets of 117 |
 
 NOT FOUND: what a cart does when its street is taken away (job 269 has to answer that from the exe), seasons, storms, scaffolds, and the looks of building, upgrading, demolishing and blueprints. The page of the wiki on the oil harbour could not be read.
+
+## The looks of fields and sties in a chain (2026-12-31)
+
+- A farm without a layout shipped by its game has its modules laid by `chain_scene.rs`. Which look and which turn each has goes by the rule of its game
+  (`files/src/field_looks.rs`: Anno 1800 `0x140b33930`, Anno 117 `0x1435088c0`, read 2026-12-29): by the tile of the map. A module is turned only where
+  its ground is square.
+- OURS: a scene lies nowhere on a map. Of 64 places that one is taken where the most looks are seen; at the first place the five sties of the Pig Farm
+  had 2 of their 5 looks, at the chosen one 5.
+- Counted over the farms that lay at least 3 modules with several looks: Anno 1800 47 of 48 show more than one, Anno 117 12 of 12. The one is the Alpaca
+  Farm (101272): the layout that the game ships has the same pasture four times.
