@@ -776,4 +776,17 @@ drawing (GPT-6 Luna, Max), 2027-01-01. This confirms only the dependencies state
 - **Environment-to-shader copy — confirmed as a source-range copy.** Vtable slot 10 at `0x145598b18` is `0x142571f40`; raw `0x142571fe2 8B 80 AC 02 00 00` reads the weather record `+0x2ac`, `0x142571ff7 89 83 F8 06 00 00` writes it to the update object's `+0x6f8`, and `0x14257246d C7 83 F8 06 00 00 00 00 00 00` writes zero on the gated path. Per-frame writer `0x142564bd0` copies the global source range `+0x6ec`, `+0x70c`, `+0x72c`, and `+0x73c`; raw load/store sites are `0x142566666/66e`, `0x142566676/67e`, `0x142566686/68e`, and `0x142566696/69c`. The viewer uses none of these writes today. Find them by the shown byte patterns; the destination-base/constant-buffer offset mapping above was not reconciled in this pass.
 - **Shipped shader path — confirmed from installed `shaders.rda`.** `data/shaders/include/functions_wetness.fxh` (18,122 bytes) defines `AshStrength` and `AddAsh`; `terrain.fxh:1836` calls `AddAsh` on terrain. `constants.fxh` declares the `cAsh*` fields. `rust/render` has no ash shader implementation. Re-find after an update by these archive paths and symbol names; this confirms the terrain shader path, not complete material/pass coverage.
 - **Files-owned runtime contract — missing.** `rust/files/src/phases.rs::Phase::of` reads phase sequence, start, duration, ambient and lava fields; `Effect::of` reads `VisualEffectConfig`. Neither exposes `EnvironmentSettings/EnvironmentEffect/AshDensity`, and `rust/files/src` contains no `AshDensity`/`EnvironmentEffect` reader. The needed contract is the per-phase `IsActive`, `FadeStartEffectStrength`, `FadeEndEffectStrength`, `MaximumValue`, and `AdditionalStrengthPoints/Item/{Strength,AtPhasePercentage,UseAbsoluteTime,AtPhaseTime}`. Request that reader contract from `files`/`main`; do not duplicate parsing or guess defaults.
+- **Main recheck — files contract gap.** main (GPT-6 Luna, Max), 2027-01-01: installed
+  `both about AshDensity` again reports no Anno 1800 entry and three Anno 117 `VolcanoPhase`
+  records. Current `117 short 0x142bcbc10` and raw `code` confirm the XML reader reads
+  `IsActive` at `+0x0`, `FadeStartEffectStrength` at `+0x4`, `FadeEndEffectStrength` at
+  `+0x8`, `MaximumValue` at `+0xC`, and `AdditionalStrengthPoints` into the vector beginning
+  at `+0x10`; its item reader `0x142bcbac0` reads `Strength` at `+0`, `AtPhasePercentage`
+  at `+4`, `UseAbsoluteTime` at `+8`, and `AtPhaseTime` at `+0x10`. Current
+  Current `rust/files/src/phases.rs::Phase::of` reads phase sequence/start/duration/ambients/lava
+  and also phase GUID/name; `Effect::of` reads the `VisualEffectConfig` payload. Current source
+  search finds no `AshDensity` or `EnvironmentEffect` reader; `anno_research` reports no Rust
+  consumer. Find this again with `both about AshDensity` and the named reader strings/calls. This
+  confirms the input gap only; the engine phase-curve formula and rendering pass remain
+  unverified by this recheck.
 - **Not revalidated:** the no-lying-snow assertion, other `cAsh*` writers, complete cbuffer offsets, the detailed phase-duration/fade formulas, and full material coverage. No viewer run; no drawing implementation until the files-owned input contract exists.
