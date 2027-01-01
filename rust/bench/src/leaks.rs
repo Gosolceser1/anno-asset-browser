@@ -47,6 +47,9 @@ struct Opened {
 fn tour(list: &str, rounds: usize, stay: f64, shows: bool) -> Option<(String, usize)> {
     let lines = list.lines().map(str::trim).filter(|own| !own.is_empty() && !own.starts_with('#'));
     let all: Vec<(&str, &str)> = lines.map(|own| own.split_once(' ')).collect::<Option<_>>()?;
+    if all.is_empty() {
+        return None;
+    }
     let (mut found, mut last) = (String::from("wait 1\n"), "");
     for (number, (game, file)) in (0..rounds).flat_map(|_| &all).enumerate() {
         if *game != last {
@@ -222,8 +225,28 @@ fn journal(folder: &Path) -> String {
 fn limits(asked: Option<&str>) -> Result<[f64; 4], String> {
     let Some(own) = asked else { return Ok(LIMITS) };
     let all: Option<Vec<f64>> = own.split(',').map(|own| own.trim().parse().ok()).collect();
-    all.and_then(|own| own.try_into().ok())
-        .ok_or(format!("--limits {own}: four numbers are needed"))
+    all.filter(|values| values.iter().all(|value| value.is_finite()))
+        .and_then(|own| own.try_into().ok())
+        .ok_or(format!("--limits {own}: four finite numbers are needed"))
+}
+
+/// Both tour commands need a real measurement after warm-up.
+pub fn repetitions(asked: &Asked, name: &str, usual: usize) -> Result<usize, String> {
+    let Some(value) = asked.switch(name) else { return Ok(usual) };
+    value
+        .parse::<usize>()
+        .ok()
+        .filter(|n| *n > 0)
+        .ok_or_else(|| format!("{name} {value}: expected a positive integer"))
+}
+
+pub fn duration(asked: &Asked, name: &str, usual: f64) -> Result<f64, String> {
+    let Some(value) = asked.switch(name) else { return Ok(usual) };
+    value
+        .parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite() && *n > 0.0)
+        .ok_or_else(|| format!("{name} {value}: expected a positive finite duration"))
 }
 
 /// What a watched run left behind.
@@ -312,28 +335,40 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
     let [exe, folder] = &asked.words[..] else {
         return Err("leaks needs the program and a folder".into());
     };
-    let number = |name: &str, usual: f64| match asked.switch(name) {
-        Some(own) => own.parse::<f64>().map_err(|_| format!("{name} {own}")),
-        None => Ok(usual),
-    };
-    let (rounds, stay) = (number("--rounds", 4.0)? as usize, number("--stay", 7.0)?);
-    let longest = Duration::try_from_secs_f64(number("--minutes", MINUTES)? * 60.0)
+    let rounds = repetitions(asked, "--rounds", 4)?;
+    let stay = duration(asked, "--stay", 7.0)?;
+    let longest = Duration::try_from_secs_f64(duration(asked, "--minutes", MINUTES)? * 60.0)
         .map_err(|why| format!("--minutes: {why}"))?;
     let limits = limits(asked.switch("--limits"))?;
     let list = asked.switch("--list").map(std::fs::read_to_string).transpose();
     let list = list.map_err(|why| format!("--list: {why}"))?;
     let shows = asked.switch("--shows") != Some("no");
     let steps = tour(list.as_deref().unwrap_or(USUAL), rounds, stay, shows);
-    let (steps, each) = steps.ok_or("each line of the list is 117 <file> or 1800 <file>")?;
+    let (steps, each) = steps.ok_or("the list needs at least one 117 <file> or 1800 <file>")?;
 
     let folder = Path::new(folder);
-    let Watched { samples, journal, code } = watch(exe, folder, &steps, longest)?;
+    let run = watch(exe, folder, &steps, longest)?;
+    let (text, passed) = report(run, each, rounds, stay, limits, longest);
+    std::fs::write(folder.join("told.txt"), &text).map_err(|why| why.to_string())?;
+    print!("{text}");
+    Ok(passed)
+}
+
+fn report(
+    run: Watched,
+    each: usize,
+    rounds: usize,
+    stay: f64,
+    limits: [f64; 4],
+    longest: Duration,
+) -> (String, bool) {
+    let Watched { samples, journal, code } = run;
     let mut all = opened(&journal);
     if code.is_none() {
         all.pop(); // it was just being opened, or on show for less long than the others
     }
     let (text, mut faults) = told(&all, &samples, each, stay, limits);
-    if code.is_some() && all.len() != each * rounds {
+    if all.len() != each * rounds {
         faults.push(format!("{} of {} objects were opened", all.len(), each * rounds));
     }
     if let Some(code) = code.filter(|own| !own.success()) {
@@ -341,6 +376,7 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
     }
     let mut text = format!("{} samples, {} objects opened\n{text}", samples.len(), all.len());
     if code.is_none() {
+        faults.push("the tour timed out".into());
         _ = writeln!(
             text,
             "STOPPED after {:.1} minutes, with {} of {} objects; only whole rounds are compared.",
@@ -353,14 +389,38 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
     if faults.is_empty() {
         text += "Nothing grows.\n";
     }
-    std::fs::write(folder.join("told.txt"), &text).map_err(|why| why.to_string())?;
-    print!("{text}");
-    Ok(faults.is_empty())
+    (text, faults.is_empty())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_lists_and_nonfinite_limits_do_not_start_a_tour() {
+        for list in ["", "  \n # no objects\n"] {
+            assert!(tour(list, 4, 7.0, true).is_none());
+        }
+        for values in ["NaN,5,1,0.3", "5,inf,1,0.3", "5,5,1,-inf"] {
+            assert!(limits(Some(values)).is_err());
+        }
+    }
+
+    #[test]
+    fn a_timeout_after_enough_stable_rounds_still_fails_the_gate() {
+        let mut journal = String::new();
+        let mut samples = Vec::new();
+        for second in [0, 10, 20, 30, 40] {
+            writeln!(journal, "00:00:{second:02}.000 INFO  Opening a…").unwrap();
+            writeln!(journal, "00:00:{second:02}.500 INFO  a.cfg is shown").unwrap();
+            samples.push(Sample { at: f64::from(second) + 1.0, ..Sample::default() });
+        }
+        let run = Watched { samples, journal, code: None };
+        let (text, passed) = report(run, 1, 6, 7.0, LIMITS, Duration::from_secs(45));
+        assert!(!passed && !text.contains("Nothing grows"), "{text}");
+        assert!(text.contains("4 of 6 objects") && text.contains("timed out"), "{text}");
+        assert!(text.contains("One opening adds"), "{text}");
+    }
 
     #[test]
     fn a_tour_changes_the_game_only_where_the_list_does() {

@@ -8,7 +8,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::Asked;
-use crate::leaks::{Watched, watch};
+use crate::leaks::{Watched, duration, repetitions, watch};
 use crate::watched::{Sample, clock};
 
 const DAY: f64 = 86_400.0; // seconds
@@ -33,6 +33,9 @@ fn opens(own: &str) -> Result<(&'static str, &str), String> {
 
 /// The steps for the program. A name is as the menu has it, "<show> @ <menu>".
 fn tour(on: [&str; 2], names: &[&str], times: usize, stay: f64) -> Result<String, String> {
+    if names.is_empty() {
+        return Err("the list needs at least one show".into());
+    }
     let [(game, own), (other_game, other)] = [opens(on[0])?, opens(on[1])?];
     if game != other_game {
         return Err("both objects must be of one game".into());
@@ -132,12 +135,9 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
     let [exe, folder, list] = &asked.words[..] else {
         return Err("shows needs the program, a new folder and a list of shows".into());
     };
-    let number = |name: &str, usual: f64| match asked.switch(name) {
-        Some(own) => own.parse::<f64>().map_err(|_| format!("{name} {own}")),
-        None => Ok(usual),
-    };
-    let (times, stay) = (number("--times", 3.0)? as usize, number("--stay", 14.0)?);
-    let longest = Duration::try_from_secs_f64(number("--minutes", 14.0)? * 60.0)
+    let times = repetitions(asked, "--times", 3)?;
+    let stay = duration(asked, "--stay", 14.0)?;
+    let longest = Duration::try_from_secs_f64(duration(asked, "--minutes", 14.0)? * 60.0)
         .map_err(|why| format!("--minutes: {why}"))?;
     let list = std::fs::read_to_string(list).map_err(|why| format!("{list}: {why}"))?;
     let lines = list.lines().map(str::trim);
@@ -164,11 +164,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn warmup_alone_is_not_a_show_measurement() {
+        assert!(tour(USUAL, &[], 3, 14.0).is_err());
+        for value in ["0", "-1", "0.5", "NaN", "inf"] {
+            let words = ["--times", value].into_iter().map(str::to_owned);
+            let asked = Asked::of(words, &["--times"]).unwrap();
+            assert!(repetitions(&asked, "--times", 3).is_err());
+        }
+    }
+
+    #[test]
     fn each_show_comes_so_often_with_the_other_object_after_it() {
         let own = tour(["117 a.cfg", "117 b.cfg"], &["Fold @ Assemble"], 2, 9.0).unwrap();
         assert_eq!(own.matches("open a.cfg").count(), BEFORE + 2 + 1);
         assert!(own.contains("open a.cfg\nwait 1\ndo Fold @ Assemble\nwait 9\nopen b.cfg\n"));
-        assert!(tour(["117 a.cfg", "1800 b.cfg"], &[], 1, 1.0).is_err());
+        assert!(tour(["117 a.cfg", "1800 b.cfg"], &["Fold"], 1, 1.0).is_err());
     }
 
     #[test]
