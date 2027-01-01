@@ -28,7 +28,7 @@ cargo build --release --offline -j2 -p anno_binja -p anno_binja_host
 ```
 
 Nothing built holds a folder of the PC that built it. `bn.exe` lies in `tools/dev` and tells with each question that the
-exes are in the folder above. The plugin loads the questions from the folder that one line of text beside it names; without
+exes are in the folder above; the plugin refuses a question about any other folder than its own. The plugin loads the questions from the folder that one line of text beside it names; without
 that text it says so in the answer. Where the download was unpacked, in the folder that holds `tools` (then start Binary
 Ninja anew):
 

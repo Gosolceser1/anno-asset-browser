@@ -130,13 +130,14 @@ fn serve() {
     loop {
         std::thread::sleep(Duration::from_millis(100));
         for job in waiting(&queue) {
-            let library = match place::library() {
+            let tools = match place::tools() {
                 Ok(own) => own,
                 Err(why) => {
                     refuse(&own, &job, &why);
                     continue;
                 }
             };
+            let library = place::library(&tools);
             let changed = std::fs::metadata(&library).and_then(|file| file.modified()).ok();
             if let Some(changed) = changed
                 && loaded.is_none_or(|(known, _)| known != changed)
@@ -149,6 +150,10 @@ fn serve() {
             let text = std::fs::read_to_string(&job);
             // Without the library the job stays where it is, and the asking program says that nobody took it.
             let (Some((_, run)), Ok(text)) = (loaded, text) else { continue };
+            if let Err(why) = place::asks_ours(&text, &tools) {
+                refuse(&own, &job, &why);
+                continue;
+            }
             if std::fs::remove_file(&job).is_err() {
                 continue;
             }
