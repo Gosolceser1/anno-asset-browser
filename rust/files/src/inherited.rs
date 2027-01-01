@@ -183,15 +183,16 @@ mod tests {
             one(4, "", ""),
             one(5, &base(6), ""),
             one(6, &base(5), ""), // in a ring: nobody ends in it
+            one(-1, "", "<Gun>c</Gun>"), // Anno 117 has one: no base is not this one
         ];
         let text = all.concat();
         let mut own = Assets::read(text.as_bytes(), b"<Gun>").unwrap();
         let lines = own.with_tag();
-        assert_eq!(lines, [vec![1], vec![2, 1], vec![3, 2, 1]]);
+        assert_eq!(lines, [vec![1], vec![2, 1], vec![3, 2, 1], vec![-1]]);
         let gun = |own: &Node| own.find("gun").map(|own| own.text.clone()).into_iter().collect();
         assert_eq!(
             lines.iter().map(|line| own.first(line, gun)).collect::<Vec<_>>(),
-            [["a"], ["a"], ["b"]]
+            [["a"], ["a"], ["b"], ["c"]]
         );
     }
 }

@@ -193,6 +193,8 @@ fn tag_count(events: &[Event]) -> usize {
 /// A name that a function takes, the reader that it hands it to and the field for its value.
 pub struct Took {
     pub function: u64,
+    /// Where it takes the name.
+    pub at: u64,
     pub name: String,
     pub call: Option<u64>,
     pub field: Option<String>,
@@ -206,9 +208,9 @@ pub fn took(exe: &Exe, functions: &BTreeSet<u64>, is_117: bool) -> Vec<Took> {
             None => events(exe, function),
         };
         own.into_iter().filter_map(move |own| match own {
-            Event::Tag { name, reader, .. } => {
+            Event::Tag { site, name, reader } => {
                 let (call, field) = reader.map_or((None, None), |own| (own.call, own.field));
-                Some(Took { function, name, call, field })
+                Some(Took { function, at: site, name, call, field })
             }
             Event::Call(_) => None,
         })

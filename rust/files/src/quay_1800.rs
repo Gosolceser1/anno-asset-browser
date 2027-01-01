@@ -41,6 +41,7 @@ use crate::markers::Markers;
 use crate::mounts::{Mount, Mounted};
 use crate::program::Program;
 use crate::ships::{down, is_on};
+use rails::{Kind, Rails};
 
 const BASE: &str = "groundbase";
 /// The tags of the three streets, and the outline that each lies on.
@@ -86,6 +87,7 @@ const PICTURES: [[(u64, &str); 2]; 3] = [
     ],
 ];
 
+mod rails;
 pub mod streets;
 
 type Tile = (i32, i32);
@@ -110,8 +112,11 @@ struct Street {
     additions: Vec<String>,
     is_of_cfgs: bool,
     /// `IsRenderedExternally`: the ground of streets leaves its tiles out (0x140c661d3), and its `DecalMapping` is not even
-    /// read (0x140c6821f). The railway draws it, if anything does.
+    /// read (0x140c6821f).
     is_elsewhere: bool,
+    /// `IsRailway`: the railway picks its picture (`rails`), and by what *crosses*, if anything does.
+    is_rail: bool,
+    crosses: Kind,
 }
 
 /// What lies under one building: the streets of LAYERS, 0 for none.
@@ -211,6 +216,8 @@ impl Numbers {
 pub struct Quays {
     /// None: NOT FOUND in the program, and nothing is laid.
     numbers: Option<Numbers>,
+    /// None: NOT FOUND in the program, and no rail is laid.
+    rails: Option<Rails>,
     streets: HashMap<i64, Street>,
     under: HashMap<String, Ground>,
 }
@@ -406,7 +413,8 @@ impl Quays {
             let name = name.or_else(|| Some(rest("region")?.value("regionid"))).unwrap_or_default();
             regions.push((name.to_owned(), OF_REGION.map(|tag| number(&own, tag))));
         }
-        let mut found = Self { numbers: Numbers::read(game), ..Self::default() };
+        let mut found =
+            Self { numbers: Numbers::read(game), rails: rails(game), ..Self::default() };
         for line in assets.with_tag() {
             let Some(own) = assets.whole(&line, &["blocking"], &usual) else { continue };
             let mut ground = Ground {
@@ -459,6 +467,10 @@ impl Quays {
         for own in self.streets.values_mut() {
             own.rows = if own.rows == 0 { rest[0] } else { own.rows };
             own.columns = if own.columns == 0 { rest[1] } else { own.columns };
+            // The game puts its own numbers in place of those that the asset says (0x140c68570).
+            if let Some(rails) = self.rails.as_ref().filter(|_| own.is_laid_rail()) {
+                (own.rows, own.columns) = (rails.rows, rails.columns);
+            }
         }
     }
 
@@ -489,7 +501,7 @@ impl Quays {
             areas().flat_map(|(street, all)| all.iter().map(|own| (tile(own), *street))).collect();
         let middle =
             |own: Tile| [f64::from(own.0) + 0.5 + shift[0], f64::from(own.1) + 0.5 + shift[1]];
-        let laid = self.picks(&streets, notes, game);
+        let laid = self.picks(&streets, None, notes, game);
         laid.into_iter().map(|(own, laid)| (owners[&own], middle(own), laid)).collect()
     }
 
@@ -497,6 +509,7 @@ impl Quays {
     fn picks(
         &self,
         streets: &HashMap<Tile, i64>,
+        joins: Option<&HashSet<[Tile; 2]>>,
         notes: &mut Vec<String>,
         game: &Game,
     ) -> Vec<(Tile, Laid)> {
@@ -513,7 +526,34 @@ impl Quays {
                 notes.push(format!("the street {guid} is not in assets.xml"));
                 continue;
             };
-            if street.is_elsewhere && street.mapping.is_empty() {
+            if street.is_laid_rail() {
+                let Some(rails) = &self.rails else {
+                    notes.push("the pictures of the rails are NOT FOUND in the program".into());
+                    continue;
+                };
+                for &(x, z) in streets.iter().filter(|own| own.1 == guid).map(|own| own.0) {
+                    let is_rail = |own: Tile| {
+                        let other = (x + own.0, z + own.1);
+                        let is_joined = joins.is_none_or(|all| {
+                            all.contains(&[(x, z), other]) || all.contains(&[other, (x, z)])
+                        });
+                        is_joined
+                            && streets
+                                .get(&other)
+                                .is_some_and(|own| self.streets[own].is_laid_rail())
+                    };
+                    match rails.of(street.crosses, is_rail) {
+                        Some((picture, turn)) => {
+                            let own = Laid { street: *guid, picture, turn, is_large: false };
+                            laid.insert((x, z), own);
+                        }
+                        None => notes.push(format!("the street {guid} {NO_RAIL}")),
+                    }
+                }
+                varied.insert(*guid, Variations::read(""));
+                continue;
+            }
+            if street.is_elsewhere {
                 notes.push(format!("the street {guid} {ELSEWHERE}"));
                 continue;
             }
@@ -728,7 +768,19 @@ impl Stood {
 /// Why nothing lies there, of a street whose asset says so.
 const ELSEWHERE: &str = "is not drawn as ground by the game (IsRenderedExternally)";
 
+/// Why nothing lies there, of a crossing with rails on all sides or on none.
+const NO_RAIL: &str = "is a crossing for which the game has no picture, by the rails beside it";
+
+fn rails(game: &Game) -> Option<Rails> {
+    Rails::read(&Program::open(&game.exe()).ok()?)
+}
+
 impl Street {
+    /// A rail or a crossing of one; not what lies under a building, which has no picture.
+    fn is_laid_rail(&self) -> bool {
+        self.is_elsewhere && self.is_rail && !self.cfg.is_empty()
+    }
+
     fn of(own: &Node) -> Self {
         let number = |name: &str| own.value(name).trim().parse().unwrap_or(0);
         let file = |name: &str| {
@@ -751,6 +803,14 @@ impl Street {
                 .collect(),
             is_of_cfgs: is_on(own, "rendercfgadditioninsteadofdecal"),
             is_elsewhere: is_on(own, "isrenderedexternally"),
+            is_rail: is_on(own, "israilway"),
+            crosses: Kind {
+                // Who says nothing of it is a road (0x1420eb540).
+                is_road: own.value("islogicroad") != "0",
+                quality: number("quality") as u8,
+                is_harbour: is_on(own, "isharbour"),
+                is_pipe: is_on(own, "isirrigationpipe"),
+            },
         }
     }
 

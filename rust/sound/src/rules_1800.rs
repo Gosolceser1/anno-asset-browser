@@ -305,7 +305,7 @@ impl Sounds {
         let (mut sessions, mut metas) = (HashMap::new(), HashMap::new());
         let mut screens = HashMap::new();
         for (entry, own) in all {
-            if entry.base != -1 {
+            if entry.base != anno_files::assets::NO_BASE {
                 index.base.insert(entry.guid, entry.base);
             }
             let name = template(&raw, &entry);

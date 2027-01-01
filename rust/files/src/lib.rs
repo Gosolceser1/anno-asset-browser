@@ -91,6 +91,7 @@ mod inherited;
 pub mod inside;
 pub mod inspect;
 pub mod interface_117;
+pub mod island_grass;
 pub mod joined_1800;
 pub mod json;
 pub mod lamp_afar;
@@ -99,7 +100,6 @@ pub mod lamp_light_117;
 pub mod lamp_light_1800;
 pub mod lamp_shadow_117;
 pub mod lamps;
-pub mod island_grass;
 pub mod land;
 mod land_place;
 pub mod land_rules;
@@ -142,6 +142,7 @@ pub mod opens_117;
 mod operands;
 pub mod options_menu;
 pub mod out_of_step;
+pub mod overlaps;
 pub mod owner_color;
 pub mod part_size;
 pub mod particle_order;
@@ -188,6 +189,7 @@ pub mod shadow_parts;
 mod shadow_push;
 pub mod shakes_117;
 pub mod shared_ground;
+pub mod sharp_corners_117;
 pub mod sharpen_117;
 pub mod shimmer_117;
 pub mod ships;
@@ -291,7 +293,11 @@ pub unsafe extern "C" fn anno_files_assets(
         // SAFETY: as above.
         let count = unsafe { write(count, 1) }?;
         let wanted = Wanted::new(section, tags)?;
-        let entries = assets::entries(text, &wanted, Reading::of(reading)?)?.into_boxed_slice();
+        let mut entries = assets::entries(text, &wanted, Reading::of(reading)?)?;
+        // Python has always been told -1.
+        let without = entries.iter_mut().filter(|own| own.base == assets::NO_BASE);
+        without.for_each(|own| own.base = -1);
+        let entries = entries.into_boxed_slice();
         count[0] = entries.len();
         found[0] = Box::into_raw(entries).cast();
         Some(())

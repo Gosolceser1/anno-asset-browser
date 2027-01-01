@@ -7,7 +7,7 @@ use crate::blocks::{Block, End, Read};
 use crate::exe::Exe;
 use crate::formula::{How, Id, Kind, Node, Place, Two};
 use crate::lift::{Event, Target};
-use crate::notes::Notes;
+use crate::notes::{self, Notes};
 use crate::shown;
 use crate::uses::{self, Known, Uses};
 use crate::worded::{ATOM, Words, given_name, is_name, own_place};
@@ -201,12 +201,19 @@ impl<'a> Brief<'a> {
             }
         }
         let _ = write!(line, "{name}({})", handed.join(", "));
+        if let Some(own) = self.words.group(at) {
+            let _ = write!(line, "{{{own}}}");
+        }
         if let Target::Known(own) = target {
             let own = self.words.exe.jump(own).unwrap_or(own);
             if !self.called.contains(&own) {
                 self.called.push(own);
-                if let Some(note) = self.notes.and_then(|notes| notes.of(own)) {
-                    let _ = write!(line, "   ; notes: {note}");
+                if let Some(notes) = self.notes {
+                    if let Some(note) = notes.of(own) {
+                        let _ = write!(line, "   ; notes: {note}");
+                    } else if let Some(name) = notes::names_itself(self.words.exe, own) {
+                        let _ = write!(line, "   ; says {name}");
+                    }
                 }
             }
         }
@@ -446,6 +453,11 @@ fn all(addresses: impl IntoIterator<Item = u64>) -> String {
     addresses.into_iter().map(|own| format!("{own:#x}")).collect::<Vec<_>>().join(" ")
 }
 
+/// Only the lines of the function that begins at *start*: without who uses it, which takes a look through the whole exe.
+pub fn lines(exe: &Exe, start: u64) -> String {
+    Brief::new(exe, start, Some(&Notes::default()), Known::default(), DEEP).listed()
+}
+
 /// The function around *address* in short. *notes*: what is known of what it calls. *is_bare*: without the lines on
 /// the functions that it calls.
 pub fn told(exe: &Exe, address: u64, notes: &Notes, is_bare: bool) -> Result<String, String> {
@@ -455,8 +467,11 @@ pub fn told(exe: &Exe, address: u64, notes: &Notes, is_bare: bool) -> Result<Str
     let start = exe.owner(address);
     let mut own = Brief::new(exe, start, Some(notes), Known::default(), DEEP);
     let mut told = shown::head(exe, start);
-    if let Some(note) = notes.of(start) {
+    if let Some(note) = notes.near(start) {
         let _ = writeln!(told, "  notes: {note}");
+    }
+    if let Some(name) = notes::names_itself(exe, start) {
+        let _ = writeln!(told, "  says {name}");
     }
     told += &own.listed();
     if !own.words.numbers.is_empty() {
