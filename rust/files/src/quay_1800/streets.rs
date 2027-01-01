@@ -1,6 +1,6 @@
-//! The streets of Anno 1800 as a player lays them: from the tiles to the piece on each of them. A street, a rail, a canal
-//! and the paving under a quay are all assets with `Street`, and one rule of the game picks for all of them
-//! (0x140c68f00, 0x140c6aaa0, 0x140c6a3c0; the head of `quay_1800.rs` tells it).
+//! The streets of Anno 1800 as a player lays them: from the tiles to the piece on each of them. A street, a canal and the
+//! paving under a quay are all assets with `Street`, and one rule of the game picks for all of them (0x140c68f00,
+//! 0x140c6aaa0, 0x140c6a3c0; the head of `quay_1800.rs` tells it). Rails have a rule of their own (`rails.rs`).
 //!
 //! What one sees of a picture (0x140c660a0):
 //! - a flat square of 1 x 1 on the ground with one cell of the picture of the street's .cfg (0x141dc5f60). The game leaves
@@ -9,8 +9,9 @@
 //! - over it the prop that stands in that cell of the .cfg (0x141dc7350);
 //! - with `RenderCfgAdditionInsteadOfDecal` neither, but the .cfg of that number in `CfgAdditionAtlas`, about the middle of
 //!   the tile and turned with it (0x140c6d340).
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use super::rails::Kind;
 use super::{Quays, Street};
 use crate::cfg::Place;
 use crate::game::Game;
@@ -95,12 +96,16 @@ impl Streets {
     pub fn read(text: &[u8], game: &Game) -> Option<Self> {
         let usual = inherited::usual(game, &["street"])?;
         let rest = inherited::defaults(game)?;
-        let mut assets = Assets::read(text, b"<DecalMapping>")?;
-        assets.with_templates(&usual, |_| true);
-        let mut own = Quays { numbers: super::Numbers::read(game), ..Quays::default() };
-        for line in assets.with_tag() {
-            let Some(street) = assets.whole(&line, &["street"], &usual) else { continue };
-            own.streets.insert(line[0], Street::of(&street));
+        let (numbers, rails) = (super::Numbers::read(game), super::rails(game));
+        let mut own = Quays { numbers, rails, ..Quays::default() };
+        // A crossing with rails has no mapping.
+        for tag in [&b"<DecalMapping>"[..], b"<IsRenderedExternally>"] {
+            let mut assets = Assets::read(text, tag)?;
+            assets.with_templates(&usual, |_| true);
+            for line in assets.with_tag() {
+                let Some(street) = assets.whole(&line, &["street"], &usual) else { continue };
+                own.streets.insert(line[0], Street::of(&street));
+            }
         }
         own.fills(inherited::default(&rest, "defaultvalues", "street"));
         let rim = Program::open(&game.exe()).ok().and_then(|own| rim(&own));
@@ -114,12 +119,56 @@ impl Streets {
         all
     }
 
+    /// The street that lies where *one* and *other* cross, if one of them is a rail. None: the game has none. The game takes
+    /// the one of the region whose tags say what the two say together, with the higher `Quality` (0x14f5947e0, 0x14203d770).
+    /// Ours: no region is asked for, but the one with the .cfg of the rail is of its region.
+    pub fn crossing(&self, one: i64, other: i64) -> Option<i64> {
+        let [one, other] = [one, other].map(|own| self.own.streets.get(&own));
+        let (one, other) = (one?, other?);
+        let rail = [one, other].into_iter().find(|own| own.is_laid_rail())?;
+        let (a, b) = (one.crosses, other.crosses);
+        let together = Kind {
+            is_road: a.is_road || b.is_road,
+            quality: [a, b]
+                .iter()
+                .filter(|own| own.is_road)
+                .map(|own| own.quality)
+                .max()
+                .unwrap_or(0),
+            is_harbour: a.is_harbour || b.is_harbour,
+            is_pipe: a.is_pipe || b.is_pipe,
+        };
+        if !together.is_road && !together.is_pipe {
+            return None;
+        }
+        let fits = |own: &&i64| {
+            let street = &self.own.streets[own];
+            let kind = street.crosses;
+            let is_same = Kind { quality: together.quality, ..kind } == together;
+            let is_as_good = !kind.is_road || kind.quality == together.quality;
+            street.is_laid_rail() && street.cfg == rail.cfg && is_same && is_as_good
+        };
+        self.own.streets.keys().filter(fits).min().copied()
+    }
+
     /// What lies on each tile of *tiles*, which say of which street they are: x and z on the raster of the map. Tiles of
     /// other streets beside one another have to be asked for together, as they change each other.
     pub fn lay(&self, tiles: &HashMap<[i32; 2], i64>, game: &Game) -> Way {
+        self.lay_joined(tiles, None, game)
+    }
+
+    /// The same; *joins*: between which two neighbours a rail leads, in any order. None: between all that lie side by side.
+    pub fn lay_joined(
+        &self,
+        tiles: &HashMap<[i32; 2], i64>,
+        joins: Option<&HashSet<[[i32; 2]; 2]>>,
+        game: &Game,
+    ) -> Way {
         let mut found = Way::default();
+        let joins: Option<HashSet<_>> =
+            joins.map(|all| all.iter().map(|own| own.map(|[x, z]| (x, z))).collect());
         let streets = tiles.iter().map(|(own, street)| ((own[0], own[1]), *street)).collect();
-        let picks = self.own.picks(&streets, &mut found.notes, game);
+        let picks = self.own.picks(&streets, joins.as_ref(), &mut found.notes, game);
         if self.rim.is_none() {
             found.notes.push("which part of a street's picture is seen is NOT FOUND".into());
         }
@@ -175,7 +224,7 @@ mod tests {
     use super::*;
     use crate::catalogue;
     use crate::game::Which;
-    use crate::quay_1800::ELSEWHERE;
+    use crate::quay_1800::{ELSEWHERE, NO_RAIL};
     use std::path::Path;
 
     #[test]
@@ -253,9 +302,17 @@ mod tests {
             let (mut good, mut flat, mut stands, mut unseen) = (0, 0, 0, 0);
             for street in own.all() {
                 let (mut is_good, mut is_told) = (true, true);
+                // A crossing has no picture for one tile and for the middle of an X: each is asked for by itself below.
+                let of = &own.own.streets[&street];
+                let is_crossing = of.is_laid_rail() && (of.crosses.is_road || of.crosses.is_pipe);
                 for (name, tiles) in shapes() {
                     let all: HashMap<_, _> = tiles.iter().map(|own| (*own, street)).collect();
                     let way = own.lay(&all, &game);
+                    if is_crossing && ["one tile", "X", "square"].contains(&name) {
+                        assert_eq!(way.pieces.len() + 1, all.len(), "{street} {name}");
+                        assert!(way.notes.iter().all(|own| own.ends_with(NO_RAIL)));
+                        continue;
+                    }
                     is_good &= way.pieces.len() == all.len() && way.notes.is_empty();
                     let is_why = |own: &String| own.ends_with(ELSEWHERE) || own.ends_with(UNSEEN);
                     is_told &= !way.notes.is_empty() && way.notes.iter().all(is_why);
@@ -285,6 +342,20 @@ mod tests {
             let mut faults: Vec<_> = faults.into_iter().collect();
             faults.sort();
             faults.iter().for_each(|own| println!("  {} times: {}", own.1, own.0));
+            // Dirt, stone and a pipe over the rails of Europe and of Africa; two streets make no crossing.
+            let crosses =
+                [(1000178, 1010136), (1010136, 1010035), (1000178, 119035), (1010035, 119035)];
+            let crosses = crosses.map(|(one, other)| own.crossing(one, other));
+            assert_eq!(crosses, [1010165, 1010183, 273697, 273698].map(Some));
+            assert_eq!(own.crossing(1000178, 1010035), None);
+            // Two tracks side by side, each pulled by itself: no tile of one leads to the other.
+            let rails = (0..4).flat_map(|x| [[x, 0], [x, 1]]).map(|own| (own, 1010136)).collect();
+            let joins = (0..3).flat_map(|x| [0, 1].map(|z| [[x + 1, z], [x, z]])).collect();
+            let way = own.lay_joined(&rails, Some(&joins), &game);
+            let ends = way.pieces.iter().filter(|own| own.picture == 2).count();
+            let straight = way.pieces.iter().filter(|own| own.picture == 1).count();
+            assert_eq!((ends, straight), (4, 4));
+            assert_eq!(own.crossing(1010136, 1010136), None);
             // Each is laid, or the game itself draws nothing of it.
             assert!(good > 0 && good + unseen == own.all().len(), "{good} and {unseen}");
         }
