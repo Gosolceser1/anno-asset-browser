@@ -155,6 +155,10 @@ pub struct Rule {
     pub grids: Option<[bool; 3]>,
     /// Its modules may stand elsewhere in the same harbour (`AllowModulesInSameHarbor`).
     pub same_harbour: bool,
+    /// Anno 1800: the small plants under it stay (`Blocking/RemoveGrass` 0; 0x140d04d50 takes them away for what stands there
+    /// and asks +0x38 of its Blocking first, which 0x142077100 reads). Anno 117 has the tag too; what asks for it there was
+    /// not looked for.
+    pub keeps_grass: bool,
 }
 
 /// A building or a module as it is laid.
@@ -236,6 +240,7 @@ impl Rules {
                     owner.of(&mut assets, &line).as_ref(),
                     "allowmodulesinsameharbor",
                 ),
+                keeps_grass: game.which == Which::Anno1800 && !is_said(its, "removegrass"),
             };
             if game.which == Which::Anno1800 {
                 for skin in assets.first(&line, skins) {

@@ -107,6 +107,8 @@ Inside a section, entries are in the order they were written; a later one can co
       first, then straight: only about building, nothing to draw.
     - The mod loader's page on Anno 117 (https://jakobharder.github.io/anno-mod-loader/changes-117) says nothing of streets. NOT FOUND: a page that names `MeshGraphStyle`, `TileSetCfgFolder` or the files of a road set.
   - NOT there: the wedge at a building's door (117), HidePropsAfterBuilding (1800), the light over a street being built.
+- FIXED 2027-01-01, grey tufts on top of an aqueduct (Anno 117, `above_the_ground` in `rust/app/src/model.rs`): the dirt at the foot of its pillars (material Decals_terrain_adapt,
+  ADJUST_TO_TERRAIN_HEIGHT 1) follows the ground, and a laid piece counted its own height as the ground. Now 2.8 or 5 m lower. OPEN: at the edge of the shown ground one sees the pillars go on below it.
 - ADDED 2026-12-31, painted trees in a scene, both games (`rust/app/src/painted_trees.rs`, used by `scene_with_trees` in `rust/app/src/shelf.rs`): full grown and still, nobody fells them.
   Which files a tree has: `rust/files/src/brush.rs`. Where it stands on its tile, its turn and its size: the rules of each game for a woodcutter's trees (`rust/files/src/planted.rs`), which
   Anno 1800's brush shares (`0x1408d44a0`, which plants one tree, called by `0x140298f60`, the planting of a whole stroke; jobs 176 and 229 in cloth-and-plants.md, not read again here).
@@ -3974,6 +3976,12 @@ Wall slot52 `0x1435145b0` (40 B; stores tool+0x44 point, +0x4c tile, calls `0x14
 
 ## Job 297 — Anno 117: how high an aqueduct lies above the ground (2026-12-31; helpers readers/height/pillars/lowhigh/source/refute + parent; READY)
 
+**[drawing (Opus 5.6, Medium), 2027-01-01: what of it is built, read again in today's `Anno117.exe`.]** confirmed 2027-01-01: the reader
+`0x142a62200` with its six names and places; `0x142ec3f5b` loads `MinimumHeight` (+0x10 of the property) and `0x142ec4034` adds it to
+the height of the ground at the last point, then a rest of slope steps that is 0 on flat ground. Our program uses it in
+`rust/files/src/streets_117.rs` (`Street.high`): an aqueduct stands so high above the flat ground of a scene, its bends too. INFERRED, as
+below: that this height reaches the piece that is drawn. NOT built: slopes, and the change between the low and the high piece.
+
 deepseek (DeepSeek V4.1 Flash, Max), 2026-12-31. Helper readings are deepseek's subagent, not read again by deepseek except where marked: parent re-read 0x142a62200/0x14c502bc0 offsets, 0x142ec3370/33c0/3420/34f0/35b0, 0x142ec1130/3ab0/3600/4170 key lines, 0x142ec6e70/0x142eb27a0 (job 296 lead), 0x14c5fa860.
 
 Question: an aqueduct laid with the game's own height above ground and pillars reaching it; waits `rust/files/src/streets_117/nets.rs`. Installed `Anno117.exe` (build 390), shipped settings streaming; protected addresses ≥ `0x1478ed000` marked `(protected part)`. Every address re-read 2026-12-31.
@@ -4102,6 +4110,12 @@ Parent did not re-read these lines except 0x140c0ab40 count/fallback and 0x14188
 - **Visible wagons:** refuter/DVS helper confirm count = t15 and kind = 0 for these trains, engine separate; which cfg each kind 0 wagon uses (13 trailer-style entry 0 cfg list) and fill source of 13 kind variation lists at `unitManager+0x6bce0` UNKNOWN; exact engine draw / `0x140b00630` OBJECT_CREATE dispatch UNKNOWN; who invokes actor vtable slot1; other +0x524 writers unrelated; MinWagonCount +0x24 consumer UNKNOWN; semantic names of compiler classes DSV/DSW/DTB/WLU/UXX UNKNOWN; runtime fills of other actor+0x78 bytes UNKNOWN; negative load impossible for 120025; no game/window run.
 
 ## Job 299 — Anno 117: what a laid wall, hedge or street becomes where another line crosses it (2026-12-31; helpers rule/who/draw/refute + parent; READY)
+
+**[drawing (Opus 5.6, Medium), 2027-01-01: what of it is built.]** confirmed 2027-01-01: `0x1426f2540` asks for `CrossingReplacements` at
+`0x1426f2603` and takes the ten reasons in turn from the names at `0x145657c40`, `Style` of each. In the shipped settings 13 walls and
+hedges name something with a gate for `Street`. Our program (`Streets::gate_for` in `rust/files/src/streets_117.rs`, `gates` in
+`rust/app/src/streets.rs`) puts it where one tile of street has the same wall on both sides. That rule is OURS: when the game does it
+is still NOT FOUND.
 
 deepseek (DeepSeek V4.1 Flash, Max), 2026-12-31. Helper readings are deepseek's subagent, not read again by deepseek except parent re-read: `117 about CrossingReplacements` (22 elements: 9 Street, 7 Hedge, 6 MilitaryWall), `about 27889`, short of `0x142d133b0`/`0x142d13470`/`0x1426f2540` key lines; every other address deepseek's subagent, not read again by deepseek.
 

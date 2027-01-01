@@ -306,7 +306,21 @@ fn street(stands: &[Mount], opening: &Opening, game: &Game) -> Parts {
     let own = Opening { mounts: stands.to_vec(), picks: opening.picks, ..Opening::default() };
     let mut found = gathered("", &own, Place::default(), game);
     found.missing.retain(|own| !own.is_empty());
+    for part in &mut found.all {
+        let on = part.mount.and_then(|at| stands.get(at));
+        above_the_ground(part, on.map_or(0.0, |own| own.place.position[1]));
+    }
     found
+}
+
+/// A *part* of a piece that lies so *high* above the ground, as an aqueduct does: what follows the ground (the dirt at the foot
+/// of its pillars) lies so much lower. By its own count each piece stands on the ground.
+fn above_the_ground(part: &mut Part, high: f64) {
+    if part.goes_with_ground {
+        part.place.position[1] -= high;
+    } else {
+        part.above_ground += high;
+    }
 }
 
 /// The parts of the pieces that are laid along a curve. Each has a mesh of its own, which *making* gets.
@@ -320,6 +334,7 @@ fn bends(all: &[(String, Bend)], opening: &Opening, making: &mut Making) -> Vec<
         };
         let mut found = street(&[mount], opening, making.game);
         for (at, part) in found.all.iter_mut().enumerate() {
+            above_the_ground(part, bend.high);
             let place = std::mem::take(&mut part.place);
             if part.mesh.is_empty() {
                 // INFERRED: a decal is not bent. It stands where its middle lies on the curve.

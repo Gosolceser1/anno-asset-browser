@@ -4731,3 +4731,47 @@ Scope: Anno 117 only; installed `Anno117.exe` (`anno_research 117 about/short/co
 - **State-10 direction record corrected:** `0x1424d2030` writes `0x1424d21fc vmovsd [rdi+20h],xmm0` from arg4[0..7] and `0x1424d2204 mov [rdi+28h],eax` from arg4+8; both callers arg4 `{f32 0, f32 0, i32 ±1}` (`0x14248b0d0`, `0x14a32b1d0`); so `+0x20..+0x27` two floats (0,0), **`+0x28` int32 ±1**, not 3 floats. `0x1424b5647` reads i[+0x28], i[+0x1c], i[+0x2c], d[+0x20] separately and passes to `0x14257a8d0`.
 - **`0x142ef4d3e` copies aggregates:** `vmovups ymm2,[rax+10h]` copies 32 B element+0x10..0x2F (SecondFlashDuration low32, pad, start +0x18, duration +0x20, exitFlag +0x28, continuity +0x29, zeros) and `vmovups xmm3,[rax+30h]` 16 B element+0x30..0x3F (trunc(clampedTotal)+0x30, byte1 +0x38, pad) → stored `[rbp+0x10]`/`[rbp+0x30]`, passed as 48-B record to vt1 (`call [rax+8]` `0x142ef4e03`) and `0x142fade60`; not scalar v12/v13. Element base: `0x142ecb0d0` gets element+0x10 as ptr (its +8=element+0x18 start, +0x10=element+0x20 duration).
 - **Minor:** `0x142aa1d70` MultiMoveEffect reader is real (102 B, 2nd pass called only `0x142aa2910` at `0x142aa2d46`; first pass reads inline in `0x142aa2080` at `0x142aa255f..25c7` +0x420/+0x428); `0x142fade60` constant kind 1 → `0x142ed8a10(1)=0x1456d48b0`, whether 1=Wall unverified UNCHECKED. Refute confirmed readers/offsets/field scans (only three functions read six fields) and formulas.
+## Anno 117: the snow as the game draws it (D27 d), 2026-12-31
+
+drawing (Opus 5.6, Medium), 2026-12-31, each address read in today's `Anno117.exe`; the shaders are `vsSnow`, `gsSnow`, `psSnow` of
+the shipped `data/shaders/fx/environment.fx`. Our program does not use it yet; it waits for a `snow` pass in `rust/render`.
+
+- **How much and how fast** (`0x142571f40`, each frame; found again by the tag `Snow` of the light document, which it adds up):
+  s = clamp(`Snow` of the document + the weather's own, 0, 1); the four weights w_k = clamp((s - 0.25 k) 4, 0, 1), k = 0..3
+  (`0x142572149` to `0x142572192`), go to `cWeatherVisibilities`; the timer t = fraction(t + seconds * wind strength * 0.01)
+  (`0x142572111`) goes to `cSnowTimer`. Which of the four a flake takes goes by its number: each 30th the first, else each 8th
+  the second, else each 3rd the third, all others the last. So little snow is few flakes, not pale ones.
+- **Where** (`0x142500d20`, the pass; found again by its two loops from -3 to 3 and the draw of 1000 points at `0x142501232`): space is
+  cut into cells of 30 units. Of the 7 x 7 x 7 cells around the camera's own each is drawn whose middle is not behind the camera
+  (direction to it from the middle of the camera's cell, times the way it looks, above -0.1, `0x142501171`) and that the camera
+  sees (`0x14227e150`). Cells at or below the height 0 are left out (`0x142501090`), and so are none of those in one row
+  with the camera's cell. Each gets its corner as `cWeatherCellPosition`, 3 units lower (`0x1425011eb`), and 1000 flakes.
+- **Nothing is drawn** when s is below 0.000001 (`0x142500d76`).
+- **The cell's numbers** go to the shader as defines: `SNOW_CELL_SIZE` 10 (`0x142578803`), `SNOW_CELL_EXTENDS` 30 (`0x142578824`).
+- **The looks** are `SnowInfo` of the light document (reader `0x1422f4720`, by name): Speed, Length, Thickness, Alpha, Downwards,
+  WobbleAmplitude, WobbleSpeed, DistanceFade, Color, UseAsh, AshGlowBrightness, AshGlowChance.
+- INFERRED: that `SnowInfo` goes unchanged into the `cSnow...` fields of the same names. UNKNOWN: the numbers taken where a document
+  has no `SnowInfo`.
+
+## Anno 117: the rain as the game draws it (D27 d), 2027-01-01
+
+drawing (Opus 5.6, Medium), 2027-01-01, each address read in today's `Anno117.exe`; the shaders are `csRainParticle`, `vsRain`, `gsRain`,
+`psRain` of the shipped `data/shaders/fx/environment.fx`. Our program does not use it yet; it waits for a `rain` pass in `rust/render`.
+
+- **When** (`0x1425013a0`, the whole pass, called by `0x1422aed10`; found again by `mov ..., 1024` groups and 0x10000 points): the light's
+  `RainParticles` is 1, or the weather's own density (`+0x38` of the environment) is not 0 (`0x1425013ce`, `0x1425013e0`). The byte asked is
+  `+0x414` of the session's light: the light document's record lies at `+0x98` there (its `Snow` `+0x204` is asked at `+0x29c` in
+  `0x142572149`), and `RainParticles` is `+0x37c` of it.
+- **How many:** technique 1 (`RainParticle`) moves 1,024 groups of 64 = 65,536 drops (`0x142501610`), technique 2 (`Rain`) draws 65,536
+  points (`0x1425016cc`). Each picture, in one buffer that stays on the card.
+- **How strong, at each drop** (`gsRain`): strength = clamp(z + cRainAddDensity, 0, 1), z = the blue of the light's `WeatherMap` above the
+  drop where its red is above 0, times (1 - linear step from 5 to 20 units above the lower edge of the clouds). Drawn is a drop whose
+  number is below count * strength. The place above is moved against the wind by 20 * (1 - y / height of the clouds)^2 * wind strength.
+  So it rains only under the clouds of a light whose weather map has blue, and everywhere when the weather adds to it.
+- **How a drop moves** (`csRainParticle`): position += way * seconds * 25, way = (wind x * strength, -2, wind z * strength) * 0.12, and gusts from
+  the three-dimensional noise (`cRainGustIntensity`); near ground that lies flat (normal y > 0.8, nearer than 0.8) it becomes a splash for
+  a quarter of a second. Behind something, or out of the picture, it begins anew within 50 units before the camera.
+- UNKNOWN: who writes `cRainAddDensity`, and who takes what technique 29 reads back: the shader says what it is, the rain at the listener's place
+  (`csListenerPrecipitation`, one group, into `cPrecipitationReadback`); INFERRED: for the loudness of the rain (read 2027-01-01).
+  NOT READ: which of the shipped weather maps have blue. Counted in the installed game, 2027-01-01: 25 of the 101 light documents say `RainParticles` 1, among them
+  the usual light of both regions (`amb_roman_01`, `amb_egypt_01`); `RainGust` above 0 in 6, `Snow` above 0 in 11 (seven of the volcano, four of portraits).

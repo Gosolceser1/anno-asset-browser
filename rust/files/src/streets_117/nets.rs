@@ -5,7 +5,14 @@
 //!   to be for one, how wide the pieces are, and marks: 2: a right angle gets one piece and no row (0x1423d0097), 4: so does
 //!   straight on, where the links are filled up to the node and it gets nothing (0x1423d00a7), 8: what a node takes of a
 //!   link, and the pieces on it, go by whole steps of a tile, or of its diagonal on a slanted link (0x1423d59fe, 0x14248c021);
-//!   from the end of the node's own piece to that step stands one straight piece, drawn out to fit (0x1423d43df);
+//!   from the end of the node's own piece to that step stands one straight piece, drawn out to fit (0x1423d43df).
+//!   Two more are read by the game and not used here (read 2026-12-31 by drawing,
+//!   Opus 5.6, Medium). 1 (aqueduct, canal, sewer): how far along a link the value at +0xC0 of
+//!   its two nodes stays above 0, from 0 to 1, goes to +0xC of its pieces (0x14248ab60, 0x1423d2110 for a node of kind 8);
+//!   INFERRED: how far the water has come. 16 (wall): each piece of a node takes the number at +0x98 of its own link, and not
+//!   that of the node (0x1423d1fc8), to +0xF4 of what is drawn; UNKNOWN what it says there. The byte at +0xF (1 for the
+//!   aqueduct alone): its nodes are told apart by their height too, int(10 * y + 0.5), where all others count 0 (0x14248765f,
+//!   asked again at 0x142487770 and 0x1424898eb), so two of them may share a place;
 //! - which endings are loaded for which net (0x145588520, asked at 0x1424890d9): an aqueduct has straight pieces alone;
 //! - the piece of each kind of node, as for the streets.
 //!
