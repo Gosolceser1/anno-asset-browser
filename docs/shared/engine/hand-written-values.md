@@ -162,6 +162,10 @@ files, 136. *number*: bits, sizes and places in what the exe or a file has, and 
 | export/owned.rs | number: BESIDE 9, SAME 11 |
 | export/patched/images.rs | word: KNOWN 25, UNKNOWN 26; number: PICTURES 16, LARGEST 17, PIXELS 18, SIDE 19, FAINT 20, FULL 21, REGIONS 22, RED 117, STRONG 118 |
 | export/patched/mod.rs | number: MOST 21 |
+| export/patched/named.rs | word: PICTURES, MODELS, SOUNDS, XML (which ending is what kind), TOO_LARGE; number: SHOWN, KEPT, FIRST (how much is said): ours, no values of a game |
+| export/patched/ruled.rs | number: SHOWN, LETTERS, FEW, OFTEN, TOGETHER (how much is said, and from how many assets on it is said once): ours; `Anno` 7 or 8 and `Difficulty` of a modinfo.json: what the mod loader's documentation asks for (jakobharder.github.io/anno-mod-loader, read 2026-12-31), not read in the exe |
+| export/patched/new_names.rs | number: RENAMED, three quarters and half a name: when a part that went and one that came are told as a likely new name: ours |
+| files/inspect/settings_lists.rs | path: where each game has its datasets.xml, as its archives list it |
 | export/patched/page.rs | number: WIDE 8, HIGH 25, HIGH 91 |
 | export/patched/scaled.rs | number: BEND 25, BITS 37 |
 | export/patched/texts.rs | word: TEXTS 16; number: FILES 12, LINES 13, LARGEST 14, TRIED 15 |

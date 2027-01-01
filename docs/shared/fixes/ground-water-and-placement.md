@@ -3511,6 +3511,12 @@ Scope: Anno 117 and Anno 1800 **separately**, installed exes (`Anno117.exe`, `An
 
 ## Job 290 — Anno 1800: the "second way of playing" that switches the one-click street on (2026-12-31; three helpers + parent merged)
 
+**confirmed 2026-12-31 by window (Opus 5.6, Medium), read again in the exe: (a) and (c), for the mouse and the keys.** The
+second way of playing is the gamepad: the setter `0x1423b96e0` writes the way in use; the stick (`0x1423b8760`, at
+`0x1423b87b2`) asks for 1, the mouse (`0x1423b8610`) and a key (`0x1423b85a0`) hand 0 to `0x1423b8820`; the data set
+InputMode names them, MouseKeyboard 0 and Gamepad 1. Whoever plays with the mouse never gets the one-click street, so our
+program has none. Not read again: (b), (d).
+
 Question: the street tool calls `0x140b3cb70` only when `i[0x140401a70()+0x10] == 1` and (`i[tool+0x80]==0` or `b[tool+0x13b]!=0`). Job 290 asks (a) what the thing is; (b) every value `+0x10` is compared with/set to in at least 20 callers and what each switches, nearby texts, `SnapRadiusAlternativeOverwrite`; (c) who writes `+0x10` and from what; (d) does a mouse+keyboard player ever get `==1` (PROVEN or NOT FOUND). Anno 1800 only (117 has no `SnapRadiusAlternativeOverwrite`).
 
 ### Short result
@@ -4105,6 +4111,20 @@ Parent re-read only `0x1426f2540` CrossingReplacements, `0x142d133b0` resolver, 
 - Fill source of style-cell vector `arg1+0x50..+0x58` / `0x142f22c90` body partly; `0x142eebe00` rebuild trigger geometry partly; `0x142cf17c0` head only; protected `0x14d625d70`/`0x14d620ee0` bodies not read; other 11 23-slot vtables not mapped; Coast/Canal dataset-Id vs reader-slot mismatch (dataset Coast6 Canal5, reader table Coast5 Canal6) UNKNOWN which callers pass; `MeshGraphEdgeSelection` consumer not read; `corner_360` tie in stone_bridge folder UNCHECKED; consumer of `UseForUnitPlacement` NOT FOUND; consumer of companion Length NOT FOUND; `BridgeStartEndStyle 114714` consumer NOT FOUND below boundary; `arg1.vt41` predicate in `0x142ef2500` not traced; no game/viewer run.
 
 ## Job 295 — Anno 1800: the key that makes the tear-down tool take every street of a group (2026-12-31; helpers writer/input/choice/refute + parent; READY)
+
+**confirmed 2027-01-01 by window (Opus 5.6, Medium), read again in today's exe: (a) and the keyboard half of (c).** The
+wider choice is the Shift key, held and not switched. What was read:
+
+- `0x140016180` writes the names of the keys into a table at `0x1462c3470`, 40 bytes a key: 1 "Backspace", 3 "Return",
+  4 "Shift" (at `0x1400161fe`), 5 "Ctrl", 7 "Pause". It is found again by these texts. The key number of an event is the
+  place in that order: `0x14047ee00` takes the name for "Key Up, Key {}" by `b[event+0x14]`.
+- `0x140278c00` hears every key event of the tool: number 4 and `i[event+0x10] == 0` (down) writes 1 (`0x140278c0d`), up
+  writes 0 (`0x140278c1b`) into `b[arg1+0xB8]`.
+- `arg1` is the tool's second base: `0x14027207a` names the object "TargetManager", `0x1402720b3` puts the second table
+  of calls at `+0x38`. So the byte is `b[mode+0xF0]`, the one that `0x14027e880` reads.
+
+Our program uses it for the tear-down tool (`rust/app/src/desk/tear_down.rs`): with Shift a frame that begins on a street
+takes all streets of its DestructionCategory. Not read again: the gamepad, (b), (d) and the numbers of (e).
 
 deepseek (DeepSeek V4.1 Flash, Max), 2026-12-31. Helper readings are deepseek's subagent, not read again by deepseek except: parent re-read bytes of 0x140278c0d/0x140278c1b/0x140278d7d (stores via mode+0x38), 0x140c43442/0x140c43445 sound compare, 0x140360350 run outputs; everything else deepseek's subagent, not read again by deepseek.
 

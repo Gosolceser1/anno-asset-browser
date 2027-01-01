@@ -30,8 +30,13 @@ pub struct Texts {
 
 /// Whether a file begins as a text does.
 pub fn is_text(own: &[u8]) -> bool {
-    let own = &own[..own.len().min(TRIED)];
-    !own.contains(&0) && std::str::from_utf8(own).is_ok()
+    let begin = &own[..own.len().min(TRIED)];
+    let is_read = match std::str::from_utf8(begin) {
+        Ok(_) => true,
+        // The cut may go through a letter of several bytes.
+        Err(why) => begin.len() < own.len() && why.error_len().is_none(),
+    };
+    is_read && !begin.contains(&0)
 }
 
 fn block(own: &Replaced, archives: [&str; 2], mut diff: Vec<String>) -> String {
