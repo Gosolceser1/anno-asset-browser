@@ -5960,7 +5960,7 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Parent re-read `RenderCondition
 
 ### S323 active scene clock selection
 
-**PROVEN, confirmed 2027-01-01 by shows (GPT-6 Luna, Max).** In the installed Anno 1800
+**PROVEN, confirmed 2027-01-01 by shows (Codex Astra, Extra High).** In the installed Anno 1800
 program, let G be the object pointer stored at `0x1462bc7d0`, D the embedded object at
 G + 0x28 and A the pointer held at G + 0x4d60. Five of the six `writers 0x4d60` hits
 link to this object. Use the instruction bytes below to find them again after updates.

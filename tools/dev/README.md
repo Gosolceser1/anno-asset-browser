@@ -64,7 +64,7 @@ Historical installation inventory (main, 2026-12-31, 20:36): `anno_research.exe`
 
 ### Checking names and looking up an asset
 
-checks (GPT-6 Luna, Max), 2027-01-01. Tested with a development build through
+checks (Codex Astra, Extra High), 2027-01-01. Tested with a development build through
 `08339b1d`. Older downloads may lack these commands.
 
 ```powershell

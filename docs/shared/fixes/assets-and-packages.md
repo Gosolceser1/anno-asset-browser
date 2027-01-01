@@ -2787,7 +2787,7 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01; helper card retry read 2027-01-
 
 ### Job 315 main recheck — current Anno 117 source/data (2027-01-01)
 
-main (GPT-6 Luna, Max), 2027-01-01: current installed `both about` queries and the
+main (Codex Astra, Extra High), 2027-01-01: current installed `both about` queries and the
 two LineId lookups confirm asset 93614's differing values at `assets.xml` lines 278220
 (Standard/InfoDescription `-6901402483503478410`) and 278375
 (Ornament/OrnamentDescription `-6905519714961790004`). Current `117 short` and focused

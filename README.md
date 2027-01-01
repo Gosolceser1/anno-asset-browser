@@ -56,6 +56,8 @@ What changed in each version: [the change log](rust/app/CHANGELOG.md).
 
 ## Where it stands
 
+The source build now keeps daylight moving at 0.1× speed in both games.
+
 | | Anno 1800 | Anno 117 |
 |---|---|---|
 | Asset list, search, Info | yes | yes |

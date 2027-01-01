@@ -993,7 +993,7 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
 >
 > **Job 215, 2026-12-30 (confirmed in today's exe and shipped `ghost.fx`/`tonemap.fxh`/`default.pfx`, see "Job 215" at the end of this file):** `GetUnshadedExposureFactor` is `1/cExposureBuffer[6]` (if `GCF_EYE_ADAPT`) and blueprint body/lines are **not** laid on afterwards: they blend into `RTT_DEFAULT` in the Ghost Transparent pass (pass 0x05; `0x1422aeb90`→`0x14250a960` ids include 18,20; Ghost Opaque `0x1422ae9f0` only id 13) and pass through ResolveDarken (`cDarkeningFactor` — 0.4 while a build grid exists), ColorGrade, Tonemap (`×cExposureBuffer[0]`, `×cExposure` ambient, `FixLows` 0.1/0.7, `ApproxACES`, `FixBanding`) and final `ExactLinearToGamma`. `[0]`/`[6]` cancel in steady state while `1 ≤ raw ≤ 12`; static ambient exposure (Roman/Celtic 0.55, Egypt 0.28) and the tone curve always apply. `psDiffuse`/`psGhostLines` formulas confirmed (see Job 210 and Job 215).
 
-**D319 pass-registration re-read, confirmed 2027-01-01 by drawing (GPT-6 Luna, Max):** installed
+**D319 pass-registration re-read, confirmed 2027-01-01 by drawing (Codex Astra, Extra High):** installed
 `0x1422aca10` registers Ghost Shadows (`0x1422ae6e0`) for pass ids 7-10,
 Ghost Opaque (`0x1422ae9f0`) for pass 4 and Ghost Transparent
 (`0x1422aeb90`) for pass 5. The shadow callback gates on `[arg1+0x10]`
@@ -1050,7 +1050,7 @@ kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durat
   flags for the bindless `GhostParams` buffer. *Viewer:* not used (viewer `rust/render/src/planned.rs` uses its own
   GLSL). *Finds again:* calls at `0x142579eb7`, time block `0x14257b0dc..1a4`, store block `0x14257b648..ba93` (see
   `short`), constants `1.5`/`0.6`/`0.5`/`-1`/`524287`.
-- **D319 writer-colour re-read, confirmed 2027-01-01 by drawing (GPT-6 Luna, Max):**
+- **D319 writer-colour re-read, confirmed 2027-01-01 by drawing (Codex Astra, Extra High):**
   installed `0x14257aff0` loads the default packed word from `node+0x8c`
   (`0x14257b06c 8B 86 8C 00 00 00`) and keeps it in its local
   (`0x14257b081`). For a technique-group byte `g` with
@@ -1760,7 +1760,7 @@ how the errors become the status 0 to 4, the callers, `0x14257aff0`, everything 
 - **Shipped `ghost.fx` (117, read today):** `BluePrintBody` line 2731: `sbGhostSolid`, `vsGhost(0,0,0,NONE)`, `psDiffuse()` (line 1749: sRGB diffuse, `alpha=diffuse.a*ghostColor.a`, `clip(alpha-0.01)`, RGB not tinted (`//diffuse.rgb *=`), `PbrLighting` albedo=diffuse.rgb gloss 0.1 metal 0, premultiply); `BluePrintLines` line 2763: LineList, `vsGhost(0.0004,0,0,NONE)`, `gsGhostLines2(3.5)`, `psGhostLines(true,false,6.0,0.0,0.25)` (line 2775), `sbGhostLines2`. `GhostSolid` line 2278: p0 `sbGhostDepth`+`psGhostDepth(false)`; p1 `sbGhostSolid`+`psGhostSolid(GetGhostColor,0.2,false,true,false,0,0,false)` (line 331: rgb=color*2; edge=1−dot(normalize(cam−pos),normalize(n)); rim=Pow4(edge); rim=rim*(1−minAlpha)+minAlpha (0.2); rim*=cloud*0.05+0.03; a*=color.a*rim; premultiply). `GhostLines` line 2301: `psGhostLines(false,false,2.0,1.0,1.0)` (117 differs from BluePrint/Anno 1800: no flash, glow 2, sparkle 1, alpha 1): a=colour.a, clip(a−0.01), rgb=colour.rgb*2; sparkle=|frac(0.1t+phase)*2−1|^32·amp, rgb*=1+sparkle*128; cloud*0.5+0.5; premultiply. `psGhostLines` also has `GhostFlash(PositionWS)=AbsPow(sin((x+y+z)*0.1+t*0.8)*0.5+0.5,200)` (addFlash only) and `GetCloudNoise=(sin(t+x*2)*0.5+0.5)*(sin(t+y*1.17)*0.5+0.5)`. Technique order/registration from job 111 unchanged.
 - **ColorConfig readers used by ghost/build colours:** `0x142aa6190` (5835 B full ColorConfig: TextColors, SlotGhostColor, QuestOutlineColor, ItemRarityColors, BuildColors `0x142a9e6d0`, SelectionCircleColors, MeshGraphColors `0x142aa2080`/`0x142aa2910`→`0x142aa17c0`, ColorBlindnessNames) and `0x142aa50c0` (1583 B TextColors/SlotGhostColor). `0x142aa17c0` (433 B) MeshGraphColors EdgeTintColors: `BlueprintColor +8`, `InvalidColor +0x1c`, `DestroyColor +0x30`, `UpgradeColor +0x44`, `MoveColor +0x58`, `CopyColor +0x6c`, `DowngradeColor +0x80`, `SkinHoverColor +0x94`, `SkinSelectionColor +0xa8` (not the placing ghost; used for mesh graph edges). BuildColors region block fields from job 117 parser: `+0x298 ValidBorderRectColor`, `+0x2ac InvalidBorderRectColor`, `+0x2c0 InvalidObjectBaseColor` (e.g. Roman InvalidObjectBaseColor None = -926920627).
 
-**WRONG, 2027-01-01 by drawing (GPT-6 Luna, Max):** the `0x75C06` statement in
+**WRONG, 2027-01-01 by drawing (Codex Astra, Extra High):** the `0x75C06` statement in
 the preceding **Colour into shader** bullet indexed the technique-group byte,
 not the ghost kind or technique id. The writer tests
 `((0x75C06 >> group) & 1) != 0` and uses `[entry+0x30] when a matching entry exists` on that branch;
@@ -1770,7 +1770,7 @@ writer-colour re-read above.
 
 ### (b) Colours, constants, formulas whole
 
-**D319 correction — WRONG, 2027-01-01 by drawing (GPT-6 Luna, Max).** Earlier
+**D319 correction — WRONG, 2027-01-01 by drawing (Codex Astra, Extra High).** Earlier
 references to the fourth argument as the alternate colour pointer confuse an
 incoming scalar with a later use of register r9. Installed Anno117.exe, 390386168
 bytes, 2026-12-10. Both search patterns below have one hit.
@@ -1798,7 +1798,7 @@ bytes, 2026-12-10. Both search patterns below have one hit.
 meaning of the zero discriminator, no-match techniques, activation and final
 material pass remain UNKNOWN. No viewer run.
 
-**D319 follow-up, drawing (GPT-6 Luna, Max), confirmed 2027-01-01.**
+**D319 follow-up, drawing (Codex Astra, Extra High), confirmed 2027-01-01.**
 One PROVEN producer of the matching record in Anno 117 is the visual-state
 writer. This narrows the preceding UNKNOWN. The constructor at `0x1426992a0`
 installs table `0x1455913e0` at `0x1426992ec..30a` (find
@@ -1828,7 +1828,7 @@ the ghost branch, how each caller chooses the colour, intervening updates,
 other producers and final pass. No constant tint follows from the pool
 initializer. No viewer or other-game change.
 
-**D319 request producer, drawing (GPT-6 Luna, Max), confirmed 2027-01-01.**
+**D319 request producer, drawing (Codex Astra, Extra High), confirmed 2027-01-01.**
 PROVEN for a valid node reaching the dispatch in `0x14a358850` (protected
 part). Find `8B 84 24 B0 00 00 00 89 44 24 60 48 89 4C 24 40` at
 `0x14a358936` (protected part, one hit). Both paths take the low dword of
@@ -2653,6 +2653,68 @@ shader writes for the smoothing over time is not written. Not compared with the 
 
 
 ## Job 326 — Anno 117: the grass itself (2027-01-01)
+
+**D326 reader and shader checks, drawing (Codex Astra, Extra High), confirmed
+2027-01-01.** Scoped confirmations of (a) and (b) below. No viewer change.
+
+1. PROVEN from installed config.rda, `data/base/config/engine/prop_sets.xml`
+   (137036 bytes). In file order the 12 sets contain 12, 0, 6, 5, 5, 5, 0,
+   10, 0, 0, 6, 0 GrassMaterial records. All five zeros are explicit
+   `<Grass />`. Keep these separate from missing input. Preserve repeated
+   GroundType entries in order (the first two in Default both say Grass).
+   Only the 12 Default records omit both Glossiness and RimFadeFactor.
+   The other 37 specify both. These are inputs to gloss and to blade scale
+   via the rim multiplier `1 + (rimScale - 1) * RimFadeFactor` in installed
+   shaders.rda, `data/shaders/include/generated_grass.fxh:354,513`.
+2. PROVEN in the installed reader. Find VegetationPropSetName in
+   `0x1438c75d0` at `0x1438c78c2`, destination +0x68 at `0x1438c78ab`,
+   read call at `0x1438c78f8`. In `0x142425dd0` find Glossiness and
+   RimFadeFactor at `0x142425e73` and `0x14242603a`. They pass +0x40
+   and +0x74 respectively to the scalar reader at `0x142425e91` and
+   `0x142426058`. Their absent-field behaviour still needs verification.
+3. **Correction to the discard description in (b).** In the same archive,
+   `functions_grass.fxh:382–394`, the low 16 bits of translation.x give
+   the count before capping. Zero count returns ID 0xffffffff and rim
+   scale 0. **Independently**, `generated_grass.fxh:321–329` rejects
+   either ID 0 or ID 0xffffffff by setting Position to FLT_NAN and
+   returning before the material fetch. In the CPU builder `0x1425750f0`,
+   find the unique `83 FF 03 73 7E 48 8B C2 48 2B 44 24 70 48 C1 F8 07`
+   at `0x142575939`. The copy loop stops at index 3. Each ID it stores at
+   `0x14257594a` is (current end minus base in bytes) arithmetic-shifted
+   right 7, i.e. the number of preceding 128-byte entries. No +1 in that
+   calculation. Which material ultimately occupies slot zero is UNKNOWN.
+
+Viewer MISSING. Files contract requires ordered sets, ground names, repeated
+materials and field presence. `rust/files/src/small_plants.rs:271` reads
+Large, Medium and Small. The generated Grass records are separate. The
+island-to-set link, actual bound buffers, quality path, complete pass and
+visible result remain unverified here. No all-island run.
+
+**D326 stored defaults, drawing (Codex Astra, Extra High), confirmed 2027-01-01.**
+The two absent fields above have PROVEN initial values in the per-ground
+entry. These are distinct from defaults in a temporary parse buffer.
+
+1. In `0x142425820` the call at `0x142425b2c` parses a temporary. For the
+   stored read, `0x142425c43..c4a` skips a count of three or more at entry
+   +0x180. Otherwise `0x142425c59..c84` takes the ground lookup result plus
+   128 bytes times that count as the material destination. It calls the
+   same GrassMaterial reader, then increments the count at `0x142425c9b`.
+   Find the check by `80 B8 80 01 00 00 03 73 55`.
+2. In that lookup `0x142437f30`, find the unique load and store
+   `C5 FE 6F 0D DB 0E EF 03 C5 FC 11 4C 24 70` at `0x142437f9d`.
+   The new entry initializes three records. The +0x40 vector from
+   `0x146328e80` starts with Glossiness 0.200000003. The +0x60 vector
+   loaded at `0x142437fab` from `0x146327e00` has RimFadeFactor 1.0
+   at lane 5 (zero-based). The same vectors populate the second and
+   third records at `0x142437fce..fd7` and `0x142437ff2..ffb`.
+3. In scalar reader `0x14042e8e0`, find `80 B9 91 00 00 00 00` at
+   `0x14042e904`. With byte +0x91 nonzero, a missing node or empty list
+   branches at `0x14042ea13` or `0x14042ea1c` to warning handling at
+   `0x14042ea59`, bypassing the destination read call at `0x14042ea8a`.
+   Two synthetic research-tool runs with those cases returned zero
+   without reporting destination writes. Conditional evidence only.
+   UNKNOWN actual parser state for each installed omission, malformed
+   fields and subsequent adjustments. No runtime use in rust/render.
 
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent piece read 2027-01-01 (`deepseek's subagent, not read again by deepseek`); parent merged.
 

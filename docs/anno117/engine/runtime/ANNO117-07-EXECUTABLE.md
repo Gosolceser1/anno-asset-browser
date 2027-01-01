@@ -1764,7 +1764,7 @@ Anno 1800 is **not the twin** for this rule: `anno_research 1800 text "shared/"`
 
 ### S323 clip clock input
 
-**PROVEN, confirmed 2027-01-01 by shows (GPT-6 Luna, Max).** In installed Anno 117
+**PROVEN, confirmed 2027-01-01 by shows (Codex Astra, Extra High).** In installed Anno 117
 the call at `0x142529349` (`E8 02 F0 FF FF`) enters the clip update at `0x142528350`.
 At `0x1425283b1` the update loads the active view pointer from +0x3dc8
 (`48 8B 88 C8 3D 00 00`). At `0x1425283c5` it reads that view's 32-bit +0x2c,
