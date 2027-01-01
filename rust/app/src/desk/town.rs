@@ -1260,8 +1260,8 @@ impl Town {
         self.all.iter().map(|own| is_at(&own.own)).eq(stands.iter().map(is_at))
     }
 
-    /// Take away what stands under the mouse, or all that a frame chose; what that was.
-    /// *with_shift*: a street in hand ends at once.
+    /// Edit this viewer's local scene on right-click; this path sends no game demolition command
+    /// and applies no refund to player stock. *with_shift*: a street in hand ends at once.
     pub fn takes(&mut self, with_shift: bool) -> Vec<Stand> {
         if self.group.is_some() {
             self.gives_up();
@@ -1419,7 +1419,7 @@ impl Town {
                 true => format!(
                     "Chosen: {all} of the buildings, {tiles} tiles of streets, {trees} trees · \
                      C copies, M moves all but trees, \
-                     right-click on them takes them away"
+                     right-click removes them from the scene"
                 ),
                 false => String::new(),
             };
