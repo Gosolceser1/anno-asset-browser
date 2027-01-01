@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 
 use anno_files::catalogue::sources;
 use anno_files::cfg::Node;
-use anno_files::game::Game;
+use anno_files::game::{Game, Which};
 use anno_files::layouts::Drawn;
 use anno_files::plot::Quarter;
 
@@ -135,12 +135,37 @@ pub fn drawn(
 
 /// What the game says of things that are done to many at once, `BuildModeFeature/MultiMove` of
 /// assets.xml.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Many {
     /// `MaxRectSize`: how many tiles a pulled frame may have on a side.
     pub most: i64,
     /// `DestroyInvalidMoves`: what is moved and cannot stand at its new place goes.
     pub destroys: bool,
+    /// None: NOT FOUND.
+    pub colors: Option<ManyColors>,
+}
+
+/// What the move tool of the game paints with, `ColorConfig/MultiMoveColors` of assets.xml (asset
+/// 140577). Our lines cover wholly; how far the game's let the ground through is not drawn.
+///
+/// Anno 1800, 0x140285cd0 draws the tool: the frame has `ValidRect` (0x1402868c0), what was chosen
+/// has `MoveBorderColor` around it (0x1402863b1). Nothing there asks for `EmptyRect`. Anno 117, by
+/// mouse: 0x142fe2514 and 0x142fe26f0. Each of its colours stands once for each kind of sight, and
+/// a new game has `None`. Found again from the readers of these tags.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ManyColors {
+    pub frame: [f32; 3],
+    pub around: [f32; 3],
+}
+
+fn many_colors(own: &Node, which: Which) -> Option<ManyColors> {
+    let one = |tag: &str| {
+        let own = own.find(tag)?;
+        let text = if which == Which::Anno117 { own.value("none") } else { &own.text };
+        let whole = text.trim().parse::<i32>().ok()? as u32;
+        Some([16, 8, 0].map(|by| f32::from((whole >> by) as u8) / 255.0))
+    };
+    Some(ManyColors { frame: one("validrect")?, around: one("movebordercolor")? })
 }
 
 /// That element stands once. None: NOT FOUND.
@@ -150,13 +175,20 @@ pub fn many(game: &Game) -> Option<Many> {
         let at = text[from..].windows(what.len()).position(|own| own == what)?;
         Some(from + at)
     };
-    let from = find(0, b"<BuildModeFeature>")?;
-    let to = find(from, b"</BuildModeFeature>")?;
-    let own = Node::read(&String::from_utf8_lossy(&text[from..to]));
+    let block = |tag: &str| {
+        let from = find(0, format!("<{tag}>").as_bytes())?;
+        let to = find(from, format!("</{tag}>").as_bytes())?;
+        Some(Node::read(&String::from_utf8_lossy(&text[from..to])))
+    };
+    let own = block("BuildModeFeature")?;
+    let colors = block("MultiMoveColors").and_then(|own| many_colors(&own, game.which));
+    if colors.is_none() {
+        crate::journal::tells("NOT FOUND: MultiMoveColors, the colours of the move tool");
+    }
     let own = own.find("multimove")?;
     let most = own.value("maxrectsize").trim().parse().ok()?;
     let destroys = own.value("destroyinvalidmoves").trim() == "1";
-    (most > 0).then_some(Many { most, destroys })
+    (most > 0).then_some(Many { most, destroys, colors })
 }
 
 /// The tiles that are taken whole.
@@ -274,6 +306,35 @@ mod tests {
         assert_eq!(pulled([2.2, 1.1], [0.5, 0.5], 80), [[0, 0], [3, 2]]);
         assert_eq!(pulled([0.5, 0.5], [0.6, 0.6], 80), [[0, 0], [1, 1]]);
         assert_eq!(pulled([0.5, 0.5], [9.5, -9.5], 4), [[0, -3], [4, 1]]);
+    }
+
+    #[test]
+    fn each_game_has_its_word_for_a_colour() {
+        let own = Node::read(
+            "<A><ValidRect>1677775360</ValidRect><MoveBorderColor>-1</MoveBorderColor></A>",
+        );
+        let found = many_colors(&own, Which::Anno1800).unwrap();
+        assert_eq!((found.frame, found.around), ([0.0, 210.0 / 255.0, 0.0], [1.0; 3]));
+        assert_eq!(many_colors(&own, Which::Anno117), None);
+        let own = own_117("<None>1677775360</None><Tritanopia>5</Tritanopia>");
+        assert_eq!(many_colors(&own, Which::Anno117).unwrap().around, found.frame);
+    }
+
+    fn own_117(text: &str) -> Node {
+        let each = ["ValidRect", "MoveBorderColor"].map(|own| format!("<{own}>{text}</{own}>"));
+        Node::read(&format!("<A>{}</A>", each.concat()))
+    }
+
+    /// Run by hand, with the folders of the games in ANNO_GAMES.
+    #[test]
+    #[ignore = "needs the games (ANNO_GAMES)"]
+    fn both_games_say_how_their_move_tool_looks() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let own = many(&game).expect("the rules for many");
+            println!("MOVES {:?}: {own:?}", game.which);
+            assert!(own.most > 0 && own.colors.is_some());
+        }
     }
 
     #[test]

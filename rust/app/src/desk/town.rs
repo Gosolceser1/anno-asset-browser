@@ -1505,10 +1505,13 @@ impl Town {
             let [x, z, by] = [x, z, by].map(f64::from);
             vec![vec![[x, z], [x + by, z], [x + by, z + by], [x, z + by]]]
         };
+        // OURS, where the game's data has no colours for it: that of the building.
+        let colors = self.starts.many.and_then(|own| own.colors);
+        let (frame, around) = colors.map_or((HOUSE, HOUSE), |own| (own.frame, own.around));
         if let Some(own) = &self.pulled {
             let [least, behind] = own.frame.map(|own| own.map(|own| own as f64));
             let corners = [least, [behind[0], least[1]], behind, [least[0], behind[1]]];
-            all.push((HOUSE, here(vec![corners.to_vec()])));
+            all.push((frame, here(vec![corners.to_vec()])));
         }
         let mut chosen = Vec::new();
         for own in self.all.iter().filter(|own| self.chosen.0.contains(&own.own)) {
@@ -1516,7 +1519,7 @@ impl Town {
             chosen.extend(own.piece.as_ref().map_or_else(Vec::new, |own| here(border(own))));
         }
         chosen.extend(self.chosen.1.iter().flat_map(|own| here(tile(own.0, 1))));
-        all.push((HOUSE, chosen));
+        all.push((around, chosen));
         let Some(group) = self.group.as_ref().filter(|own| !own.is_fresh) else { return };
         let (mut may, mut may_not) = (Vec::new(), Vec::new());
         for (own, lies) in group.all.iter().zip(&group.lies) {
