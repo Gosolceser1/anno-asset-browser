@@ -36,7 +36,7 @@ pub struct Taken {
 }
 
 /// The number that is added in `[rbx+0x40]`.
-pub fn offset(field: &str) -> Option<u64> {
+fn offset(field: &str) -> Option<u64> {
     let (_, number) = field.rsplit_once("0x")?;
     u64::from_str_radix(number.trim_end_matches(']'), 16).ok()
 }
@@ -165,9 +165,12 @@ pub fn told(
             let _ = writeln!(told, "      {}{common}", table.said_by(*at));
         }
         if let Some(own) = of(*at) {
-            let field = own.field.as_ref().map_or(String::new(), |own| format!(" -> [{own}]"));
             let call = own.call.map_or(String::new(), |own| format!(" by {own:#x}"));
-            let _ = writeln!(told, "      exe: {:#x} takes it{field}{call}", own.function);
+            let map = crate::map::loaded().filter(|_| !is_117);
+            let field = map.and_then(|map| map.said(own.function, table.name(*at)));
+            let field = field.or_else(|| own.field.as_ref().map(|own| format!("-> [{own}]")));
+            let field = field.map_or(String::new(), |own| format!(" {own}"));
+            let _ = writeln!(told, "      exe: {:#x} takes it{call}{field}", own.function);
         }
         if !how.is_brief {
             let files = named.get(&table.name(*at).to_lowercase());

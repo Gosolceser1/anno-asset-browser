@@ -201,6 +201,9 @@ impl<'a> Brief<'a> {
             }
         }
         let _ = write!(line, "{name}({})", handed.join(", "));
+        if let Some(own) = self.words.group(at) {
+            let _ = write!(line, "{{{own}}}");
+        }
         if let Target::Known(own) = target {
             let own = self.words.exe.jump(own).unwrap_or(own);
             if !self.called.contains(&own) {

@@ -7,10 +7,12 @@ mod blocks;
 mod brief;
 mod called;
 mod callers;
+mod calls;
 mod carried;
 mod census;
 mod classes;
 mod code;
+mod consumers;
 mod copies;
 mod crosscheck;
 mod database;
@@ -20,12 +22,14 @@ mod exe;
 mod fields;
 mod flow;
 mod formula;
+mod groups;
 mod instruction;
 mod kinds;
 mod known;
 mod lacks;
 mod leads;
 mod lift;
+mod map;
 mod matching;
 mod meant;
 mod named;
@@ -133,6 +137,14 @@ In the exe:
     anno_research 117 pattern 488b01ba????????ff5018 ...  code with these bytes, ?? being any: in another
                                                  build, or where the same is done again; what stands in
                                                  the open parts, and where they lead
+    anno_research 1800 map                       every group of settings with its number, its getters, its
+                                                 fields and who uses each, once for a build of the game, into
+                                                 tools/<exe>.map; `short` then names settings at their places:
+                                                 f[r2 + 0x5c]{Walking.LeaningMaxAngle}; --plain: without
+    anno_research 1800 consumers Walking/LeaningMaxAngle ...   which functions use a setting, and the
+                                                 line of each that does; without the tag every field
+                                                 of the group. What could not be followed is counted;
+                                                 --brief: the first few
     anno_research 117 sign 0x1426525f0 ...       the fewest bytes from there on that stand nowhere else, ??
                                                  for what an update moves: put beside an address in our
                                                  notes, `pattern` finds the place again in a newer exe
@@ -230,6 +242,8 @@ struct Options {
     is_bare: bool,
     is_brief: bool,
     is_changed: bool,
+    /// Without the names of settings.
+    is_plain: bool,
     only: Option<String>,
     field: Option<u64>,
 }
@@ -239,6 +253,7 @@ impl Options {
         let (mut plain, mut exe, mut out, mut other) = (Vec::new(), None, None, None);
         let (mut span, mut limit) = (None, 60);
         let (mut depth, mut is_all, mut is_bare) = (6, false, false);
+        let mut is_plain = false;
         let (mut is_brief, mut is_changed, mut only, mut field) = (false, false, None, None);
         while let Some(word) = words.next() {
             let mut next = || words.next().ok_or(format!("{word}: a value is missing"));
@@ -252,6 +267,7 @@ impl Options {
                 "--bare" => is_bare = true,
                 "--brief" => is_brief = true,
                 "--changed" => is_changed = true,
+                "--plain" => is_plain = true,
                 "--only" => only = Some(next()?),
                 "--field" => field = Some(address(&next()?)?),
                 "--limit" => limit = whole(&next()?)?.try_into().map_err(|_| "--limit: below 0")?,
@@ -266,7 +282,7 @@ impl Options {
             return Err(format!("{game}: the games are 117 and 1800"));
         }
         let values: Vec<String> = plain.collect();
-        if values.is_empty() && !matches!(what.as_str(), "sections" | "database") {
+        if values.is_empty() && !matches!(what.as_str(), "sections" | "database" | "map") {
             return Err(format!("{what}: what to look for is missing"));
         }
         Ok(Self {
@@ -283,6 +299,7 @@ impl Options {
             is_bare,
             is_brief,
             is_changed,
+            is_plain,
             only,
             field,
         })
@@ -293,6 +310,15 @@ impl Options {
             Some(path) => Ok(path.clone()),
             None => project_exe(&format!("Anno{}.exe", self.game)),
         }
+    }
+
+    /// The file of the map: where --out says, beside the exe, or in the project's tools for that of the installed game,
+    /// whose folder nobody writes into.
+    fn map_file(&self, path: &Path) -> PathBuf {
+        let tools = project().ok().map(|own| own.join("tools"));
+        let is_ours = path.parent().is_some_and(|own| own.ends_with("tools"));
+        let tools = tools.filter(|_| !is_ours);
+        self.out.clone().unwrap_or_else(|| map::file(path, tools.as_deref()))
     }
 
     fn open(&self) -> Result<Exe, String> {
@@ -352,6 +378,9 @@ fn about(options: &Options) -> Result<String, String> {
             Ok(about::Asked { number: number.into(), folder: installed_folder(number)?, exe })
         })
         .collect::<Result<Vec<_>, String>>()?;
+    if let Some(own) = games.iter().find(|own| own.number == "1800") {
+        map::load(&Exe::open(&own.exe)?, &options.map_file(&own.exe));
+    }
     let project = project()?;
     let how = about::How {
         is_all: options.is_all,
@@ -373,6 +402,12 @@ fn property(options: &Options) -> Result<String, String> {
             Some(path) => Exe::open(path)?,
             None => installed(number)?,
         };
+        // The map is there for Anno 1800 only.
+        if number == "1800"
+            && let Some(path) = options.exe.clone().or_else(|| installed_exe("Anno1800.exe"))
+        {
+            map::load(&exe, &options.map_file(&path));
+        }
         for own in &options.values {
             told += &property::told(&game, &exe, &named, own, &how)?;
         }
@@ -506,6 +541,9 @@ fn run() -> Result<String, String> {
     let path = options.path()?;
     known::load(&path);
     carried::load(&path);
+    if !options.is_plain && options.game == "1800" && options.what == "short" {
+        map::load(&exe, &options.map_file(&path));
+    }
     let mut told = String::new();
     let mut lines = Lines { exe: &exe, span: options.span, lines: Vec::new() };
     match options.what.as_str() {
@@ -569,6 +607,22 @@ fn run() -> Result<String, String> {
                 }
             }
         }
+        "map" => {
+            if options.game == "117" {
+                return Err("Anno 117 is not followed yet".into());
+            }
+            return map::write(&exe, &options.map_file(&path));
+        }
+        "consumers" => {
+            if options.game == "117" {
+                return Err("Anno 117 is not followed yet".into());
+            }
+            let notes = our_notes(&options);
+            for value in &options.values {
+                told += &consumers::told(&exe, value, &notes, options.is_brief)?;
+            }
+            return Ok(told);
+        }
         "sign" => {
             for value in &options.values {
                 told += &sign::told(&exe, address(value)?);
@@ -622,15 +676,20 @@ fn run() -> Result<String, String> {
     Ok(told)
 }
 
+/// What our notes say of the functions of the game that is asked.
+fn our_notes(options: &Options) -> notes::Notes {
+    project().map_or_else(
+        |_| notes::Notes::default(),
+        |folder| {
+            notes::Notes::read(&folder, options.game == "117", &about::LISTS, &about::NOT_OURS)
+        },
+    )
+}
+
 /// Whole functions in short, with what our notes say of those that they call.
 fn in_short(exe: &Exe, options: &Options) -> Result<String, String> {
     let wanted = options.values.iter().map(|own| address(own)).collect::<Result<Vec<_>, _>>()?;
-    let notes = match project() {
-        Ok(folder) => {
-            notes::Notes::read(&folder, options.game == "117", &about::LISTS, &about::NOT_OURS)
-        }
-        Err(_) => notes::Notes::default(),
-    };
+    let notes = our_notes(options);
     wanted.into_iter().map(|own| brief::told(exe, own, &notes, options.is_bare)).collect()
 }
 

@@ -9,6 +9,7 @@ use anno_files::game::Game;
 
 use crate::asset;
 use crate::exe::Exe;
+use crate::map;
 use crate::meant;
 use crate::property;
 use crate::said::{self, Line};
@@ -145,18 +146,22 @@ fn takers(exe: &Exe, is_117: bool, names: &[String], inside: &[String], told: &m
             None => writeln!(told, "  exe: no {name}"),
         };
     }
-    for (function, all) in good.iter().take(COUNTS) {
+    for &(function, ref all) in good.iter().take(COUNTS) {
         let own: Vec<String> = all
             .iter()
             .map(|one| {
                 let field = one.reader.as_ref().and_then(|own| own.field.as_deref());
                 let call = one.reader.as_ref().and_then(|own| own.call);
-                let field = field.map_or(String::new(), |own| format!(" -> [{own}]"));
+                let map = map::loaded().filter(|_| !is_117);
+                let field = map
+                    .and_then(|map| map.said(function, &one.tag))
+                    .or_else(|| field.map(|own| format!("-> [{own}]")))
+                    .map_or(String::new(), |own| format!(" {own}"));
                 let call = call.map_or(String::new(), |own| format!(" by {own:#x}"));
-                format!("{}{field}{call}", one.tag)
+                format!("{}{call}{field}", one.tag)
             })
             .collect();
-        let _ = writeln!(told, "  exe: {function:#x} takes {}", own.join(", "));
+        let _ = writeln!(told, "  exe: {function:#x} takes {}", own.join("\n      "));
     }
     if good.len() > COUNTS {
         let _ = writeln!(
