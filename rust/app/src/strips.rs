@@ -443,7 +443,7 @@ pub fn makes(
     if all.is_empty() {
         return Err(format!("--strip {wanted}: no such group or show"));
     }
-    if look.wide % WIDE != 0 {
+    if !look.wide.is_multiple_of(WIDE) {
         return Err(format!("--strip needs --dots whose width is {WIDE} or a multiple of it"));
     }
     let home = scene.camera.eye();
