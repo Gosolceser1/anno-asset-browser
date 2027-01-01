@@ -89,14 +89,21 @@ applicable. Review and install only the affected tool, keeping a verified backup
   Screen reports invalid durations and missing windows. Film rejects invalid dimensions
   and bitrates. Bench rejects incomplete runs. Checks owns image comparison follow-up.
 - [>] Queue CLI (`7774a7d3`) tested separately. Replace only when the queue is clear.
-- [>] Files in `rust/research` must reject a slot that overflows during conversion to
-  bytes. Main reproduced slot 2305843009213693954 matching slot 2 in the release tool.
-  Check both games, preserving valid names, and include `14bc61a9` in the next build.
-  Check help and missing inputs for the old hook in isolated tests only.
-- [>] Drawing in `rust/effects/src/film_camera.rs` has Shows' approval to address the
-  sudden movement in Shelled from far away. Recheck the residence, theatre and heavy
-  ship without changing the speed limit. Shows runs both games' window tours.
-  Checks reviews each hand-in and measures repeated openings on the pinned build.
+- [x] Files, `1e23eec4` and `74153420`, installed with `14bc61a9`. Both games now
+  reject oversized slot numbers that matched real entries. Main checked all 17 trial
+  answers against the prior installation. Valid counts remain 137 and 116. The legacy
+  hook only received isolated unit tests and remains inactive.
+- [>] Drawing, `5bb9fc04`, merged with Shows' approval. Main ran all 118 available
+  quick camera routes on the residence, heavy_06 and theatre. All returned home with
+  no leaps. The separate isolated show reported a full turn in yaw. Recheck the
+  release routes. Earlier square images and small previews do not qualify as proof.
+  Capture native 3840 by 2400 PNGs and verify dimensions before making crops.
+- [>] Shows owns animation polish across the Show menu. Follow `show-effects-polish.md`
+  and check the empty shot on the Anno 117 wheat farm first. Use film frames and
+  timings. Six of seven initial window tours passed. The home tour tried the Show
+  button three times with the toolbar closed. Repeat with the toolbar open.
+- [>] Checks reviews the tool changes and measures repeated openings on each pinned
+  build. Keep window tour results separate from the visual evidence.
 - Keep the game's programs, settings, user mods and third-party converters intact.
   Test interfaces with disposable inputs. No changes to the running game. Preserve
   Blender integration and Python compatibility until their individual checks pass.
