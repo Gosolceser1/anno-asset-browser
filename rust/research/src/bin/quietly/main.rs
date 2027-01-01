@@ -506,6 +506,26 @@ fn answer(code: Option<i32>) -> ExitCode {
     code.and_then(|own| u8::try_from(own).ok()).unwrap_or(1).into()
 }
 
+fn standalone(word: Option<&OsStr>, count: usize) -> Option<Result<&str, String>> {
+    let option = word?.to_str()?;
+    if !matches!(option, "--help" | "-h" | "--version" | "status") {
+        return None;
+    }
+    Some(if count == 1 { Ok(option) } else { Err(format!("quietly {option} takes no arguments")) })
+}
+
+#[test]
+fn only_standalone_queries_reject_arguments() {
+    for word in ["status", "--help", "-h", "--version"] {
+        let first = Some(OsStr::new(word));
+        assert_eq!(standalone(first, 1), Some(Ok(word)));
+        assert!(matches!(standalone(first, 2), Some(Err(_))));
+    }
+    for word in ["build", "look", "unseen", "picture", "cargo"] {
+        assert_eq!(standalone(Some(OsStr::new(word)), 3), None);
+    }
+}
+
 fn main() -> ExitCode {
     let mut words = std::env::args_os().skip(1).peekable();
     if words.peek().is_some_and(|own| own == "unseen") {
@@ -517,21 +537,22 @@ fn main() -> ExitCode {
             }
         };
     }
-    // A word that is no text is the name of a program.
-    match words.peek().map(|own| own.to_str().unwrap_or_default()) {
-        None => {
-            println!("{}", status::HELP);
-            return ExitCode::from(2); // a script that lost its command must not count as done
+    let count = words.len();
+    if count == 0 {
+        println!("{}", status::HELP);
+        return ExitCode::from(2); // a script that lost its command must not count as done
+    }
+    if let Some(query) = standalone(words.peek().map(|word| word.as_os_str()), count) {
+        match query {
+            Ok("status") => print!("{}", status::status(free(), LEAST)),
+            Ok("--version") => println!("quietly {}", env!("CARGO_PKG_VERSION")),
+            Ok(_) => println!("{}", status::HELP),
+            Err(why) => {
+                eprintln!("{why}");
+                return ExitCode::from(2);
+            }
         }
-        Some("--help" | "-h") => {
-            println!("{}", status::HELP);
-            return ExitCode::SUCCESS;
-        }
-        Some("status") => {
-            print!("{}", status::status(free(), LEAST));
-            return ExitCode::SUCCESS;
-        }
-        _ => (),
+        return ExitCode::SUCCESS;
     }
     let mut turn = words.peek().and_then(|own| Turn::named(own));
     if turn.is_some() {
