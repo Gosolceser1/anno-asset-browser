@@ -297,11 +297,23 @@ pub fn settings(old: &[u8], new: &[u8]) -> Result<Settings, String> {
     Ok(own)
 }
 
+/// A remark may have no two dashes together.
+fn in_remark(own: &str) -> String {
+    let mut found = String::with_capacity(own.len());
+    for letter in own.chars() {
+        if letter == '-' && found.ends_with('-') {
+            found.push(' ');
+        }
+        found.push(letter);
+    }
+    found
+}
+
 /// The list of a mod that takes the changes of these assets back.
 pub fn mod_ops<'a>(all: impl Iterator<Item = &'a Changed>) -> String {
     let mut found = String::from("<ModOps>\n");
     for own in all {
-        let name = own.who.name.replace("--", "- -");
+        let name = in_remark(&own.who.name);
         let _ = writeln!(found, "  <!-- {} {name} -->", own.who.guid);
         // From the last to the first: what is taken out of a list moves those behind it.
         for back in own.back.iter().rev() {
@@ -373,6 +385,12 @@ mod tests {
     }
 
     /// The reader of each game's mods makes the changes, and then nothing of the patch is left.
+    #[test]
+    fn a_remark_has_no_two_dashes_together() {
+        let all = [("a--b", "a- -b"), ("a---b", "a- - -b"), ("----", "- - - -"), ("a-b", "a-b")];
+        all.iter().for_each(|own| assert_eq!(in_remark(own.0), own.1));
+    }
+
     #[test]
     fn the_mod_takes_it_back_in_both_games() {
         let own = settings(OLD.as_bytes(), NEW.as_bytes()).unwrap();

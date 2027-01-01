@@ -7,6 +7,7 @@ mod named;
 pub mod settings;
 mod sums;
 mod trees;
+pub mod spared;
 pub mod unified;
 
 pub use archives::{Audit, Layer, Layers, audit, find, layers};

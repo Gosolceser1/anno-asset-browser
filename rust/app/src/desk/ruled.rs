@@ -5,11 +5,13 @@ use anno_export::patched::{date, ruled};
 use anno_files::archive::{self, Live};
 use anno_files::catalogue::sources;
 use anno_files::game::Game;
+use anno_files::inspect;
 use anno_files::inspect::settings::settings;
-use anno_files::{inspect, mods};
+use anno_files::inspect::spared::{mods_folders, spares};
 
 use super::is;
 use super::job::End;
+use crate::graphics::documents;
 use crate::saved;
 use crate::shelf::Shelf;
 
@@ -67,6 +69,12 @@ pub(super) fn changes(
     [page, folder]: [Option<&Path>; 2],
 ) -> Result<End, String> {
     let game = &shelf.game;
+    // Before anything is read: where nothing may be written, nothing begins.
+    if page.is_some() || folder.is_some() {
+        let documents = documents().ok_or("NOT FOUND: the folder of the documents")?;
+        let folders = mods_folders((game.which, &game.folder), &documents)?;
+        [page, folder].into_iter().flatten().try_for_each(|to| spares(to, &folders))?;
+    }
     let (old, new) = match from.split_once("..").filter(|own| of_archive(game, own.0).is_some()) {
         Some((old, new)) => (older(game, old)?, older(game, new)?),
         None => (older(game, from)?, newest(game)?),
@@ -83,9 +91,6 @@ pub(super) fn changes(
         lines.extend([String::new(), format!("  page    {}", to.display())]);
     }
     if let Some(to) = folder {
-        if mods::place(&game.folder) == to || to.starts_with(mods::place(&game.folder)) {
-            return Err("Nothing is written into the folder of the mods: name another one".into());
-        }
         let which = (shelf.which(), sources(game.which).assets);
         ruled::writes_mod(&own, which, &between, to)?;
         lines.extend([String::new(), format!("  mod     {}", to.display())]);
