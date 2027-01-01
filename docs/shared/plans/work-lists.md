@@ -78,17 +78,25 @@ Keep the first candidate at `85a971dc` separate from these changes. Reproduce ea
 failure before editing. Test the failing input and a valid input, in both games where
 applicable. Review and install only the affected tool, keeping a verified backup.
 
-- [>] Checks owns `rust/binja/src/main.rs`. Keep a completed answer when `out=`
+- [x] Checks, `6515ebb2`, installed. Keep a completed answer when `out=`
   fails. Main reproduced exit 1 with the only answer deleted in a disposable queue.
   Verify retry with the same ID followed by normal cleanup. No live database writes.
-- [>] Files owns `rust/research`. Both installed games return success and the default
+- [x] Files, `c0ccfea7`, installed. Both games previously returned success and the default
   list for `fields missing-a.tsv missing-b.tsv`. Reject extra paths to fields and
   rebase before opening files. Retain zero and one optional path. Verify exit codes,
-  file names and default row counts. Check the queue CLI separately, including help
-  and status with extra arguments. Keep legacy hook tests isolated.
-- [>] Drawing checks `rust/screen` and reports film findings to files in `rust/export`.
-  Shows checks the bench CLI against its documentation for checks in `rust/bench`.
-  Each owner sends reproductions and focused regression tests to main and checks.
+  file names and default row counts.
+- [x] Installed screen (`7c15567f`), film (`a4f41571`) and benchmark (`58b996fe`).
+  Screen reports invalid durations and missing windows. Film rejects invalid dimensions
+  and bitrates. Bench rejects incomplete runs. Checks owns image comparison follow-up.
+- [>] Queue CLI (`7774a7d3`) tested separately. Replace only when the queue is clear.
+- [>] Files in `rust/research` must reject a slot that overflows during conversion to
+  bytes. Main reproduced slot 2305843009213693954 matching slot 2 in the release tool.
+  Check both games, preserving valid names, and include `14bc61a9` in the next build.
+  Check help and missing inputs for the old hook in isolated tests only.
+- [>] Drawing in `rust/effects/src/film_camera.rs` has Shows' approval to address the
+  sudden movement in Shelled from far away. Recheck the residence, theatre and heavy
+  ship without changing the speed limit. Shows runs both games' window tours.
+  Checks reviews each hand-in and measures repeated openings on the pinned build.
 - Keep the game's programs, settings, user mods and third-party converters intact.
   Test interfaces with disposable inputs. No changes to the running game. Preserve
   Blender integration and Python compatibility until their individual checks pass.
