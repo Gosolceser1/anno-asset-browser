@@ -717,7 +717,7 @@ arch is let through here). *Found again:* the reader of `BlocksBuilding` (`0x142
 
 **Which places are tried (row 6; read by `window` in today's exe, 2026-12-29).** The same `0x140b1c020`. `m` = the place of the mouse (`+0x30`), `R` =
 `SnapRadius` of `Building` (`+0x2c`, whole number, default 2, 10 for the harbour offices; `0x140b20f00` puts it into `+0x38` of the question; in the
-second way of playing, `0x140401a70()+0x10` = 1, `SnapRadiusAlternativeOverwrite` `+0x30` where that is not 0). For dz and dx from -R to +R by steps of
+second way of playing, `0x140401a70()+0x10` = 1, `SnapRadiusAlternativeOverwrite` `+0x30` where that is not 0). **[Job 290, 2026-12-31: `+0x10` = gamepad input mode (0 mouse/keyboard, 1 gamepad) PROVEN (shipped description "gamepad input is active"; InputMode dataset 0/1); `+0x30` is the Building config field read by `0x140b20f00`, NOT a field of the 48-B input object (0x140401a70 returns DeviceManager processor class BBUF at 0x1462d6770); "made once" corrected: recreated in DeviceManager ctor `0x14040e080`; see ground-water-and-placement.md ## Job 290]** For dz and dx from -R to +R by steps of
 one tile (`0x140b1c366` to `0x140b1c640`): `c = tiles(m + (dx, dz))`, where `tiles` puts the middle on the lines or between them by the size of the
 building (`0x140b1d260`), and `key = sqrt((c.x - m.x)^2 + (c.z - m.z)^2)`, less 1.7 where the building has dummies `railroad` that lie on a railway
 (`0x140b1b440`). Right after the player turned it (`+0x10` of the question = the steps, from `+0x184` of the tool while `+0x195` is set) the three other
