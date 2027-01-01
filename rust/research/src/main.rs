@@ -56,6 +56,7 @@ mod sign;
 mod slice;
 mod sources;
 mod states;
+mod suggestions;
 mod sweeps;
 mod tags;
 mod takers;
@@ -383,6 +384,9 @@ impl Options {
         let values = many::values(plain.collect())?;
         if values.is_empty() && !matches!(what.as_str(), "sections" | "database" | "map" | "fields")
         {
+            if let Some(message) = suggestions::hint(&what) {
+                return Err(message);
+            }
             return Err(format!("{what}: what to look for is missing"));
         }
         Ok(Self {
@@ -888,7 +892,11 @@ fn run() -> Result<String, String> {
                 refs(&mut lines, *address, name);
             }
         }
-        other => return Err(format!("{other}: not one of its searches\n\n{HELP}")),
+        other => {
+            return Err(suggestions::hint(other).unwrap_or_else(|| {
+                format!("{other}: unknown search. Run anno_research for help.")
+            }));
+        }
     }
     let found = lines.lines.len();
     lines.lines.truncate(options.limit);
