@@ -15,7 +15,8 @@ use media::Video;
 
 /// Pictures a second, as the program records them.
 const PACE: u32 = 60;
-const HOW: &str = "anno_film <folder with pictures> <video.mp4> <megabits a second> <height>";
+const HOW: &str = "anno_film <folder with pictures> <video.mp4> <megabits a second> <height>
+anno_film --help | -h | --version";
 
 /// A scene: what it is called, and its pictures in their order.
 type Scene = (String, Vec<PathBuf>);
@@ -97,12 +98,19 @@ fn settings(megabits: &str, high: &str) -> Result<([usize; 2], u32), String> {
 }
 
 fn joins(words: &[String]) -> Result<(), String> {
+    if matches!(words, [word] if word == "--version") {
+        println!("anno_film {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if matches!(words, [word] if matches!(word.as_str(), "--help" | "-h")) {
         println!(
             "{HOW}\nPNG or uncompressed TGA, sorted by name, 60 fps, silent H.264.\n\
              Numbered scene folders take priority over top-level pictures."
         );
         return Ok(());
+    }
+    if words.iter().any(|word| matches!(word.as_str(), "--help" | "-h" | "--version")) {
+        return Err(HOW.into());
     }
     let [folder, to, megabits, high] = words else { return Err(HOW.into()) };
     let (size, rate) = settings(megabits, high)?;
@@ -163,8 +171,16 @@ mod tests {
     }
 
     #[test]
-    fn help_returns_without_opening_a_video() {
-        assert!(joins(&["--help".into()]).is_ok());
-        assert!(joins(&["--help".into(), "extra".into()]).is_err());
+    fn information_returns_without_opening_a_video() {
+        for flag in ["--help", "-h", "--version"] {
+            assert!(joins(&[flag.into()]).is_ok());
+            assert_eq!(joins(&[flag.into(), "extra".into()]), Err(HOW.into()));
+            let mut args = ["missing", "out.mp4", "10", "720"].map(String::from);
+            for index in 0..args.len() {
+                let saved = std::mem::replace(&mut args[index], flag.into());
+                assert_eq!(joins(&args), Err(HOW.into()));
+                args[index] = saved;
+            }
+        }
     }
 }

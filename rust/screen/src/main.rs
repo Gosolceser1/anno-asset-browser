@@ -65,7 +65,9 @@ impl Shared {
     }
 }
 
+const VERSION: &str = concat!("anno_screen ", env!("CARGO_PKG_VERSION"));
 const HELP: &str = "anno_screen <window handle> [seconds]
+anno_screen --help | -h | --version
 Use the decimal handle of an open window. Give a positive duration for a summary.
 Without a duration, read performance counter timestamps in seconds from stdin,
 one per line. Use 'table <file>' to save the results. EOF or window closure ends the run.";
@@ -88,10 +90,19 @@ fn arguments(words: &[String]) -> Result<(isize, Option<Duration>), &'static str
     Ok((window, duration))
 }
 
+fn information(words: &[String]) -> Option<&'static str> {
+    let [word] = words else { return None };
+    match word.as_str() {
+        "--help" | "-h" => Some(HELP),
+        "--version" => Some(VERSION),
+        _ => None,
+    }
+}
+
 fn main() -> ExitCode {
     let words = std::env::args().skip(1).collect::<Vec<_>>();
-    if matches!(&words[..], [word] if word == "--help" || word == "-h") {
-        println!("{HELP}");
+    if let Some(text) = information(&words) {
+        println!("{text}");
         return ExitCode::SUCCESS;
     }
     let (window, seconds) = match arguments(&words) {
@@ -236,6 +247,18 @@ mod tests {
     use super::*;
 
     const WINDOW: Rect = Rect { left: 100, top: 50, right: 2100, bottom: 1050 };
+
+    #[test]
+    fn information_requires_a_single_switch() {
+        for (flag, expected) in [("-h", HELP), ("--help", HELP), ("--version", VERSION)] {
+            assert_eq!(information(&[flag.into()]), Some(expected));
+            for extra in [[flag.into(), "1".into()], ["1".into(), flag.into()]] {
+                assert_eq!(information(&extra), None);
+                assert!(arguments(&extra).is_err());
+            }
+        }
+        assert_eq!(information(&["42".into()]), None);
+    }
 
     #[test]
     fn only_an_omitted_duration_selects_stdin() {
