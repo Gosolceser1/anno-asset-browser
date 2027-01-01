@@ -5534,6 +5534,45 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagents a/b/c/d read 2027-01-
 
 ## Job 314 — Anno 1800: three echoes that are not played (two rooms and one delay) (2027-01-01)
 
+**WRONG, 2027-01-01, files (GPT-6 Luna, Max).** The four workers listed below cover
+only one channel configuration type. The parameter entry jumps to the parser.
+The earlier advice to implement from the named presets lacks a proven bank binding.
+
+**PROVEN dispatch only, confirmed 2027-01-01 by files (GPT-6 Luna, Max).**
+In the installed Anno 1800 executable, Process `0x1449db620` chooses one of six
+workers for the output buffer. Find the selector again by
+`8B 47 08 8B C8 81 E1 00 0F 00 00 81 F9 00 01 00 00`. At this decision a zero
+frame count skips dispatch. Let C be the unsigned 32-bit word at buffer +8,
+T = C & 0xf00 and M = (C >> 12) & 0x63f. These are bit fields without units.
+The compares and jump table in the installed executable give these calls in code order.
+Each receives the effect and the buffer. None is used in the viewer.
+
+| Worker | Condition | Call bytes for relocation |
+|---|---|---|
+| 1. `0x1449de960` | T = 0x100 and M in {3, 4, 8, 11, 12} | `E8 88 31 00 00` |
+| 2. `0x1449df530` | T = 0x100 and M in {7, 15, 0x603} | `E8 3F 3D 00 00` |
+| 3. `0x1449e03d0` | T = 0x100 and either M = 0x607 or M − 0x60b in {0, 4} | `E8 AD 4B 00 00` |
+| 4. `0x1449e1200` | T = 0x100 and M − 0x60b in {40, 44, 48, 52} | `E8 D0 59 00 00` |
+| 5. `0x1449dc6f0` | T = 0x200 and (C & 0xff) ≤ 4 | `E8 A7 0E 00 00` |
+| 6. `0x1449dd4a0` | T = 0x200 and (C & 0xff) > 4 | `E8 50 1C 00 00` |
+
+Other combinations skip these six calls. The table uses an unsigned index
+M − 0x60b bounded to 0 through 52 before reading the selector byte.
+The parameter table entry `0x1449e40b0` jumps (`E9 1B 5D E0 14`) to
+`0x1597e9dd0`, which starts by copying three floats from input offsets 0, 4, 8
+to object offsets 8, 12, 16 (`F3 0F 10 02 48 8D 5A 04 F3 0F 11 41 08`).
+This parser is also unused by the viewer.
+
+**UNKNOWN binding and sound output.** Installed `1355168291.xml` and `.json`
+from data33.rda name the three auxiliary buses below. The separate `.txt` from
+data31.rda lists RoomVerb 48620415 and Delay 2180422931 as effects on lines
+1190 and 1212. These lists do not pair a bus with an effect or prove the binary
+parameters. No BNK payload was extracted or inspected here. Worker recurrences,
+the layouts actually played, event counts and playback remain unchecked.
+`rust/sound/src/bank.rs::effect` accepts only Equaliser. In
+`rust/sound/src/tree.rs`, `effects` reports NOT FOUND and skips the bus when
+any effect is unknown. No Rust change.
+
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagents rooms/delay/users/refute read 2027-01-01 (deepseek's subagent, not read again by deepseek where say so); parent merged.
 
 ### Short answers
