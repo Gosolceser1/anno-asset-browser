@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use crate::blocks::Read;
 use crate::exe::{Exe, number};
 use crate::formula::{Form, How, Id, Kind, Node, One, Two};
+use crate::given_names::Objects;
 use crate::map::Given;
 use crate::math;
 use crate::shown;
@@ -27,6 +28,8 @@ pub struct Words<'a> {
     pub is_whole: bool,
     /// The groups of settings that the function asks for.
     given: Given,
+    /// Whose fields and slots have names of ours.
+    pub objects: Objects,
     count: [usize; 3],
 }
 
@@ -145,9 +148,10 @@ fn raw_name(map: u8, opcode: u8, prefix: u8) -> String {
 
 impl<'a> Words<'a> {
     pub fn new(exe: &'a Exe, read: Read<'a>, uses: Uses) -> Self {
-        let given = Given::of(exe, &read);
+        let (given, objects) = (Given::of(exe, &read), Objects::of(exe, &read));
         Self {
             given,
+            objects,
             exe,
             read,
             uses,
@@ -563,7 +567,11 @@ impl<'a> Words<'a> {
                     {
                         (format!("{left} - {}", whole((value as i64).unsigned_abs())), PLUS)
                     }
-                    Node::Number(value) => (format!("{left} + {}", whole(value)), PLUS),
+                    Node::Number(value) => {
+                        let name = self.objects.field_at(&self.read, one, value as i64);
+                        let name = name.unwrap_or_default();
+                        (format!("{left} + {}{name}", whole(value)), PLUS)
+                    }
                     Node::One(One::Minus, inside) => {
                         (format!("{left} - {}", self.inside(inside, whole_kind, TIMES)), PLUS)
                     }

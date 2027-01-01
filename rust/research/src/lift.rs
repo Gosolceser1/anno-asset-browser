@@ -116,6 +116,8 @@ pub struct Lifter<'a> {
     pub now: u64,
     /// By what is read from memory the one instruction that reads it; None: several do.
     pub read_by: HashMap<Id, Option<u64>>,
+    /// What each instruction loads; of a loop, what it does when the values have come to rest.
+    pub loads: HashMap<u64, Id>,
     /// The conditions that were asked for where the flags differ by the way one came: by the block
     /// and the number of the condition, the place of the instruction that asked first.
     pub asked: BTreeMap<(u64, u8), u64>,
@@ -161,6 +163,7 @@ impl<'a> Lifter<'a> {
             inside: BTreeSet::new(),
             now: 0,
             read_by: HashMap::new(),
+            loads: HashMap::new(),
             asked: BTreeMap::new(),
             known: BTreeSet::new(),
             small: HashMap::new(),
@@ -211,6 +214,7 @@ impl<'a> Lifter<'a> {
         }
         let own = self.pool.load(address, kind);
         self.reads(own);
+        self.loads.insert(self.now, own);
         for at in 0..kind.size().min(16) as usize / 4 {
             let part = self.pool.lane(own, at);
             self.reads(part);

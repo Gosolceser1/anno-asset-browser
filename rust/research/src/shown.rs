@@ -333,6 +333,7 @@ pub fn function(exe: &Exe, path: &Path, address: u64) -> Result<String, String> 
     let all: BTreeSet<u64> =
         read_parts.iter().flatten().filter_map(|line| called(exe, &line.words)).collect();
     let mut small = small_ones(exe, &program, path, &all.into_iter().collect::<Vec<_>>());
+    let names = crate::given_names::beside(exe, start);
     for lines in read_parts {
         let jumps = lines.iter().filter(|line| line.words.starts_with('j'));
         let aims: BTreeSet<u64> = jumps.flat_map(|line| addresses(exe, &line.words)).collect();
@@ -344,7 +345,8 @@ pub fn function(exe: &Exe, path: &Path, address: u64) -> Result<String, String> 
             }
             let words = plain(exe, &line.words);
             let beside = beside(exe, &line.words);
-            let _ = writeln!(told, "{:#x}  {:<24} {words}{beside}", line.address, line.bytes);
+            let name = names.get(&line.address).map_or(String::new(), |own| format!("   {own}"));
+            let _ = writeln!(told, "{:#x}  {:<24} {words}{name}{beside}", line.address, line.bytes);
             for own in called(exe, &line.words).and_then(|own| small.remove(&own)).iter().flatten()
             {
                 let _ = writeln!(told, "    | {own}");
