@@ -938,6 +938,41 @@ but only 6,294 live entries. The tombstone directories cost 20,405 × 560 B = 11
 descriptors 20,478 × 32 B = 655,296 B; the remaining ~3.13 GB is member data for the 6,294 live
 files (RdaConsole `info` reports 3,126,593,829 stored bytes for them).
 
+### 8.1 Which patch archive is which game version (main (Fable 5.2, Max), 2026-12-31)
+
+The number of a patch archive reads as a game version: `150` is 1.5.0, `302` is 3.0.2. Nothing in an archive says so; the
+reading was checked, on the user's word, against what the studio published: the release notes of the Anno Union
+(`anno-union.com/updates/`) and the game's announcements on Steam (app 3274580, feed "Community Announcements"), both read on
+2026-12-31. They are a lead for a reader and no value of the game; our program uses none of it. The date of an archive is that
+of the newest file in it, as our patch finder tells it (`--ask patched 117 <word>`). Two archives more than in the table of
+section 8 are installed today: 301 and 302.
+
+| Archive | Newest file in it | Reads as | Anno Union: its page, dated | Steam: announced | Days from archive to Steam |
+|---|---|---|---|---|---|
+| `zz_patchfiles_150.rda` | 2026-04-07 | 1.5 | Patch 1.5, 2026-04-27; the notes give the release as 2026-04-30 | 2026-04-29 | 22 |
+| `zz_patchfiles_151.rda` | 2026-05-05 | 1.5.1 | Patch 1.5.1, 2026-05-08; release 2026-05-11 | 2026-05-11 | 6 |
+| `zz_patchfiles_152.rda` | 2026-05-19 | 1.5.2 | Patch 1.5.2, 2026-05-26 | 2026-05-27 | 8 |
+| `zz_patchfiles_160.rda` | 2026-05-28 | 1.6 | Patch 1.6, 2026-06-16 | 2026-06-18 | 21 |
+| `zz_patchfiles_161.rda` | 2026-06-24 | 1.6.1 | Patch 1.6.1, 2026-07-07 | 2026-07-08 | 14 |
+| `zz_patchfiles_200.rda` | 2026-08-05 | 2.0 | Patch 2.0, 2026-08-18 | 2026-08-20 | 15 |
+| `zz_patchfiles_210.rda` | 2026-08-28 | 2.1 | Patch 2.1, 2026-09-15 | 2026-09-17 | 20 |
+| `zz_patchfiles_300.rda` | 2026-10-16 | 3.0 | Patch 3.0, 2026-11-02; release 2026-11-05, together with the third add-on | 2026-11-05 | 20 |
+| `zz_patchfiles_301.rda` | 2026-11-18 | 3.0.1 | Patch 3.0.1, 2026-11-18 | 2026-11-18 | 0 |
+| `zz_patchfiles_302.rda` | 2026-12-01 | 3.0.2 | Patch 3.0.2, 2026-12-09 | 2026-12-10 | 9 |
+
+- **10 of 10 agree**: every archive has one published version with its number, in the same order, and no archive is newer than
+  the announcement of its version. The installed program `Anno117.exe` was written on 2026-12-10, the day 3.0.2 was announced
+  (it carries no version number of its own: its file properties are empty).
+- **Published without an archive of its own**: Hotfix 3.0.1.1 (both sources, 2026-11-20), and every version before 1.5 (on
+  Steam: 1.3 on 2025-12-16, 1.3.2 on 2026-01-29, 1.4 on 2026-02-19, 1.4.1 on 2026-03-05). What those changed lies in the base
+  archives as they are installed today, so the patch finder cannot tell it apart. INFERRED, from there being no archive: the
+  hotfix changed the program or the settings archive (`config.rda`, newest file 2026-11-27) and no other file.
+- The settings (`assets.xml`) are not in a patch archive at all: `config.rda` holds one version, today's. What an older version
+  said needs that version's own settings, as the user's of 2.0.
+- What the notes of 3.0 say of aqueducts (told here in our words): an aqueduct has to go straight through a river or a cliff
+  and may no longer end on one; laid ones stay. That is the rule read in today's program in
+  `../runtime/ANNO117-OBJECT-CONDITION-BITS.md`, "On which ground a line may end".
+
 ---
 
 ## 9. `container-archives.csv`
