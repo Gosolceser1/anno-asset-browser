@@ -14,6 +14,7 @@ use crate::patterns::Pattern;
 use crate::proof;
 use crate::sign;
 use crate::twins;
+use crate::{classes, notes};
 
 const ASKED: usize = 4; // instructions that take a place in the data and are tried
 
@@ -26,6 +27,8 @@ enum Found {
     Through(u64, u64),
     /// As far behind the begin of its function's twin as in the old one, where the same bytes follow.
     Beside(u64),
+    /// The only table with this slot's complete pattern and referenced texts in each exe.
+    Tagged(u64, usize),
     /// The twin of its function begins there; where in it is not known.
     Twin(u64),
     /// Why not.
@@ -140,7 +143,9 @@ fn carried(theirs: &Exe, names: &Fields, found: &HashMap<u64, Found>) -> String 
         return String::new();
     }
     let there = |address: u64| match &found[&address] {
-        Found::Bytes(own) | Found::Through(_, own) | Found::Beside(own) => Ok(*own),
+        Found::Bytes(own) | Found::Through(_, own) | Found::Beside(own) | Found::Tagged(own, _) => {
+            Ok(*own)
+        }
         Found::Twin(own) => Err(format!("only its function is known, {own:#x}")),
         Found::Lost(why) => Err(why.clone()),
     };
@@ -155,6 +160,90 @@ fn carried(theirs: &Exe, names: &Fields, found: &HashMap<u64, Found>) -> String 
     }
     let _ = writeln!(told, "{} lines, {lost} of them not found again", names.rows.len());
     told
+}
+
+/// A short serializer can differ from its neighbours only by the text behind a
+/// relocated address. Require the complete single-part function, not a prefix.
+fn tagged_slot(
+    ours: &Exe,
+    theirs: &Exe,
+    tables: [&[classes::Table]; 2],
+    table: u64,
+    proof: u64,
+) -> Option<(u64, u64, usize)> {
+    let start = ours.owner(proof);
+    let original = tables[0].iter().find(|own| own.address == table)?;
+    let slot = original.slots.iter().position(|own| *own == start)?;
+    let code = flow::instructions(ours, start);
+    if !code.iter().any(|own| own.0 == proof) {
+        return None;
+    }
+    let texts = notes::texts(ours, &code);
+    if texts.is_empty() {
+        return None;
+    }
+    let patterns = sign::grown(ours, start);
+    let full = patterns.last()?;
+    let pattern = Pattern::of(full).ok()?;
+    let one = |exe: &Exe, all: &[classes::Table]| {
+        let mut matches = all.iter().filter_map(|own| {
+            let at = *own.slots.get(slot)?;
+            if own.slots.len() != original.slots.len() || !pattern.is_at(exe, at) {
+                return None;
+            }
+            let end = at.checked_add((full.len() / 2) as u64)?;
+            if exe.whole_function(at) != [(at, end)] {
+                return None;
+            }
+            let actual = flow::instructions(exe, at);
+            let same = actual.iter().map(|x| x.1.length).eq(code.iter().map(|x| x.1.length));
+            (same && notes::texts(exe, &actual) == texts).then_some((own.address, at))
+        });
+        let first = matches.next()?;
+        matches.next().is_none().then_some(first)
+    };
+    if one(ours, tables[0])? != (table, start) {
+        return None;
+    }
+    let (new_table, new_start) = one(theirs, tables[1])?;
+    Some((new_table, new_start.checked_add(proof.checked_sub(start)?)?, slot))
+}
+
+/// Resolve only pairs for which neither address was found. Keep every existing answer.
+fn tagged(ours: &Exe, theirs: &Exe, names: &Fields, found: &mut [(u64, Found)]) {
+    let missing: HashSet<_> = found
+        .iter()
+        .filter_map(|(address, own)| matches!(own, Found::Lost(_)).then_some(*address))
+        .collect();
+    let mut tables = None;
+    let mut pairs = Vec::new();
+    let mut choices: HashMap<u64, BTreeSet<u64>> = HashMap::new();
+    for row in &names.rows {
+        if !missing.contains(&row.table) || !missing.contains(&row.proof) {
+            continue;
+        }
+        let [old, new] = tables.get_or_insert_with(|| [classes::all(ours), classes::all(theirs)]);
+        let Some((table, proof, slot)) =
+            tagged_slot(ours, theirs, [old, new], row.table, row.proof)
+        else {
+            continue;
+        };
+        if row.carried(theirs, [Ok(table), Ok(proof)]).is_ok() {
+            choices.entry(row.table).or_default().insert(table);
+            choices.entry(row.proof).or_default().insert(proof);
+            pairs.push(([(row.table, table), (row.proof, proof)], slot));
+        }
+    }
+    // A conflicting table or proof disqualifies the whole pair.
+    for (pair, slot) in pairs {
+        if pair.iter().all(|(address, _)| choices[address].len() == 1) {
+            for (address, there) in pair {
+                if let Ok(i) = found.binary_search_by_key(&address, |own| own.0) {
+                    found[i].1 = Found::Tagged(there, slot);
+                }
+            }
+        }
+    }
 }
 
 /// Every address below *rust*, without the files that name the *other* game, and those of the proven *names*.
@@ -218,7 +307,8 @@ pub fn told(
             }
         }
     }
-    let (mut told, mut sums) = (String::new(), [0; 5]);
+    tagged(ours, theirs, names, &mut found);
+    let (mut told, mut sums) = (String::new(), [0; 6]);
     for (address, own) in &found {
         let (at, text) = match own {
             Found::Bytes(there) => (0, format!("{there:#x}  by its bytes")),
@@ -230,18 +320,23 @@ pub fn told(
                 (3, format!("in {there:#x}, the twin of its function: where in it, NOT KNOWN"))
             }
             Found::Lost(why) => (4, format!("NOT FOUND: {why}")),
+            Found::Tagged(there, slot) => (5, format!("{there:#x}  by slot {slot} and its texts")),
         };
         sums[at] += 1;
-        let moved =
-            if at < 3 && text.starts_with(&format!("{address:#x} ")) { " (not moved)" } else { "" };
+        let moved = if (at < 3 || at == 5) && text.starts_with(&format!("{address:#x} ")) {
+            " (not moved)"
+        } else {
+            ""
+        };
         let _ = writeln!(told, "{address:#x} -> {text}{moved}  | {}", all[address].join(", "));
     }
-    let [bytes, through, beside, twin, lost] = sums;
+    let [bytes, through, beside, twin, lost, tagged] = sums;
+    let extra = if tagged == 0 { String::new() } else { format!("{tagged} by slot and texts, ") };
     let _ = writeln!(
         told,
         "{} addresses: {bytes} by their bytes, {through} through the code that takes them, {beside} as far inside \
          the twin of their function, {twin} only the function, \
-         {lost} NOT FOUND",
+         {extra}{lost} NOT FOUND",
         found.len()
     );
     Ok(told + &carried(theirs, names, &found.into_iter().collect()))
@@ -250,6 +345,53 @@ pub fn told(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fixture(padding: usize, tag: &[u8]) -> (Exe, classes::Table) {
+        let mut bytes = vec![0xCC; padding];
+        // lea r8,[rcx+10h]; lea rdx,[rip+17]; ret; 16 padding bytes from of_code
+        bytes.extend([0x4C, 0x8D, 0x41, 0x10, 0x48, 0x8D, 0x15, 17, 0, 0, 0, 0xC3]);
+        let mut exe = Exe::of_code(&bytes);
+        let start = exe.sections[0].start + padding as u64;
+        let address = exe.end + tag.len() as u64;
+        exe.sections.push(crate::exe::Section {
+            name: ".data".into(),
+            start: exe.end,
+            size: tag.len() + 8,
+            offset: exe.data.len(),
+            is_code: false,
+            is_writable: false,
+        });
+        exe.data.extend(tag);
+        exe.data.extend(start.to_le_bytes());
+        exe.end = address + 8;
+        (exe, classes::Table { address, named: vec![], slots: vec![start] })
+    }
+
+    #[test]
+    fn slot_requires_a_unique_matching_text_and_whole_function_in_both_files() {
+        let (old, a) = fixture(2, b"FieldName\0");
+        let (mut new, b) = fixture(16, b"FieldName\0");
+        let duplicate = |t: &classes::Table| classes::Table {
+            address: t.address + 8,
+            named: vec![],
+            slots: t.slots.clone(),
+        };
+        let at = (a.address, a.slots[0]);
+        let expected = (b.address, b.slots[0], 0);
+        let (other_a, other_b) = (duplicate(&a), duplicate(&b));
+        let left = [a, other_a];
+        let right = [b, other_b];
+        let check = |exe: &Exe, m, n| tagged_slot(&old, exe, [&left[..m], &right[..n]], at.0, at.1);
+        assert_eq!(check(&new, 1, 1), Some(expected));
+        assert_eq!(check(&new, 2, 1), None);
+        assert_eq!(check(&new, 1, 2), None);
+        let offset = new.sections[1].offset;
+        new.data[offset] = b'X';
+        assert_eq!(check(&new, 1, 1), None);
+        new.data[offset] = b'F';
+        new.data[16 + 3] = 0x20;
+        assert_eq!(check(&new, 1, 1), None);
+    }
 
     /// The same exe as the new one: nothing moves, and nothing is found somewhere else.
     #[test]
@@ -266,9 +408,9 @@ mod tests {
         let last = own.lines().last().unwrap();
         println!("REBASE {last}");
         own.lines().filter(|own| own.contains("NOT ")).take(40).for_each(|own| println!("  {own}"));
-        for line in
-            own.lines().filter(|own| own.contains("  by its bytes") || own.contains("through"))
-        {
+        for line in own.lines().filter(|own| {
+            own.contains("  by its bytes") || own.contains("through") || own.contains("  by slot ")
+        }) {
             if line != last {
                 assert!(line.contains("(not moved)"), "{line}");
             }
