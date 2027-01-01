@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 use std::time::UNIX_EPOCH;
 
 use anno_files::archive::{kept, live, open_all};
-use anno_files::catalogue::sources;
+use anno_files::catalogue::{SOUNDS_117, sources};
 use anno_files::game::{Game, Which};
 
 use crate::settings::is_setting;
@@ -18,9 +18,6 @@ const FORM: &str = "anno settings 1";
 const ENDING: &str = "settings";
 
 /// Where such files lie; without one they are not kept.
-/// The sounds of Anno 117 are assets too, in a file of their own.
-const SOUNDS_117: &str = "data/base/config/export/audio_generated.xml";
-
 static FOLDER: OnceLock<PathBuf> = OnceLock::new();
 
 /// Keep them beside that *exe*.

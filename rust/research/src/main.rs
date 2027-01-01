@@ -415,11 +415,10 @@ fn project_exe(name: &str) -> Result<PathBuf, String> {
         .ok_or(format!("{name}: not in this project's tools folder nor installed; use --exe"))
 }
 
-/// The same file of the game that Steam installed, where the tools folder has none.
+/// The same file of the installed game, whoever installed it, where the tools folder has none.
 fn installed_exe(name: &str) -> Option<PathBuf> {
-    let programs = PathBuf::from(std::env::var_os("ProgramFiles(x86)")?);
-    let games = std::fs::read_dir(programs.join("Steam/steamapps/common")).ok()?.flatten();
-    let own = games.map(|own| own.path().join("Bin/Win64").join(name)).find(|own| own.is_file())?;
+    let games = anno_files::installs::all().into_iter();
+    let own = games.map(|own| own.1.join("Bin/Win64").join(name)).find(|own| own.is_file())?;
     // One question asks for it several times; once is enough to know which file answers.
     static SAID: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
     if let Ok(mut said) = SAID.lock()
@@ -431,11 +430,11 @@ fn installed_exe(name: &str) -> Option<PathBuf> {
     Some(own)
 }
 
-/// The folder of the game that Steam installed.
+/// The folder of the installed game.
 fn installed_folder(number: &str) -> Result<PathBuf, String> {
     let exe = installed_exe(&format!("Anno{number}.exe"));
     let folder = exe.as_deref().and_then(|exe| exe.ancestors().nth(3)).map(PathBuf::from);
-    folder.ok_or(format!("Anno {number}: not installed by Steam"))
+    folder.ok_or(format!("Anno {number}: not found on this computer"))
 }
 
 /// The folder of this project, looked for as its tools are.

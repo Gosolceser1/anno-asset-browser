@@ -607,7 +607,16 @@ fn chosen(
         let all: Vec<Line> =
             lines.into_iter().filter(|own| own.name.starts_with("gives back")).take(MOST).collect();
         return if all.is_empty() {
-            Err(format!("{at:#x}: it gives nothing back"))
+            let known = crate::math::names(&[at]).remove(&at);
+            Err(match known {
+                Some(name) => {
+                    format!("{at:#x} is {name} of the C library: `run` calculates with it")
+                }
+                None => format!(
+                    "{at:#x}: nothing that it gives back was followed; `short` tells its steps, and \
+                     `run` calculates with it"
+                ),
+            })
         } else {
             Ok(all)
         };

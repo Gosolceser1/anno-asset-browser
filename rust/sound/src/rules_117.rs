@@ -16,7 +16,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use anno_files::catalogue::sources;
+use anno_files::catalogue::{SOUNDS_117, sources};
 use anno_files::cfg::{Node, resolved};
 use anno_files::game::Game;
 use anno_files::language_117::speech;
@@ -35,7 +35,6 @@ use crate::happens::What;
 use crate::index::{Audio, Index, Said, assets, down, gather, template};
 use crate::rules::{Picked, Playing, Rules, Shows, StandsIn};
 
-const AUDIO: &str = "data/base/config/export/audio_generated.xml";
 const ROOT: &str = "data/sound/generatedsoundbanks/windows/";
 /// From a usual place, 12 m high and 21 m away, 19 of 20 objects stay 4 dB below what fits with this; from 5 m high
 /// one in ten is cut off in its loudest moments.
@@ -282,7 +281,7 @@ fn bank_names<'a>(names: impl Iterator<Item = &'a str>, language: &str) -> Vec<S
 type Audios = (HashMap<i64, Audio>, HashMap<i64, u32>);
 
 fn read_audio(game: &Game) -> Result<Audios, String> {
-    let raw = game.bytes(AUDIO)?;
+    let raw = game.bytes(SOUNDS_117)?;
     let read = |node: &Node| {
         let text = |path: &[&str]| down(node, path).map_or("", |own| &own.text[..]).to_owned();
         let event = text(&["values", "wwisestandard", "wwiseid"]).parse().ok()?;
@@ -291,7 +290,7 @@ fn read_audio(game: &Game) -> Result<Audios, String> {
     };
     let all = assets(&raw, &["<WwiseStandard>"], read);
     let (mut audio, mut numbers) = (HashMap::new(), HashMap::new());
-    for (entry, own) in all.ok_or_else(|| format!("{AUDIO}: not readable"))? {
+    for (entry, own) in all.ok_or_else(|| format!("{SOUNDS_117}: not readable"))? {
         let Some(own) = own.flatten() else { continue };
         match &template(&raw, &entry)[..] {
             "Audio" => _ = audio.insert(entry.guid, own),
