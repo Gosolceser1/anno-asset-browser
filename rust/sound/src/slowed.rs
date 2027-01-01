@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use crate::clip::{Frame, RATE};
 use crate::mixer::Mixer;
+use crate::speakers::{Each, Wide};
 
 /// After so many real seconds so many have gone in that time.
 pub type Gone = Arc<dyn Fn(f64) -> f64 + Send + Sync>;
@@ -35,12 +36,12 @@ impl Runs {
     }
 }
 
-/// Takes away what is above some hertz, on both sides.
+/// Takes away what is above some hertz, on all speakers.
 #[derive(Clone, Copy, Default)]
-struct Pole([f64; 2]);
+struct Pole(Each);
 
 impl Pole {
-    fn low(&mut self, own: [f64; 2], share: f64) -> [f64; 2] {
+    fn low(&mut self, own: Each, share: f64) -> Each {
         std::array::from_fn(|side| {
             let more = (own[side] - self.0[side]) * share;
             let low = self.0[side] + more;
@@ -61,7 +62,7 @@ fn smooth(share: f64) -> f64 {
 }
 
 /// The curve through four samples, between the second and the third.
-fn between(own: &[[f64; 2]], share: f64) -> [f64; 2] {
+fn between(own: &[Each], share: f64) -> Each {
     std::array::from_fn(|side| {
         let [a, b, c, d] = [0, 1, 2, 3].map(|at| own[at][side]);
         let bent = share * (3.0 * (b - c) + d - a) + 2.0 * a - 5.0 * b + 4.0 * c - d;
@@ -82,7 +83,7 @@ pub struct Slowed {
     /// When the next block is heard.
     from: Option<Instant>,
     /// The samples of the mixer around the next one, and where that is among them.
-    kept: Vec<[f64; 2]>,
+    kept: Vec<Each>,
     at: f64,
     lows: [Pole; 4],
     deep: [Pole; 2],
@@ -110,12 +111,18 @@ impl Slowed {
         own.max(0.0)
     }
 
+    /// For two speakers.
     pub fn render(&mut self, mixer: &mut Mixer, count: usize, volume: f64) -> Vec<Frame> {
+        self.wide(mixer, count, volume).into_iter().map(|own| [own[0], own[1]]).collect()
+    }
+
+    /// For the speakers that *mixer* plays on.
+    pub fn wide(&mut self, mixer: &mut Mixer, count: usize, volume: f64) -> Vec<Wide> {
         let from = self.from;
         let lasts = |count: usize| count as f64 / f64::from(RATE);
         self.from = from.map(|own| own + Duration::from_secs_f64(lasts(count)));
         if self.time.is_none() && self.kept.is_empty() {
-            return mixer.render(count, volume);
+            return mixer.wide(count, volume);
         }
         // Where each part of the block begins, in samples of the mixer.
         let parts = count.div_ceil(PART);
@@ -128,12 +135,12 @@ impl Slowed {
         let places: Vec<f64> =
             (0..=parts).map(|own| (gone(begins(own)) - first).max(0.0) * f64::from(RATE)).collect();
         if self.kept.is_empty() {
-            (self.kept, self.at) = (vec![[0.0; 2]], 1.0);
+            (self.kept, self.at) = (vec![Each::default()], 1.0);
         }
         let ends = self.at + places[parts];
         let needs = (ends as usize + 3).saturating_sub(self.kept.len());
         if needs > 0 {
-            self.kept.extend(mixer.render(needs, volume).into_iter().map(|own| own.map(f64::from)));
+            self.kept.extend(mixer.wide(needs, volume).into_iter().map(|own| own.map(f64::from)));
         }
         let mut found = Vec::with_capacity(count);
         for part in 0..parts {
@@ -144,10 +151,10 @@ impl Slowed {
                 let at = self.at + places[part] + pace * number as f64;
                 let own = between(&self.kept[at as usize - 1..], at.fract());
                 let dull = self.lows.iter_mut().fold(own, |own, pole| pole.low(own, low));
-                let own = [0, 1].map(|side| dull[side] + (own[side] - dull[side]) * plain);
+                let own = std::array::from_fn(|side| dull[side] + (own[side] - dull[side]) * plain);
                 let own = self.deep.iter_mut().fold(own, |own, pole| {
                     let deep = pole.low(own, share(LOWEST));
-                    [0, 1].map(|side| own[side] - deep[side])
+                    std::array::from_fn(|side| own[side] - deep[side])
                 });
                 found.push(own.map(|own| own.round() as i16));
             }

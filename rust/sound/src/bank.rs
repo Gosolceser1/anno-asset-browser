@@ -62,6 +62,9 @@ pub enum Prop {
     RankAfar,
     /// Set to a side, -100 left to 100 right (Anno 1800).
     Across,
+    /// The same from -100 behind to 100 in front, and percent of what is in front that the speaker in the middle has.
+    Along,
+    Centre,
     /// Percent that its place counts, the rest is the set side (Anno 1800).
     Share,
 }

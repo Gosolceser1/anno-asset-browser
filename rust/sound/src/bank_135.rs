@@ -12,7 +12,7 @@ const fn named(number: u8, prop: Prop, whole: bool) -> Numbered {
 }
 
 /// AkPropID_128 of wwiser.
-pub(crate) const PROPS: [Numbered; 18] = [
+pub(crate) const PROPS: [Numbered; 20] = [
     named(0x00, Prop::Volume, false),
     named(0x02, Prop::Pitch, false),
     named(0x03, Prop::Filter(Filter::Own(Pass::Low)), false),
@@ -21,7 +21,10 @@ pub(crate) const PROPS: [Numbered; 18] = [
     named(0x06, Prop::MakeupGain, false),
     named(0x07, Prop::Rank, false),
     named(0x08, Prop::RankAfar, false),
+    // 0x1449fe480 looks for these three.
     named(0x0c, Prop::Across, false),
+    named(0x0d, Prop::Along, false),
+    named(0x0e, Prop::Centre, false),
     named(0x0f, Prop::Delay, true),
     named(0x11, Prop::Probability, false),
     named(0x18, Prop::OutputBusVolume, false),

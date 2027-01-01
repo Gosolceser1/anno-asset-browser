@@ -21,9 +21,9 @@ impl Default for Limiter {
 }
 
 impl Limiter {
-    pub fn holds(&mut self, mix: &mut [[f64; 2]]) {
+    pub fn holds<const N: usize>(&mut self, mix: &mut [[f64; N]]) {
         let peak =
-            |own: &[[f64; 2]]| own.iter().flatten().fold(0.0_f64, |most, own| most.max(own.abs()));
+            |own: &[[f64; N]]| own.iter().flatten().fold(0.0_f64, |most, own| most.max(own.abs()));
         let fits: Vec<f64> =
             mix.chunks(PART).map(|own| (TOP / peak(own).max(TOP)).min(1.0)).collect();
         if self.gain == 1.0 && fits.iter().all(|own| *own == 1.0) {
