@@ -7443,5 +7443,6 @@ graphics settings, 0 to 4. That the word at +0x60 of a preset is this level: a p
 | 117 `0x1403d4d70` | `mov al,1`: slot 21 of the field workers' table `0x1457819c0`: yes | not used | the table that holds `0x143d4a5d0` (wanted number, slot 17) |
 | 117 `0x143c2d4cc`, `0x143c2d4d8`, `0x143c2d50e` | load the three limits | `people/numbers.rs`, `out` | in `0x143c2d470`, the spawner of a `.fc` |
 | 117 `0x143c2d6e2` to `0x143c2d713` | draws and leaves the actor out | `people/mod.rs` | `41 f6 84 24 a4 00 00 00 05` |
+| 117 `0x14456edb0` | reads one actor of a `.fc`: "MainObject" into the value 1 (`0x14456ef25`), "IsAlwaysVisibleActor" into the value 4 (`0x14456f2dd`) of `[config+0xa4]`; the draw tests 5, so these two. confirmed 2027-01-01, shows (Opus 5.6, Low) | `people/document.rs` | the text "IsAlwaysVisibleActor" |
 
 Not done: other groups of Anno 117 that our program counts by itself (carts, people of a work area) were not followed here.
