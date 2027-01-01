@@ -1348,7 +1348,7 @@ fn read_assets(text: &[u8], game: &Game) -> Option<Vec<Asset>> {
     let mut entries = assets::entries(text, &wanted, Reading::Bytes)?;
     let bases: HashMap<i64, i64> = entries.iter().map(|one| (one.guid, one.base)).collect();
     let mut needed: HashSet<i64> = HashSet::new();
-    for one in entries.iter().filter(|one| one.tags != 0 || one.base != -1) {
+    for one in entries.iter().filter(|one| one.tags != 0 || one.base != assets::NO_BASE) {
         let mut guid = one.guid;
         while needed.insert(guid) {
             let Some(&base) = bases.get(&guid) else { break };
@@ -1452,7 +1452,7 @@ mod tests {
         let [menu, icon, start] = [const { String::new() }; 3];
         Asset {
             guid,
-            base: -1,
+            base: assets::NO_BASE,
             template,
             name,
             text,

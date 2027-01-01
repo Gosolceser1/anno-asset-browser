@@ -21,6 +21,10 @@ const FORMAT: &str = "anno-asset-browser-scene";
 const VERSION: f64 = 1.0;
 pub const SUFFIX: &str = ".annoscene.json";
 
+/// Which tiles of streets one pull went through, each with its neighbour: their middles, x and z in quarters of a tile, the
+/// smaller one first. The rails of Anno 1800 lead from tile to tile only there, and never to a corner (0x1407e8600).
+pub type Joins = BTreeSet<[[i64; 2]; 2]>;
+
 /// One object, and where it stands.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Stand {
@@ -239,6 +243,8 @@ pub struct Kept {
     /// The streets: the middle of each tile in quarters of a tile, x and z as those of a stand, with the
     /// number of the street that lies there.
     pub streets: BTreeMap<[i64; 2], i64>,
+    /// How those streets were pulled. None: it was not kept, and all that lie side by side are joined.
+    pub joins: Option<Joins>,
     /// The painted trees, kept in the same way, each with the number of its asset (`brush::Tree`).
     pub trees: BTreeMap<[i64; 2], i64>,
 }
@@ -278,7 +284,12 @@ impl Kept {
                 format!(",\n  \"{name}\": [\n{all}\n  ]")
             }
         };
-        let streets = list("streets", &self.streets) + &list("trees", &self.trees);
+        let joins = self.joins.as_ref().map_or_else(String::new, |own| {
+            let one = |[[a, b], [c, d]]: &[[i64; 2]; 2]| format!("    [{a}, {b}, {c}, {d}]");
+            let all = own.iter().map(one).collect::<Vec<_>>().join(",\n");
+            format!(",\n  \"joins\": [\n{all}\n  ]")
+        });
+        let streets = list("streets", &self.streets) + &joins + &list("trees", &self.trees);
         format!(
             "{{\n  \"format\": \"{FORMAT}\",\n  \"version\": {VERSION},\n  \"game\": {},\n{chain}  \"assets\": {all}{streets}\n}}",
             Json::from(self.game.as_str())
@@ -333,8 +344,18 @@ impl Kept {
             _ => BTreeMap::new(),
         };
         let (streets, trees) = (tiles("streets"), tiles("trees"));
+        let join = |own: &Json| {
+            let Json::List(own) = own else { return None };
+            let all: Vec<i64> = own.iter().map(whole).collect::<Option<_>>()?;
+            let [a, b, c, d] = all[..] else { return None };
+            Some([[a, b], [c, d]]).filter(|own| own[0] < own[1])
+        };
+        let joins = match root.get("joins") {
+            Some(Json::List(all)) => Some(all.iter().filter_map(join).collect()),
+            _ => None,
+        };
         let stands = all.iter().filter_map(one).collect();
-        Ok(Self { game: of("game").into(), stands, chain, streets, trees })
+        Ok(Self { game: of("game").into(), stands, chain, streets, joins, trees })
     }
 }
 
@@ -463,6 +484,13 @@ mod tests {
         let own = Kept { game: "1800".into(), stands, streets, ..Kept::default() };
         let text = own.text();
         assert_eq!(Kept::read(&text), Ok(own.clone()));
+        // So do the joins; who never had any is told from who has none.
+        let joins = BTreeSet::from([[[-6, 2], [-2, 2]], [[-6, 2], [-6, 6]]]);
+        for joins in [joins, BTreeSet::new()] {
+            let own = Kept { joins: Some(joins), ..own.clone() };
+            assert_eq!(Kept::read(&own.text()), Ok(own));
+        }
+        assert_eq!(own.joins, None);
         // A file without them is as it was, and one that is wrong there loses only that tile.
         assert!(!kept("1800", &own.stands).contains("streets"));
         assert_eq!(Kept::read(&kept("1800", &own.stands)).unwrap().streets, BTreeMap::new());

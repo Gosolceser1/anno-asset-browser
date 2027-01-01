@@ -336,9 +336,14 @@ impl Entry<'_> {
 
     /// The amounts in the list at *path*. What costs nothing is left out.
     pub fn goods(&self, path: &str, field: &str) -> Vec<Good> {
+        self.goods_by(path, field, "amount")
+    }
+
+    /// The same, where the number of each stands under the name *count*.
+    pub fn goods_by(&self, path: &str, field: &str, count: &str) -> Vec<Good> {
         let good = |item: &Item| {
             let guid = item.get(field)?;
-            let amount: f64 = item.get("amount")?.parse().ok().filter(|&amount| amount != 0.0)?;
+            let amount: f64 = item.get(count)?.parse().ok().filter(|&amount| amount != 0.0)?;
             let name = Some(self.name_of(guid)).filter(|name| !name.is_empty())?;
             let icon = self.reader.kept(&self.reader.icons, guid, |entry| entry.value(ICON));
             Some(Good { amount: shown(amount), name, icon })

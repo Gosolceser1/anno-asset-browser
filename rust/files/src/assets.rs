@@ -37,6 +37,9 @@ impl Reading {
     }
 }
 
+/// An asset without a base. No asset has this number; -1 would not do, for one of Anno 117 is called so.
+pub const NO_BASE: i64 = i64::MIN;
+
 /// One entry; positions are in the unit that was asked for.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -47,7 +50,7 @@ pub struct Entry {
     /// Where the name of its template is; both 0 without one.
     pub template_start: i64,
     pub template_end: i64,
-    /// Its BaseAssetGUID, -1 without one.
+    /// Its BaseAssetGUID, `NO_BASE` without one.
     pub base: i64,
     /// Where the section begins, -1 without one.
     pub section: i64,
@@ -194,7 +197,7 @@ fn entries_by_part(
                         end: tag.place as i64,
                         template_start: name.map_or(0, |(from, _)| at(from)),
                         template_end: name.map_or(0, |(_, to)| at(to)),
-                        base: base(head, characters)?.unwrap_or(-1),
+                        base: base(head, characters)?.unwrap_or(NO_BASE),
                         section,
                         tags: bits,
                     });
@@ -328,7 +331,7 @@ mod tests {
             assert_eq!(all.iter().map(|one| one.guid).collect::<Vec<_>>(), [1, -2]);
             assert_eq!(cut(all[0].template_start, all[0].template_end), "House");
             assert_eq!(cut(all[0].section, all[0].end), "<Walk>a</Walk></Values>");
-            assert_eq!((all[0].base, all[0].tags), (-1, 2));
+            assert_eq!((all[0].base, all[0].tags), (NO_BASE, 2));
             assert_eq!(cut(all[1].template_start, all[1].template_end), "Ship");
             assert_eq!((all[1].base, all[1].section, all[1].tags), (1, -1, 1));
         }
