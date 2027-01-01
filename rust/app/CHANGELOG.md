@@ -126,6 +126,12 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 1800: the card of each of the 777 ornaments tells its own text instead of one general sentence.
 
 ### Fixed
+- The camera keeps an off-center building in view when a show starts. On an
+  Anno 117 wheat farm, the earthquake could zoom past the building and leave
+  the camera unusable for later shows.
+- The developer queue gives unattended viewer runs their own settings and cache
+  when they would otherwise use the default profile. The comparison tool now
+  reports opacity changes separately for RGBA PNGs and TGAs with alpha.
 - In “Shelled from far away”, the camera pulls back smoothly toward a distant
   gun and reaches it at the original time.
 - The research tool rejects slot numbers that would overflow and point to a
