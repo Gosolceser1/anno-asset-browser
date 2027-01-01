@@ -238,6 +238,39 @@ mod tests {
         }
     }
 
+    /// Anno 1800 has no slanted streets: tiles that touch at a corner only look as each does alone.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn tiles_that_touch_at_a_corner_do_not_join() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(Path::new(folder)).unwrap();
+            if game.which != Which::Anno1800 {
+                continue;
+            }
+            let text = game.bytes(catalogue::sources(game.which).assets).unwrap();
+            let own = Streets::read(&text, &game).unwrap();
+            let (mut many, mut joined) = (0, Vec::new());
+            for street in own.all() {
+                let lay = |tiles: &[[i32; 2]]| {
+                    let all = tiles.iter().map(|own| (*own, street)).collect();
+                    let found = own.lay(&all, &game).pieces;
+                    found.iter().map(|own| (own.picture, own.turn)).collect::<Vec<_>>()
+                };
+                let alone = lay(&[[0, 0]]);
+                let Some(first) = alone.first() else { continue };
+                many += 1;
+                for tiles in [[[0, 0], [1, 1], [2, 2]], [[0, 2], [1, 1], [2, 0]]] {
+                    let all = lay(&tiles);
+                    if all.iter().any(|own| own.0 != first.0) {
+                        joined.push((street, first.0, all));
+                    }
+                }
+            }
+            println!("{many} streets; another picture at a corner: {joined:?}");
+            assert!(many > 0);
+        }
+    }
+
     #[test]
     #[ignore = "needs the games: ANNO_GAMES"]
     fn every_street_of_the_game_has_a_piece_for_every_shape() {

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use anno_files::brush::{self, Tree};
 use anno_files::build_grid;
 use anno_files::catalogue::{Catalogue, Thing};
 use anno_files::cfg::Place;
@@ -44,8 +45,9 @@ use crate::laid_grid;
 use crate::laid_ground;
 use crate::land::{self, Coming, Laid, Rim, Whose};
 use crate::model::{Model, is_mirrored};
-use crate::on_ground;
+use crate::on_ground::{self, Stood};
 use crate::opening_times;
+use crate::painted_trees::{self, Trees};
 use crate::planned;
 use crate::plays::Picks;
 use crate::project;
@@ -103,6 +105,8 @@ pub struct Shelf {
     woodcutters: OnceLock<Result<Woodcutters, String>>,
     hunters: OnceLock<Result<Hunters, String>>,
     streets: OnceLock<Result<Streets, String>>,
+    /// The trees that can be painted, once a scene has some.
+    paintable: OnceLock<Result<Vec<Tree>, String>>,
     free_areas: OnceLock<Result<FreeAreas, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
@@ -187,6 +191,7 @@ impl Shelf {
             woodcutters: OnceLock::new(),
             hunters: OnceLock::new(),
             streets: OnceLock::new(),
+            paintable: OnceLock::new(),
             free_areas: OnceLock::new(),
             graphics,
             menus,
@@ -320,7 +325,12 @@ impl Shelf {
             opening.land = land.or_else(|| {
                 let (gives, comes) = is_bare.then(std::sync::mpsc::channel)?;
                 own.spawn(move || {
-                    on_ground::paints(self, (&[(file, Place::default())], &[]), Whose::Own, gives)
+                    on_ground::paints(
+                        self,
+                        Stood { all: &[(file, Place::default())], streets: &[], trees: &[] },
+                        Whose::Own,
+                        gives,
+                    )
                 });
                 Some(comes)
             });
@@ -467,6 +477,17 @@ impl Shelf {
         goes: &[(Actor, Place)],
         picks: Picks,
     ) -> Result<Model, String> {
+        self.scene_with_trees(stands, (streets, &Trees::new()), goes, picks)
+    }
+
+    /// The same with the *trees* that were painted beside them.
+    pub fn scene_with_trees(
+        &self,
+        stands: &[Stand],
+        (streets, trees): (&Tiles, &Trees),
+        goes: &[(Actor, Place)],
+        picks: Picks,
+    ) -> Result<Model, String> {
         let one = |own: &Stand| {
             let opening = cast::opening(&own.cfg, &self.game, &self.catalogue);
             (own.clone(), opening)
@@ -478,13 +499,15 @@ impl Shelf {
         // Nobody works at a ruin.
         let own: &[&[_]] = if picks.is_ruin { &[] } else { &[&hands, &out] };
         let goes = [&[goes], own].concat().concat();
+        let grown = self.painted(trees);
         let mut model = std::thread::scope(|own| {
+            let grown = &grown;
             let land = picks.on_ground.then(|| {
                 let (gives, comes) = std::sync::mpsc::channel();
-                own.spawn(move || on_ground::paints_scene(self, stands, streets, gives));
+                own.spawn(move || on_ground::paints_scene(self, stands, (streets, grown), gives));
                 comes
             });
-            Model::of_scene(&self.game, &all, &goes, picks, land, self.lays_streets(streets))
+            Model::of_scene(&self.game, &all, &goes, picks, land, self.lays(streets, grown))
         })?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
@@ -496,6 +519,31 @@ impl Shelf {
             day.falls_on(&model.looks, &self.game);
         }
         Ok(model)
+    }
+
+    /// The painted *trees* as they stand in the scene; what is not drawn is told.
+    fn painted(&self, trees: &Trees) -> Vec<Mount> {
+        if trees.is_empty() {
+            return Vec::new();
+        }
+        let read = || {
+            brush::trees(&self.game)
+                .inspect_err(|why| say(&format!("NOT FOUND, no painted tree: {why}")))
+        };
+        let Ok(all) = self.paintable.get_or_init(read) else { return Vec::new() };
+        let looks = |guid| Some(all.iter().find(|own| own.guid == guid)?.looks.clone());
+        let (found, notes) = painted_trees::stand(trees, looks, &self.game);
+        notes.iter().for_each(|own| say(&format!("NOT DRAWN: {own}")));
+        found
+    }
+
+    /// The streets, and the *trees* that stand beside them. None: there are neither.
+    fn lays(&self, tiles: &Tiles, trees: &[Mount]) -> Option<streets::Laid> {
+        let mut found = self.lays_streets(tiles);
+        if !trees.is_empty() {
+            found.get_or_insert_default().stands.extend_from_slice(trees);
+        }
+        found
     }
 
     /// None: there are none, or it is told why not.

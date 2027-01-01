@@ -1,7 +1,6 @@
 //! The camera of an open model: it goes further away and aside so that all pieces are in the
 //! picture (`_frame_camera` of app/exploded_tool.py). The model stays where the user moved it.
 use anno_crowd::boxes::Ends;
-use std::f64::consts::FRAC_PI_8;
 
 use crate::camera::{Camera, DISTANCE};
 
@@ -63,7 +62,7 @@ impl OpenedFrame {
         let mut grown = 1.0;
         if size != 0.0 && part != 0.0 {
             let middle = std::array::from_fn(|axis| stands[axis] + shift[axis]);
-            let size = size + (FILLS * FRAC_PI_8.tan() - size) * part.min(1.0);
+            let size = size + (FILLS * (0.5 * camera.field).tan() - size) * part.min(1.0);
             let mut open = looks.seen(open, middle);
             let aside = picture_middle(&open, size).map(|value| part.min(1.0) * value);
             for own in &mut open {
@@ -95,7 +94,11 @@ impl Looks {
     fn of(camera: &Camera, [left, right]: [f64; 2]) -> Self {
         let [wide, high] = camera.size.map(|own| own.max(1.0));
         let square = high / (wide - left - right).max(1.0) * FILLS / FILLS_ACROSS;
-        let aside = if camera.is_parallel { 0.0 } else { (left - right) * FRAC_PI_8.tan() / high };
+        let aside = if camera.is_parallel {
+            0.0
+        } else {
+            (left - right) * (0.5 * camera.field).tan() / high
+        };
         Self {
             spin: camera.yaw.sin_cos(),
             tilt: camera.pitch.sin_cos(),
@@ -203,7 +206,7 @@ mod tests {
             [[-4.0, 0.0, -4.0, 4.0, 3.0, 4.0], [-4.0, 3.0, -4.0, 4.0, 9.0, 4.0]];
         let home = [-4.0, 0.0, -4.0, 4.0, 9.0, 4.0];
         let block = Block { low: [-4.0, 0.0, -4.0], high: [4.0, 9.0, 4.0] };
-        let mut camera = picture::first_look(&block, crate::camera::USUAL);
+        let mut camera = picture::first_look(&block, crate::camera::USUAL, None);
         camera.takes(Event::Size { wide: 1600, high: 900 });
         let before = (camera.center, camera.radius);
         let mut own = OpenedFrame::new(&camera);

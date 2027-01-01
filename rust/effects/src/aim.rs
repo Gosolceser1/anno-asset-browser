@@ -177,7 +177,7 @@ pub fn off(point: Way, way: Way, far: f64) -> Way {
 }
 
 /// How many looks at the most follow each other in which there is next to nothing of the *pieces*.
-fn nothing_seen(way: &Flown, looks: &[[f64; 2]], pieces: &[Way]) -> usize {
+pub fn nothing_seen(way: &Flown, looks: &[[f64; 2]], pieces: &[Way]) -> usize {
     let (up, aside) = (picture_edge(), WIDE * picture_edge());
     let sees = |(at, &[yaw, pitch]): (usize, &[f64; 2])| {
         let (eye, own) = (way.at(at as f64 / LOOKS as f64), axes(yaw, pitch));

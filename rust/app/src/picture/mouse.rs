@@ -33,7 +33,7 @@ impl Scene {
         if matches!(event, Event::Key(HOME | HOME_KEY)) {
             self.film.leave(&mut self.camera.eye());
             let (size, is_parallel) = (self.camera.size, self.camera.is_parallel);
-            self.camera = first_look(&self.framed, self.front);
+            self.camera = first_look(&self.framed, self.front, self.seen_as_in_game());
             (self.camera.size, self.camera.is_parallel) = (size, is_parallel);
             self.frames();
             return true;

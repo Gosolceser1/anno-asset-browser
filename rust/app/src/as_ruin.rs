@@ -73,8 +73,9 @@ impl AsRuin {
 }
 
 /// The sequence that Anno 1800 lets a ruin play, once more with each smoke: 0x140cf4740 and
-/// 0x140cf4a92. NOT FOUND for Anno 117, which starts one too (0x1437b222a): its number comes from
-/// protected code, so the file plays what it has.
+/// 0x140cf4a92. Anno 117 starts one too (0x1437b222a), once for each smoke: action 0, info 0,
+/// variant 1 (0x146c657b4), which 0x1547fdb80 (protected part, read 2026-12-31) makes the number 0.
+/// None of the 17 files that its assets name for a ruin has a sequence 0, so nothing is started.
 pub fn starts(picks: Picks, game: &Game, catalogue: &Catalogue) -> Option<i64> {
     if picks.is_ruin { started(game.which, &catalogue.sequences) } else { None }
 }

@@ -424,14 +424,15 @@ impl Kind {
 
     /// The look that it begins with when the player picks it (0x140b29d40): the one that the data
     /// says (`BuildModeStartVariation`), else any one, also of what lets nobody pick (0x140b29e4d; Anno
-    /// 117 0x14f907d25).
+    /// 117 0x14f907d25, protected part).
     /// OURS: the dice.
     fn starts(&self, which: Which, dice: &Dice) -> usize {
         let any = || dice.roll() as usize % self.looks.len().max(1);
         let own = match self.built.starts.filter(|own| *own < self.looks.len()) {
             Some(own) => own,
             None if which == Which::Anno1800 || self.built.by_player => any(),
-            None => self.look, // Anno 117 has kinds with a rule of their own (0x14f907ce3)
+            // Anno 117 has kinds with a rule of their own (0x14f907ce3, protected part).
+            None => self.look,
         };
         if self.looks.get(own) == Some(&true) { own } else { self.look }
     }
@@ -842,7 +843,8 @@ impl Fields {
         let down = down.filter(is_it);
         self.carried.puts(down);
         if self.site.which == Which::Anno117 {
-            // The next one has another look (0x143501ae6 asks 0x14f907c80 again after each).
+            // The next one has another look (0x143501ae6 asks 0x14f907c80, protected part,
+            // again after each).
             self.look = self.held().map_or(0, |own| own.starts(self.site.which, &self.dice));
         }
         self.changed();
