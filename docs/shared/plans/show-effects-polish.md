@@ -1019,6 +1019,8 @@ from chosen sides, and `lies.txt`: where each body lies).
 | Bombed from an airship | 4 flat things | the hull fills the whole picture for a moment (20 to 26 s) | WRONG, 2026-12-31: nobody can see that. The ship stays in the air while the building comes back, but has faded after a quarter of that way (`airship.rs`, `GOES`); the camera reaches the place after 83 % of it. The check counted a ship that is not drawn; mended there |
 | several | `residence_tier04_07_03_roof`, `agriculture_02_field_01` | the camera turns with 27 to 38 degrees a second and jerks once at 2.2 s | not looked at |
 | all | five objects without a place for the camera: four grounds of Anno 117 without a corner over the ground, and `quay_system_02_element_03_var_02` of Anno 1800, which has corners | the check stops | Mended 2026-12-31: a show in which nothing moves is 0 s long, 0 of 0 gave no number for the place of the camera in the check (`film_camera.rs`, `goes_on`; `aim.rs`, `NEAREST`). Nobody saw it in the program: the program from before the mend shows the plaza in 5 shows and the quay in 4 as they should, pictures of 2026-12-31. All five play through every show. The check still calls the four grounds empty, as it has no points on them; the quay has 8 faults of its own (empty pictures, nothing moves) |
+| Blown up, bullet time: flown through | the camera looked for its way where the pieces fly, but not where they fell onto others or lie in chunks; small and low models were passed at once and the picture stayed empty for up to 9 s | `show.rs`, `hangs`; `film_camera.rs`, `BLANK` | Mended in part 2026-12-31: the places come from the same rule as the picture (5.4 ms at most, once), and a way whose looks are empty in a row for more than 6 % of it is not flown, the camera goes around instead (9 of 97 flights when last counted). OPEN, still empty: `bathing_house_guest_f_normal_03` (5.3 s until 13.0 s), `roman_medici_cart_rear_01`, `cultural_02_module_11_floor`. The check of all shows had 136 faults on 120 objects and has 41; part of that is the check itself, which now looks at the ground of a slab that is only ground, and at people and pieces without points on walls |
+| ten shows on four objects | the camera kicks: 10 to 15 where less than 10 is allowed (`residence_tier04_07_03_roof`, `agriculture_02_field_01`, `agriculture_colony01_04_field_02` 2.1 to 2.9 s after the click, `dlc11_scenario03_newspapers_02` at the hit of the shell). How fast it turns is within the limit of 80 degrees a second but for one of the two runs of the newspaper, which has 80 | the check | OPEN, 2026-12-31: only by numbers, nobody has watched it |
 | all | `object_movers_06` | nothing in the picture in any show | not looked at |
 | Lifted off piece by piece | 1800 house, about 4.7 s | the dust that trickles from each piece looks like round brown balls in a row | `raised.rs`, `Trails::shed` |
 | Orbit, docking one by one | 1800 house | a brownish puff at the left wall while things dock | not looked at |
@@ -1591,11 +1593,20 @@ the share of a part's time that is over, `(x, z)` where its model stands in the 
 - **What stands beside the walls, Anno 1800:** a prop (`0x141cbd034`, `0x141cbc606`) has `h = min(2 t^2, 1)`: it falls over by `h * pi/2`, sinks
   `2 h^2` tiles and is seen by `1 - h^10`; one of the type Grass or Pebble does not fall over. What lies on the ground is seen by `1 - sqrt(u)`,
   `u` from 0 to 1 in what is left after `1 / 1.5` of the time (`0x141c9d75c`); cloth, lights and particles the same after half of it.
-- **Only fades:** a building with `ForbidCollapseEffect`, by `1 - t` in half the time. A model with `IgnoreRuinState` does none of this.
+- **Only fades:** a building with `ForbidCollapseEffect`, by `1 - t` in half the time; its ground, cloth, lights and particles by `1 - u * u`, `u` from 0
+  to 1 in the second half of that, in both games (Anno 1800 `0x141cc4836`, `0x141c9d778`; Anno 117 `0x14ab99237`, protected part). A model with `IgnoreRuinState` does none of this.
 - **What stands beside the walls, Anno 117** (job 220, read again 2026-12-30): a prop or another small thing is a file of its own in the
   building's; `0x1424d22be` hands the collapse on to each such file, and only a model takes it (`0x1424b43e6`, the one caller of the formula), so
   it goes as the walls do, about its own place, and does not fall over. After the time all of it is left out (`0x1424d3110`).
-- **NOT FOUND, so not done:** how the ground, cloth, lights and particles of Anno 117 fade: protected code (`0x14ab99120`). They stay until the end.
+- **How the ground, cloth, lights and particles of Anno 117 fade** (read 2026-12-31): `0x14ab99120` (protected part) is called for each of them in every
+  frame (`0x14232a14c`, `0x14231c88b`, `0x14232f9a2`, `0x1424c5572`, each with `n = 2`) and takes the strength of its colour, the top byte at `+0x2c` of
+  what is drawn, times `1 - sqrt(u)`, `u = clamp((now - begin - T/n) / (T - T/n), 0, 1)`; `T` is the length, 3000 ms. So they stay for half of the time, then
+  go, quickly first. It is the function of Anno 1800 (`0x141cc4740`) with the same formula; only the ground there has `n = 1.5`. Our program reads `n` and
+  the power at these places (`files/src/collapse.rs`, `Rest`); found again by the bytes that stand there.
+- **What a ruin of Anno 117 plays** (read 2026-12-31): `0x1437b1f2d` takes the four bytes at `0x146c657b4` (info 0 as a word, action 0, variant 1) to
+  `0x1547fdb80` (protected part), which makes the number of a sequence of them: for action 0 by the switch `0x144979c60`, here 0, as `anno_research 117
+  run` says too; else `(action * 65536 + info) * 256 + variant`, both numbers from the tables `0x1456734b0` and `0x145671fb0`. `0x1437b222a` starts it
+  with each smoke. None of the 17 files named by `CustomRuinStateCfg` and `RuinCfg` has a sequence 0, so nothing is seen of it and nothing is built.
 - **Sound, Anno 117:** a building taken away alone plays its own `OBJ_SelfDestroy`: `0x14337ff3d` tells event 50 at the click, before the look
   begins, and `0x14366258e` takes that list for it (job 217). INFERRED: that the protected code between them hands on the building itself. What
   several at once sound like is not known.
@@ -1690,3 +1701,32 @@ From the click in the build mode until the scene with the new building is made. 
 - **NOT there:** the 45 ms for each tile that the games wait (the writer of the place it counts from is unknown).
 - **Compared** (4K, no window): 0.05, 0.15, 0.3, 0.42, 0.7 and 2 s after the click in both games, a plan, two in one place with other turns, a row of three; looked at. Picture: `reports/screenshots/shows/set_down.png`.
 - **Not compared:** with the running game; the sound and the bump by ear and eye. By hand: `--hand <game> <cfg> <x> <z> <deg> <state> --set-down <x> <z> <deg> <seconds>`.
+
+## Leads from the web, 2026-12-31
+
+Read for carts, weather and building, on the user's yes. All are LEADS from the year they were written: nothing is built from them before it stands in the shipped files or the exe. Nothing was downloaded.
+
+| Subject | What a page says | For us |
+| --- | --- | --- |
+| Anno 1800, night | [Day & Night, 2019](https://devtrackers.gg/anno-1800/p/f5f56fe2-devblog-day-night): more than 1000 new lights; they go on at set times; electric light is bluish, candles and fires are warm; the night is shorter than the day; fewer people are out, no children in the schoolyard, more musicians at the pub | who is there at night: to be looked for in the files |
+| Anno 1800, weather | a page of the search: the team said in 2018 that there is no dynamic weather | our storms are OURS and say so |
+| Anno 117, weather | [news of 2026](https://www.anno-union.com/tag/anno-117-en/page/3): rain in Albion, and a rain of ash with the volcano island; both can be switched off in the options (from a summary of the page, its end was not read) | rain in Albion: which file has it is not looked up yet |
+| Anno 1800, buildings | [Visual Feedback, 2018](https://www.anno-union.com/?p=9749): a factory at work and one that rests; smoke and fire are less or gone then | known: the states of the files |
+| Anno 1800, oil | [Electricity, 2018](https://www.anno-union.com/power-overwhelming/): trains take the oil from the harbour to the power plant over rails; a street can cross them | as in the files |
+| Anno 117, streets | [Roads, 2025](https://devtrackers.gg/anno-1800/p/23ff27b3-devblog-all-roads-lead-to-anno): a street is at least two tiles long, its curves come by themselves, it goes along the land and makes bridges | for the streets of 117 |
+
+NOT FOUND: what a cart does when its street is taken away (job 269 has to answer that from the exe), seasons, storms, scaffolds, and the looks of building, upgrading, demolishing and blueprints. The page of the wiki on the oil harbour could not be read.
+
+## The looks of fields and sties in a chain (2026-12-31)
+
+- A farm without a layout shipped by its game has its modules laid by `chain_scene.rs`. Which look and which turn each has goes by the rule of its game
+  (`files/src/field_looks.rs`: Anno 1800 `0x140b33930`, Anno 117 `0x1435088c0`, read 2026-12-29): by the tile of the map. A module is turned only where
+  its ground is square.
+- OURS: a scene lies nowhere on a map. Of 64 places that one is taken where the most looks are seen; at the first place the five sties of the Pig Farm
+  had 2 of their 5 looks, at the chosen one 5.
+- Counted over the farms that lay at least 3 modules with several looks: Anno 1800 47 of 48 show more than one, Anno 117 12 of 12. The one is the Alpaca
+  Farm (101272): the layout that the game ships has the same pasture four times.
+- Seen in 4K pictures, 2026-12-31 (`reports/screenshots/shows/`): the sausage chain with five different sties and their pigs (`pig-farm-five-sties.png`), and
+  "Blown up, bullet time: flown through" at the pig pasture of Anno 117 (`bullet-time-pig-pasture.png`): the pasture is in view at all eight moments drawn
+  between 2 and 13 s. The two posts below that pasture belong to its model and are there at rest too.
+- The check of all shows stands at 41 faults on 120 objects (counted before this change); the number may only fall.

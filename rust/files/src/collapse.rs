@@ -16,12 +16,16 @@
 //! - What stands beside the models of Anno 1800: a prop (0x141cbd03a, 0x141cbc606) has
 //!   h = min(2 t^2, 1), is turned like a model but with the angle h * pi/2 * 0.5 (that is, it falls
 //!   over; not one of the type Grass or Pebble), sinks by 2 h^2 tiles, is seen by 1 - h^10, and
-//!   its colour is taken times 1 - 1.5 t * 0.5. What lies on the ground is seen by 1 - sqrt(u),
-//!   where u goes from 0 to 1 in what is left after 1 / 1.5 of the time (0x141c9d75c, 0x141cc4740);
-//!   cloth, lights and particles the same after half of it. Anno 117: a prop goes as a model does, about its own
-//!   place (job 220, 0x1424d22be and 0x1424b43e6 confirmed 2026-12-30); how the rest fades is in
-//!   protected code (0x14ab99120): NOT FOUND; all is gone when the time is over (0x1424d3110).
-//! - It only fades, in half the time (1 - t), when its asset has `ForbidCollapseEffect`.
+//!   its colour is taken times 1 - 1.5 t * 0.5. Anno 117: a prop goes as a model does, about its own
+//!   place (job 220, 0x1424d22be and 0x1424b43e6 confirmed 2026-12-30).
+//! - What lies on the ground, cloth, lights and particles fade by one function in each game, which
+//!   every frame takes the strength of their colour times 1 - sqrt(u); u goes from 0 to 1 in what is
+//!   left after 1 / n of the time. Anno 1800 (0x141cc4740): n is 1.5 for the ground (0x141c9d75c) and
+//!   2 for the rest. Anno 117 (0x14ab99120, protected part, read 2026-12-31): n is 2 for all four
+//!   (0x14232a13b, 0x14231c879, 0x14232f989, 0x1424c5560). All is gone when the time is over
+//!   (0x1424d3110).
+//! - It only fades, in half the time (1 - t), when its asset has `ForbidCollapseEffect`; what is not
+//!   a model then by 1 - u * u, with n = 2 in both games (0x141cc4836, 0x141c9d778; 0x14ab99237).
 //! - The delay is int(30 * distance) thousandths of a second (0x14106bce4, 0x143760cc3).
 //! - The storeys of a skyscraper of Anno 1800 go one by one (0x140d59a20, 0x140d59c30): the k-th by
 //!   `DestructionDelayPerFloor` * k later and by `DestructionDurationPerFloor` * k longer.
@@ -75,8 +79,13 @@ const DARKER_1800: (u64, &str) = (0x1_41CB_D073, "f30f114b78f30f100d????????f30f
 /// What share of the time the ground, and all else beside models and props, stays; the power by
 /// which it is seen less then.
 const GROUND_1800: (u64, &str) = (0x1_41C9_D756, "80781805751cf30f101d????????4533c0");
+const GROUND_FADES_1800: (u64, &str) = (0x1_41C9_D778, "f30f101d????????4533c0488b4b08488bd7e8");
 const CLOTH_1800: (u64, &str) = (0x1_41C9_1154, "f30f101d????????41b001488b4b08488bd7e8");
 const ROOT_1800: (u64, &str) = (0x1_41CC_481A, "4180fa057516f30f100d????????e8");
+const GROUND_117: (u64, &str) = (0x1_4232_A13B, "c5fa101d????????4533c0488bd3498bc9e8");
+const CLOTH_117: (u64, &str) = (0x1_4231_C879, "c5fa101d????????488b4b0841b001488bd6e8");
+/// Protected part.
+const ROOT_117: (u64, &str) = (0x1_4AB9_923D, "c5fa100d????????c5f828c2e8????????c5ca5cd0");
 
 /// Takes the first of the types of props that do not fall over, and how many more there are: the
 /// `Type` of the .prp (`0x141f052f8`), not the kind by its path.
@@ -93,10 +102,45 @@ pub struct Beside {
     angle: f64,
     unseen: f64,
     darker: f64,
-    /// After such a share of the time what lies on the ground begins to go, and all else.
-    pub ground: f64,
-    pub others: f64,
+}
+
+/// How that fades which is neither a model nor a prop.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rest {
+    /// After such a share of the time what lies on the ground begins to go: of a building that
+    /// collapses, and of one that only fades.
+    ground: [f64; 2],
+    /// The same of cloth, lights and particles, in both.
+    others: f64,
     root: f64,
+}
+
+impl Rest {
+    fn read(program: &Program, which: Which) -> Option<Self> {
+        let one = |own: (u64, &str), end| loads(program, own.0, own.1, [end]).map(|own| own[0]);
+        let [ground, fading, others, root] = match which {
+            Which::Anno1800 => [
+                one(GROUND_1800, 14)?,
+                one(GROUND_FADES_1800, 8)?,
+                one(CLOTH_1800, 8)?,
+                one(ROOT_1800, 14)?,
+            ],
+            Which::Anno117 => {
+                let ground = one(GROUND_117, 8)?;
+                [ground, ground, one(CLOTH_117, 8)?, one(ROOT_117, 8)?]
+            }
+        };
+        let found = Self { ground: [ground, fading].map(f64::recip), others: others.recip(), root };
+        let all = [found.ground[0], found.ground[1], found.others];
+        (all.iter().all(|own| (0.0..1.0).contains(own)) && root > 0.0).then_some(found)
+    }
+
+    /// How much is seen of it at a share of its time. *fades*: the building only fades.
+    pub fn seen(&self, is_ground: bool, fades: bool, share: f64) -> f64 {
+        let from = if is_ground { self.ground[usize::from(fades)] } else { self.others };
+        let over = ((share - from) / (1.0 - from)).clamp(0.0, 1.0);
+        1.0 - if fades { over * over } else { over.powf(self.root) }
+    }
 }
 
 /// Where a prop is, at a share of its time.
@@ -116,9 +160,6 @@ impl Beside {
         let [unseen] = loads(program, UNSEEN_1800.0, UNSEEN_1800.1, [8])?;
         let [dark] = loads(program, DARK_1800.0, DARK_1800.1, [8])?;
         let [darker] = loads(program, DARKER_1800.0, DARKER_1800.1, [13])?;
-        let [ground] = loads(program, GROUND_1800.0, GROUND_1800.1, [14])?;
-        let [others] = loads(program, CLOTH_1800.0, CLOTH_1800.1, [8])?;
-        let [root] = loads(program, ROOT_1800.0, ROOT_1800.1, [14])?;
         let (_, code) = program.located(LYING_1800.0, LYING_1800.1)?;
         let first = u64::from(code[3].wrapping_neg());
         let (at, names) = program.located(TYPES_1800.0, TYPES_1800.1)?;
@@ -128,27 +169,14 @@ impl Beside {
             Some(program.text(own)?.to_lowercase())
         };
         let lying = (first..=first + u64::from(code[6])).map(name).collect::<Option<_>>()?;
-        let found = Self {
-            lying,
-            angle: turns * half,
-            unseen,
-            darker: dark * (1.0 - darker),
-            ground: 1.0 / ground,
-            others: 1.0 / others,
-            root,
-        };
-        let all = [found.angle, unseen, found.darker, found.ground, found.others, root];
+        let found = Self { lying, angle: turns * half, unseen, darker: dark * (1.0 - darker) };
+        let all = [found.angle, unseen, found.darker];
         all.iter().all(|own| own.is_finite()).then_some(found)
     }
 
     /// Whether a prop of that `Type` stays upright.
     pub fn lies(&self, kind: &str) -> bool {
         self.lying.iter().any(|own| own.eq_ignore_ascii_case(kind))
-    }
-
-    /// How much is seen of what begins to go after the share *from* of its time.
-    pub fn seen(&self, from: f64, share: f64) -> f64 {
-        1.0 - ((share - from) / (1.0 - from)).clamp(0.0, 1.0).powf(self.root)
     }
 }
 
@@ -193,6 +221,8 @@ pub struct Rules {
     pub time: f64,
     /// None: NOT FOUND, as in Anno 117, whose props go as its models do.
     pub beside: Option<Beside>,
+    /// None: NOT FOUND.
+    pub rest: Option<Rest>,
     pub smoke: String,
 }
 
@@ -221,7 +251,8 @@ impl Rules {
         let smoke = program.wide_text(place(at, &code, 24, 24)?)?;
         let moves = Moves::Of1800 { faster };
         let (angle, beside) = (quarter * share * half, Beside::read(program));
-        Some(Self { moves, angle, half, delays, time, beside, smoke })
+        let rest = Rest::read(program, Which::Anno1800);
+        Some(Self { moves, angle, half, delays, time, beside, rest, smoke })
     }
 
     fn of_117(program: &Program) -> Option<Self> {
@@ -237,7 +268,8 @@ impl Rules {
         let smoke = program.wide_text(place(at, &code, 13, 13)?)?;
         let moves = Moves::Of117 { begins, takes, gives, power, dips, sinks, fades };
         let angle = quarter * gives * half;
-        Some(Self { moves, angle, half, delays, time, beside: None, smoke })
+        let rest = Rest::read(program, Which::Anno117);
+        Some(Self { moves, angle, half, delays, time, beside: None, rest, smoke })
     }
 
     /// Thousandths of a second until it begins, so many tiles away.
@@ -400,12 +432,10 @@ mod tests {
             angle: std::f64::consts::FRAC_PI_4,
             unseen: 10.0,
             darker: 0.75,
-            ground: 0.75,
-            others: 0.5,
-            root: 0.5,
         });
+        let rest = Some(Rest { ground: [0.75, 0.5], others: 0.5, root: 0.5 });
         let smoke = "smoke.cfg".into();
-        Rules { moves, angle, half, delays: 30.0, time: 1.5, beside, smoke }
+        Rules { moves, angle, half, delays: 30.0, time: 1.5, beside, rest, smoke }
     }
 
     #[test]
@@ -425,9 +455,12 @@ mod tests {
         assert_eq!(at(true, 1.0).turn[3], 1.0);
         let beside = own.beside.clone().unwrap();
         assert!(beside.lies("Grass") && !beside.lies(""));
-        let seen = [0.7, 0.8125, 1.0].map(|share| beside.seen(beside.ground, share));
+        let rest = own.rest.unwrap();
+        let seen = [0.7, 0.8125, 1.0].map(|share| rest.seen(true, false, share));
         assert_eq!(seen, [1.0, 0.5, 0.0]);
-        assert_eq!(beside.seen(beside.others, 0.625), 0.5);
+        assert_eq!(rest.seen(false, false, 0.625), 0.5);
+        // Of a building that only fades it goes slowly first.
+        assert_eq!([0.5, 0.75, 1.0].map(|share| rest.seen(true, true, share)), [1.0, 0.75, 0.0]);
         let none = Rules { beside: None, ..own };
         assert!(none.falls([3.0, 4.0], false, 0.5).is_none());
     }
@@ -468,6 +501,10 @@ mod tests {
             let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-6, "{a} is not {b}");
             assert_eq!((own.usual.lasts, own.rules.delays, own.rules.time), (3000.0, 30.0, 1.5));
             near(own.rules.half, 0.5);
+            let rest = own.rules.rest.unwrap();
+            let ground = if game.which == Which::Anno1800 { 1.0 / 1.5 } else { 0.5 };
+            let all = [rest.ground[0], rest.ground[1], rest.others, rest.root];
+            all.into_iter().zip([ground, 0.5, 0.5, 0.5]).for_each(|own| near(own.0, own.1));
             assert!(fades > 0);
             let quarter = std::f64::consts::FRAC_PI_2;
             match own.rules.moves {
@@ -479,9 +516,6 @@ mod tests {
                     near(beside.angle, quarter * 0.5);
                     near(beside.unseen, 10.0);
                     near(beside.darker, 0.75);
-                    near(beside.ground, 1.0 / 1.5);
-                    near(beside.others, 0.5);
-                    near(beside.root, 0.5);
                     assert!(storeys > 0);
                     let both = own.others.values().filter_map(|own| own.storeys);
                     both.for_each(|own| assert_eq!(own, [100.0, -75.0]));
