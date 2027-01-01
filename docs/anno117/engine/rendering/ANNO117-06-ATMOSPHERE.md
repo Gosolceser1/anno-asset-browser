@@ -766,6 +766,11 @@ Bottom line for drawing: the shipped shader path consumes `cAshStrength` for its
 
 ### Job 317 addendum — writer of cAshStrength and phase-time spline (2027-01-01)
 
+**Phase timer and fraction below, confirmed in part 2027-01-01 by drawing
+(GPT-6 Luna, Max).** The normal and fade equations apply after successful lookups.
+The second lookup can also fail and force the normal equation. See D317 phase source
+and transition input below. The complete timer and spline remain unverified here.
+
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01; helper 317_c read 2027-01-01 (deepseek's subagent, not read again by deepseek). **Wanted (a) is now answered as a memoryless cubic spline of phase time (no `dt` rate):**
 - **Writer of `E+0x6f8` (`cAshStrength`):** slot 10 `0x142571f40` at `0x142571ff7` `mov dword ptr [rbx+6F8h],eax` (`89 83 F8 06 00 00`), `eax = dword ptr [weather+0x2ac]` loaded at `0x142571fe2` (`8B 80 AC 02 00 00`) from `weather = q[scene+0x90]`, `scene = q[q[0x1472e7260]+0x20]`; if gate `b[q[0x14746f0c8]+0x3c0]==0` (`0x142571f80`) writes 0 at `0x14257246d` (`C7 83 F8 06 00 00 00 00 00 00`). Ctor `0x142570cd0` initialises ash block `+0x6ec..+0x73f` with defaults (`+0x6f8` high dword of `q[arg1+0x6f4]=0x3d7df3b6` at `0x1425710ea` → 0.0f; values: +0x6ec 0.062, +0x6f0 0.062, +0x6f4 0.062, +0x6f8 0.0, +0x6fc 0.09, +0x700 0.113, +0x704 0.125, +0x708 0.2, +0x70c 2.0, +0x710 0.5, +0x714 0.1, +0x718 0.668, +0x71c 0.41, +0x720 0.53, +0x724 0.82, +0x728 0.3, +0x72c 0.5, +0x730 0.06, +0x734 0.017, +0x738 0.75, +0x73c 1.4; `E = q[0x1472e72e8]`, vtable `0x145598ac8`, stored at `0x142571238`). Per frame `E+0x6f8 = (gate != 0 && q[world+0x20] != 0) ? float[q[q[q[world+0x20]+0x90]+0x2ac]] : 0`.
 - **Writer of `weather+0x2ac`:** `0x1422ed9e0` at `0x1422eda3c` (`f[q[v1+0x90]+0x2ac] = strength`); scene selection `v1 = q[q[0x1472e7260]+0x28]` for arg3==−1, else `q[CRenderInterface+0x1c0 + arg3*8]` if index valid and update flag `&0x20==0` and kind `&0x1f==14` (`CRenderInterface = q[0x14746f878]`); reached from `CVolcanoEruptionManager` via `0x142d33620 → 0x1422ed9e0` direct/command 307 (`0x1422c0ae0` case 307 at `0x1422c7a2c`). Weather object ctor `0x142502de0` (0x2B0 B, `+0x2ac=0` at `0x142502fc5`). Identity scene-list entry `arg3` with `q[world+0x20]` INFERRED (same layout; main scene likely 0).
@@ -857,3 +862,84 @@ sequence and a resolved number. Otherwise Winter and Bloom disappear before
 Phases::playing can look anything up. **UNKNOWN** here are the effective runtime
 parent for each phase, any further template or mod overrides, all vector merge modes,
 the complete curve calculation and the material pass. No viewer or build run.
+
+### D317 phase source and transition input, Anno 117
+
+drawing (GPT-6 Luna, Max), 2027-01-01. Installed Anno117.exe, 390386168 bytes,
+2026-12-10. PROVEN for the following reader and fraction branches only.
+
+1. The phase reader at `0x142bcf1b0` calls `0x142bd1a00` at `0x142bcf1f5`
+   (`E8 06 28 00 00`) to select a source property. With A = q[reader + 8],
+   it tests B = q[A + 0x40] then, on a missing property, C = q[B + 0x40].
+   A null pointer ends the chain. The getter `0x142a2ce90` searches property
+   1053 (`B8 1D 04 00 00`, word store at `0x142a2ceaf`). Calls at
+   `0x142bd1a41` and `0x142bd1a6b` probe B and C. The first successful
+   candidate is queried again at `0x142bd1a80`. No third ancestor is tried
+   by this helper. Find it via the reader's first direct call following slot 3.
+2. At `0x142bcfe6f` the source is the selected property +0x88, otherwise
+   `0x142bcfe78` takes the default. The EnvironmentSettings call at
+   `0x142bcfec5` hands this source and destination phase +0x88 to
+   `0x142bcc300`. Find FadeInNextPhaseWhenTimeLeft at `0x142bccc6e`.
+   `4D 8D 86 C0 00 00 00` at `0x142bccc83` passes settings +0xc0
+   (phase +0x148) to the time reader at `0x142bccc92`. Installed config.rda
+   templates.xml:26394 supplies 10000 ms. The only explicit override in assets.xml
+   is 20000 ms for 144837 at line 1555351. The five VolcanoPhase records have
+   no explicit BaseAsset tag. The actual targets of the +0x40 links are UNKNOWN.
+3. Find the fraction in `0x142d2bbe0` via `48 8B A8 48 01 00 00 48 8B B7 E0 00 00 00`
+   (one hit at `0x142d2bd46`). Let F be the first phase's +0x148 time,
+   E manager +0xe0, V manager +0x100, all signed 64-bit ms. Set R = E − F.
+   Once the update reaches `0x142d2bd04`, a failed gate or first lookup,
+   R ≤ 0 or F ≤ 0 gives t = 0. Otherwise the manager looks up the phase again.
+   If either part of this second lookup fails (`74 46` at `0x142d2bd73`,
+   `74 39` at `0x142d2bd80`), or E − V exceeds that second phase's F
+   (`7F 22` at `0x142d2bd97`), t = float(V) / float(R). Otherwise
+   t = float(V − R) / float(F). Both divisions are single precision,
+   unclamped before the curve call at `0x142d2bde1` (`E8 3A 78 00 00`).
+   Example with successful, stable lookups and E set to the Eruption base
+   duration 480000 ms for illustration only, F = 20000 ms. At V = 230000,
+   460000, 470000 ms the fractions are 0.5, 0 and 0.5 respectively.
+
+**Viewer MISSING.** No use in rust/files/src/phases.rs yet. Phase start for
+playing an animation cannot substitute for the phase transition input used by
+the ash curve. Duration randomization, the upstream gate semantics, curve
+selection at the transition, effective inheritance and the draw pass remain UNKNOWN here.
+
+### D317 curve inputs and transition order, Anno 117
+
+drawing (GPT-6 Luna, Max), 2027-01-01. **Confirmed in part** for the curve
+builders in the Job 317 addendum. Installed build as above. Each byte pattern
+below matched once. These inputs are missing from the viewer's volcano path
+in rust/files/src/phases.rs. They determine when ash reaches each strength.
+
+1. **PROVEN, update branch.** After its gates and phase lookup, the manager
+   update `0x142d349e0` computes D = E − V in signed ms at `0x142d34a75..0x142d34a7c`.
+   Find `80 BF 30 03 00 00 00 75 18 48 3B 98 48 01 00 00` at `0x142d34a83`.
+   When byte +0x330 is zero and D ≤ F, set it to 1 and call the fade builder
+   at `0x142d34a9f`. Then, independently, if D ≤ 0, call the ordinary builder
+   at `0x142d34aac` and clear the byte. Both calls can occur on one update if
+   time skips past the boundary. At E = 480000, F = 20000, V = 460000 ms,
+   an initially clear flag takes the fade branch only.
+2. **PROVEN, ordinary points.** Find `48 8B 47 0C 49 8B 8F E0 00 00 00 48 3B C1`
+   at `0x142d33bc6` in `0x142d33a00`. A point with the absolute flag set
+   skips on signed time A ≥ E (`7D 64`). Otherwise the appended pair is
+   (float(A) / float(E), strength), even if outside the percentage branch's
+   range. The denominator is the full phase time E, not R. With E set to
+   144837's base 480000 ms, the 330000 ms point gives x = 0.6875 and the
+   480000 ms point is excluded. The alternate branch `0x142d33c01..0x142d33c20`
+   accepts percentage and strength only if both are ordered and within [0,1],
+   then appends them in that order at `0x142d33c35`.
+3. **WRONG if simplified to exact real arithmetic.** The fade builder
+   `0x142d33760` gets a second phase identifier from `0x142d2fc90` at
+   `0x142d337a8`. For the second phase's nonempty point list, the tangent
+   calculation uses its first percentage divided by float(F) and its strength
+   as (u,y), without checking UseAbsoluteTime (`0x142d338b5..0x142d338de`).
+   For an empty list it uses (float(second phase duration field +0x10 − F)
+   / float(F), second end strength). Find `C4 C1 72 58 D1 C4 41 6A 5C C1 C5 FA 5C FF`
+   at `0x142d338e2`. In single precision dx = (u + 1) − 1 and
+   dy = y − second start strength. With L = sqrt(dx² + dy²), use
+   (dx × (1/L), dy × (1/L)) if L > 0 and (0,0) otherwise
+   (`0x142d33907..0x142d3392a`). Preserve the two rounded operations on u.
+
+**UNKNOWN** here are the second identifier's selection rules, ordering relative
+to the fraction evaluation, the actual duration used on each run, final curve
+interpolation and live drawing. No viewer run.
