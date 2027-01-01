@@ -123,9 +123,8 @@ fn plays(
             sheet.takes(seconds, &now)?;
         }
         let eye = scene.camera.eye();
-        let said = own.map(|[red, green, blue]| {
-            format!("\"mean\": [{red:.2}, {green:.2}, {blue:.2}], ")
-        });
+        let said =
+            own.map(|[red, green, blue]| format!("\"mean\": [{red:.2}, {green:.2}, {blue:.2}], "));
         let _ = writeln!(
             into.lines,
             "{{\"show\": {name:?}, \"t\": {seconds:.3}, \"step_ms\": {moved:.2}, \

@@ -159,8 +159,9 @@ mod tests {
                 let every = Sequences::read(&Node::read(&String::from_utf8_lossy(&text))).all;
                 let speed = |id| Some(every.iter().find(|own| own.id == id)?.speed);
                 let most = Paced::of(&cart.timeline, ends, speed).map_or(1.0, |own| {
-                    let rise = |two: &[[f64; 2]]| (two[1][1] - two[0][1]) / (two[1][0] - two[0][0]);
-                    1.0 + own.marks[1..].chunks_exact(2).map(rise).fold(0.0, f64::max)
+                    let rise =
+                        |two: &[[f64; 2]; 2]| (two[1][1] - two[0][1]) / (two[1][0] - two[0][0]);
+                    1.0 + own.marks[1..].as_chunks::<2>().0.iter().map(rise).fold(0.0, f64::max)
                 });
                 all.entry(cfg).or_default().push(most);
             }
