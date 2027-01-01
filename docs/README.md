@@ -166,7 +166,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO117-06-ATMOSPHERE.md`](anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md) | Anno 117 — physical atmosphere, sky and aerial perspective | 791 |
+| [`ANNO117-06-ATMOSPHERE.md`](anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md) | Anno 117 — physical atmosphere, sky and aerial perspective | 792 |
 | [`ANNO117-06-SHADERS.md`](anno117/engine/rendering/ANNO117-06-SHADERS.md) | Anno 117 — shaders: what ships, how it is stored, what is recoverable | 2,604 |
 | [`ANNO117-22-SPLAT-ORDER.md`](anno117/engine/rendering/ANNO117-22-SPLAT-ORDER.md) | Anno 117 exe — splat order, material-set default, header gate | 108 |
 | [`ANNO117-ANIMATION-MAP.md`](anno117/engine/rendering/ANNO117-ANIMATION-MAP.md) | ENGINE-117-ANIMATION-MAP — Anno 117 animation config, transforms and clocks | 146 |
@@ -344,7 +344,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`animation-and-feedback.md`](shared/fixes/animation-and-feedback.md) | Animation and feedback actors (Anno 1800 + Anno 117) | 7,278 |
 | [`app-and-tools.md`](shared/fixes/app-and-tools.md) | App, UI and tools (Anno 1800 + Anno 117) | 1,738 |
-| [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 2,688 |
+| [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 2,812 |
 | [`blender-and-export.md`](shared/fixes/blender-and-export.md) | Blender and export (Anno 1800 + Anno 117) | 576 |
 | [`cloth-and-plants.md`](shared/fixes/cloth-and-plants.md) | Cloth, wind and plants (Anno 1800 + Anno 117) | 1,689 |
 | [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 3,649 |

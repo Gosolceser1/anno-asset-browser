@@ -783,9 +783,10 @@ drawing (GPT-6 Luna, Max), 2027-01-01. This confirms only the dependencies state
   `+0x8`, `MaximumValue` at `+0xC`, and `AdditionalStrengthPoints` into the vector beginning
   at `+0x10`; its item reader `0x142bcbac0` reads `Strength` at `+0`, `AtPhasePercentage`
   at `+4`, `UseAbsoluteTime` at `+8`, and `AtPhaseTime` at `+0x10`. Current
-  `rust/files/src/phases.rs` reads phase sequence/start/duration/ambients/lava only; current
-  `rust/files/src` has no `AshDensity` or `EnvironmentEffect` reader. `anno_research` reports
-  no Rust consumer. Find this again with `both about AshDensity` and the named reader strings/calls.
-  This confirms the input gap only; the engine phase-curve formula and rendering pass remain
+  Current `rust/files/src/phases.rs::Phase::of` reads phase sequence/start/duration/ambients/lava
+  and also phase GUID/name; `Effect::of` reads the `VisualEffectConfig` payload. Current source
+  search finds no `AshDensity` or `EnvironmentEffect` reader; `anno_research` reports no Rust
+  consumer. Find this again with `both about AshDensity` and the named reader strings/calls. This
+  confirms the input gap only; the engine phase-curve formula and rendering pass remain
   unverified by this recheck.
 - **Not revalidated:** the no-lying-snow assertion, other `cAsh*` writers, complete cbuffer offsets, the detailed phase-duration/fade formulas, and full material coverage. No viewer run; no drawing implementation until the files-owned input contract exists.
