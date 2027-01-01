@@ -21,9 +21,7 @@
 //!   free, else it is left out (Anno 117: `0x142463230`).
 //!
 //! What a game asks of the height (none under water, none where the slope changes by 35 %) says yes on the even ground that
-//! is drawn here. NOT FOUND in Anno 117: how many metres a picture of the cones covers. The code that says it lies above 0x1478ed000, where
-//! nobody reads. So its cones are not blurred, which is told; a plant at the edge of a threshold can be one too many or
-//! missing there. NOT here: the entries with Vegetate, which grow only where a player has watered or drained the land.
+//! is drawn here. NOT here: the entries with Vegetate, which grow only where a player has watered or drained the land.
 use crate::cfg::{Node, Place};
 use crate::game::{Game, Which};
 use crate::operands::{float, loads, place as pointed_at, written};
@@ -50,8 +48,8 @@ struct Spots {
     tree: Spot<1>,
     /// A whole turn.
     turn: Spot<1>,
-    /// How many metres one picture of the cones covers, a whole number. None: NOT FOUND.
-    chunk: Option<Spot<1>>,
+    /// How many metres one picture of the cones covers, a whole number.
+    chunk: Spot<1>,
     /// Probability, MinScaleFactor and MaxScaleFactor of an entry that does not say them.
     entry: Spot<3>,
     /// The share of its tiles that have to be free; Anno 117 has it as a double.
@@ -68,7 +66,7 @@ const OF_1800: Spots = Spots {
     full: (0x1_41E9_5573, "f30f1015????????488d95e0020000", [8]),
     tree: (0x1_41F0_2B1E, "f30f1035????????4c89a424380100006690", [8]),
     turn: (0x1_41F0_310C, "f3440f103d????????440f29842400010000b801000000", [9]),
-    chunk: Some((0x1_4F9C_9024, "448933488d8bf8010000896b04c74308????????8b13", [16])),
+    chunk: (0x1_4F9C_9024, "448933488d8bf8010000896b04c74308????????8b13", [16]),
     entry: (0x1_41E0_F8C0, "c7434c????????c74350????????c74354????????66897b58", [3, 10, 17]),
     free: (0x1_41F0_30C4, "f3440f101d????????440f29a424c0000000", 9),
     fine: None,
@@ -82,7 +80,7 @@ const OF_117: Spots = Spots {
     full: (0x1_425C_7451, "c5fa101d????????c5fa5ec3c5fa1185f0020000", [8]),
     tree: (0x1_4245_EAE9, "c5fa1035????????458be2453bd5", [8]),
     turn: (0x1_4245_F6CA, "c5ca590d????????c5f25935????????c5f828c6", [8]),
-    chunk: None,
+    chunk: (0x1_4A9B_B15B, "896b040faff5c74308????????89f2", [9]),
     entry: (0x1_4242_578F, "c7424c????????c74250????????c74254????????66c742580000", [3, 10, 17]),
     free: (0x1_4245_F3C7, "c5fb1005????????c5f92fc10f87", 8),
     fine: Some((0x1_4245_F1A9, "c5fa590d????????c5fa2cd1448bc241c1e805", [8])),
@@ -135,8 +133,7 @@ pub struct SmallPlants {
     fine: f64,
     turn: f64,
     free: f64,
-    /// None: NOT FOUND.
-    blur: Option<Blur>,
+    blur: Blur,
     /// The least half height of a tree that has a cone.
     pub least_tree: f64,
 }
@@ -205,8 +202,7 @@ impl SmallPlants {
             .ok_or_else(|| lacks("the rows"))?;
         let row = one(&spots.three, "the rows")?.sqrt() * half * 2.0 * less;
         let full = one(&spots.full, "the thresholds")?;
-        let chunk = spots.chunk.as_ref().map(|own| plain(own, "the picture")).transpose()?;
-        let chunk = chunk.map(|own| f64::from(u32::from_le_bytes(own)));
+        let chunk = f64::from(u32::from_le_bytes(plain(&spots.chunk, "the picture")?));
         let free =
             Self::share(&program, game.which, spots.free).ok_or_else(|| lacks("the room"))?;
         let [chance, least, most] = written(&program, spots.entry.0, spots.entry.1, spots.entry.2)
@@ -284,7 +280,7 @@ impl SmallPlants {
             fine: spots.fine.as_ref().map_or(Ok(1.0), |own| one(own, "the hash"))?,
             turn: one(&spots.turn, "the turn")?,
             free,
-            blur: chunk.map(|own| Blur { dot: own / dots, weights }),
+            blur: Blur { dot: chunk / dots, weights },
             least_tree: one(&spots.tree, "the trees")?,
         })
     }
@@ -312,13 +308,6 @@ impl SmallPlants {
         b
     }
 
-    /// What of it is NOT FOUND.
-    pub fn lacks(&self) -> Option<&'static str> {
-        self.blur
-            .is_none()
-            .then_some("how soft the edge round a tree is for small plants: it is sharp")
-    }
-
     /// How near trees are, 0 to 1.
     fn near(&self, [x, z]: [f64; 2], trees: &[Tree]) -> f64 {
         let cone = |at: [f64; 2]| {
@@ -327,14 +316,15 @@ impl SmallPlants {
             };
             trees.iter().map(one).sum::<f64>().min(1.0)
         };
-        let here = cone([x, z]);
-        let Some(blur) = self.blur.as_ref().filter(|_| here > 0.0) else { return here };
-        let last = blur.weights.len() as i32 - 1;
-        let weight = |own: i32| blur.weights[own.unsigned_abs() as usize];
+        if cone([x, z]) <= 0.0 {
+            return 0.0;
+        }
+        let last = self.blur.weights.len() as i32 - 1;
+        let weight = |own: i32| self.blur.weights[own.unsigned_abs() as usize];
         let (mut all, mut whole) = (0.0, 0.0);
         for (a, b) in (-last..=last).flat_map(|a| (-last..=last).map(move |b| (a, b))) {
             let own = weight(a) * weight(b);
-            let at = [x + f64::from(a) * blur.dot, z + f64::from(b) * blur.dot];
+            let at = [x + f64::from(a) * self.blur.dot, z + f64::from(b) * self.blur.dot];
             all += own * cone(at);
             whole += own;
         }
@@ -487,7 +477,7 @@ mod tests {
             fine: 100.0,
             turn: 6.0,
             free: 0.33,
-            blur: Some(Blur { dot: 0.1, weights: vec![0.5, 0.25] }),
+            blur: Blur { dot: 0.1, weights: vec![0.5, 0.25] },
             least_tree: 0.4,
         }
     }

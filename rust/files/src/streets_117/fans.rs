@@ -8,26 +8,18 @@
 //! way: it has the links of a node by falling angle, as its rule for `_t` shows (0x1423d4023 to 0x1423d408d: a half turn from
 //! a link back to the one before it). Our links are by rising angle, so that *next* here is the one before in our list.
 //!
-//! Beside a small triangle, or a sharp corner that ends in one, other pieces lie: 0x1423d2ad0 hands fourteen of them, each
-//! with its condition, to a function in protected code. INFERRED: what the
-//! conditions mean, from their numbers alone (0: is, 2: over, 3: at least, 5: at most, 6: any); that the first one that
-//! holds counts; that it also holds with the two links exchanged, and then the piece is turned over. With this reading every
-//! shape of `the_pieces_of_a_street_close` closes. Our program lays the streets of scenes and farms with it.
+//! Beside a small triangle, or a sharp corner that ends in one, other pieces lie: 0x1423d2ad0 hands fifteen of them, each
+//! with its condition, to a function in protected code (`fan_rules.rs` reads them from the program). The first that holds
+//! counts. It also holds with the two links exchanged, and then the piece is turned over (+9 of the gap, read at 0x1423d4309)
+//! and its shares and marks change sides. With it every shape of `the_pieces_of_a_street_close` closes. Our program lays the
+//! streets of scenes and farms with it.
+use super::fan_rules::Asks;
 use super::{Knot, Numbers, SAME};
-
-/// How long the slanted way across one tile is.
-const SLANTED: f64 = std::f64::consts::SQRT_2;
 
 /// Places in the list of endings.
 pub const OUTER: usize = 1;
 pub const INNER: usize = 2;
-const SHARP: usize = 4;
-const LITTLE: usize = 11;
-const MIDDLE: usize = 12;
-const LONG: usize = 13;
 const INNER_RIGHT: usize = 14;
-const TO_RIGHT: usize = 15;
-const TO_END: usize = 16;
 
 /// The link after *at* of so *many*, in the order of the game.
 pub fn next(at: usize, many: usize) -> usize {
@@ -47,77 +39,21 @@ pub struct Gap {
     pub takes: [f64; 2],
     /// It looks along the next link, the other way round.
     pub is_turned: bool,
-    /// Half a strip may fill what is left beside it.
-    pub is_filled: bool,
+    /// Half a strip may fill what is left at the side of the link, and of the next one (+0xA and +0xB of the gap).
+    pub fills: [bool; 2],
 }
-
-/// What a rule asks of a length or of an angle.
-#[derive(Clone, Copy)]
-enum Asks {
-    Any,
-    Is(f64),
-    Over(f64),
-    Least(f64),
-    Most(f64),
-}
-use Asks::{Any, Is, Least, Most, Over};
 
 impl Asks {
-    fn holds(self, own: f64) -> bool {
+    pub fn holds(self, own: f64) -> bool {
         match self {
-            Any => true,
-            Is(of) => (own - of).abs() < SAME,
-            Over(of) => own > of + SAME,
-            Least(of) => own > of - SAME,
-            Most(of) => own < of + SAME,
+            Self::Any => true,
+            Self::Is(of) => (own - of).abs() < SAME,
+            Self::Over(of) => own > of + SAME,
+            Self::Least(of) => own > of - SAME,
+            Self::Most(of) => own < of + SAME,
         }
     }
 }
-
-/// A rule of 0x1423d2ad0.
-struct Rule {
-    /// The gap in eighths less one, the length of the link and of the next, and the gaps at their far ends on this side.
-    asks: [Asks; 5],
-    /// None: by the table of endings, for a gap one eighth smaller.
-    ending: Option<usize>,
-    takes: [f64; 2],
-    is_turned: bool,
-    is_filled: bool,
-}
-
-const fn rule(asks: [Asks; 5], ending: usize, takes: [f64; 2], marks: [bool; 2]) -> Rule {
-    Rule { asks, ending: Some(ending), takes, is_turned: marks[0], is_filled: marks[1] }
-}
-
-const HALF: f64 = std::f64::consts::FRAC_1_SQRT_2;
-const ZERO: Asks = Is(0.0);
-/// No piece: what lies there belongs to the sharp corner at the other end.
-const NOTHING: usize = 27;
-
-/// In the order of the calls, from 0x1423d2ef9 to 0x1423d37ba.
-const RULES: [Rule; 15] = [
-    rule([ZERO, Is(1.0), Any, Is(2.0), Any], LONG, [1.0, HALF], [false, true]),
-    rule([ZERO, Least(SLANTED), Is(SLANTED), Any, Is(2.0)], TO_END, [SLANTED; 2], [false; 2]),
-    rule([ZERO, Is(1.0), Any, Least(4.0), Any], TO_RIGHT, [1.0, SLANTED], [true, true]),
-    rule([ZERO, Most(SLANTED), Over(SLANTED), Is(3.0), Any], SHARP, [SLANTED; 2], [false, true]),
-    rule([ZERO, Most(SLANTED), Most(SLANTED), Is(3.0), Is(3.0)], SHARP, [SLANTED; 2], [false; 2]),
-    rule([ZERO, Is(HALF), Is(1.0), Any, Any], LITTLE, [0.5, HALF], [false; 2]),
-    rule([ZERO, Most(1.0), Most(SLANTED), Any, Any], MIDDLE, [1.0, HALF], [false; 2]),
-    rule([ZERO, Is(2.0), Is(SLANTED), Any, Is(1.0)], LONG, [1.0, SLANTED], [false; 2]),
-    rule([ZERO, Least(SLANTED), Least(SLANTED), Any, Any], SHARP, [SLANTED; 2], [false, true]),
-    rule([Is(2.0), Is(1.0), Any, ZERO, Any], NOTHING, [0.0; 2], [false, true]),
-    rule([Is(2.0), Is(SLANTED), Any, ZERO, Any], LONG, [0.0; 2], [false, true]),
-    rule([Is(3.0), Is(1.0), Any, ZERO, Any], NOTHING, [0.0; 2], [false, true]),
-    rule([Is(1.0), Is(1.0), Is(1.0), ZERO, ZERO], NOTHING, [0.0; 2], [false; 2]),
-    rule([Is(1.0), Is(SLANTED), Is(SLANTED), ZERO, ZERO], NOTHING, [0.0; 2], [false; 2]),
-    Rule {
-        asks: [Least(4.0), Any, Is(1.0), Any, ZERO],
-        ending: None,
-        takes: [0.0; 2],
-        is_turned: true,
-        is_filled: false,
-    },
-];
 
 impl Numbers {
     /// From the link *at* to the next one, as eighths less one; a whole turn is 7.
@@ -142,22 +78,21 @@ impl Numbers {
             let [here, first, last] = [here, first, last].map(|own| own as f64);
             let plain = [here, one.long, two.long, first, last];
             let other = [here, two.long, one.long, last, first];
-            for rule in &RULES {
+            for rule in &self.rules {
                 let holds = |known: [f64; 5]| rule.asks.iter().zip(known).all(|(a, b)| a.holds(b));
                 let is_other = !holds(plain);
                 if is_other && !holds(other) {
                     continue;
                 }
-                let [a, b] = rule.takes;
+                let (mut takes, mut fills) = (rule.takes, rule.fills);
+                if is_other {
+                    takes.reverse();
+                    fills.reverse();
+                }
                 let ending = rule
                     .ending
                     .or_else(|| self.corners.get((here as usize).checked_sub(1)?).copied());
-                return Gap {
-                    ending: ending.and_then(known),
-                    takes: if is_other { [b, a] } else { [a, b] },
-                    is_turned: rule.is_turned != is_other,
-                    is_filled: rule.is_filled,
-                };
+                return Gap { ending: ending.and_then(known), takes, is_turned: is_other, fills };
             }
         }
         let ending = if here == 1 && self.is_square(all, own, after) {
@@ -166,7 +101,7 @@ impl Numbers {
             self.corners[here]
         };
         let wide = self.widths.get(ending).copied().unwrap_or(0.0);
-        Gap { ending: known(ending), takes: [wide; 2], is_turned: false, is_filled: true }
+        Gap { ending: known(ending), takes: [wide; 2], is_turned: false, fills: [true; 2] }
     }
 }
 
@@ -192,7 +127,7 @@ impl Numbers {
         own.arms.len() > 1 && self.gaps(own)[after] == 2 && self.is_square(all, own, after)
     }
 
-    /// 0x1423d4700: *far*: how much of the link the node at its other end takes.
+    /// 0x1423d4700, the mark at 0x1423d486c: that of the side where something is left. *far*: how much of the link the node at its other end takes.
     pub fn half_beside(
         &self,
         all: &[Knot],
@@ -207,6 +142,11 @@ impl Numbers {
         let to = after.max(until).min(own.arms[at].long - far);
         let from = after.min(until);
         let ending = if self.is_inside(all, own, side) { INNER } else { OUTER };
-        (gaps[side].is_filled && to - from > SAME).then_some(Half { ending, from, to, is_back })
+        (gaps[side].fills[usize::from(is_back)] && to - from > SAME).then_some(Half {
+            ending,
+            from,
+            to,
+            is_back,
+        })
     }
 }

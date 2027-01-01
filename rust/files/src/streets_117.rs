@@ -26,8 +26,10 @@ use crate::inherited::{self, Assets};
 use crate::program::Program;
 use crate::street_bend::{Bend, Lengths, Stretch};
 
+mod fan_rules;
 mod fans;
 
+use fan_rules::Rule;
 use fans::{INNER, OUTER};
 
 /// The function that makes the list of the endings, from its first instruction on, and how long it is.
@@ -110,6 +112,8 @@ struct Numbers {
     widths: Vec<f64>,
     /// The ending of the piece in a gap of one eighth, of two .. eight; past the endings: none.
     corners: [usize; 8],
+    /// The special cases beside a small triangle.
+    rules: Vec<Rule>,
     /// How far a row across a corner may reach, and how long a link has to be for one.
     longest: f64,
     long: f64,
@@ -169,6 +173,7 @@ impl Numbers {
             eighths: eighths?.try_into().ok()?,
             kinds,
             corners: corners.map(usize::from),
+            rules: fan_rules::read(&program)?,
             widths: widths.collect::<Option<_>>()?,
             longest: number(scales - 8)?,
             long: number(scales - 4)?,
@@ -780,6 +785,7 @@ mod tests {
             eighths: [0.05, 0.175, 0.3, 0.425, 0.55, 0.675, 0.8, 0.925],
             kinds: [27, 17, 18, 19, 20, 21, 10, 0],
             corners: [11, 5, 6, 27, 7, 8, 9, 10],
+            rules: rules(),
             widths,
             longest: 1.5,
             long: 1.0,
@@ -791,6 +797,59 @@ mod tests {
             shortest: 0.5,
             half: 0.5,
             square: 1.0,
+        }
+    }
+
+    /// What 0x1423d2ad0 asks, read by hand on 2026-12-31: only to compare with what the program reads there itself.
+    fn rules() -> Vec<Rule> {
+        use fan_rules::Asks::{Any, Is, Least, Most, Over};
+        const LONG: f64 = std::f32::consts::SQRT_2 as f64;
+        const HALF: f64 = std::f32::consts::FRAC_1_SQRT_2 as f64;
+        const ZERO: fan_rules::Asks = Is(0.0);
+        let rule = |asks, ending, takes, fills: [bool; 2]| Rule {
+            asks,
+            ending: Some(ending),
+            takes,
+            fills,
+        };
+        vec![
+            rule([ZERO, Is(1.0), Any, Is(2.0), Any], 13, [1.0, HALF], [false, true]),
+            rule([ZERO, Least(LONG), Is(LONG), Any, Is(2.0)], 16, [LONG; 2], [false; 2]),
+            rule([ZERO, Is(1.0), Any, Least(4.0), Any], 15, [1.0, LONG], [true, true]),
+            rule([ZERO, Most(LONG), Over(LONG), Is(3.0), Any], 4, [LONG; 2], [false, true]),
+            rule([ZERO, Most(LONG), Most(LONG), Is(3.0), Is(3.0)], 4, [LONG; 2], [false; 2]),
+            rule([ZERO, Is(HALF), Is(1.0), Any, Any], 11, [0.5, HALF], [false; 2]),
+            rule([ZERO, Most(1.0), Most(LONG), Any, Any], 12, [1.0, HALF], [false; 2]),
+            rule([ZERO, Is(2.0), Is(LONG), Any, Is(1.0)], 13, [1.0, LONG], [false; 2]),
+            rule([ZERO, Least(LONG), Least(LONG), Any, Any], 4, [LONG; 2], [true, true]),
+            rule([Is(2.0), Is(1.0), Any, ZERO, Any], 27, [0.0; 2], [false, true]),
+            rule([Is(2.0), Is(LONG), Any, ZERO, Any], 13, [0.0; 2], [false, true]),
+            rule([Is(3.0), Is(1.0), Any, ZERO, Any], 27, [0.0; 2], [false, true]),
+            rule([Is(1.0), Is(1.0), Is(1.0), ZERO, ZERO], 27, [0.0; 2], [false; 2]),
+            rule([Is(1.0), Is(LONG), Is(LONG), ZERO, ZERO], 27, [0.0; 2], [false; 2]),
+            Rule {
+                asks: [Least(4.0), Any, Is(1.0), Any, ZERO],
+                ending: None,
+                takes: [0.0; 2],
+                fills: [true, false],
+            },
+        ]
+    }
+
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn the_rules_of_a_fan_stand_in_the_program() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(Path::new(folder)).unwrap();
+            if game.which != Which::Anno117 {
+                continue;
+            }
+            let found = Numbers::read(&game).expect("NOT FOUND").rules;
+            for (at, (own, by_hand)) in found.iter().zip(rules()).enumerate() {
+                println!("{at}: {own:?}");
+                assert_eq!(*own, by_hand, "rule {at}");
+            }
+            assert_eq!(found.len(), rules().len());
         }
     }
 
@@ -932,7 +991,11 @@ mod tests {
                     })
                 };
                 found.extend(
-                    mesh.indices.chunks_exact(3).map(|own| [0, 1, 2].map(|at| there(&own[at]))),
+                    mesh.indices
+                        .as_chunks::<3>()
+                        .0
+                        .iter()
+                        .map(|own| [0, 1, 2].map(|at| there(&own[at]))),
                 );
             }
         }
@@ -970,6 +1033,7 @@ mod tests {
                 }
             }
             println!("{} streets, {} shapes each", all.all().len(), shapes().len());
+            assert!(!all.all().is_empty(), "no street is laid: what does the log say?");
             bare.iter().for_each(|own| println!("  bare: {own:?} tiles"));
             // What the shipped meshes leave open between them: most have slits of their own.
             // The crossing of some quays ships without its middle, the `_t` of the same set has one.

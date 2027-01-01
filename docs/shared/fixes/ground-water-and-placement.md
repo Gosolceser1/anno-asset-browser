@@ -76,12 +76,24 @@ Inside a section, entries are in the order they were written; a later one can co
     - `0x1423d2ad0` gives, for each gap of a node of kind 9 between link i and the next: the ending, what it takes of both links, whether it looks along the next one turned over, whether half
       pieces may fill the rest. g = eighths - 1. Without a special case: ending = `_corner_90_inner` when g = 1 and the gap is the corner of a little square, else the byte
       0x145586c10[g] = 11, 5, 6, 27 (none), 7, 8, 9, 10; both links give up the float 0x145586c20[ending]. Read from the exe at run time.
-    - Special cases, when g, or the gap at the far end of one of the two links (r1, r2), is 45 degrees: 15 rules in `RULES`, each five pairs (code, number) for g, l1, l2, r1, r2. The numbers
-      and their order stand in readable code (0x1423d2ef9 to 0x1423d37ba) and are typed in our table. INFERRED, as the function that compares them (0x14a7e72f0) is protected and NOT
-      read: 0 is, 2 over, 3 at least, 5 at most, 6 any; the first that holds counts (0x1423d37bf asks whether the ending is still 26); each holds with the two links exchanged as well.
+    - Special cases, when g, or the gap at the far end of one of the two links (r1, r2), is 45 degrees: 15 rules, each five pairs (code, number) for g, l1, l2, r1, r2. They stand
+      only in the instructions before the calls (0x1423d2ef9 to 0x1423d37ba), and `fan_rules.rs` reads them there at run time. PROVEN
+      2026-12-31 in 0x14a7e72f0 (protected part, opened by the user that day; reached by the jump at 0x1423d2960): it goes on only while the ending is still 26, so the first that holds
+      counts; codes 0 ==, 1 !=, 2 >, 3 >=, 4 <, 5 <=, above 5 always (0x14a8d4d50 bytes, 0x14a8d50e0 floats, protected part; the left side is the gap's own number). It asks
+      (g, l1, l2, r1, r2), then (g, l2, l1, r2, r1); in the second case the two shares and the two marks change sides and +9 of the gap is 1: the piece is turned over.
+      WRONG in 8c4516f0: the marks [rsp+20h] and [rsp+28h] are not "turned over" and "filled" but whether half a piece may fill the side of the first and of the second link (+0xA, +0xB
+      of the gap; `0x1423d4700` reads +0xB of the gap before at 0x1423d486c when that side has more left, else +0xA of its own).
     - `0x1423d5830`: a link gives up the larger of what the gaps on its two sides take. `0x1423d4700`: on the smaller side a half piece lies from min to max, at most to length - what the far
       node takes; ending 2 (inner) beside a filled square, else 1 (outer); scale = (to - from) / its length.
     - `0x14248cf00`: a link beside a filled square is laid as two rows of half pieces, one turned by 180 degrees. On a slanted link an inner one is narrower by sqrt(1/2).
+    - OPEN, Anno 117, read 2026-12-31, not built: **a building can keep the street beside it from being rounded** (`Blocking/SuppressesRoundStreetCurves`, 1 at 41 assets and the template HarborWarehouse). Its reader
+      0x142a752b0 puts it into +0x2f of the building's Blocking block (getter 0x1429f50d0; both found again by the tag's text). 0x142edff70 asks it for each end of a street that is laid: of the tiles that
+      0x142ed6a90 gives for that end it takes those with a building (bit 2 of the cell), finds the building whose footprint covers the cell (0x1422a0160), and with the byte set (0x142ee028f) the end is not
+      rounded; 0x142edfbc0 asks the same for further tiles (0x142edfec4). The answer goes, turned over, to 0x142edf800 and 0x142edf813. Which tiles: 0x142ed6a90 takes the
+      two links of that end (angle between them by 0x14df0f290, protected part) and, for a right angle (0x142ed6d82) or for 45 and 135 degrees (0x142ed7037, 0x142ed7049), makes two lists: the tiles on the
+      inner side of the bend (node + both directions; the first list, asked at 0x142ee00e0) and those on its outer side (+0x30, handed to 0x142edfbc0). So a marked building INSIDE the bend keeps it sharp;
+      the first list read once, with `short`, not with `code`. UNKNOWN: what the other conditions of
+      0x142edfbc0 mean, and how the answer reaches the node (bit 0x10 of its +0xd8, which 0x1423cff83 asks before it rounds, is INFERRED). Would be used in `rust/files/src/streets_117.rs`.
     - Proof: `the_pieces_of_a_street_close` lays 25 shapes for each of the 26 streets and looks for bare spots that the pieces enclose. Filled squares, two and three wide: none. Small triangles and
       the star of eight: slits of 0.03 to 0.08 of a tile, which the shipped meshes leave. Some quays (28602, 27499 and their skins): the crossing `_x` ships without its middle, its `_t` has one.
   - Anno 1800 has no slanted streets: the test `tiles_that_touch_at_a_corner_do_not_join` lays tiles that touch at a corner only, for 64 streets: each looks as it does alone. The one exception, 100452, is
@@ -104,8 +116,9 @@ Inside a section, entries are in the order they were written; a later one can co
   area, round a single building and between the buildings of a scene. Both games strew them by their own prop_sets.xml, prop_generate.fx and exe; each was read again
   for itself on 2026-12-31. The formulas are written out at the head of `small_plants.rs`; the addresses, what stands there and the bytes that find it again are its two tables `OF_1800`
   and `OF_117`.
-  - WRONG WAY, taken out 2026-12-31: how many metres a picture of the cones covers was read at 0x14a9bb15b of Anno 117, found by a search for its bytes and by reading
-    that function, above 0x1478ed000 where nobody reads. Now NOT FOUND: the cones of Anno 117 are not blurred, and that is told. Anno 1800 has its own number.
+  - Anno 117, the soft edge of the grass round a tree: 0x14a9bb100 (protected part, read after the user allowed it to every chat on 2026-12-31; called by the setup 0x142457ad0) makes the map of the
+    tree cones of an island: cells = island / 8 each way, and 0x14a9bb161 writes 8 into +8, the metres that one picture covers (confirmed 2026-12-31). Found again by the bytes of `chunk` in
+    `OF_117`. For a few hours it was taken out as read where nobody reads, and the edge was sharp. Anno 1800 has its own number.
   - Which set: `VegetationPropSetName` of the island that the ground was cut from (gamedata.data, GameSessionManager > SessionSettings). Which GroundType: that of the material that
     covers most of the place, seen from above.
   - COUNTED: 200 by 200 metres of each set of both games for the GroundTypes Grass, Bushes and Soil against the number by hand (one point for each 2 r by sqrt(3) * 0.75 r, times the
