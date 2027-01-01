@@ -24,6 +24,7 @@ mod exe;
 mod fields;
 mod flow;
 mod formula;
+mod given_names;
 mod groups;
 mod instruction;
 mod kinds;
@@ -59,6 +60,7 @@ mod sweeps;
 mod tags;
 mod takers;
 mod text;
+mod texts;
 mod together;
 mod twins;
 mod unpacked;
@@ -110,6 +112,9 @@ First of all, one question for everything (one to three seconds):
 
 In the exe:
     anno_research 117 text \"Eye Adaptation\"      strings that hold the text, and the code that uses them
+    anno_research 117 texts cheat \"not implemented\"  every readable text with one of these words, in large
+                                                 or small letters, each with its users and their names
+                                                 (6 users, more with --all; 400 texts, more with --limit)
     anno_research 117 code 0x14375fe70           the whole function around an address: who uses it, all
                                                  instructions with bytes, and the texts, numbers and
                                                  called functions they lead to; a small one that calls
@@ -182,8 +187,15 @@ In the exe:
                                                  again, who confirmed it and when, where the long note
                                                  stands, and what its row lacks; kept as
                                                  docs/<game>/engine/names/REGISTER.tsv
+    anno_research 1800 fields                    the names of fields and slots that we have proven, by class
+                                                 (docs/<game>/engine/names/FIELDS.tsv, written by hand), and
+                                                 each line that is not taken, with the reason. `short`,
+                                                 `whole` and `code` write them beside the offset, as
+                                                 {CTrain.Name}; ~ before a name: it is ours, not the
+                                                 game's. --plain: without
     anno_research 1800 rebase <old exe> <new exe> after an update: where every address of our Rust code
-                                                 is in the new exe, and how it was found
+                                                 is in the new exe, and how it was found; then the lines of
+                                                 FIELDS.tsv for the new exe
     anno_research 117 number 57.2957795 ...      where a number stands as a constant, and the code that
                                                  takes it
     anno_research 117 class 0x144f7e3c0          a table of functions (one for each class): who names it,
@@ -321,6 +333,7 @@ struct Options {
 const DEPTH: usize = 6;
 const CALLERS: usize = 24; // shown, if --limit says nothing
 const UP: usize = 4;
+const TEXTS: usize = 400;
 
 impl Options {
     fn read(mut words: impl Iterator<Item = String>) -> Result<Self, String> {
@@ -368,7 +381,8 @@ impl Options {
             return Err(format!("{game}: the games are 117 and 1800"));
         }
         let values = many::values(plain.collect())?;
-        if values.is_empty() && !matches!(what.as_str(), "sections" | "database" | "map") {
+        if values.is_empty() && !matches!(what.as_str(), "sections" | "database" | "map" | "fields")
+        {
             return Err(format!("{what}: what to look for is missing"));
         }
         Ok(Self {
@@ -478,6 +492,14 @@ fn project() -> Result<PathBuf, String> {
              the exe (`code`, `short`, `callers`) with --exe"
                 .into(),
         )
+}
+
+/// The names of fields and slots, in the project's folder.
+fn names_file(is_117: bool) -> &'static str {
+    match is_117 {
+        true => "docs/anno117/engine/names/FIELDS.tsv",
+        false => "docs/anno1800/engine/names/FIELDS.tsv",
+    }
 }
 
 /// All that is known of each of the values.
@@ -672,6 +694,12 @@ fn run() -> Result<String, String> {
     known::load(&path);
     carried::load(&path);
     if !options.is_plain
+        && matches!(options.what.as_str(), "short" | "whole" | "code")
+        && let Ok(folder) = project()
+    {
+        given_names::load(&exe, &folder.join(names_file(options.game == "117")));
+    }
+    if !options.is_plain
         && options.game == "1800"
         && matches!(options.what.as_str(), "short" | "whole")
     {
@@ -790,6 +818,14 @@ fn run() -> Result<String, String> {
         "confirm" => {
             return options.values.iter().map(|own| confirm::told(&exe, Path::new(own))).collect();
         }
+        "fields" => {
+            let is_117 = options.game == "117";
+            let file = match &options.values[..] {
+                [own] => PathBuf::from(own),
+                _ => project()?.join(names_file(is_117)),
+            };
+            return given_names::told(&exe, &file, is_117);
+        }
         "rebase" => {
             let [old, new, rust @ ..] = &options.values[..] else {
                 return Err("wanted: the old exe, the new exe".into());
@@ -800,7 +836,9 @@ fn run() -> Result<String, String> {
             };
             let other = if options.game == "117" { "1800" } else { "117" };
             let (old, new) = (Exe::open(Path::new(old))?, Exe::open(Path::new(new))?);
-            return rebase::told(&old, &new, &rust, other);
+            let names = project()?.join(names_file(options.game == "117"));
+            let names = given_names::Fields::open(&names, &old);
+            return rebase::told(&old, &new, &rust, other, &names);
         }
         "changed" => {
             let [old, new, wanted @ ..] = &options.values[..] else {
@@ -833,6 +871,14 @@ fn run() -> Result<String, String> {
             for value in &options.values {
                 refs(&mut lines, address(value)?, "");
             }
+        }
+        "texts" => {
+            let how = texts::How {
+                is_all: options.is_all,
+                limit: if options.is_limited { options.limit } else { TEXTS },
+                protected: (options.game == "117").then_some(register::PROTECTED),
+            };
+            return texts::told(&exe, &options.values, &our_notes(&options), &how);
         }
         "text" => {
             let names: BTreeMap<u64, String> =

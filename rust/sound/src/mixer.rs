@@ -3,6 +3,7 @@ use std::sync::{Arc, PoisonError};
 
 use crate::clip::{Frame, RATE};
 use crate::ear::{Ears, Now};
+use crate::echo::Bus;
 use crate::filter::Chain;
 use crate::limiter::Limiter;
 use crate::limits::{self, Fate, Playing};
@@ -35,6 +36,9 @@ struct Active {
     key: Option<usize>,
     /// How loud each channel was on each speaker at the end of the last block; None: it begins.
     loud: Option<Sides>,
+    /// The same of each of its copies for echoes, and the filters that they go through.
+    copies: Vec<Sides>,
+    of_copies: Chain,
     /// It was stopped.
     ends: bool,
 }
@@ -50,6 +54,8 @@ pub struct Mixer {
     /// How loud the last block was asked for.
     volume: Option<f64>,
     limiter: Limiter,
+    /// Those that got something not long ago.
+    buses: Vec<Bus>,
 }
 
 fn frames(seconds: f64) -> i64 {
@@ -59,7 +65,8 @@ fn frames(seconds: f64) -> i64 {
 impl Mixer {
     pub fn new(ambient: Vec<Timeline>, ears: Ears) -> Self {
         let (live, active, limiter) = (Vec::new(), Vec::new(), Limiter::default());
-        Self { ambient, live, active, ears, frame: 0, volume: None, limiter }
+        let buses = Vec::new();
+        Self { ambient, live, active, ears, frame: 0, volume: None, limiter, buses }
     }
 
     /// Where the next block begins on its own clock.
@@ -157,6 +164,8 @@ impl Mixer {
             own,
             key,
             loud: None,
+            copies: Vec::new(),
+            of_copies: Chain::default(),
             ends: false,
         };
         // It changes evenly over the block.
@@ -185,23 +194,44 @@ impl Mixer {
         let mut mix: Vec<Each> = vec![Each::default(); count];
         let speakers = self.ears.on.count();
         let mut sounds = Vec::new();
+        let mut copy: Vec<[f64; 2]> = Vec::new();
+        self.buses.iter_mut().for_each(|own| own.begins(count));
         let hears = |own: &Active| self.ears.hears(&own.own);
         let all: Vec<Now> = self.active.iter().map(hears).collect();
         let fates = self.fates(&all);
         let sounding = self.active.iter_mut().zip(&all).zip(&fates);
-        for ((Active { start: begins, own, loud, ends: is_stopped, .. }, now), fate) in sounding {
+        for ((active, now), fate) in sounding {
+            let Active { start: begins, own, loud, copies, of_copies, ends: is_stopped, .. } =
+                active;
             let is_quiet = *fate != Fate::Stays;
             let now_loud = if is_quiet { 0.0 } else { now.loud };
-            let ends_as = |at: f64| {
-                let own_loud = now_loud * own.level(at);
+            let with = |loud: f64, at: f64| {
+                let own_loud = loud * own.level(at);
                 now.sides.map(|own| own.map(|own| own * own_loud))
             };
-            let ends = ends_as(until);
-            let first = loud.replace(ends).unwrap_or_else(|| ends_as(since.max(own.start)));
+            let (ends, begins_at) = (with(now_loud, until), since.max(own.start));
+            let is_new = loud.is_none();
+            let first = loud.replace(ends).unwrap_or_else(|| with(now_loud, begins_at));
+            // From how loud to how loud each copy goes.
+            let each = now.echoes.iter().map(|own| if is_quiet { 0.0 } else { *own });
+            let before = std::mem::take(copies);
+            let of_echoes: Vec<(Sides, Sides)> = each
+                .enumerate()
+                .map(|(number, loud)| {
+                    let first = before.get(number).filter(|_| !is_new);
+                    (first.copied().unwrap_or_else(|| with(loud, begins_at)), with(loud, until))
+                })
+                .collect();
+            *copies = of_echoes.iter().map(|own| own.1).collect();
+            let is_silent = |first: &Sides, ends: &Sides| {
+                [first, ends].into_iter().flatten().flatten().all(|own| *own == 0.0)
+            };
+            let has_echo = of_echoes.iter().any(|own| !is_silent(&own.0, &own.1));
             let mut chain = own.chain.lock().unwrap_or_else(PoisonError::into_inner);
-            if [first, ends].iter().flatten().flatten().all(|own| *own == 0.0) {
+            if is_silent(&first, &ends) && !has_echo {
                 // What is not played begins anew when it is heard again.
                 *chain = Chain::default();
+                *of_copies = Chain::default();
                 continue;
             }
             let from = (start - *begins).max(0) as usize;
@@ -209,24 +239,51 @@ impl Mixer {
             sounds.clear();
             let heard = own.frames.iter().skip(from).take(count.saturating_sub(at));
             sounds.extend(heard.map(|own| own.map(f64::from)));
+            if has_echo {
+                copy.clone_from(&sounds);
+            }
             if let Some(numbers) = self.ears.filters {
                 chain.run(&mut sounds, &now.takes, &numbers);
-            }
-            // From block to block it changes evenly.
-            let step = |one: usize, to: usize| (ends[one][to] - first[one][to]) / count as f64;
-            let more: Sides = std::array::from_fn(|one| std::array::from_fn(|to| step(one, to)));
-            let fades = count.min(FADES);
-            let heard = if *is_stopped { fades } else { count };
-            for ((number, to), own) in mix.iter_mut().enumerate().take(heard).skip(at).zip(&sounds)
-            {
-                let left = if *is_stopped { 1.0 - number as f64 / fades as f64 } else { 1.0 };
-                let volume = volume(number) * left;
-                for side in 0..speakers {
-                    let gain = |one: usize| first[one][side] + more[one][side] * number as f64;
-                    to[side] += volume * (own[0] * gain(0) + own[1] * gain(1));
+                if has_echo {
+                    // What is on the way to its own bus does not count for a copy.
+                    of_copies.run(&mut copy, &now.takes[..now.takes.len().min(2)], &numbers);
                 }
             }
+            let fades = count.min(FADES);
+            let heard = if *is_stopped { fades } else { count };
+            let adds = |mix: &mut [Each], sounds: &[[f64; 2]], first: Sides, ends: Sides| {
+                // From block to block it changes evenly.
+                let step = |one: usize, to: usize| (ends[one][to] - first[one][to]) / count as f64;
+                let more: Sides =
+                    std::array::from_fn(|one| std::array::from_fn(|to| step(one, to)));
+                let samples = mix.iter_mut().enumerate().take(heard).skip(at);
+                for ((number, to), own) in samples.zip(sounds) {
+                    let left = if *is_stopped { 1.0 - number as f64 / fades as f64 } else { 1.0 };
+                    let volume = volume(number) * left;
+                    for side in 0..speakers {
+                        let gain = |one: usize| first[one][side] + more[one][side] * number as f64;
+                        to[side] += volume * (own[0] * gain(0) + own[1] * gain(1));
+                    }
+                }
+            };
+            adds(&mut mix, &sounds, first, ends);
+            let Some(numbers) = self.ears.echoes.filter(|_| has_echo) else { continue };
+            for (echo, (first, ends)) in own.voice.echoes.iter().zip(of_echoes) {
+                if is_silent(&first, &ends) {
+                    continue;
+                }
+                let known = self.buses.iter().position(|own| own.id == echo.bus);
+                let bus = known.unwrap_or_else(|| {
+                    let mut own = Bus::new(echo.bus, &echo.effects, &numbers);
+                    own.begins(count);
+                    self.buses.push(own);
+                    self.buses.len() - 1
+                });
+                let sounds = if echo.is_of_bus { &sounds } else { &copy };
+                adds(self.buses[bus].takes(), sounds, first, ends);
+            }
         }
+        self.buses.retain_mut(|own| own.gives(&mut mix, speakers));
         for (own, fate) in self.active.iter_mut().zip(&fates) {
             if *fate == Fate::Ends {
                 own.own.life.ends(until);

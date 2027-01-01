@@ -2,7 +2,7 @@
 //! shows as an error and not as a wrong sound.
 use crate::bank::{
     By, ByState, Change, Crowd, Fade, Jump, Node, Numbered, Object, Prop, Props, Reach, Source,
-    What, added, attenuation, blend, curves, kinds, place, silence, skip_bus, skip_changed, turns,
+    What, added, attenuation, blend, curves, effect, kinds, place, silence, skip_changed, turns,
 };
 use crate::bytes::Reader;
 use crate::curves::{Curve, Drives, Filter, Pass};
@@ -12,7 +12,7 @@ const fn named(number: u8, prop: Prop, whole: bool) -> Numbered {
 }
 
 /// AkPropID_128 of wwiser.
-pub(crate) const PROPS: [Numbered; 20] = [
+pub(crate) const PROPS: [Numbered; 24] = [
     named(0x00, Prop::Volume, false),
     named(0x02, Prop::Pitch, false),
     named(0x03, Prop::Filter(Filter::Own(Pass::Low)), false),
@@ -27,6 +27,11 @@ pub(crate) const PROPS: [Numbered; 20] = [
     named(0x0e, Prop::Centre, false),
     named(0x0f, Prop::Delay, true),
     named(0x11, Prop::Probability, false),
+    // 0x1449f3ad0 takes these four for the buses for echoes.
+    named(0x13, Prop::Send(0), false),
+    named(0x14, Prop::Send(1), false),
+    named(0x15, Prop::Send(2), false),
+    named(0x16, Prop::Send(3), false),
     named(0x18, Prop::OutputBusVolume, false),
     named(0x19, Prop::Filter(Filter::Bus(Pass::High)), false),
     named(0x1a, Prop::Filter(Filter::Bus(Pass::Low)), false),
@@ -36,12 +41,13 @@ pub(crate) const PROPS: [Numbered; 20] = [
     named(0x47, Prop::Share, false),
 ];
 
-/// What the curves by distance are for: the loudness of the sound itself, two sends, two filters, spread and focus.
+/// What the curves by distance are for: the loudness of the sound itself, two kinds of copies, two
+/// filters, spread and focus. The first kind of copies is for buses that the game itself names; the second one is `echo`.
 /// 0x144a2d620 takes the filters at 0x144a2d6aa and 0x144a2d6cb.
 const BY_DISTANCE: [Drives; 7] = [
     Drives::Volume,
     Drives::Other,
-    Drives::Other,
+    Drives::FarSend,
     Drives::Filter(Filter::Far(Pass::Low)),
     Drives::Filter(Filter::Far(Pass::High)),
     Drives::Width,
@@ -57,6 +63,7 @@ fn drives(number: u32) -> Drives {
         3 => Drives::Filter(Filter::Own(Pass::Low)),
         4 => Drives::Filter(Filter::Own(Pass::High)),
         15 => Drives::Transition,
+        39..=42 => Drives::Send((number - 39) as u8),
         0x2c => Drives::Filter(Filter::Bus(Pass::High)),
         0x2d => Drives::Filter(Filter::Bus(Pass::Low)),
         _ => Drives::Other,
@@ -77,11 +84,13 @@ fn node(from: &mut Reader) -> Result<Node, String> {
     let (bus, parent) = (from.u32()?, from.u32()?);
     let rank = from.u8()?;
     let props = Props::read(from, &PROPS)?;
-    let placing = place(from)?;
+    let (placing, sends) = place(from)?;
     let crowd = Crowd::of_node(from, rank)?;
     let reach = Reach::of(placing.as_ref(), &props);
     let states = states(from)?;
-    Ok(Node { props, parent, bus, reach, placing, states, curves: own_curves(from)?, crowd })
+    let curves = own_curves(from)?;
+    let effects = Vec::new();
+    Ok(Node { props, parent, bus, reach, placing, states, curves, crowd, sends, effects })
 }
 
 /// What states of the game change; how much, an object of its own says for each.
@@ -150,7 +159,12 @@ pub(crate) fn object(kind: u8, from: &mut Reader) -> Result<Option<Object>, Stri
             let node = node(from)?;
             node.with(blend(from, own_curves)?)
         }
-        kinds::BUS => bus(from)?,
+        kinds::BUS | kinds::ECHOES => bus(from)?,
+        own if kinds::EFFECTS.contains(&own) => {
+            let own = effect(from)?;
+            from.skips_rest(); // the values that change it, and what those do
+            Node::default().with(own)
+        }
         kinds::ATTENUATION => {
             let own = attenuation(from, &BY_DISTANCE)?;
             Node { curves: own_curves(from)?, ..Node::default() }.with(own)
@@ -176,8 +190,21 @@ fn bus(from: &mut Reader) -> Result<Object, String> {
         from.skip(4)?;
     }
     let props = Props::one_value(from, &PROPS)?;
-    let crowd = skip_bus(from, 7, 6)?;
+    let (sends, crowd, count) = crate::bank::bus(from)?;
+    let mut effects = Vec::new();
+    if count > 0 {
+        let left_out = from.u8()?;
+        for _ in 0..count {
+            let (place, id) = (from.u8()?, from.u32()?);
+            from.skip(2)?;
+            if left_out & 1 << (place & 7) == 0 {
+                effects.push(id);
+            }
+        }
+    }
+    from.skip(6)?;
     let curves = own_curves(from)?;
     let states = states(from)?;
-    Ok(Node { props, parent, curves, states, crowd, ..Node::default() }.with(What::Bus))
+    let own = Node { props, parent, curves, states, crowd, sends, effects, ..Node::default() };
+    Ok(own.with(What::Bus))
 }

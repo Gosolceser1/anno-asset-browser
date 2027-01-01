@@ -18,6 +18,7 @@ use crate::code::Code;
 use crate::cone;
 use crate::crowd::Seat;
 use crate::curves::{Curve, Drives, Usual, Values, built_in, sum};
+use crate::echo;
 use crate::filter;
 use crate::index::gather;
 use crate::side::{self, AHEAD, AS_IT_IS, From, Heard, Sides};
@@ -370,6 +371,8 @@ pub struct Now {
     /// What its filters take away.
     pub takes: Vec<f64>,
     pub sides: Sides,
+    /// How loud each of its copies for echoes is; 0 as above.
+    pub echoes: Vec<f64>,
 }
 
 /// The values of the objects that sound together, as they follow the camera from block to block.
@@ -384,6 +387,8 @@ pub struct Ears {
     pub on: Speakers,
     /// None: as with the sides, and where a sound goes to does not count.
     pub cones: Option<cone::Numbers>,
+    /// None: as with the sides, and there are no echoes.
+    pub echoes: Option<echo::Numbers>,
     places: Vec<(Stands, Values)>,
 }
 
@@ -411,6 +416,7 @@ impl Ears {
         let (hearing, set) = (self.hearing.clone(), &own.voice.side);
         let is_there = own.place.follows(hearing.as_ref().and_then(|own| own.hears_from()));
         let (numbers, cones, is_filtered) = (self.sides, self.cones, self.filters.is_some());
+        let echoes = self.echoes.filter(|_| is_there);
         let from = hearing.as_ref().zip(numbers.as_ref());
         let from = from.and_then(|(hearing, numbers)| hearing.from(own, numbers));
         let known = self.values(&own.place);
@@ -436,7 +442,17 @@ impl Ears {
         let gain = own.gain * 10_f64.powf(share * outside / 20.0);
         let loud = loud_enough(quietest, gain, &own.voice.live, values);
         let loud = if is_there { loud } else { 0.0 };
-        let Some(numbers) = numbers else { return Now { loud, is_there, takes, sides: AS_IT_IS } };
+        let echoes = echoes.map_or_else(Vec::new, |numbers| {
+            let of = |echo: &echo::Echo| {
+                let gain = if echo.is_of_bus { gain } else { own.gain };
+                let loud = echo.loud(gain, &numbers, values);
+                if quietest.is_none_or(|own| loud > own) { loud } else { 0.0 }
+            };
+            own.voice.echoes.iter().map(of).collect()
+        });
+        let Some(numbers) = numbers else {
+            return Now { loud, is_there, takes, sides: AS_IT_IS, echoes };
+        };
         // How high it is does not count for how wide it is (0x144a2efd7).
         let flat = from.map_or(0.0, |own| own.way[0].hypot(own.way[2]));
         let at = |curve: &Option<Curve>| curve.as_ref().map_or(0.0, |own| own.at(flat));
@@ -452,7 +468,7 @@ impl Ears {
             from,
         };
         let sides = numbers.sides(&heard, &self.on);
-        Now { loud, is_there, takes, sides }
+        Now { loud, is_there, takes, sides, echoes }
     }
 
     /// How far the camera is from *place*, as the curves by distance have it. None: not known.

@@ -15,6 +15,7 @@ pub mod crowd;
 pub mod cues;
 pub mod curves;
 pub mod ear;
+pub mod echo;
 mod eruption_117;
 pub mod filter;
 pub mod happens;

@@ -29,6 +29,7 @@ use crate::cone;
 use crate::crowd::{self, Gathers};
 use crate::curves::Values;
 use crate::ear::{self, Hearing, Rule, SESSION, Session, Told};
+use crate::echo;
 use crate::filter;
 use crate::happens::What;
 use crate::index::{Audio, Index, Said, assets, down, gather, template};
@@ -253,6 +254,7 @@ pub struct Sounds {
     filters: Option<filter::Numbers>,
     sides: Option<side::Numbers>,
     cones: Option<cone::Numbers>,
+    echoes: Option<echo::Numbers>,
     unsaid: Option<Unsaid>,
     highest_rank: Option<f64>,
     known: Option<Known>,
@@ -421,6 +423,8 @@ impl Sounds {
         let sides = sides.map_err(|why| told("from which side sounds come", why)).ok();
         let cones = cone::Numbers::read(&code);
         let cones = cones.map_err(|why| told("where sounds go to", why)).ok();
+        let echoes = echo::Numbers::read(&code);
+        let echoes = echoes.map_err(|why| told("how echoes are made", why)).ok();
         let unsaid =
             unsaid(&code).map_err(|why| told("what counts where the banks say nothing", why)).ok();
         // movss xmm7, highest; xorps xmm8, xmm8; movss xmm1, [rax]; movss xmm0, [rax+4]: between that and zero every rank is held.
@@ -453,6 +457,7 @@ impl Sounds {
             filters,
             sides,
             cones,
+            echoes,
             unsaid,
             highest_rank,
             known,
@@ -513,6 +518,10 @@ impl Rules for Sounds {
 
     fn cones(&self) -> Option<cone::Numbers> {
         self.cones
+    }
+
+    fn echoes(&self) -> Option<echo::Numbers> {
+        self.echoes
     }
 
     fn known(&self) -> Option<&Known> {

@@ -411,6 +411,7 @@ pub(crate) mod tests {
             groups: vec![],
             rank: Default::default(),
             below: Default::default(),
+            echoes: vec![],
         }))
     }
 

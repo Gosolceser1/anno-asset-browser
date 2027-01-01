@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use crate::blocks::{Block, End, Read};
 use crate::exe::Exe;
 use crate::formula::{How, Id, Kind, Node, Place, Two};
+use crate::given_names;
 use crate::lift::{Event, Target};
 use crate::math;
 use crate::notes::{self, Notes};
@@ -78,17 +79,10 @@ impl<'a> Brief<'a> {
         match target {
             Target::Known(own) => format!("{:#x}", self.words.exe.jump(own).unwrap_or(own)),
             Target::Read(own) => {
-                let pool = &self.words.read.lifter.pool;
-                // [[thing] + slot * 8]
-                if let Node::Load(address, Kind::Long) = pool.node(own) {
-                    let (table, more) = pool.split(address);
-                    let table = if let Node::Kept(own, _) = pool.node(table) { own } else { table };
-                    if let Node::Load(thing, Kind::Long) = pool.node(table)
-                        && more % 8 == 0
-                    {
-                        let thing = self.words.inside(thing, Kind::Long, ATOM);
-                        return format!("{thing}.vt{}", more / 8);
-                    }
+                if let Some((thing, slot)) = given_names::by_slot(&self.words.read, own) {
+                    let name = self.words.objects.slot(&self.words.read, thing, slot);
+                    let thing = self.words.inside(thing, Kind::Long, ATOM);
+                    return format!("{thing}.vt{slot}{}", name.unwrap_or_default());
                 }
                 self.words.inside(own, Kind::Long, ATOM)
             }

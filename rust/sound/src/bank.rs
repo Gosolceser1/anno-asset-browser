@@ -8,6 +8,7 @@ use std::ops::Range;
 
 use crate::bytes::Reader;
 use crate::curves::{Curve, Drives, Filter, Ramp, Usual};
+use crate::echo::{EQUALISER, Equaliser};
 use crate::{bank_135, bank_172};
 
 pub const VERSION_1800: u32 = 0x87;
@@ -26,6 +27,10 @@ pub mod kinds {
     pub const BUS: u8 = 8;
     pub const BLEND: u8 = 9;
     pub const ATTENUATION: u8 = 14;
+    /// An effect that several use, and one of its own. Read for Anno 1800 only.
+    pub const EFFECTS: [u8; 2] = [16, 17];
+    /// A bus for echoes (`echo`). Read for Anno 1800 only.
+    pub const ECHOES: u8 = 18;
 }
 
 /// The source that plays nothing for a while instead of a file.
@@ -65,6 +70,8 @@ pub enum Prop {
     /// The same from -100 behind to 100 in front, and percent of what is in front that the speaker in the middle has.
     Along,
     Centre,
+    /// Decibels: the level of a copy to one of the buses for echoes (`echo`, Anno 1800).
+    Send(u8),
     /// Percent that its place counts, the rest is the set side (Anno 1800).
     Share,
 }
@@ -292,6 +299,8 @@ pub enum What {
     Attenuation(Vec<Curve>, Option<Cone>),
     /// What a state adds.
     State(Vec<Added>),
+    /// What changes all that goes through a bus. None: of a kind that was not read.
+    Effect(Option<Equaliser>),
 }
 
 /// Where a sound goes to it is as loud as it is, beside that it is quieter: cone.rs.
@@ -430,6 +439,9 @@ pub struct Object {
     pub curves: Vec<Curve>,
     pub states: Vec<ByState>,
     pub crowd: Crowd,
+    pub sends: Sends,
+    /// The effects of a bus that are not left out, by their numbers.
+    pub effects: Vec<u32>,
     /// Where it lies in the bank.
     pub(crate) body: Range<usize>,
 }
@@ -492,6 +504,15 @@ impl Crowd {
 /// The bits of a limit.
 const MOST: u16 = 0x3ff;
 
+/// To which buses for echoes copies of its sounds go (`echo`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Sends {
+    /// It says so itself and does not ask the one above it.
+    pub is_own: bool,
+    /// 0: none.
+    pub buses: [u32; 4],
+}
+
 /// What every node of a tree has.
 #[derive(Default)]
 pub(crate) struct Node {
@@ -504,13 +525,30 @@ pub(crate) struct Node {
     pub curves: Vec<Curve>,
     pub states: Vec<ByState>,
     pub crowd: Crowd,
+    pub sends: Sends,
+    pub effects: Vec<u32>,
 }
 
 impl Node {
     pub fn with(self, what: What) -> Object {
-        let Self { props, parent, bus, reach, placing, curves, states, crowd } = self;
+        let Self { props, parent, bus, reach, placing, curves, states, crowd, sends, effects } =
+            self;
         let (id, body) = (0, 0..0);
-        Object { id, what, props, parent, bus, reach, placing, curves, states, crowd, body }
+        Object {
+            id,
+            what,
+            props,
+            parent,
+            bus,
+            reach,
+            placing,
+            curves,
+            states,
+            crowd,
+            sends,
+            effects,
+            body,
+        }
     }
 }
 
@@ -774,7 +812,7 @@ pub(crate) fn blend(
 
 /// Where the node is in the world, and more that is not used here; both versions have it so. None: where the one above
 /// it is; else whether it is less loud further away.
-pub(crate) fn place(from: &mut Reader) -> Result<Option<Placing>, String> {
+pub(crate) fn place(from: &mut Reader) -> Result<(Option<Placing>, Sends), String> {
     let place = from.u8()?;
     let mut own = Placing { panning: place >> 2 & 3, ..Placing::default() };
     if place & 3 == 3 {
@@ -791,11 +829,13 @@ pub(crate) fn place(from: &mut Reader) -> Result<Option<Placing>, String> {
             own.path = Some(path(from)?);
         }
     }
-    if from.u8()? & 8 != 0 {
-        from.skip(16)?;
+    let flags = from.u8()?;
+    let mut sends = Sends { is_own: flags & 4 != 0, ..Sends::default() };
+    if flags & 8 != 0 {
+        sends.buses = [from.u32()?, from.u32()?, from.u32()?, from.u32()?];
     }
     from.skip(4)?;
-    Ok((place & 1 != 0).then_some(own))
+    Ok(((place & 1 != 0).then_some(own), sends))
 }
 
 fn path(from: &mut Reader) -> Result<Path, String> {
@@ -826,17 +866,32 @@ impl Reach {
 /// The rest of a mixing bus up to its curves: where it is, what it lowers while it sounds and its effects of so many
 /// bytes, with *more* behind them.
 pub(crate) fn skip_bus(from: &mut Reader, effect: usize, more: usize) -> Result<Crowd, String> {
-    place(from)?;
-    let crowd = Crowd::of_bus(from)?;
-    from.skip(13)?;
-    let lowered = from.u32()? as usize;
-    from.skip(18 * lowered)?;
-    let effects = from.u8()?;
+    let (_, crowd, effects) = bus(from)?;
     if effects > 0 {
         from.skip(1 + effect * usize::from(effects))?;
     }
     from.skip(more)?;
     Ok(crowd)
+}
+
+/// The same up to its effects: where copies of all that goes through it go, its limit and how many effects it has.
+pub(crate) fn bus(from: &mut Reader) -> Result<(Sends, Crowd, u8), String> {
+    let (_, sends) = place(from)?;
+    let crowd = Crowd::of_bus(from)?;
+    from.skip(13)?;
+    let lowered = from.u32()? as usize;
+    from.skip(18 * lowered)?;
+    Ok((sends, crowd, from.u8()?))
+}
+
+/// An effect of Anno 1800: which one, and its settings. What values of the game change of those while it plays is not
+/// read: the two equalisers that echoes go through have nothing of it.
+pub(crate) fn effect(from: &mut Reader) -> Result<What, String> {
+    let (plugin, size) = (from.u32()?, from.u32()? as usize);
+    let mut own = Reader::new(from.bytes(size)?);
+    let is_known = plugin == EQUALISER;
+    let effect = is_known.then(|| Equaliser::read(&mut own)).transpose()?;
+    Ok(What::Effect(effect))
 }
 
 /// The cone and the curves by distance: each of the *uses* has one, or -1 for none.

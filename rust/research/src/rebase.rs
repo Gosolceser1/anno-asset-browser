@@ -8,6 +8,7 @@ use std::path::Path;
 use crate::decode::{Code, Operand};
 use crate::exe::{Exe, number};
 use crate::flow;
+use crate::given_names::Fields;
 use crate::leads;
 use crate::patterns::Pattern;
 use crate::proof;
@@ -133,12 +134,46 @@ fn beside(ours: &Exe, theirs: &Exe, address: u64, there: u64) -> Option<Found> {
     first.is_at(theirs, place).then_some(Found::Beside(place + address - at))
 }
 
-/// Every address below *rust*, without the files that name the *other* game.
-pub fn told(ours: &Exe, theirs: &Exe, rust: &Path, other: &str) -> Result<String, String> {
+/// The rows of FIELDS.tsv for the new exe. One that is not sure there says so, and no answer takes it.
+fn carried(theirs: &Exe, names: &Fields, found: &HashMap<u64, Found>) -> String {
+    if names.rows.is_empty() {
+        return String::new();
+    }
+    let there = |address: u64| match &found[&address] {
+        Found::Bytes(own) | Found::Through(_, own) | Found::Beside(own) => Ok(*own),
+        Found::Twin(own) => Err(format!("only its function is known, {own:#x}")),
+        Found::Lost(why) => Err(why.clone()),
+    };
+    let (mut told, mut lost) = (String::from("\nthe lines of FIELDS.tsv for the new exe:\n"), 0);
+    for row in &names.rows {
+        let line =
+            row.carried(theirs, [there(row.table), there(row.proof)]).unwrap_or_else(|why| {
+                lost += 1;
+                row.lost(&why)
+            });
+        let _ = writeln!(told, "{line}");
+    }
+    let _ = writeln!(told, "{} lines, {lost} of them not found again", names.rows.len());
+    told
+}
+
+/// Every address below *rust*, without the files that name the *other* game, and those of the proven *names*.
+pub fn told(
+    ours: &Exe,
+    theirs: &Exe,
+    rust: &Path,
+    other: &str,
+    names: &Fields,
+) -> Result<String, String> {
     let mut all: BTreeMap<u64, Vec<String>> = BTreeMap::new();
     for (address, place) in proof::addresses_in(rust)? {
         if !place.contains(other) {
             all.entry(address).or_default().push(place);
+        }
+    }
+    for row in &names.rows {
+        for address in [row.table, row.proof] {
+            all.entry(address).or_default().push(format!("FIELDS.tsv:{}", row.line));
         }
     }
     // What is data is found through the code that takes it.
@@ -209,7 +244,7 @@ pub fn told(ours: &Exe, theirs: &Exe, rust: &Path, other: &str) -> Result<String
          {lost} NOT FOUND",
         found.len()
     );
-    Ok(told)
+    Ok(told + &carried(theirs, names, &found.into_iter().collect()))
 }
 
 #[cfg(test)]
@@ -222,7 +257,12 @@ mod tests {
     fn an_exe_is_where_it_was() {
         let exe = Exe::open(std::env::var("ANNO_EXE").unwrap().as_ref()).unwrap();
         let rust = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        let own = told(&exe, &exe, rust, "117").unwrap();
+        let names = rust.parent().unwrap().join("docs/anno1800/engine/names/FIELDS.tsv");
+        let names = Fields::open(&names, &exe);
+        assert!(names.wrong.is_empty() && !names.rows.is_empty(), "{:?}", names.wrong);
+        let own = told(&exe, &exe, rust, "117", &names).unwrap();
+        assert!(own.ends_with(&format!("{} lines, 0 of them not found again\n", names.rows.len())));
+        let own = own.split("\nthe lines of FIELDS.tsv").next().unwrap();
         let last = own.lines().last().unwrap();
         println!("REBASE {last}");
         own.lines().filter(|own| own.contains("NOT ")).take(40).for_each(|own| println!("  {own}"));

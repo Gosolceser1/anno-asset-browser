@@ -30,6 +30,7 @@ use crate::game::{Game, Which};
 const MOST_GUIDS: usize = 3;
 const LOOKS: &str = "object/variations";
 const SKINS: &str = "object/skins/skinlist";
+const ORNAMENT: &str = "ornament/ornamentdescription";
 /// Which lists of an entry are amounts of goods, and the field that names the good. The same in both games' files.
 const GOODS: [(&str, &str, &str); 4] = [
     ("Build cost", "cost/costs", "ingredient"),
@@ -123,6 +124,18 @@ fn amount(entry: &Entry, label: &'static str, path: &str) -> Line {
     Line::new(label, if number == 0.0 { String::new() } else { entry::shown(number) })
 }
 
+/// The number of the text that tells what it is. Anno 1800's window of an object (0x142e4f090, a slot of its table
+/// 0x145406bc0) takes `OrnamentDescription` where that is not 0, else `InfoDescription` (0x142e4f262 to 0x142e4f271):
+/// the one is the ornament's own, the other says the same of every ornament. Anno 117 gives each ornament its own
+/// `InfoDescription`; what it does with the other is UNKNOWN, so it is not taken.
+fn description_of(entry: &Entry) -> String {
+    let own = match entry.which() {
+        Which::Anno1800 => entry.value(ORNAMENT),
+        Which::Anno117 => String::new(),
+    };
+    if matches!(&*own, "" | "0") { entry.value("standard/infodescription") } else { own }
+}
+
 fn of_entry(entry: &Entry) -> Facts {
     let lines = match entry.which() {
         Which::Anno1800 => rules_1800::lines(entry),
@@ -139,7 +152,7 @@ fn of_entry(entry: &Entry) -> Facts {
         let own: String = entry.text(&entry.value(path)).into();
         if own.is_empty() { usual } else { own }
     };
-    let description = entry.text(&entry.value("standard/infodescription")).into();
+    let description = entry.text(&description_of(entry)).into();
     Facts {
         name: of_skin("skin/skinname", entry.name()),
         description: of_skin("skin/skindescription", description),
@@ -301,6 +314,8 @@ fn source(cfg: &str, which: Which) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
 
     #[test]
@@ -347,7 +362,40 @@ mod tests {
             names.sort_unstable();
             println!("FACTS {:?} skins: {} {names:?}", game.which, skins.len());
             assert!(!names.is_empty());
+            let texts = texts_of_ornaments(&game);
+            let is_told = |own: &&(i64, [String; 2])| {
+                let [usual, of_ornament] = &own.1;
+                book.all[&own.0].description == *if is_old { of_ornament } else { usual }
+            };
+            let told = texts.iter().filter(is_told).count();
+            let empty = texts.iter().filter(|own| own.1[usize::from(is_old)].is_empty()).count();
+            let all: HashSet<_> = texts.iter().map(|own| &own.1[usize::from(is_old)]).collect();
+            println!(
+                "FACTS {:?} ornaments: {told} of {}, {} different texts, {empty} empty",
+                game.which,
+                texts.len(),
+                all.len()
+            );
+            assert!(told == texts.len() && told > 50);
         }
+    }
+
+    /// Of each ornament with a .cfg the text that every asset can have, and that of an ornament.
+    fn texts_of_ornaments(game: &Game) -> Vec<(i64, [String; 2])> {
+        let raw = game.bytes(catalogue::sources(game.which).assets).unwrap();
+        let wanted = Wanted::new(b"", b"<Building>").unwrap();
+        let entries = assets::entries(&raw, &wanted, Reading::Bytes).unwrap();
+        let reader = Reader::new(game, &raw, &entries).unwrap();
+        let is_ornament = |one: &&assets::Entry| {
+            let text = &raw[one.start as usize..one.end as usize];
+            has(text, b".cfg<") && has(text, b"<OrnamentDescription>")
+        };
+        let one = |one: &assets::Entry| {
+            let entry = reader.entry(one.guid)?;
+            let text = |path: &str| entry.text(&entry.value(path)).to_string();
+            Some((one.guid, [text("standard/infodescription"), text(ORNAMENT)]))
+        };
+        entries.iter().filter(is_ornament).filter_map(one).collect()
     }
 
     #[test]

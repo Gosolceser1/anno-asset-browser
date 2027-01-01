@@ -82,7 +82,7 @@ fn node(from: &mut Reader) -> Result<Node, String> {
     let (bus, parent) = (from.u32()?, from.u32()?);
     from.skip(1)?;
     let props = Props::read(from, &PROPS)?;
-    let placing = place(from)?;
+    let (placing, _) = place(from)?;
     from.skip(6)?; // how many may play: which of them goes is not known in this game
     let reach = Reach::of(placing.as_ref(), &props);
     let states = states(from)?;
