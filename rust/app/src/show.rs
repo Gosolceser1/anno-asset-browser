@@ -64,6 +64,22 @@ struct Row {
     hits: Vec<guns::Hit>,
 }
 
+/// The second of each piece at which it falls.
+fn lets_go(own: &Apart) -> impl Iterator<Item = f64> + '_ {
+    own.flight.ways.iter().filter_map(|own| own.core().lets_go)
+}
+
+/// How it is heard to stand there at the end: repaired after a show that wrecked it, else like one that is put down.
+fn stands_again(plan: &Plan) -> What {
+    let is_wrecked = match plan {
+        Plan::Together(own) => !own.blasts.is_empty(),
+        Plan::Apart(own) => {
+            own.explodes().is_some() || own.sinks().is_some() || lets_go(own).next().is_some()
+        }
+    };
+    if is_wrecked { What::Repaired } else { What::Built }
+}
+
 /// All of it that is heard.
 fn moments(plan: &Plan) -> Vec<Moment> {
     let mut found = Vec::new();
@@ -72,10 +88,10 @@ fn moments(plan: &Plan) -> Vec<Moment> {
     let whole = site_of(plan).scene.whole.middle();
     let own = match plan {
         Plan::Together(own) => {
-            // The first blast tears it apart, and what stands again sounds like a house that is put down.
+            // The first blast tears it apart, and what stands again is one that was repaired.
             let first = own.blasts.first().into_iter();
             first.for_each(|own| comes(0, own.at, By::House, What::Explodes, whole));
-            comes(1, own.stands_at(), By::House, What::Built, whole);
+            comes(1, own.stands_at(), By::House, stands_again(plan), whole);
             found.extend(implodes(own, whole));
             return found;
         }
@@ -109,8 +125,8 @@ fn moments(plan: &Plan) -> Vec<Moment> {
         comes(number, own.flies, By::Rock, What::Launch, own.from);
         comes(number, own.hits, By::Rock, What::Impact, own.end);
     }
-    let falls = own.flight.ways.iter().filter_map(|own| own.core().lets_go);
-    let falls = falls.fold(own.sinks().unwrap_or(f64::INFINITY), f64::min);
+    let falls = lets_go(own).fold(f64::INFINITY, f64::min);
+    let falls = own.sinks().map_or(falls, |sinks| falls.min(sinks));
     // One sound for all of it: that of an explosion has the falling in it.
     let (at, what) = match own.explodes() {
         Some(at) => (at, What::Explodes),
@@ -832,7 +848,7 @@ impl Show {
         if matches!(self.plan, Plan::Apart(_)) && left < AHEAD && !self.stands_again {
             self.stands_again = true;
             let place = site_of(&self.plan).scene.whole.middle();
-            let own = Moment::new(1, gone + left, By::House, What::Built, place);
+            let own = Moment::new(1, gone + left, By::House, stands_again(&self.plan), place);
             come.push((own, left.max(0.0)));
         }
         come
@@ -907,7 +923,8 @@ impl Show {
     pub fn needs(&self) -> Vec<(By, What)> {
         let mut own = self.moments.needs();
         // What falls is known only once the card has worked it out.
-        let more = [What::Built, What::Lands, What::Knocks].map(|own| (By::House, own));
+        let more =
+            [What::Built, What::Repaired, What::Lands, What::Knocks].map(|own| (By::House, own));
         let more = more.into_iter().filter(|_| matches!(self.plan, Plan::Apart(_)));
         let more: Vec<_> = more.filter(|more| !own.contains(more)).collect();
         own.extend(more);

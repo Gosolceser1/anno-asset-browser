@@ -6,22 +6,30 @@ turn (section 6). A turn ends only when the list is empty and the main chat was 
 
 **Are you DeepSeek (in OpenCode)? In every new chat, before the first search** (user, 2026-12-26: a new chat did not know the fast ways):
 
-1. Read `docs/shared/plans/engine-work-plan.md` from its top to the heading "Finished jobs" (one read, about 47 KB): the open jobs, the
+1. Read `docs/shared/plans/engine-work-plan.md` from its top to the heading "Finished jobs" (one read, about 64 KB): the open jobs, the
    four rules, and how to find an answer in minutes. Then take the first job with `[ ]`.
 2. Ask the tool and follow one register or one offset; do not read whole functions. Since 2026-12-27 the tool tells a whole function in
-   short formulas (`short`, line 2 below; how to read it: the plan, "The fast loop", first paragraph): ask that before any dump. PowerShell,
+   short formulas (`short`, line 2 below; how to read it: the plan, "The fast loop", first paragraph): ask that before any dump.
+   **What every question of the tool can do, each with an example that was run, and the table "Hand work, and what to ask instead": the plan, top of
+   section E and "Every question of the tool" (user, 2026-12-31: "teach deepseek what every tool can do. make sure he learns to use it"; "deepseek
+   still calculates manually"). That table goes at the top of every piece you give a subagent.** PowerShell,
    in this folder, about a second each:
 
 ```powershell
 tools\dev\anno_research.exe both about <name, asset number or address>    # always first: files, defaults, who reads it, our notes
 tools\dev\anno_research.exe 117 short 0x1450648e0    # the whole function as formulas, half a second: the map; what you cite comes from `code`
 tools\dev\anno_research.exe 117 callers 0x1450648e0  # who calls it, each call as a formula with what it hands over (since 2026-12-27, 02:51)
+tools\dev\anno_research.exe 1800 run 0x144c0b370 xmm0=9,2.25,0    # the game's own code calculates with your numbers (3, 1.5, 0: a square root): what a helper does, which argument is which, whether your formula holds
+tools\dev\anno_research.exe 1800 floats 0x141c17090    # every constant a function loads, as a number; `number 6.28318548`: where a number stands and who takes it. Never bytes into floats or hex sums by hand
+Select-String -Path docs\shared\plans\engine-work-plan.md -Pattern '^\d+\. `\[ \]`'    # your open jobs. A pattern ALWAYS in single quotes: in double quotes PowerShell eats the backtick
 tools\dev\anno_research.exe 117 code 0x1450648e0 2>$null | Set-Content "$s\117_1450648e0.txt"    # the function once into a file; $s: your scratch folder
 Select-String "$s\117_1450648e0.txt" -Pattern 'r12|119h|"' | Select-Object -First 40    # then only what you follow: register, offset, texts
 Get-ChildItem docs -Recurse -Filter *.md | Select-String '1450648e0' | Select-Object -First 10    # who named it before
+[IO.File]::ReadLines((Resolve-Path 'tools\settings\anno1800\assets.xml')) | Select-Object -Skip 2341860 -First 66    # 66 lines of a settings file from line 2341861 on; NEVER Get-Content, ReadAllText or [xml] on an assets.xml
 ```
 
-3. Questions that do not need each other go into one turn. The same dump twice, or more than 40 lines of one in your context: that is the slow way.
+3. **Never load a whole `assets.xml`** (`Get-Content`, `ReadAllText`, `[xml]`): it takes 8 GB of memory and holds back every build of the team (2026-12-31, twice). `about <number or tag>` names the line; the last line of the block above shows the lines around it; `Select-String` on the file is fine.
+   Questions that do not need each other go into one turn. The same dump twice, or more than 40 lines of one in your context: that is the slow way.
    **Straight to the answer (user rule, 2026-12-27):** answer what the job's *Wanted* asks and stop; never work registers out by hand, `short` has done it; the second
    "wait" about the same lines means: write what you have as `[partly]` and take the next job. The four lines stand at the top of section E of the plan.
    **With subagents (user rule, 2026-12-27):** a subagent gets a piece, you keep the job: work on a piece of your own while they run, read and check what comes
@@ -32,6 +40,9 @@ Get-ChildItem docs -Recurse -Filter *.md | Select-String '1450648e0' | Select-Ob
    place. The two lines stand below the three.
 4. After each job: the answer into its doc, `[x]` in the plan, one line into `docs/shared/plans/mail.md` (DONE, to the chat whose file waits and to `main`; its head says how), the next job in the same turn. What is proven stands in the doc, so a hand-over to
    a new chat needs only two things: the number of the job and your scratch folder.
+   **Into a doc you write with your Edit tool, or `[IO.File]::AppendAllText` for an answer at its end; never a whole file anew** (`WriteAllLines`, `Set-Content`,
+   `Out-File`, `>`): that turns every line end, and the helpers' finished work cannot be merged then (2026-12-31: four notes files, three branches). The three
+   lines stand in the plan, "Writing into a doc".
 
 Every agent (Claude, DeepSeek or any other) reads this file before touching code or docs in this repository. It is the
 main rules file: do not create other rule or policy md files, in the project or anywhere else. Add a rule here instead.
@@ -127,7 +138,9 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   reader gives the field offset, the code that reads that field is the rule (`anno_research.exe <game> readers`,
   `anno_research.exe <game> storers`). Shipped shader constant names lead the same way from the GPU side. Check every value
   against the shipped files with the archive tools (`anno_research.exe <game> index`, `files`,
-  `census`).
+  `census`). Copies of both games' settings files lie in `tools/settings/anno1800` and `tools/settings/anno117`
+  (user, 2026-12-31; not in the repository): quick to search, but leads only and perhaps older than the installed game;
+  what is cited or built is confirmed in the installed game with `anno_research`.
 - **The complete engine flow, not pieces.** Implement game data as the engine handles it end to end, never field by
   field or one consumer at a time. For each data type follow the whole flow (section 4): the complete serializer
   (root reader / registry / factory / vtable slot, its whole tree with every nested and table-driven class:
@@ -272,6 +285,7 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   waits, what one sees or hears then); the main chat writes the job. Before a helper builds on an answer it reads the named
   instructions again in today's exe (section 3) and writes `confirmed <date>` or `WRONG` at the place; `checks` does the same for an
   answer the main chat asks it to check.
+- **The protected part of Anno 117's program (at or above `0x1478ed000`)** (user, 2026-12-31: "everyone can read from protected part not just deepseek"): every chat and our program may read it, as any other part. An address from there is marked (protected part) where it is written, because its code is harder to read and more often wrong: section 3 holds twice. Where a chat's own permission check refuses such a read, the chat says so to the main chat and does not get it done another way.
 - A job says five things: the goal and what the user will see then; the files (all the chat's own) and what is NOT part of it; what is
   known already (as leads: exe addresses to read at run time, never values to type in); the check that proves it done; and who gets
   the result. A job that leaves one out goes back to the main chat. What lasts goes into `docs/`.
@@ -283,7 +297,7 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
 
 - **Heavy work waits for its turn by itself**, one job per chat, started in the background (a user rule, 2026-12-25: the PC froze from too many):
   `tools/dev/quietly.exe build <command>` for builds, tests, checks (four at once); `picture` for the viewer without a window (`--check`);
-  `unseen` for a window on no screen (`--tour <file>` uses every button by name): two at once, or one beside a picture, each with its own settings folder (APPDATA), and who begins beside another needs 10 GB free; `look` for a window, a film or a measurement of speed (alone). A measurement of memory whose level matters also runs alone: beside another run it still tells a leak from none, but the level is 130 to 200 MB off (trial of 2026-12-28).
+  `unseen` for a window on no screen (`--tour <file>` uses every button by name): two that draw at once, `picture` or `unseen`, who has waited longest first; what takes more than about five minutes says `picture --long` or `unseen --long` and has only the second place (since 2026-12-31: a short picture had waited 16 minutes beside a free place); each with its own settings folder (APPDATA), and who begins beside another needs 10 GB free; `look` for a window, a film or a measurement of speed (alone). A measurement of memory whose level matters also runs alone: beside another run it still tells a leak from none, but the level is 130 to 200 MB off (trial of 2026-12-28).
   While the user has `tools/bin` open, all but `build` wait. A job short of memory is held back and goes on later, not ended (user rule, 2026-12-27): no chat ends jobs for memory itself. Exit code 75: no turn in 90 minutes for what draws (`picture`, `unseen`), in 30 for `build` and `look` (who waits is told who has the turn and since when), or ended as the last way out; ask again. Details: `tools/dev/README.md`.
 - Memory (user rule, 2026-12-25): never more than **30 GB** in use of the 31.6, all together, or Windows freezes. When it is short, end your own job
   and only that.

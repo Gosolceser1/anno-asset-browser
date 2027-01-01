@@ -13,15 +13,17 @@
 //!   left they begin one after the other. Beside a picture, or while one waits for the memory of
 //!   those that work, it begins only with 6 GB free, for ten minutes: it grows, and the picture
 //!   would be ended. The next picture then waits until it has begun.
-//! * `picture`, for the viewer without a window: one at a time, beside builds, with 4.5 GB free. It
+//! * `picture`, for the viewer without a window: beside builds, with 4.5 GB free, or 10 while another
+//!   one draws. Two may draw at once; who has waited longest gets the place that comes free. It
 //!   does not step back, and is ended like a look.
 //!   A `build` that draws on the graphics card (card.rs: a viewer, or `cargo test -p anno_app --
-//!   --ignored`) waits for this
-//!   turn by itself; it steps back like a build and may take as long as it needs.
+//!   --ignored`) waits for the
+//!   second place by itself; it steps back like a build and may take as long as it needs.
 //! * `unseen`, for a viewer whose window is used, but not to measure its speed: the window, its
-//!   menus and its boxes are on a desktop that no screen shows. It takes a second place beside
-//!   that of `picture`, or that one: who begins while another one draws needs 10 GB free. Each
-//!   needs a folder of its own for its settings (APPDATA).
+//!   menus and its boxes are on a desktop that no screen shows. It waits like a picture. Each of
+//!   the two that draw needs a folder of its own for its settings (APPDATA).
+//! * `picture --long` and `unseen --long`, for what takes more than about five minutes: it has only
+//!   the second place, so the first one is always there for short jobs.
 //! * `look`, for a viewer: alone, with 6 GB free, and it does not step back. The builds that run
 //!   end first, new ones wait. It is ended after 15 minutes of work.
 //!
@@ -77,6 +79,9 @@ const LONGEST_LOOK: Duration = Duration::from_mins(15);
 /// `quietly unseen <this> <command>`: one run that lasts an hour. It has the second place all that
 /// time, and nobody gets a `look`: so only when the lead has said yes to that run.
 const HOUR: &str = "--an-hour-that-the-lead-allowed";
+/// `quietly picture | unseen <this> <command>`: it takes more than some minutes, and leaves the
+/// first place to short jobs.
+const LONG: &str = "--long";
 const LONGEST_HOUR: Duration = Duration::from_mins(70);
 /// What `unseen` calls itself on the desktop that no screen shows.
 const HIDDEN: &str = "hidden";
@@ -181,9 +186,11 @@ enum Turn {
     /// A build that draws: it waits like a picture and works like a build.
     Drawing,
     Picture,
-    /// Like a picture, on a desktop that no screen shows: it may take the second place.
+    /// Like a picture, on a desktop that no screen shows.
     Unseen,
-    /// The same for an hour, and only in the second place.
+    /// One of these two that said that it takes long: only in the second place.
+    Long,
+    /// The same for an hour.
     Hour,
     Look,
 }
@@ -205,18 +212,28 @@ impl Turn {
             Self::Drawing => "build that draws",
             Self::Picture => "picture",
             Self::Unseen => "unseen",
+            Self::Long => "long",
             Self::Hour => "unseen for an hour",
             Self::Look => "look",
         }
     }
 
-    /// The places for those who draw; None: it asks for none of them.
+    /// The places for those who draw; None: it asks for none of them. What may take long shares one
+    /// place, so that no short job waits for it.
     fn places(self) -> Option<Places> {
         match self {
-            Self::Picture | Self::Drawing => Some(Places::First),
-            Self::Unseen => Some(Places::Both),
-            Self::Hour => Some(Places::Second),
+            Self::Picture | Self::Unseen => Some(Places::Both),
+            Self::Drawing | Self::Long | Self::Hour => Some(Places::Second),
             Self::Build | Self::Look => None,
+        }
+    }
+
+    /// What it becomes with this *word* behind it, when that tells how long it takes.
+    fn lasts(self, word: &OsStr) -> Option<Self> {
+        match (self, word.to_str()?) {
+            (Self::Picture | Self::Unseen, LONG) => Some(Self::Long),
+            (Self::Unseen, HOUR) => Some(Self::Hour),
+            _ => None,
         }
     }
 
@@ -488,13 +505,13 @@ fn main() -> ExitCode {
     if turn.is_some() {
         words.next();
     }
-    if turn == Some(Turn::Unseen) && words.peek().is_some_and(|own| own == HOUR) {
+    if let Some(own) = turn.zip(words.peek()).and_then(|(turn, own)| turn.lasts(own)) {
         words.next();
-        turn = Some(Turn::Hour);
+        turn = Some(own);
     }
     let words: Vec<_> = words.collect();
     let Some((name, more)) = words.split_first() else {
-        eprintln!("quietly [build | picture | unseen | look] <command and its words>");
+        eprintln!("quietly [build | picture | unseen | look] [--long] <command and its words>");
         return ExitCode::from(2);
     };
     if turn == Some(Turn::Build) && card::uses(&words) {
@@ -557,6 +574,22 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_takes_long_leaves_the_first_place_to_the_others() {
+        let lasts = |own: Turn, word: &str| own.lasts(OsStr::new(word)).map(Turn::name);
+        assert_eq!(lasts(Turn::Picture, LONG), Some("long"));
+        assert_eq!(lasts(Turn::Unseen, LONG), Some("long"));
+        assert_eq!(lasts(Turn::Unseen, HOUR), Some("unseen for an hour"));
+        assert_eq!(lasts(Turn::Picture, HOUR), None, "only a tour lasts an hour");
+        assert_eq!(lasts(Turn::Build, LONG), None);
+        for own in [Turn::Long, Turn::Hour, Turn::Drawing] {
+            assert_eq!(own.places(), Some(Places::Second));
+        }
+        for own in [Turn::Picture, Turn::Unseen] {
+            assert_eq!(own.places(), Some(Places::Both));
+        }
+    }
 
     #[test]
     fn half_of_the_cores_the_last_ones() {

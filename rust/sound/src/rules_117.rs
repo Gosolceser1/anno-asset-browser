@@ -488,6 +488,12 @@ impl Rules for Sounds {
             What::Ruined if self.index.has_ruin(guid) => &["obj_ruinedowned", DESTROYED],
             What::Shot if self.index.has_ruin(guid) => &["obj_ruinedbycombat", DESTROYED],
             What::Ruined | What::Shot => &[DESTROYED],
+            // `OnRuinStateEnded` tells 20 (0x1437b17c0), for which the table takes +0x5A8 (0x1436625d5). What has no
+            // ruin is never repaired in the game; in a show it stands again, and ours is that of one built.
+            What::Repaired if self.index.has_ruin(guid) => {
+                &["obj_repaired", "constructionsounds/bld_build"]
+            }
+            What::Repaired => &["constructionsounds/bld_build"],
             // 0x14337ff3d tells 50 then (bit 5 of 37FB0h, which one building alone has: 0x142fe0508), and for 50
             // 0x14366258e takes the list at +0x40, into which the reader puts `OBJ_SelfDestroy` (0x142844d83; job 217,
             // confirmed 2026-12-30). INFERRED: that the protected code between them hands on the building itself.

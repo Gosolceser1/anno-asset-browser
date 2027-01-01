@@ -407,7 +407,9 @@ fn played(
         let mut moves = films.rate.0 >= 1.0 || films.rate.1 >= 0.01;
         let (mut has, mut of_ship) = (false, 0.0);
         if let Some((own, ship)) = show.airship(nears).zip(weapons.airship) {
+            // It stays in the air while the building comes back, but is not drawn any more.
             let share = covered([from, plus(from, eye[1])], &own, &ship.ship);
+            let share = if own.shown() > 0.0 { share } else { 0.0 };
             hull.is(share, at);
             comes.get_or_insert((far(own.place, pieces.whole().middle()) / size, now));
             moves |= share > 0.0;
