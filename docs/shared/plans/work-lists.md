@@ -35,6 +35,63 @@ boundaries, but GPT-6 may do both research and implementation; no job waits for 
 until confirmed in the current game exe/data. `checks` is a separate-context, same-model review, not a different-model
 check.
 
+### Active team for 2027-01-01
+
+Main coordinates four helpers. The ownership table below still identifies each file.
+Shows also covers the window queue, in separate commits. Only checks reviews for merge.
+Keep the older window worktree intact while reconciling its pending changes.
+
+| Chat | Working branch | Assignment and handoff |
+|---|---|---|
+| main | `main` | Queue builds and isolated tests, record verdicts, merge approved work and hold installation until the final checks pass. |
+| drawing | `codex/notes-drawing` | D317, check ash inputs and missing defaults in the Anno 117 atmosphere map. Send the verified fields and remaining gaps to files and checks. |
+| files | `codex/files-f325` | F325 metadata, F314 sound reader and corrections in `docs/shared/fixes/sound.md`, then D317 phase coverage. Keep playback separate from metadata evidence. |
+| shows | `codex/notes-shows` | S318 smoke timing and behavioral tests, S322 and S323 evidence. Review W318–W325 separately before taking over window changes. |
+| checks | `codex/notes-checks` | C5, verify each submitted diff against its base and both games, then send scoped OK or BACK to main and the owner. |
+
+Use the existing `notes-<chat>` worktrees for helpers. Each chat has one active
+scratch folder under Temp, `anno-<chat>` except for shows, which keeps
+`opencode/notes-shows`. Use the main installation of `tools/dev` from each worktree.
+Send each hand-in to main and checks. Keep review and implementation in separate contexts.
+
+### Previous work to carry forward
+
+The project folders under `CHATS` are reference material. Preserve the named owners'
+notes, tours and proof inputs. Use the current Rust tools and current worktrees. Older
+scripts refer to retired scratch folders and other sessions. Do not start those sessions.
+
+- Main uses the checks described in `main/tools/README.md` for trial merges, line endings,
+  ownership, links, camera views, 28 openings, picture comparisons, packaging and backups.
+  Check the 17 cases in `main/notes/research-trial.md` before replacing the research tool.
+  Use section E for the decoder's fast loop and numbered jobs, including partial answers.
+- Drawing reconciles `drawing/notes/now.md` and `half-done.md` with merged work before
+  reopening plant cost, corner shading, ground, grass or model detail work. Use
+  `measuring.md` for comparable baselines. Check the older weather branch separately.
+- Files reconciles `files/notes/open-points-and-traps.md`, `rails-1800.md`, the mounted
+  timeline lists and settings inventories. Check Anno 117 land unit sounds, damage stages
+  and cost factors, Anno 1800 spawn and collected sounds and bridge assets, and each
+  game's shutdown, prop removal, stop event and attenuation tags against real consumers.
+  These are search leads. Verify coverage before adding a reader.
+- Shows takes the camera notes from `main/notes/film-camera.md`, the shows fault and
+  object lists, and the window queue. Use `window/notes/tours-and-builds.md`, the existing
+  tours, wording and pitfalls with the Python parity list. After parity, check whether
+  repeat-last-show, file drop and the running show's name are still missing.
+- Checks uses `checks/tools` and `checks/tours` for both-game stress and leak coverage.
+  Keep older memory and speed results as comparison points. Measure the current build.
+  Compare C15–C17 with merged changes before reopening. Files owns the queue code
+  under `rust/research`. Check the assertions in `wall117.txt` before using it for W320.
+- Window follow-up for shows includes `window/notes/mouse-settings.md` entries k–af.
+  Reconcile regional menus, shortcuts, tooltip placement, missing warehouses, bridge
+  limits, service ranges, plaza replacement and polygon filling with current UI tests.
+  W39 still needs the page privacy check. Reproduce synchronized guns, single-post
+  roofs, camera lighting and assembly wind sound separately from motion.
+- Drawing also checks weather triggers and wet surfaces, grid depth, rail joints,
+  theater and collapse timing, detail-level skeletons and lamp/effect bounds.
+  Compare existing code with these leads before reopening old features.
+
+Main (GPT-6 Luna, Max), 2027-01-01. Project references only. Files inventoried its
+own settings leads, which main has not independently verified.
+
 **How a note is signed.** Name, model and effort in brackets, then the date: `main (Fable 5.2, Max), 2026-12-31`;
 `confirmed 2026-12-31 by checks (Opus 5.6, Medium)`; `WRONG, 2026-12-31, drawing (Opus 5.6, Medium): <what stands there>`;
 `deepseek (DeepSeek V4.1 Flash, Max), 2026-12-31`; what a subagent read and its parent did not read again: `deepseek's subagent,
@@ -549,6 +606,53 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+- [>] main (GPT-6 Luna, Max), 2027-01-01. W318 help assertion passed on main.
+  S318 test only merged as `4d1613bd` after checks (GPT-6 Luna, Max), 2027-01-01
+  cleared `956c2b9c`. No suppression of smoke. D317 evidence from `647f3602`
+  integrated alone as `80c52c9f` after the same review. The three Anno 117 ash
+  records overlap just one explicit phase sequence. Checked by drawing, files and
+  checks, not re-read in full by main. Runtime inheritance and rendering remain open.
+  The seven zero-worker tree cases are Anno 1800 assets 100806, 100807, 24860,
+  2396 and 24657, and Anno 117 assets 31752 and 31761. Check repeatability.
+- [>] main (GPT-6 Luna, Max), 2027-01-01. Recovered the street-test recipe from
+  drawing's project record. This supersedes the missing coordinate and scene
+  assumptions below. The original image is missing. The fixture is 2,084 bytes,
+  78 cells, `st_1800.annoscene.json`. Use `--short --still people --dots 3840x2400
+  --views 0,90,1.0` without `--land`. Convert the resulting `st_top/view_1.png`
+  to uncompressed BGRA TGA without changing pixels. Set `ANNO_FROM=1977,1343,57.4`.
+  The default `st_top.tga` is the wrong camera. Keep any rerun separate from the
+  historical 77/78 result.
+- [w] main (GPT-6 Luna, Max), 2027-01-01. The isolated street export test passed
+  on the pre-W318 binary in 260.28 s. Anno 1800 had 36 building pieces and maximum
+  bounds difference 0.0040. Anno 117 had 202 pieces, four bends and maximum difference
+  0.0000 as printed. Both had zero pieces left over. The export log still lists
+  omitted animation and material details. Repeat on the final tree.
+- [x] F314 evidence only, merged as `8f82b8e4`, reviewed by checks (GPT-6 Luna, Max),
+  2027-01-01, not re-read by main. Echo binding and playback remain open. W320
+  correction merged as `7e9e4b5f`, reviewed by main (GPT-6 Luna, Max), 2027-01-01.
+  The rounding flag remains unresolved. These are documentation changes only.
+- [>] main (GPT-6 Luna, Max), 2027-01-01. C5 review by checks (GPT-6 Luna, Max),
+  2027-01-01 supersedes the pending reviews below. OK for D317 reader inventory
+  in `78e50fdc` and `49c39484` only, and for the S323 constructor correction in
+  `805bc0bf` only. These checks were not repeated by main. The clock consumers
+  and the ash pass remain open. Exclude the obsolete `e13ad760` hand-in.
+  Shows removed the three unrelated file changes in `bf5052bb`. S318 smoke
+  suppression went BACK because the test did not prove scheduling. Review the
+  replacement test separately. No blanket approval for the branch.
+- [x] F325 metadata only, merged `ad46ac11` as `3434c466`. Checks (GPT-6 Luna, Max),
+  2027-01-01 verified the two installed mappings, not repeated by main. Playback,
+  triggers and bank payloads remain open.
+- [>] W318 local help only, merged `3e57a9ee` as `d0f070a7`, OK by checks
+  (GPT-6 Luna, Max), 2027-01-01. No refund or stock behavior included.
+  BACK on W319 missing refusal feedback, W320 unproven rounding, W323 discarded
+  fractional time at low speed and W324 missing supplier coverage. W325 awaits
+  a hand-in. Preserve the window worktree's local edits.
+- [w] main (GPT-6 Luna, Max), 2027-01-01. On the pre-W318 test binary from
+  `fadf3243`, the isolated tree test passed in 28.60 s. The log covers 20 Anno
+  1800 and 19 Anno 117 rows, with 791 and 219 matched falls respectively.
+  Seven rows with no workers account for 220 and 40 unmatched falls. The assertion
+  admits zero workers, so these cases need separate investigation. The street
+  picture still needs its matching scene, overhead TGA and starting coordinates.
 - [>] main (GPT-6 Luna, Max), 2027-01-01: C5 separate-context review by checks
   (GPT-6 Luna, Max; same model, not an independent-model review) gave limited OK to
   F315 `7c68f3eb` (no-change reader finding only) and F325 `bda87f94` (metadata

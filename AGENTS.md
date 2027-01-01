@@ -4,10 +4,36 @@
 (user rule, 2026-12-26). **Never idle:** a piece is done, or its build waits: take the next one from your list in the same
 turn (section 6). A turn ends only when the list is empty and the main chat was told so, or the user has to decide.
 
-**Are you DeepSeek (in OpenCode)? In every new chat, before the first search** (user, 2026-12-26: a new chat did not know the fast ways):
+## Current team (user, 2027-01-01)
+
+Codex replaces all former sessions, including the lead and the decoder. There is no handoff
+to Claude or DeepSeek. This section overrides older app names, account schedules, wake-up
+scripts, signatures, mail routes and role restrictions wherever they occur in the plans.
+Keep historical attribution and evidence. Never sign as a previous author.
+
+1. Main reads this file and `docs/shared/plans/work-lists.md`, checks Git worktrees, pending
+   edits, scratch sizes and `tools/dev/quietly.exe status`, then resumes open work. Use four
+   Codex helpers named drawing, files, shows and checks. Reuse existing sessions and branches.
+   Where there are fewer concurrent slots, rotate helpers without losing their assignments.
+2. Drawing owns rendering. Files owns resources, sound, export and research tools. Shows
+   owns the shows and window queues with their existing file boundaries. Keep changes
+   separate by job. Checks performs separate-context review and measurement. Main owns
+   planning, integration, builds and releases, and writes no feature code.
+3. Each owner handles the former decoder's work for its consumers. Read section E in
+   `docs/shared/plans/engine-work-plan.md` before decoding. Take the first actionable
+   assigned job. Preserve blocked items, verify old findings, and record evidence in
+   the existing subsystem docs. Main updates the queues from direct helper messages.
+   The old mail file is historical. Use Codex agent messages for new handoffs.
+4. Use the registered worktrees and scratch locations in the active team section of
+   `work-lists.md`. The old folder names identify local resources only. Never launch
+   another assistant, run a former session's hooks, or edit a dormant working copy.
+   Carry forward the tools, tours, checks and open questions listed there. Keep the Rust,
+   evidence, game separation, backup, review and release rules in force.
+
+**For every owner doing engine research, before the first search** (user, 2026-12-26):
 
 1. Read `docs/shared/plans/engine-work-plan.md` from its top to the heading "Finished jobs" (one read, about 64 KB): the open jobs, the
-   four rules, and how to find an answer in minutes. Then take the first job with `[ ]`.
+   four rules, and how to find an answer in minutes. Then take the first actionable assigned job.
 2. Ask the tool and follow one register or one offset; do not read whole functions. Since 2026-12-27 the tool tells a whole function in
    short formulas (`short`, line 2 below; how to read it: the plan, "The fast loop", first paragraph): ask that before any dump.
    **What every question of the tool can do, each with an example that was run, and the table "Hand work, and what to ask instead": the plan, top of
@@ -38,11 +64,10 @@ Get-ChildItem docs -Recurse -Filter *.md | Select-String '1450648e0' | Select-Ob
    skills be really well trained on decoding engines"):** what a doc, a note, a comment in our code or a job's *Known* says about an exe, read again yourself
    with `code` in today's exe before you cite it or build on it, and write `confirmed <date>` or `WRONG: <what stands there>` in your answer and at the old
    place. The two lines stand below the three.
-4. After each job: the answer into its doc, `[x]` in the plan, one line into `docs/shared/plans/mail.md` (DONE, to the chat whose file waits and to `main`; its head says how), the next job in the same turn. What is proven stands in the doc, so a hand-over to
-   a new chat needs only two things: the number of the job and your scratch folder.
-   **Sign what you write** (user rule, 2026-12-31; section 3): `deepseek (DeepSeek V4.1 Flash, Max), <date>` under each answer and
-   beside each mark; what a subagent read and you did not read again: `deepseek's subagent, not read again by deepseek`. You run at
-   Max, always.
+4. After each job, record the answer in its doc, message main and checks with the commit,
+   proof and gaps, then take the next job in the same turn. Main marks completion after
+   review, integration and verification. Sign findings with your own role, model, effort
+   and date. Identify evidence read by a helper that you did not read again.
    **Into a doc you write with your Edit tool, or `[IO.File]::AppendAllText` for an answer at its end; never a whole file anew** (`WriteAllLines`, `Set-Content`,
    `Out-File`, `>`): that turns every line end, and the helpers' finished work cannot be merged then (2026-12-31: four notes files, three branches). The three
    lines stand in the plan, "Writing into a doc".

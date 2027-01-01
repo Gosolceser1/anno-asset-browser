@@ -1,6 +1,12 @@
 # Engine work plan (Anno 1800 + Anno 117)
 
-Two lists of what is left: the engine managers by what is visible (M1 to M10), and the decode plan by shipped tags (A to D). First of all: the list of gaps that DeepSeek decodes (E).
+Two lists of what is left: the engine managers by what is visible (M1 to M10), and the decode plan by shipped tags (A to D). Section E holds the research queue.
+
+**Current team, 2027-01-01.** The Codex owner of each consuming file handles its research.
+Use the active assignments in [work-lists.md](work-lists.md) and the current team section
+of [AGENTS.md](../../../AGENTS.md). Keep the fast loop, tool table, proof requirements and
+open questions below. Former agents' names, signatures, mail and wake-up instructions
+describe the historical workflow only. Send results to main and checks directly.
 
 ## E. What DeepSeek decodes (2026-12-26)
 

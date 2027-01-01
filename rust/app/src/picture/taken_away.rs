@@ -452,6 +452,58 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "reads installed game assets: ANNO_GAMES"]
+    fn teardown_smoke_windows_and_particle_lifetimes() {
+        use anno_files::cfg::Node;
+        use anno_files::collapse::Rules;
+        use anno_files::emitter::played;
+        use anno_files::game::{Game, Which};
+        use anno_files::rdp::Rdp;
+        use anno_files::sequence::Sequences;
+
+        let games = std::env::var("ANNO_GAMES").expect("set ANNO_GAMES to both installations");
+        let mut checked = Vec::new();
+        for folder in games.split(';').map(str::trim).filter(|folder| !folder.is_empty()) {
+            let game = Game::open(std::path::Path::new(folder)).unwrap();
+            let cfg = Rules::read(&game).unwrap().smoke;
+            let bytes = game.bytes(&game.loaded_cfg(&cfg)).unwrap();
+            let text = String::from_utf8_lossy(&bytes);
+            let root = Node::read(&text);
+            let units = game.effect_units().unwrap();
+            let mut tested = 0;
+            for sequence in Sequences::read(&root).all {
+                let emitters = played(&cfg, &root, sequence.id, &game);
+                for window in sequence.effects {
+                    assert!(window.end > window.start && sequence.speed > 0.0);
+                    let emitter = emitters.iter().find(|e| e.entry == window.effect).unwrap();
+                    let start = window.start / sequence.speed;
+                    assert_eq!(emitter.run.since(start), Some(0.0));
+                    if start > 0.0 {
+                        assert_eq!(emitter.run.since(0.0), None);
+                    }
+                    let effect = Rdp::read(&game.bytes(&emitter.file).unwrap(), units).unwrap();
+                    assert!(!effect.particles.is_empty());
+                    assert!(effect.duration().is_finite() && effect.duration() > 0.0);
+                    assert!(effect.particles.iter().all(|p| p.life > 0));
+                    println!(
+                        "{:?} {cfg} sequence {} {window:?} {} particles in {}",
+                        game.which,
+                        sequence.id,
+                        effect.particles.len(),
+                        emitter.file
+                    );
+                    tested += 1;
+                }
+            }
+            assert!(tested > 0, "no smoke window tested for {:?}", game.which);
+            checked.push(game.which);
+        }
+        for which in [Which::Anno1800, Which::Anno117] {
+            assert!(checked.contains(&which), "ANNO_GAMES is missing {which:?}");
+        }
+    }
+
+    #[test]
     fn a_plot_belongs_to_the_building_that_stands_on_it() {
         let of =
             |low: f64, high: f64| Some(Block { low: [low, 0.0, -2.0], high: [high, 3.0, 2.0] });

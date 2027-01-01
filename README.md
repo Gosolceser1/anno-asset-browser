@@ -34,7 +34,7 @@
 - **Plays shows.** Around 50 assembly, take-apart and hologram effects with a film camera, dust and sound.
 - **Extracts.** Single objects or whole selections, in the game's own load order, with textures converted to PNG.
 - **Exports.** GLB files, and a hand-over to Blender with the add-on in `tools/blender-addons`.
-- **Never writes to the game.** The install is only read.
+- **Never writes to the game.** Right-click removal in build mode changes only your local scene.
 
 ## Get it
 
