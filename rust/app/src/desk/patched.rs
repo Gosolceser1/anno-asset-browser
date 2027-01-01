@@ -7,6 +7,7 @@ use anno_export::patched::{self, Written};
 use anno_files::inspect::changes::Step;
 use anno_files::inspect::{Beside, beside_list};
 
+use super::fields::Field;
 use super::job::{End, Works};
 use super::list::thousands;
 use super::report::{size, table};
@@ -98,10 +99,8 @@ fn told(game: &str, own: &Written) -> Vec<String> {
 
 pub(super) fn report(shelf: &Shelf, place: &Path, works: &Works) -> Result<End, String> {
     let game = is(shelf.which());
-    let stamp = saved::stamp();
-    let minutes = stamp.rsplit_once(':').map_or(&*stamp, |own| own.0);
     let goes = |own: anno_files::inspect::Progress| works.counts(own.done, own.all, "steps");
-    let own = patched::report(&shelf.game, place, (game, minutes), &works.stop, goes)?;
+    let own = patched::report(&shelf.game, place, (game, &minutes()), &works.stop, goes)?;
     let Some(own) = own else {
         let lines = vec!["stopped; nothing was written".into()];
         return Ok(End { lines, is_stopped: true, ..End::default() });
@@ -148,7 +147,63 @@ pub(super) fn beside(shelf: &Shelf, works: &Works) -> Result<End, String> {
     Ok(End { lines, has_problems: !own.is_same(), ..End::default() })
 }
 
+/// What the patches did with the files that have *word* in their name. *patch*: only the archives
+/// with that in their name. *page*: where it stands as a page too.
+pub(super) fn by_name(
+    shelf: &Shelf,
+    (word, patch): (&str, Option<&str>),
+    page: Option<&Path>,
+    works: &Works,
+) -> Result<End, String> {
+    let game = is(shelf.which());
+    let own = patched::named(&shelf.game, (word, patch), &works.stop)?;
+    if own.is_stopped {
+        let lines = vec!["stopped; nothing was written".into()];
+        return Ok(End { lines, is_stopped: true, ..End::default() });
+    }
+    let mut lines = vec![format!("{game}: what the patches changed")];
+    lines.extend(own.lines());
+    if let Some(to) = page {
+        let text = own.page(game, &minutes());
+        std::fs::write(to, text).map_err(|why| format!("{}: {why}", to.display()))?;
+        lines.extend([String::new(), format!("  page    {}", to.display())]);
+    }
+    let has_problems = !own.problems.is_empty();
+    Ok(End { lines, has_problems, opens: page.map(Path::to_path_buf), ..End::default() })
+}
+
+/// The time without its seconds.
+fn minutes() -> String {
+    let stamp = saved::stamp();
+    stamp.rsplit_once(':').map_or(&*stamp, |own| own.0).into()
+}
+
+/// What can be the name of a file.
+fn as_name(word: &str) -> String {
+    word.chars().map(|own| if own.is_alphanumeric() { own } else { '-' }).collect()
+}
+
 impl State {
+    /// The word is that of the field "Find".
+    pub(super) fn finds_patched(&self) {
+        let word = self.entries.text(Field::FindFile).trim().to_string();
+        if word.is_empty() {
+            return self.say("Enter a name to find first".into());
+        }
+        let Some(shelf) = self.ready() else { return };
+        let number = is(shelf.which()).split([' ', ':']).nth(1).unwrap_or_default();
+        let Some(folder) = journal::beside("reports") else {
+            return self.say("There is no folder for reports".into());
+        };
+        let to = folder.join(format!("patched-{number}-{}.html", as_name(&word)));
+        self.extract.shows_files.set(false);
+        let line = self.line_of("patched", &[&word, "--report", &to.display().to_string()]);
+        self.starts("patched files by name", &line, None, move |works| {
+            std::fs::create_dir_all(&folder).map_err(|own| own.to_string())?;
+            by_name(&shelf, (&word, None), Some(&to), works)
+        });
+    }
+
     pub(super) fn reports_patched(&self) {
         let Some(shelf) = self.ready() else { return };
         let number = is(shelf.which()).split([' ', ':']).nth(1).unwrap_or_default();

@@ -35,7 +35,8 @@ const CHOOSE: [&str; 3] = ["folder", "sizes", "find"];
 
 /// All questions, with what each one wants.
 const THERE_ARE: &str = "There are: info, order, check [files of each], budget, index, \
-    overwrites <to.html>, profiles, sizes [depth] [most], ships, mods, mod <folder or zip>, style <folder or zip>, lost, problems [log or last]; \
+    overwrites <to.html>, \
+    patched <word in the name> [archive] [--report <to.html>], profiles, sizes [depth] [most], ships, mods, mod <folder or zip>, style <folder or zip>, lost, problems [log or last]; \
     find <name> [most], layers <file>, versions <file>, save-versions <file> <to>, object <cfg>, \
     glb <cfg or scene> <to> [model], stage <cfg> <folder>, changes <glb saved in Blender>; \
     folder <extracted>, folders <newer> <older>, named <extracted>, write-sums <folder>, \
@@ -304,8 +305,11 @@ fn answer(
     (rest, files): (&[String], &About),
 ) -> Answer {
     let choice = &files.choice;
-    if (files.is_quick || files.is_own || files.report.is_some()) && question != "folder" {
-        return Err(format!("{QUICK}, {OWN} and {REPORT} are only for the question folder"));
+    if (files.is_quick || files.is_own) && question != "folder" {
+        return Err(format!("{QUICK} and {OWN} are only for the question folder"));
+    }
+    if files.report.is_some() && !["folder", "patched"].contains(&question) {
+        return Err(format!("{REPORT} is only for the questions folder and patched"));
     }
     if *choice != Choice::default() && !CHOOSE.contains(&question) {
         return Err(format!("{question}: only {} take a choice of files", CHOOSE.join(", ")));
@@ -331,6 +335,12 @@ fn answer(
         "budget" => budget(shelf, works),
         "index" => patched::beside(shelf, works),
         "overwrites" => patched::report(shelf, path(0)?, works),
+        "patched" => {
+            let page = files.report.as_deref();
+            page.map_or(Ok(()), |own| spares_game(shelf, own))?;
+            let patch = rest.get(1).map(String::as_str);
+            patched::by_name(shelf, (about(0)?, patch), page, works)
+        }
         "profiles" => {
             let own = sizes::of_profiles(&shelf.game);
             let mut lines = report::profiles(is(shelf.which()), &own);
