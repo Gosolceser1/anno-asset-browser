@@ -47,7 +47,7 @@ pub enum What {
 /// streets, rails, quays, canals, sewers, and the greenery and lakes of Anno 1800.
 const NO_FILE: &str = "\nThe game's data names no single model for it. Streets, rails, quays and \
     canals are pulled tile by tile: Scene > Build on one ground, then click here.";
-const NO_TREES: &str = "\nTrees cannot be planted by hand here yet: a click shows it.";
+const NO_TREES: &str = "\nA click shows it. With Scene > Build on one ground it is planted.";
 
 impl Branch {
     /// Whether it is one tree or plant of the games' own kind of file.

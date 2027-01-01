@@ -102,10 +102,15 @@ mod tests {
             let kinds = Kinds::read(&Game::open(folder.as_ref()).unwrap()).unwrap();
             println!("STREETS read in {:.1?}, {} prices", begins.elapsed(), kinds.prices.len());
             let unseen = kinds.kinds().filter(|own| own.is_unseen);
-            println!(
-                "the game draws nothing of {:?}",
-                unseen.map(|own| &own.name).collect::<Vec<_>>()
-            );
+            let unseen: Vec<_> = unseen.map(|own| (own.guid, &own.name)).collect();
+            println!("no piece for {} of {}: {unseen:?}", unseen.len(), kinds.kinds().count());
+            // A wall and a hedge of Anno 117 keep their lines, its streets do not.
+            if kinds.by_steps {
+                assert!([27889, 92804].iter().all(|own| kinds.of(*own).unwrap().is_unseen));
+            }
+            for guid in [1000178, 1010035, 23996] {
+                assert!(kinds.of(guid).is_none_or(|own| !own.is_unseen), "{guid}");
+            }
             let way: Vec<Tile> = (0..10).map(|x| [x, 0]).collect();
             let mut said = 0;
             // Dirt Street and Stone Street; Paved Road.
