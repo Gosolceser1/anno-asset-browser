@@ -216,9 +216,11 @@ impl Fields {
         own
     }
 
-    /// From a file; none there: no names.
-    pub fn open(file: &Path, exe: &Exe) -> Self {
-        std::fs::read_to_string(file).map_or_else(|_| Self::default(), |own| Self::read(&own, exe))
+    /// Explicit fields and rebase questions require readable evidence.
+    pub fn open(file: &Path, exe: &Exe) -> Result<Self, String> {
+        let text = std::fs::read_to_string(file)
+            .map_err(|error| format!("{}: {error}", file.display()))?;
+        Ok(Self::read(&text, exe))
     }
 
     fn of(&self, table: u64, place: Place) -> Option<&Row> {
@@ -384,7 +386,8 @@ pub fn beside(exe: &Exe, start: u64) -> HashMap<u64, String> {
 
 /// Take the names of a *file* for all answers of this start.
 pub fn load(exe: &Exe, file: &Path) {
-    let own = Fields::open(file, exe);
+    // Names are optional annotations for short, whole and code.
+    let own = Fields::open(file, exe).unwrap_or_default();
     for (line, why) in own.wrong.iter().take(SHOWN) {
         eprintln!("FIELDS.tsv, line {line}, is not taken: {why}");
     }
@@ -396,10 +399,7 @@ pub fn load(exe: &Exe, file: &Path) {
 
 /// All rows of a file by their classes, and what is wrong with the others.
 pub fn told(exe: &Exe, file: &Path, is_117: bool) -> Result<String, String> {
-    if !file.is_file() {
-        return Err(format!("{}: no such file", file.display()));
-    }
-    let own = Fields::open(file, exe);
+    let own = Fields::open(file, exe)?;
     let mut by: BTreeMap<u64, Vec<&Row>> = BTreeMap::new();
     own.rows.iter().for_each(|row| by.entry(row.table).or_default().push(row));
     let mark = |own: u64| if is_117 && own >= PROTECTED { " (protected part)" } else { "" };
@@ -441,6 +441,24 @@ mod tests {
     use crate::exe::Section;
 
     const TABLE: u64 = 0x1_4000_2000;
+
+    #[test]
+    fn unreadable_evidence_is_not_an_empty_report() {
+        use std::io::Write;
+
+        let path = std::env::temp_dir().join(format!("anno-fields-{}.tsv", std::process::id()));
+        let exe = exe();
+        let mut file = std::fs::File::create_new(&path).unwrap();
+        file.write_all(&[0xff, 0xfe]).unwrap();
+        drop(file);
+        let invalid = told(&exe, &path, false);
+        std::fs::remove_file(&path).unwrap();
+        let missing = told(&exe, &path, true);
+        for result in [invalid, missing] {
+            assert!(result.unwrap_err().contains(&path.display().to_string()));
+        }
+        assert!(Fields::open(&path, &exe).is_err());
+    }
 
     /// A table with two functions. The first: mov eax,[rcx+30h]; mov rdx,[rcx]; jmp [rdx+8]. The second stores that
     /// table in what it is given second.

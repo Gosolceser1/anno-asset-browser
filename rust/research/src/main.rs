@@ -841,7 +841,7 @@ fn run() -> Result<String, String> {
             let other = if options.game == "117" { "1800" } else { "117" };
             let (old, new) = (Exe::open(Path::new(old))?, Exe::open(Path::new(new))?);
             let names = project()?.join(names_file(options.game == "117"));
-            let names = given_names::Fields::open(&names, &old);
+            let names = given_names::Fields::open(&names, &old)?;
             return rebase::told(&old, &new, &rust, other, &names);
         }
         "changed" => {
