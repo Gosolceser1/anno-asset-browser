@@ -4,7 +4,23 @@
 (user rule, 2026-12-26). **Never idle:** a piece is done, or its build waits: take the next one from your list in the same
 turn (section 6). A turn ends only when the list is empty and the main chat was told so, or the user has to decide.
 
-## Current team (user, 2027-01-01)
+## Identify this session before taking a job
+
+These rules travel between apps and models. After a start, restart, handoff or model
+change, identify your assigned role, host app or CLI (harness), model and effort from
+the live session. Say whether the user started you directly or a lead delegated the
+job, naming that role. A helper reports its own details to the lead before hand-in.
+Use the user's current label when supplied and distinguish it from runtime metadata.
+If sources disagree, report both. Mark any unavailable field `unknown`. Never infer
+identity from a checkout path, Git author, previous signature or the team list.
+
+Main records each run in the active team section of `docs/shared/plans/work-lists.md`.
+Sign findings, reviews and commits with role, harness, model, effort and date. Record
+the source of those details in the team entry. Keep earlier authors and dates intact.
+Use no personal paths, private session IDs or credentials in public attribution.
+Only the user selects a model or effort. These instructions never change settings.
+
+## Codex team for the 2027-01-01 run
 
 Codex replaces all former sessions, including the lead and the decoder. There is no handoff
 to Claude or DeepSeek. This section overrides older app names, account schedules, wake-up
@@ -275,9 +291,8 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   answer, and what will one see, hear or feel then? No answer to that, no decoding, whatever an `OPEN` or `UNKNOWN` in a doc
   says. What is needed is then done whole (section 2). A chat that needs something tells the main chat, which puts it into
   the queue.
-- **Current model override (user, 2027-01-01):** GPT-6 Luna, Max is the only model available in this environment; there is
-  no active DeepSeek or Claude session. This overrides older DeepSeek/Claude role assignments and model profiles for the
-  current run. The assigned GPT-6 owner may decode and implement within its worktree and file boundary; no job waits for
+- **Role override for the 2027-01-01 Codex run.** The assigned owner may decode and
+  implement within its worktree and file boundary. No job waits for
   an unavailable agent. Existing findings remain leads and must be confirmed in today's game exe/data before use.
   `checks` is a separate-context review in the same model, not an independent-model review. Keep the evidence, ownership,
   tests, UNKNOWN-gap and main-merge gates.

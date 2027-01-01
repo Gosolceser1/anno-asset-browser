@@ -6178,7 +6178,7 @@ Each game is decoded only from its own exe (`tools/dev/anno_research.exe 1800|11
 
 #### A3. What follows which clock (c) and placement between ticks (d)
 
-**WRONG, shows (GPT-6 Luna, Max), 2027-01-01.** In the scene-clock paragraph below,
+**WRONG, shows (Codex Astra, Extra High), 2027-01-01.** In the scene-clock paragraph below,
 `0x141dbb9a9` saves a register (`49 89 73 08`), unused by the viewer. The sequence's
 actual active-pointer load is `0x141dbb9ad` (`48 8B 88 60 4D 00 00`). The constructor
 default is confirmed and later overrides are possible. See Anno 1800 Job 323,
@@ -7477,7 +7477,7 @@ Bottom line for shows: collapse = own mesh deformed by ghost shader, not a parti
 
 ## Job 322 — Both games: how fast feet move (2027-01-01, partly)
 
-### Installed movement clips, confirmed 2027-01-01 by shows (GPT-6 Luna, Max)
+### Installed movement clips, confirmed 2027-01-01 by shows (Codex Astra, Extra High)
 
 **PROVEN for the four CFGs only.** I re-extracted the files with `anno_research files`
 from each installation's maindata. For each track I matched `ModelID` to its model and

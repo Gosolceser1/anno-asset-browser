@@ -17,7 +17,7 @@ const OURS: [u32; 5] = [10, 25, 50, 100, 200];
 static KNOWN: Mutex<Vec<(Which, Speeds)>> = Mutex::new(Vec::new());
 
 /// Read this installation's normal tick interval for the running daylight control.
-/// Confirmed 2027-01-01 by shows (GPT-6 Luna, Max). The signatures below locate the
+/// Confirmed 2027-01-01 by shows (Codex Astra, Extra High). The signatures below locate the
 /// signed add immediates in the due test and in the frame cap, in milliseconds.
 fn tick_step(which: Which, program: &Program) -> Option<u32> {
     let (gate, cap) = match which {

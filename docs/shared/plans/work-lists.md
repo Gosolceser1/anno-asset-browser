@@ -12,7 +12,12 @@ of before the restart lie there (`renderer`, `people`, `archives`, `optimization
 own notes; the main chat deletes them when nobody needs them any more. The `window` helper takes the old `CHATS/window` over as its
 own (its `notes`, `tools` and `tours`; `work` and `handin` there are old copies, not to be built or changed).
 
-## Who is who: name, model, effort (user rule, 2026-12-31)
+## Who is who
+
+Check the live session at each handoff as described in `AGENTS.md`. The dated entries
+below describe their own runs. Each helper reports its origin and settings to main.
+
+### Historical team on 2026-12-31
 
 The user, 2026-12-31, 23:08: "everyone needs a proper name on the notes which model of agent and what effort are they setup and
 deepseek is always on", with a picture of DeepSeek's model line ("OpenCode API / DeepSeek V4.1 Flash 1214 / Max"). A note is only
@@ -29,13 +34,14 @@ worth as much as who wrote it (`AGENTS.md`, section 3: what is decoded already i
 | `deepseek` | OpenCode in the main folder, not a session of the app; decodes, writes only `.md` | DeepSeek V4.1 Flash 1214, through the OpenCode API | Max, always | the user's picture, 2026-12-31, 23:08 |
 | `<name>'s subagent` | started by one of the seven for a piece of its job; the one that started it keeps the job and signs for it | as it was started (DeepSeek's: what OpenCode gives them, not looked up) | as it was started | not looked up |
 
-**Current environment override (user, 2027-01-01):** GPT-6 Luna, Max is the only available model in this run; there is
-no active DeepSeek or Claude session. The table above records the older app setup. Current owners keep their file
-boundaries, but GPT-6 may do both research and implementation; no job waits for DeepSeek. Prior findings remain leads
-until confirmed in the current game exe/data. `checks` is a separate-context, same-model review, not a different-model
-check.
-
 ### Active team for 2027-01-01
+
+The user started main in Codex desktop. Main delegated drawing, files, shows and checks
+through Codex. The user supplied **Astra, Extra High** as this run's display label.
+The session identifies the model family as GPT-6. The display label in signatures is
+user supplied. Earlier commit messages including `07c0e71c` copied the wrong label
+from the prior setup. This correction covers attribution only. Checks reviews in a
+separate context. Owners perform both research and implementation in their own files.
 
 Main coordinates four helpers. The ownership table below still identifies each file.
 Shows also covers the window queue, in separate commits. Only checks reviews for merge.
@@ -89,7 +95,7 @@ scripts refer to retired scratch folders and other sessions. Do not start those 
   theater and collapse timing, detail-level skeletons and lamp/effect bounds.
   Compare existing code with these leads before reopening old features.
 
-Main (GPT-6 Luna, Max), 2027-01-01. Project references only. Files inventoried its
+Main (Codex Astra, Extra High), 2027-01-01. Project references only. Files inventoried its
 own settings leads, which main has not independently verified.
 
 **How a note is signed.** Name, model and effort in brackets, then the date: `main (Fable 5.2, Max), 2026-12-31`;
@@ -101,9 +107,9 @@ of a plan or of the mail file keeps the name alone: this table says who that is.
 begins with the same line under its title. Old notes are not rewritten: a note without a model and effort is of an agent nobody can name any
 more, and is read again before it is used, as every note is.
 
-**Only the user sets a model or an effort.** No chat changes its own or another's. The main chat looks the seven up in the app
-(`get_session`) before it writes this table anew: when the user says he changed one, after a restart of a chat, and at every
-version. A chat that sees itself set otherwise than its row says so to `main` with one message.
+**Only the user sets a model or an effort.** Each agent tells main when its session
+details change. Main updates the active roster from the current harness and reports
+any unknowns or conflicts. Keep the earlier roster as a dated record.
 
 ## Who owns what
 
@@ -175,7 +181,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 ## drawing
 
 - [>] (main, 2027-01-01; isolated branch `codex/notes-drawing`) **D317 first — Anno 117 AshDensity cover; SnowDrift is unresolved separate scope.** *Goal:* the viewer shows the proven ash cover on the ground. Keep D317 AshDensity-only; do not claim that Anno 117 has no lying-snow system: installed ambient data and `environment.fx` contain SnowDrift, but live pass binding and constant writers remain UNKNOWN. Do not implement SnowDrift until that path is proven in a separate scope. *Files:* `rust/render` and drawing-owned `rust/app/src` modules only. *Known:* `ANNO117-06-ATMOSPHERE.md`, Job 317, is a lead; confirm its writer, shipped inputs and shader path in today's game. Do not invent the still-UNKNOWN inputs. *Check:* one commit for this slice, Rust tests that belong to it, fmt, changed-crate Clippy, workspace check and offline build; no viewer run. *Result:* main and checks; request any `main.rs` module line from main.
-- [w] **D319 next — build-mode tint rendering.** *Goal:* drawn build states use only the proven game colours/strengths. *Files:* `rust/render` and drawing-owned app modules; not `desk/`. *Known:* Job 319's main re-read and per-game notes confirm only packed-word writer routes: 1800 `node+0xac` load→spill→stage; 117 manager table groups techniques 0/1 and 18/20 and the default `node+0x8c` source for those groups. WRONG, 2027-01-01, main (GPT-6 Luna, Max). The older `[arg4+0x30]` description confused an integer with a later list entry. See D319 in `ANNO117-06-SHADERS.md` for the selected entry and one conditional writer. The active request, window action/state inputs, files reader contract, full pass bind/resource/state contract, runtime activation and live-frame proof remain UNKNOWN. No rendering implementation is claimed. *Check:* separate commit; preserve unknown states/pulse rules; fmt, Clippy, workspace check and offline build. *Result:* main/checks; window owns state/action inputs.
+- [w] **D319 next — build-mode tint rendering.** *Goal:* drawn build states use only the proven game colours/strengths. *Files:* `rust/render` and drawing-owned app modules; not `desk/`. *Known:* Job 319's main re-read and per-game notes confirm only packed-word writer routes: 1800 `node+0xac` load→spill→stage; 117 manager table groups techniques 0/1 and 18/20 and the default `node+0x8c` source for those groups. WRONG, 2027-01-01, main (Codex Astra, Extra High). The older `[arg4+0x30]` description confused an integer with a later list entry. See D319 in `ANNO117-06-SHADERS.md` for the selected entry and one conditional writer. The active request, window action/state inputs, files reader contract, full pass bind/resource/state contract, runtime activation and live-frame proof remain UNKNOWN. No rendering implementation is claimed. *Check:* separate commit; preserve unknown states/pulse rules; fmt, Clippy, workspace check and offline build. *Result:* main/checks; window owns state/action inputs.
 - [w] **D321 — Anno 1800 rail-crossing and rusty-rail visuals.** *Goal:* render the files helper's proven crossing and rail inputs, without choosing an asset by a viewer rule. *Files:* `rust/render` and drawing-owned app modules only. *Known:* Job 321 in `ANNO1800-TERRAIN-MAP.md` is a lead; wait for files' input contract. ParadeTrain spacing is NOT FOUND, so do not add spacing behavior. *Check:* separate commit and the drawing checks above. *Result:* main/checks; report any missing files-owned input.
 - [w] **D326 — Anno 117 generated grass.** *Goal:* draw island grass from the shipped terrain/PropSet inputs and engine quality rules. *Files:* `rust/render` and drawing-owned app modules only. *Known:* Jobs 205/326 in `ANNO117-06-SHADERS.md` are leads; re-confirm the input path and shader facts. *Check:* separate commit; retain unsupported/UNKNOWN fields as gaps; fmt, Clippy, workspace check and offline build. *Result:* main/checks; name any reader contract needed from files.
 - [w] **D327 — quay-edge walls and street ground paint.** *Goal:* show the proven quay edge and stop the street's ground paint at the game's boundary. *Files:* `rust/render` and drawing-owned app modules only. *Known:* Job 327 in `ground-water-and-placement.md` is a lead; re-confirm both games independently and wait for files' data contract. *Check:* separate commit, tests for the proven cases, fmt, Clippy, workspace check and offline build. *Result:* main/checks. Do not take Job 318 or 323 files owned by shows/window.
@@ -328,11 +334,11 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## files
 
-- [w] (main, 2027-01-01; isolated branch `codex/notes-files`) **F314 — Anno 1800 echo processing [BLOCKED, not complete].** *Goal:* proven sends/effects are represented in sound output. *Files:* `rust/sound` only. *Known:* checks (GPT-6 Luna, Max), 2027-01-01, rechecked current XML/archive listings but did not inspect the Init BNK payload; its blob-to-runtime mapping remains UNKNOWN. Current sources play Equaliser only. Delay core recurrence is readable; RoomVerb recurrence is PARTIAL/UNKNOWN. Do not extract the BNK or borrow the 117 twin. *Check:* no completion claim or feature merge until the 1800 mapping is proven; no code/tests were presented. *Result:* main/checks.
-- [x] (main (GPT-6 Luna, Max), 2027-01-01; C5 limited OK on `7c68f3eb` by checks (GPT-6 Luna, Max), separate-context/same-model) **F315 — Anno 117 ornament card text.** *Goal:* the card shows the text chosen by the game. *Files:* `rust/files/src/facts/` only. *Confirmed:* current installed tags/data for asset 93614 and today's reader/handler code agree with `description_of` selecting Standard.InfoDescription; no source change is needed. C5 accepted only this no-change reader finding; the current infotips template payload was not re-read, so the complete shipped card binding is not claimed. No tests/build. *Result:* main.
+- [w] (main, 2027-01-01; isolated branch `codex/notes-files`) **F314 — Anno 1800 echo processing [BLOCKED, not complete].** *Goal:* proven sends/effects are represented in sound output. *Files:* `rust/sound` only. *Known:* checks (Codex Astra, Extra High), 2027-01-01, rechecked current XML/archive listings but did not inspect the Init BNK payload; its blob-to-runtime mapping remains UNKNOWN. Current sources play Equaliser only. Delay core recurrence is readable; RoomVerb recurrence is PARTIAL/UNKNOWN. Do not extract the BNK or borrow the 117 twin. *Check:* no completion claim or feature merge until the 1800 mapping is proven; no code/tests were presented. *Result:* main/checks.
+- [x] (main (Codex Astra, Extra High), 2027-01-01; C5 limited OK on `7c68f3eb` by checks (Codex Astra, Extra High), separate-context/same-model) **F315 — Anno 117 ornament card text.** *Goal:* the card shows the text chosen by the game. *Files:* `rust/files/src/facts/` only. *Confirmed:* current installed tags/data for asset 93614 and today's reader/handler code agree with `description_of` selecting Standard.InfoDescription; no source change is needed. C5 accepted only this no-change reader finding; the current infotips template payload was not re-read, so the complete shipped card binding is not claimed. No tests/build. *Result:* main.
 - [w] **F316 — field names in research output.** *Goal:* formulas identify proven class fields rather than bare offsets. *Files:* `rust/research` only; current FIELDS tables in main's docs are read-only leads, not to be regenerated or overwritten. *Known:* files reports source commit `eb470a99` on `claude/files-4f133f`, but the installed research tool predates it and lacks `fields`; deployed output is not verified. *Check:* wait for the tool rebuild and required tests/fmt/Clippy/workspace check; no merge until verified. *Result:* main/checks.
 - [>] (main, 2027-01-01; isolated branch `codex/notes-files`) **F321 — rail data input.** *Goal:* the drawing owner receives only the shipped crossing/rusty-rail fields it needs. *Files:* `rust/files/src/quay_1800/rails.rs` and files-owned modules only. *Known:* Job 321 in `ANNO1800-TERRAIN-MAP.md` leaves the row filler and ParadeTrain spacing UNKNOWN; do not guess either. *Check:* separate commit for a proven missing reader only; tests, fmt, Clippy, workspace check and offline build. *Result:* main/checks and drawing with the exact contract.
-- [w] (C5 limited OK on unmerged `bda87f94` by checks (GPT-6 Luna, Max), separate-context/same-model) **F325 — sound-bank input for build actions [PARTIAL; metadata only].** *Goal:* window can map a proven action to the game's event/resource. *Files:* `rust/sound` and files-owned modules only; `desk/acts.rs` stays window-owned. *Reviewed:* the two event→bank/media metadata mappings only; this does not establish a build action's trigger, runtime playback, bank payload contents or Wwise behavior. Keep those gaps open; the job is not complete. *Check:* one commit per proven reader slice; tests, fmt, Clippy, workspace check and offline build. *Result:* main/checks and window.
+- [w] (C5 limited OK on unmerged `bda87f94` by checks (Codex Astra, Extra High), separate-context/same-model) **F325 — sound-bank input for build actions [PARTIAL; metadata only].** *Goal:* window can map a proven action to the game's event/resource. *Files:* `rust/sound` and files-owned modules only; `desk/acts.rs` stays window-owned. *Reviewed:* the two event→bank/media metadata mappings only; this does not establish a build action's trigger, runtime playback, bank payload contents or Wwise behavior. Keep those gaps open; the job is not complete. *Check:* one commit per proven reader slice; tests, fmt, Clippy, workspace check and offline build. *Result:* main/checks and window.
 - [w] **F-reader contracts for D317/D319/D326/D327, S318/S322/S323 and W318/W319/W320/W323/W324.** *Goal:* the named consumers can use existing game-data readers without duplicating parsing. *Files:* `rust/files` only; no code changes in this sweep. *Known:* the current findings are leads; report the exact existing reader or missing field to each consumer. This contract sweep excludes F321 and F325, which are separate reader jobs. A missing reader needs a new, specific job from main before implementation. *Check:* one short row per consumer: game, file/tag, reader address or exact missing field, and owner; leave evidence unconfirmed unless re-read in today's game. *Result:* main and the named consumer.
 
 - [x] (main, 2026-12-31, 21:50; nothing for you to do) The files of the patch finder (`rust/export/src/patched/`, `rust/files/src/inspect/changes.rs`, `unified.rs`, `rust/files/src/extract/versions.rs`) went to `window` for its job W39 (user: "we need to enhance it our patcher finder"): leave them alone until it is merged. Your idea of a record of each asset for the next patch is its part (f); it will ask you for F61's reader of assets in a stream.
@@ -606,18 +612,18 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
-- [>] main (GPT-6 Luna, Max), 2027-01-01. Research CLI changes merged as
-  `8628d43f`, approved by checks (GPT-6 Luna, Max), 2027-01-01. The two typos
+- [>] main (Codex Astra, Extra High), 2027-01-01. Research CLI changes merged as
+  `8628d43f`, approved by checks (Codex Astra, Extra High), 2027-01-01. The two typos
   `117 assset 144837` and `1800 fieldz` produce one line each and exit 2.
   Both games' accepted field output matches the preceding development build.
   The four 1800 and three 117 rejected rows now name the rejected field and
   report why. No tables changed. Examples merged as `d3c8e1c4`.
-- [x] main (GPT-6 Luna, Max), 2027-01-01. D317 and D319 documentation alone
-  reviewed by checks (GPT-6 Luna, Max), 2027-01-01 and merged in `1c667b86`,
+- [x] main (Codex Astra, Extra High), 2027-01-01. D317 and D319 documentation alone
+  reviewed by checks (Codex Astra, Extra High), 2027-01-01 and merged in `1c667b86`,
   `60bb7e6a` and `d44d9efe`. Main checked the colour list walk. Other
   raw evidence was checked by drawing and checks. The merge includes the
   old `e13ad760` in ancestry only. No superseded approval was restored.
-- [x] main (GPT-6 Luna, Max), 2027-01-01. On the app sources at `05d69fe1`
+- [x] main (Codex Astra, Extra High), 2027-01-01. On the app sources at `05d69fe1`
   the four separate ignored tests passed. The regenerated 3840×2400 overhead
   view matched 78/78 street tiles across 54 cell and rotation pairs in 92.83 s.
   The test input conversion preserved all 9,216,000 RGB pixels. Reference scene:
@@ -631,15 +637,15 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   matched falls and 219 and 40 unmatched falls on the same seven zero-worker
   rows. The GLB check passed in 259.18 s. Both files were byte-identical to the
   earlier exports. Repeat the gates when app inputs change. No install approval.
-- [>] main (GPT-6 Luna, Max), 2027-01-01. W318 help assertion passed on main.
-  S318 test only merged as `4d1613bd` after checks (GPT-6 Luna, Max), 2027-01-01
+- [>] main (Codex Astra, Extra High), 2027-01-01. W318 help assertion passed on main.
+  S318 test only merged as `4d1613bd` after checks (Codex Astra, Extra High), 2027-01-01
   cleared `956c2b9c`. No suppression of smoke. D317 evidence from `647f3602`
   integrated alone as `80c52c9f` after the same review. The three Anno 117 ash
   records overlap just one explicit phase sequence. Checked by drawing, files and
   checks, not re-read in full by main. Runtime inheritance and rendering remain open.
   The seven zero-worker tree cases are Anno 1800 assets 100806, 100807, 24860,
   2396 and 24657, and Anno 117 assets 31752 and 31761. Check repeatability.
-- [>] main (GPT-6 Luna, Max), 2027-01-01. Recovered the street-test recipe from
+- [>] main (Codex Astra, Extra High), 2027-01-01. Recovered the street-test recipe from
   drawing's project record. This supersedes the missing coordinate and scene
   assumptions below. The original image is missing. The fixture is 2,084 bytes,
   78 cells, `st_1800.annoscene.json`. Use `--short --still people --dots 3840x2400
@@ -647,16 +653,16 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   to uncompressed BGRA TGA without changing pixels. Set `ANNO_FROM=1977,1343,57.4`.
   The default `st_top.tga` is the wrong camera. Keep any rerun separate from the
   historical 77/78 result.
-- [w] main (GPT-6 Luna, Max), 2027-01-01. The isolated street export test passed
+- [w] main (Codex Astra, Extra High), 2027-01-01. The isolated street export test passed
   on the pre-W318 binary in 260.28 s. Anno 1800 had 36 building pieces and maximum
   bounds difference 0.0040. Anno 117 had 202 pieces, four bends and maximum difference
   0.0000 as printed. Both had zero pieces left over. The export log still lists
   omitted animation and material details. Repeat on the final tree.
-- [x] F314 evidence only, merged as `8f82b8e4`, reviewed by checks (GPT-6 Luna, Max),
+- [x] F314 evidence only, merged as `8f82b8e4`, reviewed by checks (Codex Astra, Extra High),
   2027-01-01, not re-read by main. Echo binding and playback remain open. W320
-  correction merged as `7e9e4b5f`, reviewed by main (GPT-6 Luna, Max), 2027-01-01.
+  correction merged as `7e9e4b5f`, reviewed by main (Codex Astra, Extra High), 2027-01-01.
   The rounding flag remains unresolved. These are documentation changes only.
-- [>] main (GPT-6 Luna, Max), 2027-01-01. C5 review by checks (GPT-6 Luna, Max),
+- [>] main (Codex Astra, Extra High), 2027-01-01. C5 review by checks (Codex Astra, Extra High),
   2027-01-01 supersedes the pending reviews below. OK for D317 reader inventory
   in `78e50fdc` and `49c39484` only, and for the S323 constructor correction in
   `805bc0bf` only. These checks were not repeated by main. The clock consumers
@@ -664,29 +670,29 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   Shows removed the three unrelated file changes in `bf5052bb`. S318 smoke
   suppression went BACK because the test did not prove scheduling. Review the
   replacement test separately. No blanket approval for the branch.
-- [x] F325 metadata only, merged `ad46ac11` as `3434c466`. Checks (GPT-6 Luna, Max),
+- [x] F325 metadata only, merged `ad46ac11` as `3434c466`. Checks (Codex Astra, Extra High),
   2027-01-01 verified the two installed mappings, not repeated by main. Playback,
   triggers and bank payloads remain open.
 - [>] W318 local help only, merged `3e57a9ee` as `d0f070a7`, OK by checks
-  (GPT-6 Luna, Max), 2027-01-01. No refund or stock behavior included.
+  (Codex Astra, Extra High), 2027-01-01. No refund or stock behavior included.
   BACK on W319 missing refusal feedback, W320 unproven rounding, W323 discarded
   fractional time at low speed and W324 missing supplier coverage. W325 awaits
   a hand-in. Preserve the window worktree's local edits.
-- [w] main (GPT-6 Luna, Max), 2027-01-01. On the pre-W318 test binary from
+- [w] main (Codex Astra, Extra High), 2027-01-01. On the pre-W318 test binary from
   `fadf3243`, the isolated tree test passed in 28.60 s. The log covers 20 Anno
   1800 and 19 Anno 117 rows, with 791 and 219 matched falls respectively.
   Seven rows with no workers account for 220 and 40 unmatched falls. The assertion
   admits zero workers, so these cases need separate investigation. The street
   picture still needs its matching scene, overhead TGA and starting coordinates.
-- [>] main (GPT-6 Luna, Max), 2027-01-01: C5 separate-context review by checks
-  (GPT-6 Luna, Max; same model, not an independent-model review) gave limited OK to
+- [>] main (Codex Astra, Extra High), 2027-01-01: C5 separate-context review by checks
+  (Codex Astra, Extra High; same model, not an independent-model review) gave limited OK to
   F315 `7c68f3eb` (no-change reader finding only) and F325 `bda87f94` (metadata
   mappings only); card binding and playback/Wwise behavior remain unproven. BACK on
   e13ad760 for the reader-field inventory and malformed commit body; corrected both,
   re-review pending. D317/D319 commits
   `82a03ee7` and `ad9ef6b3` remain evidence-only; no viewer code changed, neither feature
   is complete; the files contract remains queued after F314.
-- [w] main (GPT-6 Luna, Max), 2027-01-01: checks (GPT-6 Luna, Max) returned S323 docs
+- [w] main (Codex Astra, Extra High), 2027-01-01: checks (Codex Astra, Extra High) returned S323 docs
   commit `c300d0fe` as BACK for the Anno 1800 constructor-default wording.
   Shows corrected it in `805bc0bf` on `codex/notes-shows`; C5 re-review is pending.
   Checks reports the current-exe constructor proof; not re-read by main. The later
@@ -696,7 +702,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   `docs/shared/plans/work-lists.md`; the owner was asked to merge current main and
   resolve only those docs. The `notes-files`, `notes-drawing`, and `notes-window`
   previews are clean. No branch was merged by main.
-- [w] main (GPT-6 Luna, Max), 2027-01-01: **v0.0.20 gate recheck.** The 02:12
+- [w] main (Codex Astra, Extra High), 2027-01-01: **v0.0.20 gate recheck.** The 02:12
   queued run has completed. `quietly.log` records the merged-main workspace check
   exit 0 at 02:58:51; the combined must-run test command exit 101 at 02:15:40, so
   that invocation does not clear the three final-tree tests. The release

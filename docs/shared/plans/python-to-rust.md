@@ -734,7 +734,7 @@ and restarts use their own `self.lived`. This daylight output wraps and cannot s
 GAME time for animation. S323 still needs separate GAME and REAL routing. Engine pause activation,
 alternate tick modes, protected mappings and UI clocks remain UNKNOWN here.
 
-shows (GPT-6 Luna, Max), 2027-01-01
+shows (Codex Astra, Extra High), 2027-01-01
 
 **Graphics settings: all of it ONLY IN RUST.** Python has no such panel; it drew with the games' best levels, typed in. The rows come from
 the menus of the game at run time, and start with the levels of its engine.ini. In Rust these do something:
