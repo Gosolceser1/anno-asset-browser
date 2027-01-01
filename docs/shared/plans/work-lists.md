@@ -35,6 +35,25 @@ boundaries, but GPT-6 may do both research and implementation; no job waits for 
 until confirmed in the current game exe/data. `checks` is a separate-context, same-model review, not a different-model
 check.
 
+### Active team for 2027-01-01
+
+Main coordinates four helpers. The ownership table below still identifies each file.
+Shows also covers the window queue, in separate commits. Only checks reviews for merge.
+Keep the older window worktree intact while reconciling its pending changes.
+
+| Chat | Working branch | Assignment and handoff |
+|---|---|---|
+| main | `main` | Queue builds and isolated tests, record verdicts, merge approved work and hold installation until the final checks pass. |
+| drawing | `codex/notes-drawing` | D317, check ash inputs and missing defaults in the Anno 117 atmosphere map. Send the verified fields and remaining gaps to files and checks. |
+| files | `codex/files-f325` | F325 metadata, F314 sound reader and corrections in `docs/shared/fixes/sound.md`, then D317 phase coverage. Keep playback separate from metadata evidence. |
+| shows | `codex/notes-shows` | S318 smoke timing and behavioral tests, S322 and S323 evidence. Review W318–W325 separately before taking over window changes. |
+| checks | `codex/notes-checks` | C5, verify each submitted diff against its base and both games, then send scoped OK or BACK to main and the owner. |
+
+Use the existing `notes-<chat>` worktrees for helpers. Each chat has one active
+scratch folder under Temp, `anno-<chat>` except for shows, which keeps
+`opencode/notes-shows`. Use the main installation of `tools/dev` from each worktree.
+Send each hand-in to main and checks. Keep review and implementation in separate contexts.
+
 **How a note is signed.** Name, model and effort in brackets, then the date: `main (Fable 5.2, Max), 2026-12-31`;
 `confirmed 2026-12-31 by checks (Opus 5.6, Medium)`; `WRONG, 2026-12-31, drawing (Opus 5.6, Medium): <what stands there>`;
 `deepseek (DeepSeek V4.1 Flash, Max), 2026-12-31`; what a subagent read and its parent did not read again: `deepseek's subagent,
@@ -549,6 +568,28 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+- [>] main (GPT-6 Luna, Max), 2027-01-01. C5 review by checks (GPT-6 Luna, Max),
+  2027-01-01 supersedes the pending reviews below. OK for D317 reader inventory
+  in `78e50fdc` and `49c39484` only, and for the S323 constructor correction in
+  `805bc0bf` only. These checks were not repeated by main. The clock consumers
+  and the ash pass remain open. Exclude the obsolete `e13ad760` hand-in.
+  Shows removed the three unrelated file changes in `bf5052bb`. S318 smoke
+  suppression went BACK because the test did not prove scheduling. Review the
+  replacement test separately. No blanket approval for the branch.
+- [x] F325 metadata only, merged `ad46ac11` as `3434c466`. Checks (GPT-6 Luna, Max),
+  2027-01-01 verified the two installed mappings, not repeated by main. Playback,
+  triggers and bank payloads remain open.
+- [>] W318 local help only, merged `3e57a9ee` as `d0f070a7`, OK by checks
+  (GPT-6 Luna, Max), 2027-01-01. No refund or stock behavior included.
+  BACK on W319 missing refusal feedback, W320 unproven rounding, W323 discarded
+  fractional time at low speed and W324 missing supplier coverage. W325 awaits
+  a hand-in. Preserve the window worktree's local edits.
+- [w] main (GPT-6 Luna, Max), 2027-01-01. On the pre-W318 test binary from
+  `fadf3243`, the isolated tree test passed in 28.60 s. The log covers 20 Anno
+  1800 and 19 Anno 117 rows, with 791 and 219 matched falls respectively.
+  Seven rows with no workers account for 220 and 40 unmatched falls. The assertion
+  admits zero workers, so these cases need separate investigation. The street
+  picture still needs its matching scene, overhead TGA and starting coordinates.
 - [>] main (GPT-6 Luna, Max), 2027-01-01: C5 separate-context review by checks
   (GPT-6 Luna, Max; same model, not an independent-model review) gave limited OK to
   F315 `7c68f3eb` (no-change reader finding only) and F325 `bda87f94` (metadata
