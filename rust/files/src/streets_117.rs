@@ -29,6 +29,7 @@ use crate::street_bend::{Bend, Lengths, Stretch};
 mod fan_rules;
 mod fans;
 mod nets;
+mod wedges;
 
 use fan_rules::Rule;
 use fans::{INNER, OUTER};
@@ -94,6 +95,8 @@ const STRAIGHT: usize = 0;
 /// `_o`: a set of pieces that has it uses it for 3 eighths. No street of the game does.
 const WIDE_BEND: usize = 18;
 const ALONE: usize = 22;
+/// The `MeshGraphType` of what alone lies above the ground.
+const AQUEDUCT: &str = "Aqueduct";
 fn float(program: &Program, at: u64, code: &[u8], place: usize) -> Option<f64> {
     let way = i32::from_le_bytes(code.get(place..place + 4)?.try_into().ok()?);
     let from = (at + place as u64 + 4).checked_add_signed(way.into())?;
@@ -269,6 +272,14 @@ struct Street {
     gate: Option<Gate>,
     /// What the game shows of it on the mouse, before it is pulled.
     preview: String,
+    /// What lies between it and a house where it runs slanted.
+    wedges: Option<wedges::Files>,
+    /// How high above flat ground an aqueduct lies: `MinimumHeight` of its `AqueductHeightLimits` (reader 0x142a62200), which the
+    /// program adds to the height of the ground (0x142ec3f5b, 0x142ec4034). What it adds for a slope is 0 there.
+    high: Option<f64>,
+    /// What of its own kind takes its place where a street goes through it: `CrossingReplacements/Street/Style` (reader
+    /// 0x1426f2540).
+    at_street: Option<i64>,
 }
 
 /// A piece, with where it stands; x and z in tiles.
@@ -302,6 +313,8 @@ pub struct Streets {
     nets: Vec<(String, Numbers)>,
     /// None: NOT FOUND in the shader, and the pieces across a corner stand on a straight line.
     lengths: Option<Lengths>,
+    /// None: NOT FOUND in the program, and no wedge is laid.
+    wedges: Option<wedges::Numbers>,
     all: HashMap<i64, (Street, Set)>,
 }
 
@@ -533,13 +546,17 @@ impl Streets {
     /// From assets.xml, the *text*. None: not readable.
     pub fn read(text: &[u8], game: &Game) -> Option<Self> {
         const NAME: &str = "meshgraphstyle";
+        const DUCT: &str = "aqueductsegment";
         let usual = inherited::usual(game, &[NAME])?;
+        let streets = inherited::usual(game, &["street"])?;
+        let ducts = inherited::usual(game, &[DUCT])?;
         let rest = inherited::defaults(game)?;
         let rest = inherited::default(&rest, "defaultvalues", NAME);
         let mut assets = Assets::read(text, b"<TileSetCfgFolder>")?;
         assets.with_templates(&usual, |_| true);
         let mut found = Self { nets: Numbers::read(game).unwrap_or_default(), ..Self::default() };
         found.lengths = Lengths::read(game);
+        found.wedges = Program::open(&game.exe()).ok().and_then(|own| wedges::numbers(&own));
         for line in assets.with_tag() {
             let Some(own) = assets.whole(&line, &[NAME], &usual) else { continue };
             let kind = Some(own.value("meshgraphtype")).filter(|own| !own.is_empty());
@@ -557,10 +574,22 @@ impl Streets {
             let preview = preview.into_iter().find(|own| !own.is_empty());
             let preview = preview.map(|own| resolved("", own)).unwrap_or_default();
             let sets: Vec<(i64, String)> = skins().filter_map(one).collect();
+            let street = assets.whole(&line, &["street"], &streets);
+            let street = street.as_ref().and_then(|own| own.child("perskinconfig"));
+            let wedges = street.into_iter().flat_map(|own| &own.children).find_map(wedges::files);
             let Some((_, folder)) = sets.first() else { continue };
             let set = Set::read(folder, &found.nets[net].1, game);
+            let high = assets.whole(&line, &[DUCT], &ducts);
+            let high = high.as_ref().and_then(|own| own.child("aqueductheightlimits"));
+            let high = high.and_then(|own| own.value("minimumheight").trim().parse().ok());
             let gate = Gate::of(&own);
-            found.all.insert(line[0], (Street { sets, net, gate, preview }, set));
+            let crossed = own.child("crossingreplacements").and_then(|own| own.child("street"));
+            let at_street = crossed.and_then(|own| own.value("style").trim().parse().ok());
+            let at_street = at_street.filter(|own| *own != 0);
+            found.all.insert(
+                line[0],
+                (Street { sets, net, gate, preview, wedges, high, at_street }, set),
+            );
         }
         Some(found)
     }
@@ -580,6 +609,11 @@ impl Streets {
     /// The number of the net that a street is of: only links of one net meet.
     pub fn net(&self, street: i64) -> Option<usize> {
         Some(self.all.get(&street)?.0.net)
+    }
+
+    /// The gate that the settings name for a wall or hedge where a street goes through it.
+    pub fn gate_for(&self, wall: i64) -> Option<i64> {
+        self.all.get(&wall)?.0.at_street.filter(|own| self.is_gate(*own))
     }
 
     /// Whether a gate stands on its links instead of straight pieces.
@@ -606,8 +640,41 @@ impl Streets {
                 self.lay_net(numbers, &links, &mut found, &mut notes);
             }
         }
+        for own in &mut found.pieces {
+            let street = &self.all[&own.street].0;
+            let Some(high) = street.high else {
+                if self.nets[street.net].0 == AQUEDUCT {
+                    let why = "NOT FOUND in the settings, it lies on the ground";
+                    notes.insert(format!("how high the aqueduct {} lies is {why}", own.street));
+                }
+                continue;
+            };
+            own.place.position[1] += high;
+            own.bend.iter_mut().for_each(|own| own.high = high);
+        }
         found.notes = notes.into_iter().collect();
         found.notes.sort();
+        found
+    }
+
+    /// The wedges between slanted *links* and the tiles that are *built* on, by the corner of each with the lowest x and z.
+    /// The links as for `lay`.
+    pub fn beside(&self, links: &[Link], built: &HashSet<[i64; 2]>) -> Way {
+        let mut found = Way::default();
+        let files = |street: i64| self.all.get(&street)?.0.wedges.as_ref();
+        let links: Vec<Link> =
+            links.iter().filter(|own| files(own.street).is_some()).copied().collect();
+        if links.is_empty() || built.is_empty() {
+            return found;
+        }
+        let Some(numbers) = &self.wedges else {
+            found.notes.push(
+                "how the ground between a slanted street and a house lies is NOT FOUND".into(),
+            );
+            return found;
+        };
+        let piece = |(street, cfg, place)| Piece { street, cfg, place, bend: None };
+        found.pieces.extend(wedges::laid(&links, built, numbers, files).into_iter().map(piece));
         found
     }
 
@@ -720,6 +787,7 @@ impl Streets {
                             end: to,
                             begins: all.step(begins),
                             whole,
+                            high: 0.0,
                         });
                         found.pieces.push(Piece { street, cfg, place, bend });
                     }
@@ -1158,12 +1226,15 @@ mod tests {
         }
     }
 
-    /// Every wall, hedge, aqueduct and canal in every shape: the way is covered from end to end, and where it is not it says
-    /// so. The gates stand in the middle of theirs. With ANNO_STREET that one is drawn as letters.
+    /// Every wall, hedge, aqueduct and canal in every shape: what is laid hangs together and reaches every end, unless the log
+    /// says which piece is missing or a gate leaves its opening. Along the links it prints how much is bare: a row cuts the
+    /// corner there. With ANNO_STREET that one is drawn as letters.
     #[test]
     #[ignore = "needs the game: ANNO_117"]
     fn walls_and_hedges_close() {
         const FINE: f64 = 20.0;
+        // Of a tile: what a loose stone covers at most.
+        const LOOSE: f64 = 0.15;
         let drawn: Option<i64> = std::env::var("ANNO_STREET").ok().map(|own| own.parse().unwrap());
         let game = Game::open(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
         let text = game.bytes(catalogue::sources(game.which).assets).unwrap();
@@ -1172,6 +1243,7 @@ mod tests {
             println!("NET {name}: {:?}", own.net);
         }
         let mut known = HashMap::<String, Vec<[[f64; 2]; 3]>>::new();
+        let (mut open, mut asked, mut largest) = (Vec::new(), 0, 0);
         for street in all.all().into_iter().filter(|own| all.net(*own) != Some(0)) {
             let (own, _) = &all.all[&street];
             let net = &all.nets[own.net].0;
@@ -1190,6 +1262,19 @@ mod tests {
                 let links = links(&lines, street);
                 let way = all.lay(&links);
                 let over = covered(&way, &game, &mut known, FINE);
+                if way.notes.is_empty() && own.gate.is_none() {
+                    asked += 1;
+                    // The wall itself is one part, and leads to every end. What lies beside it are loose stones.
+                    let apart = parts(&over);
+                    let ends = ends(&links);
+                    let wall = &apart[0];
+                    let lacks = ends.iter().filter(|own| !is_near(wall, **own, FINE)).count();
+                    let loose = apart[1..].iter().map(Over::len).max().unwrap_or(0);
+                    largest = largest.max(loose);
+                    if lacks > 0 || loose as f64 > LOOSE * FINE * FINE {
+                        open.push((street, name, wall.len(), loose, lacks));
+                    }
+                }
                 let (mut bare, mut many) = (0, 0);
                 for own in cut(&links) {
                     let long = apart(own.from, own.to);
@@ -1220,6 +1305,103 @@ mod tests {
                 }
             }
         }
+        println!("{asked} asked, open: {}, largest loose part {largest}", open.len());
+        open.iter().for_each(|own| println!("  open: {own:?}"));
+        assert!(asked > 0 && open.is_empty(), "{} of {asked}", open.len());
+    }
+
+    /// Every aqueduct lies as high as its settings say, bends too, and nothing else is raised; and which wall names a gate.
+    #[test]
+    #[ignore = "needs the game: ANNO_117"]
+    fn aqueducts_lie_high_and_walls_have_gates() {
+        let game = Game::open(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
+        let text = game.bytes(catalogue::sources(game.which).assets).unwrap();
+        let all = Streets::read(&text, &game).unwrap();
+        let mut found = BTreeMap::new();
+        for street in all.all() {
+            let (own, _) = &all.all[&street];
+            let is_duct = all.nets[own.net].0 == AQUEDUCT;
+            assert_eq!(own.high.is_some(), is_duct, "{street}");
+            let high = own.high.unwrap_or(0.0);
+            for (name, lines) in shapes() {
+                for own in all.lay(&links(&lines, street)).pieces {
+                    assert_eq!(own.place.position[1], high, "{street} {name}");
+                    assert!(own.bend.is_none_or(|own| own.high == high), "{street} {name}");
+                }
+            }
+            if is_duct {
+                found.insert(street, high);
+            }
+        }
+        println!("aqueducts: {found:?}");
+        // A wall of stone names the gate of stone, and no street or gate has one.
+        let gates: BTreeMap<_, _> =
+            all.all().into_iter().filter_map(|own| Some((own, all.gate_for(own)?))).collect();
+        println!("gates where a street goes through: {gates:?}");
+        assert_eq!(gates.get(&27889), Some(&27888));
+        assert!(gates.keys().all(|own| all.net(*own) != Some(0) && !all.is_gate(*own)));
+        assert!(found.len() > 1 && found.values().all(|own| *own > 1.0));
+    }
+
+    /// The ground between a slanted street and a house: what the settings name is shipped, and lies in the empty triangle.
+    #[test]
+    #[ignore = "needs the game: ANNO_117"]
+    fn wedges_lie_beside_slanted_streets() {
+        let game = Game::open(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
+        let text = game.bytes(catalogue::sources(game.which).assets).unwrap();
+        let all = Streets::read(&text, &game).unwrap();
+        println!("{:?}", all.wedges);
+        let have: Vec<i64> =
+            all.all().into_iter().filter(|own| all.all[own].0.wedges.is_some()).collect();
+        println!("{} with wedges: {have:?}", have.len());
+        assert!(!have.is_empty());
+        let built: HashSet<[i64; 2]> = (1..6).map(|x| [x, x + 2]).collect();
+        for street in have {
+            let files = all.all[&street].0.wedges.as_ref().unwrap();
+            assert!(files.iter().all(|own| game.has(own)), "{street}: {files:?}");
+            let way = all.beside(&links(&[vec![[0.0, 0.0], [7.0, 7.0]]], street), &built);
+            assert!(way.notes.is_empty() && way.pieces.len() > 4, "{street}: {way:?}");
+            for own in &way.pieces {
+                // Its middle lies between the street and the houses above it.
+                let [x, _, z] = own.place.position;
+                assert!(z - x > 0.3 && z - x < 1.7, "{street}: {own:?}");
+            }
+        }
+    }
+
+    /// Where only one link comes to.
+    fn ends(links: &[Link]) -> Vec<[f64; 2]> {
+        let all =
+            || links.iter().filter(|own| own.from != own.to).flat_map(|own| [own.from, own.to]);
+        all().filter(|at| all().filter(|own| own == at).count() == 1).collect()
+    }
+
+    /// A tenth of a tile is no gap: the spots are a twentieth.
+    fn around([x, z]: [i32; 2]) -> impl Iterator<Item = [i32; 2]> {
+        (-2..=2).flat_map(move |a| (-2..=2).map(move |b| [x + a, z + b]))
+    }
+
+    fn is_near(over: &Over, at: [f64; 2], fine: f64) -> bool {
+        around(at.map(|own| (own * fine).floor() as i32)).any(|own| over.contains_key(&own))
+    }
+
+    /// The parts it falls into, the largest first.
+    fn parts(over: &Over) -> Vec<Over> {
+        let (mut seen, mut all) = (HashSet::new(), Vec::new());
+        for first in over.keys() {
+            let (mut next, mut part) = (vec![*first], Over::new());
+            while let Some(own) = next.pop() {
+                if let Some(many) = over.get(&own).filter(|_| seen.insert(own)) {
+                    part.insert(own, *many);
+                    next.extend(around(own));
+                }
+            }
+            if !part.is_empty() {
+                all.push(part);
+            }
+        }
+        all.sort_by_key(|own| std::cmp::Reverse(own.len()));
+        all
     }
 
     type Over = BTreeMap<[i32; 2], usize>;

@@ -36,6 +36,12 @@ fn plots(shelf: &Shelf, all: &[(&str, Place)]) -> Vec<(usize, Tile)> {
     found
 }
 
+/// The middles of the tiles under what *stands* in a scene, in the space of the game.
+pub fn built(shelf: &Shelf, stands: &[Stand]) -> Vec<[f64; 2]> {
+    let all: Vec<_> = stands.iter().map(|own| (own.cfg.as_str(), own.place())).collect();
+    plots(shelf, &all).into_iter().map(|own| own.1.middle).collect()
+}
+
 /// All tiles between those of a scene and its streets too, so that all stands on one piece of ground: OURS, as in the
 /// game the island is everywhere. The line around them is the shortest one. All lie on the grid of the first: plots with
 /// an odd and an even number of tiles lie half a tile apart, and who asks for a tile (`Laid::grows`) knows one grid.
