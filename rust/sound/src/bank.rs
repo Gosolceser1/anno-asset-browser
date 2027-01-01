@@ -198,7 +198,7 @@ pub struct Source {
     pub media: u32,
     /// Seconds of the source that plays nothing.
     pub silence: Option<f64>,
-    /// Anno 117: its file lies in the folder of a language.
+    /// Its file lies in the folder of a language (0x14401b5fb of Anno1800.exe puts that before the name).
     pub is_speech: bool,
     /// Anno 117: it shakes the gamepad and sounds nowhere.
     pub is_motion: bool,

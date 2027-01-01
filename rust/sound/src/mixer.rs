@@ -126,8 +126,8 @@ impl Mixer {
         }
         let far: Vec<_> = self.active.iter().map(|own| self.ears.far(&own.own.place)).collect();
         let playing = self.active.iter().zip(heard).zip(far).map(|((own, now), far)| Playing {
-            // One that was stopped fades out and is not counted.
-            groups: if own.ends { &[] } else { &own.own.voice.groups },
+            // One that was stopped fades out and is not counted, nor one that others are played for.
+            groups: if own.ends || !now.is_there { &[] } else { &own.own.voice.groups },
             below: own.own.voice.below,
             rank: own.own.voice.rank.at(far),
             life: &own.own.life,

@@ -537,9 +537,9 @@ the scene, which grows to the longest way.
   none is left over. Anno 1800: 36 pieces of the building and one picture of the street, largest difference 0.004 m, which is the step of ours. Anno 117: 202
   pieces of the building and 10 files of the street, difference 0.0000. Both opened in Blender 5.3 and looked at; they took 3,440 MB and 4,969 MB. NOT
   checked: a whole town (Blender's memory), a street that is mirrored or stretched.
-- OPEN: bends of the streets of Anno 117 (they come with `Piece.bend`), painted trees of a scene, and the rails of Anno 1800, whose picture is not the
+- OPEN (the bends of the streets of Anno 117 stood here too: FIXED 2026-12-31, next entry): painted trees of a scene, and the rails of Anno 1800, whose picture is not the
   right one yet.
-- FIXED 2026-12-31: a bend of a street of Anno 117 is in the GLB and in Blender as one sees it in the window. Before, its pieces were left out. Each piece
+- FIXED, files (Opus 5.6, Medium), 2026-12-31: a bend of a street of Anno 117 is in the GLB and in Blender as one sees it in the window. Before, its pieces were left out. Each piece
   that is laid along the curve goes in as a mesh of its own (`bent` in `app/src/desk/export.rs`, handed over as `Order::meshes`), made by the same function as
   for the picture (`streets::bent`, `files/src/street_bend.rs`). CHECKED with the same scenes: Anno 117 202 pieces of the building, 8 files of the street,
   4 bends of 4 pieces, none missing, none left over, difference 0.0000 m; Anno 1800 (no bends) as before, 0.0040 m. A decal of a bend is put at the

@@ -6,6 +6,7 @@ use crate::around::{Known, States};
 use crate::bank::{Bank, Source, Unsaid};
 use crate::chance::Numbers;
 use crate::cone;
+use crate::crowd;
 use crate::curves::Values;
 use crate::ear::Hearing;
 use crate::filter;
@@ -106,6 +107,10 @@ pub trait Rules: Send + Sync {
     /// What the game tells the sounds of an asset while that happens to it.
     fn values(&self, _guid: i64, _what: What) -> Values {
         Values::default()
+    }
+    /// What one sound is told that stands for several objects whose sounds are told these.
+    fn together(&self, all: &[&Values]) -> Values {
+        crowd::told(all)
     }
     /// The sound with which a volcano erupts, and what all sounds are told while it does. None: the game has none, or it is
     /// not found.

@@ -379,10 +379,42 @@ impl RowTrack {
     }
 }
 
-/// One play of an event.
+/// Gives what begins at that second; None: nothing now.
+pub type Next = Box<dyn FnMut(f64) -> Option<Timeline> + Send>;
+
+/// One play after the other, each of an event of its own.
+struct Later {
+    /// Seconds between the end of one and the next.
+    delay: f64,
+    next: Next,
+    now: Option<Box<Timeline>>,
+    /// From then on the next one may begin.
+    ready: f64,
+    /// So far it was asked.
+    asked: f64,
+}
+
+impl Later {
+    fn pull(&mut self, until: f64, out: &mut Vec<Placed>) {
+        if let Some(own) = &mut self.now {
+            out.extend(own.pull(until));
+            let Some(end) = own.end().filter(|&end| end < until) else { return };
+            (self.now, self.ready) = (None, end + self.delay);
+        }
+        let at = self.ready.max(self.asked);
+        if at < until {
+            self.now = (self.next)(at).map(Box::new);
+            out.extend(self.now.iter_mut().flat_map(|own| own.pull(until)));
+        }
+        self.asked = until;
+    }
+}
+
+/// One play of an event, or of one after the other.
 pub struct Timeline {
     play: Play,
     tracks: Vec<Track>,
+    later: Option<Later>,
 }
 
 impl Timeline {
@@ -397,18 +429,30 @@ impl Timeline {
         let play = Play { engine, clips, owner };
         let tracks = own.items.iter().map(|(wait, own)| Track::new(own, start + wait, &play));
         let tracks = tracks.collect();
-        Self { play, tracks }
+        Self { play, tracks, later: None }
+    }
+
+    /// What *next* gives each time that the one before it is over for *delay* seconds. It never ends.
+    pub fn again(delay: f64, next: Next) -> Self {
+        let clips: Clips = Arc::new(|_| None);
+        let play = Play { engine: None, clips, owner: Owner::default() };
+        let later = Later { delay, next, now: None, ready: 0.0, asked: 0.0 };
+        Self { play, tracks: Vec::new(), later: Some(later) }
     }
 
     /// What begins before *until* and was not given yet.
     pub fn pull(&mut self, until: f64) -> Vec<Placed> {
         let mut out = Vec::new();
         self.tracks.iter_mut().for_each(|own| own.pull(until, &self.play, &mut out));
+        self.later.iter_mut().for_each(|own| own.pull(until, &mut out));
         out
     }
 
     /// When all of it ends; None: that is not known yet, or never.
     pub fn end(&self) -> Option<f64> {
+        if self.later.is_some() {
+            return None;
+        }
         let ends = self.tracks.iter().map(|own| own.end().filter(|_| !own.is_endless()));
         ends.reduce(|last, own| Some(last?.max(own?))).unwrap_or(Some(0.0))
     }
@@ -439,6 +483,21 @@ pub(crate) mod tests {
         assert_eq!(starts(&mut own, 1.6), [0.5, 1.5]);
         assert_eq!((own.end(), starts(&mut own, 9.0)), (None, vec![2.5]));
         assert_eq!(own.end(), Some(3.5));
+    }
+
+    #[test]
+    fn what_comes_again_waits_for_the_last_one() {
+        // Each comes half a second after it was asked for and is a second long; nothing is there before 1.0.
+        let next: Next = Box::new(|at| {
+            let engine = Arc::new(Engine::seeded(numbers(), 3));
+            let own = Playback { items: vec![(0.5, voice(1))], notes: vec![] };
+            let clips: Clips = Arc::new(|_| Some(Clip::silence(1.0)));
+            (at >= 1.0).then(|| Timeline::new(&own, at, Some(engine), clips, Owner::default()))
+        });
+        let mut own = Timeline::again(2.0, next);
+        let blocks = (1..=100).map(|own| f64::from(own) / 10.0);
+        let found: Vec<f64> = blocks.flat_map(|until| starts(&mut own, until)).collect();
+        assert_eq!((found, own.end()), (vec![1.5, 5.0, 8.5], None));
     }
 
     #[test]
