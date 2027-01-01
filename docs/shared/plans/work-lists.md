@@ -562,6 +562,11 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   Shows corrected it in `805bc0bf` on `codex/notes-shows`; C5 re-review is pending.
   Checks reports the current-exe constructor proof; not re-read by main. The later
   alternate-view override and S323 consumer/runtime behavior remain unverified.
+  Main's read-only `premerge.sh` preview finds conflicts on `codex/notes-shows` in
+  `docs/README.md`, `docs/anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md`, and
+  `docs/shared/plans/work-lists.md`; the owner was asked to merge current main and
+  resolve only those docs. The `notes-files`, `notes-drawing`, and `notes-window`
+  previews are clean. No branch was merged by main.
 - [w] main (GPT-6 Luna, Max), 2027-01-01: **v0.0.20 gate recheck.** The 02:12
   queued run has completed. `quietly.log` records the merged-main workspace check
   exit 0 at 02:58:51; the combined must-run test command exit 101 at 02:15:40, so
