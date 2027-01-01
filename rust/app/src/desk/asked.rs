@@ -9,7 +9,7 @@ use anno_files::extract::islands::FOLDER as UNPACKED;
 use anno_files::extract::{Choice, PROFILES, Profile, check, free_on, is_in_game, made, sizes};
 use anno_files::inspect::{self, Audit, Layer, SUMS};
 use anno_files::mounts::Mounts;
-use anno_files::scene::{self, SCENE, SUFFIX};
+use anno_files::scene::{Kept, SCENE, SUFFIX};
 use anno_files::sequence::Play;
 
 use super::command::{ASKS as NAME, chosen};
@@ -359,7 +359,8 @@ fn answer(
         // A scene as the window saves it, or a third word: the .rdm that alone is wanted.
         "glb" if about(0)?.ends_with(SUFFIX) => {
             let text = fs::read_to_string(about(0)?).map_err(|own| own.to_string())?;
-            let of = Of::Scene(scene::read(&text)?.1);
+            let own = Kept::read(&text)?;
+            let of = Of::Scene(own.stands, own.streets);
             exports(shelf, SCENE, (&of, Picks::default()), path(1)?, works)
         }
         "glb" => {

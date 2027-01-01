@@ -11,6 +11,7 @@ use crate::clip::{Clip, Frame};
 use crate::curves::{Curve, Drives};
 use crate::ear::{Hearing, Stands};
 use crate::filter::Chain;
+use crate::limits::Life;
 use crate::tree::{Item, Playback, Row, Voice, Wait};
 
 /// How a container goes from one sound to the next (AkTransitionMode).
@@ -41,6 +42,8 @@ pub struct Placed {
     pub voice: Arc<Voice>,
     /// Its filters: each time that it goes round it goes on through the same ones.
     pub chain: Arc<Mutex<Chain>>,
+    /// The start that it belongs to.
+    pub life: Arc<Life>,
     /// Where the object is that it sounds on.
     pub place: Stands,
 }
@@ -119,6 +122,7 @@ struct VoiceTrack {
     drawn: [f64; 2],
     beside: [f64; 3],
     chain: Arc<Mutex<Chain>>,
+    life: Arc<Life>,
     cents: f64,
     /// 0: for ever.
     loops: i64,
@@ -173,6 +177,7 @@ impl Track {
                     drawn: voice.takes.ranges.each_ref().map(|own| play.sum(own)),
                     beside: path.map_or([0.0; 3], |own| play.beside(own)),
                     chain: Arc::default(),
+                    life: Arc::default(),
                     cents,
                     loops,
                     count: 0,
@@ -225,6 +230,9 @@ impl Track {
     fn end(&self) -> Option<f64> {
         match self {
             Self::Voice(own) => {
+                if let Some(at) = own.life.over() {
+                    return Some(at);
+                }
                 let (seconds, _) = own.sound.as_ref().filter(|_| own.loops != 0)?;
                 (own.count >= own.loops)
                     .then_some(own.start - own.gone + own.loops as f64 * seconds)
@@ -241,9 +249,21 @@ impl Track {
         }
     }
 
+    /// It never ends, and nothing keeps its copies from becoming more and more.
+    fn is_unlimited(&self) -> bool {
+        match self {
+            Self::Voice(own) => self.is_endless() && own.voice.groups.is_empty(),
+            Self::Layer(own, _) => own.iter().any(Self::is_unlimited),
+            Self::Row(own) => {
+                let mut sounding = own.earlier.iter().chain(own.now.iter().map(|own| &own.1));
+                sounding.any(Self::is_unlimited)
+            }
+        }
+    }
+
     fn is_endless(&self) -> bool {
         match self {
-            Self::Voice(own) => own.loops == 0,
+            Self::Voice(own) => own.loops == 0 && own.life.over().is_none(),
             Self::Layer(own, _) => own.iter().any(Self::is_endless),
             Self::Row(own) => {
                 let mut sounding = own.earlier.iter().chain(own.now.iter().map(|own| &own.1));
@@ -255,7 +275,7 @@ impl Track {
 
 impl VoiceTrack {
     fn pull(&mut self, until: f64, play: &Play, out: &mut Vec<Placed>) {
-        if self.start >= until {
+        if self.start >= until || self.life.over().is_some() {
             return;
         }
         if self.sound.is_none() {
@@ -299,6 +319,7 @@ impl VoiceTrack {
                 beside: self.beside,
                 voice: self.voice.clone(),
                 chain: self.chain.clone(),
+                life: self.life.clone(),
                 place: play.owner.place.clone(),
             }));
             self.count += 1;
@@ -326,7 +347,8 @@ impl RowTrack {
             own.pull(until, play, out);
             let end = own.end();
             let has_rate = self.row.turns.transition_mode == transition::RATE;
-            if end.is_none() && (!has_rate || own.is_endless()) {
+            // Without a limit the copies would become more and more: the game has one for all sounds, which is not here.
+            if end.is_none() && (!has_rate || own.is_unlimited()) {
                 return;
             }
             match (end, self.now.take()) {

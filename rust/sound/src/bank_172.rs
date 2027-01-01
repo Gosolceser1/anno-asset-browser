@@ -83,9 +83,19 @@ fn node(from: &mut Reader) -> Result<Node, String> {
     from.skip(1)?;
     let props = Props::read(from, &PROPS)?;
     let placing = place(from)?;
+    from.skip(6)?; // how many may play: which of them goes is not known in this game
     let reach = Reach::of(placing.as_ref(), &props);
     let states = states(from)?;
-    Ok(Node { props, parent, bus, reach, placing, states, curves: own_curves(from)? })
+    Ok(Node {
+        props,
+        parent,
+        bus,
+        reach,
+        placing,
+        states,
+        curves: own_curves(from)?,
+        ..Node::default()
+    })
 }
 
 /// What states of the game change, and how much.

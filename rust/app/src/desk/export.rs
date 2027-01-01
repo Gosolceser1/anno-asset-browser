@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use anno_export::{Order, Progress, made, proposed, write};
+use anno_export::{Flat, Order, Progress, made, proposed, write};
 use anno_files::cfg::Place;
 use anno_files::game::Which;
 use anno_files::mounts::{Mount, Mounts};
@@ -23,8 +23,10 @@ use crate::as_ruin;
 use crate::cast::{self, Opening};
 use crate::dialog;
 use crate::dice::Dice;
+use crate::laid_ground;
 use crate::plays::{Picks, model_named, takes_level};
 use crate::shelf::Shelf;
+use crate::streets::{Laid, Tiles};
 
 const SMALL: u32 = 16;
 
@@ -35,8 +37,8 @@ pub enum Of {
     Whole,
     /// One of its models: the name of the .rdm, and which of those that share it (`model_named`).
     Model(String),
-    /// The objects of the scene, instead of the one of that name.
-    Scene(Vec<Stand>),
+    /// The objects of the scene, instead of the one of that name, and the streets between them.
+    Scene(Vec<Stand>, Tiles),
 }
 
 impl Of {
@@ -110,7 +112,7 @@ impl Of {
                 }
                 Some(found)
             }
-            Self::Scene(all) => {
+            Self::Scene(all, _) => {
                 let mut own: Vec<_> = all.iter().map(|own| begins(&own.cfg)).collect();
                 lays_the_ground(shelf, all, &mut own, &mut lines.borrow_mut());
                 let each = all.iter().zip(own);
@@ -118,6 +120,30 @@ impl Of {
             }
         }
     }
+}
+
+/// The streets of a scene, laid as in the picture, and what was not found for them.
+fn streets_of(of: &Of, shelf: &Shelf, lines: &mut Vec<String>) -> Laid {
+    let Of::Scene(_, tiles) = of else { return Laid::default() };
+    if tiles.is_empty() {
+        return Laid::default();
+    }
+    let Some(laid) = shelf.lays_streets(tiles) else {
+        lines.push("NOT FOUND: the streets of the game".into());
+        return Laid::default();
+    };
+    lines.extend(laid.notes.iter().map(|own| format!("NOT DRAWN: {own}")));
+    laid
+}
+
+/// What of the *laid* streets lies flat on the ground.
+fn flats(laid: &Laid) -> Vec<Flat> {
+    let one = |own: &crate::streets::Flat| {
+        let material = own.materials.first()?.clone();
+        let cfg = material.origin.written.by.as_ref().map_or(String::new(), |own| own.file.clone());
+        Some(Flat { cfg, material, mesh: own.mesh.clone(), scale: own.scale })
+    };
+    laid.flats.iter().filter_map(one).collect()
 }
 
 /// The quays and fences under objects side by side have one edge around them all, as in the
@@ -170,12 +196,32 @@ fn ordered<T>(
     // Each export has a thread of its own; the window keeps its people.
     cast::draws_the_same(game);
     let mut lines = Vec::new();
-    let is_scene = matches!(of, Of::Scene(_)); // each of its objects has an opening of its own
+    let is_scene = matches!(of, Of::Scene(..)); // each of its objects has an opening of its own
     let (opening, mounts) =
         if is_scene { Default::default() } else { opened(shelf, file, picks, &mut lines) };
     let told = RefCell::new(Vec::new());
-    let parts = || of.parts(file, picks, shelf, &told).unwrap_or_default();
     let dice = Dice::fixed(file);
+    let streets = streets_of(of, shelf, &mut lines);
+    let flats = flats(&streets);
+    let parts = || {
+        let own = of.parts(file, picks, shelf, &told).unwrap_or_default();
+        if streets.stands.is_empty() {
+            return own;
+        }
+        // They belong to no .cfg of an object, as in the picture (model.rs, `street`).
+        let around = Around { mounts: &streets.stands, ..Around::default() };
+        let play = Play::default();
+        let wish = Wish { play, variant: 0, ground: 0.0, random: &|| dice.roll() };
+        let mut way = whole("", &around, &wish, game);
+        way.missing.retain(|own| !own.is_empty());
+        // The export asks whether there are several objects: the streets come after them.
+        let of: Vec<_> = own.all.iter().map(|own| own.object).collect();
+        let next = of.iter().max().map_or(0, |own| own + 1);
+        let mut found = together(vec![own, way]);
+        let of = of.into_iter().chain(std::iter::repeat(next));
+        found.all.iter_mut().zip(of).for_each(|(own, object)| own.object = object);
+        found
+    };
     let people = opening.people.as_deref();
     let around = Around { mounts: &mounts, people, ..Around::default() };
     let preferred = opening.names.preferred();
@@ -187,6 +233,7 @@ fn ordered<T>(
         parts: (*of != Of::Whole || picks != Picks::default()).then_some(&parts),
         random: &|| dice.roll(),
         side,
+        flats: &flats,
     };
     let made = does(&order)?;
     lines.extend(told.take());
@@ -217,10 +264,11 @@ pub fn object_exported(
 pub fn scene_exported(
     shelf: &Shelf,
     all: Vec<Stand>,
+    streets: Tiles,
     side: u32,
 ) -> Result<(Vec<u8>, anno_export::Report), String> {
     let does = |order: &Order| made(&shelf.game, order, &AtomicBool::new(false), |_| ());
-    Ok(ordered(shelf, SCENE, (&Of::Scene(all), Picks::default()), Some(side), does)?.0)
+    Ok(ordered(shelf, SCENE, (&Of::Scene(all, streets), Picks::default()), Some(side), does)?.0)
 }
 
 /// Write that *of* the model *file* to *to*.
@@ -269,14 +317,15 @@ impl State {
     /// What of the object is on show: all of it, one model, or the scene.
     pub(super) fn on_show(&self) -> Of {
         if self.object.borrow().as_ref().is_some_and(|own| own.file == SCENE) {
-            return Of::Scene(self.stands());
+            return Of::Scene(self.stands(), self.laid());
         }
         let plays = self.plays.borrow();
         let own = plays.picks.model.and_then(|own| plays.models.get(own));
         own.map_or(Of::Whole, |own| Of::Model(own.clone()))
     }
 
-    /// The same for a file of what the picture shows: with its fields and wings, when they are seen.
+    /// The same for a file of what the picture shows: with its fields and wings, when they are seen,
+    /// and a ground of Anno 117 as the area that it is shown as (`Shelf::model`).
     pub(super) fn on_picture(&self) -> Of {
         let of = self.on_show();
         if of != Of::Whole {
@@ -285,8 +334,12 @@ impl State {
         let own = self.object.borrow().clone();
         let own = own.and_then(|own| Some((self.shelf_of(own.which)?, own.file)));
         let with = With::of(&self.now.get().wishes);
-        let all = own.and_then(|(shelf, file)| farms::stands(&shelf, &file, with));
-        all.map_or(of, Of::Scene)
+        let all = own.and_then(|(shelf, file)| {
+            let area = shelf.catalogue.ground(&file);
+            let area = area.and_then(|own| laid_ground::of(&shelf.game, own).ok());
+            area.map(|own| own.0).or_else(|| farms::stands(&shelf, &file, with))
+        });
+        all.map_or(of, |all| Of::Scene(all, Tiles::new()))
     }
 
     /// What the user picked for it in the view: state, sequence, ship, detail level and ground.
@@ -324,7 +377,7 @@ impl State {
         let line = match &of {
             Of::Whole => self.line_of("glb", &[&file, &place]),
             Of::Model(own) => self.line_of("glb", &[&file, &place, own]),
-            Of::Scene(_) => String::new(), // it has no file yet
+            Of::Scene(..) => String::new(), // it has no file yet
         };
         let work = move |works: &Works| exports(&shelf, &file, (&of, picks), &to, works);
         self.starts(&name, &line, Some((folder, Vec::new())), work);
@@ -365,7 +418,7 @@ mod tests {
                     let at = |x| Stand { cfg: cfg.clone(), x, ..Stand::default() };
                     // As `exports`: else people stand there by chance, and count as parts.
                     cast::draws_the_same(&shelf.game);
-                    let of = Of::Scene(vec![at(0.0), at(x)]);
+                    let of = Of::Scene(vec![at(0.0), at(x)], Tiles::new());
                     of.parts("", Picks::default(), &shelf, &lines).unwrap().all.len()
                 };
                 let (beside, apart) = (many(1.0), many(50.0));

@@ -33,6 +33,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [The sounds of ten objects of each game, Python beside Rust (F18, 2026-12-28)](#the-sounds-of-ten-objects-of-each-game-python-beside-rust-f18-2026-12-28)
 - [Anno 117: does the make-up gain of a bus reach the sound? (job 90, 2026-12-28, installed exe raw code/short + field scan)](#anno-117-does-the-make-up-gain-of-a-bus-reach-the-sound-job-90-2026-12-28-installed-exe-raw-codeshort--field-scan)
 - [What the sound costs in memory (F16, 2026-12-28)](#what-the-sound-costs-in-memory-f16-2026-12-28)
+- [How many sounds may play at once (Anno 1800, 2026-12-31)](#how-many-sounds-may-play-at-once-anno-1800-2026-12-31)
 
 ## Open issues
 
@@ -42,7 +43,7 @@ The Rust program:
   down; the order in the exe was not read. See "OPEN: what an event sets before it plays (Anno 117)" in "The sounds of the shows". **[Job 195, 2026-12-29: 0x1901 is Wwise ActionSetSwitch (154 actions in 1412296107.bnk match XML 154 ActionSetSwitchEntry); viewer still drops it (bank_172.rs:108-113 reads only kind/target/props; tree.rs:315-318 filters PLAYS only), so construction events still play the medium Default branch; event also carries ActionSetState 0x1204 also dropped; event-dispatcher execution order/lifetime remains UNKNOWN (protected >=0x1478ed000); see animation-and-feedback.md "Job 195".]**
 - OPEN, both games: of an event only the actions that play something are followed (`tree.rs::action`); the others are named in the log. Of those Anno 1800 has 31 that jump in a sound (Seek), 3 of
   0x1204 and 1 of 0x1303, Anno 117 has 119 of 0x1E03 (counted 2026-12-12). **[WRONG counts as all-live-bank counts, 2026-12-30 (Job 237/237b): all live banks have 1800 Seek 0x1E03 74, 0x1204 107, 0x1303 2 (and 0x1901 2); 117 0x1E03 1,328 raw = 332 unique × 4 language copies, 0x1204 264, 0x1303 58; old numbers counted a subset; exact record tails/layouts and exe readers in sound.md Job 237.]** **[Job 257, confirmed 2026-12-31: bank 3951764496 en_us parsed 84,918 objects, 332 `0x1E03`; ×4 language copies = 1,328 raw, matches Job 237b; see Job 257.]**
-- OPEN, both games: voice limits. In the game a container that starts a child at a fixed rate starts the next copy also while the last one still plays; ours keeps one copy when the child
+- **BUILT for Anno 1800, 2026-12-31 ("How many sounds may play at once (Anno 1800, 2026-12-31)"); still OPEN for Anno 117, where which voice goes is not known.** Was: OPEN, both games: voice limits. In the game a container that starts a child at a fixed rate starts the next copy also while the last one still plays; ours keeps one copy when the child
   never ends (`timeline.rs`), because how the engines choose which voice to drop is not decoded. 33 such pairs in the banks of Anno 1800 (2026-12-23); not counted in Anno 117. **[Job 194, 2026-12-29: 1800 limits/priority/victim selection now decoded (`0x1449f97d0`, `0x144a00340/510`, `0x144a14cc0`, priority `0x1449ff220`/`0x1449fa8d0`); 117 limits/priority/call sites decoded below 0x1478ed000, victim selection `0x15617dcc0` above boundary UNKNOWN; STMG 512/120 confirmed, max dangerous virtual 1000 both; 33 pairs not reproduced: today 28 pairs/19 containers in 1800, 4/4 in 117 under viewer endless rule; see animation-and-feedback.md "Job 194".]**
 - OPEN, both games: no echo sends; see "Sound panning left/right and echo sends, both games". Sound for more than two loudspeakers is not made. **[Job 265, confirmed viewer 2026-12-31: viewer stereo-only end to end (clip Frame [i16;2], mixer [f64;2], output channels 2, side Sides [[f64;2];2]); both engines do have >2-speaker rules (1800 `0x144a33670` placed sharing / `0x144a37791` 2ch→5.1/7.1; 117 `0x145015da0` types 0/1/2 + placed sector split `0x14500f670`), speaker angles only protected/NOT FOUND in both games; see Job 265.]**
 - NOT FOUND, Anno 117: the nine numbers of a third stage that lifts the high tones; see "Filters of a sound: the rule that is built" in "The sounds in Rust".
@@ -55,7 +56,7 @@ Written about the Python program, answered since for the Rust one (the entries a
   the first two: the actions named in the list for the Rust program.
 - OPEN (object sounds, not modelled): 3D attenuation and panning, RTPC / states / switches (a switch plays its default), LPF/HPF, the crossfade curve (linear), Seek actions (31), actions 0x1204 (3) and 0x1303 (1). InitialDelay on containers and the step-mode rules: DONE 2026-12-23. **[counts WRONG, 2026-12-30 (Job 237/237b): all-live-bank counts 1800 Seek 0x1E03 74, 0x1204 107, 0x1303 2; tails/layouts in sound.md Job 237.]** **[Job 257, confirmed 2026-12-31: en_us `3951764496.bnk` has 332 `0x1E03`, ×4 = 1,328 raw; old 119 remains WRONG; see Job 257.]**
 - OPEN, from "Object sounds of Anno 117": the same playback limits as 1800 (no bus volumes, 3D attenuation/panning, RTPC/states/switches beyond a switch's default); 119 117 actions of type 0x1E03 are not played **[count WRONG as all-live-bank count, 2026-12-30 (Job 237/237b): 1,328 raw = 332 unique × 4 language copies; 0x1204 264, 0x1303 58; see sound.md Job 237]** **[Job 257, confirmed 2026-12-31: bank 3951764496 en_us parsed 84,918 objects, 332 `0x1E03`, ×4 = 1,328 raw, matches Job 237b; old 119 remains WRONG; see Job 257.]**; only the en_us language banks are loaded; 7 of 400 sampled 117 OBJ_Active media are not shipped and stay silent. The heaviest layered loop (warehouse, 375 voices) still stalls 4 times (8.6 s of audio) in its first 2 minutes while a long ambience variant decodes (~4 s for one media); the granary and forum loops render without stalls, and a replayed building hits the clip cache. Not verified in the live GUI after the last edit: the running app keeps the old modules until it is restarted. The bus volumes of 1800 are applied since 2026-12-15.
-- OPEN (2026-12-23): a trigger-rate container whose child never ends holds one copy of it. The 1800 engine starts another copy at every interval (PROVEN, `0x144a4db60` has no test for it) until its voice limits act; those limits (Init bank STMG: 512 voices in 1800, 120 in 117) and which voice they drop are not decoded, and stacking without them would grow without end. 33 such pairs in the 1800 banks, 7 reached by events of the two banks followed (for example `wwe_sfx_bld_factory_col01_04_lp`). 117 has such pairs too (bronze, reed); not traced there. **[Job 194, 2026-12-29: limits read: 1800 AdvSettings u16 at node+0xba &0x3ff (reader 0x144a15270), 117 node+0xc2 &0x3ff (0x14507c110); 1800 victim selection decoded (`0x1449f97d0`: lowest priority <= new, tie oldest if bKillNewest=0 else newest with equal-priority rejection; return 80 virtual if bUseVirtualBehavior else 2 discarded; global cap 512); 117 victim selection behind protected 0x15617dcc0 UNKNOWN; pairs recount 28/19 in 1800, 4/4 in 117 under viewer endless rule (old 33 not reproduced); see animation-and-feedback.md "Job 194".]**
+- **BUILT for Anno 1800, 2026-12-31, where such a child has a limit.** Was: OPEN (2026-12-23): a trigger-rate container whose child never ends holds one copy of it. The 1800 engine starts another copy at every interval (PROVEN, `0x144a4db60` has no test for it) until its voice limits act; those limits (Init bank STMG: 512 voices in 1800, 120 in 117) and which voice they drop are not decoded, and stacking without them would grow without end. 33 such pairs in the 1800 banks, 7 reached by events of the two banks followed (for example `wwe_sfx_bld_factory_col01_04_lp`). 117 has such pairs too (bronze, reed); not traced there. **[Job 194, 2026-12-29: limits read: 1800 AdvSettings u16 at node+0xba &0x3ff (reader 0x144a15270), 117 node+0xc2 &0x3ff (0x14507c110); 1800 victim selection decoded (`0x1449f97d0`: lowest priority <= new, tie oldest if bKillNewest=0 else newest with equal-priority rejection; return 80 virtual if bUseVirtualBehavior else 2 discarded; global cap 512); 117 victim selection behind protected 0x15617dcc0 UNKNOWN; pairs recount 28/19 in 1800, 4/4 in 117 under viewer endless rule (old 33 not reproduced); see animation-and-feedback.md "Job 194".]**
 - OPEN (2026-12-23): the engine waits at least 512 samples between two children in delay mode (117, seen by a reviewer); the viewer uses its own small guard. When the start-up code gives the 1800 generator its clock seed is INFERRED (the caller is in obfuscated code).
 
 ## Object sounds of Anno 1800
@@ -3466,6 +3467,33 @@ sounds, 40 s), v0.0.15 as installed and the program built from this state; priva
 
 What is left are the banks and the sounds that play. The lower first line comes from other changes since v0.0.15, not from this one. Both
 tours went through without a wrong step. NOT measured: more than one run, other objects, several objects with sound one after another.
+
+## How many sounds may play at once (Anno 1800, 2026-12-31)
+
+`rust/sound/src/limits.rs`, asked by `mixer.rs` for each block. Read again in today's Anno1800.exe (confirmed 2026-12-31); job 194 had
+the parts, and not that it is decided anew all the time.
+
+- **When.** 0x1449fa290 runs over and over: it takes "silent for now" (bit 0 of voice+0x199) from every voice, then hands each limited group
+  to 0x144a03590. That goes through the voices of the group, sorted. A voice that is ending, or is not heard, is not counted. The first
+  `most` stay; every one after them ends (0x1449f6ba0), or, if the group lets them wait (bit 1), goes as the sound says (0x1449f64a0): 1 ends, 2 is
+  silent until the next time, 0 plays on; 3 is 2 for one that never ends and 1 for any other.
+- **Order** (0x144a006a0): the higher rank first; of the same rank the newer one, with bit 0 of the flags the older one.
+- **Rank** (0x1449ff220, 0x1449fa8d0): `clamp(P + min(d / R, 1) * A, 0, 100)` with P the property 7 (50 where no bank says it), A the
+  property 8 (-10 where none says it) and only with bit 1 of the byte behind the parent, d the distance of the camera and R the last point
+  of the curve for loudness by distance. All of it from the nearest node with bit 0 of that byte, else the topmost. The highest rank is
+  read at 0x1449fa90a, the two usual ones from the table 0x145e5ccd0.
+- **Groups** (0x144a14cc0): each node from the sound up that has a limit, up to one with bit 3, and from the nearest bus up to one with bit 2.
+  A limit counts for each object, with bit 2 (node) or of a bus for all together. That a new sound is turned away by a bus does not count:
+  0x144a29920 drops that answer; its voices are still judged as above.
+- **In the bank**: six bytes before the states of a node: flags, how it goes on, two bytes with the limit (10 bits), the number for "goes as
+  the sound says" (4 bits, its own with bit 4 of the flags), one more. Reader 0x144a15270; of a bus 0x144a2afc0.
+- Found again by the table 0x144f70520, places 35 (the groups) and 67 (the reader), and by the only caller of 0x144a03590.
+- Measured: 7,566 of the 20,896 sounds of all events have a limit. Every tenth such event, five times at once on one object (74 of 737, 3
+  seconds each): 55 reached their limit, none went beyond.
+- **Not built:** the limit of 512 for all sounds together; limits and ranks that follow a value or a state of the game; that a silent one can
+  begin anew or wait where it was (its time goes on here). A container that starts copies of a sound that never ends keeps to one copy
+  where no node has a limit.
+- **Anno 117:** no limits. Its flags are at the same places, but which voice goes is not known (job 194).
 
 ## Job 208 — Anno 117: the sounds of the build mode (2026-12-30, installed `Anno117.exe` raw `about`/`short`/`callers`/`refs`/`bytes`/`code`/`pattern` below `0x1478ed000` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`/`datasets.xml`/`audio_generated.xml`; static only, nothing runtime-run) — PROVEN unless marked
 

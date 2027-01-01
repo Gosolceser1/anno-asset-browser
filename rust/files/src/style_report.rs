@@ -387,7 +387,11 @@ pub fn judged(
         };
         let names =
             |own: &[Near]| -> Vec<String> { own.iter().map(|own| own.cfg.clone()).collect() };
-        let own = compared(cfg, (&names(&all), &names(&kind)), its_sheets, sheets);
+        // Also of the props in a .prp, which no .cfg names one by one.
+        let pictures = its_shapes.traits(std::slice::from_ref(cfg));
+        let games_pictures = shapes.traits(&names(&all));
+        let its = (&mut *its_sheets, &pictures);
+        let own = compared(cfg, (&names(&all), &names(&kind)), its, (sheets, &games_pictures));
         report.about.push(format!(
             "{} of its {} .cfg files are the mod's own: only these are judged",
             own.own, own.all
