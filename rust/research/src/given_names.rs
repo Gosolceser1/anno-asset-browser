@@ -94,6 +94,11 @@ impl Row {
         format!("{{{}.{sign}{}}}", self.cells[1], self.cells[4])
     }
 
+    /// Keep rejected entries traceable to the name and the original evidence owner.
+    fn source(&self) -> String {
+        format!("{} ({} {}, {})", self.told(), self.cells[2], self.cells[3], self.cells[7])
+    }
+
     /// Whether it is so in *exe*: the table stands there, and the instruction takes that field or has to do with that
     /// slot.
     fn check(&self, exe: &Exe) -> Result<(), String> {
@@ -177,15 +182,23 @@ impl Fields {
             own.wrong.push((1, format!("the first line has to be: {}", COLUMNS.join(" | "))));
             return own;
         }
-        let mut known = BTreeMap::new();
+        let mut known = BTreeMap::<_, usize>::new();
         for (at, text) in text.lines().enumerate().skip(1).filter(|own| !own.1.trim().is_empty()) {
             let line = at + 1;
             let row = Row::read(line, text).and_then(|row| {
-                row.check(exe)?;
-                match known.insert((row.table, row.place), line) {
-                    Some(before) => Err(format!("line {before} names the same place")),
-                    None => Ok(row),
+                row.check(exe).map_err(|why| format!("{}: {why}", row.source()))?;
+                let key = (row.table, row.place);
+                if let Some(&index) = known.get(&key) {
+                    let first = &own.rows[index];
+                    return Err(format!(
+                        "{}: line {} names the same place as {}",
+                        row.source(),
+                        first.line,
+                        first.told()
+                    ));
                 }
+                known.insert(key, own.rows.len());
+                Ok(row)
             });
             match row {
                 Ok(row) => own.rows.push(row),
@@ -474,6 +487,28 @@ mod tests {
         assert_eq!(wrong, [4, 5, 6, 7, 8, 9]);
         assert!(own.wrong[1].1.contains("takes +0x30, not +0x38"));
         assert_eq!(Fields::read("class\n", &exe).wrong.len(), 1);
+    }
+
+    #[test]
+    fn rejected_names_identify_the_source_and_first_accepted_row() {
+        let all = file(&[
+            &FIELD.replace("0x30", "0x38"),
+            FIELD,
+            &FIELD.replace("Speed", "Velocity"),
+            &FIELD.replace("Speed", "Rate"),
+        ]);
+        let own = Fields::read(&all, &exe());
+        assert_eq!(own.rows.len(), 1);
+        assert_eq!(own.wrong.len(), 3);
+        assert!(own.wrong[0].1.contains("{CTrain.~Speed} (field 0x38, 2027-01-01)"));
+        assert!(own.wrong[0].1.contains("takes +0x30, not +0x38"));
+        for ((line, why), (expected, name)) in
+            own.wrong[1..].iter().zip([(4, "Velocity"), (5, "Rate")])
+        {
+            assert_eq!(*line, expected);
+            assert!(why.contains(name));
+            assert!(why.ends_with("line 3 names the same place as {CTrain.~Speed}"));
+        }
     }
 
     #[test]
