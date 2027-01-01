@@ -774,6 +774,7 @@ impl Scene {
             || is_dusty;
         let moves = moves || self.awaits.is_some();
         self.camera.follows(&eye);
+        let moves = moves || !self.film.plays() && self.camera.narrows(now - before);
         self.looks_for_way();
         if let Some((place, _)) = self.camera.stands() {
             let (projection, view) = self.camera.matrices();
