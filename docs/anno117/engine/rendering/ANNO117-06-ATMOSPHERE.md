@@ -904,6 +904,38 @@ playing an animation cannot substitute for the phase transition input used by
 the ash curve. Duration randomization, the upstream gate semantics, curve
 selection at the transition, effective inheritance and the draw pass remain UNKNOWN here.
 
+**D317 parent selection, drawing (Codex desktop, Codex Astra, Extra High),
+confirmed 2027-01-01.** PROVEN for the installed executable. This narrows the
+owner of the links in steps 1 and 2. The user label is recorded above.
+
+1. Find the phase constructor `0x142bceb90` by the unique sequence
+   `48 89 51 08 48 8D 05 83 4D AD 02 48 89 01` at `0x142bceba2`.
+   It stores argument 2 at phase +8 and table `0x1456a3930` at +0.
+   In the property factory `0x1429c8720`, the object whose +8 store is
+   queried at `0x1429c8748` is saved at `0x1429c8739` and passed as that
+   owner at `0x1429d0f80..0x1429d0f86` after allocating 0x268 bytes.
+   The other direct caller, table slot 8 at `0x142bd1aa0`, forwards its
+   own second argument at `0x142bd1aaa..0x142bd1ac5`. The table slot
+   offset +0x40 and the owner link at +0x40 belong to different objects.
+2. Slot 1 calls slot 3 at `0x142bcf1ef`. In slot 3 (`0x142bcedb0`),
+   `E8 3E 2C 00 00` at `0x142bcedbd` calls the source selector above.
+   A null result branches away at `0x142bcedc8`. On success the settings
+   copy at `0x142bcee89..0x142bcee97` passes destination phase +0x88
+   and source phase +0x88. Slot 1 then queries the selector **again**
+   at `0x142bcf1f5`. This second result controls the settings source
+   at `0x142bcfe63..0x142bcfe7d` and the override call at `0x142bcfec5`.
+3. **No parent proof from BaseAsset.** The only two direct references to
+   that string at `0x145640360` pass destinations +0x14 between PhaseNumber
+   and UpgradeTarget (`0x14270c979..0x14270c99e`) and +8 after DummyName
+   (`0x142a7b20d..0x142a7b231`). Neither establishes which owner is
+   linked at +0x40. This search does not exclude other lookup methods.
+
+**Viewer MISSING.** Before resolving an omitted strength in rust/files/src/phases.rs
+for rust/render, identify the writer of the factory owner's +0x40 pointer and
+the property 1053 registration on each candidate at read time, including
+the case of no match. Those targets remain UNKNOWN for Eruption, Winter and
+Bloom. No new archive extraction, live phase or material pass check.
+
 ### D317 curve inputs and transition order, Anno 117
 
 drawing (Codex Astra, Extra High), 2027-01-01. **Confirmed in part** for the curve

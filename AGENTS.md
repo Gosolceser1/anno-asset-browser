@@ -19,6 +19,9 @@ Sign findings, reviews and commits with role, harness, model, effort and date. R
 the source of those details in the team entry. Keep earlier authors and dates intact.
 Use no personal paths, private session IDs or credentials in public attribution.
 Only the user selects a model or effort. These instructions never change settings.
+This identification step takes precedence over all dated team profiles and examples
+below. A new harness keeps the job ownership and review gates. It uses its own
+session and delegation tools and reports any unavailable capability to main.
 
 ## Codex team for the 2027-01-01 run
 
