@@ -44,8 +44,8 @@ pub const NAME: &str = "Build on one ground";
 const CHOOSE: &str = "Choose a building in the list: it hangs on the mouse · C copies, M moves \
                       the one under the mouse · Shift+drag chooses several · A click on a building \
                       tells about it";
-const HOW: &str =
-    "Click builds · Shift+drag builds many · Right-click takes away · C copies, M moves";
+const HOW: &str = "Click builds · Shift+drag builds many · Right-click removes from this scene · \
+                   C copies, M moves";
 
 const STREET: &str = "Click begins it, click again lays it, Shift+click sets a point on its way \
                       · Right-click goes back, or takes a tile away";
@@ -893,6 +893,7 @@ mod tests {
         assert_eq!(grounds(&own(&["Water_Including_Coast"])), "water including coast");
         assert_eq!(grounds(&own(&["Coast", "NormalLand"])), "coast or normal land");
         assert_eq!(how(&grounds(&[])), HOW);
+        assert!(HOW.contains("Right-click removes from this scene"));
         assert!(how("coast").ends_with("it stands on coast: not checked here"));
     }
 
