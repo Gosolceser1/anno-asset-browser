@@ -65,20 +65,53 @@ impl Shared {
     }
 }
 
-fn main() -> ExitCode {
-    let Some(window) = std::env::args().nth(1).and_then(|word| word.parse::<isize>().ok()) else {
-        eprintln!("anno_screen <window handle> [seconds]");
-        return ExitCode::from(2);
+const HELP: &str = "anno_screen <window handle> [seconds]
+Use the decimal handle of an open window. Give a positive duration for a summary.
+Without a duration, read performance counter timestamps in seconds from stdin,
+one per line. Use 'table <file>' to save the results. EOF or window closure ends the run.";
+
+fn arguments(words: &[String]) -> Result<(isize, Option<Duration>), &'static str> {
+    let [handle, rest @ ..] = words else { return Err("missing window handle") };
+    let window = handle.parse::<isize>().map_err(|_| "expected a decimal window handle")?;
+    let duration = match rest {
+        [] => None,
+        [seconds] => Some(
+            seconds
+                .parse()
+                .ok()
+                .and_then(|value| Duration::try_from_secs_f64(value).ok())
+                .filter(|time| !time.is_zero())
+                .ok_or("expected a finite positive duration in seconds")?,
+        ),
+        _ => return Err("too many arguments"),
     };
-    let seconds = std::env::args().nth(2).and_then(|word| word.parse().ok());
-    let seconds = seconds.and_then(|own| Duration::try_from_secs_f64(own).ok());
+    Ok((window, duration))
+}
+
+fn main() -> ExitCode {
+    let words = std::env::args().skip(1).collect::<Vec<_>>();
+    if matches!(&words[..], [word] if word == "--help" || word == "-h") {
+        println!("{HELP}");
+        return ExitCode::SUCCESS;
+    }
+    let (window, seconds) = match arguments(&words) {
+        Ok(args) => args,
+        Err(why) => {
+            eprintln!("{why}\n{HELP}");
+            return ExitCode::from(2);
+        }
+    };
     let ticks = prepare();
+    if place_of(window).is_none() {
+        eprintln!("cannot find window {window}");
+        return ExitCode::FAILURE;
+    }
     let shared = Arc::new(Shared::default());
     let read = shared.clone();
     std::thread::spawn(move || {
         match seconds {
             Some(own) => std::thread::sleep(own),
-            None => listen(&read),
+            None => listen(&read, std::io::stdin().lock()),
         }
         read.ends.store(true, Ordering::Relaxed);
     });
@@ -104,25 +137,30 @@ fn main() -> ExitCode {
     }
     shared.ends.store(true, Ordering::Relaxed);
     let _ = teller.join();
-    let known = shared.known();
+    finish(&shared.known(), seconds.is_some())
+}
+
+fn finish(known: &Known, timed: bool) -> ExitCode {
     let pictures = numbers::pictures(&known.given, &known.shown);
+    let mut result = ExitCode::SUCCESS;
     if !known.table.is_empty()
         && let Err(why) = std::fs::write(&known.table, numbers::table(&pictures))
     {
         println!("why {}: {why}", known.table);
+        result = ExitCode::FAILURE;
     }
     for line in numbers::told(&pictures, known.shown.len()) {
         println!("told {line}");
     }
-    if seconds.is_some() {
+    if timed {
         println!("told {}", numbers::even(&known.shown));
     }
-    ExitCode::SUCCESS
+    result
 }
 
 /// Reads what the program says, until that ends.
-fn listen(shared: &Shared) {
-    for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+fn listen(shared: &Shared, input: impl BufRead) {
+    for line in input.lines().map_while(Result::ok) {
         if let Some(path) = line.strip_prefix("table ") {
             shared.known().table = path.trim_end().to_string();
         } else if let Ok(at) = line.trim().parse() {
@@ -198,6 +236,33 @@ mod tests {
     use super::*;
 
     const WINDOW: Rect = Rect { left: 100, top: 50, right: 2100, bottom: 1050 };
+
+    #[test]
+    fn only_an_omitted_duration_selects_stdin() {
+        assert_eq!(arguments(&["42".into()]), Ok((42, None)));
+        assert_eq!(
+            arguments(&["42".into(), "0.25".into()]),
+            Ok((42, Some(Duration::from_millis(250))))
+        );
+        for bad in ["bad", "NaN", "-1", "inf", "0", "1e-99", "1e30"] {
+            assert!(arguments(&["42".into(), bad.into()]).is_err(), "{bad}");
+        }
+        assert!(arguments(&[]).is_err());
+        assert!(arguments(&["bad".into()]).is_err());
+        assert!(arguments(&["42".into(), "1".into(), "extra".into()]).is_err());
+    }
+
+    #[test]
+    fn stdin_keeps_timestamps_and_table_write_failures_reach_the_caller() {
+        let shared = Shared::default();
+        listen(&shared, &b"1.5\n2.75\ntable .\n"[..]);
+        let mut known = shared.known();
+        assert_eq!(known.given, [1.5, 2.75]);
+        assert_eq!(known.table, ".");
+        assert_eq!(finish(&known, false), ExitCode::FAILURE);
+        known.table.clear();
+        assert_eq!(finish(&known, false), ExitCode::SUCCESS);
+    }
 
     #[test]
     fn a_pixel_is_no_picture_and_the_whole_window_is_one() {
