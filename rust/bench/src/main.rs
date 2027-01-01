@@ -16,8 +16,9 @@ const USAGE: &str = "\
 Pictures are .tga files as the program writes them with --check, or .png files.
 
     anno_bench compare <a> <b> [<a> <b> ...] [--out <picture.png>]
-        how many pixels differ, how many by more than 12 of 255, and the largest difference;
-        the exit code is 1 when any do. The picture shows a, b and the difference eight times as strong
+        exit 1 if RGB or alpha differs. RGB is opaque unless alpha is supplied (RGBA PNG or
+        32-bit TGA with 8 attribute bits). Counts, differences over 12 of 255 and maxima are
+        separate. Shows a, b, RGB difference and, if changed, alpha in grey. Differences use 8x.
     anno_bench sheet <out.png> <a,b,...> [<row> ...] [--wide <pixels>]
         pictures side by side, one word a row, each made so wide (512)
     anno_bench distances <exe> <game folder> <cfg> <folder> --switch \"<words>\"
