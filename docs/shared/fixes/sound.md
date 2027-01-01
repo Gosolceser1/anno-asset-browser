@@ -4803,6 +4803,14 @@ Scope: Anno 117 only, installed `Anno117.exe` below `0x1478ed000` + shipped `395
 
 ## Job 264 — Echo: node sends 6..10 to aux buses, and the reverb on them, both games (subagents 1800/117 ship, exe, docs, refute + parent own; merged 2026-12-31)
 
+**Read again by `checks` in today's exes, 2026-12-31: confirmed 2026-12-31, Anno 1800, all that (a) needs:** the table 0x144f79ac0
+(places 0x13 to 0x17 of the bank are slots 6 to 10: read as bytes), the reader of the four buses (0x144a01e00: they are there only with bit 8 of the
+first byte; a fifth number follows always), their copies to state +0x6c to +0x78 (0x144a13fe5 to 0x144a1400c), the builder of the sends (0x1449f3ad0:
+quieter than -96.3 dB or without a bus = no send; level to a factor as in formula 1, at most 4.0) and the sum (0x144a8202c: sends to the same bus are
+added, then times the loudness of the voice, and times the factor of the distance only if bit 8 of +0x10c is set). **So the dry sound keeps its loudness: the echo is added to
+it, nothing is taken away.** Anno 117: confirmed 2026-12-31 the table 0x1453b2de0 (0x08 to 0x0C are slots 6 to 10) and the adding in 0x145036830 (0x1450369b6).
+NOT read again: the counts of buses and effects in the banks, the blobs, the RoomVerb of Anno 117. The formula of the echo itself is open in both games.
+
 Scope: each game in its own exe and banks. Anno 117 read below `0x1478ed000` only; protected targets named as call targets/UNKNOWN (bodies not read). No game/viewer run. Source reports `job264_{1800,117}_{ship,exe,docs,refute}`; parent own bank parse `job264_own/findings.md`.
 
 ### Anno 1800
@@ -4899,6 +4907,15 @@ Scope: each game in its own exe and banks. Anno 117 read below `0x1478ed000` onl
 - **Not read by ship:** legacy v0x84/v0x86 HIRC field-by-field; Action/Music/type19/21 bodies; RTPC curves/states on nodes for send props; inline node effects beyond resolving reverb refs.
 
 ## Job 265 — More than two speakers: placed sounds and two channels to 5.1/6.1/7.1, both games (subagents 1800/117 exe, ship, docs, refute + parent own; merged 2026-12-31)
+
+**Read again by `checks` in today's exes, 2026-12-31: confirmed 2026-12-31.** Anno 1800: the share between two neighbours (0x144a33670), the angles
+45, 90, 135 and 54.7 degrees (0x1598a3cb0, read as bytes), two channels to quad and 5.1 (0x144a3c4b0) and to 6.1 and 7.1 (0x144a3c620). Anno 117: the
+share (0x14500f670), the two weights (0x14501da00, 0x14501db60) and the root of the number of channels that comes in on top (0x145019f11 to 0x145019f21, used at
+0x14501a13c); this last factor is not in the two formulas of Anno 1800 above.
+**What the answer left open in Anno 1800, "which numbers stand in a row" (0x144a34b30, read 2026-12-31):** the row for the neighbours i and i+1 is the
+inverse of their two directions. With (x, z) of speaker i, (x', z') of the next one and D = x z' - z x': m0 = z'/D, m1 = -x'/D, m2 = -z/D, m3 = x/D
+(0x144a3502d to 0x144a3505d). So L0 is 1 and L1 is 0 for a sound that stands exactly at speaker i, and the other way round at the next one: it is then in that
+speaker alone. NOT read again: in which order the speakers stand in the rows, and the third way of panning of Anno 117 (type 2).
 
 Scope: each game in its own exe and shipped files. Anno 117 read below `0x1478ed000` only; protected targets named only as call targets with last readable address, bodies NOT read/UNKNOWN. No game/viewer run. Source reports `job265_{1800,117}_{exe,ship,docs,refute}`; parent re-reads in `job265_own/`. 1800 refute overruled the 1800 exe report on speaker angles: parent re-read `bytes 0x1598a3cb0`, `short 0x1598ac680/0x1598a8220/0x1598abac0/0x1598b27d0` — default angles ARE readable in 1800. For 117, protected calls at `0x156198bc0`/`0x15619a040`/`0x15619cee0` stop the answer at the call site.
 

@@ -2850,6 +2850,12 @@ Scope: Anno 117 only, installed `Anno117.exe` build 390 below `0x1478ed000`, plu
 
 ## Job 266 — Anno 1800: who writes a rail tile's picture/turn, and is `railwaydecal.txt.bin` its table (subagents exe/ship/refute/docs + parent own; merged 2026-12-31)
 
+**Read again by `checks` in today's exe, 2026-12-31 (after `files`, whose reading stands in job 270 and agrees): confirmed 2026-12-31** that a street with
+`IsRenderedExternally` never loads its table of pictures (0x140c6821f jumps over 0x140c68281), the two that choose the picture (0x140f4f4b0 for a node,
+0x140f4f680 for the middle of an edge: 40 with the same x, 130 with the same z) and picture = row * 11 + place in the row (0x140f4f647, 0x140f4f7e2).
+**Which row is which:** the three groups are kept in the order of the CRC32 of their names (0x140a81e70 puts each in by that number): Default 0x2ce33943, Deadend
+0x9abac4f7, RoundedCurve 0xa2487109, so rows 0, 1, 2. NOT read again: the writers of the map cell and the shipped files.
+
 Scope: Anno 1800 only, installed `Anno1800.exe` (430,808,600 B, same as `tools/Anno1800.exe`), `short`/`code`/`bytes`/`callers`/`refs`/`about`/`files`; shipped `assets.xml`, `railwaydecal.txt/.bin/_var.txt`, cfgs/DDS. No 117 code, no game/viewer run, no repo code edited. Addresses re-read today unless marked INFERRED/UNKNOWN. Source reports `job266_{exe,refute,docs,ship}` (ship part appended in its own subsection below when present) and parent own extracted files `job266_own/`.
 
 ### Short answer
