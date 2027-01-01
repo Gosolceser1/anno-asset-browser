@@ -136,6 +136,8 @@ pub struct Catalogue {
     named: Vec<(String, Vec<i64>)>,
     /// Where each of them is in `named`.
     places: HashMap<String, usize>,
+    /// The template of the first asset of each of them, in the order of `named`.
+    templates: Vec<String>,
     /// Which look of a thing each of them is, and who else has it.
     pub looks: Looks,
 }
@@ -904,11 +906,13 @@ impl Catalogue {
         others.sort_unstable();
         let mut files: Vec<(String, Vec<i64>)> = Vec::new();
         let mut places: HashMap<String, usize> = HashMap::new();
+        let mut first_templates: Vec<String> = Vec::new();
         for one in &assets[..of_main] {
             for file in &one.files {
                 let place = *places.entry(file.clone()).or_insert(files.len());
                 if place == files.len() {
                     files.push((file.clone(), Vec::new()));
+                    first_templates.push(one.template.clone());
                 }
                 files[place].1.push(one.guid);
             }
@@ -1033,12 +1037,18 @@ impl Catalogue {
             opens_usual,
             named: files,
             places,
+            templates: first_templates,
         })
     }
 
     /// The assets that show the file *cfg*, in the order of assets.xml.
     pub fn assets_of(&self, cfg: &str) -> &[i64] {
         self.places.get(cfg).map_or(&[], |&place| &self.named[place].1)
+    }
+
+    /// The template of the first asset that shows the file *cfg*, such as "Portrait"; None: no asset names that file.
+    pub fn template_of(&self, cfg: &str) -> Option<&str> {
+        self.places.get(&cfg.to_lowercase()).map(|&place| self.templates[place].as_str())
     }
 
     /// The .cfg files that assets name, in the order of assets.xml.
@@ -1732,6 +1742,22 @@ mod tests {
     }
 
     /// Each language of both games: the rows are those of the English list, and what the second file costs.
+    #[test]
+    #[ignore = "needs the games"]
+    fn portraits_say_their_template() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let own = Catalogue::read_in(&game, None).unwrap();
+            assert_eq!(own.named.len(), own.templates.len());
+            let all: Vec<&str> =
+                own.named().filter(|cfg| own.template_of(cfg) == Some("Portrait")).collect();
+            println!("PORTRAITS {:?}: {} files, such as {:?}", game.which, all.len(), all.first());
+            assert!(!all.is_empty());
+            assert_eq!(own.template_of(&all[0].to_uppercase()), Some("Portrait"));
+            assert_eq!(own.template_of("no such.cfg"), None);
+        }
+    }
+
     #[test]
     #[ignore = "needs the games"]
     fn every_language_has_the_rows_of_the_english_list() {
