@@ -188,7 +188,7 @@ In the exe:
                                                  again, who confirmed it and when, where the long note
                                                  stands, and what its row lacks; kept as
                                                  docs/<game>/engine/names/REGISTER.tsv
-    anno_research 1800 fields                    the names of fields and slots that we have proven, by class
+    anno_research 1800 fields [file.tsv]         the names of fields and slots that we have proven, by class
                                                  (docs/<game>/engine/names/FIELDS.tsv, written by hand), and
                                                  each line that is not taken, with the reason. `short`,
                                                  `whole` and `code` write them beside the offset, as
@@ -196,7 +196,7 @@ In the exe:
                                                  game's. --plain: without
     anno_research 1800 rebase <old exe> <new exe> after an update: where every address of our Rust code
                                                  is in the new exe, and how it was found; then the lines of
-                                                 FIELDS.tsv for the new exe
+                                                 FIELDS.tsv for the new exe. Optional third path: Rust folder
     anno_research 117 number 57.2957795 ...      where a number stands as a constant, and the code that
                                                  takes it
     anno_research 117 class 0x144f7e3c0          a table of functions (one for each class): who names it,
@@ -382,6 +382,17 @@ impl Options {
             return Err(format!("{game}: the games are 117 and 1800"));
         }
         let values = many::values(plain.collect())?;
+        match what.as_str() {
+            "fields" if values.len() > 1 => {
+                return Err(format!("usage: anno_research {game} fields [file.tsv]"));
+            }
+            "rebase" if values.len() > 3 => {
+                return Err(format!(
+                    "usage: anno_research {game} rebase <old exe> <new exe> [Rust folder]"
+                ));
+            }
+            _ => {}
+        }
         if values.is_empty() && !matches!(what.as_str(), "sections" | "database" | "map" | "fields")
         {
             if let Some(message) = suggestions::hint(&what) {
@@ -496,6 +507,22 @@ fn project() -> Result<PathBuf, String> {
              the exe (`code`, `short`, `callers`) with --exe"
                 .into(),
         )
+}
+
+#[test]
+fn evidence_commands_allow_only_one_optional_path() {
+    for game in ["117", "1800"] {
+        for (what, required) in [("fields", vec![]), ("rebase", vec!["old", "new"])] {
+            let mut words = vec![game, what];
+            words.extend(required);
+            let read = |words: &[&str]| Options::read(words.iter().map(|word| word.to_string()));
+            assert!(read(&words).is_ok());
+            words.push("one");
+            assert_eq!(read(&words).unwrap().values.last().unwrap(), "one");
+            words.push("two");
+            assert!(read(&words).is_err_and(|why| why.contains(&format!("{game} {what}"))));
+        }
+    }
 }
 
 /// The names of fields and slots, in the project's folder.
