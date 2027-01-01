@@ -10,6 +10,10 @@ logs/
 *.dll
 *.pdb
 *.bndb
+# What the research tool writes beside a game's program (its map of settings and code): made anew, never in the repository
+*.exe.map
+*.exe.known
+*.exe.carried
 # Game files that were extracted into the top folder
 /cloud_01
 /perlin_noise
