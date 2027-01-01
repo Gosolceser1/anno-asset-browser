@@ -1,5 +1,6 @@
 //! `bn`: puts a question in the queue of the plugin in Binary Ninja and shows the answer.
 use anno_binja::job::{USAGE, folder, written};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime};
@@ -32,21 +33,41 @@ fn wait(id: &str, seconds: f64, out: Option<&Path>) -> Result<(), String> {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    let words = std::fs::read_to_string(&answer)
-        .map_err(|error| format!("{}: {error}", answer.display()))?;
-    let _ = std::fs::remove_file(&answer);
+    deliver(id, &answer, out, &mut io::stdout().lock())
+}
+
+/// Consume a successful answer only after it reaches the requested destination.
+fn deliver(
+    id: &str,
+    answer: &Path,
+    out: Option<&Path>,
+    log: &mut impl Write,
+) -> Result<(), String> {
+    let retry = |why: String| format!("{why}\nRetry with bn answer {id}");
+    let words = std::fs::read_to_string(answer)
+        .map_err(|error| retry(format!("{}: {error}", answer.display())))?;
     let (state, words) = words.split_once('\n').unwrap_or(("ERROR", ""));
     if state != "OK" {
+        let _ = std::fs::remove_file(answer);
         return Err(words.trim_end().to_string());
     }
     match out {
         Some(path) => {
-            std::fs::write(path, words).map_err(|error| format!("{}: {error}", path.display()))?;
-            println!("{} lines in {}", words.lines().count(), path.display());
+            if let Ok(target) = path.canonicalize()
+                && answer.canonicalize().is_ok_and(|source| source == target)
+            {
+                return Err(retry("the output file is the queued answer itself".into()));
+            }
+            std::fs::write(path, words)
+                .map_err(|error| retry(format!("{}: {error}", path.display())))?;
+            writeln!(log, "{} lines in {}", words.lines().count(), path.display())
         }
-        None => print!("{words}"),
+        None => log.write_all(words.as_bytes()),
     }
-    Ok(())
+    .and_then(|()| log.flush())
+    .map_err(|error| retry(format!("stdout: {error}")))?;
+    std::fs::remove_file(answer)
+        .map_err(|error| format!("answer {id} delivered but could not remove its file: {error}"))
 }
 
 /// The folder `tools`, with the games' exes: this program lies in `tools/dev`.
@@ -112,5 +133,52 @@ fn main() -> ExitCode {
             eprintln!("{words}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn a_failed_save_keeps_the_answer_for_retry() {
+        let id = "12345678901234567890-123";
+        let dir = std::env::temp_dir().join(format!("bn-save-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let answer = dir.join(format!("{id}.txt"));
+        let output = dir.join("missing/result.txt");
+        let mut log = Vec::new();
+        fs::write(&answer, "OK\nfixture\n").unwrap();
+        for path in [&output, &answer] {
+            let error = deliver(id, &answer, Some(path), &mut log).unwrap_err();
+            assert!(error.contains(&format!("bn answer {id}")));
+            assert_eq!(fs::read_to_string(&answer).unwrap(), "OK\nfixture\n");
+            assert!(log.is_empty());
+        }
+        fs::create_dir(dir.join("missing")).unwrap();
+        deliver(id, &answer, Some(&output), &mut log).unwrap();
+        assert_eq!(fs::read_to_string(&output).unwrap(), "fixture\n");
+        assert!(!answer.exists());
+        assert_eq!(log, format!("1 lines in {}\n", output.display()).as_bytes());
+        fs::remove_file(output).unwrap();
+        fs::remove_dir(dir.join("missing")).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn stdout_errors_allow_retry_and_server_errors_are_consumed() {
+        let id = "12345678901234567890-456";
+        let answer = std::env::temp_dir().join(format!("bn-log-{}.txt", std::process::id()));
+        fs::File::create_new(&answer).unwrap().write_all(b"OK\nfixture").unwrap();
+        let mut full = &mut [0u8; 0][..];
+        assert!(deliver(id, &answer, None, &mut full).unwrap_err().contains(id));
+        let mut log = Vec::new();
+        deliver(id, &answer, None, &mut log).unwrap();
+        assert_eq!(log, b"fixture");
+        assert!(!answer.exists());
+        fs::write(&answer, "ERROR\nserver refused\n").unwrap();
+        assert_eq!(deliver(id, &answer, None, &mut log), Err("server refused".into()));
+        assert!(!answer.exists());
     }
 }
