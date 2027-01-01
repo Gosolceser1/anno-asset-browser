@@ -10,6 +10,7 @@ mod callers;
 mod calls;
 mod carried;
 mod census;
+mod changed;
 mod classes;
 mod code;
 mod confirm;
@@ -38,6 +39,7 @@ mod meant;
 mod name_tables;
 mod named;
 mod notes;
+mod numbered;
 mod numbers;
 mod patterns;
 mod proof;
@@ -134,7 +136,15 @@ In the exe:
                                                  0x146..=..: a global. Only code that calculates runs;
                                                  it checks a formula and is never a source of values
     anno_research 117 callers 0x14375fe70        who calls it directly, and with what: of each caller the
-                                                 line of its short form with the call (--limit: callers)
+                                                 line of its short form with the call (24 callers, more
+                                                 with --limit); --by 2: all calls put together by what
+                                                 they hand over as argument 2
+    anno_research 117 changed <old.exe> <new.exe> [text]  what an update changed: every function of the
+                                                 one beside its own in the other, how many are the same,
+                                                 and of each that changed the numbers and lines; --out
+                                                 <file.tsv>: all of them as a table
+    anno_research 117 group 424 MilitaryWall     which number a group of settings has in the code, and
+                                                 which group a number is
     anno_research 117 formula 8b4108034110c3     what these bytes of instructions do, in the same short
                                                  form: to try out how something is read
     anno_research 117 refs 0x1472e1a68           code and data that refer to an address; `carried` marks
@@ -301,10 +311,15 @@ struct Options {
     way: Option<slice::Way>,
     only: Option<String>,
     field: Option<u64>,
+    /// The argument, from 1 on, by which calls are put together.
+    by: Option<usize>,
+    /// --limit was given.
+    is_limited: bool,
 }
 
 /// How deep `schema` goes, and how many steps `up` goes.
 const DEPTH: usize = 6;
+const CALLERS: usize = 24; // shown, if --limit says nothing
 const UP: usize = 4;
 
 impl Options {
@@ -315,6 +330,7 @@ impl Options {
         let (mut is_plain, mut is_any, mut is_uses) = (false, false, false);
         let (mut map, mut way, mut is_still) = (None, None, false);
         let (mut is_brief, mut is_changed, mut only, mut field) = (false, false, None, None);
+        let (mut by, mut is_limited) = (None, false);
         while let Some(word) = words.next() {
             let mut next = || words.next().ok_or(format!("{word}: a value is missing"));
             match word.as_str() {
@@ -336,7 +352,11 @@ impl Options {
                 "--from" => way = Some(slice::Way::From(address(&next()?)?)),
                 "--only" => only = Some(next()?),
                 "--field" => field = Some(address(&next()?)?),
-                "--limit" => limit = whole(&next()?)?.try_into().map_err(|_| "--limit: below 0")?,
+                "--limit" => {
+                    limit = whole(&next()?)?.try_into().map_err(|_| "--limit: below 0")?;
+                    is_limited = true;
+                }
+                "--by" => by = Some(address(&next()?)? as usize),
                 _ => plain.push(word),
             }
         }
@@ -373,6 +393,8 @@ impl Options {
             way,
             only,
             field,
+            by,
+            is_limited,
         })
     }
 
@@ -509,6 +531,12 @@ fn property(options: &Options) -> Result<String, String> {
     Ok(told)
 }
 
+/// Which numbers groups of settings have.
+fn group(options: &Options) -> Result<String, String> {
+    let game = unpacked::Shipped::open(&installed_folder(&options.game)?)?;
+    numbered::told(&game, &options.open()?, &options.values)
+}
+
 /// Are the copies in these folders still what the game has?
 fn copies(options: &Options) -> Result<String, String> {
     let folder = installed_folder(&options.game)?;
@@ -620,6 +648,7 @@ fn run() -> Result<String, String> {
     match options.what.as_str() {
         "asset" => return asset(&options),
         "property" => return property(&options),
+        "group" => return group(&options),
         "copy" => return copies(&options),
         _ => {}
     }
@@ -690,7 +719,10 @@ fn run() -> Result<String, String> {
             return called::tries(&exe, &path, &all);
         }
         "callers" => {
-            let limit = options.limit.min(24);
+            if let Some(at) = options.by {
+                return each(&exe, &options, |own| callers::by(&exe, address(own)?, at));
+            }
+            let limit = if options.is_limited { options.limit } else { CALLERS };
             let field = options.field.map(|own| own as i64);
             return each(&exe, &options, |own| match options.is_uses {
                 true => callers::uses(&exe, address(own)?, field, options.limit),
@@ -769,6 +801,24 @@ fn run() -> Result<String, String> {
             let other = if options.game == "117" { "1800" } else { "117" };
             let (old, new) = (Exe::open(Path::new(old))?, Exe::open(Path::new(new))?);
             return rebase::told(&old, &new, &rust, other);
+        }
+        "changed" => {
+            let [old, new, wanted @ ..] = &options.values[..] else {
+                return Err("wanted: the old exe, the new exe".into());
+            };
+            let (mut old, mut new) = (Exe::open(Path::new(old))?, Exe::open(Path::new(new))?);
+            let mut told = String::new();
+            if options.game == "117" {
+                let left = [old.first_code(), new.first_code()];
+                let _ = writeln!(
+                    told,
+                    "left out, the protected part: {} parts of functions in the old, {} in the new",
+                    left[0], left[1]
+                );
+            }
+            let out = options.out.as_deref();
+            told += &changed::told([&old, &new], &our_notes(&options), wanted, out, options.limit)?;
+            return Ok(told);
         }
         "sign" => {
             return each(&exe, &options, |own| Ok(sign::told(&exe, address(own)?)));

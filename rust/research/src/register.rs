@@ -10,7 +10,7 @@ use crate::map;
 use crate::notes::{DIGITS, game, without_addresses};
 use crate::said;
 
-const HEAD: &str = "address\tkind\tname\twhat the code does\twhat we use it for\tfinds it again\tconfirmed\tbuild\tthe long note\t\
+const HEAD: &str = "address\tkind\tname\twhat the code does\twhat we use it for\tfinds it again\tconfirmed\tits section signed\tbuild\tthe long note\t\
      also in\tlacks";
 const DAY: usize = 10; // letters of 2026-12-31
 /// From here on the code of Anno 117 is harder to read and more often read wrong: such a row says so (AGENTS.md, 6).
@@ -136,7 +136,10 @@ struct Row {
     does: String,
     used: String,
     finds: String,
+    /// Who confirmed this very place.
     signed: Option<String>,
+    /// Who signed the entry that it stands in: that the entry was read, not that this place was.
+    section: Option<String>,
     place: String,
 }
 
@@ -152,7 +155,7 @@ impl Row {
             all.push("what finds it again");
         }
         match &self.signed {
-            None => all.push("when it was confirmed"),
+            None => all.push("confirmed for this place"),
             Some(own) if own.ends_with("not signed") => all.push("who confirmed it"),
             Some(_) => {}
         }
@@ -181,20 +184,51 @@ fn short(text: &str) -> String {
     }
 }
 
+/// The lines of a doc, with nothing for those that are quoted code: a # there is no heading, a | no table.
+fn lines_of(text: &str) -> Vec<&str> {
+    let mut fence: Option<&str> = None;
+    let one = |line| {
+        let own = str::trim_start(line);
+        let mark = ["```", "~~~"].into_iter().find(|mark| own.starts_with(mark));
+        match (fence, mark) {
+            (None, None) => return line,
+            (None, Some(_)) => fence = mark,
+            (Some(_), _) if fence == mark => fence = None,
+            _ => {}
+        }
+        ""
+    };
+    text.lines().map(one).collect()
+}
+
 /// Where the entries of a doc begin: at each heading that is not below the entry before it, and is not that of a table,
-/// which belongs to what stands before it.
+/// which belongs to what stands before it. A job is always one of its own.
 fn entries(lines: &[&str]) -> Vec<usize> {
     let (mut found, mut depth) = (Vec::new(), usize::MAX);
     for (at, line) in lines.iter().enumerate().filter(|own| own.1.starts_with('#')) {
         let own = line.bytes().take_while(|own| *own == b'#').count();
+        let words = line[own..].trim_start().to_lowercase();
+        let of_job = words.strip_prefix("job ").unwrap_or_default();
+        let is_job = of_job.starts_with(|own: char| own.is_ascii_digit());
         let is_title = found.is_empty();
-        if own <= depth && (is_title || !line.to_lowercase().contains("table")) {
+        if is_job || own <= depth && (is_title || !words.contains("table")) {
             found.push(at);
-            // Below the title of the doc each part is an entry.
-            depth = if is_title { own + 1 } else { own };
+            // Below a title each part is an entry.
+            depth = if is_title || own == 1 { own + 1 } else { own };
         }
     }
     found
+}
+
+/// Who confirmed the *address* in the words of its entry: a sentence that names it has the mark or the signature.
+fn named(words: &[&str], address: u64) -> Option<String> {
+    let name = format!("{address:#x}");
+    let with_it = words.iter().filter(|own| own.contains(&name));
+    with_it
+        .flat_map(|own| own.split(". "))
+        .filter(|own| own.contains(&name))
+        .filter_map(signed)
+        .max()
 }
 
 /// The name of a doc with the beginning of the heading, to look for there.
@@ -206,7 +240,7 @@ fn place(name: &str, heading: &str) -> String {
 /// The rows of a doc. *name*: its path from the folder docs on.
 fn of_doc(name: &str, text: &str, is_117: bool, found: &mut Found) {
     let of_path = game(&name.to_lowercase());
-    let lines: Vec<&str> = text.lines().collect();
+    let lines = lines_of(text);
     let entries = entries(&lines);
     let (mut of_heading, mut section) = (None, None);
     let mut heads: Option<Vec<Column>> = None;
@@ -243,16 +277,16 @@ fn of_doc(name: &str, text: &str, is_117: bool, found: &mut Found) {
                 continue;
             }
         }
-        // The signature of the whole section counts for a row without one of its own.
-        let (heading, of_section) = section.get_or_insert_with(|| {
+        let (heading, words, of_section) = section.get_or_insert_with(|| {
             let next = entries.partition_point(|own| *own < at);
             let from = next.checked_sub(1).map_or(0, |own| entries[own]);
             let end = entries.get(next).copied().unwrap_or(lines.len());
             let words = lines[from..end].iter().filter(|own| !own.trim_start().starts_with('|'));
+            let words: Vec<&str> = words.copied().collect();
             // Else the day of its heading, which is the day it was written.
-            let own = signed(&words.copied().collect::<Vec<_>>().join("\n"));
+            let own = signed(&words.join("\n"));
             let own = own.or_else(|| day(lines[from]).map(|own| format!("{own}, not signed")));
-            (lines[from], own)
+            (lines[from], words, own)
         });
         let cell = |which: Column| {
             let own = columns.iter().zip(&cells).filter(|own| *own.0 == which);
@@ -269,11 +303,14 @@ fn of_doc(name: &str, text: &str, is_117: bool, found: &mut Found) {
             does: cell(Column::Does),
             used: cell(Column::Use),
             finds,
-            signed: signed(line).or_else(|| of_section.clone()),
+            signed: signed(line),
+            section: of_section.clone(),
             place: place(name, heading),
         };
         for own in all {
-            found.rows.entry(own).or_default().push(row.clone());
+            let mut row = row.clone();
+            row.signed = row.signed.or_else(|| named(words, own));
+            found.rows.entry(own).or_default().push(row);
         }
     }
 }
@@ -335,7 +372,11 @@ pub fn write(exe: &Exe, project: &Path, is_117: bool, to: &Path) -> Result<Strin
     for (address, rows) in &mut found.rows {
         // The one that says most; of equals the one that was confirmed last.
         rows.sort_by(|one, two| {
-            (one.lacks().len(), &two.signed).cmp(&(two.lacks().len(), &one.signed))
+            (one.lacks().len(), &two.signed, &two.section).cmp(&(
+                two.lacks().len(),
+                &one.signed,
+                &one.section,
+            ))
         });
         let own = &rows[0];
         let mut lacks = own.lacks();
@@ -351,7 +392,7 @@ pub fn write(exe: &Exe, project: &Path, is_117: bool, to: &Path) -> Result<Strin
         also.dedup();
         let _ = writeln!(
             text,
-            "{address:#x}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            "{address:#x}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
             if is_117 && *address >= PROTECTED {
                 "(protected part)".into()
             } else {
@@ -362,6 +403,7 @@ pub fn write(exe: &Exe, project: &Path, is_117: bool, to: &Path) -> Result<Strin
             short(&own.used),
             short(&own.finds),
             own.signed.as_deref().unwrap_or(""),
+            own.section.as_deref().unwrap_or(""),
             if is_of_this { linked.as_str() } else { "" },
             own.place,
             also.join("; "),
@@ -401,10 +443,14 @@ mod tests {
         assert_eq!(all, [0x1_4000_1000, 0x1_4000_2000, 0x1_4000_3000]);
         let own = &found.rows[&0x1_4000_1000][0];
         assert_eq!(name(&own.does), "Door::Open");
-        assert!(own.does.contains("it | or") && own.lacks().is_empty(), "{own:?}");
+        assert!(own.does.contains("it | or"), "{own:?}");
+        // The signature is that of the entry, and says nothing of this place.
+        assert_eq!(own.lacks(), ["confirmed for this place"]);
         assert_eq!(own.place, "docs/shared/doors.md: How a door opens");
-        assert_eq!(own.signed.as_deref(), Some("2026-12-31, files (Opus 5.6, Medium)"));
-        assert_eq!(found.rows[&0x1_4000_3000][0].lacks(), ["what we use it for"]);
+        assert_eq!(own.signed, None);
+        assert_eq!(own.section.as_deref(), Some("2026-12-31, files (Opus 5.6, Medium)"));
+        let lacks = found.rows[&0x1_4000_3000][0].lacks();
+        assert_eq!(lacks, ["what we use it for", "confirmed for this place"]);
         let mut found = Found::default();
         of_doc("shared/doors.md", DOC, true, &mut found);
         assert_eq!(found.rows.len(), 1);
@@ -416,8 +462,25 @@ mod tests {
         let mut found = Found::default();
         of_doc("shared/doors.md", doc, true, &mut found);
         let own = &found.rows[&0x1_4000_5000][0];
-        assert_eq!(own.signed.as_deref(), Some("2026-12-28, not signed"));
+        assert_eq!((&own.signed, own.section.as_deref()), (&None, Some("2026-12-28, not signed")));
         assert_eq!(own.place, "docs/shared/doors.md: Job 7 (2026-12-28)");
+    }
+
+    /// One mark for one place confirms that one; quoted code has no headings; a job begins below any heading.
+    #[test]
+    fn a_mark_is_for_the_place_that_it_names() {
+        let doc = "# Anno 117\n## Job 7\nOf two. 0x140001000 confirmed 2026-12-30 by files (Opus 5.6, Medium). \
+            And 0x140002000 waits.\n```text\n#endif\n| 0x140009000 | a |\n```\n| Address | What it does |\n|---|---|\n\
+            | 0x140001000 | a |\n| 0x140002000 | b |\n# Left over\nmain (Fable 5.2, Max), 2026-12-31\n## Job 8\n\
+            | Address | What it does |\n|---|---|\n| 0x140003000 | c |\n";
+        let mut found = Found::default();
+        of_doc("shared/doors.md", doc, true, &mut found);
+        let all: Vec<_> = found.rows.iter().map(|own| (*own.0, own.1[0].clone())).collect();
+        assert_eq!(all.len(), 3);
+        assert_eq!(all[0].1.signed.as_deref(), Some("2026-12-30, files (Opus 5.6, Medium)"));
+        assert_eq!(all[1].1.signed, None);
+        assert!(all[1].1.place.ends_with("Job 7"), "{:?}", all[1].1.place);
+        assert!(all[2].1.place.ends_with("Job 8") && all[2].1.section.is_none(), "{:?}", all[2].1);
     }
 
     #[test]

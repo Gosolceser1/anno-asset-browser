@@ -14,7 +14,7 @@ const FAR: i32 = 0x10_0000; // from here on a distance counts from the beginning
 const SHOWN: usize = 4; // other places that are told
 
 /// Where in an instruction the four bytes stand that an update changes.
-fn open(bytes: &[u8], code: &Code) -> Option<usize> {
+pub fn open(bytes: &[u8], code: &Code) -> Option<usize> {
     let last = code.length.checked_sub(4)?;
     let moves = match code.place {
         Some(Operand::Memory(own)) if own.is_relative || own.offset >= FAR => own.offset,

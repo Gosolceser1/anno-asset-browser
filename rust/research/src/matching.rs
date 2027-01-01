@@ -40,7 +40,7 @@ pub struct Matching {
 type Votes = HashMap<(usize, usize), f64>;
 
 /// Do *each* for the numbers up to *count*, on all cores.
-fn all<T: Send>(count: usize, each: impl Fn(usize) -> T + Sync) -> Vec<T> {
+pub fn all<T: Send>(count: usize, each: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let cores = thread::available_parallelism().map_or(1, |cores| cores.get());
     let (each, next) = (&each, &AtomicUsize::new(0));
     // Some take long: small parts share them out better.
