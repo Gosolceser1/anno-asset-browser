@@ -8,7 +8,7 @@ program, so a line here is seen by the user: plain words, what one sees, hears o
 the same step. The helpers write their lines into the entries they hand in, and the main chat puts them under "Not released yet" when it takes the work in. At the installation that part gets the
 number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, **Faster**, **Known problems**, **Checked**.
 
-## v0.0.20, 2027-01-01, about 02:45
+## v0.0.20, 2027-01-01, about 03:45
 
 ### Added
 - Trees can be planted in the build mode, in every kind the game offers (Anno 1800 fifteen, Anno 117 three). In the picture they are still marks.
@@ -82,6 +82,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "In patches": an XML file of a game (.cfg, .ifo, .prp and others) is compared as what it means, not line by line: each change is the path of a part with its old and new value. Blanks and how an end is written are no change. Files where only a version stamp, digits after the sixth or the order of differently named parts changed stand in lists of their own, so what really changed comes first.
 - "In patches": beside each patch of Anno 117 stands the version its name seems to mean, for example "(reads as 3.0.2)"; the page says that the archive itself does not say so.
 - "In patches": a report whose name ends in .json is the bare data of the page, for the tools of modders. Where lines were left out, it says how many.
+- Anno 1800: most outdoor sounds have the second, thinner echo copy that the game adds; such an object is 0.3 to 1.8 dB louder. Sounds can come from up to eight speakers.
+- For who decodes the games: the research tool finds every text with one of several words and the code that uses it (`texts`), and writes proven names of fields into its formulas (`docs/<game>/engine/names/FIELDS.tsv`).
 
 ### Changed
 - Anno 1800: a crowd of the same sounds no longer piles up. Each kind has a limit in the game's sound files (7,566 of 20,896 sounds); when more want to play, those that count least go, as in the game.
@@ -111,6 +113,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 1800: a goods train opened alone comes with the ten wagons of a full load; the game gives it 3 to 10 by what it carries, and its facts say so.
 - Anno 117: who leads a troop stands at its head. Open the officer and his soldiers stand behind him; open a soldier and the text says which file leads the troop. War machines have no leader, as in the game.
 - Anno 1800: a building that clears its ground in the game (the timber yard, for example) has no small plants on the free tiles of its work area when that area is shown with its trees. Shown without its work area it keeps its grass and small plants. Anno 117 is as it was.
+- Anno 1800: the card of each of the 777 ornaments tells its own text instead of one general sentence.
 
 ### Fixed
 - Blender: saving a building with many people could take many minutes.
@@ -164,6 +167,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 117: an aqueduct stands at the height of its settings (2.8 or 4.3 above the ground) and no longer lies sunk in the ground. It no longer wears blurred grey patches on top; that dirt lies at the foot of its pillars.
 - "In patches": a changed attribute and another order of the entries of a list (for example two materials of a .cfg that changed places) were told as no change. A row of bare values (the heights of a map) tells the stretch that differs.
 - "In patches": the page of everything in one large patch and the listing of all files were 168 and 202 MB and opened in no browser. A very general word now gives the first 60 lines of each change and how many more there are (Anno 117's patch 3.0: 2.9 MB); a narrower word gives every line.
+- In the shows, the soil of a farm's fields and the paving of a chain no longer fly away in square plates; only the crops, the fences and the buildings go.
 
 ### Faster
 - The first object after the start opens about a second sooner, because its ground is made behind the start page (Anno 1800 2.9 to 1.9 s, Anno 117 2.8 to 1.45 s). It costs about 200 MB of memory at its most.
@@ -205,6 +209,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Not looked at in a picture yet: the goods train with its ten wagons, and a troop of Anno 117 behind its leader.
 - "Street life": not tried yet by choosing the level in the window while a model is open, and not measured whether more people cost time.
 - Anno 1800: how long the small plants of a large island take to come was not measured.
+- The echoes of Anno 1800 were not listened to by ear; three echoes (366 uses) are not played, and Anno 117 has none. Mixing sound takes about a sixth longer.
+- Shows on whole farms and chains: 11 small faults stay, mostly an empty picture or a standstill of up to 1.5 seconds; the worst is 3 seconds of empty picture on one wheat farm of Anno 117.
+- The new card texts of ornaments were not looked at in a picture.
 
 ## v0.0.19, 2026-12-30, about 17:30
 
