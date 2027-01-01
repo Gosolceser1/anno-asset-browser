@@ -5958,6 +5958,42 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Parent re-read `RenderCondition
 
 ## Job 323 — Anno 1800: the game's speed (2027-01-01)
 
+### S323 active scene clock selection
+
+**PROVEN, confirmed 2027-01-01 by shows (GPT-6 Luna, Max).** In the installed Anno 1800
+program, let G be the object pointer stored at `0x1462bc7d0`, D the embedded object at
+G + 0x28 and A the pointer held at G + 0x4d60. Five of the six `writers 0x4d60` hits
+link to this object. Use the instruction bytes below to find them again after updates.
+
+1. Construction at `0x141e957a0` sets A = D. It passes D to the initializer at
+   `0x141e957d8`, stores it at `0x141e957de` (`48 89 9F 60 4D 00 00`) and publishes G
+   at `0x141e9580e` (`48 89 3D BB 6F 42 04`).
+2. The setter at `0x141e965f0` takes a pointer in its second argument. It selects that
+   pointer when non-null and D otherwise. The store at `0x141e96609` follows
+   `48 85 D2 75 04 48 8D 58 28 48 89 98 60 4D 00 00`. A caller at `0x141c618d5`
+   uses this setter (`E8 16 4D 23 00`).
+3. The function called at `0x141e56b6e` (`E8 1D F4 00 00`) saves A at `0x141e660a7`
+   (`4C 8B B0 60 4D 00 00`). In the first nonempty queue it selects the entry's
+   first pointer, falling back to D if null, at `0x141e660eb`.
+4. The second queue makes the same selection at `0x141e66247`. Both final selections
+   use `48 8D 41 28 48 85 FF 48 0F 44 F8 48 89 B9 60 4D 00 00`. For queue offsets
+   B = 0x20 and 0x48 in the record at RBX, respectively, the entry pointer comes from
+   array[(N − 1) & cursor]. Array, N, cursor and the nonempty test use the consecutive
+   eight-byte fields at B, B + 8, B + 16 and B + 24. The saved A is passed back to the
+   setter at `0x141e663ad` (`49 8B D6 E8 3B 02 03 00`).
+5. The routine called at `0x141c620fb` (`E8 40 C2 FF FF`) resets A to D at
+   `0x141c5e36b` only when the non-null lookup result equals A
+   (`49 39 80 60 4D 00 00 75 0B 49 8D 48 28 49 89 88 60 4D 00 00`).
+6. Excluded from the rule, **UNKNOWN**. The store at `0x1444c859e`
+   (`49 8B 47 40 49 89 86 60 4D 00 00`) copies a pointer into a caller-supplied
+   destination. An offset match does not establish that destination is G.
+
+The sequence update called at `0x141cbf621` (`E8 3A C3 0F 00`) loads A at
+`0x141dbb9ad` and then its 32-bit clock at +0x34 (`48 8B 88 60 4D 00 00 8B 71 34`).
+The queue entry producers and their time origins remain UNKNOWN here. These selectors
+are unused in `rust/app/src/shown.rs`. Treating the embedded clock as active in every
+view would lose the overrides. No viewer behavior changed.
+
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent piece read 2027-01-01 (`deepseek's subagent, not read again by deepseek`); parent merged. Cross-links: Job 232 (`docs/shared/fixes/animation-and-feedback.md`), 117 half in `docs/anno117/engine/runtime/ANNO117-07-EXECUTABLE.md ## Job 323`.
 
 ### (a) Speed steps and factors; the one step formula

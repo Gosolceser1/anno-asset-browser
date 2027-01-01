@@ -6177,6 +6177,12 @@ Each game is decoded only from its own exe (`tools/dev/anno_research.exe 1800|11
 - **Real-time pause compensation:** `0x140724080(clock)` returns `q[clock+0x60]` when `b[clock+0x100]==0`, else `q[+0x60] − max(0, t2−100) − q[+0xf0] + t1` with `t1 = trunc((real_s−d[+8])*1000)`, `t2 = t1 − q[+0xf8]` (`0x140724097..110`).
 
 #### A3. What follows which clock (c) and placement between ticks (d)
+
+**WRONG, shows (GPT-6 Luna, Max), 2027-01-01.** In the scene-clock paragraph below,
+`0x141dbb9a9` saves a register (`49 89 73 08`), unused by the viewer. The sequence's
+actual active-pointer load is `0x141dbb9ad` (`48 8B 88 60 4D 00 00`). The constructor
+default is confirmed and later overrides are possible. See Anno 1800 Job 323,
+“S323 active scene clock selection”, for the writers and limits of that finding.
 - **Two clocks and one gate:** real time = QPC `0x141f7a6e0(clock+8)` read in main loop `0x1400e4940` at `0x1400e4c8c`, raw ms into `q[+0x58]`; game time = `CGameClock` `q[+0x78]` tick counter (+100 ms/tick in `NextGameTick 0x140724510` at `0x14072470a`) and `q[+0x60]` accumulated used scaled step every pass (`0x1400e51f5`); speed multiplies only at `0x1400e4cb5..ccf`.
 - **Scene clock `A` (corrected 2026-12-30 refute #10):** host/window tick `0x1400e83b0` writes `(q[0x1462bc7d0]+0x28)` directly (`0x1400e8480 48 8b 15 49 43 1d 06; 48 83 c2 28; ... 44 8b 4a 34; 48 8b 4a 40; ... 89 42 40; 89 42 34`): `t = 0x140724080(clock)`; `delta = t − (base+0x28+0x40 + base+0x28+0x34)`; if `delta > 400` ms (`cmp r8,190h` at `0x1400e84a3`) re-base `+0x28+0x40 = t − +0x28+0x34`, delta=0; `+0x28+0x34 += delta` (`0x1400e84ba 89 42 34`). Consumers read `A = q[q[0x1462bc7d0]+0x4d60]` (e.g. `0x141dbb9a9`, `0x141c5e5e5`); that the pointer defaults to the embedded `+0x28` is INFERRED from old ctor lead `0x141e957de` (not re-read today) and from `0x141c5e5ec` comparing them. `A+0x3c` is read as per-frame ms delta (readers proven; writer NOT FOUND → U3).
 - **Clock assignment table (1800):**
