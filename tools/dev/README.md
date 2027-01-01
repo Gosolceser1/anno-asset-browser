@@ -25,8 +25,17 @@ never tried there). `anno_research.exe` looks for the games where Steam installs
 another place.
 
 Each download reflects its release tag. Check its `DOWNLOAD.txt` before using examples
-from a newer checkout. The version printed by `quietly --version` is the Rust package
-version and does not identify the app release.
+from a newer checkout. All six tools in the zip accept `--help`, `-h` and `--version`
+as standalone queries. The version is the tool's Rust package version. Use the
+commit in `DOWNLOAD.txt` to identify the source. The viewer runs without the
+legacy `keep_working` hook.
+
+`anno_bench compare` checks opacity separately from RGB in RGBA PNGs and 32-bit
+TGAs with eight attribute bits. Zero attribute bits mean the fourth byte is padding.
+The comparison counts each changed pixel once. When opacity differs, `--out`
+adds a fourth panel showing the opacity difference in grey. PNG transparency
+specified by a `tRNS` chunk is currently ignored. For leak tests a missing sample
+after the model appears makes the measurement incomplete.
 
 ## What each one is for
 
