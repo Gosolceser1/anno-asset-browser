@@ -487,6 +487,26 @@ mod tests {
     use crate::chain_scene::with_carts;
     use crate::field_workers::around;
 
+    // woodcutters::of emits one timeline per worker in order when all are available.
+    // Somebody walking past the tree can be closer than the person cutting it.
+    fn working_distance(
+        workers: &[(f64, Option<i64>)],
+        assigned: usize,
+        work: &[i64],
+    ) -> Option<f64> {
+        let &(distance, clip) = workers.get(assigned)?;
+        (distance < 0.2 && work.contains(&clip?)).then_some(distance)
+    }
+
+    #[test]
+    fn a_passerby_neither_masks_nor_replaces_the_assigned_worker() {
+        let workers = [(0.05, Some(1)), (0.15, Some(2)), (0.2, Some(2)), (0.0, None)];
+        assert_eq!(working_distance(&workers, 1, &[2]), Some(0.15));
+        for assigned in [0, 2, 3, 4] {
+            assert_eq!(working_distance(&workers, assigned, &[2]), None);
+        }
+    }
+
     /// Every building of the games that sends somebody to trees: he is at each when it falls, or
     /// when he is done.
     #[test]
@@ -502,33 +522,59 @@ mod tests {
                 let markers = Markers::read(cfg, &shelf.game);
                 let Some(whole) = is_whole(&markers) else { continue };
                 let free = beside(&markers, &areas.tiles(area, whole));
-                let wood = stands(&shelf.game, area, &Dice::of(cfg), &free);
-                let goes = fellers(&shelf, area, &markers, &wood);
-                let (mut seen, mut missed, mut farthest) = (0, 0, 0.0_f64);
-                let all = wood.felled.iter();
-                for own in all.filter(|own| own.falls > 100.0 && own.falls < wood.lasts) {
-                    let now = own.falls - 50.0;
-                    let away = |(one, _): &(Actor, Place)| {
-                        let [x, _, z] = one.timeline.place(now / 1000.0).position;
-                        (x - own.tree[0]).hypot(z - own.tree[1])
+                // Keep the random run for every area. Repeat the entire Camphora diagnostic
+                // sweep too, including all layouts where a passerby was closer to the tree.
+                let trials = match (shelf.game.which, area.guid) {
+                    (Which::Anno1800, 133030) => 64,
+                    _ => 0,
+                };
+                for trial in 0..=trials {
+                    let dice = if trial == 0 {
+                        Dice::of(cfg)
+                    } else {
+                        Dice::fixed(&format!("{cfg} {trial}"))
                     };
-                    let least = goes.iter().min_by(|a, b| away(a).total_cmp(&away(b)));
-                    let is_at = least.filter(|one| {
-                        let own = one.0.timeline.clip(now / 1000.0).0;
-                        away(one) < 0.2
-                            && own.is_some_and(|own| plays.of(does).works.contains(&own))
-                    });
-                    *(if is_at.is_some() { &mut seen } else { &mut missed }) += 1;
-                    farthest = farthest.max(is_at.map_or(0.0, away));
+                    let wood = stands(&shelf.game, area, &dice, &free);
+                    let goes = fellers(&shelf, area, &markers, &wood);
+                    if trial > 0 {
+                        assert!(!goes.is_empty(), "no workers for {cfg}, trial {trial}");
+                    }
+                    if !goes.is_empty() {
+                        let expected = wood.felled.iter().map(|one| one.worker + 1).max();
+                        assert_eq!(Some(goes.len()), expected, "incomplete worker list for {cfg}");
+                    }
+                    let (mut seen, mut missed, mut farthest) = (0, 0, 0.0_f64);
+                    let all = wood.felled.iter();
+                    for own in all.filter(|own| own.falls > 100.0 && own.falls < wood.lasts) {
+                        let now = (own.falls - 50.0) / 1000.0;
+                        let sample = |(one, _): &(Actor, Place)| {
+                            let [x, _, z] = one.timeline.place(now).position;
+                            ((x - own.tree[0]).hypot(z - own.tree[1]), one.timeline.clip(now).0)
+                        };
+                        let workers: Vec<_> = goes.iter().map(sample).collect();
+                        let work = &plays.of(does).works;
+                        if let Some(distance) = working_distance(&workers, own.worker, work) {
+                            seen += 1;
+                            farthest = farthest.max(distance);
+                        } else {
+                            missed += 1;
+                            if !workers.is_empty() {
+                                println!(
+                                    "MISS {own:?} at {now} s, work {work:?}, workers {workers:?}"
+                                );
+                            }
+                        }
+                    }
+                    let (which, name, all) = (shelf.game.which, &area.name, goes.len());
+                    let first = wood.felled.iter().find(|own| own.falls > 0.0);
+                    println!(
+                        "{which:?} {} {name}: {all} go out; at {seen} trees that fall, \
+                         not at {missed}; {farthest:.2} tiles off; first {first:?}; {cfg}; \
+                         trial {trial}",
+                        area.guid
+                    );
+                    assert!(all == 0 || missed == 0 && seen > 0, "{name}, trial {trial}");
                 }
-                let (which, name, all) = (shelf.game.which, &area.name, goes.len());
-                let first = wood.felled.iter().find(|own| own.falls > 0.0);
-                println!(
-                    "{which:?} {} {name}: {all} go out; at {seen} trees that fall, not at {missed}; \
-                     {farthest:.2} tiles off; first {first:?}; {cfg}",
-                    area.guid
-                );
-                assert!(all == 0 || missed == 0 && seen > 0, "{name}");
             }
         }
     }
