@@ -60,7 +60,29 @@ another place.
 
 The settings files of both games lie as copies in `tools/settings/anno1800` and `tools/settings/anno117` (since 2026-12-31; not in the repository; its `README.md` says what is there): quick to search, but leads only, perhaps older than the installed game. **Never load a whole `assets.xml` into memory** (`Get-Content` into a variable, `ReadAllText`, `[xml]`): it takes 8 GB and holds back every build. `anno_research <game> about <number or tag>` names the line; `[IO.File]::ReadLines((Resolve-Path 'tools\settings\anno1800\assets.xml')) | Select-Object -Skip 2341860 -First 66` shows lines from there; `Select-String` on the file is fine.
 
-What is installed here (main, 2026-12-31, 20:36): `anno_research.exe`, `anno_bench.exe`, `anno_film.exe` and `anno_screen.exe` were built that day from `main` and installed; the research tool answered seventeen trial questions as the one before did (thirteen to the byte, four differ only in the lines of our notes). `quietly.exe` is of 2026-12-31, 18:20; it has no help yet: started with `--help` it looks for a program of that name (job C15). `keep_working.exe`, `bn.exe` and `anno_radius.exe` are of 2026-12-26. The research tool's next parts (`asset`, `property`, `--brief`: job F61) come with their own install.
+Historical installation inventory (main, 2026-12-31, 20:36): `anno_research.exe`, `anno_bench.exe`, `anno_film.exe` and `anno_screen.exe` were built that day from `main` and installed; the research tool answered seventeen trial questions as the one before did (thirteen to the byte, four differ only in the lines of our notes). `quietly.exe` is of 2026-12-31, 18:20; it has no help yet: started with `--help` it looks for a program of that name (job C15). `keep_working.exe`, `bn.exe` and `anno_radius.exe` are of 2026-12-26. The research tool's next parts (`asset`, `property`, `--brief`: job F61) come with their own install.
+
+### Checking names and looking up an asset
+
+checks (GPT-6 Luna, Max), 2027-01-01. Tested with a development build through
+`08339b1d`. Older downloads may lack these commands.
+
+```powershell
+tools/dev/anno_research.exe 117 fields
+tools/dev/anno_research.exe 1800 fields
+tools/dev/anno_research.exe both about 144837
+tools/dev/anno_research.exe 117 asset 144837 --brief
+```
+
+`fields` checks the game's `FIELDS.tsv` against its executable. Look for `NOT TAKEN`
+even when the command succeeds. A failed instruction check shows the rejected name,
+source and reason. A duplicate points to the first accepted line and name.
+Use singular `field <offset>` to find instructions that access an offset.
+
+The last command identifies Anno 117's “Phase 2 - Eruption” and lists its properties.
+If you type `117 assset 144837`, the tool suggests `asset`. For `1800 fieldz` it
+suggests `field` or `fields`. Both typos exit with code 2. Run the corrected command
+yourself.
 
 For the games and for Blender:
 
