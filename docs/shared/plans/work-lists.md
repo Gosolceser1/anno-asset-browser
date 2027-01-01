@@ -572,10 +572,12 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   `C:/Users/vadim/AppData/Local/Temp/claude/s/812575339867/scratchpad`, which is
   now absent; only the wrapper exit records remain, not the artifact/version or
   measured results. `quietly status` first showed no work or wait; a later check
-  reported a main-folder `cargo test` with filter `desk::chain::tests` active since
-  12:33:32 (owner unknown; status output truncated the full command). The latest
-  status shows nobody works or waits; that test is no longer listed, but its
-  exit/result is unknown and clears no required test. No build or test was started
+  reported a test active since 12:33:32. The log identifies it as the `notes-window`
+  worktree's `cargo test -p anno_app ... desk::chain::tests -- --nocapture`; it
+  completed exit 0 after 80 s. Its ignored chain-picture test first exited 101,
+  then passed on retry at 12:48:02; the regular chain tests also passed at 12:40:26.
+  These are worker-branch checks, not the three required tests on the final merged
+  tree. Latest status shows nobody works or waits. No main build/test was started
   here. The gate remains open for corrected `e13ad760` review, `805bc0bf` review,
   approved hand-ins, and required final-tree checks; do not tag or install.
 - [x] main (Fable 5.2, Max), 2027-01-01, 01:40: **Part 6.13 (the wall at a river) is confirmed by checks (Opus 5.6, Medium)**: 17 places with their bytes read again in today's Anno117.exe, all as written; marked in the doc together with what checks did NOT read again (the protected part, the slots and callers, the kinds of ground, the studio's words, the count of texts). Still open for the modder's answer: which of the three tests refuses his wall, and whether any of it came with 3.0.
