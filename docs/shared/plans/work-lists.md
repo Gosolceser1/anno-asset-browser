@@ -12,6 +12,36 @@ of before the restart lie there (`renderer`, `people`, `archives`, `optimization
 own notes; the main chat deletes them when nobody needs them any more. The `window` helper takes the old `CHATS/window` over as its
 own (its `notes`, `tools` and `tours`; `work` and `handin` there are old copies, not to be built or changed).
 
+## Who is who: name, model, effort (user rule, 2026-12-31)
+
+The user, 2026-12-31, 23:08: "everyone needs a proper name on the notes which model of agent and what effort are they setup and
+deepseek is always on", with a picture of DeepSeek's model line ("OpenCode API / DeepSeek V4.1 Flash 1214 / Max"). A note is only
+worth as much as who wrote it (`AGENTS.md`, section 3: what is decoded already is a lead), so every note says who that was.
+
+| Name (what a note is signed with) | What it is | Model | Effort | Seen set so |
+|---|---|---|---|---|
+| `main` | the lead: the app's session "Main: manager, versions, installs, film camera" | Claude Fable 5.2 (`claude-fable-5-2`) | Max | in the app, 2026-12-31, 23:10; the user's rule of 2026-12-28 says Medium: asked of him |
+| `drawing` | helper: "Helper: drawing (render, light, water, speed)" | Claude Opus 5.6 (`claude-opus-5-6`) | Medium | in the app, 2026-12-31, 23:10 |
+| `shows` | helper: "Helper: shows (Show menu, film camera, people, cloth)" | Claude Opus 5.6 | Low | in the app, 2026-12-31, 23:10; the rule says Medium: asked of him |
+| `files` | helper: "Helper: files (archives, names, sounds, export, Blender)" | Claude Opus 5.6 | Medium | in the app, 2026-12-31, 23:10 |
+| `window` | helper: "Helper: window (the window, 1:1 with Python)" | Claude Opus 5.6 | Medium | in the app, 2026-12-31, 23:10 |
+| `checks` | helper: "Helper: checks (reviews, leaks, speed, the queue)" | Claude Opus 5.6 | Medium | in the app, 2026-12-31, 23:10 |
+| `deepseek` | OpenCode in the main folder, not a session of the app; decodes, writes only `.md` | DeepSeek V4.1 Flash 1214, through the OpenCode API | Max, always | the user's picture, 2026-12-31, 23:08 |
+| `<name>'s subagent` | started by one of the seven for a piece of its job; the one that started it keeps the job and signs for it | as it was started (DeepSeek's: what OpenCode gives them, not looked up) | as it was started | not looked up |
+
+**How a note is signed.** Name, model and effort in brackets, then the date: `main (Fable 5.2, Max), 2026-12-31`;
+`confirmed 2026-12-31 by checks (Opus 5.6, Medium)`; `WRONG, 2026-12-31, drawing (Opus 5.6, Medium): <what stands there>`;
+`deepseek (DeepSeek V4.1 Flash, Max), 2026-12-31`; what a subagent read and its parent did not read again: `deepseek's subagent,
+not read again by deepseek`. This holds for whatever tells a finding or a verdict that others may build on: an entry in a doc, a
+job's answer, a mark `confirmed` or `WRONG`, and a "read by ...: OK" or "BACK" in a commit message or in these lists. A plain line
+of a plan or of the mail file keeps the name alone: this table says who that is. Each chat's own `CHATS/<name>/notes/README.md`
+begins with the same line under its title. Old notes are not rewritten: a note without a model and effort is of an agent nobody can name any
+more, and is read again before it is used, as every note is.
+
+**Only the user sets a model or an effort.** No chat changes its own or another's. The main chat looks the seven up in the app
+(`get_session`) before it writes this table anew: when the user says he changed one, after a restart of a chat, and at every
+version. A chat that sees itself set otherwise than its row says so to `main` with one message.
+
 ## Who owns what
 
 One owner per file. A row that is wrong, or a file that should move, is one message to `main`. A file that is not named here belongs
@@ -487,6 +517,8 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 
 ## Main (the lead)
+- [x] main (Fable 5.2, Max), 2026-12-31, 23:20: **Every note says who wrote it, with model and effort (user, 23:08: "everyone needs a proper name on the notes which model of agent and what effort are they setup and deepseek is always on").** Looked up in the app for all six sessions, DeepSeek from the user's picture: the table "Who is who" at the top of this file. The rule: `AGENTS.md` section 3 and DeepSeek's block at its top; DeepSeek's part of the plan (section E, first paragraph); main's own notes list. Told: the five helpers (one message each) and DeepSeek (mail line and a message). `docs/README.md`: the two `ANNO<game>-PROPERTIES.tsv` of 2026-12-28 were in no list; they stand under "Names in the exes" now.
+- [?] Two chats are set otherwise than the user's rule of 2026-12-28 ("dont run at max. you runing at medium and everyone else"): `main` at Max, `shows` at Low. Asked of him 2026-12-31, 23:20; no chat changes it.
 - [x] (main, 2026-12-31, 23:00) **Five helpers reported at once; what went where.** Checks' branch merged (the queue's new order with its three faults mended, C17 with the add-on's own folder test, the smaller points, the notes of the short memory run; read by main in the code: d8945cbe, b74d6ce6, 158810dc). DeepSeek's answers passed on as leads: 290 to window (confirmed by it, job 273 closed below), 293 to window and drawing, 294 to shows. Shows' finding on the train's wagons (the count may come from the vehicle: `0x140c0ab40` reads `+0x524` of the unit's class, -1 asks the object at `[unit + 0x18]`) is DeepSeek's job 298; files told for `trailers.rs`. Files' register of names (F64): yes, one `REGISTER.tsv` for each game, written by the tool from the docs' address tables, with our use, the doc's heading and the build it was confirmed in. C10's hour: yes, after checks' verdicts.
 - [x] (main, 2026-12-31, 23:05) **W39 (a) merged: the patch finder answers by name (window 8247cd27; checks: OK).** Checks built it on main, workspace check clean, tests 40 + 3 (export) and 535 (files) pass; seven questions in both games with window's numbers; no drive letter, user name or folder on the seven pages; `--report` into the game's folder is refused. Not checked: the button "In patches" in the window. Workspace check by main after the merge: clean. Change log: one line each under Added, Changed and Known problems. Left for window (told): a file with a text's name whose bytes are no text (99 `.fc` on the page of patch 300; binary data in the first 4,096 bytes) stands under "not told line by line" without its reason. DeepSeek: job 299 written (what a wall becomes where a street crosses it, for drawing's `nets.rs`), and job 296 got the lead on StaticBlocker.
 - [w] Waits for checks' verdict, then merged by main: window's next commit (one page of 5.4 MB for all ten patches of Anno 117, the settings against 2.0, the mod that takes them back); drawing bd557b26 (walls, palisades, hedges, garden walls, colonnades and aqueducts of Anno 117 stay where they are laid; its change-log lines are in its message); files 871137c0 and the fix after it (the research tool with F66, the rest of F63, F60, most of F64; then the release build, the install, the how-to, `docs/README.md`'s two lines for the SETTINGS.tsv, a message to everybody and DeepSeek).

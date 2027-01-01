@@ -4,6 +4,14 @@ Two lists of what is left: the engine managers by what is visible (M1 to M10), a
 
 ## E. What DeepSeek decodes (2026-12-26)
 
+**Who you are, and how you sign (user rule, 2026-12-31: "everyone needs a proper name on the notes which model of agent and what effort are they
+setup and deepseek is always on").** Your name in every note is `deepseek`; you are DeepSeek V4.1 Flash 1214 through the OpenCode API, and you run at
+Max, always. Three lines: (1) under each answer and beside each mark `confirmed` or `WRONG` stands `deepseek (DeepSeek V4.1 Flash, Max), <date>`;
+(2) what a subagent read and you did not read again yourself says `deepseek's subagent, not read again by deepseek`, so the chat that builds on it
+knows what to read first; (3) a mail line begins as before (`<date> | deepseek -> main | ...`): the name is enough there. The other six names, with
+the model and effort of each, stand in `docs/shared/plans/work-lists.md`, "Who is who": a lead of `main (Fable 5.2, Max)` or a mark of
+`checks (Opus 5.6, Medium)` is still a lead that you read again.
+
 **Straight to the answer (user rule, 2026-12-27: "think faster and go straight to the answer. he over thinks").** Four lines, and they come
 before everything below:
 
