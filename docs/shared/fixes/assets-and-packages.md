@@ -2785,6 +2785,22 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent piece read 2027-01-01 
 
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01; helper card retry read 2027-01-01 (deepseek's subagent, not read again by deepseek). The 117 building-card path is proven: `ToolOneHelper:GetInfoDescription` binding implementation `0x1444b3d60` (registered at `0x1444b2249` by `0x1444d5df0(q[r7], 0x1444b3d60, "GetInfoDescription"@0x1457c1ff8)` inside `0x1444b1db0`) resolves `this`, area id `w[arg1+0x28]`, calls `0x1433f8160(RefGuid)` at `0x1444b3dab`; `0x1433f8160` (104 B) gets asset record `q[0x14746f648].vt3(guid)`, if present `r2 = 0x1429dacf0(r1)`, `v2 = q[r2+0x30]` (`0x1433f8185`), else empty string `0x149072850()`; `0x1429dacf0` (314 B) looks up property block **2 = Standard** (`0x1429dad03 B8 02 00 00 00`, call `0x142a91a10`), `q[block+0x30]` = 8-byte InfoDescription LineId. Formula: `description(guid) = assetRecord==null ? "" : Standard = lookupPropertyBlock(asset, key=2); LineId = Standard==null ? 0 : q[Standard+0x30]; text = LineId==0 ? "" : localized(LineId)`. No branch/fallback referring to OrnamentDescription (block 349 `+0x20`) exists in this path; no other picker found in readable code or protected-part byte-pattern search (`pattern 488d5908488bf9b85d010000` 0 hits; `b85d010000` 31 hits all false/settings/enum/protected data; no property-349 block accessor). `OrnamentDescription` runtime use: shop UI `rdgs.CShopOrnamentData` property descriptor `0x1446b2b60` (field `+0xb8`, getter `0x140a750c0`, setter `0x1446b2d50`, sibling descriptors `OrnamentName` `+0x88` `0x1446b2a90`, `OrnamentLocation` `+0xa0` `0x1446b2c30`), Lua binding factory `0x141ec7df0` (registered from `0x141eba3f0` at `0x141eba685`, type `"ShopOrnamentData"`; getter `0x141eeb460` reads `+0xb8`, setter `0x141eeb5c0`), generated stub `data/script/types/generated/rdui/gameobjects/shopornamentdata.lua`; who fills `+0xb8` from data NOT FOUND (Lua setters only writers located, no fallback). Other leads: `OrnamentIconInfotip` `0x145645b18` only user `0x14274d310` (block `+0x18`, 0 shipped); `MenuTypeOrnamentInfoTip` `0x1456996a8` user `0x142b1d200` parses into settings struct `+0x2c` (template id 90971 at assets.xml:1470927, selects infotip template for ornament menu button); infotips export.bin has only `{ToolOneHelper:GetInfoDescription(RefGuid/RefOid)}` and `AreaNeedAttributes.OrnamentPrestige`, no OrnamentDescription string; all 2,544 Lua files extracted, only shopornamentdata.lua mentions it. Shipped 107 assets carry OrnamentDescription (100 OrnamentalBuilding, 6 Slot, 1 Aqueduct); 92 equal InfoDescription, 15 differ (e.g. 80820 line 259847 Info = line 259920 Orn `-6902341628013363145`; Hall of Fame Egyptian 182468/182469/184727/182486/182470/182471/182472/182485 distinct Info, all Orn `-6902341628013363145`). Both 8-byte LineIds. Verdict: 117 card always shows `Standard.InfoDescription`; OrnamentDescription is shop UI data only as far as readable code shows; picker/any card consumer of block 349 NOT FOUND/UNKNOWN.
 
+### Job 315 main recheck — current Anno 117 source/data (2027-01-01)
+
+main (GPT-6 Luna, Max), 2027-01-01: current installed `both about` queries and the
+two LineId lookups confirm asset 93614's differing values at `assets.xml` lines 278220
+(Standard/InfoDescription `-6901402483503478410`) and 278375
+(Ornament/OrnamentDescription `-6905519714961790004`). Current `117 short` and focused
+raw code confirm reader `0x14274d310` stores OrnamentDescription at `+0x20`;
+`0x14284b810` stores InfoDescription at `+0x30`; `0x1429dacf0` selects property key 2;
+the `GetInfoDescription` registration at `0x1444b2249` maps to wrapper `0x1444b3d60`,
+which calls `0x1433f8160` to read the Standard `+0x30` LineId and localize it. Re-find the
+readers with the two tag strings, the key selector with `B8 02 00 00 00`, and the handler
+with `GetInfoDescription`. `rust/files/src/facts/mod.rs::description_of` still selects
+Standard.InfoDescription for Anno 117, so no source change is needed. The current
+infotips template payload was not re-read; the complete shipped card binding is not
+confirmed here. No tests/build were run.
+
 ### Job 324 addendum — refuter corrections (2027-01-01)
 
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01; helper refute read 2027-01-01 (deepseek's subagent, not read again by deepseek). Skeleton stands (T_ms, B_eff, E added, modules/free-area multiplied, extras per cycle), with these corrections:
