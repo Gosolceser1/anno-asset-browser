@@ -1593,11 +1593,20 @@ the share of a part's time that is over, `(x, z)` where its model stands in the 
 - **What stands beside the walls, Anno 1800:** a prop (`0x141cbd034`, `0x141cbc606`) has `h = min(2 t^2, 1)`: it falls over by `h * pi/2`, sinks
   `2 h^2` tiles and is seen by `1 - h^10`; one of the type Grass or Pebble does not fall over. What lies on the ground is seen by `1 - sqrt(u)`,
   `u` from 0 to 1 in what is left after `1 / 1.5` of the time (`0x141c9d75c`); cloth, lights and particles the same after half of it.
-- **Only fades:** a building with `ForbidCollapseEffect`, by `1 - t` in half the time. A model with `IgnoreRuinState` does none of this.
+- **Only fades:** a building with `ForbidCollapseEffect`, by `1 - t` in half the time; its ground, cloth, lights and particles by `1 - u * u`, `u` from 0
+  to 1 in the second half of that, in both games (Anno 1800 `0x141cc4836`, `0x141c9d778`; Anno 117 `0x14ab99237`, protected part). A model with `IgnoreRuinState` does none of this.
 - **What stands beside the walls, Anno 117** (job 220, read again 2026-12-30): a prop or another small thing is a file of its own in the
   building's; `0x1424d22be` hands the collapse on to each such file, and only a model takes it (`0x1424b43e6`, the one caller of the formula), so
   it goes as the walls do, about its own place, and does not fall over. After the time all of it is left out (`0x1424d3110`).
-- **NOT FOUND, so not done:** how the ground, cloth, lights and particles of Anno 117 fade: protected code (`0x14ab99120`). They stay until the end.
+- **How the ground, cloth, lights and particles of Anno 117 fade** (read 2026-12-31): `0x14ab99120` (protected part) is called for each of them in every
+  frame (`0x14232a14c`, `0x14231c88b`, `0x14232f9a2`, `0x1424c5572`, each with `n = 2`) and takes the strength of its colour, the top byte at `+0x2c` of
+  what is drawn, times `1 - sqrt(u)`, `u = clamp((now - begin - T/n) / (T - T/n), 0, 1)`; `T` is the length, 3000 ms. So they stay for half of the time, then
+  go, quickly first. It is the function of Anno 1800 (`0x141cc4740`) with the same formula; only the ground there has `n = 1.5`. Our program reads `n` and
+  the power at these places (`files/src/collapse.rs`, `Rest`); found again by the bytes that stand there.
+- **What a ruin of Anno 117 plays** (read 2026-12-31): `0x1437b1f2d` takes the four bytes at `0x146c657b4` (info 0 as a word, action 0, variant 1) to
+  `0x1547fdb80` (protected part), which makes the number of a sequence of them: for action 0 by the switch `0x144979c60`, here 0, as `anno_research 117
+  run` says too; else `(action * 65536 + info) * 256 + variant`, both numbers from the tables `0x1456734b0` and `0x145671fb0`. `0x1437b222a` starts it
+  with each smoke. None of the 17 files named by `CustomRuinStateCfg` and `RuinCfg` has a sequence 0, so nothing is seen of it and nothing is built.
 - **Sound, Anno 117:** a building taken away alone plays its own `OBJ_SelfDestroy`: `0x14337ff3d` tells event 50 at the click, before the look
   begins, and `0x14366258e` takes that list for it (job 217). INFERRED: that the protected code between them hands on the building itself. What
   several at once sound like is not known.

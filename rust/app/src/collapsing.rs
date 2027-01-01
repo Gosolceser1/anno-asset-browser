@@ -156,7 +156,7 @@ pub struct Now {
     /// The time of the shader of the walls; None: they are drawn as always.
     pub time: Option<f64>,
     pub storey: usize,
-    /// How much is seen of the lamps, smoke and cloth on it. Anno 117: NOT FOUND, so all of it to the end.
+    /// How much is seen of the lamps, smoke and cloth on it.
     pub rest: f64,
 }
 
@@ -201,7 +201,11 @@ impl Collapsing {
 
     /// What is not known to go in some way of its own, for the report: it is there until the end.
     pub fn unknown(&self) -> usize {
-        let is_so = |own: &&One| !matches!(own.is, Is::Model { .. }) && self.rules.beside.is_none();
+        let is_so = |own: &&One| match own.is {
+            Is::Model { .. } => false,
+            Is::Prop { .. } => self.rules.beside.is_none(),
+            Is::Ground | Is::Other => self.rules.rest.is_none(),
+        };
         self.ones.iter().filter(is_so).count()
     }
 
@@ -217,17 +221,21 @@ impl Collapsing {
                 self.one(own, share)
             };
             let share = if is_over { 1.0 } else { share };
-            let rest = match &self.rules.beside {
-                _ if is_over || share >= 1.0 => 0.0,
-                Some(_) if self.goes.fades => 1.0 - share,
-                Some(beside) => beside.seen(beside.others, share),
-                None => 1.0,
-            };
+            let rest = if is_over || share >= 1.0 { 0.0 } else { self.rest(false, share) };
             Now { number: own.number, pose, share, time, storey: own.storey, rest }
         })
     }
 
+    /// How much is seen of what is neither a model nor a prop.
+    fn rest(&self, is_ground: bool, share: f64) -> f64 {
+        self.rules.rest.map_or(1.0, |own| own.seen(is_ground, self.goes.fades, share))
+    }
+
     fn one(&self, own: &One, share: f64) -> (Pose, Option<f64>) {
+        if matches!(own.is, Is::Ground | Is::Other) {
+            let seen = self.rest(own.is == Is::Ground, share);
+            return (Pose { faded: 1.0 - seen, ..HOME }, None);
+        }
         if self.goes.fades {
             return (Pose { faded: share, ..HOME }, None);
         }
@@ -239,20 +247,16 @@ impl Collapsing {
             let pose = Pose::turned([0.0, -sunk, 0.0], turn, own.origin);
             Pose { faded: 1.0 - seen, ..pose }
         };
-        let faded = |seen: f64| Pose { faded: 1.0 - seen, ..HOME };
-        match (own.is, &self.rules.beside) {
-            (Is::Model { ignores: true }, _) => (HOME, None),
-            (Is::Model { .. }, _) if share > 0.0 => {
+        match own.is {
+            Is::Model { ignores: false } if share > 0.0 => {
                 let there = self.rules.stands(at, share);
                 let seen = there.seen.unwrap_or(1.0);
                 (put(there.sunk, there.turn, seen), Some(self.rules.time * share))
             }
-            (Is::Prop { stays }, _) => {
+            Is::Prop { stays } => {
                 let falls = self.rules.falls(at, stays, share);
                 (falls.map_or(HOME, |own| put(own.sunk, own.turn, own.seen)), None)
             }
-            (Is::Ground, Some(beside)) => (faded(beside.seen(beside.ground, share)), None),
-            (Is::Other, Some(beside)) => (faded(beside.seen(beside.others, share)), None),
             _ => (HOME, None),
         }
     }
@@ -297,15 +301,18 @@ mod tests {
             assert!(model.pose.spin.is_some() && (model.pose.way[1] == 0.0) == is_1800);
             assert_eq!(model.pose.faded == 0.0, is_1800);
             assert!(ignores.pose == HOME && ignores.time.is_none());
-            // Without a rule all of these are there until the end.
-            for own in [prop, ground, other] {
-                assert_eq!(own.pose != HOME, is_1800, "{own:?}");
-            }
+            // Without a rule a prop is there until the end.
+            assert_eq!(prop.pose != HOME, is_1800, "{prop:?}");
             if is_1800 {
                 assert!(prop.pose.way[1] < -1.9 && prop.pose.faded > 0.5);
-                assert!(ground.pose.way == STILL && other.pose.faded > ground.pose.faded);
             }
-            assert_eq!(own.unknown(), if is_1800 { 0 } else { 3 });
+            // After 9 / 10 of the time; the ground of Anno 1800 begins later than all else.
+            let gone = |from: f64| ((0.9 - from) / (1.0 - from)).sqrt();
+            let first = if is_1800 { 1.0 / 1.5 } else { 0.5 };
+            assert!(ground.pose.way == STILL && (ground.pose.faded - gone(first)).abs() < 1e-6);
+            assert!((other.pose.faded - gone(0.5)).abs() < 1e-6);
+            assert!((other.rest + other.pose.faded - 1.0).abs() < 1e-9);
+            assert_eq!(own.unknown(), if is_1800 { 0 } else { 1 });
         }
     }
 
