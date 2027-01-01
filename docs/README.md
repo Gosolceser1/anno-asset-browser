@@ -77,6 +77,7 @@ Binary Ninja. Look here first when you search for something in an exe.
 | `ANNO<game>-NAMES-MESSAGES.md` | Errors, logs, labels |
 | `ANNO<game>-NAMES-CLASSES.md` | The few classes whose names are not scrambled, with their function tables |
 | `ANNO<game>-PROPERTIES.tsv` | Every gameplay property of the game's `properties.xml` with the functions of the exe that take its name: tag, text, place, function, register, field, reader (an index written by a tool on 2026-12-28; a lead, read the code again before you cite it) |
+| `REGISTER.tsv` | Every place in the game's program that our notes explain, one line an address: what the code does, what we use it for, what finds it again, whether it is confirmed and signed for that place, and what its note still lacks. Made by `anno_research <game> register`, never by hand |
 | `ANNO<game>-SETTINGS.tsv` | Every setting of the game's settings files, one line a tag: what the game's own description says, how many assets use it, and which files of ours name it (12,056 tags of Anno 1800, 15,299 of Anno 117; written by `anno_research <game> settings` on 2026-12-31; an index, not a decode) |
 
 - From a name to its code: search the word, then go to the function in Binary Ninja (key G, paste the address).

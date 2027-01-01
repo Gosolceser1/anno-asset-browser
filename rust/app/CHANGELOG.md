@@ -73,6 +73,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 1800: one hears people speak near markets, mines, farms, harbours and homes, now and then, in the language that is picked (English, French, German or Russian), as in the game.
 - Anno 1800: many equal buildings close together are one fuller sound from further away, with the recording the game has for that; who comes near hears the nearest one alone. Such a group can also be quieter than one building alone (the Beekeeper, by up to 27 dB): that is the game's own recording for the group.
 - For who decodes the games: the research tool writes one value out as one whole formula with the tag each part comes from (`whole`), tells who runs a function as a tree (`up`), checks a doc against today's program (`confirm`), finds our addresses again after an update of a game (`rebase`), and lists every setting of both games (`settings`: 12,056 of Anno 1800, 15,298 of Anno 117). It also finds a game that Ubisoft Connect, the Epic launcher or the game's own installer put on the computer.
+- For who decodes the games: the research tool tells what an update of a game changed, function by function (`changed <old exe> <new exe>`; not tried yet on two real versions of a game), puts the calls of a function together by what they hand over (`callers --by`), and names the number a group of settings has in the code (`group`). One list names every place in the games' programs that our notes explain, with what each note still lacks (`register`, `docs/<game>/engine/names/REGISTER.tsv`).
+- Anno 1800: an object that the game counts for its surroundings (industry, homes, fields, harbour, culture) has the quiet noise of such a place behind its own sounds. It follows the camera: the more of the picture is industry, the more one hears of it, and it fades over when that changes.
+- Anno 117: the torches that riders and warriors carry at night are in the GLB and in Blender, with their lamp and fire, in the collection "By night".
 
 ### Changed
 - Anno 1800: a crowd of the same sounds no longer piles up. Each kind has a limit in the game's sound files (7,566 of 20,896 sounds); when more want to play, those that count least go, as in the game.
@@ -99,6 +102,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Versions" of a file and the page of patched files have one limit for a text that is compared line by line (2,000,000 bytes); a larger one is named and not compared.
 - Chains: where the game says how many modules a building needs to work at its best, it gets so many, and not the most that may be built.
 - Build menu: a building that has an icon for that menu alone gets it (8 houses and others of Anno 1800, 41 buildings of Anno 117); its card keeps the usual one.
+- Anno 1800: a goods train opened alone comes with the ten wagons of a full load. In the oil chain it has as many as the chain's load gives it, 3 to 10 by the game's own rule, and its facts say so.
+- Anno 117: who leads a troop stands at its head. Open the officer and his soldiers stand behind him; open a soldier and the text says which file leads the troop. War machines have no leader, as in the game.
 
 ### Fixed
 - Blender: saving a building with many people could take many minutes.
@@ -141,7 +146,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 117: no thin dark lines between the pieces of a slanted street any more.
 - The ground of a scene lies under its streets too, and grass, bushes and flowers grow everywhere on it (with buildings of an odd and an even size side by side most of them were missing).
 - Anno 117: the grass round trees has its soft edge again.
-- Anno 1800: the three oil wagons of a goods train stand behind the engine at the game's distance, also with its skins. The plain engine no longer shows the seven wagons of an old object.
+- Anno 1800: the oil wagons of a goods train stand behind the engine at the game's distance, also with its skins. The plain engine no longer shows the seven wagons of an old object.
 - Anno 117: an object without a base no longer takes values from the game's test object with the number -1.
 - "In patches": a file that is called a text and holds other data says so; a name with three dashes or more no longer breaks the remark in the mod that `--mod` writes.
 - Anno 1800's chains with oil or gas (electricity, fuel): each refinery has its oil pump beside it and each gas mine its gas pump. Before, they stood alone.
@@ -185,6 +190,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Build mode: the games also tint the chosen buildings themselves; that is not drawn yet.
 - Anno 1800's rails: a saved scene does not keep yet which tracks are joined, so all neighbours in it are joined; a street pulled over rails does not become a crossing yet; the rusty rails and the crossing with a quay were not looked at.
 - Two skins of Anno 117 have no name in the game's texts and show none. The parade train of Anno 1800 has no distance between its wagons in the game's settings and is not placed.
+- The noise of a place (Anno 1800) counts only what stands there, not the ground (meadow, forest, coast, water), and one building alone adds little: 1.5 dB at most. Anno 117 has none of it yet. Nobody has listened to it in the window yet.
+- Not looked at in a picture yet: the goods train with its ten wagons, and a troop of Anno 117 behind its leader.
 
 ## v0.0.19, 2026-12-30, about 17:30
 
