@@ -1,7 +1,5 @@
 //! A show, a hologram or a film begins, goes on and ends.
 
-use std::sync::Arc;
-
 use anno_crowd::hologram::BuildUp;
 use anno_effects::film_camera::Playing;
 use anno_effects::groups::Site;
@@ -9,10 +7,10 @@ use anno_effects::overlaps::{self, Overlaps};
 use anno_effects::pace;
 use anno_effects::shape::Block;
 use anno_effects::shots::{ALONE, HOLOGRAMS, Shot};
-use anno_effects::through;
 use anno_files::game::Which;
 
 use crate::chain_tour::NO_CARTS;
+use crate::collider::Collider;
 use crate::dusty::Raises;
 use crate::heard;
 use crate::opening::Opens;
@@ -44,11 +42,15 @@ impl Scene {
         if !self.film.wants_way() {
             return;
         }
-        let Some(poses) = self.show.as_ref().and_then(Show::hangs) else {
+        // First it has to be known what falls onto what.
+        if self.collider.as_ref().is_some_and(Collider::works) {
             return;
-        };
-        let hanging = Arc::clone(&self.pieces.hanging);
-        self.film.look_for_way(move || through::moved(&hanging.0, &hanging.1, &poses));
+        }
+        let hanging = &self.pieces.hanging;
+        let hangs = self.show.as_mut().and_then(|own| own.hangs(&hanging.0, &hanging.1));
+        if let Some(triangles) = hangs {
+            self.film.look_for_way(move || triangles);
+        }
     }
 
     /// For a check without a window: wait for the way that the film camera looks for.
@@ -99,6 +101,7 @@ impl Scene {
     fn film_alone(&mut self, shot: Shot, now: f64) {
         let site = Site::new(&self.pieces.model([0.0, 1.0]), &self.manner);
         let stage = show::stage_of(&site, self.opening.arranged(), self.ways_in.room.clone());
+        self.camera.widens();
         let mut eye = self.camera.eye();
         self.film.play(&mut eye, shot, stage, Playing { alone: true, ..Playing::default() }, now);
         self.camera.follows(&eye);
@@ -200,6 +203,7 @@ impl Scene {
         if let Some((shot, stage)) =
             show.filmed(self.ways_in.room.clone()).filter(|_| self.wishes.filmed)
         {
+            self.camera.widens();
             let mut eye = self.camera.eye();
             let how = Playing {
                 alone: false,

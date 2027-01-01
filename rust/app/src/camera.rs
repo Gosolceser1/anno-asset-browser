@@ -17,7 +17,8 @@ pub const BESIDE: f64 = 0.65;
 pub const USUAL: f64 = BESIDE + PI;
 pub const PITCH: f64 = 0.38;
 
-pub const FIELD: f64 = PI / 4.0; // how much one sees from the top to the bottom of the picture
+/// How much one sees from the top to the bottom of the picture, where no file of the game says it.
+pub const FIELD: f64 = PI / 4.0;
 const TURNS: f64 = 0.012; // radians for each pixel that the mouse goes
 const STEEPEST: f64 = PI / 2.0; // from right above, or below
 const NEAREST: f64 = 150.0; // the zoom at most,
@@ -31,6 +32,16 @@ const SLOP: i32 = 4; // pixels that a click may move before it is a drag
 const STEP: f64 = PI / 12.0; // of the keys of the number pad
 const BEYOND: f64 = 500.0; // particles go further than the model
 
+/// How a file of the game has something seen, in the places of the game.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SeenAs {
+    pub from: [f64; 3],
+    /// Only the way there counts: it need not lie in the model.
+    pub at: [f64; 3],
+    /// Radians from the top to the bottom of the picture.
+    pub field: f64,
+}
+
 pub struct Camera {
     pub yaw: f64,
     pub pitch: f64,
@@ -38,6 +49,8 @@ pub struct Camera {
     pub pan: [f64; 2],
     pub center: [f64; 3],
     pub radius: f64,
+    /// Radians from the top to the bottom of the picture.
+    pub field: f64,
     /// The size of the picture.
     pub size: [f64; 2],
     /// Without perspective: what is further away is as large.
@@ -68,6 +81,7 @@ impl Camera {
             pan: [0.0; 2],
             center,
             radius,
+            field: FIELD,
             size: [1.0; 2],
             is_parallel: false,
             turned: [0.0; 2],
@@ -82,6 +96,35 @@ impl Camera {
 
     fn distance(&self, zoom: f64) -> f64 {
         self.radius * (DISTANCE / zoom).max(CLOSEST)
+    }
+
+    /// Look as the game does, and from then on go round the point on that line which is the nearest
+    /// to where the model has its middle. *is_mirrored*: the model is seen from the other side than
+    /// in the game. false: that looks away from the model or nowhere, and nothing is changed.
+    pub fn looks(&mut self, seen: &SeenAs, is_mirrored: bool) -> bool {
+        let side = |[x, y, z]: [f64; 3]| [if is_mirrored { -x } else { x }, y, z];
+        let (from, at) = (side(seen.from), side(seen.at));
+        let back: [f64; 3] = std::array::from_fn(|axis| from[axis] - at[axis]);
+        let long = back.iter().map(|own| own * own).sum::<f64>().sqrt();
+        let back = back.map(|own| own / long);
+        let away: f64 = (0..3).map(|axis| (from[axis] - self.center[axis]) * back[axis]).sum();
+        let is_field = seen.field > 0.0 && seen.field < PI;
+        if !(long > 0.0 && long.is_finite() && away > 0.0 && away.is_finite() && is_field) {
+            return false;
+        }
+        self.center = std::array::from_fn(|axis| from[axis] - back[axis] * away);
+        self.yaw = back[0].atan2(back[2]);
+        self.pitch = back[1].clamp(-1.0, 1.0).asin();
+        self.zoom = DISTANCE * self.radius / away;
+        (self.pan, self.field) = ([0.0; 2], seen.field);
+        true
+    }
+
+    /// See as much at once as the film camera reckons with. What it goes round stays as large.
+    pub fn widens(&mut self) {
+        let closer = (0.5 * FIELD).tan() / (0.5 * self.field).tan();
+        self.zoom *= closer;
+        self.field = FIELD;
     }
 
     /// What the film camera has to know of it.
@@ -162,7 +205,7 @@ impl Camera {
 
     /// The model was moved past the edge of the picture.
     fn is_out_of_view(&self) -> bool {
-        let seen = self.size[1] / (0.5 * FIELD).tan() * self.radius / self.distance(self.zoom);
+        let seen = self.size[1] / (0.5 * self.field).tan() * self.radius / self.distance(self.zoom);
         self.pan.iter().zip(self.size).any(|(own, size)| own.abs() > 0.5 * (size + seen))
     }
 
@@ -229,7 +272,7 @@ impl Camera {
         let pixel = if self.is_parallel {
             (self.radius * ACROSS + 1e-9) / (wide.min(high) * self.zoom)
         } else {
-            2.0 * self.distance(self.zoom) * (0.5 * FIELD).tan() / high
+            2.0 * self.distance(self.zoom) * (0.5 * self.field).tan() / high
         };
         [-along(0) / pixel, along(1) / pixel]
     }
@@ -243,13 +286,13 @@ impl Camera {
     /// perspective would stand.
     pub fn stands(&self) -> Option<(matrix::Point, f64)> {
         let own = matrix::back(&self.matrices_of(false).1)?;
-        Some(([own[12], own[13], own[14]], FIELD))
+        Some(([own[12], own[13], own[14]], self.field))
     }
 
     fn matrices_of(&self, is_parallel: bool) -> (Matrix, Matrix) {
         let [wide, high] = self.size.map(|side| side.max(1.0));
         let distance = self.distance(self.zoom);
-        let half = (0.5 * FIELD).tan();
+        let half = (0.5 * self.field).tan();
         let near = (distance * 0.02).max(0.01);
         let far = distance * 4.0 + self.radius * 4.0 + BEYOND;
         let mut projection = [0.0; 16];
@@ -338,6 +381,37 @@ mod tests {
         let mut camera = Camera::new([1.0, 2.0, 3.0], 5.0);
         camera.takes(Event::Size { wide: 800, high: 600 });
         camera
+    }
+
+    #[test]
+    fn it_looks_as_the_game_does_and_a_film_begins_with_as_much() {
+        let seen_by = SeenAs { from: [-3.0, 4.0, -20.0], at: [-2.9, 3.95, -19.0], field: 0.2 };
+        for is_mirrored in [false, true] {
+            let mut camera = camera();
+            assert!(camera.looks(&seen_by, is_mirrored));
+            let side = if is_mirrored { -1.0 } else { 1.0 };
+            let turned = |[x, y, z]: [f64; 3]| [side * x, y, z];
+            let (place, field) = camera.stands().unwrap();
+            let from = turned(seen_by.from);
+            assert!((0..3).all(|axis| (place[axis] - from[axis]).abs() < 1e-9), "{place:?}");
+            assert_eq!(field, 0.2);
+            // What it looks at is in the middle, and so is what it goes round.
+            for at in [turned(seen_by.at), camera.center] {
+                let [x, y] = seen(&camera, at);
+                assert!((x - 400.0).abs() < 1e-6 && (y - 300.0).abs() < 1e-6, "{x} {y}");
+            }
+            let above = camera.center;
+            let above = [above[0], above[1] + 0.01, above[2]];
+            let before = seen(&camera, above);
+            camera.widens();
+            let then = seen(&camera, above);
+            assert_eq!(camera.field, FIELD);
+            assert!((then[1] - before[1]).abs() < 0.01, "{before:?} {then:?}");
+            // Nothing is changed by one that looks away from the model.
+            let (from, at) = (seen_by.at, seen_by.from);
+            assert!(!camera.looks(&SeenAs { from, at, ..seen_by }, is_mirrored));
+            assert_eq!(camera.field, FIELD);
+        }
     }
 
     #[test]

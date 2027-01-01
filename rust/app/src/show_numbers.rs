@@ -2,7 +2,6 @@
 //! other, which the card works out: what jumps, how long nothing moves, how the camera turns.
 use anno_effects::film_camera::{FilmCamera, Playing};
 use anno_effects::shape::{minus, plus};
-use anno_effects::through;
 
 use super::*;
 use crate::artillery::Artillery;
@@ -286,7 +285,7 @@ fn all_over(gun: &Cannon, place: Way, away: [f64; 2]) -> impl Iterator<Item = Wa
 fn played(
     name: &str,
     pieces: &Pieces,
-    [stands, ground]: [&[Stand]; 2],
+    [stands, ground, somebody]: [&[Stand]; 3],
     (room, around): (Option<Arc<Room<'static>>>, bool),
     weapons: &Weapons,
     new: &dyn Fn(&str) -> Option<Show>,
@@ -385,10 +384,9 @@ fn played(
         if films.film.there() {
             there.get_or_insert(now);
         }
-        if let (true, Some(poses)) = (films.film.wants_way(), show.hangs()) {
-            let hanging = Arc::clone(&pieces.hanging);
-            let moved = move || through::moved(&hanging.0, &hanging.1, &poses);
-            films.film.look_for_way(moved);
+        let hanging = films.film.wants_way().then_some(&pieces.hanging);
+        if let Some(hangs) = hanging.and_then(|own| show.hangs(&own.0, &own.1)) {
+            films.film.look_for_way(move || hangs);
             films.film.waits_for_way();
         }
         show.waits_for(&films.film, now);
@@ -463,13 +461,17 @@ fn played(
         let moved = Moved { poses: &poses, thrown: &show.thrown, ruins: Some(&show.ruins), floor };
         let own: Vec<_> = stands.iter().map(|own| own.now(&moved)).collect();
         let seen: Vec<_> = own.iter().map(|own| (own.place, own.share)).collect();
-        // The ground goes as the last of some shows, and comes back: that is to be seen too.
-        let goes = ground.iter().map(|own| (own.now(&moved), own.now(&home).place));
-        let goes = goes.filter(|(own, home)| {
-            let is_off = far(own.place, *home) > 0.02 * size || own.share < 0.9;
-            is_off && own.share > 0.1 && is_seen(eye, own.place, f64::INFINITY)
-        });
-        let goes = goes.count() * 10 > ground.len();
+        // The ground goes as the last of some shows, and comes back: that is to be seen too, and so
+        // is somebody who flies.
+        let goes = |all: &[Stand]| {
+            let own = all.iter().map(|own| (own.now(&moved), own.now(&home).place));
+            let own = own.filter(|(own, home)| {
+                let is_off = far(own.place, *home) > 0.02 * size || own.share < 0.9;
+                is_off && own.share > 0.1 && is_seen(eye, own.place, f64::INFINITY)
+            });
+            own.count() * 10 > all.len()
+        };
+        let goes = goes(ground) || goes(somebody);
         moves |= goes;
         has |= goes;
         if !last.is_empty() {
@@ -710,6 +712,19 @@ impl Stage {
             let every = (all.len() / POINTS).max(1);
             all.into_iter().step_by(every).collect()
         });
+        // Who flies is to be seen as well. Nobody has points on walls: the corners and the middle.
+        let has_none = |piece: &usize| !split.ground[*piece] && pieces.points[*piece].is_empty();
+        let somebody = (0..pieces.blocks.len()).filter(has_none).flat_map(|piece| {
+            let Block { low, high } = pieces.blocks[piece];
+            let corner = move |own: usize| {
+                std::array::from_fn(|axis| [low[axis], high[axis]][own >> axis & 1])
+            };
+            let middle = pieces.blocks[piece].middle();
+            (0..8).map(corner).chain([middle]).map(move |own| Stand::on(own, piece, None))
+        });
+        let somebody: Vec<Stand> = somebody.collect();
+        // Of a slab that is nothing but ground one looks at that.
+        let stands = if stands.is_empty() { ground.clone() } else { stands };
         println!("SHOW == {file}: open from above: {}, {} points", room.is_some(), stands.len());
         let make = |name: &str| {
             let side = side_of(name, FRONT)?;
@@ -723,7 +738,7 @@ impl Stage {
             let both = shoots || names_of(Some(self.which)).next() == Some(name);
             for around in [false, true].into_iter().take(1 + usize::from(both)) {
                 let how = (room.clone(), around);
-                let stands = [&stands[..], &ground[..]];
+                let stands = [&stands[..], &ground[..], &somebody[..]];
                 played(name, &pieces, stands, how, &self.weapons, &make, &mut faults);
             }
         }

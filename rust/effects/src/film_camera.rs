@@ -8,7 +8,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 
-use crate::aim::{Aim, EYES, GETS_CLOSE, LOOKS, NEAREST, Stage, along, axes, off, picture_edge};
+use crate::aim::{
+    Aim, EYES, GETS_CLOSE, LOOKS, NEAREST, Stage, along, axes, nothing_seen, off, picture_edge,
+};
 use crate::chain_ride;
 use crate::flown::Flown;
 use crate::home::soft;
@@ -29,6 +31,8 @@ const TOURS: f64 = 3.5; // seconds to where the way with the carts of a chain be
 const TURNS_TO: f64 = 3.3; // seconds to a shot for each radian that it has to go round, at least
 const NEAR: f64 = 0.4; // of the way that takes the time of a shot: what is nearer takes less,
 const SHORT: f64 = 0.35; // down to that share of it
+const BLANK: f64 = 0.06; // of the looks on a way through the pieces show nothing at the most:
+// what is so low or small that one is by it at once is gone around
 const PASSES: f64 = 20.0; // about so many it needs on its way through an open building
 const BEYOND: f64 = 0.8; // of the way to a gun it looks at the model and goes round it, away from
 const TURNS_TO_GUN: f64 = 0.7; // it and past the gun; and from there it turns to that
@@ -332,7 +336,10 @@ impl FilmCamera {
                 let way = Flown::new(&found);
                 let some = through::some(&triangles, ground);
                 let looks = aim.looks_along(&way, &shot, away, &some);
-                let _ = tell.send((way, looks)); // nobody waits for it when the shot is over
+                let blank = nothing_seen(&way, &looks, &some) as f64 / LOOKS as f64;
+                if blank <= BLANK {
+                    let _ = tell.send((way, looks)); // nobody waits when the shot is over
+                }
             }
         });
     }
