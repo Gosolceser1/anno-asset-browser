@@ -6,16 +6,22 @@ turn (section 6). A turn ends only when the list is empty and the main chat was 
 
 **Are you DeepSeek (in OpenCode)? In every new chat, before the first search** (user, 2026-12-26: a new chat did not know the fast ways):
 
-1. Read `docs/shared/plans/engine-work-plan.md` from its top to the heading "Finished jobs" (one read, about 47 KB): the open jobs, the
+1. Read `docs/shared/plans/engine-work-plan.md` from its top to the heading "Finished jobs" (one read, about 58 KB): the open jobs, the
    four rules, and how to find an answer in minutes. Then take the first job with `[ ]`.
 2. Ask the tool and follow one register or one offset; do not read whole functions. Since 2026-12-27 the tool tells a whole function in
-   short formulas (`short`, line 2 below; how to read it: the plan, "The fast loop", first paragraph): ask that before any dump. PowerShell,
+   short formulas (`short`, line 2 below; how to read it: the plan, "The fast loop", first paragraph): ask that before any dump.
+   **What every question of the tool can do, each with an example that was run, and the table "Hand work, and what to ask instead": the plan, top of
+   section E and "Every question of the tool" (user, 2026-12-31: "teach deepseek what every tool can do. make sure he learns to use it"; "deepseek
+   still calculates manually"). That table goes at the top of every piece you give a subagent.** PowerShell,
    in this folder, about a second each:
 
 ```powershell
 tools\dev\anno_research.exe both about <name, asset number or address>    # always first: files, defaults, who reads it, our notes
 tools\dev\anno_research.exe 117 short 0x1450648e0    # the whole function as formulas, half a second: the map; what you cite comes from `code`
 tools\dev\anno_research.exe 117 callers 0x1450648e0  # who calls it, each call as a formula with what it hands over (since 2026-12-27, 02:51)
+tools\dev\anno_research.exe 1800 run 0x144c0b370 xmm0=9,2.25,0    # the game's own code calculates with your numbers (3, 1.5, 0: a square root): what a helper does, which argument is which, whether your formula holds
+tools\dev\anno_research.exe 1800 floats 0x141c17090    # every constant a function loads, as a number; `number 6.28318548`: where a number stands and who takes it. Never bytes into floats or hex sums by hand
+Select-String -Path docs\shared\plans\engine-work-plan.md -Pattern '^\d+\. `\[ \]`'    # your open jobs. A pattern ALWAYS in single quotes: in double quotes PowerShell eats the backtick
 tools\dev\anno_research.exe 117 code 0x1450648e0 2>$null | Set-Content "$s\117_1450648e0.txt"    # the function once into a file; $s: your scratch folder
 Select-String "$s\117_1450648e0.txt" -Pattern 'r12|119h|"' | Select-Object -First 40    # then only what you follow: register, offset, texts
 Get-ChildItem docs -Recurse -Filter *.md | Select-String '1450648e0' | Select-Object -First 10    # who named it before
