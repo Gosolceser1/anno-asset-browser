@@ -281,6 +281,7 @@ struct Standing {
     mesh: Rc<Model>,
     /// Where it stands before anything moves.
     place: Matrix,
+    is_of_night: bool,
 }
 
 /// A mesh by its name, the numbers of its materials and whether joints hold it.
@@ -449,9 +450,9 @@ impl<'a> Maker<'a> {
             }
             told(Progress { done, all: found.all.len() });
             let part = &found.all[number];
-            // By night alone: a scene of its own. What hangs on a joint would be there by day too.
+            // By night alone: a scene of its own, or without size by day if it hangs on something that is there then.
             let is_of_night = !part.time_slices.iter().all(|&own| day.shows(own));
-            if is_of_night && (!part.hung.is_empty() || !is_of(&part.time_slices, &night)) {
+            if is_of_night && !is_of(&part.time_slices, &night) {
                 self.miss(format!("{}: it is not there by day", part.cfg));
                 continue;
             }
@@ -462,6 +463,9 @@ impl<'a> Maker<'a> {
             }
             let person = found.people.iter().find(|own| own.parts.contains(&number));
             let sequence = person.and_then(|own| own.actor.timeline.clip(0.0).0).or(part.sequence);
+            let hosts =
+                part.hung.last().and_then(|own| own.host).and_then(|own| standing.get(&own));
+            let is_by_day = hosts.is_some_and(|own| !own.is_of_night);
             let host = match part.hung.last() {
                 None => None,
                 Some(hung) => {
@@ -501,7 +505,8 @@ impl<'a> Maker<'a> {
                         });
                         self.glb.nodes.len() - 1
                     };
-                    self.glb.nodes[host].children.push(outer);
+                    let holds = if is_of_night && is_by_day { self.hides(outer) } else { outer };
+                    self.glb.nodes[host].children.push(holds);
                     place
                 }
                 None => {
@@ -527,7 +532,7 @@ impl<'a> Maker<'a> {
                 self.glb.comes(outer, own.told());
             }
             self.report.placed += 1;
-            standing.insert(number, Standing { node, held, mesh, place });
+            standing.insert(number, Standing { node, held, mesh, place, is_of_night });
         }
         self.flats(order.flats, lowered.iter().copied().fold(0.0, f64::max), &mut roots);
         self.others(order, &found, &standing);
@@ -843,6 +848,18 @@ impl<'a> Maker<'a> {
                 (own.outermost, own.within(&stands))
             }
         }
+    }
+
+    /// What holds the *node* and has no size, as it is there only by night. Blender gives it its size again, in the
+    /// collection of the night; a second scene of the file cannot hold what hangs on something of the first.
+    fn hides(&mut self, node: usize) -> usize {
+        let own = self.glb.nodes.len();
+        let name = format!("{} by night", self.glb.nodes[node].name);
+        let said = object([("node", own.into()), ("byNight", true.into())]);
+        let extras = vec![("annoRda".to_owned(), said)];
+        let children = vec![node];
+        self.glb.nodes.push(Node { name, children, is_hidden: true, extras, ..Node::default() });
+        own
     }
 
     /// Write the *part* while it plays the *sequence*: its node, which stands nowhere yet. None: it is told why.

@@ -25,6 +25,7 @@ use crate::murmur::{Building, Crowds};
 use crate::rules::{Picked, Playing, Rules, Shows, StandsIn};
 use crate::rules_117;
 use crate::rules_1800;
+use crate::surroundings::Cells;
 use crate::timeline::{self, Owner, Timeline};
 use crate::tree::{self, Item, Playback, Rule};
 
@@ -148,7 +149,8 @@ impl Library {
         };
         let engine = rules.numbers().map(|own| Arc::new(Engine::new(own)));
         let hearing = rules.hearing().map(Arc::new);
-        let live = hearing.as_ref().map_or(vec![], |own| own.numbers());
+        let mut live = hearing.as_ref().map_or(vec![], |own| own.numbers());
+        live.extend(rules.index().surroundings.iter().flat_map(|own| own.told()));
         let problems = Mutex::new(rules.notes());
         let (books, clips, usual) = (OnceLock::new(), Mutex::default(), Mutex::default());
         Ok(Self { game, rules, engine, hearing, live, books, clips, usual, problems })
@@ -485,6 +487,7 @@ impl Library {
             let mut own = self.set_without(own, around, &gathered);
             own.takes(all);
             self.murmurs(asked, around, &mut own);
+            self.surrounds(asked, around, &mut own);
             return own;
         }
         let first = asked.iter().take(OF_SCENE);
@@ -497,7 +500,41 @@ impl Library {
         };
         all.notes.extend(silent.map(told));
         self.murmurs(asked, around, &mut all);
+        self.surrounds(asked, around, &mut all);
         all
+    }
+
+    /// The ground on which an object stands for the ear: of each place of it its `BuildBlocker`.
+    fn stands(&self, own: &Asked, kind: &str) -> Vec<Building> {
+        let outlines = Markers::read(&own.cfg, &self.game).outlines;
+        let blocker = outlines.iter().filter(|own| own.0 == BUILDS);
+        let blocker: Vec<[f64; 2]> = blocker.flat_map(|own| own.1.iter().copied()).collect();
+        let stands = [(own.place, own.turn)].into_iter().chain(own.also.iter().copied());
+        stands.map(|(at, turn)| Building::new(kind.into(), &blocker, at, turn)).collect()
+    }
+
+    /// The one endless sound that follows what lies around the ear (`surroundings`).
+    fn surrounds(self: &Arc<Self>, asked: &[Asked], around: &Around, set: &mut Set) {
+        let (index, Some(hearing)) = (self.rules.index(), &self.hearing) else { return };
+        hearing.is_among(None);
+        let Some(rule) = index.surroundings.clone() else { return };
+        let mut all = Vec::new();
+        for own in asked {
+            let Some(kind) = index.surrounds(&own.cfg.to_lowercase()) else { continue };
+            let stands = self.stands(own, kind).into_iter();
+            // One after the other around it.
+            all.extend(stands.filter_map(|own| {
+                let [one, two, three, four] = own.blocker?;
+                Some((own.kind, [one, two, four, three]))
+            }));
+        }
+        let event = rule.event;
+        let Some(cells) = Cells::of(rule, &all) else { return };
+        let told = self.told(&Values::default(), around);
+        let Some(own) = self.event(event, &told, &mut set.notes) else { return };
+        hearing.is_among(Some(cells));
+        set.names.push((own.name.clone(), "EnvironmentEvent".into()));
+        set.ambient.push(self.makes(&own, "", [0.0; 3])(0.0));
     }
 
     /// Let people murmur now and then at the buildings that the ear comes to (`murmur`).
@@ -510,11 +547,7 @@ impl Library {
         let mut all = Vec::new();
         for own in asked {
             let Some(kind) = index.murmur_of(&own.cfg.to_lowercase()) else { continue };
-            let outlines = Markers::read(&own.cfg, &self.game).outlines;
-            let blocker = outlines.iter().filter(|own| own.0 == BUILDS);
-            let blocker: Vec<[f64; 2]> = blocker.flat_map(|own| own.1.iter().copied()).collect();
-            let stands = [(own.place, own.turn)].into_iter().chain(own.also.iter().copied());
-            all.extend(stands.map(|(at, turn)| Building::new(kind.into(), &blocker, at, turn)));
+            all.extend(self.stands(own, kind));
         }
         let count = index.audio.get(&rule.count).map(|own| own.event);
         let delay = rule.delay;
@@ -687,7 +720,7 @@ mod tests {
     /// It looks at what is at 0 from there: so many metres high, so many away on the ground.
     fn view(high: f64, away: f64) -> View {
         let long = high.hypot(away);
-        View { place: [0.0, high, away], ahead: [0.0, -high / long, -away / long] }
+        View { place: [0.0, high, away], ahead: [0.0, -high / long, -away / long], edges: None }
     }
 
     fn span(own: [f64; 2], dots: usize) -> String {
@@ -757,6 +790,10 @@ mod tests {
             Item::Layer(wait, own) => {
                 lines.push(format!("{at} L {} of {}", waits(wait), own.len()));
                 inside(&own.iter().collect::<Vec<_>>(), lines);
+            }
+            Item::Turned(own) => {
+                lines.push(format!("{at} S {} {}", own.id, waits(&own.wait)));
+                inside(&own.nodes.iter().filter_map(|own| own.0.as_ref()).collect::<Vec<_>>(), lines);
             }
             Item::Chance(share, own) => {
                 lines.push(format!("{at} C {share:.3}"));
@@ -1725,6 +1762,95 @@ mod tests {
             }
             println!("{} buildings, {heard} kinds heard: {kinds:?}", kinds.values().sum::<i32>());
             println!("SILENT: {silent:#?}");
+        }
+    }
+
+    /// ANNO_GAMES: as above. Of each kind of surroundings one building, looked at from above: that its noise is heard,
+    /// and that nothing is where nobody knows how wide the picture is.
+    #[test]
+    #[ignore = "reads the installed games"]
+    fn the_noise_of_a_place() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Arc::new(Library::open(Path::new(folder)).unwrap());
+            let index = own.rules().index();
+            let Some(rule) = &index.surroundings else {
+                assert_eq!(own.game.which, Which::Anno117, "{:?}", own.problems());
+                continue;
+            };
+            fn turned(own: &Item) -> usize {
+                match own {
+                    Item::Turned(own) => {
+                        1 + own
+                            .nodes
+                            .iter()
+                            .filter_map(|own| own.0.as_ref())
+                            .map(turned)
+                            .sum::<usize>()
+                    }
+                    Item::Row(own) => {
+                        own.choices.iter().filter_map(|own| own.1.as_ref()).map(turned).sum()
+                    }
+                    Item::Layer(_, own) => own.iter().map(turned).sum(),
+                    Item::Chance(_, own) | Item::Late(_, own) | Item::Jumps(_, own) => turned(own),
+                    Item::Voice(_) => 0,
+                }
+            }
+            let told = own.told(&Values::default(), &Around::default());
+            for &guid in index.audio.keys() {
+                let Some(event) = own.event(guid, &told, &mut Vec::new()) else { continue };
+                let count: usize = event.playback.items.iter().map(|own| turned(&own.1)).sum();
+                if count > 0 {
+                    println!("  {guid} {}: {count} switches that turn", event.name);
+                }
+            }
+            let mut kinds: HashMap<String, usize> = HashMap::new();
+            let mut all: Vec<_> = index.shown.keys().collect();
+            all.sort_unstable();
+            for cfg in all {
+                let Some(kind) = index.surrounds(cfg) else { continue };
+                let number = kinds.entry(kind.to_owned()).or_default();
+                *number += 1;
+                if *number > 2 {
+                    continue;
+                }
+                let high = View { edges: Some([0.6, 0.4]), ..view(30.0, 10.0) };
+                own.looks(high);
+                let ear = own.hearing.as_ref().unwrap().hears_from().unwrap();
+                let place = [ear[0], 0.0, ear[2]];
+                let asked = Asked { cfg: cfg.clone(), place, ..Asked::default() };
+                let level = |edges: Option<[f64; 2]>| {
+                    let mut set = Set::default();
+                    own.engine.iter().for_each(|own| own.begins_again());
+                    own.looks(View { edges, ..high });
+                    let begun = std::time::Instant::now();
+                    own.surrounds(std::slice::from_ref(&asked), &Around::default(), &mut set);
+                    let made = begun.elapsed();
+                    let (count, notes) = (set.ambient.len(), set.notes);
+                    let mut mixer = Mixer::new(set.ambient, own.ears());
+                    let mut slowest = [std::time::Duration::ZERO; 2];
+                    let block = |number: usize| {
+                        let begun = std::time::Instant::now();
+                        let own = mixer.render(4800, 0.5);
+                        let own_part = &mut slowest[number.min(1)];
+                        *own_part = (*own_part).max(begun.elapsed());
+                        own
+                    };
+                    let sound: Vec<_> = (0..40).flat_map(block).collect();
+                    println!(
+                        "    the slowest 100 ms took {slowest:?} (first, later), made in {made:?}"
+                    );
+                    let sum: f64 = sound.iter().flatten().map(|own| f64::from(*own).powi(2)).sum();
+                    let level = (sum / (2 * sound.len()) as f64).sqrt() / f64::from(i16::MAX);
+                    (20.0 * level.max(1e-6).log10(), count, notes)
+                };
+                let values = own.hearing.as_ref().unwrap();
+                let (wide, unknown) = (level(Some([0.6, 0.4])), level(None));
+                let told = values.values(&high, ear);
+                let told: Vec<_> = rule.told().iter().filter_map(|own| told.get(own)).collect();
+                let most = told.iter().fold(0.0_f64, |most, own| most.max(**own));
+                println!("  {kind}: {wide:?}, unknown {:.0}, most {most:.0} % {cfg}", unknown.0);
+            }
+            println!("{kinds:?}");
         }
     }
 

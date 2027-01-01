@@ -778,7 +778,7 @@ impl Scene {
         self.looks_for_way();
         if let Some((place, _)) = self.camera.stands() {
             let (projection, view) = self.camera.matrices();
-            heard::looks(place, way_out(&projection, &view).0.map(|own| -own));
+            heard::looks(place, way_out(&projection, &view).0.map(|own| -own), &projection);
         }
         if is_open && turned {
             let (poses, small) = (&self.opening.poses, &self.opening.small);

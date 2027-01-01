@@ -35,6 +35,8 @@ Inside a section, entries are in the order they were written; a later one can co
 - [What the sound costs in memory (F16, 2026-12-28)](#what-the-sound-costs-in-memory-f16-2026-12-28)
 - [How many sounds may play at once (Anno 1800, 2026-12-31)](#how-many-sounds-may-play-at-once-anno-1800-2026-12-31)
 - [Many that are alike sound as one (Anno 1800, 2026-12-31)](#many-that-are-alike-sound-as-one-anno-1800-2026-12-31)
+- [The noise of a place (Anno 1800, 2027-01-01)](#the-noise-of-a-place-anno-1800-2027-01-01)
+- [The noise of a place, Anno 117: read, not built](#the-noise-of-a-place-anno-117-read-not-built-2027-01-01)
 - [What people murmur at a place, and the speech of Anno 1800 (2026-12-31)](#what-people-murmur-at-a-place-and-the-speech-of-anno-1800-2026-12-31)
 
 ## Open issues
@@ -5233,6 +5235,9 @@ Other plugin vtables found (neighbours): `0x144f6f0d8` Compressor-like dynamics 
 
 ## Job 279 — Both games separately: environment sound of a place and murmur of people (what picks kind, fades, murmur start, clusters) (subagents exe/ship/refute + parent 2026-12-31)
 
+**[confirmed 2026-12-31 by files (Opus 5.6, Medium), Anno 1800 only: the percentages of the four squares (`0x140c46750`) and when people murmur and which (`0x140c4a0b0`, `0x140c4adc0`).
+WRONG, 2026-12-31: `0x140c4e320` does not fill the grid of the surroundings; see "What people murmur at a place". Anno 117's part was not read again.]**
+
 Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 about/short/code/callers/refs`), shipped settings confirmed with `about`/streaming (no whole assets.xml); 117 protected addresses marked **(protected part)**; no game/viewer run. Job 285 keeps clustering answers (cross-ref).
 
 ### Short answers
@@ -5244,6 +5249,10 @@ Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 ab
 - **Viewer:** `rust/sound/src/rules_1800.rs` / rules; no env/murmur formula implemented; viewer gap noted.
 
 ## Job 285 — Both games separately: equal buildings close together sound as one cluster (rule, position, bank counts, ClusterEvent, stop) (subagents exe/ship/refute + parent 2026-12-31)
+
+**[confirmed 2026-12-31 by files (Opus 5.6, Medium), Anno 1800 only: the same sound of the same asset, the middle of the members, `gp_cluster_count` = n, and the count from
+`ClusterCount` on (`0x140c3b8a8`). WRONG, 2026-12-31: the join condition of Anno 1800 stands the wrong way round in part (a); the rule with its formulas is in "Many that are
+alike sound as one". Anno 117's part was not read again.]**
 
 Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 about/short/code/callers`), shipped `GlobalSoundEventConfig` 9899009 and Audio templates confirmed with `about`/streaming; **all addresses below plain code (<`0x1478ed000`) in both games; no protected address read**; no game/viewer run. Job 279 keeps environment sound and murmur.
 
@@ -5348,8 +5357,68 @@ Left out, each by name: what the state of a building adds (riot, fire, illness),
 and incidents (`0x140230f70`), the event at a monument (`0x140231120`): none of these happen in the viewer. The speech goes with the language of the texts; the game keeps one of
 its own (`AudioLanguage`, `0x140a6fb8c`). Anno 117: not built, its place in the program is not read by files.
 
-OPEN: the noise of the ground (the other half of job 279).
+The noise of the ground (the other half of job 279): "The noise of a place".
+
+## The noise of a place (Anno 1800, 2027-01-01)
+
+Over an industry, homes, a field or a harbour one hears what the game mixes for such a place, as one endless sound that follows the camera. files (Opus 5.6,
+Medium), 2027-01-01; the instructions read in today's `Anno1800.exe`.
+
+- **The rule** with its formulas and addresses stands in the head of `rust/sound/src/surroundings.rs`: cells of 4 m, four squares around the ear, and for each
+  kind percent = count * 100 / n^2 under the number that `EnvironmentTypeMapping/<kind>/AssociatedGameParameterSector1` to `4` names. Read by
+  `rules_1800.rs` (`surroundings`), begun by `library.rs` (`surrounds`), told by `ear.rs`.
+- **Switches that turn while something plays.** The event (`atmo_environment`, 9818358) chooses its recordings with 64 switches that go by those percents. A
+  switch whose container says so looks again while it plays (the byte after the usual switch, kept as bit 1 of +0xBE, `0x144a6b525`), and when it
+  turns, `0x144a6a640` ends what the new one does not play and begins what the old one did not:
+  `loud(t) = (t - t0) / comes` for what begins and `1 - (t - t0) / goes` for what ends, both straight, in milliseconds from the 14 bytes of each
+  child (`0x144a6b8a7`: number; bits 1 first only, 2 stays; mode; goes; comes). Only mode 1 has a fade when it ends (`0x144a6bd5e`). At the first
+  start nothing fades in (`0x144a6aa10`). Ours: `bank_135.rs` (`Fade`), `tree.rs` (`Turned`), `timeline.rs` (`TurnedTrack`, `Level`),
+  `mixer.rs`. Of all events of Anno 1800 only this one has such switches, so no other sound changed.
+- **CHECKED** with the installed game, one object in the picture, camera 30 m high, 4 s, loudness against the same without any percents (-50.9 dB, the
+  sound of the bed alone): an industry of one mine +1.5 dB at 6 %, homes of scholars +1.1, a hotel +1.0 at 25 %; a field, a harbour and
+  the homes of the first tier change it by less than 0.1 dB with one building. An object of the kind `None` has no such sound at all. How many shown files
+  have which kind: 158 fog, 153 field, 83 industry, 44 and 33 homes, 13 homes of no tier, 11 harbour, 3 scholars, 4,786 none.
+- **NOT there:** the ground itself (meadow, forest, coast, water), as a scene has no map: its cells are counted and told to nobody. How a percent glides to
+  its next value before a switch sees it (INFERRED: it does not matter for a camera that stands). A switch that was the same at the last start
+  of the same event leaves out children with bit 1 (`0x144a6ae2e`): not built, as this event starts once. Pictures without perspective have the bed alone.
+- **Anno 117:** nothing of it. Its rule lies at `0x1432603e0` and `0x14325c8c0` (job 279, not read again), and what looks again while it plays is not
+  read from its banks (`bank_172.rs`); it plays as before.
+- **Cost** (profile `quick`, other work running): 32 runs: the slowest 100 ms of a run took under 7 ms in 27 of them, 8 to 50 ms in the others (INFERRED:
+  a recording is read for a switch that turns); the first 100 ms took 29 to 88 ms, in seven runs 0.2 to 1.3 s. The program has 2.5 s waiting (`output.rs`), so that is not heard.
+- Not heard by a person yet.
 
 CHECKED with the installed game, 2026-12-31: 414 buildings of 48 kinds; 46 kinds are heard within 90 seconds, and the other two (`wwe_voc_mur_highlife_monument_phase_conversation_01`
 and `_03`) have a chance of 30 in 100 in their bank and fell out of it in this run. All 1,147 recordings of what is murmured are there in each language that can be
 picked, in four folders (en_us, fr_fr, de_de, ru_ru). NOT checked: listened to by ear, and a whole scene beside the game.
+
+## The noise of a place, Anno 117: read, not built (2027-01-01)
+
+files (Opus 5.6, Medium), 2027-01-01, read today in Anno117.exe and the copies of the settings; nothing of it is built. It is NOT the way of Anno
+1800: no numbers that one sound follows, but a sound of its own for each theme, that is started, stopped and made loud on each side.
+
+- **The themes.** `SessionSoundConfig/EnvironmentLocationConfig/LocationThemeConfig` names 23 assets `EnvironmentLocationTheme` (coast, forest, sea,
+  homes of the lower and of the higher tiers ..). Each has `GenericThemes` (kinds of place, a set of bits), `Threshold`, `PlayEvent`, `StopEvent`,
+  `Bus`. Read by 0x1429032c0: `WeightMultiplier` +0x10, `Threshold` +0x14, `PlayEvent` +0x18, `StopEvent` +0x1c, the set +0x20, `Bus` +0x28.
+  `WeightMultiplier`: the three functions below the protected part that ask for a theme do not use it.
+- **The count**, 0x14325c8c0 with 0x14325ce60, when the ear or the look changes (0x142d0e2bb): e is the ear, d the way the camera looks on the
+  ground (length 1), k = 0 to 3 a quarter around the ear;
+
+```text
+f = d turned by (k * 90 - 90) degrees, r = f turned by another 90 degrees
+D = the longest way from the ear (on the ground) along the four directions to an edge of the picture / 4 m, at least 1
+s = 4 m * min(2, max(0.5, D / 8))                                              the distance of two points, 2 to 8 m
+p(i, j) = e + s / 2 * (f + r) + s * (i * f + j * r),  i and j from 0 to 7;  its cell is trunc(p / 4 m)
+percent(k, kind) = count * 100 / 64                                            always of 64, also where cells lie outside
+```
+
+  A cell that fails the test at 0x14325d14b (INFERRED: what the game does not let one see) counts as kind 25.
+- **On and off**, 0x14325e740: v = the mean over the last second (0x14325eb70) of the sum of percent over the kinds of the theme and all four quarters;
+  v >= Threshold starts `PlayEvent`, v < Threshold starts `StopEvent`, each once. The percents go to 100: a threshold of 0.1 is less than one cell.
+- **How loud**, 0x14325bf30 (handed over at 0x14d601dd4, protected part, not read): for channel c of the quarter k,
+  `gain = min(1, max(0, sum over the kinds of the theme of percent(k, kind) / 100))`, a plain factor and not dB; k = 0 is channel 1, 1 is 0, 2 is 2,
+  3 is 3. INFERRED: it is for the `Bus` of the theme, and the channels are in front left, in front right, behind left, behind right.
+- **OPEN, asked as a job:** what writes the kind of a cell (the grid at `[0x140b257a0() + 0x98]`: width +0, height +4, bytes +8): is it
+  `AmbientMoodProvider/DynamicEnvironmentType` of the object there, with `EnvironmentTypePriorities` (`SessionSoundConfig` +0x18, 4 bytes for each
+  kind), as in Anno 1800? Until then no object of ours may say what its cell is.
+- Our program does not use it yet; later `rust/sound/src/surroundings.rs`, one sound for each theme. To find it again: the tag `GenericThemes`, its
+  reader, and who asks for that property (0x142a14d90).

@@ -557,7 +557,11 @@ The .glb holds every sequence of the object's .cfg as an animation of its own, n
   `extras.annoRda.comes` (`rust/export/src/comes.rs`; `blender_comes.py` makes keys of it that begin again with each round). A lamp that
   is dark as the object opens was left out before; now it is there as strong as it ever is, with its times.
 - **What is there only by night** is in a second scene of the file, "By night"; programs open the first one. In Blender it is a
-  collection of that name, switched off. NOT there: a part of the night that hangs on a joint.
+  collection of that name, switched off. What hangs on something that is there by day, too (a lamp on an arm), cannot be in that scene: since
+  2027-01-01 a node without size holds it (`scale` 0, `extras.annoRda.byNight`), so other programs do not show it, and Blender gives it its
+  size and puts it into the same collection (`by_night` in `blender_smoke.py`). CHECKED: of all .cfg files 52 of Anno 117 have such parts (the torches of riders and warriors) and
+  none of Anno 1800, without what assets mount; three of them written and read again as the game has them; one opened in Blender 5.3
+  (241 MB): both torches, their lamps and their fire are in the collection, and at their full size when it is switched on. files (Opus 5.6, Medium), 2027-01-01.
 - NOT there: of a sequence with several clips one after the other the later ones ("N more clips of its sequence"); of several objects
   in one file all but the first movements; people keep to theirs. What another sequence shows or puts away does not follow its action, and
   people's own things keep no times.

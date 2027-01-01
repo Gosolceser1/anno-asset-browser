@@ -117,6 +117,17 @@ impl Exe {
         Self { data, base, end, sections: vec![section], functions: Vec::new() }
     }
 
+    /// Takes everything for no code that stands behind the first part of the code. How many functions that are.
+    pub fn first_code(&mut self) -> usize {
+        for own in self.sections.iter_mut().filter(|own| own.is_code).skip(1) {
+            own.is_code = false;
+        }
+        let all = std::mem::take(&mut self.functions);
+        let before = all.len();
+        self.functions = all.into_iter().filter(|own| self.in_code(own.start)).collect();
+        before - self.functions.len()
+    }
+
     pub fn section(&self, address: u64) -> Option<&Section> {
         self.sections.iter().find(|one| (one.start..one.start + one.size as u64).contains(&address))
     }

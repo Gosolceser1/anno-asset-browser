@@ -35,6 +35,7 @@ use crate::index::{Audio, Index, Said, assets, down, gather, template};
 use crate::murmur::Murmurs;
 use crate::rules::{Picked, Playing, Rules, Shows, StandsIn};
 use crate::side;
+use crate::surroundings::{self, Surroundings};
 
 const ROOT: &str = "data/sound/generatedsoundbanks/windows/";
 /// Measured on 114 objects over 20 seconds: from a usual place, 12 m high and 21 m away, 19 of 20 stay 3 dB below what
@@ -195,6 +196,30 @@ fn murmurs(code: &Code, sessions: &HashMap<i64, Node>, usual: &[&Node]) -> Resul
     // mulss xmm1, xmm0; comiss xmm1, square metres; jbe.
     let large = code.float(0x140230A2A, "0f2f0d????????0f86????????488b4f40")?;
     Murmurs::of(own, usual, cell as f64, large)
+}
+
+/// What surroundings.rs says. *metas* and *sessions*: what the assets say by their number.
+fn surroundings(
+    code: &Code,
+    metas: &HashMap<i64, Node>,
+    sessions: &HashMap<i64, Node>,
+    audio: &HashMap<i64, Audio>,
+) -> Result<Surroundings, String> {
+    // mov edx, number; call [rax+18h]; test rax, rax; je; mov rcx, rax; call: who tells the values, and who begins the sound.
+    let session = code.number(0x140C46DF0, "ba????????ff50184885c00f84????????488bc8e8")?;
+    let meta = code.number(0x1415B3BF9, "ba????????ff50184885c074c3488bc8e8")?;
+    let lost = |own: i64| format!("the asset {own} is not there");
+    let (meta, session) = (
+        metas.get(&meta).ok_or_else(|| lost(meta))?,
+        sessions.get(&session).ok_or_else(|| lost(session))?,
+    );
+    // mulss xmm9, cells; mulss xmm9, metres; addss. Then mulss xmm6, cells; addss xmm6, more; cvttss2si eax, xmm6.
+    let numbers = surroundings::Numbers {
+        cell: code.float(0x140C46AD2, "f3440f590d????????f3450f58cbf3450f5ccb")?,
+        most: code.float(0x140C46D0F, "f30f5935????????f30f5835????????f30f2cc6")?,
+        more: code.float(0x140C46D17, "f30f5835????????f30f2cc68d4802")?,
+    };
+    Surroundings::of(session, meta, numbers, |own| audio.get(&own).map(|own| own.event))
 }
 
 /// What around.rs says. *metas* and *sessions*: what the assets say by their number.
@@ -383,6 +408,9 @@ impl Sounds {
         let murmurs = murmurs(&code, &sessions, &[&properties]);
         let murmurs = murmurs.map_err(|why| told("what people murmur", why)).ok();
         index.murmurs = murmurs.map(Arc::new);
+        let places = surroundings(&code, &metas, &sessions, &index.audio);
+        let places = places.map_err(|why| told("the noise of a place", why)).ok();
+        index.surroundings = places.map(Arc::new);
         let emitter =
             Emitter::read(&code).map_err(|why| told("which sounds go with a sequence", why));
         let numbers = numbers(&code).map_err(|why| told("how sounds are picked", why));

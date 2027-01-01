@@ -117,17 +117,20 @@ fn found(file: &[u8]) -> Counts {
         _ => Vec::new(),
     };
     let whole = |own: &Json, path: &[&str]| own.at(path)?.number().map(|own| own as usize);
-    // Without what is there only by night: the second root and all under it.
+    // Without what is there only by night: the second root and all under it, and what has no size.
     let mut nodes = list(&own, "nodes");
     let is_night = |own: &Json| own.get("name").and_then(Json::text) == Some("By night");
-    if let Some(root) = nodes.iter().position(is_night) {
-        let mut waiting = vec![root];
+    let root = nodes.iter().position(is_night);
+    let hangs = |own: &Json| own.at(&["extras", "annoRda", "byNight"]).is_some();
+    let mut waiting: Vec<usize> = (0..nodes.len()).filter(|&own| hangs(&nodes[own])).collect();
+    waiting.extend(root);
+    if !waiting.is_empty() {
         while let Some(at) = waiting.pop() {
             let under = list(&nodes[at], "children");
             waiting.extend(under.iter().filter_map(Json::number).map(|own| own as usize));
             nodes[at] = Json::Object(Vec::new());
         }
-        nodes.pop();
+        root.into_iter().for_each(|_| _ = nodes.pop());
     }
     // Only the animation that the file opens with; the others have numbers.
     let moved: HashSet<usize> = list(&own, "animations")
@@ -234,6 +237,36 @@ fn differs(game: &Game, name: &str, mounts: &[Mount]) -> Option<String> {
         report.left_out
     );
     (wanted != found).then(|| format!("{name}: {wanted:?}, but {found:?}"))
+}
+
+/// What is there only by night and hangs on something that is there by day is in the file without a size.
+#[test]
+#[ignore = "needs both games"]
+fn what_hangs_there_by_night_is_in_a_file() {
+    let (day, night) = (Hour::plain(false), Hour::plain(true));
+    for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+        let game = Game::open(folder.as_ref()).unwrap();
+        let mut names: Vec<&str> = game.names().filter(|own| own.ends_with(".cfg")).collect();
+        names.sort_unstable();
+        let mut found = Vec::new();
+        for name in names {
+            let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+            let all = whole(name, &Around::default(), &wish, &game).all;
+            let count = all.iter().filter(|own| {
+                let is = |hour: &Hour| own.time_slices.iter().all(|&own| hour.shows(own));
+                !own.hung.is_empty() && is(&night) && !is(&day)
+            });
+            let count = count.count();
+            if count > 0 {
+                found.push((name, count));
+            }
+        }
+        println!("BY NIGHT {:?}: {} have some", game.which, found.len());
+        for (name, count) in found.iter().take(3) {
+            println!("  {count} {name}");
+            assert_eq!(differs(&game, name, &[]), None);
+        }
+    }
 }
 
 /// `cargo test -p anno_export --lib -- --ignored --nocapture what_is_written_is_what_the_game_has`

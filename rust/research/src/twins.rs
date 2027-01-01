@@ -214,6 +214,21 @@ impl Index {
         self.all.len()
     }
 
+    /// Where a function begins.
+    pub fn start(&self, at: usize) -> u64 {
+        self.all[at].start
+    }
+
+    /// What a function works with, each as a number of its own.
+    pub fn marks(&self, at: usize) -> &[u64] {
+        &self.marks[at]
+    }
+
+    /// The same in words.
+    pub fn told(&self, at: usize) -> Vec<String> {
+        self.all[at].marks.iter().map(Mark::told).collect()
+    }
+
     /// The number of the function at that address.
     pub fn number(&self, address: u64) -> Option<usize> {
         self.places.get(&address).copied()
