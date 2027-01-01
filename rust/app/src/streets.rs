@@ -41,24 +41,6 @@ pub fn joins_of(tiles: &Tiles) -> Joins {
     tiles.keys().flat_map(beside).filter(|own| tiles.contains_key(&own[1])).collect()
 }
 
-/// Where a street of Anno 117 has taken the one tile out of a wall, so that the wall stands on both sides of it: the gate that
-/// the settings have for that wall (*gate*). OURS: when the game puts it in was NOT FOUND (job 299), and that a scene has one
-/// thing on a tile. Two streets side by side get none.
-fn gates(
-    tiles: &BTreeMap<[i64; 2], i64>,
-    gate: impl Fn(i64) -> Option<i64>,
-) -> Vec<([i64; 2], i64)> {
-    let one = |(&[x, z], street): (&[i64; 2], &i64)| {
-        let mut ways = [[[x - 1, z], [x + 1, z]], [[x, z - 1], [x, z + 1]]].into_iter();
-        ways.find_map(|way| {
-            let [one, other] = way.map(|own| tiles.get(&own));
-            let wall = one.filter(|own| Some(*own) == other && *own != street)?;
-            Some(([x, z], gate(*wall)?))
-        })
-    };
-    tiles.iter().filter_map(one).collect()
-}
-
 /// All streets of a game.
 pub enum Streets {
     Anno1800(streets_1800::Streets),
@@ -247,10 +229,6 @@ impl Streets {
             Self::Anno117(own) => {
                 // Only what is of one net meets: a hedge does not grow out of a street.
                 let mut nets: BTreeMap<_, BTreeMap<[i64; 2], i64>> = BTreeMap::new();
-                let tiles: BTreeMap<_, _> = tiles.collect();
-                for (at, street) in gates(&tiles, |wall| own.gate_for(wall)) {
-                    nets.entry(own.net(street)).or_default().insert(at, street);
-                }
                 for (at, street) in tiles {
                     nets.entry(own.net(street)).or_default().insert(at, street);
                 }
@@ -374,17 +352,6 @@ mod tests {
         assert_eq!(row(&[7, 9, 9, 9, 7]), [(0.0, 2.0, 9), (2.0, 4.0, 9)]);
         assert_eq!(row(&[9, 7, 7]), [(-1.0, 1.0, 9), (1.0, 2.0, 7)]);
         assert_eq!(row(&[7, 9]), [(0.0, 2.0, 9)]);
-    }
-
-    #[test]
-    fn a_street_through_a_wall_gets_its_gate() {
-        let row = |own: &[i64]| -> Vec<([i64; 2], i64)> {
-            let tiles = own.iter().enumerate().map(|(at, own)| ([at as i64, 0], *own)).collect();
-            gates(&tiles, |own| (own == 7).then_some(9))
-        };
-        assert_eq!(row(&[7, 7, 1, 7]), [([2, 0], 9)]);
-        assert!(row(&[7, 1, 1, 7]).is_empty() && row(&[7, 7, 7]).is_empty());
-        assert!(row(&[7, 1, 8]).is_empty() && row(&[1, 7, 1]).is_empty());
     }
 
     #[test]

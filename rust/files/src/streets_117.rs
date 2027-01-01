@@ -611,7 +611,8 @@ impl Streets {
         Some(self.all.get(&street)?.0.net)
     }
 
-    /// The gate that the settings name for a wall or hedge where a street goes through it.
+    /// The gate that the settings name for a wall or hedge where a street goes through it. Nothing puts one in by itself: when
+    /// the game does was NOT FOUND yet (jobs 299 and 301).
     pub fn gate_for(&self, wall: i64) -> Option<i64> {
         self.all.get(&wall)?.0.at_street.filter(|own| self.is_gate(*own))
     }
