@@ -4752,3 +4752,24 @@ the shipped `data/shaders/fx/environment.fx`. Our program does not use it yet; i
   WobbleAmplitude, WobbleSpeed, DistanceFade, Color, UseAsh, AshGlowBrightness, AshGlowChance.
 - INFERRED: that `SnowInfo` goes unchanged into the `cSnow...` fields of the same names. UNKNOWN: the numbers taken where a document
   has no `SnowInfo`.
+
+## Anno 117: the rain as the game draws it (D27 d), 2027-01-01
+
+drawing (Opus 5.6, Medium), 2027-01-01, each address read in today's `Anno117.exe`; the shaders are `csRainParticle`, `vsRain`, `gsRain`,
+`psRain` of the shipped `data/shaders/fx/environment.fx`. Our program does not use it yet; it waits for a `rain` pass in `rust/render`.
+
+- **When** (`0x1425013a0`, the whole pass, called by `0x1422aed10`; found again by `mov ..., 1024` groups and 0x10000 points): the light's
+  `RainParticles` is 1, or the weather's own density (`+0x38` of the environment) is not 0 (`0x1425013ce`, `0x1425013e0`). The byte asked is
+  `+0x414` of the session's light: the light document's record lies at `+0x98` there (its `Snow` `+0x204` is asked at `+0x29c` in
+  `0x142572149`), and `RainParticles` is `+0x37c` of it.
+- **How many:** technique 1 (`RainParticle`) moves 1,024 groups of 64 = 65,536 drops (`0x142501610`), technique 2 (`Rain`) draws 65,536
+  points (`0x1425016cc`). Each picture, in one buffer that stays on the card.
+- **How strong, at each drop** (`gsRain`): strength = clamp(z + cRainAddDensity, 0, 1), z = the blue of the light's `WeatherMap` above the
+  drop where its red is above 0, times (1 - linear step from 5 to 20 units above the lower edge of the clouds). Drawn is a drop whose
+  number is below count * strength. The place above is moved against the wind by 20 * (1 - y / height of the clouds)^2 * wind strength.
+  So it rains only under the clouds of a light whose weather map has blue, and everywhere when the weather adds to it.
+- **How a drop moves** (`csRainParticle`): position += way * seconds * 25, way = (wind x * strength, -2, wind z * strength) * 0.12, and gusts from
+  the three-dimensional noise (`cRainGustIntensity`); near ground that lies flat (normal y > 0.8, nearer than 0.8) it becomes a splash for
+  a quarter of a second. Behind something, or out of the picture, it begins anew within 50 units before the camera.
+- UNKNOWN: who writes `cRainAddDensity`, and what technique 29 reads back (one group; its result goes to a buffer that the program reads).
+  NOT READ: which of the shipped weather maps have blue.
