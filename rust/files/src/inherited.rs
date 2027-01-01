@@ -182,7 +182,7 @@ mod tests {
             one(3, &base(2), "<Gun>b</Gun>"),
             one(4, "", ""),
             one(5, &base(6), ""),
-            one(6, &base(5), ""), // in a ring: nobody ends in it
+            one(6, &base(5), ""),        // in a ring: nobody ends in it
             one(-1, "", "<Gun>c</Gun>"), // Anno 117 has one: no base is not this one
         ];
         let text = all.concat();

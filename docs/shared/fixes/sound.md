@@ -36,6 +36,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [How many sounds may play at once (Anno 1800, 2026-12-31)](#how-many-sounds-may-play-at-once-anno-1800-2026-12-31)
 - [Many that are alike sound as one (Anno 1800, 2026-12-31)](#many-that-are-alike-sound-as-one-anno-1800-2026-12-31)
 - [The noise of a place (Anno 1800, 2027-01-01)](#the-noise-of-a-place-anno-1800-2027-01-01)
+- [The noise of a place, Anno 117: read, not built](#the-noise-of-a-place-anno-117-read-not-built-2027-01-01)
 - [What people murmur at a place, and the speech of Anno 1800 (2026-12-31)](#what-people-murmur-at-a-place-and-the-speech-of-anno-1800-2026-12-31)
 
 ## Open issues
@@ -5389,3 +5390,35 @@ Medium), 2027-01-01; the instructions read in today's `Anno1800.exe`.
 CHECKED with the installed game, 2026-12-31: 414 buildings of 48 kinds; 46 kinds are heard within 90 seconds, and the other two (`wwe_voc_mur_highlife_monument_phase_conversation_01`
 and `_03`) have a chance of 30 in 100 in their bank and fell out of it in this run. All 1,147 recordings of what is murmured are there in each language that can be
 picked, in four folders (en_us, fr_fr, de_de, ru_ru). NOT checked: listened to by ear, and a whole scene beside the game.
+
+## The noise of a place, Anno 117: read, not built (2027-01-01)
+
+files (Opus 5.6, Medium), 2027-01-01, read today in Anno117.exe and the copies of the settings; nothing of it is built. It is NOT the way of Anno
+1800: no numbers that one sound follows, but a sound of its own for each theme, that is started, stopped and made loud on each side.
+
+- **The themes.** `SessionSoundConfig/EnvironmentLocationConfig/LocationThemeConfig` names 23 assets `EnvironmentLocationTheme` (coast, forest, sea,
+  homes of the lower and of the higher tiers ..). Each has `GenericThemes` (kinds of place, a set of bits), `Threshold`, `PlayEvent`, `StopEvent`,
+  `Bus`. Read by 0x1429032c0: `WeightMultiplier` +0x10, `Threshold` +0x14, `PlayEvent` +0x18, `StopEvent` +0x1c, the set +0x20, `Bus` +0x28.
+  `WeightMultiplier`: the three functions below the protected part that ask for a theme do not use it.
+- **The count**, 0x14325c8c0 with 0x14325ce60, when the ear or the look changes (0x142d0e2bb): e is the ear, d the way the camera looks on the
+  ground (length 1), k = 0 to 3 a quarter around the ear;
+
+```text
+f = d turned by (k * 90 - 90) degrees, r = f turned by another 90 degrees
+D = the longest way from the ear (on the ground) along the four directions to an edge of the picture / 4 m, at least 1
+s = 4 m * min(2, max(0.5, D / 8))                                              the distance of two points, 2 to 8 m
+p(i, j) = e + s / 2 * (f + r) + s * (i * f + j * r),  i and j from 0 to 7;  its cell is trunc(p / 4 m)
+percent(k, kind) = count * 100 / 64                                            always of 64, also where cells lie outside
+```
+
+  A cell that fails the test at 0x14325d14b (INFERRED: what the game does not let one see) counts as kind 25.
+- **On and off**, 0x14325e740: v = the mean over the last second (0x14325eb70) of the sum of percent over the kinds of the theme and all four quarters;
+  v >= Threshold starts `PlayEvent`, v < Threshold starts `StopEvent`, each once. The percents go to 100: a threshold of 0.1 is less than one cell.
+- **How loud**, 0x14325bf30 (handed over at 0x14d601dd4, protected part, not read): for channel c of the quarter k,
+  `gain = min(1, max(0, sum over the kinds of the theme of percent(k, kind) / 100))`, a plain factor and not dB; k = 0 is channel 1, 1 is 0, 2 is 2,
+  3 is 3. INFERRED: it is for the `Bus` of the theme, and the channels are in front left, in front right, behind left, behind right.
+- **OPEN, asked as a job:** what writes the kind of a cell (the grid at `[0x140b257a0() + 0x98]`: width +0, height +4, bytes +8): is it
+  `AmbientMoodProvider/DynamicEnvironmentType` of the object there, with `EnvironmentTypePriorities` (`SessionSoundConfig` +0x18, 4 bytes for each
+  kind), as in Anno 1800? Until then no object of ours may say what its cell is.
+- Our program does not use it yet; later `rust/sound/src/surroundings.rs`, one sound for each theme. To find it again: the tag `GenericThemes`, its
+  reader, and who asks for that property (0x142a14d90).
