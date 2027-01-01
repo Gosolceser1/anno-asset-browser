@@ -207,6 +207,11 @@ pub fn latest(steps: &[Step]) -> Option<usize> {
     steps.iter().rposition(|own| !own.replaced.is_empty() || !own.gone.is_empty())
 }
 
+/// What *work* makes of each of the *files*, in their order; all cores work.
+pub fn each<T: Send>(files: &[&Replaced], work: impl Fn(&Replaced) -> T + Sync) -> Vec<T> {
+    archive::each(files, |own| work(own))
+}
+
 /// The bytes of one version of a file.
 pub fn version(game: &Game, own: &Changes, (step, entry): Place) -> Result<Vec<u8>, String> {
     let own: Option<(&Archive, &Entry)> = own

@@ -940,6 +940,11 @@ since 2026-12-26). Not looked at in a window: whether one sees a mesh change whi
 in the same context took about 0.19 s. The rubble and the guns have a renderer of their own, so the picture in which they came waited for it.
 Now `Renderer::beside` (rubble, guns) leaves the call out: 187 ms before, 0.2 ms after.
 
+**Read again by shows, 2026-12-31** (told to drawing; `--check --times 6`, 4K, release build, no window, three runs each): the longest turn of
+the rubble is 14.8, 13.1, 14.0 ms at theatre_01 (Anno 117; its picture 24.6 to 25.7 ms, about 13 are usual) and 22.2, 15.2, 15.1 ms at
+residence_tier02_01 (Anno 1800; its picture 28.0 at most). So the picture of 182 ms seen once in a window is not explained by the rubble.
+NOT measured: a window, and a first opening with an empty store of shaders.
+
 **Also changed.** The rubble comes to the card in steps (`debris.rs` `Making`): one material after the other, at most about 3 ms are begun in
 one picture; then the driver builds its shaders beside (`Renderer::begins`, `is_built`, `ends`), and the first two pictures with rubble and
 scars are drawn without anything to see, so that their first real use costs nothing.
@@ -1192,6 +1197,7 @@ meshes sooner, which one can see) or a coarser shadow of the sun (a setting of t
   which turn was the long one. Who reads the table: compare it with "each in a row".
 - Others for comparison, in the middle / in a row: charcoal burner 7.9 / 6.8, residence of tier 1 7.6 / 5.0, theatre 18.1 / 8.4, large Colosseum (4,161 people) 12.9 / 10.5.
 - So for the Hippodrome what is left is the people on the program's side (3.8 to 5.1 ms, files of `shows`) and fewer triangles, which the game's own rule does not give.
+- **Tried and taken back, 2026-12-31, by drawing (Opus 5.6, Medium):** the table of own times as a list instead of a map, and nothing worked out for people who are out of sight and whom nobody hangs on. Every movement stayed the same (11 openings of 10 files of both games, three runs each, the same people in both versions, at rest and with some of them held), but the gain is within the noise: where everybody on the Hippodrome is took 2.64, 2.74 and 3.89 ms before and 2.33, 2.58 and 4.74 ms after, of a picture of 24 ms. Alone on the PC, 1,080 walkers, without drawing. Not measured: a whole picture, and a picture in the middle of a show. Left to try: threads that stay, and one pose for people with the same clip at the same time.
 
 ## Opening, told by the program itself (2026-12-27, D2)
 

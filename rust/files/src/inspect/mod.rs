@@ -4,8 +4,11 @@ mod archives;
 pub mod changes;
 mod index;
 mod named;
+pub mod settings;
+pub mod settings_lists;
 mod sums;
 mod trees;
+pub mod spared;
 pub mod unified;
 
 pub use archives::{Audit, Layer, Layers, audit, find, layers};
