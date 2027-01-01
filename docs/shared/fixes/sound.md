@@ -5598,3 +5598,8 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent piece read 2027-01-01 
   - Loudness 117: same shape: object events 3-D on comp 733 (protected play body); global batch `0x143515ce0` on kind's global object (2/3/4) with RTPCs 32807/32808 (`0x1445a4ee0`) + SoundEmitterConfig switch group `+0x38`/choices `+0x3c/+0x40/+0x44` + material switches at pos; actual dB/curves inside Wwise events/bank (not decoded); defaults MaxAttenuation 170 (e.g. 43979/43980).
 
 **Gaps/NOT read:** exact 31-row picture's object/asset not identified; triggers listed above NOT FOUND/UNKNOWN; Wwise event internals; 1800 tree brush BuildSound `0x140298f60`/`0x14076b930` not re-read; `0x14076b530` lookup semantics not decoded; no frame/sound heard.
+
+**Resource mapping only — confirmed against today's installed data (files (GPT-6 Luna, Max), 2027-01-01):**
+- 1800 Audio 9818759 / WwiseID 40107473 is included by bank 900779387 (`BNK_UI_main`): 8 `IncludedMemoryFiles` IDs: 128216359, 212056341, 218226852, 325652640, 671084909, 934138142, 1000738355, 1055795990.
+- 117 Audio 43888 / WwiseID 3848772124 is in bank 1412296107 (`BNK_NONPREPARED`): 12 `MediaRef` rows, 6 distinct IDs (112096477, 151665706, 205997741, 485080599, 757178311, 925298954); each matches a `Media/File` ID in that bank's installed XML.
+- Rust source path checked: `rules_1800.rs` uses `bank_list.rs` for event-to-bank lookup; `rules_117.rs` reads the Audio WwiseID and listed banks; `Bank::media` resolves media IDs. This validates metadata mapping only, not bank-binary contents, which candidate plays, or any trigger/action behavior.
