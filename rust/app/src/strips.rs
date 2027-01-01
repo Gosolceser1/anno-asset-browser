@@ -443,6 +443,9 @@ pub fn makes(
     if all.is_empty() {
         return Err(format!("--strip {wanted}: no such group or show"));
     }
+    if look.wide % WIDE != 0 {
+        return Err(format!("--strip needs --dots whose width is {WIDE} or a multiple of it"));
+    }
     let home = scene.camera.eye();
     let side = |around: f64, up: f64| {
         let (yaw, pitch, zoom) = (home.yaw + around, home.pitch + up, home.zoom * AWAY);

@@ -2,6 +2,7 @@
 //! other, which the card works out: what jumps, how long nothing moves, how the camera turns.
 use anno_effects::film_camera::{FilmCamera, Playing};
 use anno_effects::shape::{minus, plus};
+use anno_files::whole_chain::Chains;
 
 use super::*;
 use crate::artillery::Artillery;
@@ -653,6 +654,10 @@ fn goes_over(own: &Artillery) -> String {
     )
 }
 
+/// What a name of FILES begins with that means a whole scene, not one object.
+const CHAIN: &str = "chain:";
+const FARM: &str = "farm:";
+
 /// What the shows of one game need beside the object.
 struct Stage {
     shelf: Shelf,
@@ -680,6 +685,17 @@ impl Stage {
         Self { shelf: Shelf::read(folder).unwrap(), which, weapons, manner, stone }
     }
 
+    /// Whether this game has it; a chain is asked for by its number when it is opened.
+    fn has(&self, file: &str) -> bool {
+        let game = &self.shelf.game;
+        match file.strip_prefix(CHAIN) {
+            Some(guid) => guid.parse().is_ok_and(|guid| {
+                Chains::read(game).is_ok_and(|all| !all.regions(guid).is_empty())
+            }),
+            None => game.has(file.strip_prefix(FARM).unwrap_or(file)),
+        }
+    }
+
     /// *many* objects of all kinds, evenly out of all that there are.
     fn some(&self, many: usize) -> Vec<String> {
         let is_one = |own: &str| {
@@ -692,9 +708,22 @@ impl Stage {
         all.into_iter().step_by(every).collect()
     }
 
+    /// The object of that *file*; after CHAIN the whole chain of that number with its streets and
+    /// carts, after FARM the building with its fields.
+    fn opened(&self, file: &str) -> Result<crate::model::Model, String> {
+        if let Some(guid) = file.strip_prefix(CHAIN) {
+            let guid = guid.parse().map_err(|_| format!("{file}: no number"))?;
+            return crate::chain_scene::opened(&self.shelf, guid, Picks::default());
+        }
+        match file.strip_prefix(FARM) {
+            Some(cfg) => crate::fields::opened(&self.shelf, cfg, Picks::default()),
+            None => self.shelf.model(file, Picks::default()),
+        }
+    }
+
     /// Every show of the *file* that has *only* in its name; what is wrong. None: it cannot be shown.
     fn plays(&self, file: &str, only: &str) -> Option<Vec<String>> {
-        let mut model = self.shelf.model(file, Picks::default()).ok()?;
+        let mut model = self.opened(file).ok()?;
         let pieces = Pieces::new(&mut model)?;
         if pieces.points.iter().all(Vec::is_empty) {
             return None; // only people walk there, or nothing is there at all
@@ -726,6 +755,8 @@ impl Stage {
         // Of a slab that is nothing but ground one looks at that.
         let stands = if stands.is_empty() { ground.clone() } else { stands };
         println!("SHOW == {file}: open from above: {}, {} points", room.is_some(), stands.len());
+        let (lie, all) = (split.ground.iter().filter(|own| **own).count(), split.ground.len());
+        println!("SHOW == {file}: {lie} of {all} pieces are ground");
         let make = |name: &str| {
             let side = side_of(name, FRONT)?;
             let toward = [side.sin(), side.cos()];
@@ -746,7 +777,8 @@ impl Stage {
     }
 }
 
-/// ANNO_GAMES: both. FILES: these objects, with ; between; MANY: so many of each game, and then only
+/// ANNO_GAMES: both. FILES: these objects, with ; between, `chain:<number>` and `farm:<file>` for a
+/// whole scene; MANY: so many of each game, and then only
 /// what is wrong is told; ONLY: a part of the name of the shows; GAME: a part of the folder of the
 /// only game.
 #[test]
@@ -775,7 +807,7 @@ fn all_shows_are_played() {
             Err(_) if wanted.is_empty() => usual.to_vec(),
             Err(_) => wanted.clone(),
         };
-        let files: Vec<_> = files.into_iter().filter(|own| stage.shelf.game.has(own)).collect();
+        let files: Vec<_> = files.into_iter().filter(|own| stage.has(own)).collect();
         let (begun, next) = (std::time::Instant::now(), std::sync::atomic::AtomicUsize::new(0));
         let plays = || {
             let (mut found, mut left_out) = (Vec::new(), 0);

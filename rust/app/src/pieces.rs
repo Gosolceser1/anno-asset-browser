@@ -221,6 +221,25 @@ fn on_quay(runs: &[Run], lies: impl Fn(&Run) -> bool) -> (Vec<Run>, Option<u32>)
     (found, laid)
 }
 
+/// Tiles: paving that reaches higher than that is no ground. The shows' own measure as well.
+const STEP: f64 = 0.5;
+
+/// Which of so *many* pieces are only paving, like the soil of a field. In a scene each tile of it
+/// is small beside the whole, and the rule for one building would have the storm carry it away.
+/// *numbers*: of each triangle its piece or small thing.
+fn paved(runs: &[Run], numbers: &[u32], many: usize) -> Vec<bool> {
+    let mut found = vec![None; many];
+    for run in runs {
+        let own = run.triangles.start as usize..run.triangles.end as usize;
+        for &number in numbers.get(own).into_iter().flatten() {
+            if let Some(is) = found.get_mut(number as usize) {
+                *is = Some(is.unwrap_or(true) && run.paving);
+            }
+        }
+    }
+    found.into_iter().map(|own| own == Some(true)).collect()
+}
+
 /// Every triangle of the *model* as it rests: for a check that has to look at all of them.
 pub fn at_rest(model: &Model) -> Vec<[Way; 3]> {
     let (rest, each) =
@@ -270,6 +289,12 @@ impl Pieces {
             cutouts: &model.holes,
         };
         let mut split = split::split_on(&cut, laid, &wholes)?;
+        if model.plays.stands.len() > 1 {
+            let paved = paved(&model.runs, &split.numbers, split.boxes.len());
+            let low = split.boxes.iter().map(|own| own[4] <= STEP);
+            let is = paved.iter().zip(low).map(|(paved, low)| *paved && low);
+            split.ground.iter_mut().zip(is).for_each(|(own, is)| *own |= is);
+        }
         if let Some(living) = &mut model.living {
             living.on_ground(&mut split);
         }
@@ -520,6 +545,21 @@ mod tests {
     fn the_quay_lies_and_a_fence_stands() {
         assert!(lies([0.0, 0.0]) && lies([-3.5, 0.35]) && lies([0.0, 0.01]));
         assert!(!lies([0.0, 0.25]) && !lies([-0.05, 0.25]));
+    }
+
+    #[test]
+    fn only_what_is_all_paving_is_ground_of_a_scene() {
+        let run = |triangles: std::ops::Range<u32>, paving| Run {
+            triangles,
+            part: 0,
+            placement: 0,
+            swaying: 0,
+            copied: false,
+            paving,
+        };
+        let runs = [run(0..2, true), run(2..4, false), run(4..6, true)];
+        // Piece 1 has of both, piece 2 no triangle of its own; 3 is a small thing.
+        assert_eq!(paved(&runs, &[0, 0, 1, 3, 1, 0], 3), [true, false, false]);
     }
 
     #[test]
