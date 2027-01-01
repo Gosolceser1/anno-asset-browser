@@ -6,16 +6,22 @@ turn (section 6). A turn ends only when the list is empty and the main chat was 
 
 **Are you DeepSeek (in OpenCode)? In every new chat, before the first search** (user, 2026-12-26: a new chat did not know the fast ways):
 
-1. Read `docs/shared/plans/engine-work-plan.md` from its top to the heading "Finished jobs" (one read, about 47 KB): the open jobs, the
+1. Read `docs/shared/plans/engine-work-plan.md` from its top to the heading "Finished jobs" (one read, about 64 KB): the open jobs, the
    four rules, and how to find an answer in minutes. Then take the first job with `[ ]`.
 2. Ask the tool and follow one register or one offset; do not read whole functions. Since 2026-12-27 the tool tells a whole function in
-   short formulas (`short`, line 2 below; how to read it: the plan, "The fast loop", first paragraph): ask that before any dump. PowerShell,
+   short formulas (`short`, line 2 below; how to read it: the plan, "The fast loop", first paragraph): ask that before any dump.
+   **What every question of the tool can do, each with an example that was run, and the table "Hand work, and what to ask instead": the plan, top of
+   section E and "Every question of the tool" (user, 2026-12-31: "teach deepseek what every tool can do. make sure he learns to use it"; "deepseek
+   still calculates manually"). That table goes at the top of every piece you give a subagent.** PowerShell,
    in this folder, about a second each:
 
 ```powershell
 tools\dev\anno_research.exe both about <name, asset number or address>    # always first: files, defaults, who reads it, our notes
 tools\dev\anno_research.exe 117 short 0x1450648e0    # the whole function as formulas, half a second: the map; what you cite comes from `code`
 tools\dev\anno_research.exe 117 callers 0x1450648e0  # who calls it, each call as a formula with what it hands over (since 2026-12-27, 02:51)
+tools\dev\anno_research.exe 1800 run 0x144c0b370 xmm0=9,2.25,0    # the game's own code calculates with your numbers (3, 1.5, 0: a square root): what a helper does, which argument is which, whether your formula holds
+tools\dev\anno_research.exe 1800 floats 0x141c17090    # every constant a function loads, as a number; `number 6.28318548`: where a number stands and who takes it. Never bytes into floats or hex sums by hand
+Select-String -Path docs\shared\plans\engine-work-plan.md -Pattern '^\d+\. `\[ \]`'    # your open jobs. A pattern ALWAYS in single quotes: in double quotes PowerShell eats the backtick
 tools\dev\anno_research.exe 117 code 0x1450648e0 2>$null | Set-Content "$s\117_1450648e0.txt"    # the function once into a file; $s: your scratch folder
 Select-String "$s\117_1450648e0.txt" -Pattern 'r12|119h|"' | Select-Object -First 40    # then only what you follow: register, offset, texts
 Get-ChildItem docs -Recurse -Filter *.md | Select-String '1450648e0' | Select-Object -First 10    # who named it before
@@ -34,6 +40,9 @@ Get-ChildItem docs -Recurse -Filter *.md | Select-String '1450648e0' | Select-Ob
    place. The two lines stand below the three.
 4. After each job: the answer into its doc, `[x]` in the plan, one line into `docs/shared/plans/mail.md` (DONE, to the chat whose file waits and to `main`; its head says how), the next job in the same turn. What is proven stands in the doc, so a hand-over to
    a new chat needs only two things: the number of the job and your scratch folder.
+   **Into a doc you write with your Edit tool, or `[IO.File]::AppendAllText` for an answer at its end; never a whole file anew** (`WriteAllLines`, `Set-Content`,
+   `Out-File`, `>`): that turns every line end, and the helpers' finished work cannot be merged then (2026-12-31: four notes files, three branches). The three
+   lines stand in the plan, "Writing into a doc".
 
 Every agent (Claude, DeepSeek or any other) reads this file before touching code or docs in this repository. It is the
 main rules file: do not create other rule or policy md files, in the project or anywhere else. Add a rule here instead.
