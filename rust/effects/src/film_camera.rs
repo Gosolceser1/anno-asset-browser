@@ -458,7 +458,12 @@ impl Films {
         let starts = starts - self.home[0];
         // The shorter way round to there.
         self.from.yaw = starts + shorter(self.from.yaw - starts);
-        self.placed = self.from.shift != [0.0; 3];
+        // A farm can have its center out in the fields, behind the shot of the building.
+        // Panning around that center would ask for a negative camera distance. Move the
+        // actual center for the entire shot, including the approach to a flythrough.
+        let block = self.aim.stage.block;
+        let outside = |i: usize| !(block.low[i]..=block.high[i]).contains(&eye.center[i]);
+        self.placed = self.from.shift != [0.0; 3] || outside(0) || outside(2);
         let away = self.aim.far_enough(&shot, [eye.wide, eye.high]);
         let comes = self.takes(eye, &shot, away);
         let at_gun = shot.rides.then(|| {
@@ -958,6 +963,48 @@ mod tests {
                 assert!(all.iter().all(|own| own.is_finite()), "{name}: {eye:?}");
                 assert!(eye.zoom > 0.0, "{name}: {eye:?}");
             }
+        }
+    }
+
+    #[test]
+    fn an_off_center_earthquake_does_not_feed_the_near_limit_back_into_zoom() {
+        let block = Block { low: [-1.0, 0.0, -1.0], high: [1.0, 2.0, 1.0] };
+        let (blocks, room, whole, gun, begins) = (vec![block], None, None, None, None);
+        let stage = Stage { block, ground: 0.0, blocks, room, whole, gun, begins };
+        let shot = EFFECTS.iter().find(|own| own.0 == "Shaken down by an earthquake").unwrap().1;
+        let mut eye = Eye { yaw: 0.0, center: [0.0, 1.0, 8.0], away: 24.0, ..eye() };
+        let home = eye;
+        let mut camera = FilmCamera::default();
+        camera.play(&mut eye, shot, stage, Playing::default(), 0.0);
+        // As in Camera::distance, the viewer will not come any closer than this.
+        let closest = 0.2;
+        for frame in 1..=180 {
+            camera.step(&mut eye, None, f64::from(frame) / 60.0);
+            assert!(eye.zoom > 0.0 && eye.zoom <= home.away / closest, "{eye:?}");
+            eye.away = (home.away / eye.zoom).max(closest);
+        }
+    }
+
+    #[test]
+    fn the_approach_ends_at_the_start_of_an_off_center_flythrough() {
+        let shot = EFFECTS.iter().find(|own| own.0 == crate::pace::THROUGH).unwrap().1;
+        for x in [-6.0, 6.0] {
+            let block = Block { low: [x, 0.0, -1.0], high: [x + 2.0, 2.0, 1.0] };
+            let (blocks, room, whole, gun, begins) = (vec![block], None, None, None, None);
+            let stage = Stage { block, ground: 0.0, blocks, room, whole, gun, begins };
+            let (mut camera, mut eye) = (FilmCamera::default(), eye());
+            let how = Playing { front: Some(eye.yaw), ..Playing::default() };
+            camera.play(&mut eye, shot, stage, how, 0.0);
+            let films = camera.films.as_ref().unwrap();
+            let doing = films.doing.as_ref().unwrap();
+            let start = films.aim.eye(&doing.shot.begins, doing.away);
+            let home = eye.away;
+            for frame in 1..=(doing.comes * 60.0).ceil() as usize {
+                camera.step(&mut eye, None, frame as f64 / 60.0);
+                eye.away = home / eye.zoom;
+            }
+            let arrived = off(eye.center, axes(eye.yaw, eye.pitch)[2], eye.away);
+            assert!(length(minus(arrived, start)) < 1e-9, "{arrived:?} instead of {start:?}");
         }
     }
 
