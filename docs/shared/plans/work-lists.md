@@ -88,7 +88,10 @@ applicable. Review and install only the affected tool, keeping a verified backup
 - [x] Installed screen (`7c15567f`), film (`a4f41571`) and benchmark (`58b996fe`).
   Screen reports invalid durations and missing windows. Film rejects invalid dimensions
   and bitrates. Bench rejects incomplete runs. Checks owns image comparison follow-up.
-- [>] Queue CLI (`7774a7d3`) tested separately. Replace only when the queue is clear.
+- [>] Queue CLI (`7774a7d3`, `9a2af70a`). An unattended stress run inherited
+  the normal viewer profile and wrote recent models and logs. We stopped it.
+  The replacement run writes to verified scratch paths. The new queue redirects
+  inherited defaults for unseen commands. Replace only when the queue is clear.
 - [x] Files, `1e23eec4` and `74153420`, installed with `14bc61a9`. Both games now
   reject oversized slot numbers that matched real entries. Main checked all 17 trial
   answers against the prior installation. Valid counts remain 137 and 116. The legacy
@@ -102,8 +105,17 @@ applicable. Review and install only the affected tool, keeping a verified backup
   and check the empty shot on the Anno 117 wheat farm first. Use film frames and
   timings. Six of seven initial window tours passed. The home tour tried the Show
   button three times with the toolbar closed. Repeat with the toolbar open.
-- [>] Checks reviews the tool changes and measures repeated openings on each pinned
-  build. Keep window tour results separate from the visual evidence.
+- [x] Screen and film version queries (`693fad7d`, `8abcde0a`) and benchmark
+  opacity and sample checks (`e0e585f7`) installed. RGBA opacity changes now
+  count separately. A PNG tRNS chunk is still ignored.
+- [>] Second candidate. All seven window tours completed with 277 successful
+  steps after opening the toolbar. The assembled model comparison remains separate.
+  Drawing checked 37 full PNGs at 3840 by 2400. All 118 available routes returned
+  home without leaps or whole-model wall crossings. Five lacked space. Drawing
+  found visible seating and spectators at the two flagged theatre times. Texture
+  warnings and omitted water and impact effects remain. Main verified 98 openings,
+  2,620 memory samples, the tree assignment, 78 street tiles and both street exports.
+  Checks is repeating the longer two-game run with isolated settings.
 - Keep the game's programs, settings, user mods and third-party converters intact.
   Test interfaces with disposable inputs. No changes to the running game. Preserve
   Blender integration and Python compatibility until their individual checks pass.
