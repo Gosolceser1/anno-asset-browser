@@ -30,6 +30,8 @@ const CLOSEST: f64 = 0.02; // and at least
 const ACROSS: f64 = 2.6; // radii of the model across a picture without perspective
 const SLOP: i32 = 4; // pixels that a click may move before it is a drag
 const STEP: f64 = PI / 12.0; // of the keys of the number pad
+const NARROWS: f64 = 0.4; // seconds in which most of the way back to the angle of a view is made
+const NARROWED: f64 = 0.001; // radians that nobody sees
 const BEYOND: f64 = 500.0; // particles go further than the model
 
 /// How a file of the game has something seen, in the places of the game.
@@ -51,6 +53,8 @@ pub struct Camera {
     pub radius: f64,
     /// Radians from the top to the bottom of the picture.
     pub field: f64,
+    /// That of this view, to which it comes back after a film.
+    pub own_field: f64,
     /// The size of the picture.
     pub size: [f64; 2],
     /// Without perspective: what is further away is as large.
@@ -82,6 +86,7 @@ impl Camera {
             center,
             radius,
             field: FIELD,
+            own_field: FIELD,
             size: [1.0; 2],
             is_parallel: false,
             turned: [0.0; 2],
@@ -116,15 +121,31 @@ impl Camera {
         self.yaw = back[0].atan2(back[2]);
         self.pitch = back[1].clamp(-1.0, 1.0).asin();
         self.zoom = DISTANCE * self.radius / away;
-        (self.pan, self.field) = ([0.0; 2], seen.field);
+        (self.pan, self.field, self.own_field) = ([0.0; 2], seen.field, seen.field);
         true
     }
 
     /// See as much at once as the film camera reckons with. What it goes round stays as large.
     pub fn widens(&mut self) {
-        let closer = (0.5 * FIELD).tan() / (0.5 * self.field).tan();
-        self.zoom *= closer;
-        self.field = FIELD;
+        self.sees(FIELD);
+    }
+
+    /// After a film, in so many *seconds* more: back to the angle of this view. What it goes round
+    /// stays as large. Whether it still changes.
+    pub fn narrows(&mut self, seconds: f64) -> bool {
+        let left = self.own_field - self.field;
+        if left == 0.0 {
+            return false;
+        }
+        let is_there = left.abs() < NARROWED;
+        let share = if is_there { 1.0 } else { 1.0 - (-seconds.max(0.0) / NARROWS).exp() };
+        self.sees(if is_there { self.own_field } else { self.field + left * share });
+        true
+    }
+
+    fn sees(&mut self, field: f64) {
+        self.zoom *= (0.5 * field).tan() / (0.5 * self.field).tan();
+        self.field = field;
     }
 
     /// What the film camera has to know of it.
@@ -407,10 +428,19 @@ mod tests {
             let then = seen(&camera, above);
             assert_eq!(camera.field, FIELD);
             assert!((then[1] - before[1]).abs() < 0.01, "{before:?} {then:?}");
+            // After the film it comes back to the angle of the game, as large all the way.
+            assert!(camera.narrows(0.1) && camera.field < FIELD && camera.field > 0.2);
+            assert!((seen(&camera, above)[1] - before[1]).abs() < 0.01);
+            for _ in 0..100 {
+                camera.narrows(0.1);
+            }
+            assert!(camera.field == 0.2 && !camera.narrows(0.1));
+            let (place, _) = camera.stands().unwrap();
+            assert!((0..3).all(|axis| (place[axis] - from[axis]).abs() < 1e-6), "{place:?}");
             // Nothing is changed by one that looks away from the model.
             let (from, at) = (seen_by.at, seen_by.from);
             assert!(!camera.looks(&SeenAs { from, at, ..seen_by }, is_mirrored));
-            assert_eq!(camera.field, FIELD);
+            assert_eq!(camera.field, 0.2);
         }
     }
 
