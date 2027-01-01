@@ -29,8 +29,14 @@ pre span { display: block; }
 <h1><?title?></h1>
 <p><?head?></p>
 <p class="meta">Made <?generated?> by the Anno Asset Browser. A patch is an archive of the game that replaces or takes
-away files of those before it, the oldest first; its date is that of the newest file in it. The same change in several
-files is said once, with its first 60 lines and how many more there are: asked for by its name the page has them all. "-" went, "+" came; blanks around a line and empty lines are left out.</p>
+away files of those before it, the oldest first; its date is that of the newest file in it.
+"Reads as" is the version of Anno 117 that the number in the name of a patch seems to mean; the archive does not say it. The same change in several
+files is said once, with its first 60 lines and how many more there are: asked for by its name the page has them all. "-" went, "+" came.</p>
+<p class="meta">An XML file (.cfg, .ifo, .fc, .prp and others) is compared part by part: a change is the path of the part
+with its value; blanks and the order of parts are no change. An entry of a list is called by its name, or by its number: "[2]" is the second. Two
+things count as no change by a rule of this program, not of the game: the stamp VersionNumber, and a number that
+differs only after its sixth digit. A file with nothing else is listed by itself; in a file with other changes they are
+left out. Of other texts the lines are compared, without the blanks around them.</p>
 <p><?settings?></p>
 <input id="filter" type="search" placeholder="Show only files with this in their name, for example wall" aria-label="Filter">
 <section id="patches"></section>

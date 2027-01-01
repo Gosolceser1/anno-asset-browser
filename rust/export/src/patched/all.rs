@@ -29,7 +29,8 @@ fn patch(own: &Patch) -> Json {
         Json::List(vec![folders(own.files.iter().map(String::as_str)), lines, own.left.into()])
     });
     let too_large: Vec<String> =
-        own.others.iter().filter(|own| !own.why.is_empty()).map(other).collect();
+        own.untold().filter(|own| !own.why.is_empty()).map(other).collect();
+    let quiet = own.quiet();
     let not_text = own.others.iter().filter(|own| own.why.is_empty());
     let lists = [
         (
@@ -44,7 +45,8 @@ fn patch(own: &Patch) -> Json {
             own.same.iter().map(String::as_str).collect(),
         ),
     ];
-    let lists = lists.into_iter().filter(|own| !own.1.is_empty());
+    let quiet = quiet.iter().map(|own| (own.0, own.1.iter().map(String::as_str).collect()));
+    let lists = lists.into_iter().chain(quiet).filter(|own| !own.1.is_empty());
     let lists = lists.map(|(what, names)| {
         // With sizes before the name there is no folder to keep them by.
         let names = if what.contains("line by line") {

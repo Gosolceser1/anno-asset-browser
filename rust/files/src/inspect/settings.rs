@@ -149,6 +149,8 @@ pub(super) struct Both<'a> {
     new: &'a Tree,
     /// Whether the entries of a list are known by their `Name`, as in datasets.xml.
     is_by_name: bool,
+    /// Whether the entries of a list are taken for one another, by `Name` or in order: for what is only told.
+    are_paired: bool,
     pub(super) changes: Vec<Change>,
     back: Vec<Back>,
 }
@@ -160,9 +162,40 @@ fn own_names(tree: &Tree, all: &[Place]) -> Option<Vec<String>> {
     (!has_twice(&names)).then_some(names)
 }
 
+/// The `Name` of each; empty: it has none.
+fn called(tree: &Tree, all: &[Place]) -> Vec<String> {
+    let name = |own: &Place| tree.child(*own, b"Name").map(|own| said(&tree.text(own)));
+    all.iter().map(|own| name(own).unwrap_or_default()).collect()
+}
+
+/// How each entry of a list is called in a path: by its `Name` where only one has it, else by its number.
+fn places(path: &str, tags: &[String], names: &[String]) -> Vec<String> {
+    let mut counts: HashMap<(&str, &str), usize> = HashMap::new();
+    for (tag, name) in tags.iter().zip(names) {
+        *counts.entry((tag, name)).or_default() += 1;
+    }
+    let mut numbers: HashMap<&str, usize> = HashMap::new();
+    let mut found = Vec::with_capacity(tags.len());
+    for (tag, name) in tags.iter().zip(names) {
+        let number = numbers.entry(tag).or_default();
+        *number += 1;
+        found.push(match name.is_empty() || counts[&(tag.as_str(), name.as_str())] > 1 {
+            true => format!("{path}/{tag}[{number}]"),
+            false => format!("{path}/{tag} \"{name}\""),
+        });
+    }
+    found
+}
+
 impl<'a> Both<'a> {
     pub(super) fn of(old: &'a Tree, new: &'a Tree, is_by_name: bool) -> Self {
-        Self { old, new, is_by_name, changes: Vec::new(), back: Vec::new() }
+        let (changes, back) = (Vec::new(), Vec::new());
+        Self { old, new, is_by_name, are_paired: false, changes, back }
+    }
+
+    /// For a file that is no list of assets: nothing is put back in it.
+    pub(super) fn of_files(old: &'a Tree, new: &'a Tree) -> Self {
+        Self { are_paired: true, ..Self::of(old, new, false) }
     }
 
     pub(super) fn goes(&mut self, old: Place, new: Place, path: &str) {
@@ -197,6 +230,9 @@ impl<'a> Both<'a> {
             }
         }
         if has_twice(&names_old) || has_twice(&names_new) {
+            if self.are_paired {
+                return self.pairs((&of_old, &names_old), (&of_new, &names_new), path);
+            }
             return self.lists((old, &of_old, &names_old), (&of_new, &names_new), path);
         }
         for (own, name) in of_old.iter().zip(&names_old) {
@@ -222,6 +258,58 @@ impl<'a> Both<'a> {
     fn replaces(&mut self, old: Place, path: &str) {
         let content = xml(self.old, old);
         self.back.push(Back { does: "replace", path: path.into(), content });
+    }
+
+    /// The entries of a list without those that are the same in both. What is left here is taken for the one with the
+    /// same tag and `Name` there, then for the first with the same tag.
+    fn pairs(
+        &mut self,
+        (old, tags_old): (&[Place], &[String]),
+        (new, tags_new): (&[Place], &[String]),
+        path: &str,
+    ) {
+        let (names_old, names_new) = (called(self.old, old), called(self.new, new));
+        let places_old = places(path, tags_old, &names_old);
+        let places_new = places(path, tags_new, &names_new);
+        let mut same: HashMap<String, Vec<usize>> = HashMap::new();
+        for (at, own) in new.iter().enumerate().rev() {
+            same.entry(xml(self.new, *own)).or_default().push(at);
+        }
+        let mut is_left = vec![true; new.len()];
+        let mut left = Vec::new();
+        for (at, own) in old.iter().enumerate() {
+            match same.get_mut(&xml(self.old, *own)).and_then(Vec::pop) {
+                Some(there) => is_left[there] = false,
+                None => left.push(at),
+            }
+        }
+        let mut pairs = Vec::new();
+        for is_by_name in [true, false] {
+            left.retain(|at| {
+                let is = |own: &usize| {
+                    let has_name = !names_old[*at].is_empty() && names_old[*at] == names_new[*own];
+                    is_left[*own] && tags_new[*own] == tags_old[*at] && (has_name || !is_by_name)
+                };
+                let there = (0..new.len()).find(is);
+                if let Some(there) = there {
+                    is_left[there] = false;
+                    pairs.push((*at, there));
+                }
+                there.is_none()
+            });
+        }
+        pairs.sort_unstable();
+        for (at, there) in pairs {
+            self.goes(old[at], new[there], &places_new[there]);
+        }
+        for at in left {
+            let (path, was) = (places_old[at].clone(), value(self.old, old[at]));
+            self.changes.push(Change { path, old: Some(was), new: None });
+        }
+        for at in (0..new.len()).filter(|own| is_left[*own]) {
+            let (path, is) = (places_new[at].clone(), value(self.new, new[at]));
+            self.changes.push(Change { path, old: None, new: Some(is) });
+        }
     }
 
     /// The entries of a list have no name of their own.
@@ -406,13 +494,13 @@ mod tests {
         assert_eq!(wall.changes, wanted);
     }
 
-    /// The reader of each game's mods makes the changes, and then nothing of the patch is left.
     #[test]
     fn a_remark_has_no_two_dashes_together() {
         let all = [("a--b", "a- -b"), ("a---b", "a- - -b"), ("----", "- - - -"), ("a-b", "a-b")];
         all.iter().for_each(|own| assert_eq!(in_remark(own.0), own.1));
     }
 
+    /// The reader of each game's mods makes the changes, and then nothing of the patch is left.
     #[test]
     fn the_mod_takes_it_back_in_both_games() {
         let own = settings(OLD.as_bytes(), NEW.as_bytes()).unwrap();

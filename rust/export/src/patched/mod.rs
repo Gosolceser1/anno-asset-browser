@@ -6,6 +6,7 @@ mod images;
 mod named;
 mod new_names;
 mod page;
+mod reading;
 pub mod ruled;
 mod scaled;
 mod texts;

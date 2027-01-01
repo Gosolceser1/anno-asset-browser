@@ -11,11 +11,12 @@ use anno_files::catalogue::sources;
 use anno_files::game::Game;
 use anno_files::inspect::changes::{self, Changes, Replaced, version};
 use anno_files::inspect::layers;
+use anno_files::inspect::meaning::meaning;
 use anno_files::inspect::unified::{lines, unified};
 
-use super::ending;
 use super::texts::{LARGEST, TEXTS, is_text};
 use super::words::{day, filled, plain, size, thousands};
+use super::{ending, reading};
 
 /// So many changed lines of a group are shown in the terminal; the page has them all.
 const SHOWN: usize = 24;
@@ -25,6 +26,13 @@ const KEPT: usize = 60;
 const FIRST: usize = 5;
 const NO_TEXT: &str = "holds data that is no text";
 const TOO_LARGE: &str = "text, too large for its lines";
+/// So many letters of a value are kept (OURS): a part that came whole can be long.
+const LONG: usize = 300;
+const STAMP: &str = "only the stamp of the version that wrote the file";
+const ROUNDED: &str = "only numbers that differ after the sixth digit";
+const ORDER: &str = "only blanks, the ends of lines or the order of parts";
+/// Changed, and nothing of it is seen in the game: told by themselves, without sizes.
+const QUIET: [&str; 3] = [STAMP, ROUNDED, ORDER];
 const PICTURES: [&str; 6] = ["dds", "png", "psd", "jpg", "tga", "bmp"];
 const MODELS: [&str; 2] = ["rdm", "glb"];
 const SOUNDS: [&str; 3] = ["wem", "bnk", "ogg"];
@@ -140,15 +148,45 @@ fn compared(old: &[u8], new: &[u8], most: usize) -> Is {
         () if old == new => Is::Same,
         () if !is_text(old) || !is_text(new) => Is::Not(""),
         () if old.len().max(new.len()) as u64 > LARGEST => Is::Not(TOO_LARGE),
-        () => match changed(old, new) {
-            own if own.is_empty() => Is::Not("only blanks or the ends of lines"),
-            mut own => {
+        () => match by_meaning(old, new).unwrap_or_else(|| Ok(changed(old, new))) {
+            Err(why) => Is::Not(why),
+            Ok(own) if own.is_empty() => Is::Not(ORDER),
+            Ok(mut own) => {
                 let (sum, left) = (sum(&own), own.len().saturating_sub(most));
                 own.truncate(most);
+                own.iter_mut().for_each(cut);
                 Is::Text(sum, own, left)
             }
         },
     }
+}
+
+fn cut(own: &mut String) {
+    if let Some((at, _)) = own.char_indices().nth(LONG) {
+        let more = own[at..].chars().count();
+        own.truncate(at);
+        let _ = write!(own, " … {more} more letters");
+    }
+}
+
+/// Each change as the path of the part with what was there and what is there now, or why there is nothing to tell.
+/// None: the file is no XML.
+fn by_meaning(old: &[u8], new: &[u8]) -> Option<Result<Vec<String>, &'static str>> {
+    let own = meaning(old, new)?;
+    if own.real.is_empty() {
+        return Some(Err(match (own.stamps, own.rounded) {
+            (0, 0) => ORDER,
+            (_, 0) => STAMP,
+            _ => ROUNDED,
+        }));
+    }
+    let mut all = Vec::new();
+    for own in &own.real {
+        let line = |sign: char, value: &String| format!("{sign} {}: {value}", own.path);
+        all.extend(own.old.iter().map(|own| line('-', own)));
+        all.extend(own.new.iter().map(|own| line('+', own)));
+    }
+    Some(Ok(all))
 }
 
 /// The sum of all lines tells two changes apart, also where not all are kept.
@@ -320,9 +358,28 @@ fn files(own: usize) -> String {
 }
 
 impl Patch {
+    /// The files that changed without anything to see, by what is different.
+    pub(super) fn quiet(&self) -> Vec<(&'static str, Vec<String>)> {
+        let of = |why: &'static str| {
+            let all = self.others.iter().filter(|own| own.why == why);
+            (why, all.map(|own| own.name.clone()).collect::<Vec<_>>())
+        };
+        QUIET.into_iter().map(of).filter(|own| !own.1.is_empty()).collect()
+    }
+
+    pub(super) fn untold(&self) -> impl Iterator<Item = &Other> {
+        self.others.iter().filter(|own| !QUIET.contains(&own.why))
+    }
+
     pub fn head(&self) -> String {
         let made = if self.made == 0 { "date not said".into() } else { day(self.made) };
-        let mut said = format!("{}   made {made}   {} replaced", self.archive, many(self.replaced));
+        let reads = reading::version(&self.archive).map(|own| format!(" (reads as {own})"));
+        let mut said = format!(
+            "{}{}   made {made}   {} replaced",
+            self.archive,
+            reads.unwrap_or_default(),
+            many(self.replaced)
+        );
         if self.replaced > 0 {
             let _ = write!(said, " ({})", counted(self.kinds));
         }
@@ -401,12 +458,13 @@ impl Named {
                 }
             }
             let lists = [
-                ("not told line by line", patch.others.iter().map(other).collect()),
+                ("not told line by line", patch.untold().map(other).collect()),
                 ("stored anew with the same bytes", patch.same.clone()),
                 ("added", patch.added.clone()),
                 ("taken away", patch.gone.clone()),
             ];
-            for (what, names) in lists.into_iter().filter(|own| !own.1.is_empty()) {
+            let lists = patch.quiet().into_iter().chain(lists);
+            for (what, names) in lists.filter(|own| !own.1.is_empty()) {
                 all.push(format!("  {}, {what}:", files(names.len())));
                 all.extend(names.iter().map(|own| format!("    {own}")));
             }
@@ -453,12 +511,13 @@ impl Named {
                 blocks += "</pre></details>";
             }
             let lists = [
-                ("not told line by line", patch.others.iter().map(other).collect()),
+                ("not told line by line", patch.untold().map(other).collect()),
                 ("stored anew with the same bytes", patch.same.clone()),
                 ("added", patch.added.clone()),
                 ("taken away", patch.gone.clone()),
             ];
-            for (what, names) in lists.into_iter().filter(|own| !own.1.is_empty()) {
+            let lists = patch.quiet().into_iter().chain(lists);
+            for (what, names) in lists.filter(|own| !own.1.is_empty()) {
                 let head = files(names.len());
                 let _ = write!(
                     blocks,
@@ -571,5 +630,24 @@ mod tests {
         assert!(!is_text(&[&long("")[..], &[0xff, b'a']].concat()));
         assert!(matches!(compared(b"a\r\n", b"a\n", 9), Is::Not(own) if own.contains("blanks")));
         assert!(matches!(compared(b"\0", b"a", 9), Is::Not("")));
+    }
+
+    #[test]
+    fn an_xml_file_is_told_by_its_parts() {
+        let of = |version: u32, wet: &str| {
+            format!("<C><VersionNumber>{version}</VersionNumber><Wet>{wet}</Wet></C>").into_bytes()
+        };
+        let why = |old: Vec<u8>, new: Vec<u8>| match compared(&old, &new, 9) {
+            Is::Not(why) => why,
+            _ => "told",
+        };
+        assert_eq!(why(of(1, "0.5"), of(2, "0.5")), STAMP);
+        assert_eq!(why(of(1, "0.50000001"), of(2, "0.5")), ROUNDED);
+        assert_eq!(why(of(1, "0.5"), [of(1, "0.5"), b"\n".to_vec()].concat()), ORDER);
+        let Is::Text(_, lines, 0) = compared(&of(1, "0"), &of(2, &"1".repeat(LONG)), 9) else {
+            panic!("a real change");
+        };
+        assert_eq!(lines[0], "- /C/Wet: 0");
+        assert!(lines[1].starts_with("+ /C/Wet: 111") && lines[1].ends_with("… 10 more letters"));
     }
 }

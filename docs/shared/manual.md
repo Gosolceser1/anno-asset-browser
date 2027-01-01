@@ -301,7 +301,8 @@ Under *More tools* (*Fewer tools* shuts it): *Check for missing Blender files…
 with *Load order*, *Profile sizes*, *Folder sizes* (`F9`) and *Compare with index*; *Find a file*, which lists every archive with that file, or
 takes the search over with *Show in Assets*, or says with *In patches* what each patch changed in the files with that in their name, as a
 page that stands alone, and with nothing in the field what every patch changed at all (in a terminal:
-`--ask patched <game folder> [word | all] [archive] [--report <to.html>]`); and *Show layers of*, which says which archive has which version of one file
+`--ask patched <game folder> [word | all] [archive] [--report <to.html>]`; XML files are told part by part, and those where only a stamp,
+the last digits or the order changed stand apart); and *Show layers of*, which says which archive has which version of one file
 (*assets.xml*, *templates.xml* and *texts_english.xml* are ready to click).
 
 **What changed in the rules of the game, and the way back** (in a terminal): `--ask settings-changes <game folder> <older> [word or number]

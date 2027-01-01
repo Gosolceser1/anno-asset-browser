@@ -3,12 +3,13 @@
 mod archives;
 pub mod changes;
 mod index;
+pub mod meaning;
 mod named;
 pub mod settings;
 pub mod settings_lists;
+pub mod spared;
 mod sums;
 mod trees;
-pub mod spared;
 pub mod unified;
 
 pub use archives::{Audit, Layer, Layers, audit, find, layers};
