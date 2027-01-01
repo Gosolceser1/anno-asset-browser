@@ -1762,6 +1762,19 @@ Anno 1800 is **not the twin** for this rule: `anno_research 1800 text "shared/"`
 
 ## Job 323 — Anno 117: the game's speed (2027-01-01)
 
+### S323 clip clock input
+
+**PROVEN, confirmed 2027-01-01 by shows (GPT-6 Luna, Max).** In installed Anno 117
+the call at `0x142529349` (`E8 02 F0 FF FF`) enters the clip update at `0x142528350`.
+At `0x1425283b1` the update loads the active view pointer from +0x3dc8
+(`48 8B 88 C8 3D 00 00`). At `0x1425283c5` it reads that view's 32-bit +0x2c,
+subtracts the previous value at the selected record's +4 and stores the current value
+there (`8B 71 2C 8B C6 2B 43 04 89 73 04`). The raw difference is
+(current − previous) modulo 2³², before any later adjustment. These bytes locate
+the reads after an update. The viewer does not use this record in
+`rust/app/src/shown.rs`. This check does not identify the ordinary-pause writer,
+prove seek behavior or justify replacing cinematic time with a game clock.
+
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent piece read 2027-01-01 (`deepseek's subagent, not read again by deepseek`); parent merged. Cross-links: Job 232 (`docs/shared/fixes/animation-and-feedback.md`), 1800 half in `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md ## Job 323`.
 
 ### (a) Speed steps and factors; the one step formula
