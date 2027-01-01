@@ -14,7 +14,7 @@ const HEAD: &str = "address\tkind\tname\twhat the code does\twhat we use it for\
      also in\tlacks";
 const DAY: usize = 10; // letters of 2026-12-31
 /// From here on the code of Anno 117 is harder to read and more often read wrong: such a row says so (AGENTS.md, 6).
-const PROTECTED: u64 = 0x1_478E_D000;
+pub const PROTECTED: u64 = 0x1_478E_D000;
 const LONGEST: usize = 240; // letters of a cell; the whole of it stands in the doc
 const HEADING: usize = 70; // letters of a heading
 const DAYS: u64 = 86_400; // seconds

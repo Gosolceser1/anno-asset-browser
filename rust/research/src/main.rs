@@ -59,6 +59,7 @@ mod sweeps;
 mod tags;
 mod takers;
 mod text;
+mod texts;
 mod together;
 mod twins;
 mod unpacked;
@@ -110,6 +111,9 @@ First of all, one question for everything (one to three seconds):
 
 In the exe:
     anno_research 117 text \"Eye Adaptation\"      strings that hold the text, and the code that uses them
+    anno_research 117 texts cheat \"not implemented\"  every readable text with one of these words, in large
+                                                 or small letters, each with its users and their names
+                                                 (6 users, more with --all; 400 texts, more with --limit)
     anno_research 117 code 0x14375fe70           the whole function around an address: who uses it, all
                                                  instructions with bytes, and the texts, numbers and
                                                  called functions they lead to; a small one that calls
@@ -321,6 +325,7 @@ struct Options {
 const DEPTH: usize = 6;
 const CALLERS: usize = 24; // shown, if --limit says nothing
 const UP: usize = 4;
+const TEXTS: usize = 400;
 
 impl Options {
     fn read(mut words: impl Iterator<Item = String>) -> Result<Self, String> {
@@ -833,6 +838,14 @@ fn run() -> Result<String, String> {
             for value in &options.values {
                 refs(&mut lines, address(value)?, "");
             }
+        }
+        "texts" => {
+            let how = texts::How {
+                is_all: options.is_all,
+                limit: if options.is_limited { options.limit } else { TEXTS },
+                protected: (options.game == "117").then_some(register::PROTECTED),
+            };
+            return texts::told(&exe, &options.values, &our_notes(&options), &how);
         }
         "text" => {
             let names: BTreeMap<u64, String> =
