@@ -408,6 +408,9 @@ pub(crate) mod tests {
             takes: Default::default(),
             live: vec![],
             side: crate::tree::Set::default(),
+            groups: vec![],
+            rank: Default::default(),
+            below: Default::default(),
         }))
     }
 

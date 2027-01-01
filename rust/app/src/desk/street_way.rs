@@ -35,6 +35,7 @@ use anno_files::game::{Game, Which};
 use anno_files::program::Program;
 
 use super::street_way_117::Right;
+use crate::streets::Streets;
 
 /// On the map, x and z.
 pub type Tile = [i32; 2];
@@ -51,7 +52,8 @@ pub struct Kind {
     pub is_area: bool,
     /// Built by the tool for rails, which knows no line with one bend and keeps no way.
     pub is_rail: bool,
-    /// The game itself draws nothing of it, like the ground under a bridge (`quay_1800::streets`).
+    /// The picture has no piece for it: the game itself draws nothing, like the ground under a
+    /// bridge (`quay_1800::streets`), or it is no street, like the walls and hedges of Anno 117.
     pub is_unseen: bool,
     /// `OverbuildRule`.
     rule: String,
@@ -180,6 +182,13 @@ impl Kinds {
             }
             line
         };
+        let told = |why: &String| crate::journal::tells(&format!("NOT FOUND, no street: {why}"));
+        let pieces = Streets::read(game).inspect_err(told).ok();
+        let has_piece = |guid: i64| {
+            let tiles = (0..3).map(|own| ([4 * own + 2, 2], guid)).collect();
+            let laid = pieces.as_ref().map(|own| own.lay(&tiles, game));
+            laid.is_some_and(|own| !own.flats.is_empty() || !own.stands.is_empty())
+        };
         let mut found = Self::default();
         for &guid in bases.keys() {
             let line = line(guid);
@@ -192,17 +201,13 @@ impl Kinds {
                 let mut own = own.map(|own| own.value(name).trim().to_owned());
                 own.find(|own| !own.is_empty()).unwrap_or_default()
             };
-            // Anno 1800 (0x140c662cf): it has no .cfg, and none for each picture either.
-            let is_unseen = game.which == Which::Anno1800
-                && says("street", "cfgfilename").is_empty()
-                && says("street", "rendercfgadditioninsteadofdecal") != "1";
             let rule = Some(says("street", "overbuildrule")).filter(|own| !own.is_empty());
             let kind = Kind {
                 guid,
                 name: says("standard", "name"),
                 is_area: says("street", "isplazza") == "1",
                 is_rail: says("constructable", "constructionmode") == "Railway",
-                is_unseen,
+                is_unseen: !has_piece(guid),
                 // What the list of the game's own names begins with.
                 rule: rule.unwrap_or_else(|| "Default".into()).to_lowercase(),
             };

@@ -253,6 +253,7 @@ impl Library {
             falls_back: self.rules.falls_back(),
             jumps: self.rules.jumps(),
             unsaid,
+            highest_rank: self.rules.highest_rank(),
         };
         let playback = tree::playback(&all, own.event, told, rule);
         notes.extend(playback.notes.iter().map(|own| format!("{name}: {own}")));
@@ -753,7 +754,8 @@ mod tests {
             );
             assert_eq!(erupts.iter().any(|own| own.voices > 0), !is_old);
             use What::{
-                Blows, Built, Burns, Explodes, Knocks, Lands, Pulls, Ruined, Shakes, Shot, Upgraded,
+                Blows, Built, Burns, Explodes, Knocks, Lands, Pulls, Repaired, Ruined, Shakes,
+                Shot, Upgraded,
             };
             for what in [
                 Built, Upgraded, Ruined, Shot, Explodes, Burns, Shakes, Lands, Knocks, Blows, Pulls,
@@ -768,7 +770,7 @@ mod tests {
                 eprintln!("{what:?} without a list: {names:?}, found in {took} ms");
                 assert!(found.iter().any(|own| own.voices > 0), "{what:?} is silent");
             }
-            for what in [Built, Upgraded, Ruined, Shot, Explodes, Burns, Shakes] {
+            for what in [Built, Upgraded, Ruined, Shot, Repaired, Explodes, Burns, Shakes] {
                 let (mut lists, mut names) = (BTreeMap::new(), BTreeMap::new());
                 for cfg in &all {
                     let whose = Whose::File((*cfg).clone());
@@ -1134,6 +1136,7 @@ mod tests {
                 silent,
                 share: is_1800.then_some(100.0),
                 stretch: (!is_1800).then_some(1.0),
+                ranks: if is_1800 { [Some(50.0), Some(-10.0)] } else { [None; 2] },
             };
             assert_eq!(own.rules().unsaid(), Some(wanted), "{folder}: {:?}", own.problems());
         }
@@ -1410,6 +1413,101 @@ mod tests {
 
     /// ANNO_GAMES as above; ANNO_OBJECTS: so many objects of each, spread over all that sound. How loud they are, in
     /// decibels below what fits, without `Rules::gain`: the loudest moment and the middle, from three places.
+    /// The containers that start one after another at a fixed rate, though what they started never ends.
+    #[test]
+    #[ignore = "needs ANNO_GAMES"]
+    fn copies_that_never_end_stay_within_their_limit() {
+        fn copies(own: &Item, all: &mut Vec<Arc<tree::Voice>>) {
+            match own {
+                Item::Row(row) if row.turns.transition_mode == 5 => {
+                    let voices = row.choices.iter().filter_map(|own| own.1.as_ref());
+                    let voices = voices.flat_map(Item::voices).filter(|own| own.loops == 0);
+                    all.extend(voices.map(|own| Arc::new((*own).clone())));
+                }
+                Item::Layer(_, own) => own.iter().for_each(|own| copies(own, all)),
+                Item::Late(_, own) | Item::Chance(_, own) => copies(own, all),
+                _ => {}
+            }
+        }
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let library = Arc::new(Library::open(Path::new(folder)).unwrap());
+            let told = library.told(&Values::default(), &Around::default());
+            let mut guids: Vec<_> = library.rules.index().audio.keys().copied().collect();
+            guids.sort_unstable();
+            let (mut limited, mut all, mut found, mut most) = (0, 0, 0, 0);
+            for guid in guids {
+                let Some(own) = library.event(guid, &told, &mut vec![]) else { continue };
+                let voices = own.playback.voices();
+                all += voices.len();
+                limited += voices.iter().filter(|own| !own.groups.is_empty()).count();
+                let mut held = vec![];
+                own.playback.items.iter().for_each(|own| copies(&own.1, &mut held));
+                if held.is_empty() {
+                    continue;
+                }
+                found += 1;
+                let from = std::time::Instant::now();
+                let mut mixer =
+                    Mixer::new(vec![library.makes(&own, "", [0.0; 3])(0.0)], library.ears());
+                let mut count = 0;
+                for _ in 0..600 {
+                    mixer.render(RATE as usize / 10, 1.0);
+                    count = count.max(mixer.count());
+                }
+                let least = held.iter().flat_map(|own| &own.groups).map(|own| own.most).min();
+                println!(
+                    "{}: {count} at once, limit {least:?}, a minute in {:?}",
+                    own.name,
+                    from.elapsed()
+                );
+                most = most.max(count);
+            }
+            println!("{folder}: {limited} of {all} sounds have a limit, {found} events, {most}");
+            let is_1800 = library.game.which == Which::Anno1800;
+            assert_eq!(limited > 0, is_1800);
+            assert!(most < 64);
+        }
+    }
+
+    /// Every tenth sound with a limit, five times at once on one object.
+    #[test]
+    #[ignore = "needs ANNO_GAMES"]
+    fn no_more_are_heard_than_may_play() {
+        let folders = std::env::var("ANNO_GAMES").unwrap();
+        let folder = folders.split(';').find(|own| own.contains("1800")).unwrap();
+        let library = Arc::new(Library::open(Path::new(folder)).unwrap());
+        let told = library.told(&Values::default(), &Around::default());
+        let mut guids: Vec<_> = library.rules.index().audio.keys().copied().collect();
+        guids.sort_unstable();
+        let limited = guids.into_iter().filter_map(|own| library.event(own, &told, &mut vec![]));
+        let is_limited =
+            |own: &Event| own.playback.voices().iter().any(|own| !own.groups.is_empty());
+        let limited: Vec<Event> = limited.filter(is_limited).collect();
+        let (mut sounds, mut full, mut blocks) = (0, 0, 0);
+        for own in limited.iter().step_by(10) {
+            let place = Stands::from([0.0; 3]);
+            let makes = library.makes(own, "", place);
+            let mut mixer = Mixer::new((0..5).map(|_| makes(0.0)).collect(), library.ears());
+            let mut was_full = false;
+            for _ in 0..30 {
+                mixer.render(RATE as usize / 10, 1.0);
+                blocks += 1;
+                for (group, count) in mixer.crowds() {
+                    let is_let = group.can_wait; // one that goes on is counted too
+                    assert!(count <= group.most || is_let, "{}: {count}, {group:?}", own.name);
+                    was_full |= count == group.most;
+                }
+            }
+            sounds += 1;
+            full += usize::from(was_full);
+        }
+        println!(
+            "{sounds} of {} limited sounds, {full} at their limit, {blocks} blocks",
+            limited.len()
+        );
+        assert!(full > 0);
+    }
+
     #[test]
     #[ignore]
     fn how_loud_objects_are() {

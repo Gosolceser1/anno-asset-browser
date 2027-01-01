@@ -8,7 +8,7 @@ use crate::Handle;
 
 /// So many builds at once.
 const BUILDS: usize = 4;
-/// So many programs may draw at once; the second place is only for windows that no screen shows.
+/// So many programs may draw at once; what takes long has only the second place.
 const DRAW: usize = 2;
 /// So many builds are counted that a picture keeps waiting.
 const HELD: usize = 16;
@@ -59,7 +59,8 @@ impl Turns {
     pub fn picture(&self, places: Places, milliseconds: u32) -> io::Result<usize> {
         let began = Instant::now();
         let left = || milliseconds.saturating_sub(began.elapsed().as_millis() as u32);
-        // Of two that are free it takes the second: the first one is all that a picture may have.
+        // Of two that are free it takes the first. Windows gives a place that comes free to the one
+        // who has waited for it longest.
         let own = places.all().iter().map(|&own| self.pictures[own]).collect::<Vec<_>>();
         let place = places.all()[takes(&own, false, left())?];
         takes(&self.held, true, left())?;
@@ -135,7 +136,6 @@ impl Turns {
 /// Which places somebody may take who draws.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Places {
-    First,
     Second,
     Both,
 }
@@ -143,9 +143,8 @@ pub enum Places {
 impl Places {
     fn all(self) -> &'static [usize] {
         match self {
-            Self::First => &[0],
             Self::Second => &[1],
-            Self::Both => &[1, 0],
+            Self::Both => &[0, 1],
         }
     }
 }
@@ -274,13 +273,13 @@ mod tests {
     }
 
     #[test]
-    fn one_picture_at_a_time_and_builds_go_on() {
+    fn one_at_a_time_has_a_place_and_builds_go_on() {
         let (tell, told) = channel();
         let picture = |name: &'static str| {
             let (tell, (ends, waits)) = (tell.clone(), channel::<()>());
             spawn(move || {
                 let turns = ours("anno_test_pictures");
-                turns.picture(Places::First, LONG).unwrap();
+                turns.picture(Places::Second, LONG).unwrap();
                 turns.next(LONG).unwrap();
                 turns.build(LONG).unwrap();
                 turns.steps_aside();
@@ -290,10 +289,10 @@ mod tests {
             sleep(soon());
             ends
         };
-        assert_eq!(ours("anno_test_pictures").taken(Places::First), []);
+        assert_eq!(ours("anno_test_pictures").taken(Places::Second), []);
         let first = picture("first picture");
-        assert_eq!(ours("anno_test_pictures").taken(Places::First), [0]);
-        assert_eq!(ours("anno_test_pictures").taken(Places::Both), [], "the second is free");
+        assert_eq!(ours("anno_test_pictures").taken(Places::Second), [1]);
+        assert_eq!(ours("anno_test_pictures").taken(Places::Both), [], "the first is free");
         let _second = picture("second picture");
         let builds = ours("anno_test_pictures");
         builds.next(LONG).unwrap();
@@ -305,37 +304,47 @@ mod tests {
         assert_eq!(hears(&told), "second picture");
     }
 
+    /// Somebody who draws: it tells its name, its place and whether another one draws already.
+    fn draws(
+        name: &'static str,
+        places: Places,
+        tell: &Sender<(&'static str, usize, bool)>,
+    ) -> Sender<()> {
+        let (tell, (ends, waits)) = (tell.clone(), channel::<()>());
+        spawn(move || {
+            let turns = ours("anno_test_beside");
+            let place = turns.picture(places, LONG).unwrap();
+            let is_beside = turns.is_beside(place);
+            turns.begins(place).unwrap();
+            tell.send((name, place, is_beside)).unwrap();
+            let _ = waits.recv();
+        });
+        sleep(soon());
+        ends
+    }
+
     #[test]
-    fn an_unseen_one_has_a_place_beside_a_picture_and_a_third_waits() {
+    fn who_has_waited_longest_gets_the_place_and_long_ones_share_the_second() {
         let (tell, told) = channel();
-        let draws = |places: Places| {
-            let (tell, (ends, waits)) = (tell.clone(), channel::<()>());
-            spawn(move || {
-                let turns = ours("anno_test_beside");
-                let place = turns.picture(places, LONG).unwrap();
-                let is_beside = turns.is_beside(place);
-                turns.begins(place).unwrap();
-                tell.send((place, is_beside)).unwrap();
-                let _ = waits.recv();
-            });
-            sleep(soon());
-            ends
-        };
         let looks = ours("anno_test_beside");
-        let first = draws(Places::Both);
-        assert_eq!(hears(&told), (1, false), "it leaves the first place to pictures");
+        let long = draws("long", Places::Second, &tell);
+        assert_eq!(hears(&told), ("long", 1, false));
         assert!(looks.has_picture() && looks.is_beside(0) && !looks.is_beside(1));
-        let picture = draws(Places::First);
-        assert_eq!(hears(&told), (0, true));
-        let _second = draws(Places::First);
-        assert!(is_quiet(&told), "pictures are made one at a time");
-        let _third = draws(Places::Both);
+        let _more = draws("another long", Places::Second, &tell);
+        assert!(is_quiet(&told), "the first place is free and it leaves it so");
+        assert_eq!(looks.taken(Places::Both), []);
+        assert_eq!(looks.taken(Places::Second), [1]);
+        let short = draws("short", Places::Both, &tell);
+        assert_eq!(hears(&told), ("short", 0, true), "it waits for no long one");
+        assert_eq!(looks.taken(Places::Both), [0, 1]);
+        let _next = draws("next short", Places::Both, &tell);
+        let _last = draws("last short", Places::Both, &tell);
+        assert!(is_quiet(&told), "two draw already");
+        drop(short);
+        assert_eq!(hears(&told), ("next short", 0, true), "it came before the last one");
         assert!(is_quiet(&told));
-        assert_eq!(looks.taken(Places::Both), [1, 0]);
-        drop(first);
-        assert_eq!(hears(&told), (1, true));
-        drop(picture);
-        assert_eq!(hears(&told), (0, true));
+        drop(long);
+        assert_eq!(hears(&told), ("another long", 1, true), "it came before the short ones");
     }
 
     #[test]
@@ -343,7 +352,7 @@ mod tests {
         let (tell, told) = channel();
         let turns = || ours("anno_test_held");
         let own = turns();
-        own.picture(Places::First, LONG).unwrap();
+        own.picture(Places::Second, LONG).unwrap();
         // The build comes while a picture is made, the second picture after it.
         let (begins, waits) = channel::<()>();
         let says = tell.clone();
@@ -358,13 +367,13 @@ mod tests {
         });
         sleep(soon());
         spawn(move || {
-            turns().picture(Places::First, LONG).unwrap();
+            turns().picture(Places::Second, LONG).unwrap();
             tell.send("the next picture").unwrap();
         });
         sleep(soon());
         assert!(is_quiet(&told));
-        gives(own.drawn[0]);
-        gives(own.pictures[0]);
+        gives(own.drawn[1]);
+        gives(own.pictures[1]);
         assert!(is_quiet(&told), "a build waits yet");
         assert!(!own.has_picture(), "so it need not step back");
         begins.send(()).unwrap();

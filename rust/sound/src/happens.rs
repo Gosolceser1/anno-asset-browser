@@ -8,6 +8,7 @@ use crate::ear::Ears;
 use crate::mixer::{Makes, Mixer};
 use crate::player::Feed;
 use crate::slowed::{Runs, Slowed};
+use crate::speakers::{Speakers, Wide};
 
 /// Seconds that wait in the output. Who tells something tells it earlier than that. The viewer's choice.
 const MOST: f64 = 0.15;
@@ -28,6 +29,8 @@ pub enum What {
     Ruined,
     /// So too, but by weapons.
     Shot,
+    /// Its ruin is made whole again.
+    Repaired,
     /// It is taken away in the build mode, with a ruin of its own or without.
     Removed,
     /// It explodes.
@@ -152,6 +155,14 @@ impl Feed for Happens {
         self.slowed.render(&mut self.mixer, count, volume)
     }
 
+    fn plays_on(&mut self, on: Speakers) {
+        self.mixer.plays_on(on);
+    }
+
+    fn wide(&mut self, count: usize, volume: f64) -> Vec<Wide> {
+        self.slowed.wide(&mut self.mixer, count, volume)
+    }
+
     fn place(&mut self, waiting: f64, _block: f64) {
         self.heard_at(Instant::now() + Duration::from_secs_f64(waiting.max(0.0)));
     }
@@ -181,6 +192,14 @@ impl GoesOn {
 impl Feed for GoesOn {
     fn render(&mut self, count: usize, volume: f64) -> Vec<Frame> {
         self.slowed.render(&mut self.mixer, count, volume)
+    }
+
+    fn plays_on(&mut self, on: Speakers) {
+        self.mixer.plays_on(on);
+    }
+
+    fn wide(&mut self, count: usize, volume: f64) -> Vec<Wide> {
+        self.slowed.wide(&mut self.mixer, count, volume)
     }
 
     fn place(&mut self, waiting: f64, _block: f64) {

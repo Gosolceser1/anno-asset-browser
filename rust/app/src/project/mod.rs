@@ -284,7 +284,9 @@ mod tests {
         println!("the chain {chain}");
         let own = crate::chain_scene::with_carts(&shelf, &chains, chain, Default::default());
         let stands = own.unwrap().stands;
-        let (file, report) = crate::desk::scene_exported(&shelf, stands.clone(), 512).unwrap();
+        let none = Default::default();
+        let (file, report) =
+            crate::desk::scene_exported(&shelf, stands.clone(), none, 512).unwrap();
         report.left_out.iter().for_each(|own| println!("  NOT IN THE FILE: {own}"));
         fs::write(std::env::var("ANNO_GLB").unwrap(), &file).unwrap();
         let mut scene = reaches(&file, &anno_files::skeleton::UNMOVED);
@@ -323,5 +325,94 @@ mod tests {
             scene.len()
         );
         scene.iter().for_each(|own| println!("  ONLY THERE: {own:.2?}"));
+    }
+
+    /// A street with a bend beside a building: every piece of it is in the file, where the picture has it, and the
+    /// building is as it is without a street.
+    #[test]
+    #[ignore = "needs both games (ANNO_GAMES), a folder to write to (ANNO_GLB)"]
+    fn a_scene_has_its_streets() {
+        use anno_files::game::Which;
+        use anno_files::scene::Stand;
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let (street, house) = match shelf.which() {
+                Which::Anno1800 => (1000178, "bakery_01.cfg"),
+                Which::Anno117 => {
+                    let own = crate::streets::Streets::read(&shelf.game).unwrap();
+                    let crate::streets::Streets::Anno117(own) = own else { panic!() };
+                    (own.all()[0], "bakery_01.cfg")
+                }
+            };
+            let files = shelf.catalogue.things.iter().flat_map(|own| &own.files);
+            let mut files = files.filter(|own| own.contains("/buildings/"));
+            let first = files.clone().next().unwrap().clone();
+            let cfg = files.find(|own| own.ends_with(house)).cloned().unwrap_or(first);
+            let stands = vec![Stand { cfg, x: 12.0, ..Stand::default() }];
+            let along = (0..8).map(|own| ([4 * own + 2, 2], street));
+            let up = (1..6).map(|own| ([30, 4 * own + 2], street));
+            let tiles: crate::streets::Tiles = along.chain(up).collect();
+            let made = |tiles| crate::desk::scene_exported(&shelf, stands.clone(), tiles, 512);
+            let (file, report) = made(tiles.clone()).unwrap();
+            report.left_out.iter().for_each(|own| println!("  NOT IN THE FILE: {own}"));
+            let to = std::env::var("ANNO_GLB").unwrap();
+            fs::write(format!("{to}/street_{:?}.glb", shelf.which()), &file).unwrap();
+            let unmoved = anno_files::skeleton::UNMOVED;
+            let mut scene = reaches(&file, &unmoved);
+            let far = |a: &Reach, b: &Reach| {
+                let ends = a.0.iter().chain(&a.1).zip(b.0.iter().chain(&b.1));
+                ends.map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
+            };
+            let mut worst = 0.0_f64;
+            let mut takes = |wanted: &Reach, name: &str| {
+                let near = (0..scene.len())
+                    .min_by(|a, b| far(&scene[*a], wanted).total_cmp(&far(&scene[*b], wanted)));
+                let near = near.unwrap_or_else(|| panic!("{name}: no piece is left for it"));
+                let off = far(&scene[near], wanted);
+                assert!(off < 0.02, "{name}: {wanted:.2?} is {off} off");
+                worst = worst.max(off);
+                scene.swap_remove(near);
+            };
+            let alone = reaches(&made(Default::default()).unwrap().0, &unmoved);
+            alone.iter().for_each(|own| takes(own, "the building"));
+            let laid = shelf.lays_streets(&tiles).unwrap();
+            assert!(laid.notes.is_empty(), "{:?}", laid.notes);
+            for own in &laid.flats {
+                // The sides are changed in the file as in the picture: the tiles as the scene has them.
+                let (mut low, mut high) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+                for at in &own.mesh.meshes[0].positions {
+                    for axis in 0..3 {
+                        let side = if axis == 0 { -1.0 } else { 1.0 };
+                        let at = side * f64::from(at[axis]) * own.scale[axis];
+                        (low[axis], high[axis]) = (low[axis].min(at), high[axis].max(at));
+                    }
+                }
+                let ends = [low[0], high[0], low[2], high[2]];
+                let off = ends.iter().zip([0.0, 8.0, 0.0, 6.0]).map(|(a, b)| (a - b).abs());
+                assert!(off.fold(0.0, f64::max) < 1e-5, "{ends:?}");
+                takes(&(low, high), "the picture of the street");
+            }
+            for own in &laid.stands {
+                let mut place = own.place.matrix();
+                for (number, own) in place.iter_mut().enumerate() {
+                    let is_side = (number / 4 == 0) != (number % 4 == 0);
+                    *own *= if is_side { -1.0 } else { 1.0 };
+                }
+                let Ok(one) = as_exported(&shelf, &own.cfg) else {
+                    println!("  {}: nothing to see alone", own.cfg);
+                    continue;
+                };
+                reaches(&one, &place).iter().for_each(|piece| takes(piece, &own.cfg));
+            }
+            let (flat, stand) = (laid.flats.len(), laid.stands.len());
+            println!(
+                "{:?}: {} pieces of the building, {flat} pictures and {stand} files of the street, \
+                 {} pieces left over, worst {worst:.4}",
+                shelf.which(),
+                alone.len(),
+                scene.len()
+            );
+            assert!(scene.is_empty(), "{scene:.2?}");
+        }
     }
 }

@@ -10,6 +10,11 @@ use anno_files::skeleton::Matrix;
 /// Between two that lie on each other. Ours, no value of a game: too little to see, enough to tell them apart.
 const STEP: f64 = 0.004;
 
+/// How far down that lies which comes under all others, where the lowest of them is that far down.
+pub fn below(lowest: f64) -> f64 {
+    lowest + STEP
+}
+
 /// The least and the most x and z that the square of a decal (`shapes::flat_square`) covers at *place*.
 fn covers(place: &Matrix) -> [f64; 4] {
     let wide = place[0].abs() + place[8].abs();

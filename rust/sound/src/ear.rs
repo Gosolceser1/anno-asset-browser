@@ -20,6 +20,7 @@ use crate::curves::{Curve, Drives, Usual, Values, built_in, sum};
 use crate::filter;
 use crate::index::gather;
 use crate::side::{self, AHEAD, AS_IT_IS, From, Heard, Sides};
+use crate::speakers::Speakers;
 use crate::timeline::Placed;
 
 /// The number in the curves of `bank::What::Attenuation`, which name none: how far the object is.
@@ -129,7 +130,7 @@ impl Stands {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = to;
     }
 
-    fn is(&self, other: &Self) -> bool {
+    pub(crate) fn is(&self, other: &Self) -> bool {
         std::sync::Arc::ptr_eq(&self.0, &other.0)
     }
 }
@@ -329,6 +330,8 @@ pub struct Ears {
     pub filters: Option<filter::Numbers>,
     /// None: not found or not known for the game, and each channel is heard as it is.
     pub sides: Option<side::Numbers>,
+    /// What it plays on; a film and Blender have two.
+    pub on: Speakers,
     /// None: as with the sides, and where a sound goes to does not count.
     pub cones: Option<cone::Numbers>,
     places: Vec<(Stands, Values)>,
@@ -337,7 +340,7 @@ pub struct Ears {
 impl Ears {
     /// *hearing*: None where the rule was not found, and every sound is as loud as near by.
     pub fn new(hearing: Option<std::sync::Arc<Hearing>>, filters: Option<filter::Numbers>) -> Self {
-        Self { hearing, filters, sides: None, cones: None, places: Vec::new() }
+        Self { hearing, filters, ..Self::default() }
     }
 
     /// So many seconds go by.
@@ -385,16 +388,24 @@ impl Ears {
         // How high it is does not count for how wide it is (0x144a2efd7).
         let flat = from.map_or(0.0, |own| own.way[0].hypot(own.way[2]));
         let at = |curve: &Option<Curve>| curve.as_ref().map_or(0.0, |own| own.at(flat));
-        let sides = numbers.sides(&Heard {
+        let heard = Heard {
             is_mono: own.is_mono,
             is_panned: set.placing.panning != 0,
             across: set.across,
+            along: set.along,
+            centre: set.centre,
             share: set.share.unwrap_or_default(),
             width: at(&set.width),
             focus: at(&set.focus),
             from,
-        });
+        };
+        let sides = numbers.sides(&heard, &self.on);
         Now { loud, takes, sides }
+    }
+
+    /// How far the camera is from *place*, as the curves by distance have it. None: not known.
+    pub fn far(&mut self, place: &Stands) -> Option<f64> {
+        self.values(place).get(&FAR).copied()
     }
 
     /// What the sounds of an object at *place* follow now.
@@ -501,7 +512,8 @@ pub(crate) mod tests {
         own.looks(view(3.0, 90.0));
         assert_eq!(ears.hears(&right).sides, AS_IT_IS);
         ears.sides = Some(crate::side::tests::numbers());
-        let mut now = |own| ears.hears(own).sides.map(|own| own[0] + own[1]);
+        let both = |own: Now| [0, 1].map(|to| own.sides[0][to] + own.sides[1][to]);
+        let mut now = |own| both(ears.hears(own));
         let [[m_left, m_right], [r_left, r_right], [l_left, l_right]] =
             [now(&middle), now(&right), now(&left_one)];
         assert!(m_left > 0.0 && (m_left - m_right).abs() < 1e-3, "{m_left} {m_right}");
@@ -509,11 +521,11 @@ pub(crate) mod tests {
         assert!(l_left > m_left && l_right < m_right, "{l_left} {l_right}");
         // It goes from the left to the right.
         left_one.place.moves([20.0, 0.0, 0.0]);
-        let [now_left, now_right] = ears.hears(&left_one).sides.map(|own| own[0] + own[1]);
+        let [now_left, now_right] = both(ears.hears(&left_one));
         assert!(now_right > now_left, "{now_left} {now_right}");
         // Behind the camera the sides change places when it turns round.
         own.looks(View { place: [0.0, 3.0, -10.0], ahead: [0.0, 0.0, 1.0] });
-        let [left, right] = ears.hears(&right).sides.map(|own| own[0] + own[1]);
+        let [left, right] = both(ears.hears(&right));
         assert!(left > right, "{left} {right}");
     }
 

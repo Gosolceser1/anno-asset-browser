@@ -80,6 +80,11 @@ pub trait Rules: Send + Sync {
     fn cones(&self) -> Option<cone::Numbers> {
         None
     }
+    /// The highest rank of a sound (`limits`). None: which of too many sounds goes is not known for that game, or not found,
+    /// and there is no limit.
+    fn highest_rank(&self) -> Option<f64> {
+        None
+    }
     /// Under which numbers the sounds learn of the region and the time of day. None: not found, and they play as they do
     /// where nobody tells them.
     fn known(&self) -> Option<&Known>;

@@ -20,6 +20,7 @@ use crate::bank::{
 };
 use crate::curves::{Curve, Drives, Filter, Values, sum};
 use crate::filter::{PASSES, Take, Takes, joined};
+use crate::limits::{Below, Group, Rank};
 
 /// The number of an action that plays something, in its upper byte.
 const PLAYS: u16 = 0x0400;
@@ -46,6 +47,10 @@ pub struct Set {
     pub placing: Placing,
     /// Set by hand, -100 left to 100 right.
     pub across: f64,
+    /// The same from -100 behind to 100 in front.
+    pub along: f64,
+    /// Percent of what is in front that the speaker in the middle has.
+    pub centre: f64,
     /// Percent that its place counts.
     pub share: Option<f64>,
     /// By how far it is on the ground of the ear.
@@ -74,6 +79,10 @@ pub struct Voice {
     /// The curves of its volume that follow the camera.
     pub live: Vec<Curve>,
     pub side: Set,
+    /// Those that let only so many of them play.
+    pub groups: Vec<Group>,
+    pub rank: Rank,
+    pub below: Below,
 }
 
 impl Voice {
@@ -247,6 +256,8 @@ pub struct Rule<'a> {
     pub jumps: bool,
     /// What counts for what the banks do not say.
     pub unsaid: Unsaid,
+    /// None: there are no limits.
+    pub highest_rank: Option<f64>,
 }
 
 /// What the event *id* plays. *told*: what the game tells about the object, the place and the time; the other values
@@ -519,11 +530,18 @@ impl<'a> Tree<'a> {
             is_highest: self.is_highest,
         };
         let whole = |own: f64| own as i64;
+        let loops = own.props.get(Prop::Loop).map_or(self.rule.unsaid.loops, whole);
+        let (groups, rank) = match self.ranked(&above, &by_distance) {
+            Some(rank) => ([groups(&above), groups(&buses)].concat(), rank),
+            None => Default::default(),
+        };
+        let below = above.iter().find_map(|own| own.crowd.below);
+        let below = below.or(above.last().map(|own| own.crowd.usual_below)).unwrap_or_default();
         Voice {
             id: own.id,
             source,
             wait: Wait::of(own),
-            loops: own.props.get(Prop::Loop).map_or(self.rule.unsaid.loops, whole),
+            loops,
             loops_range: own.props.range(Prop::Loop).unwrap_or_default().map(whole),
             volume,
             volume_ranges: ranges(&[Prop::Volume, Prop::MakeupGain]),
@@ -532,7 +550,22 @@ impl<'a> Tree<'a> {
             takes,
             live,
             side: Set { cone, ..self.set(&above, &by_distance) },
+            groups,
+            rank,
+            below: Below::of(below, loops == 0),
         }
+    }
+
+    /// The nearest node with a rank of its own says it, or the topmost (Anno1800.exe 0x1449ff220). None: not known.
+    fn ranked(&self, above: &[&Object], by_distance: &[Curve]) -> Option<Rank> {
+        let highest = self.rule.highest_rank?;
+        let own = above.iter().find(|own| own.crowd.has_rank).or(above.last())?;
+        let of = |prop, at: usize| own.props.get(prop).or(self.rule.unsaid.ranks[at]);
+        // The distance at which the curve for how loud it is ends.
+        let loud = by_distance.iter().find(|own| own.drives == Drives::Volume);
+        let reach = loud.and_then(|own| own.points.last()).map(|own| own.0);
+        let afar = if own.crowd.by_distance { of(Prop::RankAfar, 1)? } else { 0.0 };
+        Some(Rank { own: of(Prop::Rank, 0)?, afar, reach, highest })
     }
 
     /// Where it plays. The nearest node that says so says all of it (Anno1800.exe 0x1449ff010), the topmost where none does.
@@ -543,6 +576,8 @@ impl<'a> Tree<'a> {
         Set {
             placing: own.and_then(|own| own.placing.clone()).unwrap_or_default(),
             across: of(Prop::Across).unwrap_or(0.0),
+            along: of(Prop::Along).unwrap_or(0.0),
+            centre: of(Prop::Centre).unwrap_or(0.0),
             share: of(Prop::Share).or(self.rule.unsaid.share),
             width: curve(Drives::Width),
             focus: curve(Drives::Focus),
@@ -620,6 +655,13 @@ impl<'a> Tree<'a> {
     }
 }
 
+/// The limits of those *above* a sound, or of its buses, up to one that stands alone (Anno1800.exe 0x144a14cc0, a bus
+/// 0x144a29920).
+fn groups(above: &[&Object]) -> Vec<Group> {
+    let last = above.iter().position(|own| own.crowd.alone).map_or(above.len(), |own| own + 1);
+    above[..last].iter().filter_map(|own| Group::of(own.id, &own.crowd)).collect()
+}
+
 /// What makes all that plays into a bus louder.
 const VOLUMES_OF_BUS: [Prop; 4] =
     [Prop::Volume, Prop::BusVolume, Prop::MakeupGain, Prop::OutputBusVolume];
@@ -641,8 +683,14 @@ mod tests {
     use crate::curves::{Pass, Usual};
 
     const EVENT: u32 = 1;
-    const UNSAID: Unsaid =
-        Unsaid { chance: 100.0, loops: 1, silent: -99.0, share: None, stretch: None };
+    const UNSAID: Unsaid = Unsaid {
+        chance: 100.0,
+        loops: 1,
+        silent: -99.0,
+        share: None,
+        stretch: None,
+        ranks: [None; 2],
+    };
     const SWITCH: u32 = 3;
     const GROUP: u32 = 50;
 
@@ -691,7 +739,7 @@ mod tests {
             &[bank],
             EVENT,
             told,
-            Rule { live: &[], falls_back, jumps: true, unsaid: UNSAID },
+            Rule { live: &[], falls_back, jumps: true, unsaid: UNSAID, highest_rank: None },
         );
         (own.voices().iter().map(|own| own.id).collect(), own.notes.len())
     }
@@ -705,7 +753,7 @@ mod tests {
             &[&bank],
             EVENT,
             &told(None, None),
-            Rule { live: &[], falls_back: false, jumps: true, unsaid: UNSAID },
+            Rule { live: &[], falls_back: false, jumps: true, unsaid: UNSAID, highest_rank: None },
         );
         let voice = |media| {
             let own = own.voices()[0].clone();
@@ -782,7 +830,13 @@ mod tests {
                 &[&bank],
                 EVENT,
                 &told(state, None),
-                Rule { live: &[], falls_back: false, jumps: true, unsaid: UNSAID },
+                Rule {
+                    live: &[],
+                    falls_back: false,
+                    jumps: true,
+                    unsaid: UNSAID,
+                    highest_rank: None,
+                },
             )
         };
         let loud = |state| of(state).voices().first().map(|own| (own.volume, own.pitch));
@@ -842,7 +896,13 @@ mod tests {
         let takes = |is_highest| {
             let all = event(100).into_iter().chain(all.clone()).collect();
             let bank = Bank::made(all, Settings { is_highest, ..Settings::default() });
-            let rule = Rule { live: &[AWAY], falls_back: false, jumps: true, unsaid: UNSAID };
+            let rule = Rule {
+                live: &[AWAY],
+                falls_back: false,
+                jumps: true,
+                unsaid: UNSAID,
+                highest_rank: None,
+            };
             let own = playback(&[&bank], EVENT, &told(Some(10), Some(20.0)), rule);
             assert!(own.notes.is_empty(), "{:?}", own.notes);
             own.voices()[0].takes.clone()
@@ -890,6 +950,7 @@ mod tests {
                 falls_back: false,
                 jumps: true,
                 unsaid: Unsaid { stretch, ..UNSAID },
+                highest_rank: None,
             };
             let own = playback(&[&bank], EVENT, &told(None, None), rule);
             own.voices()[0]
