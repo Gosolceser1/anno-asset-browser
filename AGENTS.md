@@ -272,7 +272,7 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   waits, what one sees or hears then); the main chat writes the job. Before a helper builds on an answer it reads the named
   instructions again in today's exe (section 3) and writes `confirmed <date>` or `WRONG` at the place; `checks` does the same for an
   answer the main chat asks it to check.
-- **The protected part of Anno 117's program (at or above `0x1478ed000`)** (user, 2026-12-31: "deepseek can go into protected area, i know you cant"): DeepSeek may read it and says at each such address that it lies there. No Claude chat reads it, in the exe or at run time in our program; what DeepSeek finds there stays a lead that no Claude chat can confirm, so nothing is built on it alone until the user says how such an answer counts.
+- **The protected part of Anno 117's program (at or above `0x1478ed000`)** (user, 2026-12-31: "everyone can read from protected part not just deepseek"): every chat and our program may read it, as any other part. An address from there is marked (protected part) where it is written, because its code is harder to read and more often wrong: section 3 holds twice. Where a chat's own permission check refuses such a read, the chat says so to the main chat and does not get it done another way.
 - A job says five things: the goal and what the user will see then; the files (all the chat's own) and what is NOT part of it; what is
   known already (as leads: exe addresses to read at run time, never values to type in); the check that proves it done; and who gets
   the result. A job that leaves one out goes back to the main chat. What lasts goes into `docs/`.
