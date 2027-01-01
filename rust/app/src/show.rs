@@ -7,6 +7,7 @@ use anno_effects::air::{Air, Wave};
 use anno_effects::apart::{self, Apart, Weapons};
 use anno_effects::barrage::{self, Barrage, Cannon, level};
 use anno_effects::breaks::{Breaks, Whole};
+use anno_effects::chunks::turned;
 use anno_effects::collisions::{Collisions, bare, filled};
 use anno_effects::dust::around;
 use anno_effects::eruption::Seen;
@@ -25,7 +26,7 @@ use anno_effects::raid_ride;
 use anno_effects::rigid_bodies::Job;
 use anno_effects::ruins::Ruins;
 use anno_effects::scene::smooth;
-use anno_effects::shape::{Block, Pose, Way};
+use anno_effects::shape::{Block, Pose, Way, minus, plus};
 use anno_effects::shell_ride::{Ride, View};
 use anno_effects::shots::{EFFECTS, Shot};
 use anno_effects::small::Lights;
@@ -37,6 +38,7 @@ use anno_sound::happens::What;
 use anno_sound::slowed::Gone;
 
 use crate::airship;
+use crate::carried::{Moved, Stand};
 use crate::guns;
 use crate::noises::{AHEAD, By, Moment, Moments, thuds};
 use crate::pieces::Pieces;
@@ -940,16 +942,25 @@ impl Show {
         (clock.runs(seconds), move |place| air.push(&waves, place))
     }
 
-    /// Where the pieces hang in the middle of the slowest moment of a show that takes the model
-    /// apart: what the film camera needs for its way between them (`flown.stands` in
-    /// app/exploded_shows.py). None: the show takes nothing apart.
-    pub fn hangs(&self) -> Option<Vec<Pose>> {
+    /// The *triangles* where they hang in the middle of the slowest moment of a show that takes the
+    /// model apart, with what broke and fell onto others: what the film camera needs for its way
+    /// between them. *piece_of*: the piece of each. None: the show takes nothing apart. What is
+    /// seen now has to be asked for again after that (`at`).
+    pub fn hangs(&mut self, triangles: &[[Way; 3]], piece_of: &[u32]) -> Option<Vec<[Way; 3]>> {
         let Plan::Apart(own) = &self.plan else {
             return None;
         };
-        let mut poses = Vec::new();
-        own.at(own.times.clock.stands(), &mut poses);
-        Some(poses)
+        let (mut poses, seconds) = (Vec::new(), own.times.clock.stands());
+        own.at(seconds, &mut poses);
+        self.ruins.at_apart(own, seconds, &mut poses);
+        let floor = own.cut_at(seconds);
+        let moved = Moved { poses: &poses, thrown: &[], ruins: Some(&self.ruins), floor };
+        let hang = |(&corners, &piece): (&[Way; 3], &u32)| {
+            let now = Stand::on(corners[0], piece as usize, None).now(&moved);
+            let goes = |own: Way| plus(now.place, turned(minus(own, corners[0]), now.turn));
+            (now.share > 0.0).then(|| corners.map(goes))
+        };
+        Some(triangles.iter().zip(piece_of).filter_map(hang).collect())
     }
 
     /// Write down where the pieces are after so many *seconds*; the height under which what has
