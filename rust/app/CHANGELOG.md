@@ -8,16 +8,7 @@ program, so a line here is seen by the user: plain words, what one sees, hears o
 the same step. The helpers write their lines into the entries they hand in, and the main chat puts them under "Not released yet" when it takes the work in. At the installation that part gets the
 number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, **Faster**, **Known problems**, **Checked**.
 
-## Not released yet
-
-### Fixed
-- In both games, daylight advances at 0.1× speed and holds steady when paused.
-
-### Changed
-- Build mode help explains that right-click removes buildings from the current scene.
-  This action has no effect on your in-game stock.
-
-## v0.0.20, 2027-01-01, about 03:45
+## v0.0.20, 2027-01-01
 
 ### Added
 - Trees can be planted in the build mode, in every kind the game offers (Anno 1800 fifteen, Anno 117 three). In the picture they are still marks.
@@ -95,6 +86,11 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - For who decodes the games: the research tool finds every text with one of several words and the code that uses it (`texts`), and writes proven names of fields into its formulas (`docs/<game>/engine/names/FIELDS.tsv`).
 
 ### Changed
+- Build mode help explains that right-click removes buildings from the current scene.
+  This action has no effect on your in-game stock.
+- The research tool suggests spelling corrections and explains why it rejected a
+  field. Ambiguous fields keep their numeric offsets. Unreadable field lists now
+  produce an error when requested explicitly.
 - Anno 1800: a crowd of the same sounds no longer piles up. Each kind has a limit in the game's sound files (7,566 of 20,896 sounds); when more want to play, those that count least go, as in the game.
 - Lines on the ground show only the part of a street that is being pulled, and streets of which the game itself draws nothing (12 kinds of Anno 1800, like the ground under a bridge).
 - A chain that was saved before streets were kept has them after loading.
@@ -125,6 +121,10 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 1800: the card of each of the 777 ornaments tells its own text instead of one general sentence.
 
 ### Fixed
+- In both games, daylight advances at 0.1× speed and holds steady when paused.
+- The research tool handles the smallest signed 64-bit value and can locate
+  a missing serializer by its unique slot and matching text. We verified all
+  137 Anno 1800 field rows against the same game build.
 - Blender: saving a building with many people could take many minutes.
 - The Blender check said OK when a model or prop could not be read; now it names it as missing. Windows no longer shine in a plain import with an invented strength; "Open in Blender" lights them as the game does.
 - After a mod of trees was opened, "Work area and trees" stayed on for every object after it. Now what was chosen before comes back with the next object or scene.
@@ -187,6 +187,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
 
 ### Known problems
+- Some tree scenes report falling trees without a matching worker.
+- Research across different game builds remains unverified. Pass one file at
+  a time to `fields`. Extra paths can cause it to use the default list.
 - "In patches": the two large pages were measured but not opened in a browser yet. Where the entries of a list have no name and some of them changed too, one line says that it cannot be told which moved.
 - Blender: trees painted into a scene are not in the file. A bend of an Anno 117 street with a picture on the ground (a decal) was not tried there.
 - Anno 117: at the edge of the shown ground the pillars of an aqueduct are seen going on below it. Not looked at yet: the Celtic and the Egyptian aqueduct, the high ones, and an aqueduct on a slope.
