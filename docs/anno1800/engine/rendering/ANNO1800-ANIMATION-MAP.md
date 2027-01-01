@@ -586,7 +586,7 @@ What follows for our files: `skeleton.rs` mixes clips by turns and places of eac
 - Palette element float3x4 row-major, translation in column 3, row-vector convention; shader reads palette[base +
   BoneID]; base index = bits 0..19 of instance+0x50; up to 16 influences — [LEAD] — src: RD3D-ANIMATION.md:236;
   RENDER-FEATURE-INVENTORY.md:403
-- NumBonesPerVertex from `.rdm` clamped to 16, injected as define NUM_BONES_PER_VERTEX (FUN_141ca86b0) — [LEAD] — src:
+- NumBonesPerVertex from `.rdm` clamped to 16, injected as define NUM_BONES_PER_VERTEX (FUN_141ca86b0) — [LEAD] — **Job 288, 2026-12-31: today the source byte `mat+0x68` is written by the `.cfg` MATERIAL tag `NumBonesPerVertex` via `0x141ca8e70`→`0x141c24310` at `0x141ca8f02`; define `min(byte+0x68,16)` confirmed `0x141ca87c7..e3`; whether `.rdm` header also writes `+0x68` UNCHECKED (wording "from .rdm" not confirmed).** — src:
   RD3D-ANIMATION.md:244
 - Skinned bounds FUN_14239c340 evaluates frames 0, 100, 200, ..., transposes to 4x4 and transforms link +0x40 centres
   to an animated AABB — [LEAD] — src: ANNO1800-04-RDM-MESH-SKELETON.md:508-509; RD3D-ANIMATION.md:236, :247
