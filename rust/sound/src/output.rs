@@ -1,7 +1,9 @@
 //! The sound output of Windows (waveOut in winmm.dll): blocks of 16-bit samples, played one after the other.
 use std::ffi::c_void;
 
-use crate::clip::{Frame, RATE};
+use crate::clip::RATE;
+use crate::speakers::{STEREO, Speakers, Wide};
+use crate::which_speakers;
 
 /// Samples in one block: 50 ms.
 pub const BLOCK: usize = 2400;
@@ -22,8 +24,17 @@ struct Format {
     bytes_a_second: u32,
     frame_bytes: u16,
     bits: u16,
+    /// So many bytes follow.
     more: u16,
+    bits_used: u16,
+    /// The speakers, a bit each.
+    mask: u32,
+    kind: [u8; 16],
 }
+
+/// What `tag` says when there is a mask, and the kind of plain samples (KSDATAFORMAT_SUBTYPE_PCM).
+const EXTENSIBLE: u16 = 0xfffe;
+const PCM: [u8; 16] = [1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71];
 
 #[repr(C)]
 struct Header {
@@ -69,38 +80,53 @@ const HEADER: u32 = size_of::<Header>() as u32;
 /// A block that Windows has. It stays where it is until Windows is done with it: both are boxed.
 struct Block {
     header: Box<Header>,
-    _samples: Box<[Frame]>,
+    _samples: Box<[i16]>,
 }
 
 /// It stays on the thread that opened it.
 pub struct Output {
     handle: Handle,
     blocks: Vec<Block>,
+    speakers: Speakers,
     /// Samples since the device last began.
     written: u32,
 }
 
 impl Output {
-    /// On the output that Windows has as its default.
+    /// On the output that Windows has as its default, with the speakers that are set up for it.
     pub fn open() -> Result<Self, String> {
-        let bytes = size_of::<Frame>() as u32;
+        let all = which_speakers::mask().and_then(Speakers::of).unwrap_or_default();
+        Self::on(all).or_else(|why| {
+            if all.mask == STEREO { Err(why) } else { Self::on(Speakers::default()) }
+        })
+    }
+
+    fn on(speakers: Speakers) -> Result<Self, String> {
+        let bytes = (speakers.count() * size_of::<i16>()) as u32;
         let format = Format {
-            tag: 1,
-            channels: 2,
+            tag: EXTENSIBLE,
+            channels: speakers.count() as u16,
             rate: RATE,
             bytes_a_second: RATE * bytes,
             frame_bytes: bytes as u16,
             bits: 16,
-            more: 0,
+            more: 22,
+            bits_used: 16,
+            mask: speakers.mask,
+            kind: PCM,
         };
         let mut handle = std::ptr::null_mut();
         // SAFETY: both pointers are to values of this function; without a call back nothing else is kept.
         let told =
             unsafe { waveOutOpen(&raw mut handle, DEFAULT_DEVICE, &raw const format, 0, 0, 0) };
         match told {
-            0 => Ok(Self { handle, blocks: Vec::new(), written: 0 }),
+            0 => Ok(Self { handle, blocks: Vec::new(), speakers, written: 0 }),
             why => Err(format!("Windows has no sound output (waveOutOpen: {why})")),
         }
+    }
+
+    pub fn speakers(&self) -> Speakers {
+        self.speakers
     }
 
     /// Give back what was played.
@@ -137,8 +163,9 @@ impl Output {
         f64::from(left.max(0)) / f64::from(RATE)
     }
 
-    pub fn write(&mut self, samples: Vec<Frame>) -> Result<(), String> {
-        let samples = samples.into_boxed_slice();
+    pub fn write(&mut self, samples: &[Wide]) -> Result<(), String> {
+        let (many, count) = (samples.len(), self.speakers.count());
+        let samples: Box<[i16]> = samples.iter().flat_map(|own| &own[..count]).copied().collect();
         let mut header = Box::new(Header {
             data: samples.as_ptr().cast(),
             size: size_of_val(&*samples) as u32,
@@ -157,7 +184,7 @@ impl Output {
                 why => why,
             }
         };
-        self.written = self.written.wrapping_add(samples.len() as u32);
+        self.written = self.written.wrapping_add(many as u32);
         self.blocks.push(Block { header, _samples: samples });
         if told == 0 { Ok(()) } else { Err(format!("Windows does not take the sound ({told})")) }
     }
@@ -186,5 +213,28 @@ impl Drop for Output {
         self.flush();
         // SAFETY: nothing waits any more, and nothing uses the handle after this.
         unsafe { waveOutClose(self.handle) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Plays a tenth of a second of silence, on the speakers that are set up and on two and on six.
+    #[test]
+    #[ignore = "opens the sound output of this computer"]
+    fn windows_takes_the_blocks() {
+        let six = Speakers::of(0x3f).unwrap();
+        for own in [Output::open(), Output::on(Speakers::default()), Output::on(six)] {
+            let mut own = own.unwrap();
+            own.write(&vec![Wide::default(); BLOCK]).unwrap();
+            own.write(&vec![Wide::default(); BLOCK]).unwrap();
+            let long = own.waiting();
+            assert!(long > 0.05 && long < 0.11, "{long}");
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            let left = own.waiting();
+            println!("{:x}: {long:.3} s, then {left:.3} s", own.speakers.mask);
+            assert!(left == 0.0);
+        }
     }
 }

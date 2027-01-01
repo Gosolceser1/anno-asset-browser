@@ -13,6 +13,7 @@ use crate::clip::Frame;
 use crate::ear::Ears;
 use crate::mixer::{Makes, Mixer};
 use crate::player::Feed;
+use crate::speakers::{Speakers, Wide};
 
 /// When a sequence begins one sound.
 #[derive(Clone, Debug, PartialEq)]
@@ -292,6 +293,14 @@ impl CueFeed {
 impl Feed for CueFeed {
     fn render(&mut self, count: usize, volume: f64) -> Vec<Frame> {
         self.mixer.render(count, volume)
+    }
+
+    fn plays_on(&mut self, on: Speakers) {
+        self.mixer.plays_on(on);
+    }
+
+    fn wide(&mut self, count: usize, volume: f64) -> Vec<Wide> {
+        self.mixer.wide(count, volume)
     }
 
     fn fits(&mut self, waiting: f64) -> bool {

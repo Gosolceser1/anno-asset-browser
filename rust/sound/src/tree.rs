@@ -47,6 +47,10 @@ pub struct Set {
     pub placing: Placing,
     /// Set by hand, -100 left to 100 right.
     pub across: f64,
+    /// The same from -100 behind to 100 in front.
+    pub along: f64,
+    /// Percent of what is in front that the speaker in the middle has.
+    pub centre: f64,
     /// Percent that its place counts.
     pub share: Option<f64>,
     /// By how far it is on the ground of the ear.
@@ -572,6 +576,8 @@ impl<'a> Tree<'a> {
         Set {
             placing: own.and_then(|own| own.placing.clone()).unwrap_or_default(),
             across: of(Prop::Across).unwrap_or(0.0),
+            along: of(Prop::Along).unwrap_or(0.0),
+            centre: of(Prop::Centre).unwrap_or(0.0),
             share: of(Prop::Share).or(self.rule.unsaid.share),
             width: curve(Drives::Width),
             focus: curve(Drives::Focus),
