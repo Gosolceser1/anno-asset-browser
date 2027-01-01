@@ -1828,6 +1828,34 @@ the ghost branch, how each caller chooses the colour, intervening updates,
 other producers and final pass. No constant tint follows from the pool
 initializer. No viewer or other-game change.
 
+**D319 request producer, drawing (GPT-6 Luna, Max), confirmed 2027-01-01.**
+PROVEN for a valid node reaching the dispatch in `0x14a358850` (protected
+part). Find `8B 84 24 B0 00 00 00 89 44 24 60 48 89 4C 24 40` at
+`0x14a358936` (protected part, one hit). Both paths take the low dword of
+argument 7, at rsp +0xb0 following the 0x78 stack allocation.
+
+1. If bit 9 of node dword +0x44 is set (load at +0x54 from function
+   start, shift/test/branch at +0x63), the direct path passes it as
+   argument 6 to the visual-state writer above (`0x14a3588e0..8f6`,
+   protected part).
+2. With that bit clear, the block passed as argument 3 to `0x142334a00`
+   starts at rsp + (dword at `0x14e7e2c1c` XOR 0x294d244c), or rsp +0x40
+   in this file (protected part, `0x14a358907..913`, bytes 0c 24 4d 29).
+   Node goes at +0, colour at +0x20 (rsp +0x60). Call at `0x14a358951`
+   (protected part). This proves the file calculation only.
+3. Find the single `48 8D 05 E7 5D 23 03 48 89 44 24 30` at
+   `0x142334b62`. The builder takes argument 3 (`0x142334a23`), adds
+   table `0x14556a950` in front and copies 32 then 8 bytes, placing
+   colour at request +0x28 (`0x142334b6e..b7f`). Its call at
+   `0x142334bbe` copies the request again via `0x1423495b0` (same table,
+   payload +8, last 8 bytes +0x28). Slot 2 is the caller `0x142349570`
+   above, confirmed at `0x142349594..95a6`. If invoked, it passes that
+   colour to the same writer.
+
+Viewer MISSING in rust/render. UNKNOWN which upstream action chooses argument
+7, queue execution and timing, and whether the resulting entry survives
+until the alternate draw. The dispatch bit alone cannot establish activation.
+
 - **Base colour (ColorConfig 140577):** `0x143508eb8 mov rcx,[0x14746f648]; 0x143508ebf BA 21 25 02 00 mov edx,22521h; vt3; 0x142a05890→0x14c5fc950` = values block `r8`; region `r3=0x142eb2600()` → `w[r3+0x10]`; mode `i[0x14746f640]`; `0x143508f0a 8B 8C 90 98 07 00 00 mov ecx,[rax+rdx*4+798h]` (bytes at `0x143508f06`: `03 48 03 d1 8b 8c 90 98 07 00 00 8b c1 c1`) with `rdx = region*0x142 (322) + mode`. Because region blocks are 0x508 bytes at +0x4d8 (Meta), +0x9e0 (Roman), +0xee8 (Celtic), +0x13f0 (Egyptian), `+0x798 + region*0x508 + mode*4` = **`BuildColors.<Region> + 0x2c0 + 4*mode` = `InvalidObjectBaseColor[mode]`**. Mode order (0 None, 1 Deuteranopia, 2 Protanopia, 3 Tritanopia, 4 HighContrast). Shipped values (identical Meta/Roman/Celtic/Egyptian, `ColorMode Accessibility`):
   - None, Tritanopia, HighContrast: `-926920627` = **`0xC8C0504D`** → A=200/255=0.7843, R=192/255=0.7529, G=80/255=0.3137, B=77/255=0.3020 (red).
   - Deuteranopia: `-939490049` = **`0xC80084FF`** → A 0.784, R 0, G 0.518, B 1.0.
