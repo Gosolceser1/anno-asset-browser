@@ -400,7 +400,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   and reads which sound was asked for, both games.
 - [ ] **W37 Streets, rails and quays laid by pulling, as each game does (user, 2026-12-30).** The tool: Anno 1800 `CBuildModeStreet`
   (0x140b3a0f0): the way with one bend, which leg first (|dx| against |dz|), Shift for way points, plazas as a rectangle; "Job 227"
-  (e) and "Job 168". Anno 117 `CBuildModeGraphBase<0>`: both bend orders, the slanted and the straight candidate, weights from
+  (e) and "Job 168". Anno 117 `CBuildModeGraphBase<0>`: both bend orders, the slanted and the straight candidate, weights from **[Job 273 docs, 2026-12-31: "both bend orders" outdated wording: Job 228C notes one bend order per endpoint call (`ANNO117-OBJECT-CONDITION-BITS.md:7739`);]**
   `MeshGraphStyle`; "Job 169" (read again by checks 2026-12-29: the way is right). The menu's rows for every street asset of the
   region, the preview in the hand, cost by length, undo, taking away. The pieces come from files' F64 behind one function; until it
   is there the preview shows the tiles of the way only. Each game by its own rule, its own test. Replaces W36's "not built yet".
