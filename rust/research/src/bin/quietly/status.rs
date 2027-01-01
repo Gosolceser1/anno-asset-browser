@@ -12,6 +12,7 @@ quietly <kind of turn> <command and its words>     runs the command when it is i
 quietly <command and its words>                    without a turn, on half of the cores
 quietly status     who works, who waits and in which order, who takes the memory
 quietly --help     this
+quietly --version  the tools package version
 
 Exit code: that of the command; 75: no turn, or ended for memory: ask again; 127: did not start.
 What draws waits by the time that the same command took before; a new one counts as 145 s, and after
