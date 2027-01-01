@@ -1370,7 +1370,7 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    - Which sequence. Anno 1800: empty stands 1000, goes 2000; loaded (the sum of all amounts is above 0) stands 6000, goes 6001; a model without 6000 or 6001 plays 1000 or 2000. Anno 117: the events
      `CitylifeLogisticIdleEmpty`, `WalkEmpty`, `IdleFull`, `WalkFull`, whose numbers are in the table of job 130. What lies on the cart comes from the conditions of the sequence.
    - way in a second [tiles] = `TransporterSpeed` (0.25 if missing) * factor. Anno 1800: factor = `SpeedFactor` of the road, on mixed roads steps / sum(1 / SpeedFactor). Anno 117: the factor is UNKNOWN; not
-     that of the road by analogy.
+     that of the road by analogy. **[Job 269, 2026-12-31: refined: 1800 avgSF harmonic mean (`holder+0xb8`) multiplies visual speed `outSpeed×avgSF`; D computed once at connection creation (`trunc((2+C)/v*1000)+1000`) and not recomputed on detour; 117 speed = TransporterSpeed 0.7 × F 1.0 (handler+0xa8, inferred), handler+0xb8 is arrival time; see animation-and-feedback.md Job 269.]**
    - It starts at `transporter_spawn` of the .ifo of its own building, turned with it, x and z only. Where it stops at the other building is UNKNOWN in both games (the last point of its path).
    - Consumers get goods before the warehouse (Anno 1800; in Anno 117 answered so, not read again).
    - Not read again: the 14 cart files of Anno 117, the carts of the colonies, the electric ones.
@@ -1388,7 +1388,7 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
      are gone or left (0x14188531f loads the 2000, `files/src/cart_traffic.rs` `way_ends` reads it there); factor = speed / (`SEQUENCE.Speed` * `UnitScaleFactor`) when it is 1 or more (0x1408f98d4),
      else 1; in the middle of the way the clip plays as its .cfg says (0x141885396). So in the game itself hooves slide a little in the middle of a long way: kept so. Measured: 505 carts of all
      chains, at the ends 1.04 to 2.47 times as fast. Who goes as fast as the .cfg says (woodcutters, field hands) stays at 1. Anno 117: the clip never follows the speed (0x1424ceffc), as ours.
-     NOT built: a cart that another one slows or hurries by more than a fifth follows its speed in the middle too; the share of a slower sequence below the factor 1 (0x1408f9914).
+     NOT built: a cart that another one slows or hurries by more than a fifth follows its speed in the middle too; the share of a slower sequence below the factor 1 (0x1408f9914). **[Job 269, 2026-12-31: confirmed 117 clip never follows ground speed (Job 231C); see animation-and-feedback.md Job 269.]**
    - **Fields without tails and notches (S35, third part, 2026-12-31).** The shapes are the game's: Anno 117 ships up to 102 arrangements of a farm, in the three cities of its benchmark, each drawn
      around what stood there. Which one was ours and wrong: `Farm::of` takes the first with the most modules, and in the chains of Anno 117 every farm has one drawn field, so always the first of the file. Now
      `app/src/chain_scene/arranged.rs`: as large as the limit of the asset says, then the shortest outline together with the farm (OURS). Outline against a square (1.00): wheat 2.45 to 1.23, oats 1.84 to 1.12,
