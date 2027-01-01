@@ -14,7 +14,7 @@ use crate::flow;
 use crate::matching::{Matching, Way};
 use crate::text::short;
 
-const LARGE: i64 = 0x100; // smaller numbers are in every function
+const LARGE: u64 = 0x100; // smaller numbers are in every function
 const COMMON: usize = 400; // a mark that more functions have says nothing
 const NEAR: usize = 40; // callers and called functions that are looked at
 const BEST: usize = 6; // of the likely twins of such a neighbour
@@ -31,6 +31,10 @@ enum Mark {
 }
 
 impl Mark {
+    fn number(value: i64) -> Option<Self> {
+        (value.unsigned_abs() >= LARGE).then_some(Self::Number(value))
+    }
+
     fn told(&self) -> String {
         match self {
             Self::Text(own) => format!("\"{}\"", own.chars().take(LONGEST).collect::<String>()),
@@ -144,8 +148,8 @@ impl Function {
             let is_stack = matches!(code.place, Some(Operand::Register(4)));
             let is_number = code.map == 0
                 && matches!(code.opcode, 0xB8..=0xBF | 0x81 | 0xC7 | 0x3D | 0x69 | 0x05);
-            if is_number && !is_stack && code.value.abs() >= LARGE {
-                own.marks.push(Mark::Number(code.value));
+            if is_number && !is_stack {
+                own.marks.extend(Mark::number(code.value));
             }
         }
         own.marks.sort_unstable();
@@ -570,4 +574,19 @@ pub fn told(
         );
     }
     Ok(told)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Mark;
+
+    #[test]
+    fn number_marks_keep_the_sign_even_at_the_signed_minimum() {
+        for value in [i64::MIN, -256, 256, i64::MAX] {
+            assert!(Mark::number(value) == Some(Mark::Number(value)));
+        }
+        for value in [-255, 0, 255] {
+            assert!(Mark::number(value).is_none());
+        }
+    }
 }
