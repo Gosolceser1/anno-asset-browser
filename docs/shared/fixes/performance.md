@@ -1182,6 +1182,17 @@ close by 5.7 and 5.7 ms, halfway 7.0 and 6.4, all in view 3.6 and 3.6 (once, thr
 **What stays after D5.** No single part stands out any more: the sun, the corner shade and the model go over the same corners, about 6 to 10 ms each. Less time only comes from fewer corners (coarser
 meshes sooner, which one can see) or a coarser shadow of the sun (a setting of the game).
 
+**MEASURED 2026-12-31: the same again with finer clocks, 4K, all in view, alone on the PC.** In the middle 24 to 27 ms (three runs), 17.4 to 18.0 with the pictures drawn in a row.
+
+- The card is the limit: it works about 19 ms for a picture, at full clock (2745 MHz), with little coming from main memory. The program waits 9 to 11 ms of each picture for it.
+- Counted: one pass over the model is about 8 million triangles, 5.0 of them people (20,236 copies in 1,368 orders, about 824 triangles each, in the levels that the game's own rule gives) and 3.0 the building. It is gone
+  over for the normals, for the parts of the sun's shadow and for the picture.
+- **The step "rubble comes to the card" is no work of a standing picture**, though the table of the trace gives it 0.8 to 6 ms of the program and as much of the card. In it `Debris::comes` brings the rubble to the card, in small turns during
+  the first pictures, and the table is the mean of all pictures with those in it. On the theatre of Anno 117 it is 5.9 / 5.9 ms in that mean, and the slowest of 100 pictures took 182 ms, 272 at most. INFERRED: those are the same pictures; the clock does not say
+  which turn was the long one. Who reads the table: compare it with "each in a row".
+- Others for comparison, in the middle / in a row: charcoal burner 7.9 / 6.8, residence of tier 1 7.6 / 5.0, theatre 18.1 / 8.4, large Colosseum (4,161 people) 12.9 / 10.5.
+- So for the Hippodrome what is left is the people on the program's side (3.8 to 5.1 ms, files of `shows`) and fewer triangles, which the game's own rule does not give.
+
 ## Opening, told by the program itself (2026-12-27, D2)
 
 Every opening writes one line into the journal, `OPENED <file> in N ms`, with its parts in ms: they do not overlap and add up to N, from the click until the first
@@ -1401,6 +1412,23 @@ built, tested and drew beside all of them, up to four at a time). Private memory
   thread. So neither version grows, and the level of v0.0.18 (7,069 and 7,324 MB) is 156 to 238 MB higher, about as much as chance explains: no difference is claimed. The run itself ended with `card MB grow by NaN`: Windows
   did not tell the card's memory once, at the end of one object in round 2, and the tool made no mean of that round. It now takes the mean of what was told and says how often nothing was (`rust/bench/src/leaks.rs`).
 - NOT CHECKED: Anno 1800 with large objects, and an hour in one go.
+
+**Both games by turns, before v0.0.20: nothing grows but perhaps the private memory, and three rounds are too few to say** (`checks`, 2026-12-31, 22:11 to 22:26; main with the branches of all helpers that wait for a merge; on no
+screen, with settings of its own; other chats built beside it). One round: in Anno 1800 three large objects (`heavy_04`, the palace, `heavy_10`), then the chain Bread as a scene and "Build on one ground"; in Anno 117 the
+Hippodrome, `theatre_01`, `forest_wood`, then the same with Porridge. The queue ended the run after 15 minutes, in round 4. No step went wrong, nothing stopped. In MB, always at the same moment, the end of the half:
+
+| | Round | Private | In use | Card | Handles | Threads |
+| --- | --- | --- | --- | --- | --- | --- |
+| Porridge, Anno 117 | 1 | 5,936 | 3,058 | 2,596 | 618 | 32 |
+| | 2 | 6,049 | 2,666 | 2,596 | 618 | 31 |
+| | 3 | 6,139 | 2,363 | 2,827 | 618 | 31 |
+| Bread, Anno 1800 | 2 | 4,752 | 3,298 | 1,227 | 618 | 31 |
+| | 3 | 4,829 | 2,863 | 1,249 | 618 | 31 |
+
+- Private memory is 77 to 113 MB higher in each round. OPEN: whether it goes on. In the hour of 2026-12-29 it rose until about round 8 and stayed there; at the third large object of Anno 1800 it did not rise (4,378, 4,508 and
+  4,484 MB in rounds 2 to 4). The hour on the program that becomes v0.0.20 decides it: 12 rounds.
+- The highest moment is the Hippodrome opened after the scene of Anno 1800: 12.0 GB private, 6.1 GB in use, 6.0 GB of the card, for about 20 s.
+- How: `quietly unseen --long` with the tour `hour_both.txt` (the chat folder of `checks`), Windows asked every 10 s from outside. The first four minutes were not measured.
 
 **Second mend (D3, 2026-12-28): which corners each block of a model has is found by all cores.** `Reach::new` (`rust/render/src/reach.rs`) sorted the corners of every block; now a list of who was seen last does it
 without sorting, and the blocks are shared out among the cores (`rust/render/src/cores.rs`, from 100,000 corners on; below that one core does it). `Alike::new` (`gather.rs`) goes the same way, without a gain that shows.

@@ -11,6 +11,14 @@
 //! back of what is before it, in line with it. What is only for a vehicle that drives, how stiff
 //! it follows, is not read.
 //!
+//! A train of Anno 1800 that carries goods (`UnitType` Train) needs no dummies: the middle of each part is so far behind
+//! the middle of the one before as `TrainParameters` says, `UnscaledDistanceFirstToSecond` for the first and
+//! `UnscaledDistanceTrailerToTrailer` for the rest. The game multiplies both with `UnitScaleFactor` (0x140ee8150), as it
+//! does with the vehicles, and puts the hooks half of it before and behind the middle (0x140c0af10 to 0x140c0af86); here
+//! all is as large as its model. Only the behaviour 19 of a unit has them (the cast 0x140c0af01 asks for what 0x140eff800
+//! makes for it), `INTERNAL_TransportationTrain`; a parade goes by the boxes of its parts, and is not placed. Read by
+//! `shows` and `files`, 2026-12-31.
+//!
 //! Which variation it is the game draws from the number of the vehicle, by `RelativeProbability`.
 //! A file alone has no such number: here it is the likeliest, the first of several (ours, and
 //! told).
@@ -23,8 +31,10 @@ use crate::mounts::{Mount, Mounted, dummies};
 use crate::program::Program;
 use crate::ships::down;
 
-/// The only kind whose parts hang on dummies; a `Train…` has none that stand still behind it.
+/// The only kind whose parts hang on dummies.
 const COACH: &str = "Coach";
+/// The `UnitType` of a train that carries goods.
+const TRAIN: &str = "Train";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Trailer {
@@ -33,6 +43,25 @@ pub struct Trailer {
     /// The files, each with its weight.
     pub middle: Vec<(String, i64)>,
     pub end: Vec<(String, i64)>,
+    /// From middle to middle, of the vehicle and the first part and of two parts. None: nothing says so.
+    pub spacing: Option<[f64; 2]>,
+}
+
+/// What `TrainParameters` says of *spacing*; what it leaves out is as the properties have it.
+fn spacing(text: &[u8], defaults: &Node) -> Option<[f64; 2]> {
+    const WHERE: &str = "feedbackparametersglobal";
+    let usual = inherited::default(defaults, "defaultvalues", WHERE);
+    let usual = usual.and_then(|own| own.child("trainparameters"));
+    let mut assets = Assets::read(text, b"<TrainParameters>")?;
+    let line = assets.with_tag().into_iter().next()?;
+    let own = assets.whole(&line, &[WHERE], &HashMap::new())?;
+    let own = own.child("trainparameters");
+    let number = |name: &str| {
+        let said = [own, usual].into_iter().flatten().map(|own| own.value(name).trim());
+        let said = said.filter(|own| !own.is_empty()).map(str::to_owned).next()?;
+        said.parse::<f64>().ok().filter(|own| *own > 0.0)
+    };
+    Some([number("unscaleddistancefirsttosecond")?, number("unscaleddistancetrailertotrailer")?])
 }
 
 /// The dummies at the back of what is before and at the front of the part.
@@ -51,19 +80,29 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Trailer>> {
         .map(|own| own.value("trailertype"));
     let weights = inherited::default(&defaults, "defaultcontainervalues", "trailer");
     let of = |own: &Node| trailer(own, kind.unwrap_or_default(), weights);
+    let spacing = (game.which == Which::Anno1800).then(|| spacing(text, &defaults)).flatten();
     let tags = b"<TrailerEndPartCfgVariations\n<TrailerMiddlePartCfgVariations\n<TrailerCount";
     let mut assets = Assets::read(text, tags)?;
     assets.with_templates(&usual, |own| of(own).count > 0);
     let mut found = HashMap::new();
     for line in assets.with_tag() {
         let own = assets.whole(&line, &["trailer"], &usual).as_ref().map(of);
-        let Some(own) =
+        let Some(mut own) =
             own.filter(|own| own.count > 0 && !(own.middle.is_empty() && own.end.is_empty()))
         else {
             continue;
         };
+        let unit = assets.whole(&line, &["trafficfeedbackunit"], &HashMap::new());
+        if unit.is_some_and(|own| own.value("unittype").trim().eq_ignore_ascii_case(TRAIN)) {
+            own.spacing = spacing;
+        }
         for file in assets.first(&line, |own| vehicles(own, game)) {
-            found.entry(file).or_insert_with(|| own.clone());
+            // The train that carries goods goes before an asset that shows the same engine and that nothing says how to
+            // place: 1010186, which comes first in assets.xml.
+            let known = found.entry(file).or_insert_with(|| own.clone());
+            if own.spacing.is_some() && known.spacing.is_none() {
+                known.clone_from(&own);
+            }
         }
     }
     Some(found)
@@ -98,6 +137,7 @@ fn trailer(own: &Node, kind: &str, weights: Option<&Node>) -> Trailer {
         kind: if said.is_empty() { kind } else { said }.trim().to_owned(),
         middle: list("trailermiddlepartcfgvariations"),
         end: list("trailerendpartcfgvariations"),
+        spacing: None,
     }
 }
 
@@ -150,7 +190,8 @@ fn behind(before: [f64; 2], back: [f64; 2], front: f64) -> [f64; 2] {
 
 /// Puts what the vehicle *cfg* pulls behind it.
 pub fn hang(cfg: &str, own: &Trailer, game: &Game, found: &mut Mounted) {
-    if !own.kind.eq_ignore_ascii_case(COACH) {
+    let is_coach = own.kind.eq_ignore_ascii_case(COACH);
+    if !is_coach && own.spacing.is_none() {
         found.notes.push(format!("{} parts of a {} are not placed", own.count, own.kind));
         return;
     }
@@ -172,7 +213,13 @@ pub fn hang(cfg: &str, own: &Trailer, game: &Game, found: &mut Mounted) {
             found.notes.push(format!("no model for part {} behind it", number + 1));
             return;
         };
-        let (mut back, mut front) = (hook(&before, 0), hook(file, 1));
+        let (mut back, mut front) = match own.spacing.filter(|_| !is_coach) {
+            Some([first, rest]) => {
+                let half = if number == 0 { first } else { rest } / 2.0;
+                ([-half, 0.0], [half, 0.0])
+            }
+            None => (hook(&before, 0), hook(file, 1)),
+        };
         if game.which == Which::Anno1800 && (back[0] >= 0.0 || front[0] <= 0.0) {
             let Some(sides) = sides(game) else {
                 found.notes.push(format!(
@@ -288,6 +335,16 @@ mod tests {
                 let [least, most] = sides(&game).unwrap();
                 println!("SIDES {least} {most}");
                 assert!(least > 0.0 && most == -least);
+            }
+            // The train of the oil: three wagons, each as far behind the one before as the data says.
+            if game.which == Which::Anno1800 {
+                let train = &all["data/graphics/vehicle/railway_01/railway_01.cfg"];
+                let found =
+                    mounts.on("data/graphics/vehicle/railway_01/railway_01.cfg", None, &game);
+                let [first, rest] = train.spacing.unwrap();
+                let wagons = found.all.iter().filter(|own| own.label.ends_with("that it pulls"));
+                let at: Vec<_> = wagons.map(|own| own.place.position).collect();
+                assert_eq!(at, [0, 1, 2].map(|own| [-first - f64::from(own) * rest, 0.0, 0.0]));
             }
             println!("PULLS {:?}: {} files, {none} show nothing", game.which, all.len());
             assert!(!all.is_empty());

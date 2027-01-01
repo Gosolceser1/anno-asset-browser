@@ -123,12 +123,17 @@ fn is_frame(next: Option<&(u64, Code)>) -> bool {
 impl<'a> Read<'a> {
     /// Reads the function at *start*.
     pub fn new(exe: &'a Exe, start: u64) -> Self {
+        Self::with(exe, start, &[])
+    }
+
+    /// *apart*: small functions whose calls stay calls and are not read where they are called.
+    pub fn with(exe: &'a Exe, start: u64, apart: &[u64]) -> Self {
         let code = flow::instructions(exe, start);
         let code = if code.is_empty() { leaf(exe, start) } else { code };
         let mut starts = starts(&code, start);
         let mut read = Self {
             start,
-            lifter: Lifter::new(exe),
+            lifter: Lifter::with(exe, apart),
             blocks: BTreeMap::new(),
             many: code.len(),
             is_open: false,
@@ -156,7 +161,7 @@ impl<'a> Read<'a> {
             // A table of jumps leads into the middle of a block: once more, with those places as begins.
             starts.append(&mut read.wanted);
             parts = cut(&code, &starts);
-            read.lifter = Lifter::new(exe);
+            read.lifter = Lifter::with(exe, apart);
             read.blocks.clear();
             read.tables.clear();
             read.guessed.clear();

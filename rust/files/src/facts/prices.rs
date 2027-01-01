@@ -23,13 +23,27 @@ pub struct Price {
 /// usual values of the game say `ItemsPerCost`.
 /// Reads all of assets.xml: call it once, for all of them.
 pub fn prices(game: &Game, guids: &[i64]) -> Result<HashMap<i64, Price>, String> {
+    of_each(game, guids, price)
+}
+
+/// What the game shows for the assets *guids*, in English. One is left out that is not there or has no such text.
+/// Reads all of assets.xml: call it once, for all of them.
+pub fn names(game: &Game, guids: &[i64]) -> Result<HashMap<i64, String>, String> {
+    of_each(game, guids, |entry| Some(entry.name()).filter(|own| !own.is_empty()))
+}
+
+fn of_each<T>(
+    game: &Game,
+    guids: &[i64],
+    says: impl Fn(&Entry) -> Option<T>,
+) -> Result<HashMap<i64, T>, String> {
     let from = catalogue::sources(game.which);
     let raw = game.bytes(from.assets)?;
     let wanted = Wanted::new(b"", b"<Building>").ok_or("no tags")?;
     let entries = assets::entries(&raw, &wanted, Reading::Bytes);
     let entries = entries.ok_or_else(|| format!("{}: not readable", from.assets))?;
     let reader = Reader::new(game, &raw, &entries)?;
-    let one = |guid: &i64| Some((*guid, price(&reader.entry(*guid)?)?));
+    let one = |guid: &i64| Some((*guid, says(&reader.entry(*guid)?)?));
     Ok(guids.iter().filter_map(one).collect())
 }
 
@@ -70,6 +84,23 @@ mod tests {
             };
             assert_eq!(found[&guid].per, per);
             assert!(found[&guid].goods.iter().all(|own| !own.1.is_empty() && own.2 > 0));
+        }
+    }
+
+    /// The kinds of the tree tool: `brush::trees`.
+    #[test]
+    #[ignore = "needs the games (ANNO_GAMES)"]
+    fn a_kind_of_tree_has_its_name() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let asked: Vec<i64> =
+                crate::brush::trees(&game).unwrap().iter().map(|own| own.guid).collect();
+            let found = names(&game, &asked).unwrap();
+            println!("NAMES {:?}: {} of {} {found:?}", game.which, found.len(), asked.len());
+            if game.which == Which::Anno1800 {
+                assert_eq!(names(&game, &[415, 1]).unwrap()[&415], "Turpentine Trees");
+            }
+            assert!(!found.contains_key(&1));
         }
     }
 }

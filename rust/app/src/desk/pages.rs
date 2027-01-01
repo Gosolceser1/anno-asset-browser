@@ -414,7 +414,11 @@ impl Page<'_> {
             (
                 Field::FindFile,
                 "Find a file",
-                &[("Show in Assets", Task::InAssets), ("Find", Task::File)][..],
+                &[
+                    ("Show in Assets", Task::InAssets),
+                    ("In patches", Task::InPatches),
+                    ("Find", Task::File),
+                ][..],
             ),
             (Field::Layers, "Show layers of", &[("Show", Task::Layers)][..]),
         ] {

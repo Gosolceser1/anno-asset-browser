@@ -60,16 +60,15 @@ These change the database. Without `apply` they only say what they would do.
   set KEY JSON [apply]           a setting of Binary Ninja
   continue [apply]               let a held analysis go on";
 
-/// The folder with the exes of this project; nothing else is ever asked.
-const TOOLS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools");
-
 pub fn folder() -> PathBuf {
     std::env::temp_dir().join("anno-rda-extract").join("bn")
 }
 
-/// One entry of the queue: the number of the job, `background` where it is one, then the words of the question.
-pub fn written(id: &str, game: &str, background: bool, words: &[String]) -> String {
-    let mut lines = format!("id {id}\ngame {game}\n");
+/// One entry of the queue: the number of the job, the folder with the exes, `background` where it is one, then the
+/// words of the question.
+pub fn written(id: &str, game: &str, tools: &Path, background: bool, words: &[String]) -> String {
+    let tools = tools.display();
+    let mut lines = format!("id {id}\ngame {game}\ntools {tools}\n");
     if background {
         lines.push_str("background\n");
     }
@@ -204,27 +203,29 @@ impl Ask {
     }
 }
 
-fn inside(path: &str) -> bool {
+/// Is the file at *path* one of the folder *tools*, where the exes of this project lie? Nothing else is ever asked.
+fn inside(path: &str, tools: &Path) -> bool {
     let whole = |path: &Path| std::fs::canonicalize(path).ok();
-    match (whole(Path::new(path)), whole(Path::new(TOOLS))) {
+    match (whole(Path::new(path)), whole(tools)) {
         (Some(file), Some(tools)) => file.parent() == Some(&tools),
         _ => false,
     }
 }
 
-fn choose(views: &[*mut View], game: &str) -> Result<Exe, String> {
+fn choose(views: &[*mut View], game: &str, tools: &Path) -> Result<Exe, String> {
     let all: Vec<Exe> =
         views.iter().map(|&raw| Exe { raw }).filter(|one| one.kind() != "Raw").collect();
     let own: Vec<&Exe> = all
         .iter()
         .filter(|one| {
-            inside(&one.path()) && (game.is_empty() || one.game() == format!("Anno{game}"))
+            inside(&one.path(), tools) && (game.is_empty() || one.game() == format!("Anno{game}"))
         })
         .collect();
     match own.as_slice() {
         [one] => Ok(**one),
         [] => Err(format!(
-            "NOT OPEN: no exe of this project{}. Open: {}",
+            "NOT OPEN: no exe of {}{}. Open: {}",
+            tools.display(),
             if game.is_empty() { String::new() } else { format!(" for {game}") },
             all.iter().map(Exe::path).collect::<Vec<_>>().join(", ")
         )),
@@ -232,7 +233,13 @@ fn choose(views: &[*mut View], game: &str) -> Result<Exe, String> {
     }
 }
 
-fn answer(views: &[*mut View], game: &str, words: &[String], task: *mut Task) -> Answer {
+fn answer(
+    views: &[*mut View],
+    game: &str,
+    tools: &str,
+    words: &[String],
+    task: *mut Task,
+) -> Answer {
     let (question, rest) = words.split_first().ok_or("no question")?;
     if question == "views" {
         let open = views.iter().map(|&raw| Exe { raw });
@@ -241,8 +248,13 @@ fn answer(views: &[*mut View], game: &str, words: &[String], task: *mut Task) ->
             .collect::<Vec<_>>()
             .join("\n"));
     }
+    if tools.is_empty() {
+        return Err(
+            "bn.exe is older than anno_binja.dll: take both from the same build".to_string()
+        );
+    }
     let mut ask = Ask {
-        exe: choose(views, game)?,
+        exe: choose(views, game, Path::new(tools))?,
         plain: Vec::new(),
         options: BTreeMap::new(),
         apply: false,
@@ -311,11 +323,12 @@ fn answer(views: &[*mut View], game: &str, words: &[String], task: *mut Task) ->
 /// # Safety
 /// Each of the *views* is one of Binary Ninja's, and the caller owns a reference of it until this returns.
 pub unsafe fn run(views: &[*mut View], job: &str) {
-    let (mut id, mut game, mut words) = ("", "", Vec::new());
+    let (mut id, mut game, mut tools, mut words) = ("", "", "", Vec::new());
     for line in job.lines() {
         match line.split_once(' ') {
             Some(("id", rest)) => id = rest,
             Some(("game", rest)) => game = rest,
+            Some(("tools", rest)) => tools = rest,
             Some(("word", rest)) => words.push(unwritten(rest)),
             _ => {}
         }
@@ -336,7 +349,7 @@ pub unsafe fn run(views: &[*mut View], job: &str) {
         // SAFETY: the title ends with a 0 and outlives the call; the task is freed below.
         let task = unsafe { BNBeginBackgroundTask(title.as_ptr(), true) };
         let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            answer(views, game, &words, task)
+            answer(views, game, tools, &words, task)
         }))
         .unwrap_or_else(|error| {
             let words = error.downcast_ref::<String>().cloned();
@@ -366,14 +379,16 @@ pub unsafe fn run(views: &[*mut View], job: &str) {
 #[cfg(test)]
 mod tests {
     use super::{inside, number, unwritten, written};
+    use std::path::Path;
 
     #[test]
     fn a_word_comes_back_as_it_was() {
         for word in ["C:\\new\\table.tsv", "two\nlines", "\\", "0x1-0x2"] {
-            let job = written("a-1", "117", true, &[word.to_string()]);
+            let job = written("a-1", "117", Path::new("C:/the tools"), true, &[word.to_string()]);
             let line = job.lines().find_map(|line| line.strip_prefix("word ")).unwrap();
             assert_eq!(unwritten(line), word);
             assert!(job.lines().any(|line| line == "background"));
+            assert!(job.lines().any(|line| line == "tools C:/the tools"));
         }
     }
 
@@ -386,7 +401,12 @@ mod tests {
 
     #[test]
     fn other_folders_are_refused() {
-        assert!(!inside("C:/Windows/explorer.exe"));
-        assert!(!inside("not/there.exe"));
+        let own = std::env::current_exe().unwrap();
+        let (own, here) = (own.to_str().unwrap(), own.parent().unwrap());
+        assert!(inside(own, here));
+        assert!(!inside(own, here.parent().unwrap()), "only the folder itself");
+        assert!(!inside("C:/Windows/explorer.exe", here));
+        assert!(!inside("not/there.exe", here));
+        assert!(!inside(own, Path::new("not/there")));
     }
 }

@@ -13,6 +13,7 @@ type Now = [u16; 8];
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetLocalTime(now: *mut Now);
+    fn FileTimeToSystemTime(own: *const u64, found: *mut Now) -> i32;
 }
 
 const LONGEST: usize = 300; // letters of a command
@@ -26,7 +27,9 @@ pub struct Line {
     pub worked: Duration,
     pub ended: String,
     /// What else there was to say: held back, half of the cores.
-    pub notes: Vec<&'static str>,
+    pub notes: Vec<String>,
+    /// The most memory it had, in GB, and the seconds that the processor worked for it.
+    pub used: Option<(f64, u64)>,
     pub command: Vec<OsString>,
 }
 
@@ -39,8 +42,11 @@ impl Line {
             format!(" ({})", self.notes.join(", "))
         };
         let (waited, worked) = (self.waited.as_secs(), self.worked.as_secs());
+        let used = self.used.map_or(String::new(), |(gb, seconds)| {
+            format!(", {gb:.1} GB, {seconds} s of the processor")
+        });
         format!(
-            "{} | {} | waited {waited} s | worked {worked} s | {}{notes} | {folder} | {command}\n",
+            "{} | {} | waited {waited} s | worked {worked} s{used} | {}{notes} | {folder} | {command}\n",
             self.asked, self.turn, self.ended
         )
     }
@@ -79,7 +85,19 @@ pub fn now() -> String {
     let mut now = Now::default();
     // SAFETY: Windows writes these eight numbers.
     unsafe { GetLocalTime(&mut now) };
-    let [year, month, _, day, hour, minute, second, _] = now;
+    in_words(now)
+}
+
+/// The same for a FILETIME that is on the user's clock.
+pub fn clock(own: u64) -> String {
+    let mut found = Now::default();
+    // SAFETY: Windows reads one number and writes these eight.
+    unsafe { FileTimeToSystemTime(&own, &mut found) };
+    in_words(found)
+}
+
+fn in_words(own: Now) -> String {
+    let [year, month, _, day, hour, minute, second, _] = own;
     format!("{year}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}")
 }
 
@@ -95,10 +113,11 @@ mod tests {
             waited: Duration::from_secs(3),
             worked: Duration::from_secs(70),
             ended: "0".into(),
-            notes: vec!["half of the cores"],
+            notes: vec!["half of the cores".into()],
+            used: Some((2.14, 9)),
             command: ["bash", "-c", "a\nb"].map(OsString::from).to_vec(),
         };
-        let line = "2026-12-27 21:00:00 | build | waited 3 s | worked 70 s | 0 (half of the cores) | here | bash -c a b\n";
+        let line = "2026-12-27 21:00:00 | build | waited 3 s | worked 70 s, 2.1 GB, 9 s of the processor | 0 (half of the cores) | here | bash -c a b\n";
         assert_eq!(own.text("here"), line);
         let folder = std::env::temp_dir().join(format!("quietly_{}", std::process::id()));
         std::fs::create_dir(&folder).unwrap();
@@ -114,5 +133,6 @@ mod tests {
     #[test]
     fn the_clock_has_nineteen_letters() {
         assert_eq!(now().len(), 19);
+        assert_eq!(clock(0), "1601-01-01 00:00:00");
     }
 }

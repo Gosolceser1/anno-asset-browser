@@ -40,6 +40,9 @@ Get-ChildItem docs -Recurse -Filter *.md | Select-String '1450648e0' | Select-Ob
    place. The two lines stand below the three.
 4. After each job: the answer into its doc, `[x]` in the plan, one line into `docs/shared/plans/mail.md` (DONE, to the chat whose file waits and to `main`; its head says how), the next job in the same turn. What is proven stands in the doc, so a hand-over to
    a new chat needs only two things: the number of the job and your scratch folder.
+   **Sign what you write** (user rule, 2026-12-31; section 3): `deepseek (DeepSeek V4.1 Flash, Max), <date>` under each answer and
+   beside each mark; what a subagent read and you did not read again: `deepseek's subagent, not read again by deepseek`. You run at
+   Max, always.
    **Into a doc you write with your Edit tool, or `[IO.File]::AppendAllText` for an answer at its end; never a whole file anew** (`WriteAllLines`, `Set-Content`,
    `Out-File`, `>`): that turns every line end, and the helpers' finished work cannot be merged then (2026-12-31: four notes files, three branches). The three
    lines stand in the plan, "Writing into a doc".
@@ -193,6 +196,14 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   term named, its unit, where each number comes from (the instruction, a setting, a tag of the game data), the order of the steps,
   and the range the result is kept in. `anno_research <game> short <address>` gives it as formulas already: copy what is proven,
   never only "it scales by the distance". A formula of our own code that came from the exe names that note.
+- **A note says who wrote it: name, model, effort (user rule, 2026-12-31: "everyone needs a proper name on the notes which model of
+  agent and what effort are they setup and deepseek is always on").** Whatever tells a finding or a verdict that others may build
+  on (an entry in a doc, the answer of a job, a mark `confirmed` or `WRONG`, a "read by ...: OK" or "BACK" in a commit message or
+  the work lists) carries the chat's name with its model and effort, then the date: `checks (Opus 5.6, Medium), 2026-12-31`. A
+  plain line of a plan or of the mail file keeps the name alone. The seven names with what each is set to stand in
+  `docs/shared/plans/work-lists.md`, "Who is who"; DeepSeek is DeepSeek V4.1 Flash 1214 and always at Max. What a subagent read and
+  its parent did not read again says so. Only the user sets a model or an effort; the main chat looks them up in the app before it
+  writes that table anew. Old notes are not rewritten: a note without a model is read again before it is used, as every note is.
 
 ## 4. Data path
 

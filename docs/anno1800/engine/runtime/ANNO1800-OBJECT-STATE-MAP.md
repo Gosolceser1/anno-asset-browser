@@ -717,7 +717,7 @@ arch is let through here). *Found again:* the reader of `BlocksBuilding` (`0x142
 
 **Which places are tried (row 6; read by `window` in today's exe, 2026-12-29).** The same `0x140b1c020`. `m` = the place of the mouse (`+0x30`), `R` =
 `SnapRadius` of `Building` (`+0x2c`, whole number, default 2, 10 for the harbour offices; `0x140b20f00` puts it into `+0x38` of the question; in the
-second way of playing, `0x140401a70()+0x10` = 1, `SnapRadiusAlternativeOverwrite` `+0x30` where that is not 0). For dz and dx from -R to +R by steps of
+second way of playing, `0x140401a70()+0x10` = 1, `SnapRadiusAlternativeOverwrite` `+0x30` where that is not 0). **[Job 290, 2026-12-31: `+0x10` = gamepad input mode (0 mouse/keyboard, 1 gamepad) PROVEN (shipped description "gamepad input is active"; InputMode dataset 0/1); `+0x30` is the Building config field read by `0x140b20f00`, NOT a field of the 48-B input object (0x140401a70 returns DeviceManager processor class BBUF at 0x1462d6770); "made once" corrected: recreated in DeviceManager ctor `0x14040e080`; see ground-water-and-placement.md ## Job 290]** For dz and dx from -R to +R by steps of
 one tile (`0x140b1c366` to `0x140b1c640`): `c = tiles(m + (dx, dz))`, where `tiles` puts the middle on the lines or between them by the size of the
 building (`0x140b1d260`), and `key = sqrt((c.x - m.x)^2 + (c.z - m.z)^2)`, less 1.7 where the building has dummies `railroad` that lie on a railway
 (`0x140b1b440`). Right after the player turned it (`+0x10` of the question = the steps, from `+0x184` of the tool while `+0x195` is set) the three other
@@ -3648,6 +3648,9 @@ Inputs: `P[0..n−1]` route points in world tiles (`x,z`, each 8 bytes); `G` (fl
   3. `unit1 = M`, `unit2 = M + u·R` (separation `R`)
   If sequences valid (`0x140c064d0`) and behaviour creation succeeds (`0x140efddf0` for both, behaviour id 17), returns 1 and both actors receive `{position, sequence}`; else returns 0 with no change. It is a reaction interaction chosen by scheduler, not motion avoidance; it can move two interacting units 0.3 tiles apart only for that reaction.
 - **Trailer spacing (within a cart's own trailers, not between carts):** `0x140ee8150` stores `f[manager+0x624b8] = f[settings+0x1c]` (`UnitScaleFactor`), `f[manager+0x624ac] = UnitScaleFactor · f[settings+0x3b4]` (`UnscaledDistanceTrailerToTrailer`), `f[manager+0x624a8] = UnitScaleFactor · f[settings+0x3b0]` (`UnscaledDistanceFirstToSecond`) (`0x140ee8173..96`). Shipped: UnitScaleFactor 0.5, both distances 2 in assets.xml lines 697072/697073 (properties default 1 lines 4739/4740) → **1.0** each (`0.5·2`) for first-to-second and trailer-to-trailer; spawner `0x140c0ab40` chooses `+0x624a8` if flag 0 else `+0x624ac` (`0x140c0af0e..1c`, bytes `movss xmm1,[r12+624A8h]` / `[r12+624ACh]`), read at `0x140c0afb1`/`0x140c0b39c`. Not applied between independent carts.
+  **Confirmed 2026-12-31, and who has it.** Distance from middle to middle, in tiles: `d = UnitScaleFactor * UnscaledDistanceFirstToSecond` for the first wagon, `UnitScaleFactor * UnscaledDistanceTrailerToTrailer` for each further one, kept in
+  0 to 10; the hooks are at `+d/2` and `-d/2` (`0x140c0af10` to `0x140c0af86`). Only trains that carry goods: the cast at `0x140c0af01` asks for what `0x140eff800` makes for behaviour 19, in datasets.xml `INTERNAL_TransportationTrain`.
+  As shipped 0.5 * 2 and 0.5 * 2. Ours: `rust/files/src/trailers.rs`, with the unscaled distances, because a model is drawn at its full size. A parade (`UnitType` ParadeTrain) is another behaviour; how its parts stand was not read.
 
 **Address / byte table (what code does · viewer today · finds again).**
 

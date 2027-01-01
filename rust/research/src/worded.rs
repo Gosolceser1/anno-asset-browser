@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use crate::blocks::Read;
 use crate::exe::{Exe, number};
 use crate::formula::{Form, How, Id, Kind, Node, One, Two};
+use crate::map::Given;
 use crate::shown;
 use crate::text::short;
 use crate::uses::{Uses, size_of};
@@ -17,6 +18,8 @@ pub struct Words<'a> {
     /// Lines that belong before the one that is written now.
     pub before: Vec<String>,
     names: HashMap<Id, String>,
+    /// The groups of settings that the function asks for.
+    given: Given,
     count: [usize; 3],
 }
 
@@ -135,7 +138,9 @@ fn raw_name(map: u8, opcode: u8, prefix: u8) -> String {
 
 impl<'a> Words<'a> {
     pub fn new(exe: &'a Exe, read: Read<'a>, uses: Uses) -> Self {
+        let given = Given::of(exe, &read);
         Self {
+            given,
             exe,
             read,
             uses,
@@ -163,6 +168,11 @@ impl<'a> Words<'a> {
     }
 
     /// A call's result; that in xmm0 has the same number.
+    /// The group of settings that the call at *at* gives back.
+    pub fn group(&self, at: u64) -> Option<&'static str> {
+        self.given.at(at)
+    }
+
     pub fn back(&mut self, at: u64, register: u8) -> String {
         let first = self.read.lifter.pool.add(Node::Back(at, 0));
         let own = self.name(first, 'r');
@@ -220,8 +230,10 @@ impl<'a> Words<'a> {
                 format!("{}:thread[{own}]", kind.letter())
             }
             _ => {
+                let name = self.given.named(&self.read, address);
+                let name = name.map_or(String::new(), |own| format!("{{{own}}}"));
                 let own = self.told(address, Kind::Long).0;
-                format!("{}[{own}]", kind.letter())
+                format!("{}[{own}]{name}", kind.letter())
             }
         }
     }

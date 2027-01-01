@@ -13,12 +13,12 @@ const NAMES: usize = 14; // of a choice, or of what a property holds
 const DEFINITION: &str = "valuedefinition";
 
 /// Where a game keeps the definitions, and the names that a choice has.
-struct Source {
-    definitions: &'static str,
-    names: &'static str,
+pub struct Source {
+    pub definitions: &'static str,
+    pub names: &'static str,
 }
 
-fn source(is_117: bool) -> Source {
+pub fn source(is_117: bool) -> Source {
     if is_117 {
         Source {
             definitions: "data/base/config/export/properties-meta.xml",
@@ -32,7 +32,7 @@ fn source(is_117: bool) -> Source {
     }
 }
 
-fn plain(text: &str) -> String {
+pub fn plain(text: &str) -> String {
     let marks = [("&quot;", "\""), ("&apos;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")];
     let text = marks.iter().fold(text.to_owned(), |own, (from, to)| own.replace(from, to));
     text.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -53,7 +53,7 @@ struct Meant<'a> {
     group: &'a Node,
 }
 
-fn inside(own: &Node) -> impl Iterator<Item = &Node> {
+pub fn inside(own: &Node) -> impl Iterator<Item = &Node> {
     let parts = own.children.iter().filter(|one| matches!(&*one.name, "items" | "properties"));
     let direct = own.children.iter();
     direct.chain(parts.flat_map(|one| &one.children)).filter(|one| one.name == DEFINITION)

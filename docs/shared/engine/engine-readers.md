@@ -67,6 +67,10 @@ An update builds the exe anew: nearly every address moves. What that does, and w
 **What to do.**
 1. Before anything else copy the new exe beside the old one; never over it. `tools/Anno117.exe` and `tools/Anno1800.exe` are our own
    copies and are not touched by Steam; keep each old build under a name with its date (they are not in the repository).
+   Two of our tools need the old build and have no answer without it: `anno_research <game> rebase`, which carries addresses from
+   one build to the next, and the patch finder's part for the game's program, which says what a game version changed in the program
+   (2026-12-31: a modder asked what game version 3.0 of Anno 117 changed for aqueducts and walls; the rule is typed in the program,
+   and no program from before 3.0 was on this PC to compare with).
 2. Run the program's own check of every place it reads (`tools/dev/anno_research.exe both addresses`, see `tools/dev/README.md`) and
    the gate's pictures: the list of `NOT FOUND` is the work list. Only those are decoded again.
 3. Write the name lists anew.
