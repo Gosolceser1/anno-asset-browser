@@ -1183,7 +1183,7 @@ calculate the count.**
   - `AqueductConsumer` (prop **358**) reader `0x142a615c0`: `AqueductConsumptionType` -> `+0x10` word
     (Optional/Mandatory/None), `AqueductConsumedWaterSupply` (`0x14568c570`) -> `+0x14` int (shipped 5/10/15/25/50…),
     buff list -> `+0x18`; getter `0x1429f69d0`.
-  - `AqueductSegment` (prop **360**) getter `0x14c502bc0` **[confirmed 2026-12-31 (Job 297): property id 360 (0x168), lookup `0x142a91a10(asset+8,...,&360)`; address is in the protected part (≥ `0x1478ed000`), marked (protected part); thunk `0x1429f6c50`; fields live at property `+0x10..+0x24`: MinimumHeight +0x10, MaximumHeight +0x14, MaximumHeightDifference +0x18, MaximumSourceConnectionHeight +0x1c, MaximumSlopePercent +0x20, AvailableHeightUnderArch +0x24, GUIDs +0x28/+0x2c]**; `IrrigationSource` (prop **858**) reader `0x14c0a16a0`:
+  - `AqueductSegment` (prop **360**) getter `0x14c502bc0` **[confirmed 2026-12-31 (Job 297), deepseek (DeepSeek V4.1 Flash, Max), read by deepseek's subagent and parent: property id 360 (0x168), lookup `0x142a91a10(asset+8,...,&360)`; address is in the protected part (≥ `0x1478ed000`), marked (protected part); thunk `0x1429f6c50`; fields live at property `+0x10..+0x24`: MinimumHeight +0x10, MaximumHeight +0x14, MaximumHeightDifference +0x18, MaximumSourceConnectionHeight +0x1c, MaximumSlopePercent +0x20, AvailableHeightUnderArch +0x24, GUIDs +0x28/+0x2c]**; `IrrigationSource` (prop **858**) reader `0x14c0a16a0`:
     `RequiredAqueductWater` (`0x1456803a8`) -> `+0x2c`; getter `0x14c759210`.
   - **Rule function `0x142ec01d0`** (2215 B, called from `0x14301fdf0` at `0x14302030b`; chain `0x14301ed70` ->
     `0x14301fdf0`):

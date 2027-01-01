@@ -7358,6 +7358,8 @@ None found by rule: the exe leaves all-zero weights as 0 and the shader computes
 
 ## Job 294 — Anno 117: how a figure changes from one animation to the next (2026-12-31; four helpers + parent merged + refuter read; READY)
 
+deepseek (DeepSeek V4.1 Flash, Max), 2026-12-31. Readings from deepseek's subagents, not read again by deepseek except parent re-read of 0x140438bc0/0x14042b140 parser lines, 0x1435c5440/0x1435c57b0 gate/starter lines, 0x142528230/0x142528020/0x142528350 formulas, 0x1424cf1a0 cut and 0x142478080 fade lines.
+
 Question: a soldier or worker stopping, starting or turning goes over into the next movement in the game's own time and way. Job 294 asks (a) shipped files for `Sequences`/override list/default blend time; (b) readers `0x142a6f2c0`/`0x142a6ec50` and Time unit; (c) who reads `+0x8/+0x40/+0x48`, the sequence switch and cooldown rule; (d) blend formulas; (e) Anno 1800 settings only. Anno 117 read in installed `Anno117.exe` and shipped files today; Anno 1800 checked separately for absence.
 
 ### Short result
