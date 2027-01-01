@@ -754,7 +754,8 @@ mod tests {
             );
             assert_eq!(erupts.iter().any(|own| own.voices > 0), !is_old);
             use What::{
-                Blows, Built, Burns, Explodes, Knocks, Lands, Pulls, Ruined, Shakes, Shot, Upgraded,
+                Blows, Built, Burns, Explodes, Knocks, Lands, Pulls, Repaired, Ruined, Shakes,
+                Shot, Upgraded,
             };
             for what in [
                 Built, Upgraded, Ruined, Shot, Explodes, Burns, Shakes, Lands, Knocks, Blows, Pulls,
@@ -769,7 +770,7 @@ mod tests {
                 eprintln!("{what:?} without a list: {names:?}, found in {took} ms");
                 assert!(found.iter().any(|own| own.voices > 0), "{what:?} is silent");
             }
-            for what in [Built, Upgraded, Ruined, Shot, Explodes, Burns, Shakes] {
+            for what in [Built, Upgraded, Ruined, Shot, Repaired, Explodes, Burns, Shakes] {
                 let (mut lists, mut names) = (BTreeMap::new(), BTreeMap::new());
                 for cfg in &all {
                     let whose = Whose::File((*cfg).clone());

@@ -180,7 +180,9 @@ impl SiteDust {
     /// The engine starts it in the same step as the sound of being built, for a plan too: what
     /// is heard of the show says when.
     pub fn comes_with(&mut self, heard: &[(Moment, f64)]) {
-        let built = heard.iter().filter(|own| own.0.what == What::Built);
+        // OURS: so too when a show ends with what it wrecked whole again.
+        let is_it = |what| matches!(what, What::Built | What::Repaired);
+        let built = heard.iter().filter(|own| is_it(own.0.what));
         let matrix = placed([0.0; 3], self.large, self.turn, 1.0);
         self.began.extend(built.map(|own| (self.show + own.0.at, matrix)));
     }

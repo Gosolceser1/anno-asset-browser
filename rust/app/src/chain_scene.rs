@@ -461,19 +461,9 @@ pub struct Whole {
     pub said: Vec<String>,
 }
 
-/// The whole chain with that number. *added*: what the player adds to work faster, which changes
-/// how many there are.
+/// The whole chain with that number, and the tiles of the streets between its buildings.
+/// *added*: what the player adds to work faster, which changes how many there are.
 /// Err: why it cannot be shown, in words.
-pub fn with_carts(
-    shelf: &Shelf,
-    chains: &Chains,
-    guid: i64,
-    added: Added,
-) -> Result<Whole, String> {
-    with_streets(shelf, chains, guid, added).map(|own| own.0)
-}
-
-/// The same with the tiles of the streets between them.
 pub fn with_streets(
     shelf: &Shelf,
     chains: &Chains,
@@ -505,6 +495,17 @@ pub fn with_streets(
     let all = format!("the chain {}: {} objects", chain.own.name, stands.len());
     let said = std::iter::once(all).chain(said).collect();
     Ok((Whole { stands, goes, tour, said }, streets))
+}
+
+/// The same without the streets.
+#[cfg(test)]
+pub fn with_carts(
+    shelf: &Shelf,
+    chains: &Chains,
+    guid: i64,
+    added: Added,
+) -> Result<Whole, String> {
+    with_streets(shelf, chains, guid, added).map(|own| own.0)
 }
 
 /// The chain with that number, for --chain.
