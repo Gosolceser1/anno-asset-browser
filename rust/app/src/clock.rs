@@ -30,6 +30,7 @@ pub fn shown() -> f64 {
 struct DayOf {
     which: Which,
     long: u32,
+    step: Option<u32>,
     named: Vec<(Time, u32)>,
 }
 
@@ -38,18 +39,15 @@ static DAYS: Mutex<Vec<DayOf>> = Mutex::new(Vec::new());
 /// Where the day is that goes on by itself.
 static COME_TO: AtomicU32 = AtomicU32::new(0);
 
-/// A step of both games takes this long, in thousandths of a second (`Clock::day` names the places
-/// in the exes): so often the light is asked for while the day goes on.
-const STEP: f64 = 100.0;
 const MINUTES: u16 = 1440;
 
-pub fn knows(which: Which, clock: &Clock) {
+pub fn knows(which: Which, clock: &Clock, step: Option<u32>) {
     let Some(long) = clock.day.map(|own| (own * 1000.0) as u32).filter(|own| *own > 0) else {
         return;
     };
     let mut days = DAYS.lock().unwrap_or_else(PoisonError::into_inner);
     if !days.iter().any(|own| own.which == which) {
-        days.push(DayOf { which, long, named: daylight::named_times(clock) });
+        days.push(DayOf { which, long, step, named: daylight::named_times(clock) });
     }
 }
 
@@ -81,7 +79,11 @@ impl DayOf {
 /// clock of the game was not found.
 pub fn time(which: Option<Which>, wishes: &Wishes) -> Option<Time> {
     let (day, time) = (day_of(which)?, wishes.time()?);
-    let at = if wishes.runs { COME_TO.load(Ordering::Relaxed) } else { day.at(time)? };
+    let at = if wishes.runs && day.step.is_some() {
+        COME_TO.load(Ordering::Relaxed)
+    } else {
+        day.at(time)?
+    };
     Some(Time::At(at))
 }
 
@@ -105,17 +107,19 @@ pub fn at_minute(which: Option<Which>, minute: u16) -> Option<Time> {
     Some(Time::At(day_of(which)?.moment(minute)))
 }
 
-/// A day that goes on by itself.
+/// Viewer daylight only. The show clock and the timeline scrubber remain independent.
 #[derive(Default)]
 pub struct Running {
-    /// The second at which it was asked last, and thousandths of ours that no step has taken yet.
-    last: Option<f64>,
-    left: f64,
+    last_ms: Option<u64>,
+    expected: Option<(Which, u32)>,
+    /// Hundredths of a millisecond, since the viewer pace is an integer percentage.
+    ahead: u64,
 }
 
 impl Running {
-    /// The time that it has come to at the second *now*, when that is another one: each step moves
-    /// it on by a step at the speed of *wishes*, as both games do. *stands*: it does not go on now.
+    /// Real seconds since this scene opened in, daylight milliseconds out. The caller
+    /// passes back the emitted time. Changing it seeks. Disabling daylight or opening
+    /// another scene starts a fresh clock. A pause or a show holds accumulated progress.
     pub fn goes(
         &mut self,
         (which, wishes): (Option<Which>, &Wishes),
@@ -132,27 +136,42 @@ impl Running {
         now: f64,
         stands: bool,
     ) -> Option<Time> {
-        let gone = (now - self.last.replace(now).unwrap_or(now)).max(0.0);
-        let time = wishes.time().filter(|_| wishes.runs);
-        let Some((day, time)) = day.zip(time) else {
+        let active = day.and_then(|day| {
+            let at = day.at(wishes.time()?)?;
+            Some((day.which, day.long, day.step?, at))
+        });
+        let Some((which, long, step, at)) = active.filter(|_| wishes.runs && now.is_finite())
+        else {
             *self = Self::default();
             return None;
         };
-        let at = day.at(time)?;
         COME_TO.store(at, Ordering::Relaxed);
+        let ms = (now.max(0.0) * 1000.0) as u64;
+        let last = self.last_ms;
+        self.last_ms = (!stands).then_some(ms);
+        if self.expected != Some((which, at)) || last.is_some_and(|before| ms < before) {
+            self.expected = Some((which, at));
+            self.ahead = 0;
+            return None;
+        }
         if stands {
             return None;
         }
-        self.left += gone * 1000.0;
-        let steps = (self.left / STEP).floor();
-        if steps < 1.0 {
+
+        // Viewer slow motion retains sub-ms progress. See desk::speeds::tick_step
+        // for the per-game gate and cap. Issue at most one step and retain at most
+        // one further step. No frame truncation of the viewer's selected percentage.
+        let frame = (ms - last?).saturating_mul(u64::from(wishes.pace));
+        let tick = u64::from(step) * 100;
+        self.ahead = self.ahead.saturating_add(frame);
+        if self.ahead < tick {
             return None;
         }
-        self.left -= steps * STEP;
-        let on = steps * STEP * f64::from(wishes.pace) / 100.0;
-        let at = (u64::from(at) + on.round() as u64) % u64::from(day.long);
-        COME_TO.store(at as u32, Ordering::Relaxed);
-        Some(Time::At(at as u32))
+        self.ahead = (self.ahead - tick).min(tick);
+        let next = ((u64::from(at) + u64::from(step)) % u64::from(long)) as u32;
+        self.expected = Some((which, next));
+        COME_TO.store(next, Ordering::Relaxed);
+        Some(Time::At(next))
     }
 }
 
@@ -254,7 +273,12 @@ mod tests {
 
     /// Made up: a day of ten minutes.
     fn day() -> DayOf {
-        DayOf { which: Which::Anno1800, long: 600_000, named: vec![(Time::Dawn, 150_000)] }
+        DayOf {
+            which: Which::Anno1800,
+            long: 600_000,
+            step: Some(125),
+            named: vec![(Time::Dawn, 150_000)],
+        }
     }
 
     #[test]
@@ -266,20 +290,83 @@ mod tests {
     }
 
     #[test]
-    fn a_day_goes_on_in_steps_at_the_speed_that_was_chosen() {
+    fn slow_frames_keep_fractional_time_for_each_game() {
+        for (which, step) in [(Which::Anno1800, 125), (Which::Anno117, 175)] {
+            let day = DayOf { which, step: Some(step), ..day() };
+            let mut wishes = Wishes::default();
+            wishes.time = Time::Dawn;
+            wishes.runs = true;
+            wishes.pace = 10;
+            let mut own = Running::default();
+            for ms in 0..step * 10 {
+                let now = f64::from(ms) / 1000.0;
+                assert_eq!(own.goes_in(Some(day.clone()), &wishes, now, false), None);
+            }
+            let due = f64::from(step) / 100.0;
+            let time = own.goes_in(Some(day), &wishes, due, false);
+            assert_eq!(time, Some(Time::At(150_000 + step)));
+        }
+    }
+
+    #[test]
+    fn pause_holds_progress_and_a_seek_or_restart_discards_it() {
         let mut wishes = Wishes::default();
         wishes.time = Time::Dawn;
-        let mut own = Running::default();
-        assert_eq!(own.goes_in(Some(day()), &wishes, 1.0, false), None); // it does not go on
         wishes.runs = true;
+        let mut own = Running::default();
+        let mut step = |time, now, stands| {
+            wishes.time = time;
+            own.goes_in(Some(day()), &wishes, now, stands)
+        };
+        assert_eq!(step(Time::Dawn, 0.0, false), None);
+        assert_eq!(step(Time::Dawn, 0.1, false), None);
+        assert_eq!(step(Time::Dawn, 2.0, true), None);
+        assert_eq!(step(Time::Dawn, 10.0, false), None);
+        assert_eq!(step(Time::Dawn, 10.025, false), Some(Time::At(150_125)));
+        assert_eq!(step(Time::At(150_125), 10.125, false), None);
+        let late = Time::At(599_990);
+        assert_eq!(step(late, 12.0, false), None);
+        assert_eq!(step(late, 12.1, false), None);
+        assert_eq!(step(late, 0.0, false), None);
+        assert_eq!(step(late, 0.1, false), None);
+        assert_eq!(step(late, 0.125, false), Some(Time::At(115)));
+    }
+
+    #[test]
+    fn pace_changes_keep_progress_and_late_frames_have_bounded_lead() {
+        let mut wishes = Wishes::default();
+        wishes.time = Time::Dawn;
+        wishes.runs = true;
+        let mut own = Running::default();
+        assert_eq!(own.goes_in(Some(day()), &wishes, 0.0, false), None);
+        assert_eq!(own.goes_in(Some(day()), &wishes, 0.1, false), None);
+        wishes.pace = 500;
+        assert_eq!(own.goes_in(Some(day()), &wishes, 0.105, false), Some(Time::At(150_125)));
+        wishes.time = Time::At(150_125);
+        assert_eq!(own.goes_in(Some(day()), &wishes, 2.0, false), Some(Time::At(150_250)));
+        wishes.time = Time::At(150_250);
+        assert_eq!(own.goes_in(Some(day()), &wishes, 2.0, false), Some(Time::At(150_375)));
+        wishes.time = Time::At(150_375);
         assert_eq!(own.goes_in(Some(day()), &wishes, 2.0, false), None);
-        assert_eq!(own.goes_in(Some(day()), &wishes, 2.05, false), None);
-        assert_eq!(own.goes_in(Some(day()), &wishes, 2.125, false), Some(Time::At(150_100)));
-        // A pause and a show hold it, and nothing is made up for after them.
-        assert_eq!(own.goes_in(Some(day()), &wishes, 9.0, true), None);
-        (wishes.time, wishes.pace) = (Time::At(599_900), 500);
-        assert_eq!(own.goes_in(Some(day()), &wishes, 9.1, false), Some(Time::At(400)));
-        // Of a game whose clock was not found.
+    }
+
+    #[test]
+    fn unavailable_or_stopped_clock_cannot_carry_time_into_another_run() {
+        let mut wishes = Wishes::default();
+        wishes.time = Time::Dawn;
+        wishes.runs = true;
+        let mut own = Running::default();
+        assert_eq!(own.goes_in(Some(day()), &wishes, 0.0, false), None);
+        assert_eq!(own.goes_in(Some(day()), &wishes, 0.1, false), None);
+        let other = DayOf { which: Which::Anno117, ..day() };
+        assert_eq!(own.goes_in(Some(other), &wishes, 1.0, false), None);
+        let missing = DayOf { step: None, ..day() };
+        assert_eq!(own.goes_in(Some(missing), &wishes, 2.0, false), None);
+        assert_eq!(own.goes_in(Some(day()), &wishes, 3.0, false), None);
+        wishes.runs = false;
+        assert_eq!(own.goes_in(Some(day()), &wishes, 4.0, false), None);
+        wishes.runs = true;
+        assert_eq!(own.goes_in(Some(day()), &wishes, 5.0, false), None);
         assert_eq!(own.goes((None, &wishes), 10.0, false), None);
     }
 
