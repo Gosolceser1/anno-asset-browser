@@ -2,11 +2,12 @@
 //! program holds is free again when it ends, however it ends.
 use std::io;
 use std::ptr::null;
-use std::time::Instant;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use crate::Handle;
 
-/// So many builds at once.
+/// So many builds at once; who draws has a place of its own beside them.
 const BUILDS: usize = 4;
 /// So many programs may draw at once; what takes long has only the second place.
 const DRAW: usize = 2;
@@ -31,7 +32,8 @@ pub struct Turns {
     works: [Handle; DRAW],
     /// Each build that a picture keeps waiting holds one: the next picture comes after it.
     held: [Handle; HELD],
-    places: [Handle; BUILDS],
+    /// Those of the builds, then those of who draws: a `look` takes them all.
+    places: [Handle; BUILDS + DRAW],
 }
 
 impl Turns {
@@ -41,7 +43,10 @@ impl Turns {
             // SAFETY: the name ends with a 0 and outlives the call; null means the usual rights.
             unsafe { CreateMutexW(null(), 0, name.as_ptr()) }
         };
-        let places = std::array::from_fn(|own| lock(&own.to_string()));
+        let places = std::array::from_fn(|own| match own.checked_sub(BUILDS) {
+            None => lock(&own.to_string()),
+            Some(own) => lock(&format!("draws.{own}")),
+        });
         let held = std::array::from_fn(|own| lock(&format!("held.{own}")));
         Self {
             gate: lock("gate"),
@@ -54,26 +59,32 @@ impl Turns {
         }
     }
 
-    /// Wait until one of these *places* is free, and nobody asked for it before this one, and then
-    /// until all builds have begun that a picture kept waiting. The answer is the place.
-    pub fn picture(&self, places: Places, milliseconds: u32) -> io::Result<usize> {
+    /// Wait until one of these *places* is free that it may have by *is_next*, and then until all
+    /// builds have begun that a picture kept waiting. The answer is the place.
+    pub fn picture(
+        &self,
+        places: Places,
+        is_next: impl Fn(usize) -> bool,
+        milliseconds: u32,
+    ) -> io::Result<usize> {
+        const LOOKS: Duration = Duration::from_millis(500);
         let began = Instant::now();
         let left = || milliseconds.saturating_sub(began.elapsed().as_millis() as u32);
-        // Of two that are free it takes the first. Windows gives a place that comes free to the one
-        // who has waited for it longest.
-        let own = places.all().iter().map(|&own| self.pictures[own]).collect::<Vec<_>>();
-        let place = places.all()[takes(&own, false, left())?];
+        // Of two that are free it takes the first.
+        let may = |own: &usize| is_next(*own) && takes(&[self.pictures[*own]], true, 0).is_ok();
+        let place = loop {
+            if let Some(own) = places.all().iter().copied().find(may) {
+                break own;
+            }
+            if left() == 0 {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            sleep(LOOKS);
+        };
         takes(&self.held, true, left())?;
         self.held.into_iter().for_each(gives);
         takes(&[self.drawn[place]], true, left())?;
         Ok(place)
-    }
-
-    /// Those of the *places* that somebody has; none when one is free. Only a look: it takes no
-    /// place in the line.
-    pub fn taken(&self, places: Places) -> Vec<usize> {
-        let all = places.all();
-        if all.iter().all(|&own| is_taken(self.pictures[own])) { all.to_vec() } else { Vec::new() }
     }
 
     /// Somebody makes a picture, or waits for the memory of one.
@@ -84,6 +95,11 @@ impl Turns {
     /// Somebody draws already, and not in this *place*.
     pub fn is_beside(&self, place: usize) -> bool {
         self.works.into_iter().enumerate().any(|(at, own)| at != place && is_taken(own))
+    }
+
+    /// Somebody has a place and waits for the memory to draw.
+    pub fn has_picture_that_waits(&self) -> bool {
+        self.drawn.into_iter().zip(self.works).any(|own| is_taken(own.0) && !is_taken(own.1))
     }
 
     /// The one who has this *place* begins to draw.
@@ -124,7 +140,12 @@ impl Turns {
 
     /// The next one takes one place. The one behind it comes forward when this one steps aside.
     pub fn build(&self, milliseconds: u32) -> io::Result<()> {
-        takes(&self.places, false, milliseconds).map(drop)
+        takes(&self.places[..BUILDS], false, milliseconds).map(drop)
+    }
+
+    /// The next one draws in that *place*: no build keeps it waiting, only a `look`.
+    pub fn draw(&self, place: usize, milliseconds: u32) -> io::Result<()> {
+        takes(&[self.places[BUILDS + place]], true, milliseconds).map(drop)
     }
 
     /// The next one wants to be alone: it takes all places and stays at the gate.
@@ -141,7 +162,7 @@ pub enum Places {
 }
 
 impl Places {
-    fn all(self) -> &'static [usize] {
+    pub fn all(self) -> &'static [usize] {
         match self {
             Self::Second => &[1],
             Self::Both => &[0, 1],
@@ -206,10 +227,9 @@ fn takes(locks: &[Handle], all: bool, milliseconds: u32) -> io::Result<usize> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Barrier;
     use std::sync::mpsc::{Receiver, Sender, channel};
-    use std::thread::{sleep, spawn};
-    use std::time::Duration;
+    use std::sync::{Barrier, Mutex};
+    use std::thread::spawn;
 
     use super::*;
 
@@ -273,15 +293,48 @@ mod tests {
     }
 
     #[test]
+    fn who_draws_waits_for_no_build_but_for_a_look() {
+        let turns = || ours("anno_test_beside_builds");
+        let (ends, waits) = channel::<()>();
+        let builds: Vec<_> = (0..BUILDS).map(|_| channel::<()>()).collect();
+        let builds: Vec<_> = builds
+            .into_iter()
+            .map(|(ends, waits)| {
+                let own = spawn(move || {
+                    turns().build(LONG).unwrap();
+                    _ = waits.recv();
+                });
+                (ends, own)
+            })
+            .collect();
+        sleep(soon());
+        assert!(turns().build(0).is_err(), "all places of the builds are taken");
+        let draws = spawn(move || {
+            turns().draw(0, 0).unwrap();
+            _ = waits.recv();
+        });
+        sleep(soon());
+        for (ends, own) in builds {
+            drop(ends);
+            own.join().unwrap();
+        }
+        assert!(turns().has_work() && turns().look(0).is_err(), "one draws");
+        drop(ends);
+        draws.join().unwrap();
+        turns().look(LONG).unwrap();
+        assert!(spawn(move || turns().draw(1, 0).is_err()).join().unwrap(), "one looks");
+    }
+
+    #[test]
     fn one_at_a_time_has_a_place_and_builds_go_on() {
         let (tell, told) = channel();
         let picture = |name: &'static str| {
             let (tell, (ends, waits)) = (tell.clone(), channel::<()>());
             spawn(move || {
                 let turns = ours("anno_test_pictures");
-                turns.picture(Places::Second, LONG).unwrap();
+                let place = turns.picture(Places::Second, |_| true, LONG).unwrap();
                 turns.next(LONG).unwrap();
-                turns.build(LONG).unwrap();
+                turns.draw(place, LONG).unwrap();
                 turns.steps_aside();
                 tell.send(name).unwrap();
                 let _ = waits.recv();
@@ -289,10 +342,7 @@ mod tests {
             sleep(soon());
             ends
         };
-        assert_eq!(ours("anno_test_pictures").taken(Places::Second), []);
         let first = picture("first picture");
-        assert_eq!(ours("anno_test_pictures").taken(Places::Second), [1]);
-        assert_eq!(ours("anno_test_pictures").taken(Places::Both), [], "the first is free");
         let _second = picture("second picture");
         let builds = ours("anno_test_pictures");
         builds.next(LONG).unwrap();
@@ -304,6 +354,9 @@ mod tests {
         assert_eq!(hears(&told), "second picture");
     }
 
+    /// The names of those who wait, as they came.
+    static LINE: Mutex<Vec<&str>> = Mutex::new(Vec::new());
+
     /// Somebody who draws: it tells its name, its place and whether another one draws already.
     fn draws(
         name: &'static str,
@@ -313,7 +366,15 @@ mod tests {
         let (tell, (ends, waits)) = (tell.clone(), channel::<()>());
         spawn(move || {
             let turns = ours("anno_test_beside");
-            let place = turns.picture(places, LONG).unwrap();
+            LINE.lock().unwrap().push(name);
+            let is_next = |place| {
+                let line = LINE.lock().unwrap();
+                // A long one does not stand in the way of a short one in the first place.
+                let mut line = line.iter().filter(|own| place == 1 || !own.contains("long"));
+                line.next() == Some(&name)
+            };
+            let place = turns.picture(places, is_next, LONG).unwrap();
+            LINE.lock().unwrap().retain(|own| *own != name);
             let is_beside = turns.is_beside(place);
             turns.begins(place).unwrap();
             tell.send((name, place, is_beside)).unwrap();
@@ -324,7 +385,7 @@ mod tests {
     }
 
     #[test]
-    fn who_has_waited_longest_gets_the_place_and_long_ones_share_the_second() {
+    fn who_is_next_gets_the_place_and_long_ones_share_the_second() {
         let (tell, told) = channel();
         let looks = ours("anno_test_beside");
         let long = draws("long", Places::Second, &tell);
@@ -332,11 +393,8 @@ mod tests {
         assert!(looks.has_picture() && looks.is_beside(0) && !looks.is_beside(1));
         let _more = draws("another long", Places::Second, &tell);
         assert!(is_quiet(&told), "the first place is free and it leaves it so");
-        assert_eq!(looks.taken(Places::Both), []);
-        assert_eq!(looks.taken(Places::Second), [1]);
         let short = draws("short", Places::Both, &tell);
         assert_eq!(hears(&told), ("short", 0, true), "it waits for no long one");
-        assert_eq!(looks.taken(Places::Both), [0, 1]);
         let _next = draws("next short", Places::Both, &tell);
         let _last = draws("last short", Places::Both, &tell);
         assert!(is_quiet(&told), "two draw already");
@@ -352,13 +410,13 @@ mod tests {
         let (tell, told) = channel();
         let turns = || ours("anno_test_held");
         let own = turns();
-        own.picture(Places::Second, LONG).unwrap();
+        own.picture(Places::Second, |_| true, LONG).unwrap();
         // The build comes while a picture is made, the second picture after it.
         let (begins, waits) = channel::<()>();
         let says = tell.clone();
         spawn(move || {
             let own = turns();
-            assert!(own.has_picture());
+            assert!(own.has_picture() && own.has_picture_that_waits());
             let held = own.is_held();
             assert!(held.is_some());
             waits.recv().unwrap();
@@ -367,7 +425,7 @@ mod tests {
         });
         sleep(soon());
         spawn(move || {
-            turns().picture(Places::Second, LONG).unwrap();
+            turns().picture(Places::Second, |_| true, LONG).unwrap();
             tell.send("the next picture").unwrap();
         });
         sleep(soon());

@@ -13,9 +13,10 @@
 //!   left they begin one after the other. Beside a picture, or while one waits for the memory of
 //!   those that work, it begins only with 6 GB free, for ten minutes: it grows, and the picture
 //!   would be ended. The next picture then waits until it has begun.
-//! * `picture`, for the viewer without a window: beside builds, with 4.5 GB free, or 10 while another
-//!   one draws. Two may draw at once; who has waited longest gets the place that comes free. It
-//!   does not step back, and is ended like a look.
+//! * `picture`, for the viewer without a window: beside builds, with 4.5 GB free, or 10 while
+//!   another one draws. Two may draw at once. Who took the least time before gets the place that comes free
+//!   (record.rs), and after 15 minutes who asked first (jobs.rs). It does not step back, and is
+//!   ended like a look.
 //!   A `build` that draws on the graphics card (card.rs: a viewer, or `cargo test -p anno_app --
 //!   --ignored`) waits for the
 //!   second place by itself; it steps back like a build and may take as long as it needs.
@@ -37,16 +38,19 @@
 //! opened while they stood in the line.
 //!
 //! Who had no turn within 30 minutes gets the exit code 75 and may ask again; a picture keeps its
-//! place in the line of pictures for 90, as who asks again stands at the end of it. It tells who
-//! has the turn and since when (holder.rs).
+//! place in the line of pictures for 90. `quietly status` tells who works and who waits, and in which
+//! order (status.rs); who waits for memory says who takes it (outside.rs).
 //!
 //! What draws (`picture`, `unseen`, `look`, and a `build` that waits as a picture does) gets a store of
 //! built shaders apart from the user's (store.rs).
 //!
 //! Each job leaves a line in `logs/quietly.log` of the project (told.rs).
 mod card;
-mod holder;
 mod job;
+mod jobs;
+mod outside;
+mod record;
+mod status;
 mod store;
 mod tested;
 mod told;
@@ -54,15 +58,15 @@ mod turns;
 mod unseen;
 
 use std::cell::Cell;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsStr;
 use std::io;
 use std::os::windows::io::AsRawHandle;
 use std::process::{Child, Command, ExitCode, ExitStatus};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use holder::Holder;
 use job::Job;
+use jobs::Note;
 use turns::{Held, Places, Tries, Turns};
 
 const NORMAL: u32 = 0x20; // NORMAL_PRIORITY_CLASS
@@ -262,20 +266,16 @@ fn leaves_the_user_alone() -> Duration {
 }
 
 /// Wait for that turn; it lasts until this program ends. A build is still at the gate then.
-/// The Holder is that of a picture.
-fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)> {
+fn waits(turn: Turn, note: &Note) -> io::Result<Turns> {
     if turn != Turn::Build {
         leaves_the_user_alone();
     }
     let (asked, turns) = (Instant::now(), Turns::new("anno_quietly"));
-    let (mut holder, mut place) = (None, None);
+    let mut place = None;
     if let Some(places) = turn.places() {
-        let taken = turns.taken(places);
-        if !taken.is_empty() {
-            eprintln!("quietly: waits; {}", holder::told(&taken));
-        }
-        let own = turns.picture(places, IN_LINE.as_millis() as u32)?;
-        (holder, place) = (Some(Holder::writes(own, command)), Some(own));
+        let own = turns.picture(places, |own| note.is_next(own), IN_LINE.as_millis() as u32)?;
+        note.has(own);
+        place = Some(own);
         leaves_the_user_alone(); // it can have been opened since
     }
     // The other one can begin or end while this one waits.
@@ -291,17 +291,19 @@ fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)
     let left = || PATIENCE.saturating_sub(stood()).as_millis() as u32;
     // The program can be opened while this one stands in the line.
     let is_in_the_way = || turn != Turn::Build && tested::is_open();
-    let mut held = None;
+    let (mut held, mut is_told) = (None, false);
     loop {
         if is_in_the_way() {
             his.set(his.get() + leaves_the_user_alone());
         }
         turns.next(left())?;
-        let insists = stood() > POLITE;
+        // A build does not keep one back that has its place to draw: that one is done sooner.
+        let is_polite = stood() <= POLITE;
+        let insists = || !is_polite && !(turn == Turn::Build && turns.has_picture_that_waits());
         // While the user has the program open no picture begins; and when nobody works, one that
         // waits for memory gets none by it that a build waits too.
         let gives_way = turn == Turn::Build
-            && !insists
+            && is_polite
             && !tested::is_open()
             && turns.has_picture()
             && turns.has_work();
@@ -309,16 +311,23 @@ fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)
         if gives_way && held.is_none() {
             held = turns.is_held(); // until it begins, or gives up
         }
-        while insists && free() < needs() && left() > 0 && turns.has_work() && !is_in_the_way() {
+        if !is_told && free() < needs() {
+            is_told = true;
+            note.is(jobs::NO_MEMORY);
+            let (free, needs) = (free(), needs());
+            eprintln!("quietly: waits for memory, {free:.1} of {needs} GB; {}", outside::told());
+        }
+        while insists() && free() < needs() && left() > 0 && turns.has_work() && !is_in_the_way() {
             sleep(Duration::from_secs(2));
         }
         let goes = loop {
             if free() < needs() || is_in_the_way() {
                 break false;
             }
-            let wait = if insists { left().min(STEP) } else { 0 };
-            let has_it = match turn {
-                Turn::Look => turns.look(wait),
+            let wait = if insists() { left().min(STEP) } else { 0 };
+            let has_it = match (turn, place) {
+                (Turn::Look, _) => turns.look(wait),
+                (_, Some(own)) => turns.draw(own, wait),
                 _ => turns.build(wait),
             }
             .is_ok();
@@ -343,15 +352,16 @@ fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)
     if waited > 1 {
         eprintln!("quietly: waited {waited} s for the turn");
     }
-    Ok((turns, holder))
+    note.is(jobs::WORKS);
+    Ok(turns)
 }
 
 /// Run a viewer until it ends, takes too long or takes too much.
-fn looks(mut command: Command, longest: Duration) -> io::Result<Ended> {
+fn looks(mut command: Command, longest: Duration, note: &Note) -> io::Result<Ended> {
     let (began, mut child) = (Instant::now(), command.spawn()?);
     let job = Job::of(child.as_raw_handle().cast())?;
-    let ended = guards(&job, &mut child, began, Some(longest), None, false)?;
-    if matches!(&ended, Ended::Itself(_, notes) if notes.contains(&HELD_BACK)) {
+    let ended = guards(&job, &mut child, began, Some(longest), None, note)?;
+    if ended.notes.iter().any(|own| own.starts_with(HELD_BACK)) {
         eprintln!("quietly: it was held back meanwhile; times measured in it do not count");
     }
     Ok(ended)
@@ -361,31 +371,31 @@ fn looks(mut command: Command, longest: Duration) -> io::Result<Ended> {
 /// goes on when there is room again: one held job at a time, so that they do not take the room
 /// from each other; the time it stood does not count. It is ended when it worked longer than
 /// *longest*; and as the last way out one held job, when for `LOW` nothing came free below `FLOOR`.
-/// *halves*: it works on half of the cores while the user has the program open.
+/// A build (*aside*) works on half of the cores while the user has the program open.
 fn guards(
     job: &Job,
     child: &mut Child,
     began: Instant,
     longest: Option<Duration>,
     mut aside: Option<(&Turns, Duration)>,
-    halves: bool,
+    note: &Note,
 ) -> io::Result<Ended> {
     // The child keeps the low class it began with; the guard itself must not wait for a core.
     // SAFETY: the program's own handle is always valid, and only numbers are handed over.
     unsafe { SetPriorityClass(GetCurrentProcess(), NORMAL) };
     let tries = Tries::new("anno_quietly");
     let (mut worked, mut held, mut low) = (Duration::ZERO, None::<Instant>, None::<Instant>);
-    let (mut trial, mut was_held) = (None::<(Held, Instant)>, false);
+    let (mut trial, mut was_held) = (None::<(Held, Instant)>, None::<String>);
     let (mut tight, mut cannot) = (None::<Instant>, false);
-    let (all, mut looked) = (cores().filter(|_| halves), None::<Instant>);
+    let (all, mut looked) = (cores().filter(|_| aside.is_some()), None::<Instant>);
     let (mut is_half, mut was_half) = (false, false);
-    let notes = |was_held: bool, was_half: bool| {
-        let own = [(was_held, HELD_BACK), (was_half, HALF)];
-        own.into_iter().filter(|own| own.0).map(|own| own.1).collect::<Vec<_>>()
+    let ended = |own: Option<ExitStatus>, was_held: Option<String>, was_half: bool| {
+        let notes = was_held.into_iter().chain(was_half.then(|| HALF.to_owned())).collect();
+        Ended { own, notes, used: job.used() }
     };
     loop {
         if let Some(own) = child.try_wait()? {
-            return Ok(Ended::Itself(own, notes(was_held, was_half)));
+            return Ok(ended(Some(own), was_held, was_half));
         }
         if let Some(all) = all.filter(|_| looked.is_none_or(|own| own.elapsed() > LOOKS)) {
             looked = Some(Instant::now());
@@ -404,9 +414,11 @@ fn guards(
         let is_spared = trial.as_ref().is_some_and(|own| own.1.elapsed() < TRY) && left > AT_ONCE;
         if held.is_none() && left < LEAST && !is_spared && !cannot {
             if job.slows(true) {
-                (held, was_held, trial) = (Some(Instant::now()), true, None);
-                let after = began.elapsed().as_secs();
-                eprintln!("quietly: held back after {after} s, {left:.1} GB were free");
+                (held, trial) = (Some(Instant::now()), None);
+                note.is(jobs::HELD);
+                let (after, who) = (began.elapsed().as_secs(), outside::told());
+                eprintln!("quietly: held back after {after} s, {left:.1} GB were free; {who}");
+                was_held.get_or_insert(format!("{HELD_BACK}, {left:.1} GB were free; {who}"));
             } else {
                 // Told once; such a job can still be ended as the last way out.
                 cannot = true;
@@ -419,6 +431,7 @@ fn guards(
                 && job.slows(false)
             {
                 (held, trial) = (None, Some((turn, Instant::now())));
+                note.is(jobs::WORKS);
                 eprintln!("quietly: goes on, {left:.1} GB are free");
             }
         }
@@ -457,11 +470,7 @@ fn guards(
             if is_out {
                 sleep(LOW);
             }
-            return Ok(if is_out {
-                Ended::ForMemory
-            } else {
-                Ended::Itself(own, notes(was_held, was_half))
-            });
+            return Ok(ended((!is_out).then_some(own), was_held, was_half));
         }
         sleep(TICK);
     }
@@ -470,19 +479,21 @@ fn guards(
 const HELD_BACK: &str = "held back for memory";
 const HALF: &str = "on half of the cores beside the user's program";
 
-/// How a guarded job ended: by itself (and what happened to it meanwhile), or for memory.
-enum Ended {
-    Itself(ExitStatus, Vec<&'static str>),
-    ForMemory,
+/// How a job ended, what happened to it meanwhile, and what it used.
+struct Ended {
+    /// None: for memory.
+    own: Option<ExitStatus>,
+    notes: Vec<String>,
+    used: Option<(f64, u64)>,
 }
 
 /// Run a build that is still at the gate: with little memory left the next one comes forward only
 /// when this one has shown how much it takes. It is guarded from its first moment.
-fn builds(mut command: Command, turns: &Turns) -> io::Result<Ended> {
+fn builds(mut command: Command, turns: &Turns, note: &Note) -> io::Result<Ended> {
     let grows = if free() < 2.0 * BUILD_NEEDS { GROWS } else { Duration::ZERO };
     let (began, mut child) = (Instant::now(), command.spawn()?);
     let job = Job::of(child.as_raw_handle().cast())?;
-    guards(&job, &mut child, began, None, Some((turns, grows)), true)
+    guards(&job, &mut child, began, None, Some((turns, grows)), note)
 }
 
 /// Windows has more than 255 of them; what is no success must not become one.
@@ -501,6 +512,17 @@ fn main() -> ExitCode {
             }
         };
     }
+    match words.peek().and_then(|own| own.to_str()) {
+        None | Some("--help" | "-h") => {
+            println!("{}", status::HELP);
+            return ExitCode::SUCCESS;
+        }
+        Some("status") => {
+            print!("{}", status::status(free(), LEAST));
+            return ExitCode::SUCCESS;
+        }
+        _ => (),
+    }
     let mut turn = words.peek().and_then(|own| Turn::named(own));
     if turn.is_some() {
         words.next();
@@ -511,7 +533,7 @@ fn main() -> ExitCode {
     }
     let words: Vec<_> = words.collect();
     let Some((name, more)) = words.split_first() else {
-        eprintln!("quietly [build | picture | unseen | look] [--long] <command and its words>");
+        eprintln!("quietly: which command? See quietly --help");
         return ExitCode::from(2);
     };
     if turn == Some(Turn::Build) && card::uses(&words) {
@@ -519,17 +541,23 @@ fn main() -> ExitCode {
         turn = Some(Turn::Drawing);
     }
     let (asked, began) = (told::now(), Instant::now());
-    let tells = |waited: Duration, ended: String, notes: Vec<&'static str>| {
+    let tells = |waited: Duration, ended: String, notes: Vec<String>, used| {
         let (turn, command) = (turn.map_or("no turn asked", Turn::name), words.clone());
         let worked = began.elapsed().saturating_sub(waited);
-        told::Line { asked: asked.clone(), turn, waited, worked, ended, notes, command }.writes();
+        let asked = asked.clone();
+        told::Line { asked, turn, waited, worked, ended, notes, used, command }.writes();
     };
-    // The holder's line goes when this function ends, just before the turn does.
-    let (turns, _holder) = match turn.map(|own| waits(own, &words)).transpose() {
-        Ok(own) => own.map_or((None, None), |(turns, holder)| (Some(turns), holder)),
+    // It is there until this function ends, just before the turn does.
+    let note = turn.map(|own| {
+        let places = own.places().map_or(&[][..], turns::Places::all);
+        Note::new(own.name(), places, record::took(own.name(), &words), &words)
+    });
+    let has_it = turn.zip(note.as_ref()).map(|(own, note)| waits(own, note));
+    let turns = match has_it.transpose() {
+        Ok(own) => own,
         Err(why) => {
             eprintln!("quietly: no turn: {why}");
-            tells(began.elapsed(), "no turn".into(), Vec::new());
+            tells(began.elapsed(), "no turn".into(), Vec::new(), None);
             return ExitCode::from(NO_TURN);
         }
     };
@@ -546,26 +574,26 @@ fn main() -> ExitCode {
     if turn.is_some_and(|own| own != Turn::Build) {
         store::gives(&mut command);
     }
-    let ended = match (turn, &turns) {
-        (Some(own), Some(turns)) if own.steps_back() => builds(command, turns),
-        (Some(own), _) => looks(command, own.longest()),
-        (None, _) => command.status().map(|own| Ended::Itself(own, Vec::new())),
+    let ended = match (turn, &turns, &note) {
+        (Some(own), Some(turns), Some(note)) if own.steps_back() => builds(command, turns, note),
+        (Some(own), _, Some(note)) => looks(command, own.longest(), note),
+        _ => command.status().map(|own| Ended { own: Some(own), notes: Vec::new(), used: None }),
     };
     match ended {
-        Ok(Ended::Itself(own, notes)) => {
+        Ok(Ended { own: Some(own), notes, used }) => {
             let code =
                 own.code().map_or("ended from outside".into(), |own| format!("exit code {own}"));
-            tells(waited, code, notes);
+            tells(waited, code, notes, used);
             answer(own.code())
         }
         // Like no turn: who asked may ask again.
-        Ok(Ended::ForMemory) => {
-            tells(waited, "ended for memory".into(), Vec::new());
+        Ok(Ended { own: None, notes, used }) => {
+            tells(waited, "ended for memory".into(), notes, used);
             ExitCode::from(NO_TURN)
         }
         Err(why) => {
             eprintln!("{}: {why}", name.to_string_lossy());
-            tells(waited, format!("did not start: {why}"), Vec::new());
+            tells(waited, format!("did not start: {why}"), Vec::new(), None);
             ExitCode::from(127)
         }
     }
@@ -606,7 +634,7 @@ mod tests {
     #[test]
     fn a_job_ends_what_it_holds() {
         let mut child = Command::new("ping").args(["-n", "30", "127.0.0.1"]).spawn().unwrap();
-        Job::of(child.as_raw_handle().cast()).unwrap().ends();
+        Job::made(child.as_raw_handle().cast(), None).unwrap().ends();
         assert!(!child.wait().unwrap().success());
     }
 
@@ -633,7 +661,7 @@ mod tests {
         let mut command = Command::new("cmd");
         std::os::windows::process::CommandExt::creation_flags(&mut command, NORMAL);
         let child = command.args(busy).spawn().unwrap();
-        let job = Job::of(child.as_raw_handle().cast()).unwrap();
+        let job = Job::made(child.as_raw_handle().cast(), None).unwrap();
         let during = |span: Duration| {
             let before = worked(&child);
             sleep(span);
@@ -659,7 +687,7 @@ mod tests {
         let line = std::env::var("QUIETLY_HOLDS").expect("QUIETLY_HOLDS names the program");
         let mut words = line.split('|');
         let mut child = Command::new(words.next().unwrap()).args(words).spawn().unwrap();
-        let job = Job::of(child.as_raw_handle().cast()).unwrap();
+        let job = Job::made(child.as_raw_handle().cast(), None).unwrap();
         for wait in [3, 2, 2] {
             sleep(Duration::from_secs(wait));
             assert!(job.slows(true));
@@ -667,6 +695,21 @@ mod tests {
             assert!(job.slows(false));
         }
         assert!(child.wait().unwrap().success());
+    }
+
+    #[test]
+    fn a_job_tells_what_it_used_and_which_programs_it_holds() {
+        const NUMBER: u32 = u32::MAX - 7; // no program has it
+        let busy = ["/c", "for /L %i in (1,1,2000000000) do @rem"];
+        let child = Command::new("cmd").args(busy).spawn().unwrap();
+        let job = Job::made(child.as_raw_handle().cast(), Some(NUMBER)).unwrap();
+        sleep(Duration::from_secs(3));
+        let (gb, seconds) = job.used().unwrap();
+        let held = job::holds(NUMBER);
+        job.ends();
+        assert!(gb > 0.0001 && gb < 1.0 && seconds < 5, "{gb} GB, {seconds} s");
+        assert!(held.contains(&child.id()), "{held:?}");
+        assert_eq!(job::holds(NUMBER - 1), [NUMBER - 1]);
     }
 
     #[test]
