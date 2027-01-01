@@ -903,3 +903,43 @@ drawing (GPT-6 Luna, Max), 2027-01-01. Installed Anno117.exe, 390386168 bytes,
 playing an animation cannot substitute for the phase transition input used by
 the ash curve. Duration randomization, the upstream gate semantics, curve
 selection at the transition, effective inheritance and the draw pass remain UNKNOWN here.
+
+### D317 curve inputs and transition order, Anno 117
+
+drawing (GPT-6 Luna, Max), 2027-01-01. **Confirmed in part** for the curve
+builders in the Job 317 addendum. Installed build as above. Each byte pattern
+below matched once. These inputs are missing from the viewer's volcano path
+in rust/files/src/phases.rs. They determine when ash reaches each strength.
+
+1. **PROVEN, update branch.** After its gates and phase lookup, the manager
+   update `0x142d349e0` computes D = E − V in signed ms at `0x142d34a75..0x142d34a7c`.
+   Find `80 BF 30 03 00 00 00 75 18 48 3B 98 48 01 00 00` at `0x142d34a83`.
+   When byte +0x330 is zero and D ≤ F, set it to 1 and call the fade builder
+   at `0x142d34a9f`. Then, independently, if D ≤ 0, call the ordinary builder
+   at `0x142d34aac` and clear the byte. Both calls can occur on one update if
+   time skips past the boundary. At E = 480000, F = 20000, V = 460000 ms,
+   an initially clear flag takes the fade branch only.
+2. **PROVEN, ordinary points.** Find `48 8B 47 0C 49 8B 8F E0 00 00 00 48 3B C1`
+   at `0x142d33bc6` in `0x142d33a00`. A point with the absolute flag set
+   skips on signed time A ≥ E (`7D 64`). Otherwise the appended pair is
+   (float(A) / float(E), strength), even if outside the percentage branch's
+   range. The denominator is the full phase time E, not R. With E set to
+   144837's base 480000 ms, the 330000 ms point gives x = 0.6875 and the
+   480000 ms point is excluded. The alternate branch `0x142d33c01..0x142d33c20`
+   accepts percentage and strength only if both are ordered and within [0,1],
+   then appends them in that order at `0x142d33c35`.
+3. **WRONG if simplified to exact real arithmetic.** The fade builder
+   `0x142d33760` gets a second phase identifier from `0x142d2fc90` at
+   `0x142d337a8`. For the second phase's nonempty point list, the tangent
+   calculation uses its first percentage divided by float(F) and its strength
+   as (u,y), without checking UseAbsoluteTime (`0x142d338b5..0x142d338de`).
+   For an empty list it uses (float(second phase duration field +0x10 − F)
+   / float(F), second end strength). Find `C4 C1 72 58 D1 C4 41 6A 5C C1 C5 FA 5C FF`
+   at `0x142d338e2`. In single precision dx = (u + 1) − 1 and
+   dy = y − second start strength. With L = sqrt(dx² + dy²), use
+   (dx × (1/L), dy × (1/L)) if L > 0 and (0,0) otherwise
+   (`0x142d33907..0x142d3392a`). Preserve the two rounded operations on u.
+
+**UNKNOWN** here are the second identifier's selection rules, ordering relative
+to the fraction evaluation, the actual duration used on each run, final curve
+interpolation and live drawing. No viewer run.
