@@ -940,6 +940,11 @@ since 2026-12-26). Not looked at in a window: whether one sees a mesh change whi
 in the same context took about 0.19 s. The rubble and the guns have a renderer of their own, so the picture in which they came waited for it.
 Now `Renderer::beside` (rubble, guns) leaves the call out: 187 ms before, 0.2 ms after.
 
+**Read again by shows, 2026-12-31** (told to drawing; `--check --times 6`, 4K, release build, no window, three runs each): the longest turn of
+the rubble is 14.8, 13.1, 14.0 ms at theatre_01 (Anno 117; its picture 24.6 to 25.7 ms, about 13 are usual) and 22.2, 15.2, 15.1 ms at
+residence_tier02_01 (Anno 1800; its picture 28.0 at most). So the picture of 182 ms seen once in a window is not explained by the rubble.
+NOT measured: a window, and a first opening with an empty store of shaders.
+
 **Also changed.** The rubble comes to the card in steps (`debris.rs` `Making`): one material after the other, at most about 3 ms are begun in
 one picture; then the driver builds its shaders beside (`Renderer::begins`, `is_built`, `ends`), and the first two pictures with rubble and
 scars are drawn without anything to see, so that their first real use costs nothing.
