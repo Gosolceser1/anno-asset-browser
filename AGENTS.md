@@ -127,7 +127,9 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   reader gives the field offset, the code that reads that field is the rule (`anno_research.exe <game> readers`,
   `anno_research.exe <game> storers`). Shipped shader constant names lead the same way from the GPU side. Check every value
   against the shipped files with the archive tools (`anno_research.exe <game> index`, `files`,
-  `census`).
+  `census`). Copies of both games' settings files lie in `tools/settings/anno1800` and `tools/settings/anno117`
+  (user, 2026-12-31; not in the repository): quick to search, but leads only and perhaps older than the installed game;
+  what is cited or built is confirmed in the installed game with `anno_research`.
 - **The complete engine flow, not pieces.** Implement game data as the engine handles it end to end, never field by
   field or one consumer at a time. For each data type follow the whole flow (section 4): the complete serializer
   (root reader / registry / factory / vtable slot, its whole tree with every nested and table-driven class:
