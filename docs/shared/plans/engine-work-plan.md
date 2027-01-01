@@ -192,6 +192,7 @@ not narrow. For questions about drawing look here first; the exe then only has t
 |---|---|
 | +0x80 and more | `field 0x834` (reads and writes), `writers 0x834` (only writes) |
 | below +0x80 | `readers 0x20 0x24 0x28`: code that loads several fields of the same structure. One small offset alone finds everything |
+| a tag of a setting group (both games count the groups by number) | **Anno 1800, since 2026-12-31:** `tag <Tag>` names the reader; `class <reader>` names its table; slot 3 of that table (`slots <table>`) calls the group's getter; `callers <getter>` lists every function that uses the group, each with its line, and `schema <reader>` names the place of every tag. So `r2 = 0x142011190(..)` and then `f[r2 + 0x64]` is Walking/WindMinSlowdownFactor (getter `0x142011190` stores 367 and calls the lookup `0x14209ef50`; table `0x1452bff08`, reader `0x142126d40`; read by main and again by files on 2026-12-31; for another group read it again). **Anno 117:** the lookup is `0x142a91a10`, the getters stand in the protected part (`0x14c54cd10` for 424 Street, `0x14c4ec090` for 346): leads from our notes, job 286 decodes them. From the research tool's job F62 on one question does all of it: `consumers <Property>/<Tag>` |
 | written together | `storers 0x40 0x50 0x5c` |
 | behind a global pointer | `refs <address of the pointer>`, `global <pointer> <offset>` |
 | a virtual function | `refs <function>` finds the table; `slots <table>` the others in it; look for calls through that slot |
