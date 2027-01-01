@@ -384,7 +384,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The tree tool: planting and painting trees (Anno 117's planting by hand is ours and says so).
 - [x] (main, 2026-12-31: on main 2348a69c, fa5efe76, e2897aea; window's word) (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") W35: the style check in the window.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") The Animation box offers what the object itself has (after files' F31).
-- [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") W34's rest: copy a rectangle, palace wings, zoo enclosures; the card's three numbers.
+- [x] (main, 2026-12-31: window read the palace's pick again in the exe: the player steps through the six wings with the key for the next look, `0x140b2b050` and `0x140873aa0` with GuidVariationLists of asset 142880; wings, zoo enclosures and the copied rectangle are built (desk/plot.rs, homes.rs, town.rs); the card's three numbers are in 416e0612, with checks; one palace and one ministry is part (e) of the second W38) W34's rest: copy a rectangle, palace wings, zoo enclosures; the card's three numbers.
 - [ ] (given 2026-12-31, 06:00; user: "what else on the list ... that you didnt added for agents") W33 and W4: the rest of python-to-rust.md by tour; W11 docs and notes.
 
 - [ ] **W38 The game's action sounds play at the action, not from a list (user, 2026-12-30, picture of the Sound menu with 31 rows
