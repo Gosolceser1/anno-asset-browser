@@ -774,7 +774,7 @@ empty, uploads the CPU vector to it: device vtable +0x138 with rdx = M+0xd90, r8
 [rsp+20] = bytes, [rsp+28] = 1 (0x142596cfa..0x142596d2d), then barrier +0x1D8 on M+0xd90 (0x142596d33..0x142596d43).
 `csStompMatrices` (animation.fx:320-333) writes `FLT_NAN` into `cLastBoneMatrices[Offset + i]._m00` for each record; `GetLastBoneMatrix`
 (functions_skinning.fxh:83-104) tests `isnan(boneMtx._m00)` and returns the current matrix instead: zero movement for those bones in the
-first picture after a slot was handed out, moved or taken away. The list is empty at the start of a picture and cleared at its end by
+first picture after a slot was handed out, moved or taken away. **[Job 288, confirmed 2026-12-31: lines 83-104 in today's installed functions_skinning.fxh; the `isnan` test at 96-101 returns `GetCurrBoneMatrix` (not a weight-sum-0 guard); portraits skip `lastWorldMtx` at model_common.fxh:130-134 via `GCF_PORTRAIT_PASS`.]** The list is empty at the start of a picture and cleared at its end by
 0x142596fb0 (0x142597035..0x142597056: end = begin), the same end-of-picture method that drops the old draw copies above.
 
 For the viewer: the renderer chat builds the smoothing over several pictures now (2026-12-26), which asks where a corner was before; then this
@@ -814,7 +814,7 @@ keeps its handle in the qword at +0x40/+0x44: +0x40 = token, +0x44 bit 0 = holds
 [M+0xd78 xor 1], bound for the model shaders at M+0x1718 by 0x142596c90; the current buffer goes to M+0x1710):
 
 - functions_skinning.fxh `GetLastBoneMatrix`: per bone by `GetBoneMatrixInternal` with the same weights as the current matrix; the index
-  comes from `perFrameData.z` (`UnpackLastBoneMtxIndex`, model_base.fxh:487; 0xFFFFFFF = none -> current; NaN `_m00` -> current).
+  comes from `perFrameData.z` (`UnpackLastBoneMtxIndex`, model_base.fxh:487; 0xFFFFFFF = none -> current; NaN `_m00` -> current). **[Job 288, confirmed 2026-12-31: today's `functions_skinning.fxh` `GetLastBoneMatrix` 83-104, `GetBoneMatrixInternal` 108-196; weight sum/divide at 122/124 has no zero-sum guard; see animation-and-feedback.md ## Job 288.]**
   Called from model_common.fxh:133 (model_pbr.fxh -> model_pbr.fx and the fx that include model_common: model_vat2/vat3, glass, hair,
   skin, street, water, decal, ocean_decal, icon, decal_pbr; skipped when `GCF_PORTRAIT_PASS` is set: lastWorldMtx stays 0),
   model_lowpoly.fx:74, model_tech_artist_footer.fxh:53 (model_tech_artist_01..04, example) -> `lastPositionWS`/`lastNormalWS`, the
