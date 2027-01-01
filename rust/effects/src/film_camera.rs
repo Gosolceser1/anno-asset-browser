@@ -763,7 +763,16 @@ impl Films {
             return last;
         }
         let model = self.adds_at(eye, sways, [there, self.aim.stage.block.middle()]);
-        let back = self.leaving().toward(&model, soft(share / BEYOND));
+        let leaving = self.leaving();
+        let progress = soft(share / BEYOND);
+        let mut back = leaving.toward(&model, progress);
+        if self.aim.stage.gun.is_some() && self.aim.stage.begins.is_none() {
+            // A gun can stand many building lengths away. Ease the distance itself:
+            // interpolating log zoom concentrates the travel just before the turn.
+            let from = (-leaving.zoom).exp();
+            let to = (-model.zoom).exp();
+            back.zoom = -(from + (to - from) * progress).ln();
+        }
         let turn = soft((share - TURNS_TO_GUN) / (1.0 - TURNS_TO_GUN));
         let (here, away) = self.stands(eye, &back);
         let seen = back.toward(&last, turn);
@@ -950,6 +959,44 @@ mod tests {
                 assert!(eye.zoom > 0.0, "{name}: {eye:?}");
             }
         }
+    }
+
+    #[test]
+    fn backing_out_to_a_large_gun_has_no_late_surge() {
+        let block = Block { low: [-1.5, 0.0, -1.5], high: [1.5, 4.0, 1.5] };
+        let size = block.diagonal();
+        let gun = move |place, _| crate::aim::Gun {
+            middle: place,
+            muzzle: plus(place, [0.0, 1.0, 0.0]),
+            size,
+        };
+        let stage = Stage {
+            block,
+            blocks: vec![block],
+            ground: 0.0,
+            room: None,
+            whole: None,
+            gun: Some(Arc::new(gun)),
+            begins: None,
+        };
+        let shot = EFFECTS.iter().find(|own| own.0 == crate::pace::SHELLED).unwrap().1;
+        let (mut camera, mut eye) = (FilmCamera::default(), eye());
+        let how = Playing { alone: false, front: Some(eye.yaw), around: false };
+        let side = eye.yaw + shot.side();
+        let [destination, _] = stage.beside_the_gun([side.sin(), side.cos()]);
+        camera.play(&mut eye, shot, stage, how, 0.0);
+        let home = eye.away;
+        let place = |eye: &Eye| off(eye.center, axes(eye.yaw, eye.pitch)[2], eye.away);
+        let (mut before, mut largest) = (place(&eye), 0.0_f64);
+        for frame in 1..=(shot.comes * 60.0) as usize {
+            camera.step(&mut eye, None, frame as f64 / 60.0);
+            eye.away = home / eye.zoom;
+            let now = place(&eye);
+            largest = largest.max(length(minus(now, before)) / size);
+            before = now;
+        }
+        assert!(length(minus(before, destination)) < 1e-9);
+        assert!(largest <= 0.25, "largest step {largest} object sizes");
     }
 
     /// Also when it only has to go down or up: then it hurried, for it had nothing to go round.
