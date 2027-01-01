@@ -1748,4 +1748,4 @@ NOT FOUND: what a cart does when its street is taken away (job 269 has to answer
   other for 0.1 s. INFERRED: there the plants stand before the middle of the floor, and `Aim::over_rim` stays where it is when no place shows it. No fault of the camera;
   the number of faults goes up and down by eight with it. So compare 41 or 50 with each other only when the look is the same. Where the look is picked: not
   followed. WRONG, 2026-12-31 (this place said so for an hour, and commit 3b09d99a): that it came with main, and only when both games are played in one run.
-  shows (Opus 5.6), 2026-12-31
+  shows (Opus 5.6, Low), 2026-12-31

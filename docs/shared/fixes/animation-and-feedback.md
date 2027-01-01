@@ -7397,7 +7397,7 @@ Question: a soldier or worker stopping, starting or turning goes over into the n
 - confirmed 2026-12-31, `0x142528230`: s = (now - begin) / (end - begin); weight = min(max(0, (1 - s) * from + s * to), 1). Linear, whole milliseconds.
 - confirmed 2026-12-31, `0x142528020`: each weight times the slot's own, divided by max(their sum, 0.0001 at `0x14632378c`).
 - Not read again: the two readers of the settings, the asset lists, the starter `0x1435c57b0`. Our program does not use any of it yet.
-- shows (Opus 5.6), 2026-12-31
+- shows (Opus 5.6, Low), 2026-12-31
 
 ### Old places marked (2026-12-31)
 - `ANNO117-OBJECT-CONDITION-BITS.md:5366` and `:7205`: calls `0x14042ead0` "float property reader" marked WRONG (int64 tag reader); line 7205 DeconstructionEffectDuration int64 ms confirmed.

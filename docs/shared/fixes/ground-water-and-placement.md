@@ -3611,7 +3611,7 @@ Question: the oil train shows as many wagons as the game gives it (asset 3 vs fo
   (`0x140c0ac60` to `0x140c0ac98`) and the kind of each wagon from its function 1 (`0x140c0ad28`). The distances between them are +0x624a8 and +0x624ac (`0x140c0af0e`).
 - UNKNOWN: who writes the -1, and whether that function 0 gives the count of the formula. Job 298 asks both. If yes, a load of 80 shows 4 wagons.
 - Our program: the oil train (`rust/files/src/trailers.rs`, not built by this) shows 3 until then. Finds it again: the class name `.?AVDTB`, the cast's source type.
-- shows (Opus 5.6), 2026-12-31
+- shows (Opus 5.6, Low), 2026-12-31
 
 ### (a) What `0x141100520` does from `0x1411008dd` to the end
 
