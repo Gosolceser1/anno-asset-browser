@@ -1,18 +1,21 @@
 //! "Export GLB…": the object on show as one file for other programs (export_glb in
 //! app/anno_asset_browser.py).
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use anno_export::{Flat, Order, Progress, made, proposed, write};
-use anno_files::cfg::Place;
+use anno_files::cfg::{Place, multiplied};
 use anno_files::game::Which;
 use anno_files::mounts::{Mount, Mounts};
 use anno_files::parts::{Around, Part, Parts, Wish, together, whole};
+use anno_files::rdm::{self, Model};
 use anno_files::scene::{SCENE, Stand};
 use anno_files::sequence::Play;
+use anno_files::street_bend::Bend;
 
 use super::State;
 use super::extract::usual_folder;
@@ -26,7 +29,7 @@ use crate::dice::Dice;
 use crate::laid_ground;
 use crate::plays::{Picks, model_named, takes_level};
 use crate::shelf::Shelf;
-use crate::streets::{Laid, Tiles};
+use crate::streets::{self, Laid, Tiles};
 
 const SMALL: u32 = 16;
 
@@ -146,6 +149,60 @@ fn flats(laid: &Laid) -> Vec<Flat> {
     laid.flats.iter().filter_map(one).collect()
 }
 
+/// What belongs to the streets and to no .cfg of an object, as in the picture (model.rs, `street`).
+fn on_streets(mounts: &[Mount], shelf: &Shelf, random: &dyn Fn() -> u32) -> Parts {
+    let around = Around { mounts, ..Around::default() };
+    let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random };
+    let mut found = whole("", &around, &wish, &shelf.game);
+    found.missing.retain(|own| !own.is_empty());
+    found
+}
+
+/// The pieces that are laid along a curve, as in the picture (model.rs, `bends`): each has a mesh of its own.
+fn bent(
+    all: &[(String, Bend)],
+    shelf: &Shelf,
+    random: &dyn Fn() -> u32,
+    lines: &mut Vec<String>,
+) -> (Vec<Parts>, Vec<(String, Rc<Model>)>) {
+    let mut meshes = Vec::new();
+    let mut read = HashMap::new();
+    let mut one = |(number, (cfg, bend)): (usize, &(String, Bend))| {
+        let (cfg, label) = (cfg.clone(), "a street".to_owned());
+        let mount = Mount { cfg, place: Place::default(), joint: None, label };
+        let mut found = on_streets(&[mount], shelf, random);
+        for (at, part) in found.all.iter_mut().enumerate() {
+            let place = std::mem::take(&mut part.place);
+            if part.mesh.is_empty() {
+                // INFERRED: a decal is not bent. It stands where its middle lies on the curve.
+                let [x, _, z] = bend.turned([0.0, 0.0, 1.0], place.position[2]);
+                let half = x.atan2(z) / 2.0;
+                part.place = Place {
+                    position: bend.place(place.position),
+                    rotation: multiplied([0.0, half.sin(), 0.0, half.cos()], place.rotation),
+                    ..place
+                };
+                continue;
+            }
+            let straight = read.entry(part.mesh.clone()).or_insert_with(|| {
+                // The second places on the textures come with the pieces, as for every mesh of the file.
+                rdm::read(&shelf.game.bytes(&part.mesh)?, true).map_err(|why| why.to_string())
+            });
+            match straight {
+                Ok(own) => {
+                    let name = format!("{} bend {number}.{at}", part.mesh.replace('.', " "));
+                    meshes.push((name.clone(), Rc::new(streets::bent(own, &place, bend))));
+                    part.mesh = name;
+                }
+                Err(why) => lines.push(format!("NOT DRAWN: {}: {why}", part.mesh)),
+            }
+        }
+        found
+    };
+    let parts = all.iter().enumerate().map(&mut one).collect();
+    (parts, meshes)
+}
+
 /// The quays and fences under objects side by side have one edge around them all, as in the
 /// picture (`Shelf::scene`).
 fn lays_the_ground(
@@ -203,21 +260,19 @@ fn ordered<T>(
     let dice = Dice::fixed(file);
     let streets = streets_of(of, shelf, &mut lines);
     let flats = flats(&streets);
+    let (bends, meshes) = bent(&streets.bends, shelf, &|| dice.roll(), &mut lines);
+    let bends = RefCell::new(bends);
     let parts = || {
         let own = of.parts(file, picks, shelf, &told).unwrap_or_default();
-        if streets.stands.is_empty() {
+        if streets.stands.is_empty() && bends.borrow().is_empty() {
             return own;
         }
-        // They belong to no .cfg of an object, as in the picture (model.rs, `street`).
-        let around = Around { mounts: &streets.stands, ..Around::default() };
-        let play = Play::default();
-        let wish = Wish { play, variant: 0, ground: 0.0, random: &|| dice.roll() };
-        let mut way = whole("", &around, &wish, game);
-        way.missing.retain(|own| !own.is_empty());
+        let mut way = vec![on_streets(&streets.stands, shelf, &|| dice.roll())];
+        way.append(&mut bends.borrow_mut()); // asked once, as `Order::parts` is
         // The export asks whether there are several objects: the streets come after them.
         let of: Vec<_> = own.all.iter().map(|own| own.object).collect();
         let next = of.iter().max().map_or(0, |own| own + 1);
-        let mut found = together(vec![own, way]);
+        let mut found = together(vec![own, together(way)]);
         let of = of.into_iter().chain(std::iter::repeat(next));
         found.all.iter_mut().zip(of).for_each(|(own, object)| own.object = object);
         found
@@ -234,6 +289,7 @@ fn ordered<T>(
         random: &|| dice.roll(),
         side,
         flats: &flats,
+        meshes: &meshes,
     };
     let made = does(&order)?;
     lines.extend(told.take());

@@ -539,6 +539,11 @@ the scene, which grows to the longest way.
   checked: a whole town (Blender's memory), a street that is mirrored or stretched.
 - OPEN: bends of the streets of Anno 117 (they come with `Piece.bend`), painted trees of a scene, and the rails of Anno 1800, whose picture is not the
   right one yet.
+- FIXED 2026-12-31: a bend of a street of Anno 117 is in the GLB and in Blender as one sees it in the window. Before, its pieces were left out. Each piece
+  that is laid along the curve goes in as a mesh of its own (`bent` in `app/src/desk/export.rs`, handed over as `Order::meshes`), made by the same function as
+  for the picture (`streets::bent`, `files/src/street_bend.rs`). CHECKED with the same scenes: Anno 117 202 pieces of the building, 8 files of the street,
+  4 bends of 4 pieces, none missing, none left over, difference 0.0000 m; Anno 1800 (no bends) as before, 0.0040 m. A decal of a bend is put at the
+  middle of its piece and not bent, as in the picture (INFERRED there). NOT checked: a bend with such a decal (this street has none), other streets.
 
 ## Every movement as an action (F60, step 5, 2026-12-31)
 

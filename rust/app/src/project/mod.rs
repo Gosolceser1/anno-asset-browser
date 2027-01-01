@@ -364,7 +364,10 @@ mod tests {
                 ends.map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
             };
             let mut worst = 0.0_f64;
-            let mut takes = |wanted: &Reach, name: &str| {
+            let nearest = |scene: &[Reach], wanted: &Reach| {
+                scene.iter().map(|own| far(own, wanted)).fold(f64::INFINITY, f64::min)
+            };
+            let mut takes = |scene: &mut Vec<Reach>, wanted: &Reach, name: &str| {
                 let near = (0..scene.len())
                     .min_by(|a, b| far(&scene[*a], wanted).total_cmp(&far(&scene[*b], wanted)));
                 let near = near.unwrap_or_else(|| panic!("{name}: no piece is left for it"));
@@ -374,7 +377,7 @@ mod tests {
                 scene.swap_remove(near);
             };
             let alone = reaches(&made(Default::default()).unwrap().0, &unmoved);
-            alone.iter().for_each(|own| takes(own, "the building"));
+            alone.iter().for_each(|own| takes(&mut scene, own, "the building"));
             let laid = shelf.lays_streets(&tiles).unwrap();
             assert!(laid.notes.is_empty(), "{:?}", laid.notes);
             for own in &laid.flats {
@@ -390,7 +393,7 @@ mod tests {
                 let ends = [low[0], high[0], low[2], high[2]];
                 let off = ends.iter().zip([0.0, 8.0, 0.0, 6.0]).map(|(a, b)| (a - b).abs());
                 assert!(off.fold(0.0, f64::max) < 1e-5, "{ends:?}");
-                takes(&(low, high), "the picture of the street");
+                takes(&mut scene, &(low, high), "the picture of the street");
             }
             for own in &laid.stands {
                 let mut place = own.place.matrix();
@@ -402,8 +405,51 @@ mod tests {
                     println!("  {}: nothing to see alone", own.cfg);
                     continue;
                 };
-                reaches(&one, &place).iter().for_each(|piece| takes(piece, &own.cfg));
+                reaches(&one, &place).iter().for_each(|piece| takes(&mut scene, piece, &own.cfg));
             }
+            let (mut bent, mut stiff) = (0, 0);
+            for (cfg, bend) in &laid.bends {
+                let Ok(one) = as_exported(&shelf, cfg) else { continue };
+                for (at, mesh) in &opened::read(&one).unwrap().pieces {
+                    // As the file has it, straight; its sides are changed back for the curve.
+                    let all: Vec<[f64; 3]> = mesh
+                        .positions
+                        .iter()
+                        .map(|own| {
+                            let own = anno_render::matrix::moved(at, own.map(f64::from));
+                            [-own[0], own[1], own[2]]
+                        })
+                        .collect();
+                    let around = |all: &mut dyn Iterator<Item = [f64; 3]>| {
+                        let mut own = ([f64::MAX; 3], [f64::MIN; 3]);
+                        for [x, y, z] in all {
+                            for (axis, at) in [-x, y, z].into_iter().enumerate() {
+                                (own.0[axis], own.1[axis]) =
+                                    (own.0[axis].min(at), own.1[axis].max(at));
+                            }
+                        }
+                        own
+                    };
+                    let along = around(&mut all.iter().map(|own| bend.place(*own)));
+                    // A decal stays flat and square, and stands where its middle lies.
+                    let whole = around(&mut all.iter().copied());
+                    let [x, y, z] = [0, 1, 2].map(|own| (whole.0[own] + whole.1[own]) / 2.0);
+                    let middle = bend.place([-x, y, z]);
+                    let as_it_is = around(&mut all.iter().map(|own| {
+                        let own = bend.turned([own[0] + x, own[1] - y, own[2] - z], z);
+                        [0, 1, 2].map(|axis| own[axis] + middle[axis])
+                    }));
+                    if nearest(&scene, &along) < 0.02 {
+                        bent += 1;
+                        takes(&mut scene, &along, cfg);
+                    } else {
+                        stiff += 1;
+                        takes(&mut scene, &as_it_is, cfg);
+                    }
+                }
+            }
+            println!("  {} bends: {bent} pieces bent, {stiff} decals", laid.bends.len());
+            assert_eq!(bent > 0, shelf.which() == Which::Anno117);
             let (flat, stand) = (laid.flats.len(), laid.stands.len());
             println!(
                 "{:?}: {} pieces of the building, {flat} pictures and {stand} files of the street, \
