@@ -6531,13 +6531,13 @@ scan elements from last (longest) to first:
     if maxLen >= elem.length: select it and stop
 if none selected:
     if vector is empty -> return (0,0)
-    if maxLen > 0.5*first.length or arg6 != 0: pick second element
+    if maxLen > 0.5*first.length or arg6 != 0: pick second element  (WRONG, 2026-12-31: the shortest piece; entries have 16 bytes, length at +8)
     else return (0,0)
 if arg7 != 0 and picked has a next neighbour:
     if maxLen/picked.length > next.length/maxLen: pick next
 return (cfgElem, picked.length)
 ```
-(For all kind-8 calls arg7=0, arg8=arg9=0, so it is "longest loaded straight piece with length ≤ maxLen; if none, second element when maxLen > half the shortest or fitFlag, else none".)
+(For all kind-8 calls arg7=0, arg8=arg9=0, so it is "longest loaded straight piece with length ≤ maxLen; if none, second element when maxLen > half the shortest or fitFlag, else none". (WRONG, 2026-12-31: the shortest piece; entries have 16 bytes, length at +8))
 
 **`_transition` piece at the midpoint** (`0x1423d5446..0x1423d57cc`): spawned only if **all**:
 - `(node.d8 & 0x20) == 0` (bit5 clear);
@@ -7509,7 +7509,7 @@ Details (PROVEN):
     keep element if (arg8 > len+arg9) OR (arg8 == 0) OR (frac= (len+arg9)/arg8 − floor(...); min(frac,1−frac) > 0.05)
     and then (maxLen >= len) -> select this element (jump out); else next shorter
   if no element selected:
-    if maxLen > 0.5*first.len OR arg6 != 0: pick second element (index 1)
+    if maxLen > 0.5*first.len OR arg6 != 0: pick second element (index 1)  (WRONG, 2026-12-31: the shortest piece; entries have 16 bytes, length at +8)
     else return none
   if arg7 != 0 and picked has a next neighbour:
     if maxLen/picked.len > next.len/maxLen: pick next
@@ -8014,7 +8014,7 @@ Viewer today (read-only): no 117 street tool/graph/node/edge/drag code in `rust/
 | `0x14355e2d0` (1828 B; `TryApplyPreview`) | Validates preview: sorts 24-B preview edges in `tool+0x98`, calls `0x142ed9120` to expand tile preview records, accounts `0x14573f5b0`, `0x1436cb9f0`, `0x1436cbe50`; flags `tool+0x158` | callers `0x14355df25` (direct), `0x143562ad1`; bytes `0x14355e5c4/e62b/e689` |
 | `0x1423d5b90` (960 B) | Graph piece spawner for `(N,suffix,edge)`: yaw `(φ_out−π/2) mod 2π`, quat; calls resolver `0x142486e10` with `arg6` requestedLen; appends 40-B record to `N+0x60` | call sites 12 in `0x1423d3c90`/`0x1423d4700`; call `0x1423d5d55` |
 | `0x142486e10` (705 B) | Resolves `(store,slot,tileset,suffix,transform,requestedLen)` to loaded cfg and spawns visual: suffix≥3 first entry; suffix 0..2 length match `<1e-4` with hash tie-break; `0x1425f4300` spawn | call sites listed in §B; bytes `0x14248704c`, `0x142486f06..003` |
-| `0x1423d6690` (391 B) | Length-fit in loaded suffix vector: longest length ≤ maxLen; fallback second element if `maxLen>0.5*first` or flag; optional 0.05-period filter unused here; returns cfg + length | callers `0x1423d527e` etc.; constants `0x14632388c` 0.05, `0x146323af0` 0.5 |
+| `0x1423d6690` (391 B) | Length-fit in loaded suffix vector: longest length ≤ maxLen; fallback second element if `maxLen>0.5*first` or flag (WRONG, 2026-12-31: the shortest piece; entries have 16 bytes, length at +8); optional 0.05-period filter unused here; returns cfg + length | callers `0x1423d527e` etc.; constants `0x14632388c` 0.05, `0x146323af0` 0.5 |
 | `0x1426f2540` (3845 B) | Reads `MeshGraphStyle` incl. `CrossingReplacements`, `ConnectionTool`, `PerSkinConfig` (used by tool only through block getter `0x14c52fc60`; tool does not read CrossingReplacements) | docs Job 201/218; getter block fields `+0x60..+0x84` | **[2026-12-31: `0x14c52fc60` is at/above `0x1478ed000` — NOT READ (above the line); old note lead only.]**
 | `0x140b256b0` (93 B) | Returns current CBuildModeManager (`thread[88]+0x1c0` vt3 check → `+0x1b0`), 0 if none; tool reads manager `+0x50/+0x58`, `+0x60`, `+0x880` for candidate branch selection | callers 291+; notes at `docs/.../ANNO117-OBJECT-CONDITION-BITS.md:2605` |
 

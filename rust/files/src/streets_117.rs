@@ -28,9 +28,11 @@ use crate::street_bend::{Bend, Lengths, Stretch};
 
 mod fan_rules;
 mod fans;
+mod nets;
 
 use fan_rules::Rule;
 use fans::{INNER, OUTER};
+use nets::{Gate, Net};
 
 /// The function that makes the list of the endings, from its first instruction on, and how long it is.
 const ENDINGS: (u64, &str, usize) = (
@@ -92,9 +94,6 @@ const STRAIGHT: usize = 0;
 /// `_o`: a set of pieces that has it uses it for 3 eighths. No street of the game does.
 const WIDE_BEND: usize = 18;
 const ALONE: usize = 22;
-/// The type of a net that is a street; the others have more rules, which are not read here.
-const STREET: &str = "Street";
-
 fn float(program: &Program, at: u64, code: &[u8], place: usize) -> Option<f64> {
     let way = i32::from_le_bytes(code.get(place..place + 4)?.try_into().ok()?);
     let from = (at + place as u64 + 4).checked_add_signed(way.into())?;
@@ -110,13 +109,15 @@ struct Numbers {
     /// The ending of the piece of each kind, and how wide each ending is.
     kinds: [u8; 8],
     widths: Vec<f64>,
+    /// The nets that each ending is loaded for, a bit each, and the row of this one.
+    masks: Vec<u8>,
+    net: Net,
+    /// How far a length may be from whole steps.
+    loose: f64,
     /// The ending of the piece in a gap of one eighth, of two .. eight; past the endings: none.
     corners: [usize; 8],
     /// The special cases beside a small triangle.
     rules: Vec<Rule>,
-    /// How far a row across a corner may reach, and how long a link has to be for one.
-    longest: f64,
-    long: f64,
     farther: f64,
     least: f64,
     part: f64,
@@ -128,7 +129,8 @@ struct Numbers {
 }
 
 impl Numbers {
-    fn read(game: &Game) -> Option<Self> {
+    /// Those of each net of the game, with its name.
+    fn read(game: &Game) -> Option<Vec<(String, Self)>> {
         let program = Program::open(&game.exe()).ok()?;
         let one = |(at, pattern): (u64, &str), place: usize| {
             let (at, code) = program.located(at, pattern)?;
@@ -159,24 +161,26 @@ impl Numbers {
         };
         let (scales, widths) = (table(25)?, table(45)?);
         let number = |at: u64| Some(f64::from(f32::from_le_bytes(program.exactly(at)?)));
-        // The first of a row of the table of nets is that of the streets: longest, long, scale.
-        let scale = number(scales)?;
-        let widths = (0..endings.len() as u64).map(|own| Some(number(widths + 4 * own)? * scale));
+        let widths = (0..endings.len() as u64).map(|own| number(widths + 4 * own));
         let corners = program.located(CORNERS.0, CORNERS.1)?.1;
         let corners = u32::from_le_bytes(corners.get(12..16)?.try_into().ok()?);
         let corners: [u8; 8] = program.exactly(program.base + u64::from(corners))?;
         let mut kinds = [0; 8];
         kinds[..4].copy_from_slice(&code[3..7]);
         kinds[4..].copy_from_slice(&code[10..14]);
-        Some(Self {
+        let (masks, loose) = nets::loads(&program, endings.len())?;
+        // The width is the third number of a row.
+        let nets = nets::read(&program, game, scales - 8)?;
+        let all = Self {
             endings,
+            masks,
+            loose,
+            net: Net::default(),
             eighths: eighths?.try_into().ok()?,
             kinds,
             corners: corners.map(usize::from),
             rules: fan_rules::read(&program)?,
             widths: widths.collect::<Option<_>>()?,
-            longest: number(scales - 8)?,
-            long: number(scales - 4)?,
             farther: one(FARTHER, 4)?,
             least: one(LEAST, 4)?,
             part: one(PART, 12)?,
@@ -185,7 +189,12 @@ impl Numbers {
             shortest: one(SHORTEST, 9)?,
             half: one(HALF, 4)?,
             square: one(SQUARE, 10)?,
-        })
+        };
+        let of = |(name, net): (String, Net)| {
+            let widths = all.widths.iter().map(|own| own * net.scale).collect();
+            (name, Self { net, widths, ..all.clone() })
+        };
+        Some(nets.into_iter().map(of).collect())
     }
 
     /// How many eighths of a turn an *angle* is; 0 and 8 are the same.
@@ -216,6 +225,9 @@ impl Set {
             else {
                 continue;
             };
+            if !numbers.loads(place) {
+                continue;
+            }
             let digits = before.get(before.len().saturating_sub(2)..).unwrap_or_default();
             let length = digits.parse::<u32>().map_or(0.0, |own| f64::from(own) * numbers.unit);
             all[place].push((length, name.to_owned()));
@@ -231,20 +243,32 @@ impl Set {
     }
 
     /// The straight piece with that *ending* for a way of which so much is *free*. *must*: one has to be there, however short the way is.
-    fn fits(&self, ending: usize, free: f64, must: bool, shortest: f64) -> Option<&(f64, String)> {
+    /// *goes*: whether a length may be used at all.
+    fn fits(
+        &self,
+        ending: usize,
+        free: f64,
+        (must, shortest): (bool, f64),
+        goes: impl Fn(f64) -> bool,
+    ) -> Option<&(f64, String)> {
         let all = self.all.get(ending)?;
         // Lengths are sums of the game's small numbers, which are a little off.
-        let long = all.iter().rev().find(|own| own.0 <= free + 1e-5);
+        let long = all.iter().rev().find(|own| own.0 <= free + 1e-5 && goes(own.0));
         long.or_else(|| all.first().filter(|own| must || free > own.0 * shortest))
             .filter(|own| own.0 > 0.0)
     }
 }
 
-/// What the settings say of one street.
+/// What the settings say of one street, wall, hedge ..
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Street {
     /// The skins, 0 for none, and the folder with the pieces of each.
     sets: Vec<(i64, String)>,
+    /// The place of its net in `Streets::nets`.
+    net: usize,
+    gate: Option<Gate>,
+    /// What the game shows of it on the mouse, before it is pulled.
+    preview: String,
 }
 
 /// A piece, with where it stands; x and z in tiles.
@@ -271,11 +295,11 @@ pub struct Way {
     pub notes: Vec<String>,
 }
 
-/// All streets of the game.
+/// All streets of the game, and its other nets: walls, hedges, aqueducts ..
 #[derive(Default)]
 pub struct Streets {
-    /// None: NOT FOUND in the program, and nothing is laid.
-    numbers: Option<Numbers>,
+    /// By their names. None: NOT FOUND in the program, and nothing is laid.
+    nets: Vec<(String, Numbers)>,
     /// None: NOT FOUND in the shader, and the pieces across a corner stand on a straight line.
     lengths: Option<Lengths>,
     all: HashMap<i64, (Street, Set)>,
@@ -290,6 +314,7 @@ enum Kind {
     Row,
     Alone,
     Fan,
+    Nothing,
 }
 
 struct Arm {
@@ -427,7 +452,10 @@ impl Numbers {
     }
 
     /// What a node becomes: 0x1423cfcd0, for a street.
-    fn kind(&self, all: &[Knot], own: &Knot, has_wide_bend: bool) -> Kind {
+    fn kind(&self, all: &[Knot], own: &Knot, (has_wide_bend, is_gate): (bool, bool)) -> Kind {
+        if !self.loads(self.corners[0]) {
+            return self.kind_of_net(all, own, (has_wide_bend, is_gate));
+        }
         let gaps = self.gaps(own);
         let is_filled = (0..gaps.len()).any(|at| gaps[at] == 2 && self.is_square(all, own, at));
         // The game counts from 0 for one eighth and has 7 for none.
@@ -437,7 +465,7 @@ impl Numbers {
             0 => Kind::Alone,
             1 => Kind::Piece(6, 0),
             2 => {
-                let is_short = own.arms.iter().any(|own| self.long > 0.5 * own.long);
+                let is_short = own.arms.iter().any(|own| self.net.long > 0.5 * own.long);
                 let is_wide = has_wide_bend && many(3) == 1;
                 match gaps[0] {
                     _ if is_wide && !is_filled => Kind::Piece(2, 1 - place(3)),
@@ -457,8 +485,14 @@ impl Numbers {
         }
     }
 
-    /// How far each of its links is taken by the piece of a node (0x1423d5f50, 0x1423d5830).
+    /// How far each of its links is taken by a node, in whole steps where its net goes by them.
     fn takes(&self, all: &[Knot], own: usize, kind: Kind) -> Vec<f64> {
+        let found = self.covers(all, own, kind).into_iter().zip(&all[own].arms);
+        found.map(|(own, arm)| self.stepped(own, arm.way)).collect()
+    }
+
+    /// How far the piece of a node itself reaches on each of its links (0x1423d5f50, 0x1423d5830).
+    fn covers(&self, all: &[Knot], own: usize, kind: Kind) -> Vec<f64> {
         let arms = &all[own].arms;
         match kind {
             Kind::Piece(kind, _) => {
@@ -466,7 +500,7 @@ impl Numbers {
                 vec![self.widths.get(ending).copied().unwrap_or(0.0); arms.len()]
             }
             Kind::Halves => vec![self.widths[STRAIGHT]; arms.len()],
-            Kind::Alone => vec![0.0; arms.len()],
+            Kind::Alone | Kind::Nothing => vec![0.0; arms.len()],
             Kind::Fan => {
                 let gaps = self.all_gaps(all, &all[own]);
                 let before = |at: usize| gaps[fans::before(at, gaps.len())].takes[1];
@@ -481,7 +515,11 @@ impl Numbers {
                         && (gaps[at] == 1 || gaps[(at + gaps.len() - 1) % gaps.len()] == 1);
                     let own = arm.long * self.part;
                     let own = if is_near { own.min(arm.long - self.kept) } else { own };
-                    own.min(self.longest)
+                    let own = own.min(self.net.longest);
+                    match self.step(arm.way) {
+                        0.0 => own,
+                        step => (own / step).floor() * step,
+                    }
                 };
                 let found: Vec<f64> = arms.iter().map(one).collect();
                 let is_little = found.iter().any(|own| *own <= self.least);
@@ -500,26 +538,29 @@ impl Streets {
         let rest = inherited::default(&rest, "defaultvalues", NAME);
         let mut assets = Assets::read(text, b"<TileSetCfgFolder>")?;
         assets.with_templates(&usual, |_| true);
-        let mut found =
-            Self { numbers: Numbers::read(game), lengths: Lengths::read(game), ..Self::default() };
-        let Some(numbers) = &found.numbers else { return Some(found) };
+        let mut found = Self { nets: Numbers::read(game).unwrap_or_default(), ..Self::default() };
+        found.lengths = Lengths::read(game);
         for line in assets.with_tag() {
             let Some(own) = assets.whole(&line, &[NAME], &usual) else { continue };
             let kind = Some(own.value("meshgraphtype")).filter(|own| !own.is_empty());
             let kind = kind.or_else(|| rest.map(|own| own.value("meshgraphtype")));
-            if kind != Some(STREET) {
+            let Some(net) = found.nets.iter().position(|own| Some(own.0.as_str()) == kind) else {
                 continue;
-            }
+            };
             let one = |own: &Node| {
                 let folder = own.value("tilesetcfgfolder");
                 let skin = own.value("skinguid").trim().parse().unwrap_or(0);
                 (!folder.is_empty()).then(|| (skin, resolved("", folder)))
             };
-            let skins = own.child("perskinconfig").into_iter().flat_map(|own| &own.children);
-            let sets: Vec<(i64, String)> = skins.filter_map(one).collect();
+            let skins = || own.child("perskinconfig").into_iter().flat_map(|own| &own.children);
+            let preview = skins().map(|own| own.value("filepath1x1preview"));
+            let preview = preview.into_iter().find(|own| !own.is_empty());
+            let preview = preview.map(|own| resolved("", own)).unwrap_or_default();
+            let sets: Vec<(i64, String)> = skins().filter_map(one).collect();
             let Some((_, folder)) = sets.first() else { continue };
-            let set = Set::read(folder, numbers, game);
-            found.all.insert(line[0], (Street { sets }, set));
+            let set = Set::read(folder, &found.nets[net].1, game);
+            let gate = Gate::of(&own);
+            found.all.insert(line[0], (Street { sets, net, gate, preview }, set));
         }
         Some(found)
     }
@@ -536,27 +577,68 @@ impl Streets {
         self.all.get(&street).map_or(&[], |own| &own.0.sets)
     }
 
+    /// The number of the net that a street is of: only links of one net meet.
+    pub fn net(&self, street: i64) -> Option<usize> {
+        Some(self.all.get(&street)?.0.net)
+    }
+
+    /// Whether a gate stands on its links instead of straight pieces.
+    pub fn is_gate(&self, street: i64) -> bool {
+        self.all.get(&street).is_some_and(|own| own.0.gate.is_some())
+    }
+
     /// The pieces along *links*. Those that touch have to be asked for together.
     pub fn lay(&self, links: &[Link]) -> Way {
         let mut found = Way::default();
         let mut notes = HashSet::new();
-        let Some(numbers) = &self.numbers else {
+        if self.nets.is_empty() {
             found.notes.push("how a street of Anno 117 is laid is NOT FOUND in its program".into());
             return found;
-        };
+        }
         let is_known = |own: &&Link| self.all.contains_key(&own.street);
         for own in links.iter().filter(|own| !is_known(own)) {
             notes.insert(format!("the street {} has no pieces in the settings", own.street));
         }
-        let links = cut(&links.iter().filter(is_known).copied().collect::<Vec<_>>());
+        for (net, (_, numbers)) in self.nets.iter().enumerate() {
+            let its = |own: &&Link| self.net(own.street) == Some(net);
+            let links: Vec<Link> = links.iter().filter(its).copied().collect();
+            if !links.is_empty() {
+                self.lay_net(numbers, &links, &mut found, &mut notes);
+            }
+        }
+        found.notes = notes.into_iter().collect();
+        found.notes.sort();
+        found
+    }
+
+    /// The gate on a link, when it is long enough for it.
+    fn gate(&self, own: &Link) -> Option<&Gate> {
+        let gate = self.all[&own.street].0.gate.as_ref()?;
+        let long = apart(own.from, own.to);
+        (long > SAME && gate.long.is_none_or(|own| own <= long + SAME)).then_some(gate)
+    }
+
+    fn lay_net(
+        &self,
+        numbers: &Numbers,
+        links: &[Link],
+        found: &mut Way,
+        notes: &mut HashSet<String>,
+    ) {
+        let links = cut(links);
         let (knots, ends) = knots(&links);
         let set = |street: i64| &self.all[&street].1;
         // The street of each node, what it is, and how much of its links its piece takes.
         let mut own_streets = vec![0; knots.len()];
-        for (own, ends) in links.iter().zip(&ends).rev() {
+        let folder = |street: i64| self.all[&street].0.sets.first().map(|own| &own.1);
+        // INFERRED: beside a gate the piece is that of the wall that the gate is set into.
+        let (gates, rest): (Vec<_>, Vec<_>) =
+            links.iter().zip(&ends).rev().partition(|own| self.gate(own.0).is_some());
+        for (own, ends) in gates.into_iter().chain(rest) {
             for end in ends {
                 let before = std::mem::replace(&mut own_streets[*end], own.street);
-                if before != 0 && before != own.street {
+                let is_set_in = self.is_gate(before) != self.is_gate(own.street);
+                if before != 0 && !is_set_in && folder(before) != folder(own.street) {
                     notes.insert(
                         "two streets meet: which one gives the piece there is not known".into(),
                     );
@@ -566,7 +648,10 @@ impl Streets {
         let kinds: Vec<Kind> = knots
             .iter()
             .zip(&own_streets)
-            .map(|(own, street)| numbers.kind(&knots, own, set(*street).first(WIDE_BEND).is_some()))
+            .map(|(own, street)| {
+                let is_gate = own.arms.iter().any(|own| self.gate(&links[own.link]).is_some());
+                numbers.kind(&knots, own, (set(*street).first(WIDE_BEND).is_some(), is_gate))
+            })
             .collect();
         if self.lengths.is_none() && kinds.contains(&Kind::Row) {
             let why = "how a bend is laid is NOT FOUND in the shader: its pieces stand straight";
@@ -576,6 +661,9 @@ impl Streets {
             (0..knots.len()).map(|own| numbers.takes(&knots, own, kinds[own])).collect();
         for (at, own) in knots.iter().enumerate() {
             let (street, set) = (own_streets[at], set(own_streets[at]));
+            for (cfg, place) in numbers.up_to_steps(&knots, at, kinds[at], set) {
+                found.pieces.push(Piece { street, cfg, place, bend: None });
+            }
             let mut puts = |ending: usize, cfg: Option<&str>, place: Place| match cfg {
                 Some(cfg) => {
                     found.pieces.push(Piece { street, cfg: cfg.into(), place, bend: None });
@@ -586,11 +674,19 @@ impl Streets {
                 }
             };
             match kinds[at] {
-                Kind::Alone => puts(
-                    ALONE,
-                    set.first(ALONE),
-                    Place { position: [own.at[0], 0.0, own.at[1]], ..Place::default() },
-                ),
+                Kind::Nothing => {}
+                // Only streets and canals have a piece for that. INFERRED for the others: what hangs on
+                // the mouse stays there; of a gate the gate itself, for its picture is a bush.
+                Kind::Alone => {
+                    let of = &self.all[&street].0;
+                    let shown = of.gate.as_ref().map(|own| own.cfg(0.0));
+                    let shown = shown.or(Some(of.preview.as_str()).filter(|own| !own.is_empty()));
+                    puts(
+                        ALONE,
+                        set.first(ALONE).or(shown.filter(|_| !numbers.loads(numbers.corners[0]))),
+                        Place { position: [own.at[0], 0.0, own.at[1]], ..Place::default() },
+                    );
+                }
                 Kind::Piece(kind, arm) => {
                     let ending = usize::from(numbers.kinds[kind]);
                     puts(ending, set.first(ending), stands(own.at, own.arms[arm].way));
@@ -611,7 +707,7 @@ impl Streets {
                     let row = Row { from, to, first: 0.0, last };
                     let mut all = Vec::new();
                     let whole =
-                        row.fills((set, STRAIGHT), numbers.shortest, true, |cfg, place, begins| {
+                        row.fills((set, STRAIGHT), (numbers, 0.0), true, |cfg, place, begins| {
                             all.push((cfg.to_owned(), place, begins));
                         });
                     if whole <= 0.0 {
@@ -648,7 +744,8 @@ impl Streets {
                             continue;
                         };
                         let free = half.to - half.from;
-                        let Some((size, cfg)) = set.fits(half.ending, free, true, 0.0) else {
+                        let Some((size, cfg)) = set.fits(half.ending, free, (true, 0.0), |_| true)
+                        else {
                             continue;
                         };
                         let from = if half.is_back { half.to } else { half.from };
@@ -665,6 +762,14 @@ impl Streets {
             }
         }
         for (link, (own, [from, to])) in links.iter().zip(&ends).enumerate() {
+            let way = (own.to[1] - own.from[1]).atan2(own.to[0] - own.from[0]);
+            if let Some(gate) = self.gate(own) {
+                let there =
+                    [0, 1].map(|at| own.from[at] + (own.to[at] - own.from[at]) * gate.place);
+                let (street, cfg) = (own.street, gate.cfg(way).into());
+                found.pieces.push(Piece { street, cfg, place: stands(there, way), bend: None });
+                continue;
+            }
             let take = |knot: usize| {
                 let arm = knots[knot].arms.iter().position(|own| own.link == link)?;
                 let own = taken[knot][arm];
@@ -682,7 +787,7 @@ impl Streets {
             let inner = [*from, *to].map(|knot| {
                 let own = &knots[knot];
                 let arm = own.arms.iter().position(|own| own.link == link);
-                arm.is_some_and(|arm| numbers.is_inside(&knots, own, arm))
+                arm.is_some_and(|arm| numbers.loads(INNER) && numbers.is_inside(&knots, own, arm))
             });
             let sides = match inner {
                 [false, false] => vec![(STRAIGHT, false)],
@@ -696,7 +801,7 @@ impl Streets {
                 let mut all = Vec::new();
                 let end = row.fills(
                     (set(own.street), ending),
-                    numbers.shortest,
+                    (numbers, numbers.step(way)),
                     false,
                     |cfg, place, at| {
                         all.push((cfg.to_owned(), place, at));
@@ -710,7 +815,6 @@ impl Streets {
                 let least = (are_least, numbers.least);
                 let stretch = lengths.map(|all| (all, Stretch::of(all, [first, last], end, least)));
                 for ((cfg, mut place, at), size) in all.into_iter().zip(sizes) {
-                    let way = (own.to[1] - own.from[1]).atan2(own.to[0] - own.from[0]);
                     let at = if is_back { at + size } else { at };
                     if ending != STRAIGHT {
                         let part = at / long;
@@ -732,9 +836,6 @@ impl Streets {
                 }
             }
         }
-        found.notes = notes.into_iter().collect();
-        found.notes.sort();
-        found
     }
 }
 
@@ -751,7 +852,7 @@ impl Row {
     fn fills(
         &self,
         (set, ending): (&Set, usize),
-        shortest: f64,
+        (numbers, step): (&Numbers, f64),
         must: bool,
         mut puts: impl FnMut(&str, Place, f64),
     ) -> f64 {
@@ -760,7 +861,11 @@ impl Row {
         let mut at = self.first;
         while self.last - at > SAME {
             let must = must || at == self.first;
-            let Some((size, cfg)) = set.fits(ending, self.last - at, must, shortest) else { break };
+            let free = self.last - at;
+            let goes = |long: f64| numbers.goes_with(long, step);
+            let Some((size, cfg)) = set.fits(ending, free, (must, numbers.shortest), goes) else {
+                break;
+            };
             let there = [self.from[0] + at * way[0], self.from[1] + at * way[1]];
             puts(cfg, stands(there, way[1].atan2(way[0])), at);
             at += size;
@@ -787,8 +892,9 @@ mod tests {
             corners: [11, 5, 6, 27, 7, 8, 9, 10],
             rules: rules(),
             widths,
-            longest: 1.5,
-            long: 1.0,
+            masks: vec![1; ALONE + 1],
+            net: Net { longest: 1.5, long: 1.0, scale: 1.0, marks: 0, bit: 1 },
+            loose: 0.05,
             farther: 0.02,
             least: 0.1,
             part: 0.5,
@@ -844,7 +950,7 @@ mod tests {
             if game.which != Which::Anno117 {
                 continue;
             }
-            let found = Numbers::read(&game).expect("NOT FOUND").rules;
+            let found = Numbers::read(&game).expect("NOT FOUND").swap_remove(0).1.rules;
             for (at, (own, by_hand)) in found.iter().zip(rules()).enumerate() {
                 println!("{at}: {own:?}");
                 assert_eq!(*own, by_hand, "rule {at}");
@@ -915,7 +1021,7 @@ mod tests {
         let all = shapes();
         let own = &all.iter().find(|own| own.0 == name).unwrap().1;
         let knots = knots(&cut(&links(own, 1))).0;
-        knots.iter().map(|own| numbers().kind(&knots, own, false)).collect()
+        knots.iter().map(|own| numbers().kind(&knots, own, (false, false))).collect()
     }
 
     #[test]
@@ -942,7 +1048,7 @@ mod tests {
         let row = |first: f64, last: f64| {
             let mut found = Vec::new();
             let row = Row { from: [0.0, 0.0], to: [0.0, 9.0], first, last };
-            row.fills((&set, STRAIGHT), 0.5, false, |cfg, place, _| {
+            row.fills((&set, STRAIGHT), (&numbers(), 0.0), false, |cfg, place, _| {
                 found.push((cfg.into(), place.position[2]));
             });
             found
@@ -1018,7 +1124,7 @@ mod tests {
             let all = Streets::read(&text, &game).unwrap();
             let mut known = HashMap::<String, Vec<[[f64; 2]; 3]>>::new();
             let mut bare = Vec::new();
-            for street in all.all() {
+            for street in all.all().into_iter().filter(|own| all.net(*own) == Some(0)) {
                 for (name, lines) in shapes() {
                     let way = all.lay(&links(&lines, street));
                     let over = covered(&way, &game, &mut known, FINE);
@@ -1036,11 +1142,83 @@ mod tests {
             assert!(!all.all().is_empty(), "no street is laid: what does the log say?");
             bare.iter().for_each(|own| println!("  bare: {own:?} tiles"));
             // What the shipped meshes leave open between them: most have slits of their own.
-            // The crossing of some quays ships without its middle, the `_t` of the same set has one.
-            let is_shipped = |own: &str| ["X", "all eight"].contains(&own);
-            let wide =
-                bare.iter().filter(|own| own.2 > 0.3 && !is_shipped(own.1)).collect::<Vec<_>>();
+            // A bridge ships straight pieces and an end, and none for a crossing.
+            let has_crossing = |street: i64| {
+                let (own, set) = &all.all[&street];
+                let endings = &all.nets[own.net].1.endings;
+                let at = endings.iter().position(|own| own.starts_with("_x")).unwrap();
+                set.first(at).is_some()
+            };
+            let is_shipped = |own: &(i64, &str, f64)| {
+                ["X", "all eight"].contains(&own.1) && !has_crossing(own.0)
+            };
+            let wide = bare.iter().filter(|own| own.2 > 0.3 && !is_shipped(own));
+            let wide = wide.collect::<Vec<_>>();
             assert!(wide.is_empty(), "{wide:?}");
+        }
+    }
+
+    /// Every wall, hedge, aqueduct and canal in every shape: the way is covered from end to end, and where it is not it says
+    /// so. The gates stand in the middle of theirs. With ANNO_STREET that one is drawn as letters.
+    #[test]
+    #[ignore = "needs the game: ANNO_117"]
+    fn walls_and_hedges_close() {
+        const FINE: f64 = 20.0;
+        let drawn: Option<i64> = std::env::var("ANNO_STREET").ok().map(|own| own.parse().unwrap());
+        let game = Game::open(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
+        let text = game.bytes(catalogue::sources(game.which).assets).unwrap();
+        let all = Streets::read(&text, &game).unwrap();
+        for (name, own) in &all.nets {
+            println!("NET {name}: {:?}", own.net);
+        }
+        let mut known = HashMap::<String, Vec<[[f64; 2]; 3]>>::new();
+        for street in all.all().into_iter().filter(|own| all.net(*own) != Some(0)) {
+            let (own, _) = &all.all[&street];
+            let net = &all.nets[own.net].0;
+            println!("== {street} {net} {} gate {:?}", own.sets[0].1, own.gate);
+            if let Some(gate) = &own.gate {
+                for cfg in [Some(&gate.cfg(0.0).to_owned()), None].into_iter().flatten() {
+                    let own = from_above(cfg, &game);
+                    let ends = |axis: usize| {
+                        let all = || own.iter().flatten().map(move |own| own[axis]);
+                        [all().fold(9.0, f64::min), all().fold(-9.0, f64::max)]
+                    };
+                    println!("   the gate is {:.2?} by {:.2?}", ends(0), ends(1));
+                }
+            }
+            for (name, lines) in shapes() {
+                let links = links(&lines, street);
+                let way = all.lay(&links);
+                let over = covered(&way, &game, &mut known, FINE);
+                let (mut bare, mut many) = (0, 0);
+                for own in cut(&links) {
+                    let long = apart(own.from, own.to);
+                    for step in 0..=(long * 10.0) as i32 {
+                        let part = if long > 0.0 { f64::from(step) / 10.0 / long } else { 0.0 };
+                        let at = [0, 1].map(|at| own.from[at] + (own.to[at] - own.from[at]) * part);
+                        let [x, z] = at.map(|own| (own * FINE).floor() as i32);
+                        let is_there =
+                            (-2..=2).any(|a| (-2..=2).any(|b| over.contains_key(&[x + a, z + b])));
+                        many += 1;
+                        bare += usize::from(!is_there);
+                    }
+                }
+                println!(
+                    "   {name}: {} pieces, bare {bare} of {many} {:?}",
+                    way.pieces.len(),
+                    way.notes
+                );
+                if drawn == Some(street) {
+                    for own in &way.pieces {
+                        println!(
+                            "      {} {:?}",
+                            own.cfg.rsplit('/').next().unwrap(),
+                            own.place.position
+                        );
+                    }
+                    draw(&over);
+                }
+            }
         }
     }
 

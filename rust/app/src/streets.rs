@@ -111,8 +111,9 @@ fn look(cfg: &str, game: &Game) -> Option<(Material, [f64; 3])> {
 }
 
 /// The ways between *tiles* that touch: a side or, where no side leads there, a corner. Straight on it is one way, as long as
-/// the street stays the same. A tile alone is a way to itself.
-fn links(tiles: &BTreeMap<[i64; 2], i64>) -> Vec<Link> {
+/// the street stays the same. A tile alone is a way to itself. A gate reaches from the tile before it to the one after it, whether
+/// something lies there or not: each that is shipped is made for two tiles. In a row of them every second tile has one.
+fn links(tiles: &BTreeMap<[i64; 2], i64>, is_gate: impl Fn(i64) -> bool) -> Vec<Link> {
     let is_there = |own: [i64; 2]| tiles.contains_key(&own);
     let goes = |[x, z]: [i64; 2], [a, b]: [i64; 2]| {
         let to = [x + a, z + b];
@@ -121,6 +122,7 @@ fn links(tiles: &BTreeMap<[i64; 2], i64>) -> Vec<Link> {
             .then_some(same)
             .filter(|_| a == 0 || b == 0 || !is_there([x + a, z]) && !is_there([x, z + b]))
     };
+    let is_gate = |own: [i64; 2]| tiles.get(&own).is_some_and(|own| is_gate(*own));
     let middle = |own: [i64; 2]| own.map(|own| own as f64 + 0.5);
     let mut found = Vec::new();
     let mut linked = BTreeSet::new();
@@ -129,15 +131,34 @@ fn links(tiles: &BTreeMap<[i64; 2], i64>) -> Vec<Link> {
             let step = |many: i64| [at[0] + many * way[0], at[1] + many * way[1]];
             let Some(is_same) = goes(at, way) else { continue };
             linked.extend([at, step(1)]);
-            // One that goes on from the tile before is in the way of that one.
-            if is_same && goes(step(-1), way) == Some(true) {
+            // One that goes on from the tile before is in the way of that one, and so is the one behind a gate.
+            let is_before = goes(step(-1), way).is_some();
+            if is_before && is_gate(at) || is_same && goes(step(-1), way) == Some(true) {
                 continue;
             }
             let mut last = 1;
-            while is_same && goes(step(last), way) == Some(true) {
+            while let Some(is_same) = goes(step(last), way)
+                && (is_same && tiles[&step(1)] == street && !is_gate(at) || is_gate(step(last)))
+            {
                 last += 1;
             }
-            found.push(Link { from: middle(at), to: middle(step(last)), street });
+            if !is_gate(at) && !is_gate(step(1)) {
+                found.push(Link { from: middle(at), to: middle(step(last)), street });
+                continue;
+            }
+            let first = -i64::from(is_gate(at));
+            let until = last + i64::from(is_gate(step(last)));
+            let link = |from: i64, to: i64, street| Link {
+                from: middle(step(from)),
+                to: middle(step(to)),
+                street,
+            };
+            let street = if is_gate(at) { tiles[&at] } else { tiles[&step(1)] };
+            let pairs = (first..until - 1).step_by(2);
+            found.extend(pairs.map(|own| link(own, own + 2, street)));
+            let beside = [at, step(last)].into_iter().find(|own| !is_gate(*own));
+            let rest = beside.filter(|_| (until - first) % 2 == 1);
+            found.extend(rest.map(|own| link(until - 1, until, tiles[&own])));
         }
     }
     let alone = tiles.iter().filter(|own| !linked.contains(own.0));
@@ -178,7 +199,13 @@ impl Streets {
                 flat(own.lay(&tiles.collect(), game), off, game)
             }
             Self::Anno117(own) => {
-                let way = own.lay(&links(&tiles.collect()));
+                // Only what is of one net meets: a hedge does not grow out of a street.
+                let mut nets: BTreeMap<_, BTreeMap<[i64; 2], i64>> = BTreeMap::new();
+                for (at, street) in tiles {
+                    nets.entry(own.net(street)).or_default().insert(at, street);
+                }
+                let all = nets.values().flat_map(|all| links(all, |street| own.is_gate(street)));
+                let way = own.lay(&all.collect::<Vec<_>>());
                 let mut found = Laid { notes: way.notes, ..Laid::default() };
                 for own in way.pieces {
                     match own.bend {
@@ -266,7 +293,7 @@ mod tests {
 
     #[test]
     fn straight_on_is_one_way() {
-        let lay = |own: &[[i64; 2]]| links(&own.iter().map(|own| (*own, 7)).collect());
+        let lay = |own: &[[i64; 2]]| links(&own.iter().map(|own| (*own, 7)).collect(), |_| false);
         let ends = |own: &[Link]| own.iter().map(|own| (own.from, own.to)).collect::<Vec<_>>();
         assert_eq!(ends(&lay(&[[0, 0]])), [([0.5, 0.5], [0.5, 0.5])]);
         assert_eq!(ends(&lay(&[[0, 0], [1, 0], [2, 0]])), [([0.5, 0.5], [2.5, 0.5])]);
@@ -275,8 +302,19 @@ mod tests {
         assert_eq!(ends(&lay(&[[0, 0], [1, 1], [2, 2]])), [([0.5, 0.5], [2.5, 2.5])]);
         assert_eq!(ends(&lay(&[[0, 1], [1, 0]])), [([0.5, 1.5], [1.5, 0.5])]);
         // Another street begins where the first one ends.
-        let two = links(&BTreeMap::from([([0, 0], 7), ([1, 0], 7), ([2, 0], 8), ([3, 0], 8)]));
-        assert_eq!(two.iter().map(|own| own.street).collect::<Vec<_>>(), [7, 7, 8]);
+        let row = |own: &[i64]| -> Vec<_> {
+            let tiles = own.iter().enumerate().map(|(at, own)| ([at as i64, 0], *own)).collect();
+            let all = links(&tiles, |own| own == 9);
+            all.iter().map(|own| (own.from[0] - 0.5, own.to[0] - 0.5, own.street)).collect()
+        };
+        assert_eq!(row(&[7, 7, 8, 8]), [(0.0, 1.0, 7), (1.0, 2.0, 7), (2.0, 3.0, 8)]);
+        // A gate (9) has a way of its own from tile to tile beside it, also at an end.
+        assert_eq!(row(&[7, 7, 9, 7]), [(0.0, 1.0, 7), (1.0, 3.0, 9)]);
+        assert_eq!(row(&[7, 9, 7, 7]), [(0.0, 2.0, 9), (2.0, 3.0, 7)]);
+        assert_eq!(row(&[7, 9, 9, 7]), [(0.0, 2.0, 9), (2.0, 3.0, 7)]);
+        assert_eq!(row(&[7, 9, 9, 9, 7]), [(0.0, 2.0, 9), (2.0, 4.0, 9)]);
+        assert_eq!(row(&[9, 7, 7]), [(-1.0, 1.0, 9), (1.0, 2.0, 7)]);
+        assert_eq!(row(&[7, 9]), [(0.0, 2.0, 9)]);
     }
 
     /// Both games: each tile of a street lies where the scene says, with the cell of its picture worked out by hand.
