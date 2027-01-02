@@ -3,6 +3,7 @@
 //! the scene, so that it is saved, undone and arranged as one.
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::field_looks::Built;
@@ -401,6 +402,21 @@ pub(super) struct HandModel {
     cfg: String,
     session: Arc<()>,
     model: Result<Box<crate::model::Model>, String>,
+    retire: bool,
+}
+
+/// The desk sends one job at a time. Dropping the only sender ends the reader after
+/// the current job and releases its thread-local people, mounts and unit data.
+fn reader(mut read: impl FnMut(String) + Send + 'static) -> Result<Sender<String>, String> {
+    let (send, jobs) = channel();
+    std::thread::Builder::new()
+        .spawn(move || {
+            for cfg in jobs {
+                read(cfg);
+            }
+        })
+        .map_err(|why| format!("Could not start the preview reader: {why}"))?;
+    Ok(send)
 }
 
 /// A failed preview waits for an explicit choice, even when the mouse keeps moving.
@@ -408,26 +424,73 @@ pub(super) struct HandModel {
 struct HandReads {
     shelf: std::sync::Weak<Shelf>,
     session: Arc<()>,
-    busy: HashSet<String>,
+    worker: Option<Sender<String>>,
+    busy: Option<String>,
+    next: Option<String>,
     failed: HashSet<String>,
 }
 
 impl HandReads {
     fn begin(&mut self, cfg: &str) -> Option<Arc<()>> {
-        if self.failed.contains(cfg) || !self.busy.insert(cfg.to_owned()) {
+        self.next = None;
+        if self.failed.contains(cfg) {
             return None;
         }
+        if let Some(own) = &self.busy {
+            self.next = (own != cfg).then(|| cfg.to_owned());
+            return None;
+        }
+        self.busy = Some(cfg.to_owned());
         Some(self.session.clone())
     }
 
     fn finish(&mut self, cfg: &str, session: &Arc<()>, failed: bool) -> bool {
-        if !Arc::ptr_eq(session, &self.session) || !self.busy.remove(cfg) {
+        if !Arc::ptr_eq(session, &self.session) || self.busy.as_deref() != Some(cfg) {
             return false;
         }
+        self.busy = None;
         if failed {
             self.failed.insert(cfg.to_owned());
+            self.worker = None;
         }
         true
+    }
+
+    fn send(&mut self, cfg: &str, reporter: super::Reporter) -> Result<(), String> {
+        if self.worker.is_none() {
+            let shelf = self.shelf.clone();
+            let session = self.session.clone();
+            self.worker = Some(reader(move |cfg| {
+                let Some(shelf) = shelf.upgrade() else {
+                    reporter.tell(News::Hand(HandModel {
+                        cfg,
+                        session: session.clone(),
+                        model: Err("The preview source was closed".into()),
+                        retire: true,
+                    }));
+                    return;
+                };
+                let clock = std::time::Instant::now();
+                // A panicking reader is retired before the next request.
+                let load = || shelf.model(&cfg, Picks::default()).map(Box::new);
+                let model = std::panic::catch_unwind(std::panic::AssertUnwindSafe(load))
+                    .unwrap_or_else(|_| Err("The preview reader stopped unexpectedly".into()));
+                if model.is_ok() {
+                    journal::notes(&format!(
+                        "for the mouse: {cfg} read in {} ms",
+                        clock.elapsed().as_millis()
+                    ));
+                }
+                let session = session.clone();
+                let retire = model.is_ok() && crate::cast::failed_preview_read(&shelf.game);
+                reporter.tell(News::Hand(HandModel { cfg, session, model, retire }));
+            })?);
+        }
+        self.worker
+            .as_ref()
+            .ok_or("No preview reader")?
+            .send(cfg.to_owned())
+            .map_err(|_| "The preview reader has stopped".into())
     }
 }
 
@@ -832,7 +895,7 @@ impl State {
         if let Some((stand, moves)) = own.picks {
             self.takes_up(stand, moves);
         }
-        own.wants.into_iter().for_each(|own| self.reads_hand(own));
+        self.reads_hand(own.wants);
         its.says.replace(own.says);
         if let Some(own) = own.clicked {
             its.clicked.replace(own);
@@ -886,7 +949,11 @@ impl State {
     }
 
     /// Read the model of that file for the mouse; until it is there the frame shows where it goes.
-    pub(super) fn reads_hand(&self, cfg: String) {
+    pub(super) fn reads_hand(&self, cfg: Option<String>) {
+        let Some(cfg) = cfg else {
+            self.building.reads.borrow_mut().next = None;
+            return;
+        };
         let Some(shelf) = self.shelf() else { return };
         let mut reads = self.building.reads.borrow_mut();
         let source = Arc::downgrade(&shelf);
@@ -894,27 +961,33 @@ impl State {
             *reads = HandReads { shelf: source, ..HandReads::default() };
         }
         let Some(session) = reads.begin(&cfg) else { return };
-        let reporter = self.reporter.clone();
-        std::thread::spawn(move || {
-            let clock = std::time::Instant::now();
-            let model = shelf.model(&cfg, Picks::default()).map(Box::new);
-            if model.is_ok() {
-                journal::notes(&format!("for the mouse: {cfg} read in {:.0?}", clock.elapsed()));
-            }
-            reporter.tell(News::Hand(HandModel { cfg, session, model }));
-        });
+        if let Err(why) = reads.send(&cfg, self.reporter.clone()) {
+            reads.finish(&cfg, &session, true);
+            journal::tells(&format!("NOT DRAWN in the hand: {cfg}: {why}"));
+        }
     }
 
-    pub(super) fn hears_hand(&self, HandModel { cfg, session, model }: HandModel) {
+    pub(super) fn hears_hand(&self, HandModel { cfg, session, model, retire }: HandModel) {
         let mut reads = self.building.reads.borrow_mut();
-        if !reads.finish(&cfg, &session, model.is_err())
-            || !self.shelf().is_some_and(|own| reads.shelf.ptr_eq(&Arc::downgrade(&own)))
-        {
+        if !reads.finish(&cfg, &session, model.is_err()) {
             return;
         }
+        if !self.shelf().is_some_and(|own| reads.shelf.ptr_eq(&Arc::downgrade(&own))) {
+            *reads = HandReads::default();
+            return;
+        }
+        if retire {
+            reads.worker = None;
+        }
+        let next = reads.next.take();
+        drop(reads);
         match model {
+            // The picture checks Carried::next again, including any waiting placements.
             Ok(model) => self.tells_building(Plots::Hand(cfg, model)),
             Err(why) => journal::tells(&format!("NOT DRAWN in the hand: {cfg}: {why}")),
+        }
+        if next.is_some() {
+            self.reads_hand(next);
         }
     }
 
@@ -949,12 +1022,53 @@ mod tests {
     use crate::desk::acts::Act;
 
     #[test]
+    fn only_the_latest_waiting_preview_runs_after_the_current_read() {
+        let mut reads = HandReads::default();
+        let first = reads.begin("a").unwrap();
+        for cfg in ["b", "c", "a"] {
+            assert!(reads.begin(cfg).is_none());
+        }
+        assert!(reads.next.is_none());
+        assert!(reads.begin("b").is_none());
+        assert!(reads.begin("c").is_none());
+        assert!(reads.finish("a", &first, false));
+        assert_eq!(reads.next.as_deref(), Some("c"));
+        assert!(reads.begin("c").is_some());
+        assert!(reads.next.is_none());
+    }
+
+    #[test]
+    fn the_reader_reuses_its_thread_and_releases_it_when_the_session_ends() {
+        use std::time::Duration;
+        let (tell, told) = channel();
+        let read = reader(move |cfg| {
+            tell.send((cfg, std::thread::current().id())).unwrap();
+        })
+        .unwrap();
+        let mut reads = HandReads { worker: Some(read), ..HandReads::default() };
+        let worker = reads.worker.as_ref().unwrap();
+        worker.send("a".into()).unwrap();
+        worker.send("b".into()).unwrap();
+        let (one, first) = told.recv().unwrap();
+        let (two, second) = told.recv().unwrap();
+        assert_eq!((one.as_str(), two.as_str()), ("a", "b"));
+        assert_eq!(first, second);
+        let job = reads.begin("house").unwrap();
+        assert!(reads.finish("house", &job, true));
+        assert!(reads.worker.is_none());
+        assert_eq!(
+            told.recv_timeout(Duration::from_secs(5)),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+        );
+    }
+
+    #[test]
     fn a_failed_hand_waits_for_a_choice_and_old_answers_cannot_finish_new_reads() {
         let mut reads = HandReads::default();
         let first = reads.begin("house").unwrap();
         assert!(reads.begin("house").is_none());
         assert!(reads.finish("house", &first, true));
-        assert!(reads.busy.is_empty());
+        assert!(reads.busy.is_none());
         assert!(reads.begin("house").is_none());
         reads.failed.clear();
         let retry = reads.begin("house").unwrap();

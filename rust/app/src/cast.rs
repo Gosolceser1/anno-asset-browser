@@ -28,6 +28,13 @@ thread_local! {
     static UNITS: RefCell<HashMap<PathBuf, Option<Rc<UnitWays>>>> = RefCell::default();
 }
 
+/// A new preview worker can retry a failed read. Never share these caches across threads.
+pub(crate) fn failed_preview_read(game: &Game) -> bool {
+    READ.with_borrow(|own| matches!(own.get(&game.folder), Some(None)))
+        || MOUNTS.with_borrow(|own| matches!(own.get(&game.folder), Some(None)))
+        || UNITS.with_borrow(|own| matches!(own.get(&game.folder), Some(None)))
+}
+
 /// An asset, and its name where assets.xml says it.
 type Named = (i64, Option<String>);
 
