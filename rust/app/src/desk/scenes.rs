@@ -73,6 +73,7 @@ struct Before {
 #[derive(Default)]
 pub struct Scenes {
     now: RefCell<Option<Scene>>,
+    revision: Cell<u64>,
     /// What was there before each change, and what that change was.
     before: RefCell<Vec<Before>>,
     /// What the .ifo files say that were read for it: one of Anno 117 has 102 MB.
@@ -149,6 +150,16 @@ pub(super) fn short(which: Which) -> &'static str {
 }
 
 impl Scenes {
+    /// An undo can restore exactly the previous layout. It still supersedes pending clicks.
+    fn replace(&self, scene: Option<Scene>) {
+        self.now.replace(scene);
+        self.revision.set(self.revision.get().wrapping_add(1));
+    }
+
+    pub(super) fn revision(&self) -> u64 {
+        self.revision.get()
+    }
+
     pub(super) fn area(&self) -> Option<bool> {
         self.chain.borrow().as_ref()?.area
     }
@@ -288,7 +299,7 @@ impl Scenes {
         before.push(Before { what: what.into(), scene: (which, old, lay, was), chain, carts });
         let extra = before.len().saturating_sub(STEPS);
         before.drain(..extra);
-        self.now.replace((!all.is_empty()).then_some((which, all, laid, fresh)));
+        self.replace((!all.is_empty()).then_some((which, all, laid, fresh)));
         if !is_same || roads_changed || replaces_chain {
             self.ends_chain();
         } else if which == Which::Anno1800
@@ -484,12 +495,19 @@ impl State {
         }
     }
 
-    /// The same for what is built on it; *what* names the step to undo.
-    pub(super) fn changes_scene(&self, all: Vec<Stand>, laid: Floor, what: &str) {
+    pub(super) fn records_build(&self, all: Vec<Stand>, laid: Floor, what: &str) {
         let Some(which) = self.which.get() else { return };
-        let is_same = self.stands() == all && self.floor() == laid;
         let now = self.scene_time();
         self.scenes.edits(which, all, laid, what, Some(now));
+    }
+
+    /// The same for what is built on it; *what* names the step to undo.
+    pub(super) fn changes_scene(&self, all: Vec<Stand>, laid: Floor, what: &str) {
+        if self.which.get().is_none() {
+            return;
+        }
+        let is_same = self.stands() == all && self.floor() == laid;
+        self.records_build(all, laid, what);
         if is_same {
             return self.lay_out(); // nothing of the picture is another one
         }
@@ -743,7 +761,7 @@ impl State {
         if is_empty {
             self.ends_building();
         }
-        self.scenes.now.replace((!is_empty).then_some((which, all, laid, fresh)));
+        self.scenes.replace((!is_empty).then_some((which, all, laid, fresh)));
         // A street-only edit can end an automatic chain too.
         self.scenes.chain.replace(chain);
         self.scenes.carts.replace(carts);
@@ -877,6 +895,28 @@ mod tests {
             assert_eq!(scenes.with(current), With::Area);
             scenes.ends_chain();
             assert_eq!(scenes.with(current), current);
+        }
+    }
+
+    #[test]
+    fn load_and_undo_retire_the_old_build_ground_even_if_the_stands_return() {
+        for game in [Which::Anno1800, Which::Anno117] {
+            let scenes = Scenes::default();
+            let placed = Stand { cfg: "house.cfg".into(), ..Stand::default() };
+            let floor = (Laid::from([([2, 2], 7)]), Planted::new(), None);
+            scenes.edits(game, vec![placed.clone()], floor.clone(), "Build", Some(1.));
+            let built = scenes.revision();
+            let loaded = Stand { cfg: "market.cfg".into(), ..Stand::default() };
+            scenes.takes_all(game, vec![loaded.clone()], Floor::default(), LOADS);
+            assert_eq!(scenes.stands(game), [loaded]);
+            let after = scenes.revision();
+            assert_ne!(built, after);
+            let before = scenes.before.borrow_mut().pop().unwrap();
+            scenes.replace(Some(before.scene));
+            assert_ne!(scenes.revision(), built);
+            assert_ne!(scenes.revision(), after);
+            assert_eq!(scenes.stands(game), [placed]);
+            assert_eq!(scenes.floor(game), floor);
         }
     }
 

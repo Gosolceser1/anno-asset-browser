@@ -348,7 +348,7 @@ enum News {
     /// The rules by which the modules of that building lie.
     Site(String, Result<Arc<plot::Site>, String>),
     /// A building for the hand, or the ground that it goes on.
-    Building(Box<Result<building::Answer, String>>),
+    Building(Box<building::Answer>),
     Hand(building::HandModel),
     /// What the player of that game can build.
     BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
@@ -2777,6 +2777,9 @@ impl State {
 
     /// Nothing that was read of that game counts any more.
     fn forgets_game(&self, which: Which) {
+        if self.which.get() == Some(which) {
+            self.leaves_building();
+        }
         self.shelves.borrow_mut().retain(|own| own.which() != which);
         self.built.borrow_mut().retain(|own| own.0 != which);
         self.chains.borrow_mut().retain(|own| own.0 != which);
@@ -2798,6 +2801,9 @@ impl State {
     fn opens(&self, which: Which) {
         if !self.has(which) {
             return self.say(format!("{} was not found on this PC", is(which)));
+        }
+        if self.which.get() != Some(which) {
+            self.leaves_building();
         }
         let before = self.which.replace(Some(which));
         if before != Some(which) {
@@ -2859,6 +2865,7 @@ impl State {
     fn reads_again(&self) {
         let Some(which) = self.which.get() else { return };
         if self.reads.borrow().is_empty() {
+            self.leaves_building();
             self.shelves.borrow_mut().clear();
             self.built.borrow_mut().clear();
             self.chains.borrow_mut().clear();
@@ -3993,6 +4000,7 @@ impl State {
                 if let Some(which) = self.which.get() {
                     self.keeps(crate::language::name(which), &name.unwrap_or_default());
                     // Only this game is read anew, also while the other one is on its way.
+                    self.leaves_building();
                     self.shelves.borrow_mut().retain(|own| own.which() != which);
                     self.built.borrow_mut().retain(|own| own.0 != which);
                     self.chains.borrow_mut().retain(|own| own.0 != which);
