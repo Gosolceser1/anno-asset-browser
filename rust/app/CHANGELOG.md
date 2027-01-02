@@ -30,6 +30,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   that could not be read.
 
 ### Changed
+- Graphics settings explain how presets affect field workers in both
+  games and optional characters in Anno 117. Point to a grey setting
+  to see how the viewer uses it.
 - New profiles open objects without playing a random show. You can turn
   random shows on under Appearance or Show. Your saved choice still applies.
 - On dry ground, generated Anno 1800 chains leave out stages that require
@@ -48,6 +51,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
+- Changing a preset or using As in the game now refreshes the preview
+  even when only Feedback Quality or Crowds changes.
 - In Anno 1800, switching Ground while a chain loads keeps the latest
   chain and its chosen ground. An older result can no longer replace a
   newer scene or appear after you switch games.
