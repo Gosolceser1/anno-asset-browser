@@ -18,6 +18,8 @@ const USAGE: &str = "\
     anno_bench --version
     anno_bench mod-times <log> [second-log]
         rank viewer --steps mod stages and compare matching peaks, in milliseconds
+        use the same mods and cache conditions. Include the shelf list and, with
+        mounted mods, references even if these finish after the UI handoff
         exit 1 for incomplete requests or no comparable stages, 2 for invalid input
 
 Pictures are .tga files as the program writes them with --check, or .png files.

@@ -16,6 +16,7 @@ struct Step {
     game: Option<u16>,
     details: String,
     failed: bool,
+    mods: Option<u64>,
 }
 
 impl Step {
@@ -33,7 +34,7 @@ impl Step {
         };
         let worker = *fields.get("worker")?;
         let stage = *fields.get("stage")?;
-        if !matches!(worker, "match" | "shelf" | "ui" | "cli")
+        if !matches!(worker, "match" | "shelf" | "ui" | "cli" | "standalone")
             || stage.is_empty()
             || !stage.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
         {
@@ -62,6 +63,7 @@ impl Step {
             "own",
             "game_files",
             "missing",
+            "absent",
             "whole",
             "rows",
         ] {
@@ -82,6 +84,7 @@ impl Step {
             elapsed: time("elapsed_ms")?,
             game,
             details,
+            mods: fields.get("mods").and_then(|n| n.parse().ok()),
             failed: fields.get("ok") == Some(&"false")
                 || fields.contains_key("error")
                 || matches!(stage, "failed" | "error"),
@@ -100,12 +103,79 @@ impl Step {
 
 type Requests = Vec<Vec<Step>>;
 
+/// Follow the viewer's three opening routes. A background reload never
+/// hands off a model. On a menu preview the shelf can outlive the UI handoff.
+fn terminal(steps: &[Step]) -> Option<&Step> {
+    let first = steps.first()?;
+    let last = steps.last()?;
+    let mount = steps.iter().find(|own| own.stage == "mount")?;
+    let mounted = mount.mods? != 0;
+    let mut clocks = BTreeMap::new();
+    for step in steps {
+        if clocks.insert(&step.worker, step.elapsed).is_some_and(|before| before > step.elapsed) {
+            return None;
+        }
+    }
+    let stages = |worker: &str| {
+        steps.iter().filter(|s| s.worker == worker).map(|s| s.stage.as_str()).collect::<Vec<_>>()
+    };
+    let tail = if mounted { &["report", "references"][..] } else { &[] };
+    let shelf = ["mount", "catalogue", "changes", "scope"];
+    match first.worker.as_str() {
+        "cli" => {
+            let expected = ["early", "lookup", "mount", "catalogue"]
+                .into_iter()
+                .chain(tail.iter().copied())
+                .chain(["handoff"]);
+            (steps.iter().all(|s| s.worker == "cli") && stages("cli").into_iter().eq(expected))
+                .then_some(last)
+        }
+        "standalone" => {
+            let expected = shelf.into_iter().chain(["list"]).chain(mounted.then_some("references"));
+            (steps.iter().all(|s| s.worker == "standalone")
+                && stages("standalone").into_iter().eq(expected))
+            .then_some(last)
+        }
+        "match" => {
+            let candidates = steps.iter().take_while(|s| s.worker == "match").count();
+            let (head, rest) = steps.split_at(candidates);
+            if first.stage != "prepare"
+                || candidates < 2
+                || head[1..].iter().any(|s| s.stage != "compare")
+                || !head[1..].iter().any(|s| s.game == mount.game)
+                || !rest.iter().take(shelf.len() + 1).all(|s| s.worker == "shelf")
+                || rest.iter().any(|s| !matches!(s.worker.as_str(), "shelf" | "ui"))
+                || stages("ui") != ["handoff"]
+            {
+                return None;
+            }
+            let listed = stages("shelf");
+            let expected = shelf
+                .into_iter()
+                .chain(["selection", "list"])
+                .chain(mounted.then_some("references"))
+                .collect::<Vec<_>>();
+            if listed != expected {
+                return None;
+            }
+            steps.iter().find(|s| s.handoff())
+        }
+        _ => None,
+    }
+}
+
 fn read(input: impl BufRead) -> Result<Requests, String> {
     let mut requests = Requests::new();
     let mut active = BTreeMap::<u64, usize>::new();
     for (n, line) in input.lines().enumerate() {
         let line = line.map_err(|_| format!("cannot read line {}", n + 1))?;
-        let Some((_, text)) = line.split_once("MOD_STEPS ") else { continue };
+        let Some((prefix, text)) = line.split_once("MOD_STEPS ") else { continue };
+        if prefix.ends_with(['/', '\\'])
+            || prefix.ends_with(char::is_alphanumeric)
+            || prefix.ends_with('_')
+        {
+            continue;
+        }
         let step =
             Step::parse(text).ok_or_else(|| format!("invalid MOD_STEPS on line {}", n + 1))?;
         // Combined logs can contain another process with the same request number.
@@ -143,17 +213,9 @@ impl Report {
 
     fn add(&mut self, mut steps: Vec<Step>) {
         let first = &steps[0];
-        // The shelf can finish listing files and checking references after
-        // the UI has already handed the model over for drawing.
-        let mut handoffs = steps.iter().filter(|own| own.handoff());
-        let last = handoffs.next().unwrap_or(first);
-        let start = matches!(
-            (first.worker.as_str(), first.stage.as_str()),
-            ("match", "prepare") | ("cli", "early") | ("shelf", "mount")
-        );
-        let valid = start
-            && last.handoff()
-            && handoffs.next().is_none()
+        let end = terminal(&steps);
+        let last = end.unwrap_or(first);
+        let valid = end.is_some()
             && last.game.is_some()
             && steps.iter().all(|own| {
                 !own.failed
@@ -168,7 +230,7 @@ impl Report {
                     }
             });
         let status = if valid {
-            format!("handoff elapsed {:.3} ms", last.elapsed)
+            format!("{} elapsed {:.3} ms", last.stage, last.elapsed)
         } else {
             self.incomplete += 1;
             "incomplete or inconsistent".into()
@@ -241,9 +303,47 @@ mod tests {
 
     const START: &str =
         "[12:00] MOD_STEPS id=1 worker=match stage=prepare ms=1 elapsed_ms=1 mods=1\n";
-    const MATCH: &str = "MOD_STEPS id=1 worker=match stage=compare game=1800 ms=2 elapsed_ms=3 named=4 hits=2 cached=false\n";
+    const MATCH: &str = "MOD_STEPS id=1 worker=match stage=compare game=117 ms=2 elapsed_ms=3 named=4 hits=2 cached=false\n";
     const END: &str =
         "MOD_STEPS id=1 worker=ui stage=handoff game=117 ms=0 elapsed_ms=7 model=true\n";
+
+    fn events(worker: &str, stages: &str) -> String {
+        stages.split_whitespace().map(|stage| {
+            let count = if stage=="mount" {" mods=1"} else {""};
+            format!("MOD_STEPS id=1 worker={worker} stage={stage} ms=1 elapsed_ms=5 game=117{count}\n")
+        }).collect()
+    }
+
+    fn preview() -> String {
+        let shelf = events("shelf", "mount catalogue changes scope selection list references");
+        format!("{START}{MATCH}{shelf}{END}")
+    }
+
+    #[test]
+    fn only_paired_routes_are_complete() {
+        let cli = events("cli", "early lookup mount catalogue report references handoff");
+        let standalone = events("standalone", "mount catalogue changes scope list references");
+        let empty =
+            events("standalone", "mount catalogue changes scope list").replace("mods=1", "mods=0");
+        for good in [&cli, &standalone, &empty] {
+            assert_eq!(measured(good).incomplete, 0);
+        }
+        for bad in [
+            preview().replace("compare game=117", "compare game=1800"),
+            preview().replace("stage=references", "stage=list"),
+            preview().replace("stage=scope ms=1 elapsed_ms=5", "stage=scope ms=1 elapsed_ms=4"),
+            cli.replace("worker=cli stage=handoff", "worker=ui stage=handoff"),
+            preview().replace("worker=ui", "worker=cli"),
+            preview().replace("stage=selection", "stage=list"),
+            standalone.replace("stage=references", "stage=handoff"),
+            events("standalone", "mount catalogue changes scope list"),
+            format!("{}{END}", events("shelf", "mount catalogue changes scope")),
+        ] {
+            assert!(measured(&bad).peaks.is_empty(), "{bad}");
+        }
+        let noise = format!("log C:/private/MOD_STEPS directory/file\n{cli}");
+        assert_eq!(measured(&noise).incomplete, 0);
+    }
 
     fn measured(log: &str) -> Report {
         let mut result = Report::default();
@@ -255,10 +355,11 @@ mod tests {
 
     #[test]
     fn shelf_can_finish_after_ui_handoff() {
-        let tail = "MOD_STEPS id=1 worker=shelf stage=list ms=9 elapsed_ms=14 game=117 rows=300";
-        let report = measured(&format!("{START}{END}{tail}"));
+        let shelf = events("shelf", "mount catalogue changes scope selection");
+        let tail =
+            events("shelf", "list references").replace("ms=1 elapsed_ms=5", "ms=9 elapsed_ms=14");
+        let report = measured(&format!("{START}{MATCH}{shelf}{END}{tail}"));
         assert_eq!(report.incomplete, 0);
-        assert_eq!(report.peaks.len(), 4);
         assert!(report.peaks.values().any(|&pair| pair == (1, 9.)));
         assert!(report.peaks.values().any(|&pair| pair == (1, 7.)));
     }
@@ -266,27 +367,27 @@ mod tests {
     #[test]
     fn repeated_workers_and_ids_keep_maximum_and_elapsed_distinct() {
         let other = START.replace("id=1", "id=2");
-        let log = format!("noise\n{START}{other}{MATCH}{MATCH}{END}{START}{END}");
+        let log = format!("noise\n{other}{}{}", preview(), preview());
         let r = measured(&log);
         assert_eq!(r.incomplete, 1);
-        assert_eq!(r.peaks.len(), 4);
+        assert_eq!(r.peaks.len(), 11);
         assert!(r.peaks.values().any(|&pair| pair == (2, 2.)));
         assert!(r.peaks.values().any(|&pair| pair == (2, 0.)));
     }
 
     #[test]
     fn selected_game_candidate_and_cache_are_separate() {
-        let log = format!("{START}{MATCH}{END}");
+        let log = preview();
         let a = measured(&log);
         assert!(!a.compare(&measured(&log.replace("game=117", "game=1800"))));
         assert!(a.compare(&measured(&log.replace("ms=2", "ms=1"))));
         let b = measured(&log.replace("cached=false", "cached=true"));
-        assert_eq!(a.peaks.keys().filter(|key| b.peaks.contains_key(*key)).count(), 3);
+        assert_eq!(a.peaks.keys().filter(|key| b.peaks.contains_key(*key)).count(), 10);
     }
 
     #[test]
     fn incomplete_or_malformed_input_cannot_claim_a_gain() {
-        let failed = format!("{START}{MATCH}{END}").replace("cached=false", "ok=false");
+        let failed = preview().replace("cached=false", "ok=false");
         assert!(measured(&failed).peaks.is_empty());
         for text in [START, END, &format!("{START}{MATCH}")] {
             assert!(measured(text).peaks.is_empty());
