@@ -54,6 +54,35 @@ Check the actual translated island coordinates and all covered tiles, including
 the outermost field pieces. A larger square can contain a mountain even when
 the portion needed by the buildings could fit elsewhere.
 
+### Ordinary footprints on the island
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+In the source build, automatic Anno 1800 previews check the saved construction
+area, centre height and river at ordinary plot and street samples. Cells in
+each plot must have the same full area ID. Moving the entire sample to the
+nearest fitting position is the viewer's layout choice. The game supplies
+the checks. A missing map or no fitting position leaves the grid visible.
+Existing saved layouts keep their positions.
+
+I used the installed Moderate L 08 grid and the cells exported by Drawing's
+CPU test. I counted failed cells independently of the number of plots.
+Drawing and Checks verified the source positions and full area IDs.
+
+| Chain | Old centre | New centre | Failed samples before | Failed samples after | Mine and coast samples outside this check |
+|---|---|---|---:|---:|---:|
+| Violins | 128, 125 | 122, 104 | 261 / 625 | 0 / 625 | 128 |
+| Typewriters | 128, 125 | 128, 99 | 197 / 773 | 0 / 773 | 196 |
+| Cotton Fabric | 155, 95 | 155, 95 | 0 / 94 | 0 / 94 | 0 |
+
+The first two previews previously sampled the same 128 m square. Of 16,384
+cells, 12,931 pass the three checks. Across the whole of L 08, 28,799 of
+102,400 cells pass. On L 11, 29,645 of 147,456 pass. Only L 08 was used
+for the three layout comparisons. The empty space between plots and the
+decorative edge can still contain exposed rock. A road passing the ground
+check still needs the street tool's own tests. The viewer has no live
+ownership, occupancy or coast grid for these previews. See
+[the island checks](../../anno1800/engine/world/ANNO1800-ISLAND-DATA-MAP.md#ordinary-building-footprints-on-moderate-islands-anno-1800).
+
 ### Work trees and deliveries
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.

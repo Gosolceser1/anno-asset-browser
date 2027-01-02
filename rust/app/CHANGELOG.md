@@ -11,6 +11,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- The Anno 1800 Electricity chain lays tracks between the Small Oil
+  Harbour, refineries and power plant. Info reports missing train dispatch.
 - With terrain visible, choose View > Use another island's ground to try a
   different island in the same region. Turn it off to return to the first.
 - The log now reports missing island tint pages and names the first file
@@ -25,6 +27,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
+- The Anno 1800 chain preview checks the island under ordinary buildings,
+  fields and streets. If the layout crosses unsuitable cells, the viewer
+  looks for a place on the same island where these footprints fit.
 - The Anno 1800 work grid follows the building in your hand as you move it.
 - In Anno 1800 Build mode, tracks drawn to a matching entrance continue
   inside the building. Separate parallel tracks keep their connections
@@ -44,8 +49,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   The viewer used to miss two filenames inherited from the base pasture.
 
 ### Known problems
-- Large Anno 1800 chains can reuse a rocky patch. The preview does not
-  yet check each building against the island's construction rules.
+- Chain terrain checks cover construction areas, height and rivers.
+  Special slots, coastlines, occupancy and street permissions remain open.
+  When the viewer cannot find suitable ground it leaves the grid visible.
 - A moving cart shows a supply route. The preview does not check whether
   the final goods can reach storage or simulate train dispatch.
 - The planting preview covers 30 minutes. The workers' planting animations

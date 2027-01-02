@@ -137,6 +137,17 @@ exact runtime variant and effort unknown. Earlier assignments stay open.
   chain woods `f950e329`. Recheck the entrance geometry with plot bounds
   and verify Cotton Fabric growth in the viewer. Automatic Electricity
   routing and the dispatch simulation remain separate tasks.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  `59934cb1`, `c2124aad` and `6c20db10` for the construction grid, height,
+  river and sample measurements. Coast investigation `cc54f839` identified
+  separate session state. Checks confirmed the six shore samples. The
+  session coast grid writer remains unknown.
+- [>] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  automatic rail routes `6c79eb1d` and ground selection `b7d903d0`.
+  Main merged both and rechecked the [three layouts](../fixes/ground-water-and-placement.md#ordinary-footprints-on-the-island).
+  Drawing checks the combined Electricity layout and three more chains.
+  Files checks authored mountain and cave partners. Shows checks
+  producer reach in Toys. Verify the combined output in the viewer.
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.

@@ -257,7 +257,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`ANNO1800-PROPS-MAP.md`](anno1800/engine/rendering/ANNO1800-PROPS-MAP.md) | Anno 1800 props rendering map | 608 |
 | [`ANNO1800-RENDERER-CORE-MAP.md`](anno1800/engine/rendering/ANNO1800-RENDERER-CORE-MAP.md) | Anno 1800 renderer core map (rd3d engine, device, frame, submit) | 3,505 |
 | [`ANNO1800-SHADOWS-MAP.md`](anno1800/engine/rendering/ANNO1800-SHADOWS-MAP.md) | Anno 1800 shadows map | 294 |
-| [`ANNO1800-TERRAIN-MAP.md`](anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md) | Anno 1800 terrain engine map | 4,441 |
+| [`ANNO1800-TERRAIN-MAP.md`](anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md) | Anno 1800 terrain engine map | 4,523 |
 | [`ANNO1800-VEGETATION-MAP.md`](anno1800/engine/rendering/ANNO1800-VEGETATION-MAP.md) | Anno 1800 vegetation map (prop sets, ground-cover scatter, plant shading) | 354 |
 | [`ANNO1800-WATER-ENGINE-MAP.md`](anno1800/engine/rendering/ANNO1800-WATER-ENGINE-MAP.md) | Anno 1800 water engine map | 12,419 |
 
@@ -301,7 +301,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`ANNO1800-07-ISLAND-DOCUMENTS.md`](anno1800/engine/world/ANNO1800-07-ISLAND-DOCUMENTS.md) | Anno 1800 — island documents (`gamedata.data`, `rd3d.data`, session files) | 4,865 |
 | [`ANNO1800-FEEDBACK-MAP.md`](anno1800/engine/world/ANNO1800-FEEDBACK-MAP.md) | Anno 1800 Feedback (.fc) Map | 897 |
-| [`ANNO1800-ISLAND-DATA-MAP.md`](anno1800/engine/world/ANNO1800-ISLAND-DATA-MAP.md) | Anno 1800 island data map — what every island bundle ships, what the engine reads, what the viewer reads | 1,581 |
+| [`ANNO1800-ISLAND-DATA-MAP.md`](anno1800/engine/world/ANNO1800-ISLAND-DATA-MAP.md) | Anno 1800 island data map — what every island bundle ships, what the engine reads, what the viewer reads | 1,738 |
 | [`ANNO1800-MAP-SEED.md`](anno1800/engine/world/ANNO1800-MAP-SEED.md) | Anno 1800: the map seed and the random map generator | 97 |
 | [`ANNO1800-SESSION-MAP.md`](anno1800/engine/world/ANNO1800-SESSION-MAP.md) | Anno 1800 session map (a7te / a7tinfo / a7t) | 54 |
 
@@ -347,7 +347,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 2,914 |
 | [`blender-and-export.md`](shared/fixes/blender-and-export.md) | Blender and export (Anno 1800 + Anno 117) | 585 |
 | [`cloth-and-plants.md`](shared/fixes/cloth-and-plants.md) | Cloth, wind and plants (Anno 1800 + Anno 117) | 1,689 |
-| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 4,824 |
+| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 4,880 |
 | [`particles-and-effects.md`](shared/fixes/particles-and-effects.md) | Particles and effects (Anno 1800 + Anno 117) | 4,778 |
 | [`performance.md`](shared/fixes/performance.md) | Performance (Anno 1800 + Anno 117) | 1,760 |
 | [`rendering-and-materials.md`](shared/fixes/rendering-and-materials.md) | Rendering and materials (Anno 1800 + Anno 117) | 2,396 |
@@ -363,7 +363,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`python-to-rust.md`](shared/plans/python-to-rust.md) | What the Rust program still lacks: every Python file, one by one | 2,841 |
 | [`show-effects-polish.md`](shared/plans/show-effects-polish.md) | Polishing the Show menu of the exploded view (Anno 117 and Anno 1800) | 2,110 |
 | [`showcase-video.md`](shared/plans/showcase-video.md) | Showcase video of the exploded view (Anno 117 and Anno 1800) | 174 |
-| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 1,416 |
+| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 1,427 |
 
 ### `shared/rules/`
 
