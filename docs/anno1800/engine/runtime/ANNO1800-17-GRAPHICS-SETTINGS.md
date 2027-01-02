@@ -1020,6 +1020,39 @@ reach the map is downstream of that copy (§C6). Primary for the pass: `ENGINE-S
 
 ### 3.6 Option 3 — Terrain, `+0x58`, max 2
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-02. Anno 1800 installed
+main assets.xml `[Options Terrain]`, English 10231 Terrain Quality, Low/Medium/High,
+infotip 501614 and restart flag 1. PROVEN for the selected inputs and gates.
+
+1. Confirmed all seven field values for three levels below with the installed code
+   and `1800 run 0x14f8dd560 rcx=@a a+0x58=0,1,2:i32 a+0x164=-1:i32 a+0x168=-1:i32
+   a+0x16c=-1:f32 a+0x170=-1:i32 a+0x174=-1:i32 a+0x178=-1:i16 a+0x17c=-1:i32
+   a+0x1b0=0:i32`. The comparison call is at `0x14f8dd6bd`, after the argument
+   setup at `0x14f8dd6b8`. All three set bit 0x20 against the sentinel record.
+2. The View Distance reader places `TerrainCacheSizeFactor` at row +0x20
+   (`0x141c72203–07`), active +0xb0 (§3.8). For increasing View Distance the
+   installed factors are 1.05/1.15/1.25/1.40/1.55 in default.xml and
+   1.25/1.40/1.55/1.65/1.75 in extended.xml. For each budget B the engine takes
+   `trunc(f32(B) * factor)`. At `0x141eba893–8b0` the +0x164 result undergoes
+   unsigned integer division by the accumulated divisor (helper results added
+   at `0x141eba87a`). At `0x141eb98d9–8f5` a request above the +0x168 result
+   branches away. At `0x141de3bdc–bec` the bias becomes 2 raised to the power
+   of +0x16c. `run 0x1443fe4c0 xmm0=2 xmm1=0,-0.15,-0.3` returns 1, 0.9012505
+   and 0.8122524.
+3. Confirmed the named height/normal bake branches at `0x141de897c–89c8`.
+   Height requires any byte +0x174, +0x176 or +0x177. Normal requires +0x175.
+   This stage permits neither at Low, only normal at Medium, both at High.
+   These are choices of shader defines. Layer and device checks still matter.
+4. WRONG below for Medium +0x179. The +0x178 word at Medium is 1, so its
+   high byte is zero. Only High (0x0101) reaches the manager path at
+   `0x141eb74e4–4f5`. Rechecked the bit cache and inversion at `0x141eb7511–54e`.
+   The manager's full purpose and final rendered output remain UNKNOWN.
+
+Viewer. `rust/app/src/desk/graphics.rs` marks Terrain unsupported. The ground
+reader cannot implement the control by switching to a different island or by
+changing only the normal map. It also needs the View Distance record and the
+separate baking and cache paths.
+
 Body `0x14f8dd560` (thunk `0x141c35ff0`), reads `+0x58` at `0x14f8dd573` (all seven values re-decoded
 2026-11-12, `ghidra.ps1 const` + XOR).
 
