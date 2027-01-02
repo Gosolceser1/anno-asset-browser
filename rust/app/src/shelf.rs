@@ -671,14 +671,26 @@ impl Shelf {
         }
     }
 
+    /// A chain knows the building GUID. Other buildings can share its CFG.
+    pub(crate) fn grounds_1800(&self, guid: i64) -> Option<&[String]> {
+        if self.which() != Which::Anno1800 {
+            return None;
+        }
+        self.site_rules()?.of(guid).map(|rule| rule.grounds.as_slice())
+    }
+
+    fn site_rules(&self) -> Option<&footprints::Rules> {
+        let read = || {
+            footprints::Rules::read(&self.game).inspect_err(|why| say(&format!("NOT FOUND: {why}")))
+        };
+        self.sites.get_or_init(read).as_ref().ok()
+    }
+
     /// Whether an asset with that *file* is a building that may stand on plain land: `Terrain` and
     /// `Terrain_Including_Beach` in Anno 1800, `NormalLand` in Anno 117. The others there are coast, beach, water, marsh
     /// and embankment.
     pub fn is_for_land(&self, file: &str) -> bool {
-        let read = || {
-            footprints::Rules::read(&self.game).inspect_err(|why| say(&format!("NOT FOUND: {why}")))
-        };
-        let Ok(all) = self.sites.get_or_init(read) else { return false };
+        let Some(all) = self.site_rules() else { return false };
         let is_land = |own: &String| match self.game.which {
             Which::Anno1800 => own == "Terrain" || own == "Terrain_Including_Beach",
             Which::Anno117 => own == "NormalLand",

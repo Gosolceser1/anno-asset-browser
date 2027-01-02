@@ -4454,7 +4454,9 @@ impl State {
                     Sees::Land(own) => {
                         HAS_LAND.store(own, Relaxed);
                         self.keeps(LAND, if own { "on" } else { "off" });
-                        self.reads_as(self.plays.borrow().picks, true);
+                        if !self.refreshes_shore() {
+                            self.reads_as(self.plays.borrow().picks, true);
+                        }
                     }
                     Sees::Modules(_) | Sees::Area(_) | Sees::Laid(_) => {
                         self.area_for.take(); // the user's own choice stays

@@ -29,6 +29,8 @@ use crate::shelf::Shelf;
 use crate::streets::Tiles;
 
 mod arranged;
+mod coast;
+pub(crate) use coast::NEEDS_SHORE;
 mod railway;
 mod reach;
 mod streets;
@@ -537,6 +539,7 @@ pub struct Whole {
 /// The whole chain with that number, and the tiles of the streets between its buildings.
 /// *added*: what the player adds to work faster, which changes how many there are.
 /// Err: why it cannot be shown, in words.
+#[cfg(test)]
 pub fn with_streets(
     shelf: &Shelf,
     chains: &Chains,
@@ -554,9 +557,23 @@ pub fn for_scene(
     added: Added,
     saved: Option<usize>,
 ) -> Result<(Whole, Tiles), String> {
+    preview(shelf, chains, guid, added, saved, false)
+}
+
+/// The complete model remains available with ground off. When reconstructing
+/// carts for a saved file the caller verifies every saved stand before use.
+pub fn preview(
+    shelf: &Shelf,
+    chains: &Chains,
+    guid: i64,
+    added: Added,
+    saved: Option<usize>,
+    land: bool,
+) -> Result<(Whole, Tiles), String> {
     let missing = || format!("NOT FOUND: a chain {guid} in the build menu");
     let chain = chains.whole_with(guid, added).ok_or_else(missing)?;
     let (mut kinds, mut said) = kinds(shelf, &chain)?;
+    coast::check(shelf, &chain, &mut kinds, &mut said, land)?;
     let Laid { places, mut trips, stops, lost, free, roads } = laid(shelf, &chain, &mut kinds);
     // A chain that several regions have stands in the first of them.
     let region = chains.regions(guid).first().map_or("", |own| own.id.as_str());
@@ -613,7 +630,8 @@ pub fn with_carts(
 
 /// The chain with that number, for --chain.
 pub fn opened(shelf: &Shelf, guid: i64, picks: Picks) -> Result<Model, String> {
-    let (own, laid) = with_streets(shelf, &Chains::read(&shelf.game)?, guid, Added::default())?;
+    let (own, laid) =
+        preview(shelf, &Chains::read(&shelf.game)?, guid, Added::default(), None, picks.on_ground)?;
     own.said.iter().for_each(|own| crate::journal::tells(own));
     let picks = Picks { chain_ground: true, ..picks };
     let mut model = shelf.scene_on(&own.stands, &laid, &own.goes, picks)?;
