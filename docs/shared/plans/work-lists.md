@@ -258,6 +258,43 @@ variant and effort are unknown. All four used their active Codex worktrees.
   Compare the same attack and camera before and after, using the show's
   time rather than the object's clock. Hold the release for that check.
   The earlier binary from `3ff63dcb` lacks both this work and the switch fix.
+- [>] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01, resumed
+  the same direct session after context shortening. The runtime identifies
+  GPT-6. The exact variant and effort remain unknown beyond the user label.
+  Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved Drawing's
+  `308d6130`. Main merged it in `be7c2342`. The 1800 attack airship, guns
+  and debris now receive the scene's surface and sky inputs. Both games'
+  400-object comparisons found zero changes. They do not measure lighting.
+  Main checked the workspace logs on that revision. All targets compiled,
+  1,978 tests passed, 442 were ignored, and none failed. Checks' R1 comparison
+  with v0.0.20 found 45 formatting differences, down from 52. Seven unique
+  Clippy locations remain. Two new unsafe blocks have safety comments.
+- [x] Files and Checks (Codex desktop, Astra, Extra High), 2027-01-01,
+  traced and reviewed [Aarhant's voice lines](../fixes/sound.md#anno-1800-portrait-speech-and-aarhant).
+  Main merged `fdb9eb1b` in `26878483`. Main checked the Chapter 1 example,
+  the 20-second animation, all 96 file matches and the offline mix log.
+  All 24 English samples produced signal. Files and Checks verified the
+  remaining scene and text associations. No device or expression test.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  Files' wider search `674c996b`, merged in `70ab83c1`. Main compared all
+  1,020 filenames in the local Aarhant report with the XML events and
+  installed archive listings. There are 255 named recordings per language.
+  Files and Checks verified 254 subtitle links in four languages and the
+  JSON name table. The recording ending in 15518 has no verified text.
+  The portrait subset above is part of this count.
+- [w] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01. The
+  release build of the app at `be7c2342` plus the updated change log took
+  6m 19s. The 82-file Windows archive unpacked in an empty directory and
+  reported v0.0.21. The original and unpacked viewer SHA-256 both read
+  `648B1756170F59208924B7FF7D7CC0D6161C6BA579C9C67A9DC5E34388699798`.
+  The open installed v0.0.20 keeps the drawing queue waiting. Preserve the
+  user's session. No installation or tag. Resume from Main scratch
+  `data/release/v0.0.21/final`, `data/rel21-ui` and `logs/v21-visual.log`.
+  Compare the Hospital attack at seven seconds on both builds. Drawing
+  checks the installed models and camera paths. Shows checks both window
+  workflows and placement times. Checks runs 98 openings and Main runs
+  28, six picture cases and the panel tours including the voice search.
+  Check the archive contents and review the results before publishing.
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.

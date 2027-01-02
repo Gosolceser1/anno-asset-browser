@@ -48,6 +48,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
+- In Anno 1800 shows, the attacking airship, guns and rubble now receive
+  the scene's sky lighting and surface settings. The airship over the
+  Hospital could appear almost black.
 - Switching games or reloading a mod clears the previous placement rules.
   Delayed clicks stay with the scene you were editing. Undo and loading a
   saved layout cancel outdated clicks.

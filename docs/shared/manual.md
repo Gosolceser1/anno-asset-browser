@@ -65,6 +65,13 @@ game, in the game's own groups and with its in-game names.
 - *Filters* narrows the list by folder, file type and archive. There too: *Hide low-detail copies*, *Sections* (the groups of
   the game), *File paths* (paths instead of names), *Thumbnails* (small
   pictures of the first 24 images in the list) and *Clear filters*. The box *All asset files* chooses one kind of file.
+- **Listen to a voice line.** In *All assets*, change *All asset files* to
+  *Everything (\*)*. Search for the recording's name or its numbered `.wem`
+  file. Select the recording and click *Play*. With the search field out
+  of focus, `Space` also toggles playback. In Anno 1800, search for
+  `01AARHA_` to browse Aarhant's recordings across languages. Try
+  `2068136402.wem` for an English line from Chapter 1. Opening his
+  `Portrait_angry_talk` animation by itself only moves the portrait.
 - `Ctrl+K`, or *☰* → *Find anything…*, finds any object or command from anywhere.
 - Favorites (`Ctrl+D`) and the objects you looked at last are on the start screen, each with a picture, and at the top of `Ctrl+K`.
 

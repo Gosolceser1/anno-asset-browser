@@ -73,6 +73,7 @@ when you place several buildings. The sidebar identifies an open mod or file
 and offers **Back to game**. Larger scenes can play sounds beyond the fourth
 building, including separate loops for nearby copies in Anno 1800.
 If audio output fails, toggle Play sounds to retry.
+Anno 1800 airships and rubble in shows now use the scene's sky lighting.
 The viewer also reads PNG transparency keys. The [benchmark guide](tools/dev/README.md)
 explains how this affects picture comparisons after v0.0.20.
 This version restores two inherited Anno 1800 cattle pasture appearances
