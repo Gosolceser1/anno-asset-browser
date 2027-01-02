@@ -37,8 +37,8 @@ const LEFT: Duration = Duration::from_millis(300);
 /// The output of a show is given back so long after its last sound.
 const QUIET: Duration = Duration::from_secs(20);
 
-/// The line under More > Inspect.
-const RARE: &str = "Sounds of what does not happen here";
+/// The line under Asset > Inspect.
+const RARE: &str = "Other event sounds";
 
 /// The lists that are heard when one does it: in the build mode (`acts`), at the end of a plan,
 /// and where a building comes down. The names of Anno 1800, then those of Anno 117.
@@ -193,7 +193,7 @@ impl Sounds {
     pub fn shows(&self, own: Option<Heard>) {
         self.extras.take();
         self.status.replace(match &own {
-            Some(_) => "They load when you turn them on".into(),
+            Some(_) => "Enable sound to load audio".into(),
             None => "No sounds".into(),
         });
         self.tell(Order::Object(own));
@@ -223,19 +223,19 @@ impl Sounds {
     pub fn lines(&self) -> Vec<Line> {
         let level = |own| Line::choice(level_name(own), own == self.level.get(), Does::Volume(own));
         let mut lines = vec![
-            Line::switch("Play sounds", "", self.is_on.get(), Does::Sounds),
+            Line::switch("Enable sound", "", self.is_on.get(), Does::Sounds),
             Line::Inside("Volume".into(), (0..LEVELS.len()).map(level).collect()),
         ];
         let extras = self.once_lines(Heads::Stays);
         if !extras.is_empty() {
-            lines.push(Line::Inside("Play once".into(), extras));
+            lines.push(Line::Inside("Preview sound".into(), extras));
         }
         lines.push(Line::Rule);
         lines.push(Line::new(shortened(&self.status.borrow()), "", Does::NotNow));
         lines
     }
 
-    /// Those that nothing in this program plays, for More > Inspect.
+    /// Those that nothing in this program plays, for Asset > Inspect.
     pub fn rare(&self) -> Line {
         let lines = self.once_lines(Heads::Rare);
         match lines.is_empty() {

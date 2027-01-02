@@ -322,26 +322,187 @@ const PAGE_NAMES: &[(&str, &str)] = &[
     ("Only what patches changed", "Files changed by patches"),
     ("Everything for Blender", "All Blender assets"),
     ("My own selection", "Custom extraction"),
-    ("Open the folder when done", "Open output folder when finished"),
-    ("Trial run (only count, save nothing)", "Preview only (count files without saving)"),
     ("Delete .dds after converting", "Delete .dds files after conversion"),
     ("List every file in the log", "Log every file"),
-    ("Islands also as XML for Blender (large)", "Export island XML for Blender (large)"),
     ("Start trial run", "Preview extraction"),
     ("Only patch changes", "Changed files only"),
     ("Show in Assets", "Find in Assets"),
 ];
 
+const VIEWER_NAMES: &[(&str, &str)] = &[
+    ("Lay out its modules", "Edit module layout"),
+    ("As I laid it out", "Use custom layout"),
+    ("Previous object", "Previous asset"),
+    ("Next object", "Next asset"),
+    ("Compare with another…", "Compare assets…"),
+    ("Still picture (Blender)", "Render still in Blender"),
+    ("What Extract saves", "Extraction options"),
+    ("Show one model", "Isolate model"),
+    ("The game's kit of its region", "Shared regional files"),
+    ("Buildings that use this file", "Buildings using this file"),
+    ("Debug report", "Asset diagnostics"),
+    ("List props inside props too", "Include nested props"),
+    ("Blueprints of the game", "Construction"),
+    ("Take apart", "Destruction"),
+    ("Camera", "Camera moves"),
+    ("Film camera in the effects", "Use cinematic camera for shows"),
+    ("In-game look", "Game materials"),
+    ("Game day", "Daylight"),
+    ("Game dawn", "Dawn"),
+    ("Game dusk", "Dusk"),
+    ("Game night", "Nighttime"),
+    ("Fix Sun Position", "Lock sun position"),
+    ("With electricity (Anno 1800)", "Electricity (Anno 1800)"),
+    ("Edge smoothing", "Anti-aliasing"),
+    ("Zoom to it", "Zoom to selected part"),
+    ("Hide it", "Hide selected part"),
+    ("Show only it", "Isolate selected part"),
+    ("Copy picture", "Copy image"),
+    ("Save picture (PNG)", "Save image as PNG"),
+    ("As in the game", "Game grid"),
+    ("As in Anno 117, slanted", "Angled grid (Anno 117)"),
+    ("Quiet", "Subtle grid"),
+    ("Clear", "High-contrast grid"),
+    ("Speed", "Playback speed"),
+    ("One frame back", "Previous frame"),
+    ("One frame on", "Next frame"),
+    ("Ground of its region", "Regional terrain"),
+    ("Use another island's ground", "Switch island terrain"),
+    ("Ground height", "Ground height slider"),
+    ("Exploded view shows", "Exploded view options"),
+    ("Names and lines", "Part labels and guides"),
+    ("Facts", "Part details"),
+    ("Film camera", "Cinematic camera"),
+    ("Parts tree", "Part hierarchy"),
+    ("Slicing plane and round hole", "Section cut and circular cutout"),
+    ("Zoom to the selected part", "Zoom to selected part"),
+    ("Hide the selected part", "Hide selected part"),
+    ("Show only the selected part", "Isolate selected part"),
+    ("Front and back of surfaces", "Highlight front and back faces"),
+    ("Walls seen from inside", "Interior walls"),
+    ("Times over the picture", "Frame timing overlay"),
+    ("Find what slows it down", "Identify performance bottlenecks"),
+    ("Extract the object", "Extract asset"),
+    ("Extract only the selected files", "Extract selected files"),
+    ("Use this folder on the Extract page", "Use folder for extraction"),
+    ("Assemble", "Assembly"),
+    ("Build on one ground", "Build mode"),
+    ("Leave it", "Cancel move"),
+    ("Put them away", "Cancel group"),
+    ("Put it away", "Cancel placement"),
+    ("Turn (R)", "Rotate (R)"),
+    ("Next one (V)", "Next variant (V)"),
+    ("Show this chain on the ground", "Preview chain in 3D"),
+    ("Take all away", "Clear layout"),
+    ("The day goes on by itself", "Advance time of day"),
+    ("Light stays in place when the view turns", "Lock studio lighting to the scene"),
+    ("The object's own lamps", "Asset lights"),
+    ("The game's own light", "Game lighting"),
+    ("Background", "Background opacity"),
+    ("Sounds of what does not happen here", "Other event sounds"),
+    ("Play sounds", "Enable sound"),
+    ("Play once", "Preview sound"),
+    ("Sharpness of its pictures", "Texture sharpness"),
+    ("Brightness beside the game's", "Brightness vs. game assets"),
+    ("Show", "Show scene"),
+    ("Arrange…", "Arrange scene…"),
+    ("Save…", "Save scene…"),
+    ("Load…", "Load scene…"),
+    ("Clear", "Clear scene"),
+    ("Still picture", "Blender render"),
+    ("More ▾", "Asset ▾"),
+    ("Light ▾", "Lighting ▾"),
+    ("Show ▾", "Shows ▾"),
+    ("Turn", "Spin"),
+    ("ORIGINAL ⇄ Edited", "Original ⇄ Edited"),
+    ("As a ruin", "Ruined"),
+    ("This object", "Asset"),
+    ("Light", "Lighting"),
+    ("All asset files", "Common files"),
+    ("Textures (.dds, .png…)", "Textures"),
+    ("STYLE", "Analyze mod style"),
+    ("3D Models (.rdm)", "3D models (.rdm)"),
+    ("Config / Text", "Config and text"),
+    ("Everything (*)", "All files (*)"),
+    ("The game's kit", "Shared regional files"),
+    ("Find in the list", "Find in asset list"),
+    ("Check for missing Blender files…", "Missing Blender files…"),
+    ("Audit archive descriptors", "Audit descriptors"),
+    ("Audit descriptor chains", "Audit descriptors"),
+    ("Compare with index", "Check index"),
+    ("Show", "Shows"),
+    ("More", "Asset"),
+    ("Order", "Load order"),
+    ("Profiles", "Profile sizes"),
+    ("Folders", "Folder sizes"),
+    ("Patches", "Find patch changes"),
+    ("Object with models and textures", "Asset with models and textures"),
+    ("Only its images", "Images only"),
+    ("Delete the .dds files afterwards", "Delete .dds files after conversion"),
+    ("Copy its path", "Copy linked file path"),
+    ("always (overwrite)", "Overwrite all"),
+    ("never (skip existing / resume)", "Skip existing"),
+    ("newer (if archive is newer)", "Replace older files"),
+    ("keep .dds", "Keep .dds"),
+    ("none", "Keep"),
+    ("separate", "Separate"),
+    ("premultiply", "Premultiply"),
+    ("Leave alpha out", "Discard alpha"),
+    ("Alpha as a file of its own", "Save alpha separately"),
+    ("Alpha multiplied in", "Premultiply alpha"),
+];
+
 fn earlier(text: &str) -> impl Iterator<Item = &'static str> + '_ {
-    MENU_NAMES.iter().chain(PAGE_NAMES).filter_map(move |&(old, new)| (new == text).then_some(old))
+    MENU_NAMES
+        .iter()
+        .chain(PAGE_NAMES)
+        .chain(VIEWER_NAMES)
+        .chain(super::menus::SHOW_LABELS)
+        .filter_map(move |&(old, new)| (new == text).then_some(old))
 }
 
-fn same_name(text: &str, asked: &str) -> bool {
-    text == asked || earlier(text).any(|old| old == asked)
+/// Preserve the variable part (asset name, variant number, etc.) on recorded tours.
+fn previous_label(text: &str) -> Option<String> {
+    if text.ends_with(" (V)") {
+        if let Some(rest) = text.strip_prefix("Variant ") {
+            return Some(format!("Look {rest}"));
+        }
+        if let Some(rest) = text.strip_prefix("Tree ") {
+            return Some(format!("Kind {rest}"));
+        }
+    }
+    if let Some(name) = text.strip_prefix("Play on ") {
+        return Some(format!("Play it on {name}"));
+    }
+    text.strip_prefix("Open parent asset (").map(|name| format!("Open the whole object ({name}"))
+}
+
+pub(super) fn same_name(text: &str, asked: &str) -> bool {
+    text == asked
+        || earlier(text).any(|old| old == asked)
+        || previous_label(text).as_deref() == Some(asked)
 }
 
 fn menu_match(text: &str, asked: &str) -> bool {
-    is_called(text, asked) || earlier(text).any(|old| is_called(old, asked))
+    is_called(text, asked)
+        || earlier(text).any(|old| is_called(old, asked))
+        || previous_label(text).is_some_and(|old| is_called(&old, asked))
+}
+
+// Keep the extraction checkboxes separate from commands like "Open output folder".
+const EXTRACTION_BUTTONS: &[(&str, &str)] = &[
+    ("Open the folder when done", "Open folder when done"),
+    ("Open output folder when finished", "Open folder when done"),
+    ("Trial run (only count, save nothing)", "Preview only"),
+    ("Preview only (count files without saving)", "Preview only"),
+    ("Islands also as XML for Blender (large)", "Export island XML"),
+    ("Export island XML for Blender (large)", "Export island XML"),
+];
+
+fn button_match(text: &str, asked: &str) -> bool {
+    menu_match(text, asked)
+        || text.strip_suffix(" ▾").is_some_and(|bare| same_name(bare, asked))
+        || EXTRACTION_BUTTONS.iter().any(|&(old, new)| text == new && is_called(old, asked))
 }
 
 impl State {
@@ -531,7 +692,9 @@ impl State {
                 let parts = self.parts.borrow();
                 let used = parts.iter().filter(|own| own.is_used() && !own.text.is_empty());
                 used.map(|own| own.text.clone())
-                    .filter(is_left)
+                    .filter(|text| {
+                        is_left(text) && !skipped.iter().any(|asked| button_match(text, asked))
+                    })
                     .map(|own| format!("press? {own}"))
                     .collect()
             }
@@ -585,7 +748,8 @@ impl State {
                     None => (rest, 1_usize),
                 };
                 let all = self.parts.borrow().clone();
-                let mut own = all.iter().filter(|own| own.is_used() && menu_match(&own.text, name));
+                let mut own =
+                    all.iter().filter(|own| own.is_used() && button_match(&own.text, name));
                 match own.nth(number.max(1) - 1).and_then(|own| own.does) {
                     Some(own) => {
                         SetFocus(window); // as a click does (`presses`)
@@ -970,6 +1134,32 @@ mod tests {
     }
 
     #[test]
+    fn viewer_actions_accept_old_and_new_names_without_decorations() {
+        for (old, current) in [
+            ("More", "Asset"),
+            ("Light", "Lighting"),
+            ("Show", "Shows"),
+            ("View", "View"),
+            ("Sound", "Sound"),
+        ] {
+            let button = format!("{current} ▾");
+            for label in [current, old] {
+                assert!(button_match(&button, label));
+                assert!(button_match(&button, &format!("{label} ▾")));
+                assert!(button_match(&button, &format!("{label}*")));
+            }
+        }
+        assert!(!button_match("Assets", "Show in Assets"));
+        assert!(button_match("Find in Assets", "Show in Assets"));
+        assert!(button_match("Find patch changes", "In patches"));
+        assert!(!button_match("Asset list", "Asset"));
+        for &(old, new) in EXTRACTION_BUTTONS {
+            assert!(button_match(new, old));
+            assert!(!same_name(new, old));
+        }
+    }
+
+    #[test]
     fn stored_tour_names_still_select_the_current_menu() {
         fn collect(menu: &[Line], names: &mut Vec<String>) {
             for line in menu {
@@ -994,9 +1184,16 @@ mod tests {
                 assert!(!names.iter().any(|name| name == old));
             }
         }
-        for &(old, new) in PAGE_NAMES {
+        for &(old, new) in
+            PAGE_NAMES.iter().chain(VIEWER_NAMES).chain(super::super::menus::SHOW_LABELS)
+        {
             assert!(menu_match(new, old), "{old}");
         }
+        assert!(menu_match("Variant 1 of 4 (V)", "Look 1 of 4 (V)"));
+        assert!(menu_match("Tree 3 of 4 (V)", "Kind*"));
+        assert!(!menu_match("Tree house", "Kind*"));
+        assert!(menu_match("Play on cart", "Play it on *"));
+        assert!(same_name("Open parent asset (villa.cfg)", "Open the whole object (villa.cfg)"));
         assert!(menu_match("Open model or mod…", "Open file*"));
         assert!(menu_match("Open model or mod…", "A file*"));
         assert!(!same_name("Open mod folder…", "A file…"));

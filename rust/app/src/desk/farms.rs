@@ -52,7 +52,7 @@ impl Known {
             Self::Shipped => return None,
             Self::Nothing => "",
             Self::Asked => "reading…",
-            Self::NoLayout => "the game ships no layout: use Lay out its modules below",
+            Self::NoLayout => "No preset layout. Select Edit module layout.",
             Self::NoTiles => "the game ships no layout",
             Self::NoModules => "it has none",
             Self::OnlyBorders => "the game ships only its border",

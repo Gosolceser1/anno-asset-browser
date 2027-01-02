@@ -1,4 +1,4 @@
-//! View > "Sharpness of its pictures" and "Brightness beside the game's": what the style check found
+//! View > "Texture sharpness" and "Brightness vs. game assets": what the style check found
 //! of each picture, as colours on the object (`style_view`, shader `u_verdict`). It takes seconds,
 //! and minutes where the game was not measured before: so a thread does it, one at a time, and
 //! what it found of the object on show is kept until another one is judged.
@@ -19,8 +19,8 @@ use crate::wishes::Sees;
 
 const WAITS: &str =
     "Comparing its pictures with the game's… The first time in a game this takes minutes";
-pub const SHARPNESS: &str = "Sharpness of its pictures";
-pub const BRIGHTNESS: &str = "Brightness beside the game's";
+pub const SHARPNESS: &str = "Texture sharpness";
+pub const BRIGHTNESS: &str = "Brightness vs. game assets";
 
 /// Which objects of which files: a mod laid over the game reads it anew.
 #[derive(Clone)]

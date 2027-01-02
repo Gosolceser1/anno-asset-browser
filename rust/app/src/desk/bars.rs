@@ -260,17 +260,17 @@ pub fn object(
     }
     if let Some(is_seen) = still {
         line.left += 6;
-        let own = [("Live 3D", Does::Model, !is_seen), ("Still picture", Does::Still, is_seen)];
+        let own = [("Live 3D", Does::Model, !is_seen), ("Blender render", Does::Still, is_seen)];
         line.segments(&own, theme.line);
         for own in line.parts.iter_mut().rev().filter(|own| own.does == Some(Does::Model)).take(1) {
-            own.hint = Some("Live 3D view: turn, zoom, play.".into());
+            own.hint = Some("Rotate, zoom and play animations in 3D.".into());
         }
     }
     let (text, act) =
         if only_images { ("Export images", Act::Images) } else { ("Extract", Act::Object) };
     line.end(Kind::Accent, text, Some(Does::Extract(act)));
     line.right -= 5;
-    line.end(Kind::Button, "More ▾", Some(Does::More));
+    line.end(Kind::Button, "Asset ▾", Some(Does::More));
     line.right -= 5;
     line.end(open(has_info), "Info", Some(Does::Info));
     below
@@ -435,7 +435,7 @@ fn tools(
     line.right -= 4;
     line.end_wide(flat, "⛶", Some(Does::FullScreen), small);
     for (text, does) in
-        [("View ▾", Does::LookMenu), ("Light ▾", Does::LightMenu), ("Sound ▾", Does::SoundMenu)]
+        [("View ▾", Does::LookMenu), ("Lighting ▾", Does::LightMenu), ("Sound ▾", Does::SoundMenu)]
     {
         line.right -= 4;
         line.end(flat, text, Some(does));
@@ -444,8 +444,8 @@ fn tools(
     if let Some(opened) = own.opened {
         for (text, does, many) in [
             ("Parts", Does::Tree(tree::Act::Shows), 6),
-            ("Show ▾", Does::Shows, 7),
-            (if opened.turns { "Stop" } else { "Turn" }, Does::Turntable, 5),
+            ("Shows ▾", Does::Shows, 7),
+            (if opened.turns { "Stop" } else { "Spin" }, Does::Turntable, 5),
         ] {
             line.right -= 4;
             let own = line.letters(many, 16);
@@ -474,7 +474,7 @@ fn tools(
 fn compares(own: &Playing) -> Vec<(&'static str, Does)> {
     let mut found = Vec::new();
     if let Some(is_edited) = own.is_edited {
-        let text = if is_edited { "Edited ⇄ Original" } else { "ORIGINAL ⇄ Edited" };
+        let text = if is_edited { "Edited ⇄ Original" } else { "Original ⇄ Edited" };
         found.extend([("Changes", Does::Text(What::Changes)), (text, Does::Compares)]);
     }
     if own.is_scene {
@@ -562,7 +562,7 @@ pub fn looks(plays: &Plays) -> Vec<Choice> {
     all
 }
 
-pub const AS_RUIN: &str = "As a ruin";
+pub const AS_RUIN: &str = "Ruined";
 
 /// What the object plays.
 fn boxes(line: &Line, plays: &Plays) -> Vec<Choose> {

@@ -54,9 +54,9 @@ pub fn about(does: Does) -> &'static str {
             "Show or hide the asset list (Ctrl+B). Closing returns full width to the preview."
         }
         Does::ClearSearch => "Clear the search (Esc).",
-        Does::Kinds => "Which kind of file to list.",
+        Does::Kinds => "Choose the file types to display.",
         Does::Builds(false) => "List assets using the current filters.",
-        Does::Builds(true) => "What a player can build, in the order of the game's own menu.",
+        Does::Builds(true) => "Browse buildings and production chains in game order.",
         Does::Outside(super::outside::Act::IncludeGame(false)) => {
             "Show only files and assets added or changed by the active mods."
         }
@@ -78,18 +78,16 @@ pub fn about(does: Does) -> &'static str {
         }
         Does::Outside(super::outside::Act::Back) => "Close mod preview and show the base game.",
         Does::Building(super::building::Act::Shown) => {
-            "What you choose in the list hangs on the mouse, over the tiles of the game: a click \
-             builds it. What stands there is the scene: Save, Undo and Arrange go with it."
+            "Select a building and click the grid to place it. Use the Scene menu to save, \
+             arrange or undo changes."
         }
-        Does::Building(super::building::Act::Done) => {
-            "The tiles go; what you built stays, as the scene."
-        }
-        Does::Plot(super::plot::Act::Clears) => "Take away all that you laid here",
-        Does::Plot(super::plot::Act::Done) => "The tiles go; what you laid stays and is kept.",
-        Does::Plot(super::plot::Act::Kinds) => "Which module you lay, and how many the game allows",
-        Does::BuildsIcons(true) => "With the icons of the game's build menu.",
-        Does::BuildsIcons(false) => "As a list of names that open row by row.",
-        Does::Regions => "The region whose build menu is shown.",
+        Does::Building(super::building::Act::Done) => "Exit build mode and keep the scene.",
+        Does::Plot(super::plot::Act::Clears) => "Remove all modules from this layout.",
+        Does::Plot(super::plot::Act::Done) => "Finish editing and keep this layout.",
+        Does::Plot(super::plot::Act::Kinds) => "Choose a module and check its placement limit.",
+        Does::BuildsIcons(true) => "Display build options as icons.",
+        Does::BuildsIcons(false) => "Display build options as a list.",
+        Does::Regions => "Choose a region for the build menu.",
         Does::Choices(super::filters::FOLDER) => {
             "Choose a detected folder path (including descendants), or type a custom path prefix.\n\
              Type a part of the name, then press ↓ to choose or Enter to use it."
@@ -115,46 +113,44 @@ pub fn about(does: Does) -> &'static str {
             "What the game says about this object: cost, production, region, and where its goods \
              come from (I)."
         }
-        Does::Models => "The model of the object that is on show, or all of it.",
-        Does::More => "Open in Blender, export, what Extract saves, show one model, inspect.",
+        Does::Models => "Preview one model or the full asset.",
+        Does::More => "Inspect, compare, export or extract the current asset.",
         Does::Play => "Play or pause (Space).",
-        Does::Frame(_) => "One step on, and hold there (Right; back: Left).",
-        Does::Goto => "Where the animation is; pull it to another moment.",
-        Does::Sequences => "What the object plays.",
-        Does::States => "What its people and animals do, or what is left of it as a ruin.",
-        Does::Ships => {
-            "What it can be: a ship or skin built on this hull, or a troop of this soldier."
-        }
+        Does::Frame(_) => "Step forward (Right) or back (Left) and pause.",
+        Does::Goto => "Drag to seek through the animation.",
+        Does::Sequences => "Select an animation sequence.",
+        Does::States => "Choose a state for the building, its people and animals.",
+        Does::Ships => "Choose a ship, skin or troop variant.",
         Does::Ground => {
-            "How high the ground under the object lies. It keeps its own height; its foundation and \
-             outer stairs are built for lower ground."
+            "Adjust the terrain height without moving the model. Lower the terrain to reveal \
+             foundations and steps."
         }
-        Does::LevelGround => "The ground at the height of the object again.",
+        Does::LevelGround => "Reset ground height.",
         Does::Explode => {
             "Take the model apart. Where it has several parts, they move apart first, then each \
              opens into its floors or pieces. E opens and closes it."
         }
         Does::Directions => DIRECTIONS,
-        Does::Together => "Put the model together again.",
-        Does::Turntable => "Turn the model slowly by itself (T). It waits while you drag.",
+        Does::Together => "Reassemble the model.",
+        Does::Turntable => "Toggle automatic rotation (T). Drag to pause rotation.",
         Does::Slice => slice_tool::TIP,
         Does::FlipSlice => slice_tool::FLIP_TIP,
         Does::SlicesWith => slice_tool::DIRECTION_TIP,
         Does::Shows => {
-            "Play an effect: the model appears as a hologram, is put together piece by piece, or \
-             is taken apart. A film camera goes along. Esc skips it."
+            "Play a construction, assembly or destruction effect, or choose a camera move. \
+             Press Esc to skip."
         }
         Does::Tree(super::tree::Act::Shows) => {
             "List the building, its floors, pieces and small things. Click a row to find it in \
              the picture, double-click to open it alone."
         }
-        Does::LightMenu => "How the object is lit.",
-        Does::Compares => "The scene saved in Blender, or the object that it was made of.",
-        Does::Text(What::Changes) => "What was changed in Blender.",
-        Does::SoundMenu => "The sounds that the object makes in the game.",
-        Does::LookMenu => "Camera, detail, parts and inspection, with their keys.",
+        Does::LightMenu => "Adjust lighting, time of day and graphics settings.",
+        Does::Compares => "Switch between the Blender scene and the original asset.",
+        Does::Text(What::Changes) => "Inspect Blender changes.",
+        Does::SoundMenu => "Enable sound, set the volume or preview a sound.",
+        Does::LookMenu => "Adjust the camera, playback, terrain and inspection overlays.",
         Does::FullScreen => "Full screen (F11, Esc to leave).",
-        Does::Keys => "Mouse and keyboard: turn, move, zoom and the rest (?).",
+        Does::Keys => "Show mouse controls and keyboard shortcuts (?).",
         Does::Extract(act) => of_extract(act),
         Does::Arrange(super::arrange::Act::LineUp) => {
             "Put all objects in one row, from left to right."

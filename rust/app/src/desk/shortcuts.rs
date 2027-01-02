@@ -44,41 +44,41 @@ const GROUPS: [Group; 5] = [
     (
         "3D view",
         &[
-            ("Drag", "Turn"),
-            ("Right-drag", "Move"),
-            ("Right-click", "Menu for a part"),
+            ("Drag", "Orbit camera"),
+            ("Right-drag", "Pan camera"),
+            ("Right-click", "Open part menu"),
             ("Wheel", "Zoom"),
             ("Home  F", "Reset camera"),
             ("F11", "Full screen"),
             ("Space", "Play or pause"),
-            ("←  →", "One frame back or on"),
-            ("F12", "Save a picture"),
-            ("Ctrl+C", "Copy the picture"),
+            ("←  →", "Previous or next frame"),
+            ("F12", "Save image as PNG"),
+            ("Ctrl+C", "Copy image"),
         ],
     ),
     (
         "3D view: more",
         &[
             ("1  3  7", "Front, right, top (Ctrl: opposite side)"),
-            ("2  4  6  8", "Turn a little"),
-            ("+  −", "Closer or further away"),
-            ("5", "Perspective on or off"),
-            (".", "Zoom to the selected part"),
-            ("H", "Hide the selected part"),
-            ("Alt+H", "Show all parts of the visible model"),
-            ("/", "Show only the selected part"),
+            ("2  4  6  8", "Rotate camera in steps"),
+            ("+  −", "Zoom in or out"),
+            ("5", "Toggle perspective"),
+            (".", "Zoom to selected part"),
+            ("H", "Hide selected part"),
+            ("Alt+H", "Show all parts"),
+            ("/", "Isolate selected part"),
             ("N", "Parts and materials"),
             ("E", "Exploded view"),
-            ("Double-click", "Exploded view: open one part or floor alone"),
+            ("Double-click", "Exploded view: isolate a part or floor"),
             ("PgUp  PgDn", "Exploded view: next or previous part"),
-            ("Ctrl+PgDn  Ctrl+PgUp", "Exploded view: take a floor off, or put it back"),
+            ("Ctrl+PgDn  Ctrl+PgUp", "Exploded view: remove or restore a floor"),
             ("Shift+drag", "Exploded view: move a part"),
-            ("T", "Exploded view: turn by itself"),
-            ("C", "Slicing plane"),
-            ("G", "Ground grid on or off"),
+            ("T", "Exploded view: toggle automatic rotation"),
+            ("C", "Section cut and circular cutout"),
+            ("G", "Toggle ground grid"),
             ("W", "Wireframe"),
-            ("R", "In-game look or plain materials"),
-            ("L", "Next light"),
+            ("R", "Switch between game and plain materials"),
+            ("L", "Next lighting preset"),
             ("O", "Light and particle markers"),
         ],
     ),
@@ -90,12 +90,12 @@ const GROUPS: [Group; 5] = [
             ("Ctrl+B", "Show or hide the asset list"),
             ("→  ←", "Expand or collapse an asset group"),
             ("Ctrl/Shift+click", "Select multiple assets"),
-            ("←  →  Backspace", "In images: before, after, back to all"),
+            ("←  →  Backspace", "Images: previous, next, return to gallery"),
             ("Ctrl+D", "Add or remove a favorite"),
             ("I", "Show or hide asset details"),
             ("Alt+←  Alt+→", "Previous or next asset"),
             ("Ctrl+Z", "Undo the last change to a scene"),
-            ("R  V  C  M", "Build on one ground: turn, next look, copy, move"),
+            ("R  V  C  M", "Build mode: rotate, next variant, copy, move"),
         ],
     ),
 ];
@@ -443,8 +443,8 @@ mod tests {
     #[test]
     fn a_search_finds_a_key_or_what_it_does() {
         assert!(fits("ctrl k", "App", "Ctrl+K", "Search assets and commands"));
-        assert!(fits("GRID", "3D view: more", "G", "Ground grid on or off"));
-        assert!(!fits("grid ctrl", "3D view: more", "G", "Ground grid on or off"));
+        assert!(fits("GRID", "3D view: more", "G", "Toggle ground grid"));
+        assert!(!fits("grid ctrl", "3D view: more", "G", "Toggle ground grid"));
         assert!(fits(" ", "App", "?", "Keyboard shortcuts"));
     }
 }

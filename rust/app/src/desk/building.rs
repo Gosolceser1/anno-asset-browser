@@ -1,4 +1,4 @@
-//! "Build on one ground": the building that is chosen in the build menu or in the list goes into
+//! "Build mode": the building that is chosen in the build menu or in the list goes into
 //! the hand, over the tiles of the game; the picture holds it (`town`), and what stands there is
 //! the scene, so that it is saved, undone and arranged as one.
 use std::cell::{Cell, RefCell};
@@ -41,24 +41,24 @@ use crate::wishes::Sees;
 pub const PAUSE: usize = 94; // the timer
 const PAUSE_MS: u32 = 700; // clicking on: the scene is made once for all of it
 
-pub const NAME: &str = "Build on one ground";
-const CHOOSE: &str = "Choose a building in the list: it hangs on the mouse · C copies, M moves \
-                      the one under the mouse · Shift+drag chooses several · A click on a building \
-                      tells about it";
-const HOW: &str = "Click builds · Shift+drag builds many · Right-click removes from this scene · \
+pub const NAME: &str = "Build mode";
+const CHOOSE: &str = "Select a building to place it · C copies or M moves \
+                      the building under the pointer · Shift+drag selects a group · Click a building \
+                      to inspect it";
+const HOW: &str = "Click to place · Shift+drag to place several · Right-click to remove from the scene · \
                    C copies, M moves";
 
-const STREET: &str = "Click begins it, click again lays it, Shift+click sets a point on its way \
-                      · Right-click goes back, or takes a tile away";
+const STREET: &str = "Click to start, then click to finish · Shift+click adds a waypoint \
+                      · Right-click to undo a waypoint or remove a tile";
 /// Until job 256 is built (`streets_117`): its pieces lie straight across a corner.
-const NOTCHES: &str = "The bends of streets are not closed yet in Anno 117: they show notches";
+const NOTCHES: &str = "Street corners may show gaps in Anno 117";
 
-const MOVES: &str = "Click puts it down there · Right-click leaves it where it was";
-const GROUP: &str = "Click builds all that have room there · Right-click puts them away";
+const MOVES: &str = "Click to move · Right-click to cancel";
+const GROUP: &str = "Click to place buildings that fit · Right-click to cancel";
 
-const TREES: &str = "Click plants one, Shift+drag plants a round wood · Right-click takes one away";
+const TREES: &str = "Click to plant · Shift+drag to plant a grove · Right-click to remove";
 /// Its own tool for it plants nothing (`trees`).
-const TREES_117: &str = "Trees are planted by hand here only: Anno 117 lets no player do it";
+const TREES_117: &str = "Manual tree planting is a preview feature in Anno 117";
 
 /// `TerrainType` of Anno 1800 (one name) and `TerrainType2` of Anno 117 (one or more, of which
 /// 0x142a78c40 makes bits), as words: "water including coast", "coast or normal land".
@@ -70,7 +70,7 @@ fn grounds(own: &[String]) -> String {
 fn how(needs: &str) -> String {
     match needs {
         "" => HOW.into(),
-        own => format!("{HOW} · In the game it stands on {own}: not checked here"),
+        own => format!("{HOW} · Required terrain: {own} (unchecked in preview)"),
     }
 }
 
@@ -584,21 +584,21 @@ impl Building {
             line.end(Shape::Button, "Plant trees", does(Act::Plants));
         }
         if held.as_ref().is_some_and(|own| own.is_moved) {
-            line.end(Shape::Button, "Leave it", does(Act::Drops));
+            line.end(Shape::Button, "Cancel move", does(Act::Drops));
         }
         if let Some(own) = held.as_ref() {
             if !own.is_moved {
-                let text = if own.is_group { "Put them away" } else { "Put it away" };
+                let text = if own.is_group { "Cancel group" } else { "Cancel placement" };
                 line.end(Shape::Button, text, does(Act::Drops));
             }
             if !own.is_street && !own.is_trees {
-                line.end(Shape::Button, "Turn (R)", does(Act::Turns(1)));
+                line.end(Shape::Button, "Rotate (R)", does(Act::Turns(1)));
             }
             if own.is_picked {
                 let text = match own.looks {
-                    1 => "Next one (V)".into(),
-                    many if own.is_trees => format!("Kind {} of {many} (V)", own.look + 1),
-                    many => format!("Look {} of {many} (V)", own.look + 1),
+                    1 => "Next variant (V)".into(),
+                    many if own.is_trees => format!("Tree {} of {many} (V)", own.look + 1),
+                    many => format!("Variant {} of {many} (V)", own.look + 1),
                 };
                 line.end(Shape::Button, &text, does(Act::Looks(1)));
             }
@@ -1231,8 +1231,8 @@ mod tests {
         assert_eq!(grounds(&own(&["Water_Including_Coast"])), "water including coast");
         assert_eq!(grounds(&own(&["Coast", "NormalLand"])), "coast or normal land");
         assert_eq!(how(&grounds(&[])), HOW);
-        assert!(HOW.contains("Right-click removes from this scene"));
-        assert!(how("coast").ends_with("it stands on coast: not checked here"));
+        assert!(HOW.contains("Right-click to remove from the scene"));
+        assert!(how("coast").ends_with("Required terrain: coast (unchecked in preview)"));
     }
 
     /// Each kind of tree: one by a click, a round wood by a pull with its price, none on the
