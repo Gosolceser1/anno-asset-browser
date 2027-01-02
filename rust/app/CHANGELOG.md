@@ -15,6 +15,12 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
+- In scenes with buildings, Plant trees now sends the trees to the 3D view.
+  They stay in the scene when you change viewing options.
+- With work areas enabled, ground now extends under the work tiles. The grass
+  check follows the street grid even where it starts between building tiles.
+- In Anno 1800, a road through a woodcutter's work area keeps generated trees
+  off its tiles even if no cart travels along it.
 - The PNG reader preserves transparent pixels in 8-bit RGB images with a transparency
   key. The comparison tool now reports changes in opacity even when every color matches.
 - Anno 1800's New World cattle farm can use all four pasture appearances.

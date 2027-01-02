@@ -72,6 +72,31 @@ Send each hand-in to main and checks. Keep review and implementation in separate
 
 #### After v0.0.20, January 1 evening
 
+The user resumed main directly for the Timber and Weapons scenes on 2027-01-01.
+Main delegated drawing, files, shows and checks through Codex desktop in rotation.
+All five reported GPT-6 family. The user's picker identified main as GPT-6.3
+Astra, Extra High. The helpers use the user's Astra, Extra High label, with
+exact runtime variant and effort unknown. Earlier assignments stay open.
+
+- [>] Drawing owns work-area ground, road grass, the placement radius and
+  the repeated terrain sample. Check the Moderate island against its own
+  material maps and the terrain pass. Shows owns the Plant trees command,
+  street exclusions and the age of newly placed trees. Keep planted trees
+  separate from generated forests. Files owns the Anno 1800 street flags,
+  worker evidence and the Weapons chain Play sounds failure. Check event
+  lookup, mixed samples and the output separately. Checks reviews each change.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved the
+  street reader `b83fffa9`, painted tree handoff `15db1155` and ground extent
+  `656acd20` within their tested scopes. Main merged them and checked a
+  [road through a work area](../fixes/ground-water-and-placement.md#road-through-a-work-area).
+  The road still crossed generated trees at this stage.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  `575c60fa` for Anno 1800 work trees and `f6951381` with `089e61c5` for
+  [terrain sampling](../../anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md#moderate-terrain-repetition-confirmed-2027-01-01).
+  Main reproduced the change from 196 to 180 trees on the same scene.
+- [>] Fresh planting `5ce14fa8` returned by Checks. Moving a new hut lost
+  its age. Prove the first planting sequence before merging a growing scene.
+
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.
 

@@ -57,6 +57,8 @@ What changed in each version: [the change log](rust/app/CHANGELOG.md).
 ## Where it stands
 
 Daylight keeps moving at 0.1× speed in both games.
+In the source build, painted trees reach the 3D scene and the ground extends
+under work areas. Anno 1800 roads keep generated trees off their tiles even without carts.
 The source build also reads PNG transparency keys. The [benchmark guide](tools/dev/README.md)
 explains how this affects picture comparisons after v0.0.20.
 The source build restores two inherited Anno 1800 cattle pasture appearances

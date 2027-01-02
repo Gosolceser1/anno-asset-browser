@@ -4,8 +4,41 @@ Terrain height, ground sheets and cut-outs, water materials, object placement on
 
 Inside a section, entries are in the order they were written; a later one can correct an earlier one.
 
+## Road through a work area
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+The v0.0.20 window kept the street map and dropped the painted tree map
+when it asked for a scene. Both now travel together on edits and changes of
+settings. With work areas enabled the terrain includes the work tiles. The
+street mask uses the origin of the street grid, including quarter-tile offsets.
+Ground coverage, the position of a plant and the extent of its leaves are
+different checks.
+
+For the Anno 1800 control, place a Lumberjack's Hut (1010266) at the origin.
+Lay 18 dirt road tiles (101308) from x = −8.5 to +8.5 at z = 2.5, without
+carts. Add three painted trees (100721) beyond the work area at x = 11.5.
+At `0963751c` the 3840 × 2400 overhead view on `moderate_l_08` showed
+ground under the full forest. The plant pass counted all three painted trees
+and 274 ground tiles. The work simulation still used 240 free tiles and
+generated 196 trees, including 16 road conflicts. This is a saved-scene
+control on one island. The original street image test has different inputs.
+
+At `425fa5bf` the same scene had 222 free tiles and 180 generated trees.
+The [street flag](../../anno1800/gameplay/free-area.md#anno-1800-street-occupancy-in-a-working-area)
+was checked in the executable by Files, Shows and Checks. Shows measured the
+same 180 tree positions as in the first run after excluding the road and
+restored the 196 when the road was removed. This rule is specific to Anno 1800.
+
+Main sampled the viewer's 64 m square at all 4,096 cell centres. All had tint
+coverage and material data. The dominant grass material passed the coverage
+threshold at 4,091 centres, including all 400 in the middle 20 m square.
+Drawing and Checks traced the [four-metre pattern](../../anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md#moderate-terrain-repetition-confirmed-2027-01-01)
+through the installed files and shader. Reusing this square for other scenes
+is a viewer choice. A match to the full island render remains unverified.
+
 ## Contents
 
+- [Road through a work area](#road-through-a-work-area)
 - [Open issues](#open-issues)
 - [Markers, grid and placement](#markers-grid-and-placement)
 - [Ground decals](#ground-decals)
