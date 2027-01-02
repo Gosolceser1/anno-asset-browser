@@ -3828,7 +3828,7 @@ Rails draw as flat 1×1 world-unit decal quads (4 verts, 6 R16 indices per tile)
 
 ## Job 275 follow-up — Anno 117 build-mode grid and outline: protected readers read
 
-> **[Update 2026-12-31 Job 275 full section at end: MinorGridLines consumer FOUND 117  x1434f70d0 (scales radius by LengthMultiplier, fadeStart=FadeoutStart*radius; earlier follow-up 'NOT FOUND' superseded); ObjectOutlines packet thickness is at P+0x24 (not P+0x0B); 117 ObjectOutlines draw is not console-only.]** (2026-12-31; 0x14ca53470, 0x14ca595d0, 0x14ca54670, 0x14ca627e0 **(protected part)**)
+> **[Update 2026-12-31 Job 275 full section at end: MinorGridLines consumer FOUND 117 0x1434f70d0 (scales radius by LengthMultiplier, fadeStart=FadeoutStart*radius; earlier follow-up 'NOT FOUND' superseded); ObjectOutlines packet thickness is at P+0x24 (not P+0x0B); 117 ObjectOutlines draw is not console-only.]** (2026-12-31; 0x14ca53470, 0x14ca595d0, 0x14ca54670, 0x14ca627e0 **(protected part)**)
 
 Read today with `117 short/code` (instruction-level high confidence; every address ≥`0x1478ed000` marked **(protected part)**). Anno 117 only; 1800 layout differs (see `1800 about`). Job 275 itself (both games, whole draw) remains open; this is the Anno 117 reader half asked as follow-up.
 

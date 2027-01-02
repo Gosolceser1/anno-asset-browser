@@ -2870,7 +2870,9 @@ are present in `rust/files` and `rust/render`; this section records the proofs a
 - No new card/screenshot comparison was run for these three items in this job; earlier notes
   (`work-lists.md:173`, `particles-and-effects.md:434..436`) record the volcano smoke look.
 
-## The Anniversary Rocket's firework stands high above its platform: shipped so (Anno 1800, 2026-12-28) **[Job 188, 2026-12-29: confirmed with corrections below; full emitter-place formula in animation-and-feedback.md "Job 188".]**
+## The Anniversary Rocket's firework stands high above its platform: shipped so (Anno 1800, 2026-12-28)
+
+**[Job 188, 2026-12-29: confirmed with corrections below; full emitter-place formula in animation-and-feedback.md "Job 188".]**
 
 - Question from a picture: `firework_platform_01.cfg` (asset 10293) is a small box, and its firework bursts far above it. The game's height or ours?
 - **The game's.** The platform mounts `anno_fireworks.cfg` at (0, 0, 0) without a scale. **[Job 188, confirmed position/scale 2026-12-29; CORRECTION: it also has Rotation.x=0, Rotation.y=-1, Rotation.z=0, Rotation.w=-0 (`firework_platform_01.cfg:26-29`) = 180° about Y, no height change, rotates x/z; see animation-and-feedback.md "Job 188".]** That file has its heights in itself (`Position.y` of
