@@ -25,12 +25,12 @@ const OF_ISLAND: &str = "/_gamedata/";
 
 /// The kinds of files that can be listed, with their endings; none: every file.
 pub const KINDS: [(&str, &[&str]); 7] = [
-    ("Common asset files", &["dds", "png", "tga", "cfg", "prp", "rdm", "ifo", "fc", "xml"]),
-    ("Object definitions (.cfg)", &["cfg"]),
+    ("Common files", &["dds", "png", "tga", "cfg", "prp", "rdm", "ifo", "fc", "xml"]),
+    ("Objects (.cfg)", &["cfg"]),
     ("3D models (.rdm)", &["rdm"]),
-    ("Textures (.dds, .png…)", &["dds", "png", "tga", "bmp", "jpg"]),
+    ("Textures", &["dds", "png", "tga", "bmp", "jpg"]),
     ("Props (.prp)", &["prp"]),
-    ("Configuration and text", &["cfg", "xml", "json", "txt", "ifo", "fc"]),
+    ("Config and text", &["cfg", "xml", "json", "txt", "ifo", "fc"]),
     ("All files (*)", &[]),
 ];
 
