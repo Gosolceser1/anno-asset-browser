@@ -191,15 +191,38 @@ impl Scenes {
     fn edits(&self, which: Which, all: Vec<Stand>, laid: Floor, what: &str, builds: bool) {
         let old = self.now.borrow();
         let previous = old.as_ref().filter(|own| own.0 == which);
-        let is_new = |stand: &Stand| {
-            if which != Which::Anno1800 {
-                return false;
+        let mut fresh = vec![builds && which == Which::Anno1800; all.len()];
+        if let Some((Which::Anno1800, before, _, was)) = previous {
+            // Pulling and editing coordinates preserve rows even when two huts exchange places.
+            // Build can append a moved group at the end. Reserve the unchanged sites first.
+            if !builds
+                && before.len() <= all.len()
+                && before.iter().zip(&all).all(|(a, b)| a.cfg == b.cfg)
+            {
+                fresh[..was.len()].copy_from_slice(was);
+            } else {
+                let mut used = vec![false; before.len()];
+                let mut moved = Vec::new();
+                for (at, stand) in all.iter().enumerate() {
+                    let same = |(i, one): (usize, &Stand)| {
+                        !used[i] && one.cfg == stand.cfg && one.x == stand.x && one.z == stand.z
+                    };
+                    if let Some(i) = before.iter().enumerate().position(same) {
+                        used[i] = true;
+                        fresh[at] = was[i];
+                    } else {
+                        moved.push(at);
+                    }
+                }
+                for at in moved {
+                    let same = |(i, one): (usize, &Stand)| !used[i] && one.cfg == all[at].cfg;
+                    if let Some(i) = before.iter().enumerate().position(same) {
+                        used[i] = true;
+                        fresh[at] = was[i];
+                    }
+                }
             }
-            let same = |one: &Stand| one.cfg == stand.cfg && one.x == stand.x && one.z == stand.z;
-            let at = previous.and_then(|own| own.1.iter().position(same).map(|at| own.3[at]));
-            at.unwrap_or(builds)
-        };
-        let fresh = all.iter().map(is_new).collect();
+        }
         drop(old);
         self.records(which, all, laid, what, fresh);
     }
@@ -743,6 +766,28 @@ mod tests {
         assert_eq!((own.before.borrow().len(), own.floor(game)), (2, floor.clone()));
         own.takes(game, [stands.clone(), stands].concat(), "Add to scene");
         assert_eq!((own.floor(game), own.floor(Which::Anno1800)), (floor, Floor::default()));
+    }
+
+    #[test]
+    fn pulling_turning_and_copying_a_new_hut_preserve_the_others() {
+        let game = Which::Anno1800;
+        let scenes = Scenes::default();
+        let hut = |x| Stand { cfg: "hut.cfg".into(), x, ..Stand::default() };
+        scenes.takes_all(game, vec![hut(0.), hut(40.)], Floor::default(), LOADS);
+        scenes.edits(game, vec![hut(0.), hut(20.), hut(40.)], Floor::default(), "Build", true);
+        scenes.takes(game, vec![hut(0.), hut(10.), hut(40.)], "Move");
+        assert_eq!(scenes.fresh(game), [false, true, false]);
+        scenes.takes(game, vec![hut(-10.), hut(10.), hut(40.)], "Move");
+        assert_eq!(scenes.fresh(game), [false, true, false]);
+        let mut all = scenes.stands(game);
+        all[1].turn = 90.;
+        all.push(hut(60.));
+        scenes.edits(game, all, Floor::default(), "Copy", true);
+        assert_eq!(scenes.fresh(game), [false, true, false, true]);
+        let before = scenes.before.borrow_mut().pop().unwrap();
+        scenes.now.replace(Some(before.scene));
+        assert_eq!(scenes.fresh(game), [false, true, false]);
+        assert_eq!(scenes.stands(game), [hut(-10.), hut(10.), hut(40.)]);
     }
 
     #[test]
