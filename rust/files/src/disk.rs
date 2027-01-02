@@ -206,6 +206,11 @@ impl Zip {
     }
 
     fn bytes(&self, zip: &Path, name: &str) -> Result<Vec<u8>, String> {
+        let mut file = File::open(zip).map_err(|why| why.to_string())?;
+        self.member(&mut file, name)
+    }
+
+    fn member(&self, file: &mut File, name: &str) -> Result<Vec<u8>, String> {
         let own = self.files.get(name).ok_or("there is no such file in the .zip")?;
         // A small file can say that it is a huge one.
         let most =
@@ -217,8 +222,7 @@ impl Zip {
         if own.size > most || (!own.is_deflated && own.stored != own.size) {
             return Err("it is damaged: it cannot be as large as it says".into());
         }
-        let mut file = File::open(zip).map_err(|why| why.to_string())?;
-        let head = read_at(&mut file, own.at, FILE.1 as u64)?;
+        let head = read_at(file, own.at, FILE.1 as u64)?;
         if !head.starts_with(&FILE.0)
             || short(&head, 6) & 1 != 0
             || short(&head, 8) != if own.is_deflated { 8 } else { 0 }
@@ -229,11 +233,11 @@ impl Zip {
         if skips > self.directory - own.at - own.stored {
             return Err("a .zip member overlaps the directory".into());
         }
-        let name = read_at(&mut file, own.at + FILE.1 as u64, u64::from(short(&head, 26)))?;
+        let name = read_at(file, own.at + FILE.1 as u64, u64::from(short(&head, 26)))?;
         if String::from_utf8_lossy(&name) != own.name {
             return Err("the .zip directory names a different file".into());
         }
-        let bytes = read_at(&mut file, own.at + skips, own.stored)?;
+        let bytes = read_at(file, own.at + skips, own.stored)?;
         let bytes = if own.is_deflated {
             let size = usize::try_from(own.size).map_err(|why| why.to_string())?;
             inflate_raw(&bytes, size).ok_or("it is damaged")?
@@ -256,16 +260,70 @@ pub fn is_zip(path: &Path) -> bool {
 /// case; None there: it leads out of it.
 fn through(path: &Path) -> Option<(&Path, Option<String>)> {
     let zip = path.ancestors().find(|own| is_zip(own))?;
+    Some((zip, member_name(zip, path)))
+}
+
+fn member_name(zip: &Path, path: &Path) -> Option<String> {
     let mut inside: Vec<String> = Vec::new();
     for part in path.strip_prefix(zip).ok()?.components() {
         match part {
             Component::Normal(own) => inside.push(own.to_string_lossy().to_lowercase()),
             Component::CurDir => {}
-            _ if inside.pop().is_some() => {}
-            _ => return Some((zip, None)),
+            Component::ParentDir if inside.pop().is_some() => {}
+            _ => return None,
         }
     }
-    Some((zip, Some(inside.join("/"))))
+    Some(inside.join("/"))
+}
+
+/// A single pass over the virtual files of one mod. Revalidate the archive
+/// through zip() on each new pass. Never store a handle on a mod or game.
+pub(crate) struct Batch {
+    archive: Option<(PathBuf, Arc<Zip>, File)>,
+}
+
+impl Batch {
+    pub(crate) fn new(folder: &Path) -> Self {
+        let archive = through(folder).and_then(|(path, name)| {
+            name?;
+            let file = File::open(path).ok()?;
+            Some((path.to_owned(), zip(path).ok()?, file))
+        });
+        Self { archive }
+    }
+
+    /// Only a real ZIP directory supplies trusted virtual children. Files
+    /// reached on disk still need the caller's normal symlink checks.
+    pub(crate) fn children(&self, folder: &Path) -> Option<Vec<(PathBuf, bool)>> {
+        let (path, zip, _) = self.archive.as_ref()?;
+        let name = member_name(path, folder)?;
+        let mut children: Vec<_> = zip
+            .folders
+            .get(&name)?
+            .iter()
+            .map(|(key, child)| (folder.join(child), zip.folders.contains_key(&below(&name, key))))
+            .collect();
+        children.sort_unstable();
+        Some(children)
+    }
+
+    pub(crate) fn read(&mut self, path: &Path) -> Result<Vec<u8>, String> {
+        if let Some((root, archive, file)) = self.archive.as_mut()
+            && let Some(name) = member_name(root, path)
+        {
+            return archive.member(file, &name);
+        }
+        read(path)
+    }
+
+    pub(crate) fn about(&self, path: &Path) -> Option<(u64, u64)> {
+        if let Some((root, archive, _)) = &self.archive
+            && let Some(name) = member_name(root, path)
+        {
+            return archive.files.get(&name).map(|entry| (entry.size, entry.time));
+        }
+        about(path)
+    }
 }
 
 /// The list of a .zip, read anew when the file is another one than it was.

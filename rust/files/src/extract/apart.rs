@@ -11,11 +11,23 @@ const DELETED: &str = "_tombstones.txt";
 
 /// As zlib has it, so that a part is the same as that of the Python program.
 pub(crate) fn crc32(bytes: &[u8]) -> u32 {
-    !bytes.iter().fold(!0, |own, byte| {
-        (0..8).fold(own ^ u32::from(*byte), |own, _| {
-            (own >> 1) ^ (0xEDB8_8320 & (own & 1).wrapping_neg())
-        })
-    })
+    // Precompute the eight shifts for every possible low byte once.
+    const TABLE: [u32; 256] = {
+        let mut table = [0; 256];
+        let mut index = 0;
+        while index < table.len() {
+            let mut own = index as u32;
+            let mut bit = 0;
+            while bit < 8 {
+                own = (own >> 1) ^ (0xEDB8_8320 & (own & 1).wrapping_neg());
+                bit += 1;
+            }
+            table[index] = own;
+            index += 1;
+        }
+        table
+    };
+    !bytes.iter().fold(!0_u32, |own, byte| (own >> 8) ^ TABLE[usize::from(own as u8 ^ *byte)])
 }
 
 fn stem(archive: &str) -> &str {
@@ -96,6 +108,20 @@ pub(super) fn notes(game: &Game, order: &Order, place: &Place) -> Vec<(String, S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn table_crc_matches_the_bitwise_recurrence() {
+        let all: Vec<_> = (0..=u8::MAX).chain((0..=u8::MAX).rev()).collect();
+        let mut expected = !0_u32;
+        assert_eq!(crc32(&[]), 0);
+        for (at, byte) in all.iter().enumerate() {
+            expected ^= u32::from(*byte);
+            for _ in 0..8 {
+                expected = (expected >> 1) ^ (0xEDB8_8320 & (expected & 1).wrapping_neg());
+            }
+            assert_eq!(crc32(&all[..=at]), !expected);
+        }
+    }
 
     #[test]
     fn a_part_is_always_the_same_one() {
