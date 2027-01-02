@@ -2799,6 +2799,7 @@ impl State {
                 None => installs.insert(at, (which, folder)),
             }
             drop(installs);
+            self.trails.borrow_mut().forget(which);
             self.forgets_game(which);
         }
         self.opens(which);
@@ -2806,13 +2807,16 @@ impl State {
 
     /// Nothing that was read of that game counts any more.
     fn forgets_game(&self, which: Which) {
+        let preview = self.outside.borrow().as_ref().is_some_and(|own| own.which == which);
+        self.trails.borrow_mut().change_source(which, preview);
         if self.which.get() == Some(which) {
             self.leaves_building();
+            KillTimer(self.window.get(), VISITED);
+            self.object.take();
         }
         self.shelves.borrow_mut().retain(|own| own.which() != which);
         self.built.borrow_mut().retain(|own| own.0 != which);
         self.chains.borrow_mut().retain(|own| own.0 != which);
-        self.object.replace(None);
     }
 
     fn reads_anew(&self, which: Which) {
@@ -2838,6 +2842,7 @@ impl State {
         }
         if self.which.get() != Some(which) {
             self.include_game.set(false);
+            KillTimer(self.window.get(), VISITED);
             self.outside_request.next();
             self.asks_no_more(); // A switch back can reuse exactly the same shelf.
             self.leaves_building();
@@ -3499,6 +3504,15 @@ impl State {
                                 }
                                 if let Some(opening) = opening {
                                     self.opens_outside(&shelf, opening);
+                                } else if shelf.mod_list.is_none() && self.object.borrow().is_none()
+                                {
+                                    let file = self
+                                        .trails
+                                        .borrow_mut()
+                                        .resume(which, |file| shelf.game.has(&file.to_lowercase()));
+                                    self.opens_marked(
+                                        file.map(|file| (file, String::new())).as_ref(),
+                                    );
                                 }
                             } else if opening.is_some() {
                                 let _ = self.cache_outside(&shelf);
@@ -5799,7 +5813,9 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         TIMER if word == toured::TOUR => state.tours(),
         TIMER if word == VISITED => {
             KillTimer(window, VISITED);
-            state.trails.borrow_mut().counts();
+            if let Some(which) = state.which.get() {
+                state.trails.borrow_mut().counts(which);
+            }
         }
         TIMER if word == plot::PAUSE => state.pauses_plot(true),
         TIMER if word == building::PAUSE => state.pauses_building(false),
