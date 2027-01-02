@@ -1735,3 +1735,97 @@ Terrain materials are available at these shore positions. No link from those
 control points to a particular coastal building, its water level, rotated
 footprint or the session grid was proven. No synthetic water plane or
 placement rule was added.
+
+## Authored mine work-area candidates and live snap partners
+
+files (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+**PROVEN**, Anno 1800 only. Given an authored deposit object ID and a proposed
+mine building asset, the ordinary group and type lookup can identify a unique
+work-area site without a save. This is independent of whether the session gives
+that deposit the required resource, selects the site or occupies it.
+
+1. **Group source.** Find `ObjectGroupCollection` by `1800 text`.
+   At `0x1407b7275..86` the area object manager passes +0x558. The read
+   path at `0x1407d7310` calls `0x140c22070`, which passes the collection
+   or its temporary table to the ObjectGroups serializer at `0x140c220b1/e9`.
+   Its read branch `0x140c2ae4f` enters `0x140c35060` and reads a group
+   via `0x140c3534d`. The group's GameObjects reader is found by the calls
+   to `0x140c21150` at `0x140c3617c/bf` and the tag at `0x140c21a3e`.
+   This is the source of Island.groups, independent of ObjectFolderID.
+2. **Reverse index.** The rebuild call at `0x140c224f6` goes to
+   `0x140c22520`. For each group at +0x40 it takes the member's full ID
+   (+0x1c), indexes the collection's +0x18 tree and writes the group
+   pointer at node +0x28 (`0x140c22570..85`, find by `4C 8D 43 1C`
+   and `48 89 71 28`). `0x140c21ee0` looks an ID up in this index,
+   returning that pointer at `0x140c21f99` or null. This is a membership
+   lookup without a distance calculation.
+3. **Preview candidates.** Follow `0x140b30c2f` into `0x14026af80`.
+   At `0x14026b025..46` the fourth argument supplies the reference to
+   the site whose object ID at +0x28 selects its group. The third supplies
+   the building. The Slot getter at `0x14026b12c` precedes SnapsToSlot
+   (+0x10) and WorkArea (+0x14). Nonzero WorkArea goes to `0x1420d17c0`
+   at `0x14026b2bc`, resolving the asset through slot 3 then jumping to
+   the Slot getter. `0x14026b3c1` loads the work area's SlotType word
+   at +0x12. For each member, `0x14026b4a0..ba` resolves its object ID,
+   `0x14026b4d3..d7` excludes the original site and `0x14026b4e2..f1`
+   requires a Slot and equal type (`66 44 39 60 12`). The match appends
+   the member ID at `0x14026b507` or by the growth call at `0x14026b519`.
+4. **Runtime distinction.** `0x14026d190` queries the same collection
+   at `0x14026d25e..69`, reads the snapping building's WorkArea and
+   its type at `0x14026d2a6..bf`, skips missing and self references at
+   `0x14026d302..30e` and tests the type at `0x14026d45b`. It also calls
+   `0x14026b970` at `0x14026d31e` and resolves the result at
+   `0x14026d335`. That lookup reads +0x38 and returns a found ID at
+   node +0x24, the SnapPartner table serialized at `0x14026ad7a..8f`.
+   The work-area creation branches at `0x14026d4e1` and `0x14026d54c`
+   use member position +0x40 and direction +0x4c. The follow-up at
+   `0x14026d572` passes the two IDs. This live path is not implemented
+   by the static candidate reader. In particular `0x14026d860` is not a
+   general cave finder. It consults SnapPartner at `0x14026d895/913`
+   around a separate group scan at `0x14026d8cf`, whose comparisons
+   at `0x14026de35..3f` use types 14 and 3, not type 15.
+5. **Files API.** `island_slots_1800::WorkAreas::read` uses the existing
+   `whole_building::Spots` asset and template reader. Call
+   `candidate(&island, deposit_object_id, building_guid)` only for a
+   deposit selected by the caller. Use the returned Site's own placement
+   and path, and the building's WorkArea asset for the occupied part.
+   A group without a match or no group returns None. A missing reference,
+   repeated ID, multiple groups or ambiguous candidates return an error.
+   This conservative limit does not assert the game rejects multiple matches.
+   Neither a folder nor the closest path endpoint substitutes for a group.
+
+### Installed check
+
+Run `cargo test --offline -p anno_files island_slots_1800 -- --include-ignored --nocapture`
+with ANNO_1800 pointing to the installation. Coal 1010304 references 1010542,
+type WorkAreaCave, matching site asset 100419. Iron 1010305 references 1010543,
+type WorkAreaMountain inherited from its template, matching site asset 1000253.
+For each test the input deposit asset was random mining 1000029.
+
+| Island | Deposits | Coal cave matches | Iron mountain matches |
+|---|---:|---:|---:|
+| moderate_l_08 | 18 | 17 | 16 |
+| moderate_l_11 | 12 | 12 | 12 |
+
+All 57 matches have paths. No duplicate target within an island and test type.
+The l_08 pair named New Group contains deposit 9242547244765282305 and cave
+9242547244765282311, without a mountain. Deposit 9238043645137911814 is
+ungrouped. Its folder 20 also holds ungrouped cave 9238043645137911878 and
+mountain 9239169545044754434. New Group 18 instead refers to absent slot IDs
+9238043653727846579, 9238043653727846580 and 9238043653727846581.
+No replacement for these missing references is proven.
+
+**UNKNOWN** for both islands without session state: final ore assignment,
+removal or remapping of authored IDs, occupancy and replacement decisions,
+live visibility, final path alignment and feedback. No save or renderer used.
+
+**Existing partner branch, confirmed 2027-01-01, files (Codex desktop, Astra,
+Extra High).** In the runtime path above, a null group at `0x14026d274`
+exits before the type scan. For an existing resolved partner P, the test
+`F6 40 58 21` at `0x14026d342` makes the comparison byte 1 if
+`(P.flags_at_0x58 & 0x21) == 0`, otherwise 0. With a matching group member
+type, `0x14026d469..478` skips the creation branch if P exists, its asset
+at +8 equals the requested WorkArea GUID and the comparison byte equals
+the caller's fourth byte argument. These live inputs are unavailable to
+WorkAreas::candidate. No interpretation of the two flags as game states
+is needed for the authored lookup.

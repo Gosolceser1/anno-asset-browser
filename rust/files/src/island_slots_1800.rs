@@ -7,6 +7,75 @@ use std::collections::{HashMap, HashSet};
 use crate::archive;
 use crate::filedb::{self, Entry, Held, bytes, child};
 use crate::game::{Game, Which};
+use crate::whole_building::Spots;
+
+/// Authored work-area candidates for an already selected deposit. This does not
+/// choose a resource for a Random slot or determine runtime occupancy.
+pub struct WorkAreas(Spots);
+
+impl WorkAreas {
+    pub fn read(game: &Game) -> Result<Self, String> {
+        if game.which != Which::Anno1800 {
+            return Err("expected Anno 1800 slot assets".into());
+        }
+        Spots::read(game).map(Self)
+    }
+
+    /// Given the authored deposit object ID and intended building asset, match
+    /// Slot.WorkArea's SlotType to another member of the same ObjectGroups entry.
+    /// See ANNO1800-ISLAND-DATA-MAP.md. Only a unique, fully resolved candidate
+    /// can be used without the live session. None means no group or no match.
+    pub fn candidate<'a>(
+        &self,
+        island: &'a Island,
+        deposit_id: u64,
+        building: i64,
+    ) -> Result<Option<&'a Site>, String> {
+        let work = self
+            .0
+            .stands
+            .get(&building)
+            .and_then(|s| s.second.as_ref())
+            .ok_or_else(|| format!("no snapping work area for building {building}"))?;
+        let wanted = self
+            .0
+            .stands
+            .get(&work.guid)
+            .ok_or_else(|| format!("no slot type for work area {}", work.guid))?;
+        if !island.sites.iter().any(|s| s.id == deposit_id) {
+            return Err(format!("unknown deposit ID {deposit_id}"));
+        }
+        let mut groups = island.groups.iter().filter(|g| g.ids.contains(&deposit_id));
+        let Some(group) = groups.next() else { return Ok(None) };
+        if groups.next().is_some() {
+            return Err(format!("multiple groups for deposit {deposit_id}"));
+        }
+        let mut seen = HashSet::new();
+        let mut found = None;
+        for &id in &group.ids {
+            if !seen.insert(id) {
+                return Err(format!("duplicate object {id} in deposit group"));
+            }
+            if id == deposit_id {
+                continue;
+            }
+            let site = island
+                .sites
+                .iter()
+                .find(|s| s.id == id)
+                .ok_or_else(|| format!("unresolved object {id} for deposit {deposit_id}"))?;
+            if wanted.spots.iter().any(|spot| spot.guid == site.guid)
+                && found.replace(site).is_some()
+            {
+                return Err(format!(
+                    "multiple {} candidates for deposit {deposit_id}",
+                    wanted.kind
+                ));
+            }
+        }
+        Ok(found)
+    }
+}
 
 #[derive(Debug, PartialEq)]
 pub struct Site {
@@ -253,6 +322,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn group_lookup_skips_the_deposit_and_rejects_ambiguity() {
+        use crate::whole_building::{Piece, Stand};
+        let piece = |guid| Piece { guid, ..Default::default() };
+        let mut spots = Spots::default();
+        spots.stands.insert(30, Stand { second: Some(piece(31)), ..Default::default() });
+        spots.stands.insert(31, Stand { spots: vec![piece(40)], ..Default::default() });
+        let work = WorkAreas(spots);
+        let site = |id| Site {
+            id,
+            guid: 40,
+            area: 0,
+            group: 0,
+            position: [0.; 3],
+            direction: None,
+            folder: None,
+            variation: None,
+            orientation: None,
+            scale: None,
+            path: None,
+        };
+        let group = |ids| ObjectGroup { name: vec![], ids };
+        let mut map = Island { sites: vec![site(1), site(2), site(3)], groups: vec![] };
+        assert_eq!(work.candidate(&map, 1, 30), Ok(None));
+        map.groups.push(group(vec![2, 1]));
+        assert_eq!(work.candidate(&map, 1, 30), Ok(Some(&map.sites[1])));
+        for extra in [1, 2, 3, 4] {
+            map.groups[0].ids.push(extra);
+            assert!(work.candidate(&map, 1, 30).is_err());
+            map.groups[0].ids.pop();
+        }
+        map.groups.push(group(vec![1, 3]));
+        assert!(work.candidate(&map, 1, 30).is_err());
+        assert!(work.candidate(&map, 4, 30).is_err());
+        assert!(work.candidate(&map, 1, 99).is_err());
+    }
+
+    #[test]
     fn missing_direction_is_distinct_from_zero_and_invalid_data() {
         for (raw, expected) in [
             (&0f32.to_le_bytes()[..], Ok(Some(0.0))),
@@ -263,6 +369,33 @@ mod tests {
             assert_eq!(optional(&list, "Direction", scalar), expected);
         }
         assert_eq!(optional(&[], "Direction", scalar), Ok(None));
+    }
+
+    #[test]
+    #[ignore = "reads two installed Anno 1800 islands"]
+    fn installed_work_area_candidates() {
+        let folder = std::env::var("ANNO_1800").unwrap();
+        let game = Game::open(folder.as_ref()).unwrap();
+        let work = WorkAreas::read(&game).unwrap();
+        for (name, caves, mountains) in [("moderate_l_08", 17, 16), ("moderate_l_11", 12, 12)] {
+            let path = format!("data/sessions/islands/pool/moderate/{name}/{name}.a7m");
+            let island = read(&game, &path).unwrap();
+            for (building, wanted, count) in
+                [(1010304, 100419, caves), (1010305, 1000253, mountains)]
+            {
+                let mut ids = HashSet::new();
+                for deposit in island.sites.iter().filter(|s| s.guid == 1000029) {
+                    let Some(site) = work.candidate(&island, deposit.id, building).unwrap() else {
+                        println!("{name} unmatched deposit {} for {building}", deposit.id);
+                        continue;
+                    };
+                    assert!(ids.insert(site.id));
+                    assert_eq!(site.guid, wanted);
+                    assert!(site.path.is_some());
+                }
+                assert_eq!(ids.len(), count);
+            }
+        }
     }
 
     #[test]
