@@ -1250,6 +1250,34 @@ row and Object floor to reproduce the branch. UNKNOWN here are the upstream flag
 UI Apply, later size and fade adjustments and the final rendered result. The earlier
 prop and terrain references below remain leads outside this check.
 
+**View distance at renderer creation. Files (Codex desktop, Astra, Extra High),
+confirmed 2027-01-02.** The upstream writer left UNKNOWN above is now PROVEN for
+creation. The camera option selects the file independently of the preset row.
+
+1. The settings constructor registers its receiver at `[0x1462bc270]`
+   (`0x140a6d1c5`, after assigning the vtable) and clears its byte at +0x140
+   (`0x140a6d58f`, `C6 87 40 01 00 00 00`, confirming §5's default).
+   The file loader calls the reader on that settings type at `0x140a6e1a0`.
+   Refind by `Gameplay - default values` at `0x140a6fb4e`, then
+   `ExtendedCameraDistance` at `0x140a6fb98`. The call at `0x140a6fba2` passes
+   the address of that byte, set up by `4C 8D 87 40 01 00 00`.
+2. Creation fills the local block at rbp+0x10 via `0x1400e23ae`. Its builder
+   reads the registered pointer at `0x1400e2c42` and the byte at `0x1400e2c9b`
+   (`0F B6 82 40 01 00 00`). Through `0x1400e2cad` it sets the block byte +0xdd
+   to `old XOR ((old XOR (2 * camera)) AND 2)`. The other bits survive.
+3. The same block is argument three at `0x1400e2518` and argument two at
+   `0x141c43ac2`. The renderer copies it into its own +8 at `0x141c3f7fa`.
+   The copy at `0x141c404b6–0x141c404cb` uses `80 E1 02` to copy bit 1 at
+   +0xdd via `dest XOR ((source XOR dest) AND 2)`. That puts the bit at
+   renderer+0xe5. Refind the consumer by the two XML paths on either side of
+   `0x141c3f83f`. The test at `0x141c3f835` and conditional move at
+   `0x141c3f846` select extended.xml for set and default.xml for clear.
+
+`rust/files/src/quality/mod.rs` reads the option in `Choice` and exposes both
+tables through `Quality::distances`. No call in `rust/app` passes the option to
+this selector. The `Reach::of` path above still selects DEFAULT. UNKNOWN whether
+the game switches the table after a live menu change without renderer recreation.
+
 Body `0x14f8db090` (thunk `0x141c35b60`): copies element `tier` of the 0x58-byte `<QualityLevelN>`
 array at `+0x198` into `+0x90 … +0xe7`; if `tier >= count` nothing is copied. Full listing and call
 sites in §4.3–§4.4; change bit `0x2000` (`0x14f8db182`). Consumers of the record: `+0x98`/`+0xbc`/`+0xb8`
