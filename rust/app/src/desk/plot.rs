@@ -1491,7 +1491,7 @@ impl State {
         self.laying.says.replace(own.says);
         self.laying.held.set(own.held.0);
         self.laying.look.set(own.held.1);
-        own.wants.into_iter().for_each(|own| self.reads_hand(own));
+        self.reads_hand(own.wants);
         if is_new {
             keeps(site.which, &site.cfg, &own.laid);
             self.laying.laid.replace(own.laid);
