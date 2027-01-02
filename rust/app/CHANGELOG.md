@@ -34,6 +34,13 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   text sizes. The new option labels keep your existing extraction settings.
 
 ### Fixed
+- **Blender render** now belongs to the asset and game or mod that produced
+  it. Closing the asset clears the preview. Switching to **Thumbnails**
+  selects **Images** and keeps the render available for the same asset.
+- The preview toolbar highlights one view at a time. Choose **3D** to
+  return to the model. Choose **3D** again to reset the camera.
+- Anno 117 logs distinguish an empty crowd file from a read or format error
+  and identify the affected `.bfg` file.
 - **Close mod preview** works while the browser is opening a mod. A late
   result can no longer reopen a canceled preview or switch you away from
   Tools or Extract. Closing a loaded mod restores the previous game asset

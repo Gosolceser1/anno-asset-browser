@@ -67,6 +67,30 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## GLB export and static renders
 
+**Switching away from a Blender still.** Main (Codex desktop, GPT-6.3
+Astra, Extra High), with Shows and Checks (Codex desktop, Astra, Extra
+High), 2027-01-02. A filename can refer to different models in the game
+and in a mod. The window now matches the asset path and mounted source
+before it accepts or displays a render. The source is held weakly. Closing
+the asset drops the request and preview. The saved PNG stays on disk.
+
+The Hospital tour in Anno 1800 rendered a PNG, opened the sidebar and
+selected Thumbnails, returned to the render, closed the asset and pressed
+Back. The earlier build completed every command but highlighted the render
+over the gallery and offered it again after Close. Check the selected tabs
+as well as command success. In the first correction, the render cleared
+after Close but the two groups still allowed simultaneous highlights.
+
+In `87ecefaf`, the view controls form a single group. Main ran 30 steps
+each on Hospital in Anno 1800 and Theatre in Anno 117 with the unpacked
+quick build. Each saved a 2560 × 1440 PNG. All seven checks per game
+showed exactly one selected view. Both tours followed the same sequence
+of Blender render → Images → Blender render → 3D → Blender render → 3D → 3D.
+The tours used the older
+Live 3D and Still picture commands, Escape and Close followed by Back.
+After Back the render button was gone and the PNG still existed.
+Same-path mod replacements and late replies were unit tested only.
+
 - BUG FIXED - project GLBs exported height maps as normal maps (was noted as "decal only"; it was every material with cHeightMap). io_annocfg wires cHeightMap into a Bump node whose Normal input carries the real normal map; Blender's glTF exporter takes the first image upstream of the BSDF Normal, i.e. the grey height map. Measured on saved projects: 117 residence_tier03_estate01 had 13 of 46 materials (all prlx walls/vases/lamps/cloth + the decal) with a grey (R=G=B) normalTexture; lavender fields, 117 resident cloth/hats, wall_preview_02 likewise. blender_project.write_project now unhooks Bump Height links only while the exporter runs and restores them (log: "height maps kept out of the GLB normal slot"). Re-exported in Blender 5.3: 0 grey normal maps, all 46 materials still have a normal map, the .blend graph is unchanged (links restored). Projects saved before this fix show the old normals until they are saved again. Tests: tests/test_blender_project_export.py.
 - BUG FIXED - project GLB export: see "height maps exported as normal maps" above.
 - BUG FIXED - exported / Blender-rendered GLBs drew Anno PBR surfaces as mirrors (Forest wood 117: every wood pile, plank and the sawhorse rendered white/grey in Blender). Anno's metal map is greyscale (metallic = luma, AO = alpha; gloss is in the normal-map alpha) and was bound unchanged into glTF's metallicRoughnessTexture, so glTF tools read its dark green channel as roughness 0. The GLB now carries a standard ORM texture (R = metal-map AO, G = roughness from the normal alpha or the CFG glossiness, B = metal luma), used also as occlusionTexture; the original Anno map stays as extras.annoRda.annoMetalTexture (rebased by the package merge) and the app's viewer keeps reading it, so the in-app look is unchanged. Without Pillow or with an undecodable map the glTF slot is left empty instead of mirror-like. Verified: Forest wood rendered in Blender before (white piles) / after (textured log stacks, blue tarp); viewer surface settings unchanged. Investigation of the same package: 3/3 parts placed (yard mesh, terrain decal, strawberry tree), 0 missing, UVs in range; the pile's cyan patch is the atlas's blue tarp. Tests: tests/test_gltf_metal_roughness.py (5).

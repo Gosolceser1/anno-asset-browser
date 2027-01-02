@@ -123,6 +123,11 @@ zoom. Choose *View* → *Reset camera* (`F`) to return to the starting view.
   a different asset after going back clears the old forward history.
 - In *Images*, press `Backspace` to return from a texture to the gallery.
   From the model's gallery, press `Esc` to return to *3D*.
+- After *Asset* → *Render still in Blender*, use *3D* and *Blender render*
+  to switch views. Select *3D* again to reset the camera.
+  *Thumbnails* opens the image gallery. You can
+  return to the render while the same asset is open. Closing the asset
+  clears its preview and keeps the saved PNG in your output folder.
 - Choose *Asset* → *Close asset* to leave a single game asset. Press
   `Alt+←` to reopen it. This command is unavailable while editing a layout,
   working on a scene or previewing a mod. Closing the asset list with
@@ -332,6 +337,10 @@ from your installed game.
 - **Mod preview** shows how many referenced files come from the mod, how many
   come from the game and how many are missing. Select the summary to see the
   missing paths and which changes the browser could apply.
+- For Anno 117, a log entry about missing crowd data can name a `.bfg`
+  file that exists. *Empty file (0 bytes)* means the browser opened the file
+  and found no data. A read error or an unsupported format has a separate
+  message. You can still preview the model.
 - The browser can switch games automatically. It compares the mod's file
   references and change targets with each installed game. If a mod folder
   or archive has neither, it checks which game contains the exact paths

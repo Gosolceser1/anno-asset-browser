@@ -70,6 +70,63 @@ scratch folder under Temp, `anno-<chat>` except for shows, which keeps
 `opencode/notes-shows`. Use the main installation of `tools/dev` from each worktree.
 Send each hand-in to main and checks. Keep review and implementation in separate contexts.
 
+#### Rust review of mod errors and preview state, January 2
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02. The user's
+scheduled run continued with a question about Rust ownership and errors.
+The live session identifies GPT-6. The display labels come from the user.
+Main delegated to Drawing, Files, Shows and Checks in Codex desktop. Each
+reported GPT-6 with runtime variant and effort unknown. Their user label
+is Astra, Extra High. The registered branches and scratch locations remain
+in use. Checks reviewed each change in a separate context.
+
+- R1. An optional file can be absent, fail during reading or contain data the
+  parser rejects. Files `8bff704a` keeps those outcomes distinct for
+  [Anno 117 crowd files](../fixes/assets-and-packages.md#the-mods-that-are-installed-here-and-mods-in-the-viewer-f51-2026-12-29).
+  Main ran the tests on the exact Files source using Main's build cache
+  because the Files scratch folder was near its limit. Both new tests
+  passed among 592 passes and 234 opt-in tests. The locked offline workspace
+  check and Files Clippy passed. Checks approved the change, merged in
+  `b6e5d4e9`.
+- W4. Shows `48488726` uses a weak reference to the mounted source so a
+  preview can identify its owner without keeping an old catalog alive.
+  A second render request leaves the previous successful result available
+  during a retry. Shows `008a32af` keeps the selected tab with the displayed
+  image. Checks approved both changes, merged in `03d2872a` and `f2ae8f41`.
+  The window tests passed 317 cases with 34 opt-in. Both owners reported
+  unchanged comparisons for 400 objects per game.
+- On the unpacked quick build at `f2ae8f41`, Checks drew the Anno 117
+  Azure preview. Main repeated the comparison against the previous PNG
+  and log. All 9,216,000 pixels matched. Among 6,009 sorted messages the
+  only change identified the empty BFG. The driver returned zero and
+  logged 18 messages. No island layouts were tested in this comparison.
+- In Main's first Hospital tour, Filters and Thumbnails were unavailable
+  with the asset list closed. Checks opened the list and reproduced both
+  Blender defects on the old build. Main repeated those 21 steps on
+  `f2ae8f41`. The render disappeared after Close and Back. The gallery
+  still selected both Images and Live 3D. This was visible in the tab
+  states even though the tour reported no failed commands.
+- Checks approved Shows `2dc66720`, merged in `87ecefaf`. One group owns
+  view selection. The 318 passing window tests include 20 layout cases
+  with larger text at 96 and 144 DPI. The cases cover models and effects
+  with five view states. They omit icons, the extra selector and the Export
+  images label. The three Clippy findings in `in_hand.rs`, `plays.rs` and
+  `putting.rs` remain outside the edits.
+- Checks ran the integrated app tests at `87ecefaf`. All 694 default
+  tests passed with 149 ignored. Main checked the test log, verified the
+  82 unpacked files and ran the two [Blender tours](../fixes/blender-and-export.md#glb-export-and-static-renders).
+  The Theatre log retains three warnings about camera shake and one skipped
+  impact decal. Neither issue was addressed here. The installed program and
+  release tags are unchanged. Files and Checks cleared only their temporary
+  Cargo build products after reaching 14,310 and 14,630 MiB. They reported
+  11,310 and 9,779 MiB respectively after cleanup.
+- D3 and W4 follow-up for Shows and Drawing. In `picture/thread.rs`, the
+  render loop can accept a completed scene before draining a newer queued
+  selection or Close. Drawing and Checks traced that order independently.
+  Main read the order in the viewer source. A visible stale frame remains
+  unconfirmed. Test both channels ready together, including Close, preserving
+  the order of other commands. Keep this separate from Blender stills.
+
 #### Mod opening, sidebar and menu review, January 2
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02. The user started

@@ -1506,6 +1506,23 @@ dependency is a separate issue from reading the ZIP. Checks ran the viewer's
 files under `data` and 22 XML change lists. It reported 664 unresolved references
 and the missing required mod. These results describe this setup only.
 
+**Empty crowd files in Azure's Anno 117 ZIP.** Main (Codex desktop, GPT-6.3
+Astra, Extra High), Files and Checks (Codex desktop, Astra, Extra High),
+2027-01-02. Files and Checks independently counted 30,949 BFG files.
+Of these, 24,637 have zero bytes and a matching CFG. Main opened the first
+preview's `u1231/aligned/civilian_building_03_44a6.bfg` directly. The ZIP
+stream ended immediately. The paired CFG has 1,485 bytes.
+
+The original message said the BFG could not be read. The archive returned
+bytes successfully. The crowd reader in `rust/files/src/audience.rs` calls
+`filedb.rs`, which needs at least eight bytes to locate its tables.
+In `parts.rs`, converting the archive result with `.ok()` also hid actual
+read errors. The browser now
+reports the companion's path and distinguishes an empty file, a read failure
+and a rejected FileDB. An absent optional companion stays silent. The model
+preview continues in each case. The author's reason for including empty files
+and the game's handling of them remain unknown.
+
 The browser's external preview and each game's installed-mod scan are separate.
 Files and Checks confirmed the ordinary
 [Anno 117 scan](../../anno117/engine/runtime/ANNO117-07-EXECUTABLE.md#a-folders-searched-order-zip-game-folder-modinfo)
