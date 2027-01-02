@@ -4126,6 +4126,65 @@ radius (`HideGrassInRange`), so that no grass props stand here is as in the game
 No line of a ground grid is drawn where the ground lies, neither the games' (`build_grid.rs`) nor ours (`ground.glsl`), in both games: one rule, `Cover` in `rust/render/src/ground.rs`, ends each line over one tile before the ground begins. **State: CLOSE.** Ours: the edge (c falls to 0 across the border of the tiles by the square of SmoothStep, so that it looks even: half as much light looks nearly as bright, and with SmoothStep alone the ground kept its brightness until shortly before its end, which looked like a lit edge though no pixel was brighter than those inside, along a line that is rounded by three means over 1.1 m; its alpha is half of c and half of a(d, s, c); nothing is left 1.5 m past the tiles; 2026-12-30), 128 pixels a metre and at most 4096. Left out, by name: `GritMap2` with `BlendTerrainGrit`, and the cliffs, both on slopes; `SlushMap`, arctic ice and
 vegetation (numbers of the session); parallax, self shadow, wet coast; the island's large normal pages (flat here); its decals and props. Cut from a real island with its hills: a later job.
 
+### Moderate terrain repetition, confirmed 2027-01-01
+
+Drawing (Codex desktop, Astra, Extra High user label). Local lead only:
+`%TEMP%/anno-main/pictures/road-initial/view_1.png` (3840 × 2400, before
+streets). Measurements below use the installed game and CPU baker, independent
+of that picture. This check concerns Anno 1800 only.
+
+**Patch selection (viewer).** Replaying `land.rs` and `land_place.rs` selected
+`moderate_l_08.a7m`, 64 m square from island (123,63), score 0.799485.
+Its per-metre selection estimate assigns 3,759 of 4,096 samples to material
+10. Of 189 overlapping dry windows of the same size on this island with at
+most the selected five steep metres, the minimum for that material was
+3,465 at (94,59), median 3,645 at (115,60), maximum 3,762 at (125,63).
+The frequency score favours the common grass. It does not require uniformity.
+These are viewer screening criteria. Build legality was not tested. The
+terrain switch exposes no patch selector.
+
+**Texture repetition (game and viewer).** The bake tests material +0xf0
+at `0x141de6f59` and `0x141de70be` (`80 BB F0 00 00 00 01` on the second
+pass). Calls at `0x141de6f89` and `0x141de70ee` submit regular and grit
+layers. In the regular call, `0x141de74e6` (`F3 0F 10 85 A8 00 00 00`)
+and `0x141de74f1` read repetition and alpha sharpness at +0xa8/+0xac.
+`0x141de7544` (`0F 11 9B 98 00 00 00`) stores (material ID, repetition,
+sharpness, 0) before the draw at `0x141de7642`. Find by
+`terrain_baking.fx`'s `cTrnBakeSplatData` and the paired loads. The viewer
+reads the values from the material set in `rust/files/src/land.rs`.
+
+Installed `terrain_baking.fx:77–96,285–325` uses wrapped (x,−z)/repetition
+for the upward projection, x,z in island metres. The four surrounding map
+texels each have six 5-bit ID/alpha pairs. Sum matching alpha/31 weighted
+by the bilinear factors (`functions_terrain_internal.fxh:53–177`), discard
+coverage below 0.02 and apply BlendSplat above. All 18 loaded layers here
+had grit off. ID 10 (`m_gras_02_diff_0.dds`, sharpness 3) and secondary
+grasses 16 and 11 all repeat every 4 m. In a 256 × 256 grid of cell centres
+over the patch, the last layer with positive blend weight was 10 at 57,568
+points, 16 at 5,168 and 11 at 828. This measures contributions, not opacity.
+
+**Tint and remaining variation.** `functions_terrain.fxh:565–572` uses
+positive x,z for page UVs, unlike the wrapped material projection.
+`terrain.fxh:1395–1403` multiplies linear albedo by decoded tint on the
+streamed path. All 25 distinct 512 × 512 level-zero pages of 16 m decoded.
+Mean absolute RGB channel difference across adjacent page edges was 4.15
+bytes along x and 4.12 along z, versus 20.95 and 22.66 with each axis
+reversed. Every sample in the grid had tint. Mean absolute differences
+between `rust/app/src/land.rs` Baker::paints linear RGB samples at offsets
+of 3, 4, 5 m along x were 0.018750, 0.017285, 0.019520 respectively.
+Dividing each result by its tint gave 0.007341, 0.003046, 0.007540.
+The authored 4 m pattern is stronger before tint. No sign error or missing
+tint page was found in this patch.
+
+**Small plants are a separate layer.** The row pitch for horizontal spacing
+D is sqrt(3) × 0.5 × D × 0.75 at `0x141e95516–46` (find `F3 41 0F 59 F0`
+between the two scalar constant multiplies). Installed `prop_generate.fx:285–317`
+adds one circle radius along x on odd rows. Both dithering lines are comments.
+`rust/files/src/small_plants.rs` keeps those staggered rows in Anno 1800.
+No evidence supports random UV shifts or plant jitter. Actual GPU filtering,
+session placement, slope-dependent projections, decals, all plant instances
+and final lighting parity remain unverified.
+
 ## Job 321 — Anno 1800: a street over rails, the rusty rails, the parade train (2027-01-01, partly)
 
 deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent piece read 2027-01-01 (`deepseek's subagent, not read again by deepseek`); parent merged. **Partly:** (a) lookup formula proven but row contents/filler NOT FOUND (exact crossing asset per quality INFERRED from shipped tags); (b) rusty asset/style partial, per-tile placer of 101409 NOT FOUND, writer of Deadend flag 1 NOT FOUND; (c) ParadeTrain spacing source NOT READ/UNKNOWN.
