@@ -2862,9 +2862,14 @@ impl State {
         thread::spawn(move || {
             let hears = reporter.clone();
             let told = move |done: usize, all: usize| hears.tell(News::Reads(which, done, all));
-            let shelf = Shelf::read_told(&folder, &told).map(|mut shelf| {
+            let mut steps = match preview.as_ref() {
+                Some(p) => p.steps.worker("shelf"),
+                None if scoped => crate::opening_times::ModSteps::start("standalone"),
+                None => Default::default(),
+            };
+            let shelf = Shelf::read_told(&folder, &told, true, &mut steps).map(|mut shelf| {
                 if scoped || !shelf.game.mods().is_empty() {
-                    shelf.mod_list = Some(crate::shelf::ModList::read(&shelf.game));
+                    shelf.mod_list = Some(crate::shelf::ModList::read(&shelf.game, &mut steps));
                 }
                 Arc::new(shelf)
             });
@@ -2872,19 +2877,33 @@ impl State {
             let opened = crate::opening_times::many();
             let opening = own.as_ref().and_then(|own| {
                 let changed = own.mod_list.as_ref()?.touched.as_deref().unwrap_or_default();
-                Some(preview?.read(&own.game, changed))
+                let first = preview?.read(&own.game, changed);
+                steps.mark("selection", || {
+                    format!("model={} whole={}", first.opens.is_some(), first.many)
+                });
+                Some(first)
             });
             reporter.tell(News::Shelf(which, shelf, opening));
             if let Some(own) = own {
                 if let Some(list) = &own.mod_list {
-                    list.ready.get_or_init(|| {
+                    let (_, rows) = list.ready.get_or_init(|| {
                         let all = leads::all_in(&own, "", &mod_limits, &list.scope);
                         (mod_limits, Arc::new(all))
                     });
+                    steps.mark("list", || format!("rows={}", rows.len()));
                     reporter.tell(News::Listed(which));
                 }
                 if !own.game.mods().is_empty() {
-                    reporter.tell(News::Reached(own.clone(), mods::reached(&own.game)));
+                    let found = mods::reached(&own.game);
+                    steps.mark("references", || {
+                        format!(
+                            "own={} game_files={} absent={}",
+                            found.own,
+                            found.games,
+                            found.nowhere.len()
+                        )
+                    });
+                    reporter.tell(News::Reached(own.clone(), found));
                 }
                 own.whole.get_or_init(|| {
                     let all = leads::all(&own, "", &limits);
