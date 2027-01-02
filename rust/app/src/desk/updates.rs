@@ -33,7 +33,7 @@ fn notice(installed: &str, result: Result<String, String>) -> Notice {
         title: "Could not check for updates",
         text: format!(
             "Installed version  v{installed}\nLatest stable version  Unknown\n\n{reason}\n\n\
-             Check your connection and try again, or use Help > Download the newest version."
+             Check your connection and try again, or use Help > View releases on GitHub."
         ),
         offer: false,
     };
