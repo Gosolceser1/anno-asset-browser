@@ -2344,6 +2344,41 @@ Facts carried over from the Old docs migration extracts. Labels and src citation
   UNKNOWN whether the local game opener supports ZIP64, individual packing
   variants or any particular downloaded archive. Subscription installation
   and live mounting were outside this check.
+
+  **Local ZIP count versus subscription archives.** Shows (Codex desktop,
+  Astra, Extra High), 2027-01-02 traced these paths. Files (Codex desktop,
+  Astra, Extra High), confirmed 2027-01-02 against the same installed build.
+
+  - The local opener at `0x1401c4f00/08` calls the footer and directory readers
+    in that order. The first calls the backwards search at `0x1401bd8a0`.
+    Refind its classic end comparison by `81 BC 24 ?? ?? ?? ?? 50 4B 05 06`
+    at `0x1401bd9f6`. The entry count at +0xa is read as two bytes
+    (`0x1401bd902–0f`), the offset at +0x10 as four (`0x1401bd926–33`).
+    No ZIP64 count substitution was seen on this route.
+  - That count does **not** bound the next loop. At `0x1401bd308–12` it seeks
+    to the dword offset. The call at `0x1401bd320` repeats until false
+    (`84 C0 0F 84` at `0x1401bd325`). With a good stream the central header
+    mismatch at `0x1401c52d8–e0` (`41 81 7D 00 50 4B 01 02`) takes the
+    seek-back and false return at `0x1401c5551–56`. Entries append or grow
+    the vector at `0x1401bd401–43d`, looping back at `0x1401bd687/6c4`.
+    After a successful open, `0x1400b6302` calls the entry consumer.
+    At `0x1400b4e4a–5b`, `n = i32((end[+0x40] - begin[+0x38]) >> 4)`
+    in 16-byte entries. It skips nonpositive n. Otherwise it uses indices
+    0 through n−1 (`0x1400b4e7b`, index shifted by four at `0x1401bd0d1`,
+    `FF C7 3B FE 0F 8C` loop at `0x1400b4fb4`). Thus 65,535 is no proven
+    cutoff here. Per-member ZIP64 extensions and larger offsets remain UNKNOWN.
+  - Separate installer path. The parser at `0x14064670a` distinguishes ZIP64
+    from classic end signatures (`41 81 F8 50 4B 06 06 74 ?? 41 81 F8 50 4B 05 06`,
+    one match). It writes flag +0x68 at `0x140646749`. At `0x140646c41–8d`
+    it reads count, directory bytes and offset as three qwords from +0x20/28/30
+    for ZIP64 or word/dword/dword from +0xa/c/10 otherwise, storing +0x48/50/58.
+    Calls at `0x14064696a` and `0x140648202` enter `ExtractAllToFolder`, with
+    a call to `InstallOrUpdateMod` at `0x1405f57f5`. The subscribe endpoint
+    and success text have separate references at `0x14000c77c` and
+    `0x1404a25d0`. No live subscription or complete download route tested.
+
+  Neither game parser is used in `disk.rs`. This distinction explains why
+  successful preview cannot promise game-side installation.
 - A folder that is a collection/nested container is descended by `0x1400b6440`; nested mods get parent pointer `+0x1f0` and inherit numeric id `+0x1c8`. If it has no nested mods, the folder itself is parsed by `0x1400b7960` (modinfo.json optional for 1800; ModID falls back to base name `+0x08`).
 - `0x1403b3a00` path (mod.io flag 0) is read and its returned path is a single folder; exact internal layout of that mod.io storage is **UNKNOWN** (not traced).
 
