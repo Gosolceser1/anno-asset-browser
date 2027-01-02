@@ -102,6 +102,12 @@ One number stands above the settings: `QualitySetting` in engine.ini (0 Low, 1 M
    `0x14d52f190` now XORs RCX with an immediate, which establishes no quality read.
    See [Crowds in Anno 117](runtime/ANNO117-ENGINE-SETTINGS.md#crowds-in-anno-117)
    for the current signatures, controls and viewer consumers.
+   **WRONG for the old ViewDistance entry points**, Drawing (Codex desktop,
+   Astra, Extra High), 2027-01-01. Current code locates those positions inside
+   functions starting at `0x143595580` and `0x1431456f0`. Neither dump showed
+   a direct reference to the settings pointer used by the current camera setter.
+   Do not use either as evidence for the Rust unit thresholds. Re-identification
+   through the clipping records remains open.
 7. So there are two parents: the preset above decides how much is drawn, and the frame function 0x1422b80f0 (installed exe: `0x1422b9220`, looked up again 2026-12-27) with its 7 ms budget and manager order (see above) decides when the work is done.
 
 8. The game measures itself with scripts: `data/script/benchmark/benchmark.lua` (named by asset `BenchmarkScripts`) loads a saved game, waits until the assets are there and plays fixed camera flights between `StartBenchmarkRun` and `StopBenchmarkRun`. The part with the comment "load DLC02 savegame (hippodrome)" is switched off there but active in `benchmark_ext.lua`, with `benchmark2.a8s` and two flights (DATA).
@@ -133,8 +139,25 @@ Addresses are of the analysed exe. All of this was read in the decompiler, not c
    | Minimum size in pixels | 16 | 15 | 14 | 13 | 12 |
    | LODBias | 0.18 | 0.5 | 1 | 1.5 | 2.5 |
    | DClusterCacheSizeFactor | 1.2 (1.4) | 1.3 (1.6) | 1.5 (1.8) | 1.6 (2.0) | 2.0 (2.4) |
+   | TerrainCacheSizeFactor | 1.05 (1.25) | 1.15 (1.4) | 1.25 (1.55) | 1.4 (1.65) | 1.55 (1.75) |
+   | FadeDistanceMultiplier | 120 | 50 | 30 | 20 | 20 |
+   | LODDistances | 0/0/40/110/375 (450 last) | 0/20/40/130/425 (525 last) | 20/40/70/150/450 (650 last) | 20/50/90/180/525 (800 last) | 30/60/100/200/600 (1000 last) |
+
+   **Table confirmed from installed files, 2027-01-01**, Drawing (Codex desktop,
+   Astra, Extra High). **WRONG** for the copy in item 2. The old address is
+   inside the XML parser. The live copy is in `0x1422a96c0` (level bounds
+   signature `4C 3B D2 73 4F`). The profile selector tests its input byte.
+   The persisted camera flag shares the setter's offset. Initial propagation
+   is unverified. ViewDistance in this table is file data only. Its direct
+   load into the first tier field remains UNKNOWN. See
+   [View Distance in Anno 117](runtime/ANNO117-ENGINE-SETTINGS.md#view-distance-in-anno-117)
+   for the callers, field map and Rust differences.
 
 3. LOD choice is by screen area x LODBias against LODAreas 0.25 / 0.057 / 0.015 / 0.0045 / 0 (0x1424b4f70), with LODMinDistances 0 / 5 / 10 / 15 / 20 (extended 5 / 10 / 15 / 20 / 30).
+   **WRONG as a current function entry**, Drawing (Codex desktop, Astra, Extra
+   High), 2027-01-01. That position falls inside another function. See the
+   mesh loop in item 4 of the linked View Distance section for the current
+   ordered area and squared-distance comparisons, including the bias twice.
 4. Object setting: +0xbc = 50 / 60 / 70 / 85 / 100, +0xc0 = 3.0 / 2.5 / 1.8 / 1.4 / 1.0, +0xc4 on for levels 0 to 2. No LOD floor is written here.
    - +0xbc is the percentage of scattered props that stay. **Installed exe (2026-12-26; the old addresses below are +0x150 of these):** `0x142458310` (old `0x1424571c0`) does `0x142458382 mov rax,[0x1472E71B0]`, `0x142458389 imul ecx,[rax+0BCh]`, magic `/100` (`0x142458390..0x142458397`, `0x51EB851F >> 5`) and stores the result in `[rbp+0x258]`; it passes that to `0x14245b610` (old `0x14245a4c0`) at `0x14245846e` (list at own+2F0) and `0x142458611` (list at own+48). The formula is `threshold = floor([[[own+0x10]+0x20] * settings[0xBC]] / 100)`, where `[own+0x10]` is the manager handed over when the helper is made and `[own+0x10]+0x20` is the second percentage (writer not traced in this pass; called a percentage in the older note).
      - `0x14245b610` returns `al=1` = drop, `al=0` = keep (the caller removes the record in both cases and builds a model only for `al=0`). A null prop (`r8==0`, `0x14245b61c..0x14245b629`) returns 1. Kind `edi = [prop+0x38]` (`0x14245b639`); `eax = 1 << kind` (`shlx`); `test eax,33Ch` (`0x14245b642`); kinds outside the mask return 0 (always kept). The mask is bits 2, 3, 4, 5, 8, 9 = kinds 2 grass, 3 bushes, 4 trees, 5 special trees, 8 plants, 9 water (E46 kind table, `0x14abb0b80`).
