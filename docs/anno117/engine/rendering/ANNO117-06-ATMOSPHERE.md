@@ -1126,3 +1126,55 @@ sequence filtering. The flag writer, exact session activation, transition
 timing relative to evaluation, curve interpolation and drawing remain UNKNOWN.
 Static proof only. An offline call stopped at the uninitialized asset service
 in `0x142d2df42`, before its virtual lookup.
+
+### D317 abort flag before the next Anno 117 phase
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-02. This
+resolves the flag writer above for the phase-switch path with valid records.
+
+1. **Installed data.** Of the five phases listed above, only Prelude
+   explicitly sets CanAbortAfterThisPhase = 1, AbortValue = 0.7,
+   AbortModifier = 0.2 and NextPhaseDurationReductionModifier = 0.55
+   (config.rda assets.xml around line 1555255). Its own PhaseGUIDAfterAbortion
+   and Eruption's are both 145352. Find these tag names together in
+   `0x142bcf1b0`. Their destinations in order of the four names above
+   are +0x201, +0x204, +0x208 and +0x210 at `0x142bd0bce`, `0x142bd0bfa`,
+   `0x142bd0c23` and `0x142bd0c78`. The GUID is +0x20c as above.
+2. **Order.** The initializer clears +0x128 at `0x142d2b0bd`
+   (`C6 83 28 01 00 00 00`). In `0x142d304a0` the phase-switch path
+   stores the current GUID at +0xc0 (`0x142d306ad`, `0x142d306fb`),
+   clears +0x128 at `0x142d3072f`, then calls the flag writer
+   `0x142d2e8a0` at `0x142d30941` **before** calling the next-ID
+   query at `0x142d3094c`. Find `E8 5A DF FF FF 4D 8B F4 48 8B CE`.
+3. **Decision.** The tests at `0x142d2e901–e93e` skip the decision when
+   manager byte +0xbd is nonzero, current GUID is zero or its phase
+   +0x201 is zero. The keyed state at manager +0x110 is queried for
+   the **current** GUID. On an end match its first float A is set to
+   zero (`0x142d2e9aa–e9c3`). The lookup uses `0x142d59270`, identified
+   by the calls just before the threshold and increment. Compare
+   `float(AbortValue − A) > U` at `0x142d2e9e6–e9fe`
+   (`C5 F8 2F F0 76 7D`). Equal and unordered comparisons fail.
+   No probability clamp precedes this test.
+4. **Sample.** The state pointer comes from +0x48 of the result at
+   `0x142d2e968–e976`. The call at `0x142d2e9f5` passes limits 0 and 1
+   to `0x140458ad0`. After the state update call at `0x140458b4e`,
+   let S be the unsigned 32-bit word at state +8 + 4 × index, with
+   signed index at state +0. `0x140458b53–8b84` computes
+   `U = float((uint64(S) × 1000001) >> 32) / 1000000.0f` for these
+   limits (find `48 69 C1 41 42 0F 00 48 C1 E8 20`). The endpoints
+   are included. The updater and initial seed are outside this proof.
+5. **Effects.** Success adds AbortModifier to A in single precision.
+   For nonzero **current phase's** +0x20c, increment that GUID's state
+   dword +4 and store the current +0x210 clamped to [0,1] at state +8
+   (`0x142d2ea00–ea68`, finite inputs). Set +0x128 even if the GUID
+   is zero (`0x142d2ea6d`, `C6 83 28 01 00 00 01`). Failure clears
+   +0x128 and A and, with a resolved nonzero override GUID, its state
+   +4 and +8 (`0x142d2ea80–eae8`). The subsequent query instead reads
+   the **candidate's** +0x20c. Thus on the installed Roman path, from
+   Prelude with A = 0 and other gates open, U below the stored 0.7
+   redirects Eruption to Inactive. Otherwise Eruption stays selected.
+
+**Viewer MISSING.** `rust/files/src/phases.rs` lacks this state. Do not
+infer a selected ash transition from a sequence alone. The +0xbd gate's
+origin, complete state lifetime, seed, runtime session, duration modifier
+consumer, interpolation and render pass remain UNKNOWN. Static proof only.
