@@ -79,6 +79,7 @@ pub enum Does {
     /// Without the simpler copies of the models.
     HideLow,
     ClearFilters,
+    ShowAllAssets,
     /// The choices beside a field of the filters, one of them, and end that filter.
     Choices(usize),
     Choice(usize, usize),

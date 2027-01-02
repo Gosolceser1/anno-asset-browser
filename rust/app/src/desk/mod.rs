@@ -1304,14 +1304,14 @@ impl Desk {
             {
                 let _ = state.tell.send(Told::Opens(Opens::Back));
             }
+            ESCAPE if field.is_some() => {
+                state.show_filters();
+                SetFocus(self.window);
+            }
             ESCAPE if state.jobs.runs() => state.does(Does::Extract(Act::Stop)),
             ENTER if let Some(field) = field => state.filters_by(field, &text_of(message.window)),
             DOWN if let Some(field) = field.filter(|&own| own != TYPES) => {
                 state.does(Does::Choices(field));
-            }
-            ESCAPE if field.is_some() => {
-                state.show_filters();
-                SetFocus(self.window);
             }
             _ if field.is_some() => return false,
             _ if types(b'?', key, is_held(SHIFT)) => state.does(Does::Keys),
@@ -3119,7 +3119,7 @@ impl State {
             let clear = (Kind::Button, "Clear filters".into(), Does::ClearFilters);
             ("No mod assets match this view. Some mods only change settings.", vec![clear, all])
         } else {
-            let button = (Kind::Accent, "Show all assets".into(), Does::ClearFilters);
+            let button = (Kind::Accent, "Show all assets".into(), Does::ShowAllAssets);
             ("Try part of the name, or show all assets again.", vec![button])
         };
         page.start(free, (&title, detail), &buttons, &[]);
@@ -4215,13 +4215,15 @@ impl State {
                 self.filters.hides_low.set(!self.filters.hides_low.get());
                 self.lists();
             }
-            Does::ClearFilters => {
+            Does::ClearFilters | Does::ShowAllAssets => {
                 self.filters.clear();
-                self.is_built.set(false);
                 self.show_filters();
-                self.list.paths.set(false);
-                self.list.flat.set(false);
-                self.does(Does::ClearSearch);
+                if does == Does::ShowAllAssets {
+                    self.is_built.set(false);
+                    self.does(Does::ClearSearch);
+                } else {
+                    self.lists();
+                }
             }
             Does::Choices(field) => {
                 self.offers(field);
