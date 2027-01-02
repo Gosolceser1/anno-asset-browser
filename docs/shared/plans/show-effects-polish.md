@@ -1928,6 +1928,30 @@ Triangle counts were 119,788 for wheat and 98,430 for potato. Without those
 calls, as in the numeric show test, the counts were 119,866 and 106,375.
 This comparison does not separate casting from model variation or test pixels.
 
+**Anno 117 wheat worker comparison by shows (Codex desktop, Astra, Extra High),
+2027-01-01.** Two further fresh processes called `cast::draws_the_same` before
+`fields::opened` with default picks. Only the first fixed the dice before
+loading. Each had 49 stands, 136 model entries and 136 runs. Pair each run
+with its `model.drawn` index into `model.entries`, then sum the lengths of
+the triangle ranges by object number, cfg and prop. These sums accounted for
+119,788 and 119,708 triangles respectively. Only two cfg totals differed,
+both on object 49, the walkers appended after the stands by `model.rs`.
+
+| Worker cfg | Fixed dice | Ordinary dice |
+| --- | ---: | ---: |
+| `field_worker_standing_basket_up_lean_f_01.cfg` | 19,320 | 11,270 |
+| `field_worker_standing_basket_up_lean_m_01.cfg` | 14,346 | 22,316 |
+| `basket_02.cfg` | 2,436 | 2,436 |
+
+In `field_workers.rs`, `in_scene` creates `Dice::of` for the farm cfg and
+stand index. Its helper `of` calls `picked(&own.looks, chance.0.roll())`
+for each worker's file. Repeating `in_scene` on the same stands yielded 12
+female and 9 male cfgs in the first process, 7 and 14 in the second. The
+five substitutions account for all 80 triangles in this pair, at 1,610
+versus 1,594 per worker. They cannot by themselves explain the earlier
+78-triangle difference with both controls off. Equal triangle counts do
+not establish identical vertex positions or camera motion.
+
 ### The same building in build mode and a production chain
 
 **Viewer discrepancy confirmed by shows (Codex desktop, Astra, Extra High),
