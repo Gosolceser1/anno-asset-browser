@@ -1515,6 +1515,24 @@ passes local ZIP candidates to its archive opener. Main reviewed their notes
 and the viewer source. Checks independently read both executables. No live
 game installation was attempted.
 
+**End-to-end preview, Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.**
+The isolated viewer from `841c4eb0` loaded the unmodified ZIP with the Anno 117
+installation using `--model` and `--check`. It produced a 3840 × 2400 frame of
+Civilian Building 03 in about 72 seconds. The saved PNG matched the original
+frame in all 9,216,000 pixels. This checks the image conversion only. The
+driver reported 18 messages and no GL error. The CFG has a zero-byte BFG in
+the ZIP. The viewer reported that file as unreadable, skipped a binary infotip
+patch and found 193 unresolved menu operations in `menu_fill.include.xml`.
+The object rendered with those warnings. We did not check every decoration.
+
+**Installed collections, Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.**
+Files and Checks tested an unpacked parent containing an archive against both
+game installations. `mods_on::every` excludes loose ZIPs for Anno 117. The
+`Game::shared` cache keeps the source of each request so reloading an installed
+parent cannot silently turn it into an explicit preview. The child was absent
+from the Anno 117 installed overlay, present in the Anno 1800 installed overlay
+and present when previewed explicitly in both. See `55f80011` and `23d7d499`.
+
 `--ask mod <1800 or 117> <folder or .zip>` (`rust/files/src/mod_check.rs`, `checked`) tells of a mod, each with its number and by name:
 its modinfo.json; files that it names and does not have, and by which file; paths that this game does not have, and how far it has
 them; pictures of the artist (`.psd`, `.png`, ...) without the `_0.dds` that the games read; models without a mesh or a material;

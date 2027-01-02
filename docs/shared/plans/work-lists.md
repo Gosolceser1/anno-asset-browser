@@ -93,6 +93,26 @@ reviewed them. Main did not repeat the disassembly.
 - Files `930e55ea` and `fc04eeda`, reviewed by Checks, separate the local
   Anno 117 directory check from the Anno 1800 archive opener. Keep the
   subscription installer and explicit browser previews separate.
+- Shows and Files traced the separate installer and counter logic in
+  `210e07f0`. Checks reviewed both. The local Anno 1800 consumer counts
+  parsed directory entries. The installer reads the ZIP64 directory fields.
+  Large member offsets in the local reader still need proof.
+- Main opened the original ZIP in the packaged local preview of `841c4eb0`
+  and checked a 3840 × 2400 frame of Civilian Building 03. The ZIP is readable
+  with the required menu mod missing. The unresolved operations and empty
+  BFG are recorded in the package notes.
+- Files `55f80011` and `23d7d499` keep installed and preview requests
+  separate through discovery, dependency suggestions and the game cache.
+  The file suite passed 587 with 233 ignored. Files ran three additional
+  tests using both installed games. Checks independently reran the two
+  selection tests. Main verified the logs. Three Clippy warnings in
+  `in_hand.rs`, `plays.rs` and `putting.rs` predate this change.
+- Main packaged the combined quick build from `938c19fe`. Eight focused
+  app tests passed, including the installed-name, ID and explicit-path
+  test required by Checks. Opening the original Anno 117 ZIP took about
+  80 seconds in the isolated viewer. The 3840 × 2400 image matched the
+  earlier release-profile frame at all 9,216,000 pixels. No new installation,
+  tag or release was made.
 - The earlier viewer queue stopped before `i1_info` while waiting for the
   installed viewer. The ten completed tours below still describe that
   earlier build only. Use a fresh candidate for release verification.
