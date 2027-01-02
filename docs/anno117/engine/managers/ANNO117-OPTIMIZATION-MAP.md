@@ -111,6 +111,11 @@ Textures by need, entry 25 (PROVEN in the installed exe, 2026-12-26, found by th
 - **Budget, `0x142400030`:** by the level of Texture (`+0x1e8`; 0, 1, 2) 1,536, 650 or 500 MiB (`0x142400175` to `0x14240019d`, manager `+0x148`). Two switches of the manager lower it: `+0x16dc`
   = 1 by 150 MiB, = 2 by 250 MiB or, if that leaves less, to no less than half (`0x1424001b2` to `0x1424001db`). With `+0x16db` set and `+0x16dc` 0, and a number of the card
   (`[0x14746f2d0]+0x128`, INFERRED: its memory) over 8 GiB, a tenth, a 20th or a 40th of what is over is added (`0x1424001e2` to `0x142400245`).
+  **WRONG for mode 2**, Drawing (Codex desktop, Astra, Extra High), 2027-01-02.
+  The unsigned conditional move takes the **smaller** of half and base minus 250 MiB.
+  The extra allowance also requires device byte +0x161 zero. See
+  [Texture in Anno 117](../runtime/ANNO117-ENGINE-SETTINGS.md#texture-in-anno-117)
+  for the confirmed branch, inputs and Rust test.
 - **What a texture gets, `0x1424007c0`:** the card notes how fine it needed it (buffer emptied by `0x142403410`); the level kept moves by at most 5, 4 or 3 to the finer
   (`+0x16c8`) and 2, 3 or 4 to the coarser side (`+0x16cc`) at once and never under 0 (`0x142400a2f` to `0x142400a62`), by the same level of Texture. With `+0x16d8` the wish is
   smoothed over `+0x16d4` pictures (`0x142400994`).
@@ -118,6 +123,9 @@ Textures by need, entry 25 (PROVEN in the installed exe, 2026-12-26, found by th
   wanted for some time (`0x142401973`), as many steps as `+0x16cc`, not beyond size 5, 6 or 7 (`+0x16d0`), and none of 4 KiB or less (`0x142401946`).
 - **Never loaded at all, `0x142608070`** (called at `0x1426039ce` and `0x1426041fc`, whole function read 2026-12-26). It writes two numbers of a texture: `+0xaa`, the finest
   size that may ever be loaded, and `+0xa9`, the coarsest it may fall back to. `0x1424035e0`, which works out a size for the streaming, refuses every size but 0 outside the two (`0x142403611` to `0x14240362f`).
+  **WRONG call starts**, Drawing (Codex desktop, Astra, Extra High), 2027-01-02.
+  The direct calls start one byte earlier at `0x1426039cd` and `0x1426041fb`.
+  Find them through the `_lod4_` limiter linked above.
   1. The level of Texture gives how many sizes are to stay out: 2 at low, 1 at medium, 0 from high on (`0x1422aa857` to `0x1422aa889`, `+0x1e8`).
   2. The last size that may be the first one is byte 17 of the texture's record in `imageinfos.dat` (`0x14260808f`). Without a record (`0x142285290`): how often width and
      height can be halved and still are whole blocks of four (`0x142285da0`), at most the number of sizes less one, and 0 for a name that does not end in `_0.dds`
