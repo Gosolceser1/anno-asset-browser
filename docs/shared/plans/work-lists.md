@@ -88,18 +88,18 @@ applicable. Review and install only the affected tool, keeping a verified backup
 - [x] Installed screen (`7c15567f`), film (`a4f41571`) and benchmark (`58b996fe`).
   Screen reports invalid durations and missing windows. Film rejects invalid dimensions
   and bitrates. Bench rejects incomplete runs. Checks owns image comparison follow-up.
-- [>] Queue CLI (`7774a7d3`, `9a2af70a`). An unattended stress run inherited
+- [x] Queue CLI (`7774a7d3`, `9a2af70a`) installed. An unattended stress run inherited
   the normal viewer profile and wrote recent models and logs. We stopped it.
   The replacement run writes to verified scratch paths. The new queue redirects
-  inherited defaults for unseen commands. Replace only when the queue is clear.
+  inherited defaults for unseen commands. Main verified both paths in a child process.
 - [x] Files, `1e23eec4` and `74153420`, installed with `14bc61a9`. Both games now
   reject oversized slot numbers that matched real entries. Main checked all 17 trial
   answers against the prior installation. Valid counts remain 137 and 116. The legacy
   hook only received isolated unit tests and remains inactive.
-- [>] Drawing, `5bb9fc04`, merged with Shows' approval. Main ran all 118 available
+- [x] Drawing, `5bb9fc04`, merged with Shows' approval. Main ran all 118 available
   quick camera routes on the residence, heavy_06 and theatre. All returned home with
-  no leaps. The separate isolated show reported a full turn in yaw. Recheck the
-  release routes. Earlier square images and small previews do not qualify as proof.
+  no leaps. The separate isolated show reported a full turn in yaw. The release
+  routes passed. Earlier square images and small previews do not qualify as proof.
   Capture native 3840 by 2400 PNGs and verify dimensions before making crops.
 - [>] Shows owns animation polish across the Show menu. Follow `show-effects-polish.md`
   and check the empty shot on the Anno 117 wheat farm first. Use film frames and
@@ -108,14 +108,24 @@ applicable. Review and install only the affected tool, keeping a verified backup
 - [x] Screen and film version queries (`693fad7d`, `8abcde0a`) and benchmark
   opacity and sample checks (`e0e585f7`) installed. RGBA opacity changes now
   count separately. A PNG tRNS chunk is still ignored.
-- [>] Second candidate. All seven window tours completed with 277 successful
+- [x] Second candidate. All seven window tours completed with 277 successful
   steps after opening the toolbar. The assembled model comparison remains separate.
   Drawing checked 37 full PNGs at 3840 by 2400. All 118 available routes returned
   home without leaps or whole-model wall crossings. Five lacked space. Drawing
   found visible seating and spectators at the two flagged theatre times. Texture
   warnings and omitted water and impact effects remain. Main verified 98 openings,
   2,620 memory samples, the tree assignment, 78 street tiles and both street exports.
-  Checks is repeating the longer two-game run with isolated settings.
+  Checks finished the isolated two-game run with 72 openings and 24 chains.
+  This workload did not play camera shows. The farm camera failed separately.
+- [x] Installed and published v0.0.20 at `8ad656a4` with `b99e796b` for the
+  off-center camera. All three GitHub archive digests match. The public docs
+  archive generalizes local profile paths and includes all 151 tracked files.
+  Main ran seven packages (1,015 passed, 160 ignored) and the workspace check.
+  Checks audited 98 randomized openings, 43 distinct shows and 2,571 samples.
+  Shows and Drawing reported 281 successful tour steps and 196 available camera
+  routes home with nine skipped for space. Main did not rewatch all frames.
+  Shows verified the wheat farm at 15 to 17 seconds. The historical 2.97-second
+  interval remains open. Follow up on close-ups and occlusion in the shows plan.
 - Keep the game's programs, settings, user mods and third-party converters intact.
   Test interfaces with disposable inputs. No changes to the running game. Preserve
   Blender integration and Python compatibility until their individual checks pass.
