@@ -1058,6 +1058,45 @@ other document were left untouched.
    The type numbers are stored with each path at entry `+0x20` (`0x1481f55f4`); their priority semantics are UNKNOWN. **Confirmed 2026-12-29 for one thing: the scan reads the number at `0x1404053a2` and calls mods of type 1 and 4 "enabled by default"; those of `mods/.ubi` (type 2) are not, so they are off until the player switches them on.** **[Job 165, confirmed 2026-12-29: entry `+0x20` and store `0x1481f55f4` (`89 78 20`) confirmed; type is NOT a priority — it only decides default-enabled (types 1 and 4 yes, 2 and 3 no) and type-3 hidden-dir log suppression; see "Job 165" §3.]** Then `0x140403800` runs profile selection (`0x14040e7e0`) and `LoadMods` (`0x140403920`).
 3. **Scan `0x140405270`** enumerates each registered directory (`q[arg1+0x28]` vector) with `directory_iterator`: logs `"Search mods..."` (`0x14543fdb0`); ignores entries whose name begins with `'-'` (`0x2d`) or `'.'` (`0x2e`) (`0x140405d09`, bytes `u16(name[0]-0x2d) <= 1`), i.e. `-mod` folders and `mods/.ubi`; logs `Path: "{}{}"{}` (`0x14543fe48`) with `<game dir>/` prefix for game-folder entries and ` (enabled by default)` suffix where applicable; for each accepted entry calls `0x14044bc30` (constructs mod record path/name and detects directory vs `.zip`), then `0x14044bf80` (read `modinfo.json`/`.jsonc`), then stores the mod record.
 4. **Zip:** code for zip archives is present in 117: suffix test `0x14044b990(str, ".zip")` (`0x145442148`) at `0x14044becc` (mod entry detection) and at `0x14044dfe8` (inside the archive/file enumerator `0x14044d720`, which uses `"data"` `0x145442138` at `0x14044db78` and sets flags bits 0x80/0x400 for `.zip` children). So the exe contains archive-mod handling like 1800; whether a top-level `.zip` in 117 `mods/` loads end-to-end is not runtime-tested here (INFERRED from the same code being called by the scan). Directories are definitely accepted.
+   **WRONG, 2027-01-02, Files (Codex desktop, Astra, Extra High).** The inference
+   of ZIP support in step 4 fails at the return value. The normal local scan takes
+   directories and **rejects loose ZIP files**, including a ZIP with a valid manifest.
+   This is a static result for the installed 390,386,168-byte Anno 117 executable,
+   SHA-256 prefix `4FCB96B3706A1126`, identical to the research copy.
+
+   1. Step 3 confirmed for entry selection. The caller at `0x140403b01` enters
+      `0x140405270` with the roots at manager+0x28. Refind by `Search mods...`.
+      `0x140405d01–09` skips first characters satisfying
+      `u16(first - 0x2d) <= 1` (dash or dot). The fourth argument at `0x140405d80`
+      points to a zeroed pair (`vpxor` at `0x140405d1d`, store at `0x140405d46`,
+      address at `0x140405d5c`). The constructor copies its first pointer to
+      record+0x60 at `0x14044bc75–78`. Thus the non-null shortcut at
+      `0x14044be91–95` cannot accept a loose file.
+   2. The path at record+0x40 goes through the two status helpers at
+      `0x14044be9a` and `0x14044bea6`. On ordinary successful status, the
+      protected part at `0x148113c81–98` produces
+      `((attributes & 0x10) | (0xc892 XOR 0xc8b2)) >> 4`
+      (directory bit, current dword at `0x1561ac930`, then immediate). Directory
+      gives 3, ordinary file 2. The equality checks at `0x140413327` and
+      `0x140413117` are `41 83 F8 03` and `41 83 F8 02`. Directory reaches
+      `mov al,1` at `0x14044bf32`. For a file the comparison against `.zip`
+      at `0x14044becc` is followed by a NOP and temporary cleanup. The branch
+      tests a cleanup bit in DIL. Both paths reach `32 C0` at `0x14044bef4`
+      and return false. Unique current finder `E8 BF FA FF FF 90 40 F6 C7 04`.
+      `0x140405d85–87` skips the candidate before `0x140405d95` can scan it.
+   3. Inside a collection, the second `.zip` check at `0x14044dfe8` does
+      feed a candidate list. The test of BL at `0x14044e00c` gates insertion
+      at `0x14044e02a` or `0x14044e044`. But `0x14044c4d6–f0` passes the
+      parent's context again. `0x14044c50c` calls the same constructor and
+      `84 C0 0F 84` at `0x14044c511` bypasses the manifest check at
+      `0x14044c51c` on false. Enumerating a ZIP does not mount it.
+
+   Viewer difference confirmed in `rust/files/src`. `mods_on::of` uses
+   `mods::players`, where `disk::is_dir` treats ZIPs as folders. This can
+   list a ZIP the game's local scan skips. Direct viewing through `mods::read`
+   remains useful. Unpack a local mod so its folder contains the manifest and
+   data. UNKNOWN for other non-null contexts, downloads, reparse points and live
+   activation. No archive was installed or game launched.
 5. **Game-folder `modinfo.json` at the top of the game folder:** the installed game folder does contain `modinfo.json` (213 bytes, read today): `{ "Anno": 7, "ModID": "anno-117-pax-romana", "Version": "1.0.0", "ModName": {"English": "anno-117-pax-romana"}, "Category": {"English": "Misc"}, "Description": {"English": ""} }` — note it declares `"Anno": 7`, not 8, and its ModID is the game's product id. `0x1404023a0` only joins the Documents mods path with `mod-loader.log`; the readable loader strings `"{}: modinfo.json: {}"` / `"modinfo.json"` belong to `0x14044ba70`/`0x14044ce80`/`0x14045eba0` (per-mod file under `mods/<mod>/modinfo.json`); the `"modinfo.json"` text at `0x14544259a` is the tail of the error message `... Expected "Anno": 8 in modinfo.json` (`0x145442560`), referenced by the 86 KB function `0x147fc16f6` (protected/not understood). No readable loader code reads `<game>/modinfo.json`; its purpose is UNKNOWN / NOT FOUND in readable exe (likely packaging/mod-manager metadata; an old schema `Anno 7` gameplay mod cannot be the loader's own root since the loader requires 8).
 
 ### (b) `modinfo.json` every field read (`0x14045d2e0`; called from `0x14044ce80` on each mod record)
