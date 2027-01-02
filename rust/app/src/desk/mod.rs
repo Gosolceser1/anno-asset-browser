@@ -954,6 +954,7 @@ impl Desk {
             can_judge: false,
             is_favorite: false,
             trail: [false; 2],
+            can_close_asset: false,
             which: None,
             on_show: None,
             farm: farms::Known::Nothing,
@@ -1504,6 +1505,7 @@ impl State {
             can_judge: self.can_judge(),
             is_favorite,
             trail,
+            can_close_asset: self.can_close_asset(),
             which,
             on_show: object.as_ref().map(|own| own.which).or(which),
             farm,
@@ -2263,7 +2265,8 @@ impl State {
                 self.part_or_owner(own).filter(|_| self.has_text.get().is_none())
             };
             let (at, seen) = ((wide, top), (in_3d, still));
-            top = bars::object(parts, look, at, name, (is_open, only), (text, seen), of);
+            let history = self.trails.borrow().can(own.which);
+            top = bars::object(parts, look, at, name, (is_open, only), (text, seen), (of, history));
             let saves = parts.iter_mut().rev();
             let saves = saves.filter(|own| own.does == Some(Does::Extract(Act::Object)));
             for own in saves.take(1) {
@@ -2834,15 +2837,28 @@ impl State {
         self.opens(which);
     }
 
+    fn can_close_asset(&self) -> bool {
+        self.object.borrow().is_some()
+            && !self.is_scene()
+            && !self.building.is_on()
+            && !self.laying.is_on()
+            && !self.has_outside(self.which.get())
+            && self.is_edited().is_none()
+            && self.saved_scene().is_none()
+    }
+
     fn leave_asset(&self) {
         self.wants.cancel();
         self.asks_no_more();
         self.ends_area("");
         self.leaves_plot();
         let window = self.window.get();
-        for timer in [VISITED, LOOKED, TIME] {
+        for timer in [VISITED, LOOKED, TIME, SETTLED] {
             KillTimer(window, timer);
         }
+        self.drawn.take();
+        self.is_owed.set(false);
+        self.rounds.set(false);
         self.object.take();
         self.step.take();
         self.plays.take();
@@ -2893,6 +2909,11 @@ impl State {
             return self.say(format!("{} was not found on this PC", is(which)));
         }
         if self.which.get() != Some(which) {
+            if self.can_close_asset()
+                && let Some(current) = self.object.borrow().as_ref()
+            {
+                self.trails.borrow_mut().leaving(current.which, &current.file);
+            }
             self.include_game.set(false);
             self.outside_request.next();
             self.leaves_building();
@@ -4379,6 +4400,22 @@ impl State {
                 let (saves, rare) = (self.picture_lines(), self.sounds.rare());
                 let lines = menus::more(now, saves, self.model_lines(), rare);
                 self.asks(does, &lines);
+            }
+            Does::CloseAsset => {
+                if now.can_close_asset
+                    && let Some(which) = self.which.get()
+                {
+                    self.trails.borrow_mut().close(which);
+                    self.leave_asset();
+                    self.list.marks("");
+                    self.page.set(Page::Assets);
+                    self.is_listed.set(true);
+                    self.list_hidden.set(false);
+                    tells(Told::Skips);
+                    tells(Told::Rests(true));
+                    self.say(String::new());
+                    self.lay_out();
+                }
             }
             Does::Neighbour(is_next) => {
                 let Some(which) = self.which.get() else { return };

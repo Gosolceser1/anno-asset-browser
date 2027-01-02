@@ -96,6 +96,7 @@ pub enum Does {
     More,
     /// The one before or after it in the list.
     Neighbour(bool),
+    CloseAsset,
     /// Its name or path into the clipboard.
     CopyName,
     CopyPath,

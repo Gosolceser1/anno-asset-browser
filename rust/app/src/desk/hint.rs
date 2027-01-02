@@ -115,6 +115,9 @@ pub fn about(does: Does) -> &'static str {
         }
         Does::Models => "Preview one model or the full asset.",
         Does::More => "Inspect, compare, export or extract the current asset.",
+        Does::Neighbour(false) => "Go back in this game’s asset history (Alt+Left).",
+        Does::Neighbour(true) => "Go forward in this game’s asset history (Alt+Right).",
+        Does::CloseAsset => "Stop playback and return to the asset list.",
         Does::Play => "Play or pause (Space).",
         Does::Frame(_) => "Step forward (Right) or back (Left) and pause.",
         Does::Goto => "Drag to seek through the animation.",

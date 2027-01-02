@@ -332,8 +332,10 @@ const PAGE_NAMES: &[(&str, &str)] = &[
 const VIEWER_NAMES: &[(&str, &str)] = &[
     ("Lay out its modules", "Edit module layout"),
     ("As I laid it out", "Use custom layout"),
-    ("Previous object", "Previous asset"),
-    ("Next object", "Next asset"),
+    ("Previous object", "Back"),
+    ("Previous asset", "Back"),
+    ("Next object", "Forward"),
+    ("Next asset", "Forward"),
     ("Compare with another…", "Compare assets…"),
     ("Still picture (Blender)", "Render still in Blender"),
     ("What Extract saves", "Extraction options"),

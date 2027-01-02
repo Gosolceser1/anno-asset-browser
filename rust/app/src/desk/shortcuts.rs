@@ -93,7 +93,7 @@ const GROUPS: [Group; 5] = [
             ("←  →  Backspace", "Images: previous, next, return to gallery"),
             ("Ctrl+D", "Add or remove a favorite"),
             ("I", "Show or hide asset details"),
-            ("Alt+←  Alt+→", "Previous or next asset"),
+            ("Alt+←  Alt+→", "Back or forward in asset history"),
             ("Ctrl+Z", "Undo the last change to a scene"),
             ("R  V  C  M", "Build mode: rotate, next variant, copy, move"),
         ],
