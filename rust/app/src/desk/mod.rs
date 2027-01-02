@@ -324,15 +324,15 @@ const STARRED: &str = "favorites";
 
 /// What other threads have to say.
 enum News {
-    Shelf(Which, Result<Arc<Shelf>, String>, Option<outside::Opening>),
+    Shelf(outside::Load, Result<Arc<Shelf>, String>, Option<outside::Opening>),
     /// Where the files are that a mod names, which lies over that game.
     Reached(Arc<Shelf>, mods::Reached),
     /// What the user chose from outside, and where it belongs.
     Outside(Which, u64, Result<outside::Chosen, String>),
     /// The list without a search is there.
-    Listed(Which),
+    Listed(outside::Load),
     /// So many of the archives of that game are read, of so many.
-    Reads(Which, usize, usize),
+    Reads(outside::Load, usize, usize),
     Says(String),
     LatestVersion(Result<String, String>),
     /// What is done of the object that is read, and how far along that is, 0 to 1.
@@ -924,6 +924,7 @@ impl Desk {
             is_laid: false,
             is_laying: false,
             is_outside: false,
+            can_close_preview: false,
             is_modded: false,
             has_style: false,
             wishes,
@@ -1474,6 +1475,8 @@ impl State {
             is_laid,
             is_laying: self.laying.is_on(),
             is_outside: self.has_outside(self.which.get()),
+            can_close_preview: self.has_outside(self.which.get())
+                || self.outside_request.probing(self.which.get()),
             is_modded: self.is_modded(),
             has_style: self.has_style(),
             ..self.now.get()
@@ -2398,7 +2401,8 @@ impl State {
         let mut line = bars::Line { parts, letters, left, right, top: whole.top + 7 };
         let source = outside::source(self.outside.borrow().as_ref(), self.which.get())
             .or_else(|| self.shelf().and_then(|own| outside::mounted(&own)));
-        if let Some((title, path)) = &source {
+        let pending = self.outside_request.pending(self.which.get());
+        if let Some((title, path)) = pending.as_ref().or(source.as_ref()) {
             source_row(&mut line, title, path, theme.text);
             line.top += high + 4;
             line.right = right;
@@ -2781,6 +2785,10 @@ impl State {
             .find(|own| own.0 == which)
             .is_some_and(|own| own.1 == folder);
         if !is_known {
+            self.outside_request.next();
+            if let Some(old) = self.folder_of(which) {
+                self.leave_folder(which, &old);
+            }
             self.keeps(&format!("{FOLDER_OF}{}", is(which)), &folder.display().to_string());
             let mut installs = self.installs.borrow_mut();
             // It goes where the one was that was read until now; that one stays in the list.
@@ -2856,23 +2864,31 @@ impl State {
             self.installs.borrow().iter().find(|own| own.0 == which).map(|own| own.1.clone());
         let (reporter, folder) = (self.reporter.clone(), folder.unwrap_or_default());
         let preview = self.preview(which);
+        let worker = self.outside_request.read(which);
         let scoped = preview.is_some() || !mods::wanted(&folder).is_empty();
         let mod_limits = self.filters.limits();
         let limits = self.filters.limits();
         thread::spawn(move || {
             let hears = reporter.clone();
-            let told = move |done: usize, all: usize| hears.tell(News::Reads(which, done, all));
+            let told = |done: usize, all: usize| {
+                if !worker.cancelled() {
+                    hears.tell(News::Reads(worker.clone(), done, all));
+                }
+            };
             let mut steps = match preview.as_ref() {
                 Some(p) => p.steps.worker("shelf"),
                 None if scoped => crate::opening_times::ModSteps::start("standalone"),
                 None => Default::default(),
             };
             let shelf = Shelf::read_told(&folder, &told, true, &mut steps).map(|mut shelf| {
-                if scoped || !shelf.game.mods().is_empty() {
+                if !worker.cancelled() && (scoped || !shelf.game.mods().is_empty()) {
                     shelf.mod_list = Some(crate::shelf::ModList::read(&shelf.game, &mut steps));
                 }
                 Arc::new(shelf)
             });
+            if worker.cancelled() {
+                return;
+            }
             let own = shelf.as_ref().ok().cloned();
             let opened = crate::opening_times::many();
             let opening = own.as_ref().and_then(|own| {
@@ -2883,15 +2899,21 @@ impl State {
                 });
                 Some(first)
             });
-            reporter.tell(News::Shelf(which, shelf, opening));
+            reporter.tell(News::Shelf(worker.clone(), shelf, opening));
             if let Some(own) = own {
+                if worker.cancelled() {
+                    return;
+                }
                 if let Some(list) = &own.mod_list {
                     let (_, rows) = list.ready.get_or_init(|| {
                         let all = leads::all_in(&own, "", &mod_limits, &list.scope);
                         (mod_limits, Arc::new(all))
                     });
                     steps.mark("list", || format!("rows={}", rows.len()));
-                    reporter.tell(News::Listed(which));
+                    reporter.tell(News::Listed(worker.clone()));
+                }
+                if worker.cancelled() {
+                    return;
                 }
                 if !own.game.mods().is_empty() {
                     let found = mods::reached(&own.game);
@@ -2905,11 +2927,17 @@ impl State {
                     });
                     reporter.tell(News::Reached(own.clone(), found));
                 }
+                if worker.cancelled() {
+                    return;
+                }
                 own.whole.get_or_init(|| {
                     let all = leads::all(&own, "", &limits);
                     (limits, Arc::new(all))
                 });
-                reporter.tell(News::Listed(which));
+                if worker.cancelled() {
+                    return;
+                }
+                reporter.tell(News::Listed(worker));
                 crate::ahead::begins(&own, caches::folder(), opened);
                 // Nobody waits for this one.
                 own.owners.get_or_init(|| owner::Owners::kept(&own.game));
@@ -3416,14 +3444,20 @@ impl State {
                         self.lay_out();
                     }
                 }
-                News::Listed(which) => {
-                    if self.which.get() == Some(which) && self.asked().trim().is_empty() {
+                News::Listed(worker) => {
+                    if !worker.cancelled()
+                        && self.which.get() == Some(worker.0)
+                        && self.asked().trim().is_empty()
+                    {
                         self.lists();
                     }
                 }
                 // As `index_progress` in app/anno_asset_browser.py: only between the first and
                 // the last. The game that is not shown is read without a word.
-                News::Reads(which, done, all) if self.which.get() == Some(which) => {
+                News::Reads(worker, done, all)
+                    if !worker.cancelled() && self.which.get() == Some(worker.0) =>
+                {
+                    let which = worker.0;
                     self.far.set((0 < done && done < all).then_some((which, done, all)));
                     if self.far.get().is_some() {
                         self.say(format!("{READS} {}: {done} of {all} …", is(which)));
@@ -3433,7 +3467,11 @@ impl State {
                 News::Reads(..) => {}
                 News::Reached(shelf, own) => self.hears_reached(&shelf, own),
                 News::Outside(before, request, own) => self.hears_chosen(before, request, own),
-                News::Shelf(which, read, opening) => {
+                News::Shelf(worker, read, opening) => {
+                    if worker.cancelled() {
+                        continue;
+                    }
+                    let which = worker.0;
                     if self.far.get().is_some_and(|own| own.0 == which) {
                         self.far.take();
                     }
@@ -3462,6 +3500,8 @@ impl State {
                                 if let Some(opening) = opening {
                                     self.opens_outside(&shelf, opening);
                                 }
+                            } else if opening.is_some() {
+                                let _ = self.cache_outside(&shelf);
                             }
                         }
                         // As the Python window: a box with the reason, and the list says so.

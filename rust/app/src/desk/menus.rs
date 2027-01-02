@@ -64,6 +64,7 @@ pub struct Now {
     pub can_judge: bool,
     /// Something from outside lies over the game.
     pub is_outside: bool,
+    pub can_close_preview: bool,
     /// The object on show is one of a mod.
     pub is_modded: bool,
     /// What a mod brings was compared with the game's.
@@ -195,7 +196,7 @@ pub fn main(now: Now) -> Vec<Line> {
                     Line::new("Copy comparison report", "", Does::Outside(outside::Act::Copies)),
                 ),
                 only(
-                    now.is_outside,
+                    now.can_close_preview,
                     Line::new("Close mod preview", "", Does::Outside(outside::Act::Back)),
                 ),
             ],
@@ -718,7 +719,13 @@ mod tests {
                 .unwrap()
         };
         let mut expected = [File, Folder, Beside, Style, Copies, Back].map(Does::Outside);
-        let mut now = Now { is_modded: true, is_outside: true, has_style: true, ..Now::default() };
+        let mut now = Now {
+            is_modded: true,
+            is_outside: true,
+            can_close_preview: true,
+            has_style: true,
+            ..Now::default()
+        };
         assert_eq!(actions(now), expected);
         now.has_style = false;
         expected[4] = Does::NotNow;
@@ -728,6 +735,8 @@ mod tests {
         assert_eq!(actions(now), expected);
         expected[2..].fill(Does::NotNow);
         assert_eq!(actions(Now::default()), expected);
+        expected[5] = Does::Outside(Back);
+        assert_eq!(actions(Now { can_close_preview: true, ..Now::default() }), expected);
     }
 
     #[test]
