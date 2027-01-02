@@ -244,6 +244,7 @@ pub enum Does {
     About,
     /// What each version brought: the change log.
     Changes,
+    CheckForUpdates,
     /// A page of the project in the browser.
     Web(&'static str),
     Quit,

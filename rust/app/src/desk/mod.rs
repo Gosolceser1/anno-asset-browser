@@ -97,6 +97,7 @@ mod town;
 mod trail;
 pub(crate) mod tree;
 mod trees;
+mod updates;
 mod used;
 mod versions;
 pub mod views;
@@ -335,6 +336,7 @@ enum News {
     /// So many of the archives of that game are read, of so many.
     Reads(Which, usize, usize),
     Says(String),
+    LatestVersion(Result<String, String>),
     /// What is done of the object that is read, and how far along that is, 0 to 1.
     Step(String, f64),
     /// That file is in the picture now, and whether something of it moves; or why it is not.
@@ -347,6 +349,7 @@ enum News {
     Site(String, Result<Arc<plot::Site>, String>),
     /// A building for the hand, or the ground that it goes on.
     Building(Box<Result<building::Answer, String>>),
+    Hand(building::HandModel),
     /// What the player of that game can build.
     BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
     Chains(Arc<Shelf>, Result<Arc<anno_files::whole_chain::Chains>, String>),
@@ -577,6 +580,7 @@ struct State {
     plays: RefCell<Plays>,
     news: Receiver<News>,
     reporter: Reporter,
+    checking_updates: Cell<bool>,
     installs: RefCell<Vec<(Which, PathBuf)>>,
     search: Cell<Pointer>,
     fields: Cell<[Pointer; 3]>,
@@ -680,6 +684,10 @@ pub struct Desk {
 /// For a test: the program starts as on a computer where no launcher knows a game. A folder that the
 /// settings name counts all the same.
 const NO_GAMES: &str = "--no-games";
+
+fn random_shows(kept: &Kept) -> bool {
+    kept.get(SURPRISE) == Some("on")
+}
 
 /// Where the games are: first what the user chose, then what the launchers say. The first one of
 /// each game is the one that is read.
@@ -879,9 +887,7 @@ impl Desk {
         let mut wishes = Wishes::default();
         let look = LOOKS.iter().find(|own| Some(own.0) == kept.get(GRID));
         let is_marked = kept.get(PLOT) != Some("off");
-        // A test looks at the object itself, unless its settings say otherwise.
-        let is_test = std::env::args().any(|own| own == "--test" || own == "--tour");
-        let surprises = kept.get(SURPRISE).map_or(!is_test, |own| own == "on");
+        let surprises = random_shows(&kept);
         let has_land = kept.get(LAND) != Some("off");
         HAS_LAND.store(has_land, Relaxed);
         let choices = [Sees::Plot(is_marked), Sees::Land(has_land), Sees::Surprise(surprises)];
@@ -977,6 +983,7 @@ impl Desk {
             news,
             icons: Icons::new(reporter.clone()),
             reporter,
+            checking_updates: Cell::new(false),
             installs: RefCell::new(installed(&kept)),
             search: Cell::new(null_mut()),
             fields: Cell::new([null_mut(); 3]),
@@ -3132,6 +3139,7 @@ impl State {
             }
             match news {
                 News::Says(what) => self.say(what),
+                News::LatestVersion(result) => self.shows_update(result),
                 News::Facts(file, told) => {
                     self.about.hears(&file, *told);
                     self.lay_out();
@@ -3144,6 +3152,7 @@ impl State {
                 }
                 News::Site(file, own) => self.hears_site(&file, own),
                 News::Building(own) => self.hears_building(*own),
+                News::Hand(own) => self.hears_hand(own),
                 News::Timed(Timed::Plot(own)) => match *own {
                     in_hand::Shown::Modules(own) => self.hears_plot(own),
                     in_hand::Shown::Town(own) => self.hears_town(own),
@@ -4604,6 +4613,7 @@ impl State {
                     paper::show(self.window.get(), look, (WHATS_NEW, &changes()), (None, false));
                 shown.err().into_iter().for_each(|why| self.say(why));
             }
+            Does::CheckForUpdates => self.checks_for_updates(),
             Does::Web(page) => self.opens_folder(Path::new(page)),
             Does::Quit => self.closes(),
             Does::ExtractWhat(number) => {
@@ -5652,4 +5662,19 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         _ => return unsafe { DefWindowProcW(window, kind, word, long) },
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn random_shows_require_a_saved_opt_in_for_every_launch_mode() {
+        let mut kept = Kept::default();
+        assert!(!random_shows(&kept));
+        for (choice, expected) in [("on", true), ("off", false), ("unknown", false)] {
+            kept.set(SURPRISE, choice).unwrap();
+            assert_eq!(random_shows(&kept), expected);
+        }
+    }
 }
