@@ -779,6 +779,34 @@ first read); the consumer `0x141ebc2d8` reads `+0x180` after testing `0x40`, so 
 
 ### 3.3 Option 0 — Water, `+0x4c`, max 2
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800 data33.rda
+main assets.xml `[Options Water]`, English headline 10226 Water Quality, infotip
+501610, restart 1, 10174/10175/10176 Low/Medium/High.
+
+1. Verified the slot write at `0x141c35953` and call at `0x141c359aa` to the thunk
+   below. Confirmed every tier value in the first table with the current instructions
+   and `1800 run 0x14f8dc270 rcx=@a a+0x4c=0,1,2:i32 a+0xec=-1:i16 a+0xf0=-1:f32
+   a+0xf4=-1:i16 a+0xf8=-1:i32 a+0xfc=-1:i32 a+0x100=-1:f32 a+0x1b0=0:i32`.
+   All three produced change bit 2. WRONG below about an extra comparison at
+   `0x14f8dc324`. That is a word store. Three 8-byte comparisons at
+   `0x14f8dc362–389` test the record.
+2. Confirmed `0x141ec3b94–b9f` calls physical waves setup when +0xf5 is set.
+   Its `RT_PHYSICAL_WAVES_0` path copies +0xf8 to both dimensions at
+   `0x141ec4587–591`. Either +0xec or +0xed admits reflection target preparation
+   at `0x141ec3ba6–bb8`. Both Medium and High pass. The two-component scale is
+   +0xf0 for `RT_REFLECTION_MAP_COLOR` and `RT_REFLECTION_MAP_DEPTH`
+   at `0x141ec3ce5–cf5` and `0x141ec3d50–d5f`. Confirmed the square allocation
+   at `0x141ec29e2–9f8`, 8 × (n + 1)² bytes for n from +0xfc.
+3. Only High of the three calls `0x141e4b9e0` here (`SSR_MainColor`,
+   `SSR_MainGloss`). The branch at `0x141e4a36e` skips that call alone.
+   All three reach the shader path string at `0x141e4a379`.
+
+Viewer. `rust/files/src/mirror_rules.rs::is_on` reads the High threshold at
+`83 78 4c 02 7c 05 e8` for `rust/app/src/model.rs` when water exists. A missing
+level or failed threshold read enables this check by default. It cannot represent
+the independent Medium reflection and waves gates. UNKNOWN here are final target
+dimensions, per-frame dispatch and visual output. No shader or viewer test.
+
 Body `0x14f8dc270` (thunk `0x141c35dc0`), reads `+0x4c` at `0x14f8dc295`.
 
 | field | tier 0 | tier 1 | tier 2 | written at |
