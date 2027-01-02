@@ -2851,8 +2851,11 @@ impl State {
         self.has_thumbs.set(false);
         self.lists();
         self.graphics_changed();
-        let known = self.shelves.borrow().iter().any(|own| own.which() == which);
-        if known || self.reads.borrow().contains(&which) {
+        if let Some(shelf) = self.shelf_of(which) {
+            self.say(self.damaged(which));
+            return self.resume_asset(&shelf);
+        }
+        if self.reads.borrow().contains(&which) {
             return self.say(self.damaged(which));
         }
         self.reads.borrow_mut().push(which);
@@ -2922,6 +2925,19 @@ impl State {
                 own.sound_name(""); // so that the first search does not wait for their list
             }
         });
+    }
+
+    /// A base shelf can finish loading while another game is selected. Check both
+    /// arrivals and cached shelves, and only consume the parked selection once.
+    fn resume_asset(&self, shelf: &Shelf) {
+        if shelf.mod_list.is_some() || self.object.borrow().is_some() {
+            return;
+        }
+        let file = self
+            .trails
+            .borrow_mut()
+            .resume(shelf.which(), |file| shelf.game.has(&file.to_lowercase()));
+        self.opens_marked(file.map(|file| (file, String::new())).as_ref());
     }
 
     /// What the user has to know of the archives of a game that cannot be read. Empty: all can be, or
@@ -3466,15 +3482,8 @@ impl State {
                                 }
                                 if let Some(opening) = opening {
                                     self.opens_outside(&shelf, opening);
-                                } else if shelf.mod_list.is_none() && self.object.borrow().is_none()
-                                {
-                                    let file = self
-                                        .trails
-                                        .borrow_mut()
-                                        .resume(which, |file| shelf.game.has(&file.to_lowercase()));
-                                    self.opens_marked(
-                                        file.map(|file| (file, String::new())).as_ref(),
-                                    );
+                                } else {
+                                    self.resume_asset(&shelf);
                                 }
                             }
                         }

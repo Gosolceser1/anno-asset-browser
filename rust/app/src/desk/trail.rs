@@ -208,6 +208,24 @@ mod tests {
     }
 
     #[test]
+    fn a_parked_selection_survives_another_game_but_not_an_explicit_selection() {
+        for (a, b) in [(Which::Anno117, Which::Anno1800), (Which::Anno1800, Which::Anno117)] {
+            let mut trail = Trails::default();
+            trail.opens(a, "base");
+            trail.change_source(a, true);
+            trail.opens(a, "preview");
+            trail.change_source(a, false);
+            trail.opens(b, "other");
+            assert_eq!(trail.resume(b, |_| true), None);
+            assert_eq!(trail.resume(a, |_| true).as_deref(), Some("base"));
+            trail.change_source(a, true);
+            trail.change_source(a, false);
+            trail.opens(a, "new");
+            assert_eq!(trail.resume(a, |_| true), None);
+        }
+    }
+
+    #[test]
     fn it_keeps_only_so_many() {
         let mut own = Trail::default();
         (0..KEPT + 9).for_each(|number| own.visits(&number.to_string()));
