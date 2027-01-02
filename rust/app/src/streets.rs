@@ -47,6 +47,8 @@ pub fn joins_of(tiles: &Tiles) -> Joins {
 pub struct Tracks {
     pub tiles: Tiles,
     pub joins: Joins,
+    // Index in the scene and its base, only when a named exit actually joined.
+    stops: Vec<(usize, Option<[i64; 2]>)>,
 }
 
 /// World space in the game has positive map coordinates. Recover the tile there
@@ -79,6 +81,56 @@ fn rail_bounds(first: [i64; 2], stand: &Stand, markers: &Markers) -> Option<[[i6
 }
 
 impl Tracks {
+    /// Connectivity in the viewer's painted graph only. The game needs a
+    /// valid order, available train and waypoint times before it can send one.
+    pub fn status(&self, station: impl Fn(usize) -> Option<bool>) -> String {
+        let mut stations = Vec::new();
+        let mut stops = Vec::new();
+        let mut unknown = 0;
+        for &(i, base) in &self.stops {
+            match station(i) {
+                Some(true) => stations.push(base),
+                Some(false) => stops.push(base),
+                None => unknown += 1,
+            }
+        }
+        let mut edges = BTreeMap::new();
+        for &[a, b] in &self.joins {
+            edges.entry(a).or_insert_with(Vec::new).push(b);
+            edges.entry(b).or_insert_with(Vec::new).push(a);
+        }
+        let mut todo: Vec<_> = stations.iter().flatten().copied().collect();
+        let mut seen = BTreeSet::new();
+        while let Some(p) = todo.pop() {
+            if seen.insert(p) {
+                todo.extend(edges.get(&p).into_iter().flatten().copied());
+            }
+        }
+        let count = stops.iter().flatten().filter(|p| seen.contains(*p)).count();
+        let mut text = if stations.is_empty() {
+            "No train station identified".to_string()
+        } else if seen.is_empty() {
+            "No rail joined to a train station".to_string()
+        } else if stops.is_empty() {
+            "No other rail stop identified".to_string()
+        } else {
+            let linked = stops.iter().flatten().count();
+            let mut report = format!("{count}/{} stops connected to a station", stops.len());
+            if linked > count {
+                report.push_str(&format!(", {} on separate tracks", linked - count));
+            }
+            if linked < stops.len() {
+                report.push_str(&format!(", {} without a rail join", stops.len() - linked));
+            }
+            report
+        };
+        if unknown > 0 {
+            text.push_str(&format!(". Unknown rail roles: {unknown}"));
+        }
+        text.push_str(". The viewer does not simulate orders or dispatch trains.");
+        text
+    }
+
     /// Only a real rail edge at the named exit can connect an internal segment.
     /// Keep parallel tracks separate, including tracks beside the inside of the plot.
     fn connect(
@@ -135,8 +187,11 @@ pub fn tracks(
         return None;
     }
     let first = *tiles.keys().next()?;
-    let mut found =
-        Tracks { tiles: tiles.clone(), joins: joins.cloned().unwrap_or_else(|| joins_of(tiles)) };
+    let mut found = Tracks {
+        tiles: tiles.clone(),
+        joins: joins.cloned().unwrap_or_else(|| joins_of(tiles)),
+        stops: Vec::new(),
+    };
     let Some((base, names)) = &own.sockets else {
         crate::window::say("NOT FOUND: the building rail dummy names");
         return Some(found);
@@ -148,7 +203,7 @@ pub fn tracks(
     };
     found.joins.retain(|pair| adjacent(pair) && pair.iter().all(track));
     let outside = found.joins.iter().flatten().copied().collect();
-    for stand in stands {
+    for (index, stand) in stands.iter().enumerate() {
         let markers = Markers::read(&stand.cfg, game);
         let at = |name: &str| {
             let mark = markers.boxes.iter().find(|m| m.kind == "Dummy" && m.name == name)?;
@@ -162,6 +217,7 @@ pub fn tracks(
             tile
         };
         let Some(anchor) = at(base) else { continue };
+        let mut joined = false;
         let Some(bounds) = rail_bounds(first, stand, &markers) else {
             crate::window::say(&format!("NOT FOUND: {} rail plot bounds", stand.cfg));
             continue;
@@ -176,8 +232,11 @@ pub fn tracks(
                 .is_some_and(|rail| found.connect(anchor, exit, rail, &outside, bounds))
             {
                 crate::window::say(&format!("NOT DRAWN: {} {name} rail link", stand.cfg));
+            } else {
+                joined = true;
             }
         }
+        found.stops.push((index, joined.then_some(anchor)));
     }
     Some(found)
 }
@@ -459,6 +518,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn separate_pulls_have_to_meet_even_when_both_stops_are_joined() {
+        let mut own = Tracks {
+            tiles: Tiles::new(),
+            joins: [[[0, 0], [4, 0]], [[4, 4], [0, 4]]].into(),
+            stops: vec![(0, Some([0, 0])), (1, Some([0, 4]))],
+        };
+        let station = |i| Some(i == 0);
+        assert!(own.status(station).contains("1 on separate tracks"));
+        own.joins.insert([[4, 4], [4, 0]]);
+        assert!(own.status(station).starts_with("1/1 stops connected"));
+        assert!(own.status(|_| None).contains("Unknown rail roles: 2"));
+        own.stops[1].1 = None;
+        assert!(own.status(station).contains("without a rail join"));
+    }
+
+    #[test]
     fn rail_exits_turn_on_the_same_shifted_grid_as_the_streets() {
         let first = [-21, 17];
         for (turn, expected) in [(0., [0, 12]), (90., [12, 0]), (180., [0, -12]), (270., [-12, 0])]
@@ -476,7 +551,7 @@ mod tests {
         let base = [2, 2];
         let tiles: Tiles = [(exit, 1), (next, 1), ([6, 6], 1), ([6, 10], 1)].into();
         let joins: Joins = [[[6, 6], [6, 10]]].into();
-        let mut own = Tracks { tiles: tiles.clone(), joins: joins.clone() };
+        let mut own = Tracks { tiles: tiles.clone(), joins: joins.clone(), stops: Vec::new() };
         let bounds = [base, [6, 10]];
         assert!(!own.connect(base, exit, 1, &BTreeSet::new(), bounds));
         assert!(!own.connect(base, [6, 10], 1, &[[6, 10]].into(), bounds));
@@ -497,7 +572,7 @@ mod tests {
         }
         let bounds = [[-12, -12], [12, 12]];
         let tiles = Tiles::from([([0, 4], 7)]);
-        let mut own = Tracks { tiles: tiles.clone(), joins: Joins::new() };
+        let mut own = Tracks { tiles: tiles.clone(), joins: Joins::new(), stops: Vec::new() };
         for (base, exit) in [
             ([0, 0], [0, 5]),
             ([0, 0], [0, 4_000_000_000]),
@@ -522,6 +597,29 @@ mod tests {
             let stage = chain.stages.iter().find(|s| s.building.guid == guid).unwrap();
             Stand { cfg: stage.look.unwrap().into(), ..Stand::default() }
         };
+        let catalogue = anno_files::catalogue::Catalogue::read(&game).unwrap();
+        let sites = vec![stand(100783), Stand { x: 8.5, turn: 90., ..stand(101331) }];
+        let tiles: Tiles = [10, 14, 18, 22].map(|x| ([x, 0], 1010136)).into();
+        let mut scene = anno_files::scene::Kept {
+            game: "1800".into(),
+            stands: sites,
+            joins: Some(joins_of(&tiles)),
+            streets: tiles,
+            ..Default::default()
+        };
+        let report = |s: &anno_files::scene::Kept| {
+            let copy = anno_files::scene::Kept::read(&s.text()).unwrap();
+            let rail =
+                tracks(&own, &copy.stands, &copy.streets, copy.joins.as_ref(), &game).unwrap();
+            rail.status(|i| {
+                own.is_train_station(catalogue.assets_of(&copy.stands[i].cfg.to_lowercase()))
+            })
+        };
+        let text = report(&scene);
+        assert!(text.starts_with("1/1 stops connected"), "{text}");
+        scene.joins.as_mut().unwrap().remove(&[[14, 0], [18, 0]]);
+        let text = report(&scene);
+        assert!(text.contains("1 on separate tracks"), "{text}");
         for (guid, from, next, inner) in [
             (101331, [0, 12], [0, 16], 3),
             (101331, [0, -12], [0, -16], 3),

@@ -53,6 +53,7 @@ pub struct Way {
 #[derive(Default)]
 pub struct Streets {
     own: Quays,
+    stations: Option<HashSet<i64>>,
     /// Names requested from a building's .ifo by its logistic node.
     pub sockets: Option<(String, Vec<String>)>,
     work_blocks: HashMap<i64, bool>,
@@ -160,7 +161,32 @@ impl Streets {
         own.fills(inherited::default(&rest, "defaultvalues", "street"));
         let rim = program.as_ref().and_then(rim);
         let sockets = program.as_ref().and_then(sockets);
-        Some(Self { own, work_blocks, rim, sockets })
+        // TrainStation is a property. A refinery also has rail sockets, but
+        // it cannot serve as the station simply because it has a base marker.
+        let stations = || {
+            let usual = inherited::usual(game, &["trainstation"])?;
+            let mut assets = Assets::read(text, b"<TrainStation")?;
+            assets.with_templates(&usual, |_| true);
+            Some(
+                assets
+                    .with_tag()
+                    .into_iter()
+                    .filter_map(|line| {
+                        assets.whole(&line, &["trainstation"], &usual)?;
+                        line.first().copied()
+                    })
+                    .collect(),
+            )
+        };
+        Some(Self { own, work_blocks, rim, sockets, stations: stations() })
+    }
+
+    /// A scene stores only the CFG. Mixed station and non-station identities
+    /// cannot be resolved from that alone.
+    pub fn is_train_station(&self, ids: &[i64]) -> Option<bool> {
+        let stations = self.stations.as_ref()?;
+        let first = stations.contains(ids.first()?);
+        ids.iter().all(|id| stations.contains(id) == first).then_some(first)
     }
 
     /// A track or crossing that is actually drawn on the map.

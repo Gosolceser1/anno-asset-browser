@@ -110,6 +110,8 @@ pub struct Timing {
 
 #[derive(Clone, Debug, Default)]
 pub struct Plays {
+    /// Manual scene connectivity, recomputed on the scene reader thread.
+    pub rails: Option<String>,
     /// Empty: there is nothing to choose between.
     pub sequences: Vec<Choice>,
     /// The one of them that it plays of itself; None: none.

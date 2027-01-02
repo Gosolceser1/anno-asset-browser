@@ -1941,7 +1941,12 @@ impl State {
             // It is known here, and another one with each change of the scene.
             if let Some(shelf) = self.shelf_of(own.which) {
                 self.about.follows(SCENE);
-                let told = scenes::about(&shelf, &self.stands(), self.scenes.chain().as_ref());
+                let mut told = scenes::about(&shelf, &self.stands(), self.scenes.chain().as_ref());
+                if own.which == Which::Anno1800
+                    && let Some(text) = self.plays.borrow().rails.clone()
+                {
+                    told.lines.push(anno_files::facts::Line { label: "Rails", text, copies: None });
+                }
                 self.about.hears(SCENE, Ok(Some(told)));
             }
             return;

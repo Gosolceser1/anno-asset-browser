@@ -5921,6 +5921,43 @@ actual order submission and moving train state all need an integrated consumer.
 The signed-amount helpers and downstream order handling have not been reproduced
 end to end here. No live dispatch test or Anno 117 transfer is claimed.
 
+**Manual Build follow-up, shows (Codex desktop, Astra, Extra High), confirmed
+2027-01-01.** In the installed assets, 100783 has TrainStation and
+MaxTrainCount 3. It and 101331 name Railway in LogisticNode/PathLayers.
+The product 1010566 also uses Railway. Three is a limit and tells us
+nothing about an idle train. In the station update the positive count
+test above actually sums **two** lists. At `0x140dd553a..5584` compute
+trunc((end28 − start20)/48) + trunc((end10 − start08)/48), with subscripts
+the hex offsets on the queue object and pointer differences in bytes.
+A positive sum exits. Re-find via `49 8B 49 28 49 2B 49 20` followed by
+the two signed divisions and `85 C0 0F 8F`. The empty waypoint check
+at `0x140dd55a0` compares each +0x10 against zero (`48 39 78 10`),
+including when other legs work. The availability call at `0x140dd562c`
+(`E8 BF EC FF FF`) exits on null result at `0x140dd5640`. Confirmed
+the layer-5 comparison and amount branches in the callback above at
+`0x140dd5be1`, `0x140dd5ce5` and `0x140dd5d2f` (`66 83 78 2A 05`,
+`7E 0C`, `7E 07`). Neither queue, journey times nor live amounts exist
+in the viewer's saved scene. These tests are unused for animation.
+
+The manual scene's **Info → Rails** reports the viewer's track graph only.
+`quay_1800/streets.rs` resolves TrainStation through the asset, template
+and base. Conflicting roles for a single CFG stay unknown. App
+`streets.rs` traverses the same rail edges the viewer draws, including
+successful socket links. A stop with its own connection but no route to
+any joined station appears as on separate tracks. Adjacent parallel pulls
+do not connect without an edge. Earlier scenes that never stored joins
+still infer side adjacency. The dispatcher, queue and train motion are
+still missing. This result does not verify engine switch routing.
+
+The installed CPU test `the_harbour_and_refinery_extend_only_a_connected_rail`
+loads 100783 and 101331 from chain 500506 and turns the refinery 90° at
+x = 8.5. After serializing and reading the scene with four consecutive
+1010136 tiles at x = 10, 14, 18, 22 (quarter units), it reports one of
+one connected. Removing just the middle join and reloading leaves both
+ends joined but reports one stop on separate tracks. A second test with
+parallel pulls connects them only after a cross join. No rendered or
+live train test, zero islands.
+
 
 **Read again by `checks`, 2026-12-31: confirmed in what a cart or train of ours needs.** The wait: whole(`LoadingTime` * +0x20 of the building * 1000 / divisor), the same with `UnloadingTime` and +0x24, the
 longer of the two (0x1410feab6, 0x1410fead7, 0x1410feaf8); the divisor is the cheat's number, 1 from the start (0x14030d784). For a train the same without a divisor (0x1410feb30). Sending, 0x140dd54d0:
