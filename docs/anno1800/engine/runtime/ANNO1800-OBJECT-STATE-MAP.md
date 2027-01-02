@@ -4842,6 +4842,90 @@ compressed, 289,292,488 B) into `streets.tsv` / `blocks.tsv`, plus Select-String
 
 ### (d) Road tiles, building ring/door, search cost and no-path (227D)
 
+#### Warehouse reach and production in the Old World
+
+files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800 only.
+**PROVEN** for these data and instruction paths. The viewer's `chain_scene.rs` and
+`chain_carts.rs::of` request `To::Consumer` trips. Seeing a trip or a working
+animation does not establish that stock, a warehouse connection or an order exists.
+These factory tests are not implemented by that animation.
+
+1. **Recipe.** Reproduce with `1800 asset 137596 135669 135224 124742 124739`.
+   Checked the buildings in the mounted assets and their graphic links with
+   `1800 files`. Toys 137596 uses workshop 135669 (`manufactory_03.cfg`, data19),
+   felt 120044, celluloid 135150 and lacquer 135129 → toys 135231, cycle 60 s.
+   The celluloid recipe 135224 uses raw cotton 1010253, camphor 134616 and ethanol
+   135130. Old World cotton fabric 124742 is separate. Factory 124739
+   (`production_colony02_37.cfg`, data16) takes wool 1010197 and wood 120008
+   → cotton cloth 1010240 in 60 s. Both have `LogisticNode`. Neither graphic CFG
+   supplies a warehouse range. Cycle time here is the base time.
+2. **Production.** Locate the input storage query by `FF 50 58` with mode 48
+   at `0x140d49a9a`. A stored amount below the recipe amount branches to
+   `0x140d49ac4` and marks factory +0x202. The ordinary idle cycle test
+   `0x140d52130` (find the slot call `FF 90 58 01 00 00` at its end) checks
+   state +0x130, +0x202, +0x200 and output. Its call at `0x140d521b5` tests
+   output capacity via `0x140d4c2c0`, product +0x168, storage slot 15 mode 47,
+   result <= 0 means full. The ordinary query is `FF 50 78` at `0x140d4c382`.
+   `TeleportProducedGoodsIntoAreaStorage` uses the other query at `0x140d4c33f`.
+   A session byte +0x93 can bypass shortage/full checks. No mandatory nearby
+   warehouse test here. This alone cannot sustain production once inputs run
+   out or output fills.
+3. **Targets.** All three sampled warehouses 1010371/100516/100517 and trading
+   posts 1010517/100510/100511 have Warehouse, WarehouseStorage and LogisticNode
+   in the installed assets. First graphic links `logistic_02.cfg` (data27) and
+   `kontor_01.cfg` (data22). Installed data31 properties default Warehouse.StorageType
+   to Kontor and LogisticNode.PathLayers to Street. In
+   `CPropertyFactory7::CreateOrUpdateOutgoingConnection`, `0x140d4f0d2..ea`
+   tests target component 797 (`BA 1D 03 00 00`, slot 3) before the +0x20..28
+   list, separate from +0x38..40. The same target test at `0x1410f0a71` selects
+   the warehouse transporter branch (+0x50 on ordinary FactoryBase), then
+   `0x1410f0aea` reads TransporterSpeed. Defaults for customer/warehouse are
+   1010104/1010105 at 0.7, load/unload 20 s each. Industrializable points to
+   120028/120027 at 1.4, 2 s each. Having the component establishes a candidate,
+   not a successful route, available ramp or permission to receive any product.
+4. **Cost.** Confirmed the cost portion of 227D below. From SpeedFactor +0x58,
+   `0x140c683d8..fc` (`F3 41 0F 10 4E 58`) stores
+   `trunc((1.0f / SpeedFactor) * 12.0f)`. Dirt 1000178 defaults to 1, stone
+   1010035 has 1.5, both default IsLogicRoad true. Hence 12 and 8 units per
+   entered tile. `0x140c8e7f6..800` tests bit 0 at +0x34 then takes +0x28 cost.
+   The bounded planner compares low 24 cost bits with +0xe00 at
+   `0x140c8508a..95` (`25 FF FF FF 00`, unsigned above stops). Leg writer
+   `0x140c70600..11` masks the same way and divides by 12 into +0x24.
+   Equal costs allow three stone steps per two dirt steps. This is not a
+   universal maximum number of tiles.
+5. **Dispatch.** In `TryStartDelivery`, assigned delivery is tried at
+   `0x140d4ce40`. With room remaining and nonempty assignments (+0xd0..d8),
+   `0x140d4d280..297` skips warehouse dispatch. Otherwise the branch can reach
+   `TryStartWarehouseDelivery` at `0x140d4d324`. The connection estimate at
+   `0x140d4e9a9..ed` uses slot 18 speed and supplied length C.
+   For finite C, D = 0 when C+2 <= 9.99999997e-7, otherwise
+   `trunc((C+2)/speed * 1000) + 1000` ms. At `0x140d4dadb..e4` and
+   `0x140d4de42..47`, warehouse timing passes if budget <= 0 or D <= budget.
+   At `0x140d4d4d0..e3`, direct delivery also passes on full output, else
+   returns 3 to defer. Passing this test alone does not dispatch a cart.
+6. **Budget and service.** Follow the shared calls to `0x140d4abe0` from these
+   branches. It subtracts producer wait at `0x140d4ac3d`, optionally takes the
+   smaller of the result and the configured cap, then halves toward zero
+   (`48 99 48 2B C2 48 D1 F8`). For an ordinary producer, time for the requested
+   quantity is `n*T - trunc(float(T)*progress)` at `0x140d4aaf0`, where
+   T = trunc(CycleTime * 1000) ms and n is integer quantity/output amount
+   (quantity for zero output amount). **WRONG, 2027-01-01** in the earlier
+   formula below if T differs from the runtime duration. For nonzero state
+   `0x140d4ab68..7c` uses `(float(+0x1f8)-remaining_ms)/float(+0x1f8)` with
+   remaining at +0x134. Idle uses zero. Wait at `0x1410feb95..c1` is the max
+   of truncated load and unload seconds times their respective node modifiers
+   times 1000. With +0x5c enabled and transporter present, `0x140d4aca5` calls
+   `0x14025fc20` with +0x60 as C in the duration formula. Actual queue service
+   at `0x1410feab6..af8` divides each active term by the runtime factor at
+   +0x50 → +0x10 before truncation, uses zero for inactive terms, and takes
+   the max (`48 0F 4C C7`). This differs from the producer's budget estimate.
+
+**UNKNOWN here**: caller-specific search extent for each recipe, end-to-end
+mapping of leg length into every callback, other connection and island ownership
+restrictions, all causes of +0x200 and session override, service factor source
+and live queue state. No live save or measured throughput. Do not insert a fixed
+warehouse radius or infer ongoing production from an animation.
+
 
 Read 2026-12-30 in the installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800`, `short`/`code`/`bytes`/`callers`/`about`) and shipped data via `about` of the tags. **Anno 1800 only; nothing here is taken from Anno 117.** Evidence labels: PROVEN unless marked. Scratch: `C:/Users/vadim/AppData/Local/Temp/opencode/ds/data/job227d/` (short dumps).
 
@@ -5390,6 +5474,10 @@ This function is evaluated before a delivery order is created. Inputs: `arg1` ou
 T_ms = trunc(float(FactoryBase.CycleTime_s[arg3]) * 1000)    # or INT64_MAX if no FactoryBase
 if b[Factory7 + 0x130] != 0:                                 # InProgress
     progress = (T_ms - f[Factory7+0x134]) / T_ms             # 0..1 (remaining/T)
+    # WRONG if T_ms differs from runtime duration. See 227D warehouse reach above.
+    # files (Codex desktop, Astra, Extra High), 2027-01-01, 0x140d4ab68 reads +0x1f8.
+    runtime_ms = float(q[Factory7+0x1f8])
+    progress = (runtime_ms - f[Factory7+0x134]) / runtime_ms
 else: progress = 0
 n = (i[Factory7+0x16c] != 0) ? arg2 / OutputAmount : arg2     # output Amount is +0x16c
 time_goods = n * T_ms - trunc(T_ms * progress)               # if not InProgress: arg2 * T_ms (progress=0)
