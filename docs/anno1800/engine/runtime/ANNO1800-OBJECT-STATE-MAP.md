@@ -6290,6 +6290,32 @@ The byte sequences below locate the cited operations inside their tag or caller 
    and 114496 retain all 5, 1, 10, 18 and 7 entries respectively.
    At 8440a7b0 `modules.rs` still reads the unmerged list.
 
+   **Viewer correction, confirmed 2027-01-01 by main, files and checks
+   (Codex desktop, Astra, Extra High).** In `9fece845`, `module_looks`
+   resolves an absent filename with an inherited index for an Anno 1800
+   module with one direct parent. Explicit empty and invalid entries keep
+   their slots. Longer inheritance chains and skins are outside this change.
+   Across the installed module inventories, only 101269 / 101281 changed
+   (one of 416 rows, zero of 70 in Anno 117). All six original positions
+   now resolve without substitution. In the forced chain test the chosen
+   offset for variation lookup changed from zero to one. The stand positions
+   stayed put and the chosen slots became 3, 3, 2, 0, 1, 1. All four files
+   appear. Substitutions across 3,803 selections fell from five to zero.
+   The earlier counts describe the original viewer.
+
+   **Saved-layout control, confirmed 2027-01-01 by main, files and drawing
+   (Codex desktop, Astra, Extra High).** In scenario03_l_04 the two farms
+   at (126.5, 64) and (140.5, 76) have saved indices 1,1,1,1,0,1 and
+   1,0,0,1,1,1. Chain 500911 (Tortilla) uses the second layout twice.
+   Neither uses slot 2 or 3. All 12 original placements resolved in both
+   inventories. The v0.0.20 and rebuilt debug pictures matched in all
+   9,216,000 pixels at 3840 × 2400. Both drew 1,859 parts with GL error
+   zero. The debug picture thread overflowed its default stack and needed
+   a process-only 32 MiB stack for the comparison. The scene still flattens
+   heights and reports missing street props. One scenario was checked.
+   This controls for unchanged saved appearances. The six generated
+   selections above exercise the restored ones.
+
 2. **Saved object.** At 0x140c102a0 the Variation reader addresses +0x38
    (`48 8D 5E 38` at 0x140c102f2). A failed skin mapping can clear both
    fields at 0x140c10b24 (`44 89 6E 3C 44 89 2B`). Direction read at

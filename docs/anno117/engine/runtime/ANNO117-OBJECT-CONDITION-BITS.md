@@ -902,6 +902,144 @@ confirmed 2026-12-28 by `files`, read again in today's exe: the radius with half
 (`Polygon/Path`); the names of the files in it say which shape each piece has. The exe has a table that says which shape a tile needs and how it is turned. Nothing of it is saved with a city: the same
 grid gives the same field again. Our program: `rust/app/src/fields/pieces.rs` (a farm with its fields, as the game ships it), from the grids that `rust/files/src/layouts.rs` reads out of the shipped cities.
 
+### Farm field placement and variation in the installed data
+
+**Confirmed 2027-01-01 by main (Codex desktop, GPT-6.3 Astra, Extra High) with
+drawing and checks (Codex desktop, Astra, Extra High).** The question for
+`rust/app/src/fields.rs` is whether a missing or changing crop starts with
+the owner, layout, piece choice, model lookup or people. Follow these in order.
+
+1. **Owner and module.** The installed export has 45 owners, 34 PlantFarm
+   and 11 AnimalFarm. Of these, 33 owners use polygon fields. One plant farm
+   uses individually placed modules. Resolve construction options, additional
+   modules and base assets before counting. The 59 distinct referenced IDs
+   include 43 polygon modules (33 direct and ten inherited dry variants),
+   seven ModuleField, four ModuleIrrigatedPasture, one ModuleMarshField and
+   four ProductionModuleSilo. Five more PolygonObject records supply pasture
+   boundaries. This accounts for 109 individual asset records with the owners.
+   In particular 152143 lists 152146 and 154056. The latter inherits the first,
+   overrides the path and names 152146 as its dry replacement counterpart.
+   In 154039 the empty diagonal path and explicit zero direction supersede
+   directed grapes 152147. Choosing wet or dry at runtime is still UNKNOWN.
+2. **What was actually built.** The three benchmark cities yield 761 owner
+   layouts for 21 owner IDs through `layouts::cities`. There are 1,353
+   individual modules and 551 grids, of which 133 are pasture boundaries.
+   The crop grids contain 223,781 marked quarters. The separate boundary
+   grids have 27,632 marked quarters. A grid stores occupancy and a diagonal
+   flag. The viewer recomputes crop pieces, using the *island corner* as well
+   as the mask. The old summary above is **WRONG** if read as mask alone.
+   Moving the same grid can change the whole-piece variant.
+3. **Select the folder.** The ten fields of the polygon reader below were
+   checked again via `PathDiagonal`. The string calls at
+   `0x14276f440`, `0x14276f495` and `0x14276f4ea` write to +0x10,
+   +0x18 and +0x20. `0x14276f502` (`4C 8D 47 28`) supplies the direction byte.
+   The direct registration reads it at `0x1438c80d0` (`41 0F B6 5F 28`),
+   registers the ordinary path, and for a directed field negates the ID
+   (`0x1438c8140`, `F7 D8`) and registers the diagonal path with the same
+   direction. The store to use+0x48 is `0x14b00caee` (protected part,
+   `88 47 48`). The field's own diagonal flag comes from +0x79 at
+   `0x142c777b0` (`44 0F B6 46 79`). Lookup uses the negative ID for
+   a slanted field and retries the ordinary key on a miss
+   (`0x1506816c4`, `41 F7 DB`, and `0x150681714`, `45 84 C0`, protected part).
+   `Farm::made` takes the diagonal list only for directed, diagonal fields
+   with files. Of 418 crop grids, 41 were diagonal, 54 directed, four both.
+   Queued registration and what happens with an existing empty list are UNKNOWN.
+4. **Order and fit.** The folder search uses `{}*.cfg` at `0x142640c1b`.
+   Drawing traced its ordered enumeration through `0x1482ef55c` (protected
+   part, `48 8B 19`, leftmost element) to the UTF-16 comparison at
+   `0x1403afea0` (`44 0F B7 04 11`, first differing code unit, shorter
+   equal prefix first). A null load skips insertion at `0x142641417`
+   (`0F 84 6A 01 00 00`), otherwise a record advances the list by 16 bytes
+   at `0x142641449` (`49 83 46 08 10`). All 827 root paths in the viewer
+   inventory are ASCII. `modules.rs::pieces_in` sorts the normalized names
+   and `pieces.rs::Folder::new` preserves order within each shape list.
+   Case changes, non-ASCII names and failed loads can invalidate a comparison.
+   `0x14263778d` (`E8 3E 12 00 00`) consumes slants first and
+   `0x1426377cd` (`E8 4E 00 00 00`) handles remaining masks. A whole tile
+   calls the rectangle search at `0x142637a5c` (`E8 DF 03 00 00`).
+5. **Choose a variant and turn.** Use the four-round unsigned mix M in
+   “The hash” below. x,z are local tile indices, C is the rounded island
+   position of the owner plus the grid offset (round the sum on each axis).
+   For a whole rectangle the corner load at `0x142638182` (`48 8B 41 38`)
+   gives the input C + (x,z). Write h(p) = (M(p) mod 1000) / 1000.
+   In the ordered list with the winning dimensions keep the last one-based
+   i such that 1/i ≥ h(C + (x,z)). The two single-precision divides and
+   conditional move at `0x142642153–15f` (`4C 0F 43 F3`) use one threshold
+   for the entire list. Four candidates receive unequal weights. For a square without
+   direction use floor(4 h(x+1,z)) quarter turns. Otherwise use
+   2 floor(2 h(x+1,z)). Add one quarter if the fit swapped axes, reduce
+   modulo four, multiply by π/2 radians. See `0x14263838f` (multiply by 4),
+   `0x142638502` (`C5 FA 58 C8`, double) and `0x1426385dc` (multiply by π/2).
+   For a partial tile the table depends on use+0x48 (`0x142637b15`,
+   `41 80 7C 24 48 00`). Use zero-based M(x,z) mod list length
+   (`0x1426422c6`, `48 F7 F7`), turn = (row angle − file angle) mod 360°
+   (`0x142637ba0`, `44 2B 7D 78`). For equal-size triangles use the same
+   last-i test with (M(x,z) & 65535) / 65535, inclusive of both endpoints
+   (`0x14b019300–31c`, protected part, `0F B7 C2` takes the low word).
+   The three selectors use position and ordered candidates. No per-frame
+   dice roll was found in them. The asset's build-mode rotation setting alone
+   cannot predict these turns.
+6. **Resolve the model.** The 827 distinct source CFGs include buildings,
+   ordinary and diagonal pieces, added modules and fences. Following CFG
+   references from them found 1,243 source CFGs including the roots.
+   `Game::loaded_cfg` redirects 814 roots to `shared/` and keeps 13.
+   Following the viewer's lookup at each step yielded 899 CFGs including
+   the roots, 858 under `shared/`. The wider folder search also included
+   siblings, pasture files and ornaments. Its 2,635 CFGs, 2,635 BFGs,
+   1,410 IFOs and 85 FCs are an inspection set, not a draw count.
+   In the 827 roots, 4,526 source FILE entries become 715 in the selected
+   copies. Each set has one blank. Two source grape diagonal v4 files have
+   a missing `rock_02_e_mine.cfg` at index 2. Neither loaded copy has any
+   FILE nodes. Every nonempty FILE reference of the selected roots resolved.
+   Separately, 1,213 `DetailTemplateFileName` occurrences in 695 selected
+   roots use an unresolved grass path under `data/graphics/props/terrain_props/`.
+   This is a decal setting. It cannot explain a missing field layout.
+7. **Test the output.** Replay each grid with `Folder::laid` and the executable's
+   tables. Rotate each filename footprint by its eighth turns, translate by
+   its piece position and test the four quarter centroids per tile, one third
+   of a tile from the centre toward +x, +z, −x, −z. Compare multiplicities
+   against all marked and clear bits, including outside the grid. Across
+   18,384 crop pieces the largest occupancy difference was zero, with no
+   overlap or unknown shape. This tests the viewer's own footprint definitions.
+   `Fences::around` returned 6,460 crop and 1,707 pasture fence pieces with
+   zero unfilled runs. The 233 crop grids without fences had no fence list.
+   Mesh coverage, neighbouring boundaries, ground heights and exact rendered
+   agreement remain UNKNOWN. See [the separate placement, chain and worker
+   tests](../../../shared/plans/show-effects-polish.md#the-same-building-in-build-mode-and-a-production-chain).
+
+Drawing replayed these cases and main checked the positions and CFG indices
+against a separate replay of the same viewer code. In `benchmark.a8s` wheat
+5972 / 8425 has corner (1215,889). The table uses local coordinates and
+map angles before the viewer turns the entire scene.
+
+| Tile and mask | Which input decided it | Chosen filename suffix | Local centre or anchor | Turn |
+| --- | --- | --- | --- | ---: |
+| (0,7), 15 | h(1215,896) = .370 gives 2 of 4, h(1,7) = .464 | `04x04_v2.cfg` | (2,9) | 90° |
+| (28,6), 6 | M = 1742480781, remainder 0 of 3 | `x00x_v1.cfg` | (28.5,6.5) | 180° |
+| (2,1), 3 | Low word 64012, threshold ≈ .97676 | `tri02_v1.cfg` | (3,3) | 180° |
+
+**Where fields disappear.** With no matching layout, `chain_scene::furnished`
+excludes modules with a folder before choosing any piece. This affects 19
+of 45 owners in the controlled first-CFG test. Their manual drags accepted
+2,010 full tile equivalents. For example 23723 names 23743 with 19 ordinary,
+13 diagonal and 25 fence candidates. Its limit is 100. A chain produced zero
+field stands. A drag reached 100 tiles. No default polygon is established
+by the limit. The five other owners without a layout use individual modules.
+The 21 with layouts and five without folders must stay separate in a regression.
+
+**AutoFill check, confirmed 2027-01-01 by main and drawing (Codex desktop,
+Astra, Extra High).** All 53 explicit AutoFillEnabled entries in the installed
+asset export belong to PolygonObject. No asset sets AutoFillMaxArea. Neither
+tag occurs in the templates. The Polygon default in properties.xml supplies
+AutoFillMaxArea = 144. The reader calls at `0x14276f5ed` (`E8 5E 0D C9 FD`,
+boolean +0x2e) and `0x14276f613` (`E8 68 2B C9 FD`, integer +0x30) can be
+found by those tag names. Neither supplies an origin, outline or orientation
+for `chain_scene::furnished`. The runtime fill operation remains UNKNOWN.
+For all 19 owners the manual path produced scene inputs with the base
+choice and ten dry alternatives. All 583 crop and 68 fence stands had files.
+
+### Earlier D13 details
+
 **The asset** (reader `0x14276f3c0`, slot of the table at `0x14564aea0`; found again by the text `PathDiagonal`): `Path` +0x10, `PathDiagonal` +0x18, `FencePath` +0x20, `IsDirected` +0x28 (byte), `Category` +0x2a,
 `CountsAsMeadowForBeehives` +0x2c, `IsFeedbackWalkable` +0x2d, `AutoFillEnabled` +0x2e, `AutoFillMaxArea` +0x30, `CreateBorderRect` +0x34 (bits). `IsDirected` is 1 at 7 assets, 5 of them fields. Used: `Path`, `IsDirected`, `FencePath`.
 

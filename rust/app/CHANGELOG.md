@@ -13,6 +13,13 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Fixed
 - The PNG reader preserves transparent pixels in 8-bit RGB images with a transparency
   key. The comparison tool now reports changes in opacity even when every color matches.
+- Anno 1800's New World cattle farm can use all four pasture appearances.
+  The viewer used to miss two filenames inherited from the base pasture.
+
+### Known problems
+- Anno 117 chain previews can omit a field when the game supplies no matching
+  layout. In tests, 19 farms accepted a manually drawn field in build mode
+  but showed no crop modules in the automatic arrangement.
 
 ## v0.0.20, 2027-01-01
 

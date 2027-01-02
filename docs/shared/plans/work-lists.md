@@ -60,7 +60,7 @@ Keep the older window worktree intact while reconciling its pending changes.
 | Chat | Working branch | Assignment and handoff |
 |---|---|---|
 | main | `main` | Check builds and isolated tests against v0.0.20, merge reviewed changes and keep the release separate. |
-| drawing | `codex/drawing-camera` | Trace the texture warnings in both games. Keep D317 ash inputs open. |
+| drawing | `codex/drawing-samplers` | Check field rotations and folder order. Keep the texture warnings and D317 ash inputs open. |
 | files | `codex/files-f325` | Check transparency in the PNG reader, export and grading inputs. Review the benchmark change. |
 | shows | `codex/shows-farm-polish` | Verify the wheat flythrough camera against moving parts. Preserve the unrelated edit to `collapsing.rs`. |
 | checks | `codex/checks-bench-alpha` | Review the reader and flythrough evidence. Test and document opacity comparison in the benchmark. |
@@ -75,6 +75,26 @@ Send each hand-in to main and checks. Keep review and implementation in separate
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.
 
+- [x] Farm survey, including the desktop restart. Main resumed all four delegated
+  roles in rotation. Each reported Codex desktop and the GPT-6 family. Their
+  exact runtime variant and effort remain unknown. Main used the user's
+  GPT-6.3 Astra, Extra High label from the picker. Files traced the
+  [1800 assets and inherited appearances](../../anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md)
+  in `8440a7b0` and `46ee30fa`. Drawing and main traced
+  [117 placement and variation](../../anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md#farm-field-placement-and-variation-in-the-installed-data).
+  Checks reviewed both. Main kept extracted resources and indexes local.
+- [x] Files `9fece845` restored the two inherited Anno 1800 pasture looks,
+  reviewed by Checks. All 3,803 generated choices resolved. The 70 Anno 117
+  module rows stayed the same. Main built the app and research tool and
+  measured zero changes among 400 comparison objects per game.
+- [>] Shows `37a391fc`, `8a9a2809`, `e344e3c2`, `cc4cbddd`, reviewed by Checks.
+  [Manual grids](show-effects-polish.md#the-same-building-in-build-mode-and-a-production-chain)
+  produced 651 stands across 29 trials. For 19 owners with no matching
+  layout, the chain omitted the field before model selection. Trace what
+  can supply a boundary. An area limit gives no shape. The restart interrupted
+  the broader 1800 comparison after the three reported controls.
+  Five worker changes explained 80 triangles in one wheat trial. The earlier
+  78-triangle change and the camera failure remain open.
 - [x] Files `3bab6cc5` corrected the PNG reader. Checks reviewed the change.
   Main reproduced the missed opacity difference in v0.0.20, then verified the
   source build with [two games and a six-pixel case](../fixes/app-and-tools.md#png-transparency-keys).

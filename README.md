@@ -59,6 +59,9 @@ What changed in each version: [the change log](rust/app/CHANGELOG.md).
 Daylight keeps moving at 0.1× speed in both games.
 The source build also reads PNG transparency keys. The [benchmark guide](tools/dev/README.md)
 explains how this affects picture comparisons after v0.0.20.
+The source build restores two inherited Anno 1800 cattle pasture appearances.
+See [farm placement tests](docs/shared/plans/show-effects-polish.md#the-same-building-in-build-mode-and-a-production-chain)
+for the Anno 117 chain previews that still omit fields.
 
 | | Anno 1800 | Anno 117 |
 |---|---|---|
