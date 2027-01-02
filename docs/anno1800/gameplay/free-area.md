@@ -348,3 +348,35 @@ Game data (4 regions, from assets.xml):
 - A tile already owned by another type is counted only when that type is the same, or when the other Prio is not higher (`cmp eax,[rsp+0x70]; jle`).
 - In the neighbour search (`UCI::vfunc2`, 0x140d7690e), a building of another type takes a tile only if its Prio is higher than the tile's (`cmp edx,[rbx+0x20]; jle skip`). FreeAreaType −1 (None) and the same type are always allowed.
 - In-game data: Citrus (3) beats Camphor (2), which beats Coconut (1), which beats every Prio-0 type (lumberjack, hunter, trees). Higher-priority plantations take tiles from lumberjacks; lumberjacks never take tiles from them.
+
+## Anno 1800 street occupancy in a working area
+
+**PROVEN, confirmed 2027-01-01, files (Codex desktop, Astra, Extra High).**
+The free-area scan in 0x140d5ca40 reads the street cell. A zero byte continues
+at 0x140d5d332. Otherwise 0x140d5d308 indexes the street table with a 64-byte
+stride (`8B CA 48 C1 E1 06`). The test at 0x140d5d315
+(`0F B6 54 01 34 C0 EA 02 F6 D2 80 E2 01`) skips the tile at 0x140d5d32c
+when bit 2 of record+0x34 is **clear**. A set bit passes this check only.
+Other blockers may still exclude the tile.
+
+Trace that bit from the IsGroundDecal string. Street reader 0x1420eb540
+calls slot 3 at 0x1420eb572 (`FF 50 18`). In table 0x1452c16f0 this is
+0x1420eb310. It copies the parent's byte at +0x5e at 0x1420eb3b6
+(`0F B6 47 5E 88 43 5E`). Without a parent, 0x1420eb49f zeroes EDI
+(`33 FF C6 43 10 00`) and 0x1420eb4f2 clears the eight bytes at +0x58
+(`48 89 7B 58 48 89 7B 60`). The tag read at 0x1420eb855 writes to
++0x5e (`4D 8D 46 5E`). Street record builder 0x140c68160 takes its
+low bit at 0x140c68446 (`41 0F B6 46 5E 24 01`), shifts it twice while
+adding railway and road flags, and stores the combined byte at 0x140c68465
+(`88 55 2B`, record starts at rbp−9 per 0x140c68532).
+
+`rust/files/src/quay_1800/streets.rs` exposes the result by GUID through
+`Streets::blocks_work_area` for callers assembling the street tiles used
+by `shared_ground::worked` and `areas::in_scene`. The reader merges asset
+inheritance and checks the executable before using the absent-tag default.
+Unknown GUIDs and unsupported flag values give no answer. Of 72 installed
+street records, 34 block and 38 pass this gate. Roads 101308 and 101309,
+railway 1010136 and crossing 1010165 block. Quay 100446 and rails under a
+building 1010584 pass. Even the same CFG can block (117729) or pass (117730).
+A street tile need not have cart traffic. This check does not establish
+grass suppression, visible tree removal, street drawing or Anno 117 behaviour.
