@@ -324,7 +324,7 @@ pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
             spans: Vec::new(),
             files: Vec::new(),
         });
-        reporter.reads_text(file, what, read);
+        reporter.reads_text(shelf, file, what, read);
     }
 }
 
@@ -447,6 +447,16 @@ pub struct Texts {
 }
 
 impl Texts {
+    pub fn forgets(&self) {
+        self.of.take();
+        self.shown.take();
+        self.found.take();
+        self.link.take();
+        self.pressed.take();
+        self.is_report.set(false);
+        self.table.takes(Vec::new(), 0);
+    }
+
     pub fn make(&self, owner: Pointer) -> Result<(), String> {
         self.rich.replace(Some(Rich::make(owner)?));
         Ok(())

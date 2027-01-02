@@ -651,9 +651,11 @@ impl State {
         }
         self.arranges_anew();
         self.ends_area(SCENE);
-        let is_shown = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
-        let is_same = is_shown && self.is_scene();
+        let is_shown =
+            self.object.borrow().as_ref().is_some_and(|own| own.is_shown) && self.is_scene();
+        let is_same = is_shown;
         self.has_text.set(None);
+        self.has_images.set(false);
         self.has_thumbs.set(false);
         let name = self.scenes.chain.borrow().as_ref().map_or(KIND.into(), |own| own.name.clone());
         self.say(format!("Opening {name}: {}…", objects(stands.len())));

@@ -59,7 +59,7 @@ pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
             });
             told
         });
-        reporter.tell(News::Facts(file, Box::new(told)));
+        reporter.tell(News::Facts(shelf, file, Box::new(told)));
     }
 }
 
