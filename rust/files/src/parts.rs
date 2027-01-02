@@ -411,6 +411,31 @@ fn lowest(needs: &[u32]) -> u32 {
         .unwrap_or(0)
 }
 
+/// A missing Anno 117 companion is optional. Once indexed, a read failure or
+/// a rejected FileDB must be reported against the companion itself.
+fn crowd_beside(
+    which: Which,
+    cfg: &str,
+    read: impl FnOnce(&str) -> Option<Result<Vec<u8>, String>>,
+) -> Result<Audience, String> {
+    if which != Which::Anno117 {
+        return Ok(Audience::default());
+    }
+    let Some(stem) = cfg.strip_suffix(".cfg") else {
+        return Ok(Audience::default());
+    };
+    let name = format!("{}.bfg", stem.to_lowercase());
+    let Some(bytes) = read(&name) else {
+        return Ok(Audience::default());
+    };
+    let bytes = bytes.map_err(|why| format!("crowd data in {name}: read failed: {why}"))?;
+    if bytes.is_empty() {
+        return Err(format!("crowd data in {name}: empty file (0 bytes)"));
+    }
+    audience::read(&bytes)
+        .ok_or_else(|| format!("crowd data in {name}: cannot parse FileDB ({} bytes)", bytes.len()))
+}
+
 /// A .cfg as it is walked.
 struct File {
     root: Node,
@@ -1006,13 +1031,13 @@ impl Walk<'_> {
             }
         }
         let sequences = Sequences::read(&root);
-        let beside = || self.game.bytes(&format!("{}.bfg", cfg.strip_suffix(".cfg")?)).ok();
-        let crowd = beside()
-            .filter(|_| self.is_117())
-            .map_or(Some(Audience::default()), |raw| audience::read(&raw));
-        if crowd.is_none() {
-            missing.push(format!("{cfg}: its .bfg cannot be read"));
-        }
+        let crowd = crowd_beside(self.game.which, cfg, |name| {
+            self.game.has(name).then(|| self.game.bytes(name))
+        })
+        .unwrap_or_else(|why| {
+            missing.push(why);
+            Audience::default()
+        });
         File {
             dark: RefCell::default(),
             lists: RefCell::default(),
@@ -1020,7 +1045,7 @@ impl Walk<'_> {
             sequences,
             meshes,
             missing,
-            crowd: crowd.unwrap_or_default(),
+            crowd,
         }
     }
 
@@ -1893,6 +1918,34 @@ const RELIEF: &str = "no colour, only relief that the game paints into the groun
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bfg_lookup_is_optional_and_only_for_117() {
+        let cfg = "Data/MixedCase.cfg";
+        let absent = crowd_beside(Which::Anno117, cfg, |name| {
+            assert_eq!(name, "data/mixedcase.bfg");
+            None
+        });
+        assert!(absent.unwrap().places.is_empty());
+        let other = crowd_beside(Which::Anno1800, cfg, |_| panic!("unexpected lookup"));
+        assert!(other.unwrap().places.is_empty());
+        // Short FileDB: end node, two empty name tables and their offset.
+        let valid = vec![0, 0, 0, 0, 2, 0, 0, 0];
+        let read = crowd_beside(Which::Anno117, cfg, |_| Some(Ok(valid)));
+        assert!(read.unwrap().places.is_empty());
+    }
+
+    #[test]
+    fn bfg_diagnostics_identify_the_companion_and_failure_stage() {
+        for (bytes, reason) in [
+            (Err("archive CRC mismatch".to_string()), "read failed: archive CRC mismatch"),
+            (Ok(vec![]), "empty file (0 bytes)"),
+            (Ok(vec![1, 2]), "cannot parse FileDB (2 bytes)"),
+        ] {
+            let result = crowd_beside(Which::Anno117, "data/item.cfg", |_| Some(bytes));
+            assert_eq!(result.err(), Some(format!("crowd data in data/item.bfg: {reason}")));
+        }
+    }
 
     /// Every object of both games that has something put on it: when it stands somewhere else, turned,
     /// all of it goes along, and what hangs on a joint keeps its place there. `Place::then` stretches after it
