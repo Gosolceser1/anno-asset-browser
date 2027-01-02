@@ -36,7 +36,6 @@ const TICK: Duration = Duration::from_millis(50); // how often the picture is lo
 const LEFT: Duration = Duration::from_millis(300);
 /// The output of a show is given back so long after its last sound.
 const QUIET: Duration = Duration::from_secs(20);
-const TRIED: Duration = Duration::from_millis(1500); // until then an output that fails has told it
 
 /// The line under More > Inspect.
 const RARE: &str = "Sounds of what does not happen here";
@@ -297,8 +296,38 @@ struct Band<'a> {
     cues: Option<(Player, Arc<Clock>)>,
     once: Option<Player>,
     shows: Shows,
-    /// When to look whether the output works.
-    looks: Option<Instant>,
+    /// The last reported output failure, cleared when new players start.
+    failure: Option<String>,
+    output: Option<Playback>,
+}
+
+#[derive(Debug, PartialEq)]
+struct Playback {
+    enabled: bool,
+    paused: bool,
+    hidden: bool,
+    tour_muted: bool,
+    work_muted: bool,
+    clock_running: bool,
+    ambient: OutputState,
+    cues: OutputState,
+}
+
+#[derive(Debug, PartialEq)]
+enum OutputState {
+    Absent,
+    Waiting,
+    SubmittedSilence,
+    SubmittedSignal,
+}
+
+fn output_state(player: Option<&Player>) -> OutputState {
+    match player.map(Player::submitted_signal) {
+        None => OutputState::Absent,
+        Some(None) => OutputState::Waiting,
+        Some(Some(false)) => OutputState::SubmittedSilence,
+        Some(Some(true)) => OutputState::SubmittedSignal,
+    }
 }
 
 /// Read and play what is asked for until the window is gone.
@@ -318,7 +347,8 @@ pub fn plays(orders: &Receiver<Order>, reporter: &Reporter) {
         cues: None,
         once: None,
         shows: Shows::default(),
-        looks: None,
+        failure: None,
+        output: None,
     };
     loop {
         let first = if band.is_busy() {
@@ -338,6 +368,7 @@ pub fn plays(orders: &Receiver<Order>, reporter: &Reporter) {
         band.turns();
         band.follows();
         band.shows();
+        band.checks_output();
     }
 }
 
@@ -360,10 +391,14 @@ impl Band<'_> {
             Order::Object(own) => {
                 (self.ambience, self.cues, self.once) = (None, None, None);
                 self.shows = Shows::default(); // the next one can be of the other game
-                (self.object, self.is_read, self.looks) = (own, false, None);
+                (self.object, self.is_read, self.failure) = (own, false, None);
                 self.rests = false;
             }
             Order::Sounds(own) => {
+                if own && !self.is_on && self.failure.take().is_some() {
+                    // A failed output thread cannot be resumed. Reopen on the user's retry.
+                    (self.ambience, self.cues, self.once, self.is_read) = (None, None, None, false);
+                }
                 self.is_on = own;
                 heard::listens(own);
                 if !own {
@@ -571,7 +606,8 @@ impl Band<'_> {
             let feed = CueFeed::new(set.cues, set.events, clock.clone(), library.ears());
             self.cues = Some((Player::new(feed, volume), clock));
         }
-        self.looks = Some(Instant::now() + TRIED);
+        self.failure = None;
+        self.output = None;
     }
 
     /// Be as loud, and where, as the picture is now.
@@ -584,6 +620,22 @@ impl Band<'_> {
         }
         let share = now.as_ref().map_or(1.0, |own| own.works);
         let volume = self.volume();
+        if self.ambience.is_some() || self.cues.is_some() {
+            let status = Playback {
+                enabled: self.is_on,
+                paused: self.rests,
+                hidden: self.is_hidden,
+                tour_muted: tour::is_on(),
+                work_muted: share == 0.0,
+                clock_running: now.as_ref().is_some_and(|own| own.pace > 0.0),
+                ambient: output_state(self.ambience.as_ref()),
+                cues: output_state(self.cues.as_ref().map(|own| &own.0)),
+            };
+            if self.output.as_ref() != Some(&status) {
+                journal::notes(&format!("sound: {status:?}"));
+                self.output = Some(status);
+            }
+        }
         if let Some(own) = &self.ambience {
             own.set_volume(volume * share);
             own.runs(is_heard);
@@ -600,12 +652,23 @@ impl Band<'_> {
         if self.once.as_ref().is_some_and(Player::is_over) {
             self.once = None;
         }
-        if is_heard && self.looks.is_some_and(|own| Instant::now() >= own) {
-            self.looks = None;
-            let all = self.ambience.iter().chain(self.cues.iter().map(|own| &own.0));
-            if let Some(why) = all.map(Player::error).find(|own| !own.is_empty()) {
-                self.says(format!("The sound output failed: {why}"));
-            }
+    }
+
+    fn checks_output(&mut self) {
+        let players = self
+            .ambience
+            .iter()
+            .chain(self.cues.iter().map(|own| &own.0))
+            .chain(self.once.iter())
+            .chain(self.shows.plays.iter().map(|own| &own.0))
+            .chain(self.shows.beside.iter().map(|own| &own.plays));
+        if let Some(why) = players.map(Player::error).find(|own| !own.is_empty())
+            && self.failure.as_ref() != Some(&why)
+        {
+            let status = format!("The sound output failed: {why}");
+            journal::notes(&status);
+            self.says(status);
+            self.failure = Some(why);
         }
     }
 }
@@ -613,6 +676,66 @@ impl Band<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "reads the installed game in ANNO_1800, mixes without a device"]
+    fn weapons_chain_and_one_building() {
+        use crate::{chain_scene, shelf::Shelf};
+        use anno_files::{helps::Added, whole_chain::Chains};
+        use anno_sound::ear::View;
+        let folder = PathBuf::from(std::env::var("ANNO_1800").unwrap());
+        let shelf = Shelf::read(&folder).unwrap();
+        let chains = Chains::read(&shelf.game).unwrap();
+        let extras = Added { power: true, ..Default::default() };
+        let (scene, tiles) = chain_scene::with_streets(&shelf, &chains, 500145, extras).unwrap();
+        let picks = crate::plays::Picks { area: true, on_ground: true, ..Default::default() };
+        let model = shelf.scene_on(&scene.stands, &tiles, &scene.goes, picks).unwrap();
+        let library = Arc::new(Library::open(&folder).unwrap());
+        let asked = &model.plays.sounds;
+        use anno_sound::player::Feed;
+        let mut one = asked.iter().find(|a| a.cfg.contains("heavy_04")).unwrap().clone();
+        let factory = one.place;
+        one.place = [0.; 3];
+        for group in [&asked[..], std::slice::from_ref(&one)] {
+            let set =
+                library.sets(group, &Around { region: model.plays.region.clone(), period: None });
+            println!(
+                "{} names {} loops {} cues gain {}",
+                set.names.len(),
+                set.ambient.len(),
+                set.cues.len(),
+                library.gain()
+            );
+            println!("events {:?}", set.names.iter().map(|x| &x.0).collect::<Vec<_>>());
+            assert!(!set.ambient.is_empty() && !set.cues.is_empty());
+            let mut mix = Mixer::new(set.ambient, library.ears());
+            let clock = Arc::new(Clock::default());
+            let mut cues = CueFeed::new(set.cues, set.events, clock.clone(), library.ears());
+            // Start listening at 2:00 of an already running picture.
+            let [x, _, z] = if group.len() > 1 { factory } else { one.place };
+            library.looks(View {
+                place: [x, 6., z + 8.],
+                ahead: [0., -0.6, -0.8],
+                edges: Some([1., 0.6]),
+            });
+            let mut peaks = [0; 2];
+            for i in 0..40 {
+                clock.shows(120. + i as f64 * 0.05, 1., Arc::default());
+                if i == 0 {
+                    cues.begin_again();
+                }
+                cues.place(0., 0.05);
+                let frames = [mix.render(2400, factor(USUAL)), cues.render(2400, factor(USUAL))];
+                for (peak, block) in peaks.iter_mut().zip(frames) {
+                    *peak = (*peak)
+                        .max(block.into_iter().flatten().map(i16::unsigned_abs).max().unwrap());
+                }
+            }
+            println!("ambient and cue peaks {peaks:?}");
+            assert!(peaks[0] > 0);
+            println!("problems {:?}", library.problems().iter().take(4).collect::<Vec<_>>());
+        }
+    }
 
     #[test]
     fn the_levels_have_the_names_of_the_menu() {
