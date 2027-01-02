@@ -1674,3 +1674,64 @@ tool, coast, mountain slot or Anno 117 equivalence is claimed.
    The game also checks existing streets and objects separately at
    `0x140b1ce16` and `0x140b1cf7b` after the area call. These filters
    alone cannot guarantee final placement.
+
+## Coast flags, ordinary blockers and real shore samples
+
+files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800 only.
+**PROVEN** for two mounted island files, the constructor and the branch
+sites below. **UNKNOWN** how the dynamic coast raster is populated.
+
+1. Find `SessionCoastManager` by `1800 text`. The manager factory calls its
+   constructor at `0x1402a5fb2`. The name is assigned in `0x1408f2510`
+   (`48 8D 05` at `0x1408f253b`). For positive dimensions, +0xc0/+0xc4
+   hold width and height, +0xc8 holds ceil(width/32) words per row. The
+   constructor stores the allocated pointer at +0xd0 at `0x1408f268a`
+   and clears row_words * height * 4 bytes at `0x1408f26b3`. No assumption
+   that this initial state survives. Its slot 23 jumps at `0x1408f27f0`
+   into area processing. That path checks area words at `0x1408f2f28..5f`
+   and calls `0x1408f2a40` at `0x1408f3113`. The latter checks the world
+   +0x70 Water grid at `0x1408f2c01..47` and reaches a separate area write
+   at `0x1408f2c92`. This does not identify a writer of the coast bits.
+2. The Terrain check above calls the getter at `0x140aff52d` (load from
+   +0x3c8 at `0x1402b1a58`). For in-bounds coordinates and a present grid,
+   read bit x % 32 of word z * row_words + floor(x/32) in +0xd0.
+   Set means mark water and coast even above MinimumStreetHeight.
+   **INFERRED** that this is the same manager instance from step 1, based
+   on the matching layout and coast consumers. The pointer registration
+   and raster writer remain unverified. No coast raster read by the viewer.
+3. The placement dispatcher calls the footprint test at `0x140b1cdd3`,
+   the separate street check at `0x140b1ce16`, another conditional grid
+   check at `0x140b1ce46`, and the object check at `0x140b1cf7b`.
+   Follow the street helper call `0x140b207de` to `0x140b20b00`: the
+   street record's +0x34 bit 2 is extracted at `0x140b20be1..eb`, and
+   another path also tests bit 3 at `0x140b20c94`. These tests are outside
+   Areas::land. Building across a street is distinct from laying a street.
+   Street commit calls the region replacement helper at `0x140b3dc92`
+   before a street write at `0x140b3de0b`. The helper checks the region
+   list +0x1230..1238 at `0x140c6c98f`, reads terrain bit 1 at
+   `0x140c6c9be..c7` and can read +0xd0 at `0x140c6ca1e`. Replacement
+   alone does not establish that the street is allowed.
+4. Coast-only placement has a separate route. In the TerrainType switch
+   `0x140b20e8d..94` sets mask 4 and enables +0x3f. The helper at
+   `0x140b1efa3..b1` returns success before testing a tile for a coast-only
+   mask because `((~4 & 63) | 4) == 63`. Thus using a land pass or requiring
+   bit 2 under every footprint tile would not reproduce this test. The
+   separate grid check, shoreline snapping and final permission remain open.
+
+**Mounted data check.** Open each Moderate a7m's gamedata.data with FileDB.
+Both GameSessionManager/SessionCoastManager nodes have zero children. Follow
+AreaManagerData entries into their nested Data documents, then
+AreaObjectManager/EditorObject/objects. Take the three records with CoastLine
+per island, then BezierPath/Path/BezierCurve. For the first p in each curve,
+`Land::island_1800` at [floor(p.x), floor(p.z)] with width 1 m returned
+the following counts of ground paints. This is a point diagnostic only.
+
+| Island | Knot counts | First tile x,z per path | Paint counts |
+|---|---|---|---|
+| moderate_l_08 | 7, 12, 7 | (211,263), (183,47), (55,141) | 7, 6, 6 |
+| moderate_l_11 | 8, 8, 20 | (284,219), (191,82), (72,158) | 8, 8, 7 |
+
+Terrain materials are available at these shore positions. No link from those
+control points to a particular coastal building, its water level, rotated
+footprint or the session grid was proven. No synthetic water plane or
+placement rule was added.
