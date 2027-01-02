@@ -8,6 +8,12 @@ program, so a line here is seen by the user: plain words, what one sees, hears o
 the same step. The helpers write their lines into the entries they hand in, and the main chat puts them under "Not released yet" when it takes the work in. At the installation that part gets the
 number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, **Faster**, **Known problems**, **Checked**.
 
+## Not released yet
+
+### Fixed
+- The PNG reader preserves transparent pixels in 8-bit RGB images with a transparency
+  key. The comparison tool now reports changes in opacity even when every color matches.
+
 ## v0.0.20, 2027-01-01
 
 ### Added

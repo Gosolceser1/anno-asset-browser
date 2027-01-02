@@ -224,6 +224,30 @@ Solved since:
   - **Hunt 3 (Anno 1800 Game vs Forest lighting verified live)**: rendered real Anno 1800 `agriculture_01.cfg` on RTX 4090 OpenGL under `Game` (`panorama_noon_diffuse.dds` + `moderate_01.xml` warm sunlit noon, mean RGB `[55.36, 53.59, 49.02]`) vs `Forest` (`forest.exr` cool studio SH + AgX, mean RGB `[44.49, 46.62, 47.07]`) and visually verified both screenshots.
   - **Pillow 14 deprecation + multi-Python launcher fallback**: replaced `Image.getdata()` in `app/debug_tools.py` with `tobytes()` (0 warnings under `python -W error`), and updated `anno-rda-gui.cmd` so if the default `py -3` lacks `Pillow` (e.g. Python 3.14 alongside Python 3.15 with Pillow 13), it automatically selects the `python` on `PATH` that already has `PIL` before prompting to `pip install`.
 
+### PNG transparency keys
+
+In v0.0.20, `anno_bench compare` treated a transparent RGB color as opaque. In
+`3bab6cc5`, the reader restores the filtered RGB rows before comparing each pixel
+with the [PNG transparency key](https://www.w3.org/TR/png-3/#11tRNS). A match in
+all three channels gets zero opacity. Every other pixel keeps full opacity. This
+applies to supported 8-bit truecolor PNGs. Palette and grayscale PNGs remain
+outside this reader's scope.
+
+Main compared a 3 × 2 image with three matches and three near misses. The old
+benchmark reported equality with opaque RGB. The new one reports three opacity
+differences, a maximum of 255 and no RGB changes. It matches all six pixels of
+the equivalent RGBA image. `--out` wrote four panels. The regression test and
+command help are in `45e90968`.
+
+Main compared the release viewer against a debug build with the new reader.
+The Anno 1800 `heavy_04` and Anno 117 `field_wheat` single-model views each
+matched all 9,216,000 pixels at 3840 × 2400. Both builds reported GL error zero
+and logged 19 driver messages in Anno 1800 and 15 in Anno 117.
+These two views check for regressions.
+The synthetic image tests the key itself. No island run or Blender round trip.
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+
 ## Continued audit fixes (2026-12-19)
 
 - Depth-aware CFG parsing: `cfg_text.config_blocks()` now used for animation, sequence, transform, instancing, decal, file and model-animation block splitting; nested `<Transformer>` / `<Materials>` / `<Props>` configs stay inside their parent and trailing `<ConfigType>` (Anno 1800 underwater/fancy fence) is still recognized. Added `tests/test_config_blocks.py`.

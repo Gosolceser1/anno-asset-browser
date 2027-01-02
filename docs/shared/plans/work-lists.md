@@ -59,16 +59,40 @@ Keep the older window worktree intact while reconciling its pending changes.
 
 | Chat | Working branch | Assignment and handoff |
 |---|---|---|
-| main | `main` | Queue builds and isolated tests, record verdicts, merge approved work and hold installation until the final checks pass. |
-| drawing | `codex/notes-drawing` | D317, check ash inputs and missing defaults in the Anno 117 atmosphere map. Send the verified fields and remaining gaps to files and checks. |
-| files | `codex/files-f325` | F316d field recovery, explicit read errors and Anno 117 RitualGUID proof in separate commits. Keep playback separate from metadata evidence. |
-| shows | `codex/shows-s323-selector` in `notes-shows` | W323 daylight merged. Follow S323 animation timing in the shows documentation. Preserve the unrelated edit to `collapsing.rs`. |
-| checks | `codex/notes-checks` | C5, verify each submitted diff against its base and both games, then send scoped OK or BACK to main and the owner. |
+| main | `main` | Check builds and isolated tests against v0.0.20, merge reviewed changes and keep the release separate. |
+| drawing | `codex/drawing-camera` | Trace the texture warnings in both games. Keep D317 ash inputs open. |
+| files | `codex/files-f325` | Check transparency in the PNG reader, export and grading inputs. Review the benchmark change. |
+| shows | `codex/shows-farm-polish` | Verify the wheat flythrough camera against moving parts. Preserve the unrelated edit to `collapsing.rs`. |
+| checks | `codex/checks-bench-alpha` | Review the reader and flythrough evidence. Test and document opacity comparison in the benchmark. |
 
 Use the existing `notes-<chat>` worktrees for helpers. Each chat has one active
 scratch folder under Temp, `anno-<chat>` except for shows, which keeps
 `opencode/notes-shows`. Use the main installation of `tools/dev` from each worktree.
 Send each hand-in to main and checks. Keep review and implementation in separate contexts.
+
+#### After v0.0.20, January 1 evening
+
+The scheduled run resumed the four Codex roles above. Each reported the same
+harness and model family. The user supplied the Astra, Extra High label.
+
+- [x] Files `3bab6cc5` corrected the PNG reader. Checks reviewed the change.
+  Main reproduced the missed opacity difference in v0.0.20, then verified the
+  source build with [two games and a six-pixel case](../fixes/app-and-tools.md#png-transparency-keys).
+  Files also reviewed the benchmark test and help in `45e90968` by Checks.
+  Main checked all workspace targets and ran five packages (1,387 tests passed,
+  377 ignored). The game separation check found zero changes in 400 objects
+  per game. The v0.0.20 binaries remain unchanged.
+- [>] Shows `271a8d8a` reproduced the 2.97-second failure. Checks reviewed the
+  [wheat replay](show-effects-polish.md#what-the-wheat-flythrough-test-counts).
+  The numeric test follows a different camera. Check what the moved parts cover
+  at that exact pose. Keep the failing check intact.
+- [>] Drawing and Checks counted 42 undefined texture warnings among 78 driver
+  messages in five v0.0.20 runs. Main recounted the logs. Units 29, 30, 31, 42
+  and 43 appear in all five. The three route checks return before printing those
+  messages. Identify the draw, shader and active sampler before changing a binding.
+  The effect on visible pixels is unknown.
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
 
 ### Previous work to carry forward
 
@@ -107,7 +131,7 @@ applicable. Review and install only the affected tool, keeping a verified backup
   button three times with the toolbar closed. Repeat with the toolbar open.
 - [x] Screen and film version queries (`693fad7d`, `8abcde0a`) and benchmark
   opacity and sample checks (`e0e585f7`) installed. RGBA opacity changes now
-  count separately. A PNG tRNS chunk is still ignored.
+  count separately. This download ignores PNG tRNS keys. See the source change above.
 - [x] Second candidate. All seven window tours completed with 277 successful
   steps after opening the toolbar. The assembled model comparison remains separate.
   Drawing checked 37 full PNGs at 3840 by 2400. All 118 available routes returned

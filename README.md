@@ -56,7 +56,9 @@ What changed in each version: [the change log](rust/app/CHANGELOG.md).
 
 ## Where it stands
 
-The source build now keeps daylight moving at 0.1× speed in both games.
+Daylight keeps moving at 0.1× speed in both games.
+The source build also reads PNG transparency keys. The [benchmark guide](tools/dev/README.md)
+explains how this affects picture comparisons after v0.0.20.
 
 | | Anno 1800 | Anno 117 |
 |---|---|---|
