@@ -367,6 +367,25 @@ fn speaks(game: &Game, with: &mods::Prepared) -> [usize; 2] {
         named += 1;
         has += usize::from(game.has(&change.name));
     }
+    if !game.mods().is_empty() {
+        return [named, has];
+    }
+    with_overrides([named, has], with.mods(), |path| game.has(path))
+}
+
+/// A binary replacement may name no other file. Only then check its exact
+/// path in the unmodified archive index. Loose files can have inferred paths.
+fn with_overrides(
+    [mut named, mut has]: [usize; 2],
+    package: &[mods::Mod],
+    in_base: impl Fn(&str) -> bool,
+) -> [usize; 2] {
+    if named == 0 {
+        for file in package.iter().filter(|own| own.is_whole).flat_map(|own| &own.files) {
+            named += 1;
+            has += usize::from(in_base(&file.name));
+        }
+    }
     [named, has]
 }
 
@@ -1030,7 +1049,28 @@ mod tests {
         assert_eq!(summed("Pack", &[], true, 3), "Pack · 3 assets");
     }
 
-    /// ANNO_MODS: mods of Anno 117 that only change settings, with a `;` between them.
+    #[test]
+    fn exact_replacements_break_only_an_empty_match() {
+        let mut package = [mods::Mod {
+            is_whole: true,
+            files: vec![mods::Own { name: "data/ui/generated/item".into(), path: PathBuf::new() }],
+            ..Default::default()
+        }];
+        let hit = with_overrides([0, 0], &package, |path| path == "data/ui/generated/item");
+        let miss = with_overrides([0, 0], &package, |path| path == "data/elsewhere/item");
+        assert_eq!([hit, miss], [[1, 1], [1, 0]]);
+        assert_eq!(belongs(&[miss, hit]), 1);
+        assert_eq!(belongs(&[hit, miss]), 0);
+        assert_eq!(belongs(&[hit, hit]), 0);
+        assert_eq!(belongs(&[miss, miss]), 0);
+        for score in [[1, 0], [1, 1], [4, 3]] {
+            assert_eq!(with_overrides(score, &package, |_| panic!("extra scan")), score);
+        }
+        package[0].is_whole = false;
+        assert_eq!(with_overrides([0, 0], &package, |_| panic!("loose path")), [0, 0]);
+    }
+
+    /// ANNO_MODS: Anno 117 settings or replacement mods, separated by `;`.
     #[test]
     #[ignore = "needs the games: ANNO_GAMES, and ANNO_MODS"]
     fn a_mod_of_settings_finds_its_game() {
