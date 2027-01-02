@@ -73,6 +73,7 @@ pub struct Now {
     pub is_favorite: bool,
     /// Something was opened before what is on show, and after it.
     pub trail: [bool; 2],
+    pub can_close_asset: bool,
     /// The game whose objects are open: some effects need what only one has.
     pub which: Option<Which>,
     /// The game of what is on show, which can be another one than that of the list.
@@ -287,8 +288,9 @@ pub fn more(now: Now, saves: Vec<Line>, models: Vec<Line>, rare: Line) -> Vec<Li
     vec![
         // Only what has a .cfg can be a favorite, as in the Python window.
         of_cfg(star(now)),
-        through("Previous asset", "Alt+Left", now.trail[0], false),
-        through("Next asset", "Alt+Right", now.trail[1], true),
+        through("Back", "Alt+Left", now.trail[0], false),
+        through("Forward", "Alt+Right", now.trail[1], true),
+        only(now.can_close_asset, Line::new("Close asset", "", Does::CloseAsset)),
         of_cfg(Line::new("Compare assets…", "", Does::Scene(scenes::Act::Compare))),
         Line::Rule,
         of_model(act("Open in Blender", "", Act::Looks(Task::Blender(Gives::Opens)))),
@@ -848,6 +850,27 @@ mod tests {
             assert!(!grey(&of(own, true)).contains(&AREA)); // it can be switched off
         }
         assert!(!grey(&of(Ground::There, false)).contains(&AREA));
+    }
+
+    #[test]
+    fn history_and_close_are_independent_in_each_game() {
+        for which in [Which::Anno1800, Which::Anno117] {
+            let now = Now {
+                which: Some(which),
+                has_object: true,
+                trail: [true, false],
+                ..Now::default()
+            };
+            let check = |now, disabled: &[&str]| {
+                let lines = of(now);
+                let unavailable = grey(&lines[0]);
+                for label in ["Back", "Forward", "Close asset"] {
+                    assert_eq!(unavailable.contains(&label), disabled.contains(&label));
+                }
+            };
+            check(now, &["Forward", "Close asset"]);
+            check(Now { can_close_asset: true, trail: [false, true], ..now }, &["Back"]);
+        }
     }
 
     #[test]

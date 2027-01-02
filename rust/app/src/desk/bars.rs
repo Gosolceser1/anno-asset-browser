@@ -209,6 +209,7 @@ type Texts = (Option<What>, bool);
 /// Whether it has effects and no model, None: it has neither, and "3D" is left out as in the Python
 /// window; whether the picture that Blender made of it is on show, None: there is none.
 type Views = (Option<bool>, Option<bool>);
+type AssetAction = Option<(Kind, String, Option<Does>)>;
 
 /// The bar of the object: its name, and what can be done with it.
 pub fn object(
@@ -220,7 +221,7 @@ pub fn object(
     ((is_listed, has_info, has_images), only_images): ((bool, bool, bool), bool),
     ((text, is_only_text), (plays_only_effects, still)): (Texts, Views),
     // The one model on show, or the object that a lone model belongs to.
-    of: Option<(Kind, String, Option<Does>)>,
+    (of, history): (AssetAction, [bool; 2]),
 ) -> i32 {
     let below = bar(parts, wide, top, letters.high + 10, theme.panel, theme.line);
     let mut line = Line { parts, letters, left: 8, right: wide - 8, top: top + 5 };
@@ -273,6 +274,14 @@ pub fn object(
     line.end(Kind::Button, "Asset ▾", Some(Does::More));
     line.right -= 5;
     line.end(open(has_info), "Info", Some(Does::Info));
+    let actions = [("Forward", true, history[1]), ("Back", false, history[0])];
+    let required: i32 = actions.iter().map(|(text, ..)| line.width(Kind::Button, text) + 5).sum();
+    if line.right - line.left >= required {
+        for (text, forward, enabled) in actions {
+            line.right -= 5;
+            line.end(Kind::Button, text, enabled.then_some(Does::Neighbour(forward)));
+        }
+    }
     below
 }
 

@@ -12,6 +12,7 @@ struct Trail {
     /// The current selection can still be waiting for the visit timer.
     last: String,
     restore: bool,
+    closed: bool,
 }
 
 impl Trail {
@@ -50,6 +51,22 @@ impl Trails {
             own.files.truncate(own.at + 1);
         }
         file.clone_into(&mut own.last);
+        own.restore = false;
+        own.closed = false;
+    }
+
+    /// Park only a real base-game selection, never a scene or a project.
+    pub fn leaving(&mut self, which: Which, selected: &str) {
+        let own = self.of(which);
+        own.restore = !own.closed && own.last == selected;
+    }
+
+    /// Closing returns to the start page. Only an explicit Back reopens it.
+    pub fn close(&mut self, which: Which) {
+        self.counts(which);
+        let own = self.of(which);
+        own.last.clear();
+        own.closed = true;
         own.restore = false;
     }
 
@@ -105,6 +122,9 @@ impl Trails {
             return [false; 2];
         };
         let last = &own.last;
+        if own.closed {
+            return [!own.files.is_empty(), false];
+        }
         let is_new = !last.is_empty() && own.files.get(own.at).is_some_and(|own| own != last);
         [is_new || own.beside(false).is_some(), own.beside(true).is_some()]
     }
@@ -112,6 +132,14 @@ impl Trails {
     /// The file before what is on show, or the one after it.
     pub fn goes(&mut self, which: Which, is_next: bool) -> Option<String> {
         let own = self.of(which);
+        if own.closed {
+            if is_next {
+                return None;
+            }
+            own.last.clone_from(own.files.get(own.at)?);
+            own.closed = false;
+            return Some(own.last.clone());
+        }
         if !is_next {
             own.visits(&own.last.clone());
         }
@@ -124,6 +152,36 @@ impl Trails {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_switch_resumes_the_selected_asset_but_never_reopens_a_closed_one() {
+        let mut history = Trails::default();
+        for game in [Which::Anno1800, Which::Anno117] {
+            history.opens(game, "first");
+            history.counts(game);
+            history.opens(game, "last");
+            history.leaving(game, "last");
+        }
+        for game in [Which::Anno1800, Which::Anno117] {
+            assert_eq!(history.resume(game, |_| true).as_deref(), Some("last"));
+            assert_eq!(history.goes(game, false).as_deref(), Some("first"));
+            history.close(game);
+            history.leaving(game, "first");
+            assert!(history.resume(game, |_| true).is_none());
+            history.change_source(game, true);
+            history.change_source(game, false);
+            assert!(history.resume(game, |_| true).is_none());
+            assert_eq!(history.can(game), [true, false]);
+            assert_eq!(history.goes(game, true), None);
+            assert_eq!(history.goes(game, false).as_deref(), Some("first"));
+            assert_eq!(history.goes(game, true).as_deref(), Some("last"));
+            history.leaving(game, "scene");
+            assert!(history.resume(game, |_| true).is_none());
+            history.leaving(game, "last");
+            history.opens(game, "override");
+            assert!(history.resume(game, |_| true).is_none());
+        }
+    }
 
     #[test]
     fn it_goes_back_and_forward_and_a_new_one_ends_what_lay_ahead() {
