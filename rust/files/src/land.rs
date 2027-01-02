@@ -148,6 +148,15 @@ fn tints(
 
 /// The islands of a *region*, in the order of assets.xml.
 fn islands(game: &Game, region: &str, is_of: impl Fn(&str) -> bool) -> Result<Vec<String>, String> {
+    regional(game, region, is_of, |kind| kind == "normal")
+}
+
+fn regional(
+    game: &Game,
+    region: &str,
+    is_of: impl Fn(&str) -> bool,
+    accepts: impl Fn(&str) -> bool,
+) -> Result<Vec<String>, String> {
     let assets = match game.which {
         Which::Anno1800 => "data/config/export/main/asset/assets.xml",
         Which::Anno117 => "data/base/config/export/assets.xml",
@@ -160,7 +169,7 @@ fn islands(game: &Game, region: &str, is_of: impl Fn(&str) -> bool) -> Result<Ve
     };
     let named = text.split("<RandomIsland>").skip(1).filter_map(|own| {
         let own = own.split("</RandomIsland>").next()?;
-        let is_normal = of(own, "IslandType")? == "normal";
+        let is_normal = accepts(&of(own, "IslandType")?);
         let is_here = of(own, "IslandRegion")? == region.to_lowercase();
         of(own, "FilePath").filter(|own| is_normal && is_here && game.has(own))
     });
@@ -286,6 +295,16 @@ impl Land {
         }
         let lacks = || format!("an island of the region {region} with dry land of {wide} m");
         Err(why.into_iter().find_map(Result::err).unwrap_or_else(lacks))
+    }
+
+    /// Normal is a flag in Anno 1800. A Normal;Starter island also offers
+    /// ordinary land. Never use a folder guess for a chain preview.
+    pub fn candidates_1800(game: &Game, region: &str) -> Result<Vec<String>, String> {
+        if game.which != Which::Anno1800 || region.trim().is_empty() {
+            return Err(format!("expected an Anno 1800 region, got {region}"));
+        }
+        let normal = |kind: &str| kind.split(';').any(|flag| flag.trim() == "normal");
+        regional(game, region, |_| false, normal)
     }
 
     /// Read the material and tint data under a known Anno 1800 site, in island metres.
@@ -575,6 +594,14 @@ mod tests {
             assert!(Land::selected(&game, "missing region", BROAD, |_| true, 1).is_err());
             let first = Land::of(&game, region, BROAD, |_| false).unwrap();
             let other = select(BROAD, 1).unwrap();
+            let names = Land::candidates_1800(&game, region);
+            if game.which == Which::Anno1800 {
+                let names = names.unwrap();
+                assert!(!names.is_empty() && names.iter().all(|name| game.has(name)));
+                assert!(Land::candidates_1800(&game, "missing region").unwrap().is_empty());
+            } else {
+                assert!(names.is_err());
+            }
             let again = select(BROAD, 1).unwrap();
             assert_ne!(first.island, other.island);
             assert_eq!(other.island, again.island);

@@ -306,17 +306,94 @@ mod tests {
     /// Optional CPU-only check of the flat chain preview against its source island.
     #[test]
     fn installed_chain_ground_samples() {
-        use anno_files::{archive, filedb, helps::Added, whole_chain::Chains};
+        let added = anno_files::helps::Added { module: true, fertilizer: true, power: true };
+        samples(&[124742, 137598, 137600].map(|id| (id, added)));
+    }
+
+    #[test]
+    fn installed_rail_and_coastal_ground_samples() {
+        samples(&[500506, 500017, 500029].map(|id| (id, Default::default())));
+    }
+
+    #[test]
+    fn installed_toys_ground_samples() {
+        let added = anno_files::helps::Added { module: true, fertilizer: true, power: true };
+        // Use a separate test process for this session-wide viewer switch.
+        if std::env::var_os("ANNO_TOYS_ALTERNATE").is_some() {
+            crate::land::switch_island();
+            samples(&[(137596, added)]);
+            crate::land::switch_island();
+            return;
+        }
+        samples(&[(137596, added), (137596, Default::default())]);
+    }
+
+    // Independent lookup in the installed pages. Do not expand sparse maps into
+    // a dense grid here, so the test checks the reader's tile indexing as well.
+    fn saved_ids(
+        nodes: &[anno_files::filedb::Entry<'_>],
+        side: usize,
+    ) -> impl Fn(usize, usize) -> u16 {
+        use anno_files::filedb::{Held, bytes};
+        let mut pages = std::collections::BTreeMap::new();
+        let mut width = 0;
+        let mut initial = 0;
+        for entry in nodes.iter().filter(|entry| entry.name == "block") {
+            let Held::Nodes(block) = &entry.held else { panic!("missing page") };
+            let word = |name| bytes(block, name).map(|b| u16::from_le_bytes(b.try_into().unwrap()));
+            let at = ["x", "y"].map(|n| usize::from(word(n).unwrap_or_default()));
+            match bytes(block, "mode") {
+                Some([0]) => break,
+                Some([1]) => {
+                    width = at[0];
+                    initial = word("default").unwrap();
+                }
+                _ => assert!(pages.insert(at, (word("default"), bytes(block, "values"))).is_none()),
+            }
+        }
+        let dense = bytes(nodes, "val");
+        move |x, z| {
+            let read = |data: &[u8], i: usize| u16::from_le_bytes([data[2 * i], data[2 * i + 1]]);
+            if let Some(data) = dense {
+                return read(data, z * side + x);
+            }
+            let base = [x, z].map(|n| n - n % width);
+            match pages.get(&base) {
+                None => initial,
+                Some((Some(value), None)) => *value,
+                Some((None, Some(data))) => read(data, z % width * width + x % width),
+                _ => panic!("bad page"),
+            }
+        }
+    }
+
+    fn samples(layouts: &[(i64, anno_files::helps::Added)]) {
+        use anno_files::{archive, filedb, whole_chain::Chains};
         use std::collections::BTreeMap;
 
         let Some(path) = std::env::var_os("ANNO_1800_CHAIN_GROUND") else { return };
         let shelf = Shelf::read(path.as_ref()).unwrap();
         assert_eq!(shelf.game.which, Which::Anno1800);
         let chains = Chains::read(&shelf.game).unwrap();
-        let added = Added { module: true, fertilizer: true, power: true };
-        for id in [137598, 137600, 124742] {
-            let (chain, streets) =
+        let Some(crate::streets::Streets::Anno1800(types)) = shelf.streets() else {
+            panic!("missing installed street data")
+        };
+        for &(id, added) in layouts {
+            println!("{id} {added:?}");
+            let (chain, outside) =
                 crate::chain_scene::with_streets(&shelf, &chains, id, added).unwrap();
+            // Shelf::edited_scene passes the completed tracks to paints_scene.
+            let tracks = crate::streets::tracks(types, &chain.stands, &outside, None, &shelf.game);
+            let streets = tracks.as_ref().map_or(&outside, |own| &own.tiles);
+            if id == 124742 {
+                crate::areas::tests::cotton_growth(&shelf, &chain, streets, added);
+            }
+            println!("{id} {} outside, {} after rail links", outside.len(), streets.len());
+            if id == 500506 {
+                assert!(tracks.is_some() && !outside.is_empty());
+                assert!(streets.len() > outside.len());
+                assert!(outside.keys().all(|p| streets.contains_key(p)));
+            }
             let all: Vec<_> = chain.stands.iter().map(|s| (s.cfg.as_str(), s.place())).collect();
             let mut groups = BTreeMap::<_, Vec<_>>::new();
             let mut tiles = Vec::new();
@@ -332,8 +409,15 @@ mod tests {
                 tiles.push(Tile { middle, quarters: [true; 4] });
                 groups.entry("streets").or_default().push(middle);
             }
-            let footprints =
-                footprints_1800(&shelf, &all, &plots(&shelf, &all), &groups["streets"]).unwrap();
+            let roads = groups.entry("streets").or_default();
+            let footprints = footprints_1800(&shelf, &all, &plots(&shelf, &all), roads).unwrap();
+            let enrolled = &footprints[footprints.len() - roads.len()..];
+            assert!(
+                enrolled
+                    .iter()
+                    .zip(roads.iter())
+                    .all(|(group, at)| group.as_slice() == [at.map(|v| v.floor() as i32)])
+            );
             let enabled = crate::areas::chain_area(&shelf, &chain.stands).unwrap_or(false);
             tiles.extend(work(&shelf, &all, enabled, false).under);
             let hull = with_all_between(&tiles);
@@ -363,13 +447,11 @@ mod tests {
             let saved = archive::inside(&raw, |n| n == "gamedata.data").unwrap().unwrap();
             let data = filedb::read(&saved).unwrap();
             let session = filedb::child(&data, "GameSessionManager").unwrap();
-            let areas = filedb::child(session, "AreaIDs").unwrap();
-            let ids = filedb::bytes(areas, "val").unwrap();
+            let side = areas.side();
+            let ids = saved_ids(filedb::child(session, "AreaIDs").unwrap(), side);
             let heights = filedb::child(session, "TerrainManager").unwrap();
             let heights = filedb::child(heights, "HeightMap").unwrap();
             let map = filedb::bytes(heights, "HeightMap").unwrap();
-            let side = (ids.len() / 2).isqrt();
-            assert_eq!(ids.len(), side * side * 2);
             let width = 2 * side + 1;
             assert_eq!(map.len(), width * width * 2);
             for (cfg, cells) in groups {
@@ -381,8 +463,10 @@ mod tests {
                     *kinds.entry(land.ground(at)).or_insert(0usize) += 1;
                     assert!(at.iter().all(|&v| v >= 0.0 && v < side as f64));
                     let [x, z] = at.map(|v| v.floor() as usize);
-                    let i = 2 * (z * side + x);
-                    let code = u16::from_le_bytes([ids[i], ids[i + 1]]);
+                    let code = ids(x, z);
+                    if let Some(expected) = areas.area([x, z]) {
+                        assert_eq!(code, expected);
+                    }
                     *codes.entry(code).or_insert(0usize) += 1;
                     let k = 2 * ((2 * z + 1) * width + 2 * x + 1);
                     let y = i16::from_le_bytes([map[k], map[k + 1]]);

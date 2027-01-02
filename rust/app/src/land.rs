@@ -625,6 +625,7 @@ impl Piece {
 /// What was made last: the same ground is there at once when it is wanted again.
 #[derive(Default)]
 pub struct Pieces {
+    candidates: Kept<String, Vec<String>, REGIONS>,
     areas: Kept<String, anno_files::build_area_1800::Areas>,
     moved: Kept<(String, [u64; 2], u64), Piece>,
     /// By their regions, and how wide they were asked for. Err: no island there has so much, which is not looked for
@@ -788,12 +789,32 @@ fn laid_for(
         }
         if let Whose::Chain(plots) = whose {
             let source = pieces.land(game, (region, other), whole, &is_of)?;
-            let land = Result::as_ref(&source)?;
             let square = Square { start, wide };
-            if let Some(at) = chain::translated(game, pieces, land, square, plots)? {
-                let key = (land.island.clone(), at.map(f64::to_bits), wide.to_bits());
+            let moved = match source.as_ref() {
+                Ok(land) => chain::translated(game, pieces, land, square, plots)?
+                    .map(|at| (land.island.clone(), at)),
+                Err(why) => {
+                    crate::journal::tells(&format!(
+                        "NOT FOUND: {why}; checking the actual chain crop"
+                    ));
+                    let first = if other {
+                        Some(pieces.land(game, (region, false), whole, &is_of)?)
+                    } else {
+                        None
+                    };
+                    let primary = first
+                        .as_deref()
+                        .and_then(|own| own.as_ref().ok())
+                        .map(|own| own.island.as_str());
+                    Some(chain::without_square(
+                        game, pieces, region, other, primary, square, plots,
+                    )?)
+                }
+            };
+            if let Some((island, at)) = moved {
+                let key = (island.clone(), at.map(f64::to_bits), wide.to_bits());
                 let piece = pieces.moved.get(key, || {
-                    let moved = Arc::new(Land::island_1800(game, &land.island, at, wide));
+                    let moved = Arc::new(Land::island_1800(game, &island, at, wide));
                     report_tint_gaps(region, &moved);
                     Piece::of(game, (region, &moved), wide, None)
                 })?;
