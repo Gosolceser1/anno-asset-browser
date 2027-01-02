@@ -9,6 +9,9 @@ pub const COUNTS_AFTER_MS: u32 = 1200;
 struct Trail {
     files: Vec<String>,
     at: usize,
+    /// The current selection can still be waiting for the visit timer.
+    last: String,
+    restore: bool,
 }
 
 impl Trail {
@@ -34,20 +37,26 @@ impl Trail {
 #[derive(Default)]
 pub struct Trails {
     all: Vec<(Which, Trail)>,
-    /// What was opened last, also when that was a moment ago.
-    last: Option<(Which, String)>,
+    /// Keep the base game separate while an external source is mounted.
+    base: Vec<(Which, Trail)>,
 }
 
 impl Trails {
     pub fn opens(&mut self, which: Which, file: &str) {
-        self.last = Some((which, file.into()));
+        let own = self.of(which);
+        // Branch immediately. The delay applies to adding a Back stop, not to
+        // retiring Forward. Following history already moved at to this file.
+        if !file.is_empty() && own.files.get(own.at).is_some_and(|here| here != file) {
+            own.files.truncate(own.at + 1);
+        }
+        file.clone_into(&mut own.last);
+        own.restore = false;
     }
 
     /// What was opened last is a place to go back to now.
-    pub fn counts(&mut self) {
-        if let Some((which, file)) = self.last.clone() {
-            self.of(which).visits(&file);
-        }
+    pub fn counts(&mut self, which: Which) {
+        let own = self.of(which);
+        own.visits(&own.last.clone());
     }
 
     fn of(&mut self, which: Which) -> &mut Trail {
@@ -58,8 +67,36 @@ impl Trails {
         &mut self.all[at].1
     }
 
-    fn last_of(&self, which: Which) -> &str {
-        self.last.as_ref().filter(|own| own.0 == which).map_or("", |own| &own.1)
+    pub fn forget(&mut self, which: Which) {
+        self.all.retain(|(game, _)| *game != which);
+        self.base.retain(|(game, _)| *game != which);
+    }
+
+    pub fn change_source(&mut self, which: Which, preview: bool) {
+        let previous = std::mem::take(self.of(which));
+        let saved = self.base.iter().position(|(game, _)| *game == which);
+        match (preview, saved) {
+            (true, None) => self.base.push((which, previous)),
+            (false, Some(index)) => {
+                let mut base = self.base.swap_remove(index).1;
+                base.restore = true;
+                *self.of(which) = base;
+            }
+            _ => {} // Discard the previous mod, including its Forward entries.
+        }
+    }
+
+    pub fn resume(&mut self, which: Which, has: impl FnOnce(&str) -> bool) -> Option<String> {
+        let own = self.of(which);
+        if !std::mem::take(&mut own.restore) || own.last.is_empty() {
+            return None;
+        }
+        if !has(&own.last) {
+            // The underlying installation changed while the preview was open.
+            *own = Trail::default();
+            return None;
+        }
+        Some(own.last.clone())
     }
 
     /// Whether there is something before what is on show, and after it.
@@ -67,20 +104,20 @@ impl Trails {
         let Some((_, own)) = self.all.iter().find(|own| own.0 == which) else {
             return [false; 2];
         };
-        let last = self.last_of(which);
+        let last = &own.last;
         let is_new = !last.is_empty() && own.files.get(own.at).is_some_and(|own| own != last);
         [is_new || own.beside(false).is_some(), own.beside(true).is_some()]
     }
 
     /// The file before what is on show, or the one after it.
     pub fn goes(&mut self, which: Which, is_next: bool) -> Option<String> {
-        let last = self.last_of(which).to_owned();
         let own = self.of(which);
         if !is_next {
-            own.visits(&last);
+            own.visits(&own.last.clone());
         }
         own.at = own.beside(is_next)?;
-        Some(own.files[own.at].clone())
+        own.last.clone_from(&own.files[own.at]);
+        Some(own.last.clone())
     }
 }
 
@@ -93,7 +130,7 @@ mod tests {
         let (mut own, game) = (Trails::default(), Which::Anno1800);
         for file in ["a", "b", "c"] {
             own.opens(game, file);
-            own.counts();
+            own.counts(game);
         }
         let goes = |own: &mut Trails, is_next| {
             let file = own.goes(game, is_next)?;
@@ -110,6 +147,64 @@ mod tests {
         assert_eq!(goes(&mut own, true).as_deref(), Some("d"));
         assert_eq!(goes(&mut own, true), None);
         assert_eq!(own.can(Which::Anno117), [false, false]);
+    }
+
+    #[test]
+    fn choosing_a_new_asset_after_back_retires_forward_before_the_timer() {
+        for game in [Which::Anno1800, Which::Anno117] {
+            let mut trail = Trails::default();
+            for file in ["a", "b"] {
+                trail.opens(game, file);
+                trail.counts(game);
+            }
+            for _ in 0..3 {
+                for (next, expected) in [(false, "a"), (true, "b")] {
+                    let file = trail.goes(game, next).unwrap();
+                    assert_eq!(file, expected);
+                    trail.opens(game, &file);
+                    trail.counts(game);
+                }
+            }
+            assert_eq!(trail.goes(game, false).as_deref(), Some("a"));
+            trail.opens(game, "d");
+            assert_eq!(trail.can(game), [true, false]);
+            assert_eq!(trail.goes(game, true), None);
+            assert_eq!(trail.goes(game, false).as_deref(), Some("a"));
+            assert_eq!(trail.goes(game, true).as_deref(), Some("d"));
+        }
+    }
+
+    #[test]
+    fn closing_a_replaced_preview_restores_only_that_games_valid_base_history() {
+        let mut trail = Trails::default();
+        let games = [Which::Anno1800, Which::Anno117];
+        for game in games {
+            for file in ["a", "b"] {
+                trail.opens(game, file);
+                trail.counts(game);
+            }
+            trail.goes(game, false);
+            for file in ["a", "mod-only"] {
+                trail.change_source(game, true);
+                assert_eq!(trail.can(game), [false; 2]);
+                trail.opens(game, file);
+                trail.counts(game);
+            }
+        }
+        for game in games {
+            trail.change_source(game, false);
+            assert_eq!(trail.resume(game, |file| file == "a").as_deref(), Some("a"));
+            assert_eq!(trail.resume(game, |_| true), None);
+            assert_eq!(trail.goes(game, true).as_deref(), Some("b"));
+            trail.change_source(game, true);
+            trail.change_source(game, false);
+            assert_eq!(trail.resume(game, |_| false), None);
+            assert_eq!(trail.can(game), [false; 2]);
+            trail.change_source(game, true);
+            trail.forget(game);
+            trail.change_source(game, false);
+            assert_eq!(trail.resume(game, |_| true), None);
+        }
     }
 
     #[test]

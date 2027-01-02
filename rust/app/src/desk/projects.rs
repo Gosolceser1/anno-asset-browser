@@ -41,6 +41,14 @@ impl State {
 
     /// Show that file: the saved scene, or a file of the game. *stays*: seen from where it is now.
     pub(super) fn puts(&self, file: &str, stays: bool) {
+        if self.shelf().is_some() {
+            self.page.set(super::Page::Assets);
+            self.load_selection(file, stays);
+        }
+    }
+
+    /// A preview can finish loading after the user has switched to Tools or Extract.
+    pub(super) fn load_selection(&self, file: &str, stays: bool) {
         let Some(shelf) = self.shelf() else { return };
         self.asks_no_more(); // a chain that is still worked out does not take its place
         let lead = if is_saved(file) {
@@ -49,12 +57,16 @@ impl State {
         } else {
             leads::of(&shelf, file)
         };
-        self.page.set(super::Page::Assets);
         self.is_empty.set(false);
         self.has_text.set(None);
         self.has_thumbs.set(false);
+        self.has_images.set(false);
         self.listen.closes();
-        let is_shown = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
+        let is_shown = self
+            .object
+            .borrow()
+            .as_ref()
+            .is_some_and(|own| own.is_shown && own.which == shelf.which() && own.file == file);
         let (which, file, why) = (shelf.which(), file.to_owned(), String::new());
         self.object.replace(Some(Object { which, lead, file: file.clone(), is_shown, why }));
         self.lay_out();

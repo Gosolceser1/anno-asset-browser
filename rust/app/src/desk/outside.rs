@@ -2,8 +2,10 @@
 //! (`anno_files::mods`), so that it opens as an object of the game does. The card says how many of the
 //! files that it names are its own, how many the game's and how many are nowhere.
 //! OURS: the games themselves know no such opening.
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
 use anno_files::disk;
@@ -58,11 +60,45 @@ pub struct Outside {
     is_alone: bool,
     /// The game with it was read: a failure from now on is not its own.
     is_read: bool,
+    /// The page that asked to open the preview, until another page is selected.
+    requested_from: Option<Page>,
     said: Vec<String>,
     /// How many files the mods bring.
     brings: usize,
     reached: Option<Arc<Reached>>,
-    report_when_ready: bool,
+    report_when_ready: Option<PreviewReport>,
+}
+
+/// A settings change can open an existing asset without supplying any whole models.
+/// Keep that choice until the dependency counts arrive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PreviewReport {
+    KeepAsset,
+    ShowOutput,
+}
+
+impl PreviewReport {
+    fn for_selection(opens: bool, whole: usize) -> Option<Self> {
+        match (opens, whole) {
+            (false, _) => Some(Self::ShowOutput),
+            (true, 0) => Some(Self::KeepAsset),
+            (true, _) => None,
+        }
+    }
+
+    fn keep_page(self, requested_from: Option<Page>, current: Page) -> bool {
+        self == Self::KeepAsset || requested_from.is_none() || current != Page::Assets
+    }
+}
+
+impl Outside {
+    fn should_open(&self, current: Page) -> bool {
+        !self.is_read && self.requested_from == Some(current)
+    }
+
+    fn ready_for(&self, game: Option<Which>) -> bool {
+        self.is_read && Some(self.which) == game
+    }
 }
 
 /// Only the selected game has this source. A catalogue entry can still belong to the base game.
@@ -222,19 +258,84 @@ pub struct Chosen {
     own: Outside,
 }
 
-/// A second choice, Back, a reload or a game switch supersedes a pending file probe.
+/// The worker can stop between stages. Queued replies use the same flag so a
+/// retired read cannot install its shelf or clear a newer read's progress.
+#[derive(Clone)]
+pub(super) struct Load(pub(super) Which, Arc<AtomicBool>);
+
+impl Load {
+    fn new(which: Which) -> Self {
+        Self(which, Arc::default())
+    }
+
+    pub(super) fn cancelled(&self) -> bool {
+        self.1.load(Ordering::Relaxed)
+    }
+
+    fn cancel(&self) {
+        self.1.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Only one file probe is active. Shelf reads are independent for each game.
 #[derive(Default)]
-pub(super) struct Requests(std::cell::Cell<u64>);
+pub(super) struct Requests {
+    serial: Cell<u64>,
+    requested_from: Cell<Option<Page>>,
+    probe: RefCell<Option<(Load, PathBuf)>>,
+    shelves: RefCell<Vec<Load>>,
+}
 
 impl Requests {
     pub(super) fn next(&self) -> u64 {
-        let next = self.0.get().wrapping_add(1);
-        self.0.set(next);
+        self.requested_from.take();
+        if let Some((worker, _)) = self.probe.take() {
+            worker.cancel();
+        }
+        let next = self.serial.get().wrapping_add(1);
+        self.serial.set(next);
         next
     }
 
     fn current(&self, request: u64) -> bool {
-        self.0.get() == request
+        self.serial.get() == request
+    }
+
+    fn begin(&self, which: Which, path: &Path, page: Page) -> (u64, Load) {
+        let request = self.next();
+        self.requested_from.set(Some(page));
+        let worker = Load::new(which);
+        self.probe.replace(Some((worker.clone(), path.into())));
+        (request, worker)
+    }
+
+    pub(super) fn pending(&self, which: Option<Which>) -> Option<(String, String)> {
+        let active = self.probe.borrow();
+        let (_, path) = active.as_ref().filter(|(load, _)| Some(load.0) == which)?;
+        let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+        Some((format!("Opening · {name}"), path.display().to_string()))
+    }
+
+    pub(super) fn probing(&self, which: Option<Which>) -> bool {
+        self.probe.borrow().as_ref().is_some_and(|(worker, _)| Some(worker.0) == which)
+    }
+
+    fn retire(&self, which: Which) {
+        self.shelves.borrow_mut().retain(|worker| {
+            if worker.0 == which {
+                worker.cancel();
+                false
+            } else {
+                true
+            }
+        });
+    }
+
+    pub(super) fn read(&self, which: Which) -> Load {
+        self.retire(which);
+        let worker = Load::new(which);
+        self.shelves.borrow_mut().push(worker.clone());
+        worker
     }
 }
 
@@ -274,6 +375,7 @@ fn chosen(
     games: &[(Which, PathBuf, Option<Arc<Shelf>>)],
     from: PathBuf,
     is_file: bool,
+    worker: &Load,
 ) -> Result<Chosen, String> {
     let mut steps = crate::opening_times::ModSteps::start("match");
     let (with, opens) = if is_file {
@@ -287,6 +389,9 @@ fn chosen(
     steps.mark("prepare", || format!("mods={}", prepared.mods().len()));
     let mut counts = Vec::new();
     for (which, folder, shelf) in games {
+        if worker.cancelled() {
+            return Err("Mod preview cancelled".into());
+        }
         let score = match shelf {
             Some(own) => Some(speaks(&own.game, &prepared)),
             // A game that cannot be read says nothing of it.
@@ -324,10 +429,11 @@ fn chosen(
         from,
         preview: Preview { opens, packed, steps },
         is_read: false,
+        requested_from: None,
         said: Vec::new(),
         brings: 0,
         reached: None,
-        report_when_ready: false,
+        report_when_ready: None,
     };
     Ok(Chosen { which, folder, with, own })
 }
@@ -356,12 +462,21 @@ impl State {
         let Some(which) = self.which.get() else {
             return self.say("Select the target game first.".into());
         };
-        if self.reads.borrow().contains(&which) {
-            return self.say(format!("{} is still being read", is(which)));
-        }
         let Some(game) = self.folder_of(which) else { return };
         if own == Act::Back {
+            let pending = self.outside_request.probing(Some(which));
+            self.outside_request.next();
+            if !self.has_outside(Some(which)) {
+                if pending {
+                    self.say("Mod preview cancelled.".into());
+                    self.lay_out();
+                }
+                return;
+            }
             return self.puts_back(which, &game);
+        }
+        if self.reads.borrow().contains(&which) && !self.has_outside(Some(which)) {
+            return self.say(format!("{} is still being read", is(which)));
         }
         let from = self.outside.borrow().as_ref().and_then(|own| Some(own.from.parent()?.into()));
         let (from, window): (PathBuf, _) = (from.unwrap_or_default(), self.window.get());
@@ -385,11 +500,14 @@ impl State {
             games.push((own, folder, shelf));
         }
         self.say(format!("Looking at {} …", from.display()));
-        let request = self.outside_request.next();
+        let (request, worker) = self.outside_request.begin(which, &from, self.page.get());
+        self.lay_out();
         let reporter = self.reporter.clone();
         thread::spawn(move || {
-            let found = chosen(&games, from, is_file);
-            reporter.tell(News::Outside(which, request, found));
+            let found = chosen(&games, from, is_file, &worker);
+            if !worker.cancelled() {
+                reporter.tell(News::Outside(which, request, found));
+            }
         });
     }
 
@@ -398,14 +516,17 @@ impl State {
         if !self.outside_request.current(request) || self.which.get() != Some(before) {
             return;
         }
-        let Chosen { which, folder, with, own } = match found {
+        let requested_from = self.outside_request.requested_from.take();
+        self.outside_request.next();
+        self.lay_out();
+        let Chosen { which, folder, with, mut own } = match found {
             Ok(own) => own,
             Err(why) => {
                 self.say(String::new());
                 return self.tells("Unable to open mod preview", &why);
             }
         };
-        if self.reads.borrow().contains(&which) {
+        if self.reads.borrow().contains(&which) && !self.has_outside(Some(which)) {
             return self.say("The selected game changed. Reopen the preview.".into());
         }
         // Only one game has something over it.
@@ -414,20 +535,61 @@ impl State {
             && let Some(game) = self.folder_of(last.which)
         {
             mods::wants(&game, Vec::new());
+            self.retire_preview(last.which);
             self.forgets_game(last.which);
         }
+        self.retire_preview(which);
         mods::wants(&folder, vec![with]);
+        own.requested_from = requested_from;
         self.outside.replace(Some(own));
         self.style.take(); // a comparison that still runs writes into the one before
         self.reads_anew(which);
     }
 
-    fn puts_back(&self, which: Which, game: &Path) {
-        self.outside_request.next();
+    fn retire_preview(&self, which: Which) {
+        self.outside_request.retire(which);
+        self.reads.borrow_mut().retain(|game| *game != which);
+        if self.far.get().is_some_and(|own| own.0 == which) {
+            self.far.take();
+        }
+    }
+
+    pub(super) fn leave_folder(&self, which: Which, game: &Path) {
+        self.retire_preview(which);
         mods::wants(game, Vec::new());
-        self.outside.replace(None);
-        self.style.take();
-        self.reads_anew(which);
+        if self.outside.borrow_mut().take_if(|own| own.which == which).is_some() {
+            self.style.take();
+        }
+    }
+
+    fn puts_back(&self, which: Which, game: &Path) {
+        self.leave_folder(which, game);
+        if self.which.get() == Some(which) {
+            self.reads_anew(which);
+        } else {
+            // Restore the inactive game's base trail without opening it over the current game.
+            self.forgets_game(which);
+        }
+    }
+
+    pub(super) fn stays_on_page(&self) {
+        self.outside_request.requested_from.take();
+        if let Some(own) = self.outside.borrow_mut().as_mut() {
+            own.requested_from = None;
+        }
+    }
+
+    pub(super) fn show_preview(&self, which: Which) -> bool {
+        self.outside
+            .borrow()
+            .as_ref()
+            .is_some_and(|own| own.which == which && own.should_open(self.page.get()))
+    }
+
+    pub(super) fn can_analyze(&self) -> bool {
+        self.outside.borrow().as_ref().is_some_and(|own| {
+            own.ready_for(self.which.get()) && self.shelf_of(own.which).is_some()
+        })
     }
 
     /// Whether something lies over that game.
@@ -464,25 +626,25 @@ impl State {
         Some(own.preview.clone())
     }
 
+    /// A switch during loading must not open an asset over the other game.
+    /// Remember the completed scope so a later reload won't repeat the first opening.
+    pub(super) fn cache_outside(&self, shelf: &Shelf) -> Option<String> {
+        let mut outside = self.outside.borrow_mut();
+        let own = outside.as_mut().filter(|own| own.which == shelf.which() && !own.is_read)?;
+        own.is_read = true;
+        own.said = told(&shelf.game);
+        own.brings = shelf.game.mods().iter().map(|own| own.files.len()).sum();
+        Some(own.said.join(" · "))
+    }
+
     /// The game was read with it: open what was chosen.
     pub(super) fn opens_outside(&self, shelf: &Arc<Shelf>, opening: Opening) {
         let Opening { opens, has_area, many, steps } = opening;
         let mut steps = steps.worker("ui");
-        let which = shelf.which();
-        let said = {
-            let mut outside = self.outside.borrow_mut();
-            let Some(own) = outside.as_mut().filter(|own| own.which == which && !own.is_read)
-            else {
-                return;
-            };
-            own.is_read = true;
-            own.said = told(&shelf.game);
-            own.brings = shelf.game.mods().iter().map(|own| own.files.len()).sum();
-            own.said.join(" · ")
-        };
+        let Some(said) = self.cache_outside(shelf) else { return };
         crate::journal::tells(&format!("{FROM}: {said}"));
         // Many mods bring no object and only change those of the game.
-        let asks = opens.is_none() || many == 0;
+        let report = PreviewReport::for_selection(opens.is_some(), many);
         if let Some(file) = &opens {
             if has_area {
                 self.ends_area(file); // that of a mod before
@@ -493,13 +655,12 @@ impl State {
                 }
                 self.wishes_for(Sees::Area(true));
             }
-            self.page.set(Page::Assets);
-            self.puts(file, false);
+            self.load_selection(file, false);
         }
         steps.mark("handoff", || format!("model={} whole={many}", opens.is_some()));
-        if !asks {
+        let Some(report) = report else {
             return self.say(summed(&said, &[], true, many));
-        }
+        };
         let opens = opens.is_some();
         let Some(list) = &shelf.mod_list else { return };
         let changed = list.touched.as_deref().unwrap_or_else(|why| {
@@ -514,13 +675,10 @@ impl State {
             // The shelf reader sends its dependency counts after the shelf. Waiting here would
             // either block the window or produce a report with zero missing files by mistake.
             if shelf.game.mods().is_empty() {
-                self.lists_nowhere();
+                self.preview_report(report);
             } else if let Some(own) = self.outside.borrow_mut().as_mut() {
-                own.report_when_ready = true;
+                own.report_when_ready = Some(report);
             }
-        }
-        if opens {
-            self.page.set(Page::Assets); // what one wants to see is the object
         }
         self.say(summed(&said, changed, opens, many));
     }
@@ -531,8 +689,8 @@ impl State {
             self.outside.borrow().as_ref().is_some_and(|own| own.which == which && !own.is_read);
         let game = self.folder_of(which).filter(|_| is_new);
         let Some(game) = game else { return false };
-        self.tells("Unable to open mod preview", why);
         self.puts_back(which, &game);
+        self.tells("Unable to open mod preview", why);
         true
     }
 
@@ -545,17 +703,29 @@ impl State {
             let mut outside = self.outside.borrow_mut();
             let Some(own) = outside.as_mut().filter(|own| own.which == which) else { return };
             own.reached = Some(Arc::new(reached));
-            std::mem::take(&mut own.report_when_ready)
+            own.report_when_ready.take()
         };
-        if report && self.which.get() == Some(which) {
-            self.lists_nowhere();
+        if let Some(report) = report
+            && self.which.get() == Some(which)
+        {
+            self.preview_report(report);
         }
         self.lay_out();
     }
 
+    fn preview_report(&self, report: PreviewReport) {
+        let page = self.page.get();
+        // Read this at delivery, since an explicit tab choice can follow the shelf result.
+        let from = self.outside.borrow().as_ref().and_then(|own| own.requested_from);
+        self.lists_nowhere();
+        if report.keep_page(from, page) {
+            self.page.set(page);
+        }
+    }
+
     fn reached(&self) -> Option<(usize, Arc<Reached>)> {
         let outside = self.outside.borrow();
-        let own = outside.as_ref()?;
+        let own = outside.as_ref().filter(|own| Some(own.which) == self.which.get())?;
         Some((own.brings, own.reached.clone()?))
     }
 
@@ -568,7 +738,7 @@ impl State {
 
     /// "Copy the report" has something to copy.
     pub(super) fn has_style(&self) -> bool {
-        !self.style_report().is_empty()
+        self.can_analyze() && !self.style_report().is_empty()
     }
 
     fn style_report(&self) -> String {
@@ -582,7 +752,7 @@ impl State {
             .outside
             .borrow()
             .as_ref()
-            .filter(|own| Some(own.which) == self.which.get())
+            .filter(|own| own.ready_for(self.which.get()))
             .map(|own| (own.which, own.from.clone()));
         let own = own.and_then(|(which, from)| Some((self.shelf_of(which)?, from)));
         let Some((shelf, from)) = own else {
@@ -647,6 +817,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn cancel_a_probe_before_mount_without_retiring_the_current_shelf() {
+        for which in [Which::Anno1800, Which::Anno117] {
+            let requests = Requests::default();
+            let game = requests.read(which);
+            let (id, worker) = requests.begin(which, Path::new("first.zip"), Page::Tools);
+            assert!(requests.probing(Some(which)));
+            assert!(requests.pending(Some(other(which))).is_none());
+            let (new_id, new_worker) = requests.begin(which, Path::new("second.zip"), Page::Assets);
+            assert!(worker.cancelled() && !requests.current(id));
+            assert!(requests.pending(Some(which)).unwrap().0.contains("second.zip"));
+            requests.next();
+            assert!(new_worker.cancelled() && !requests.current(new_id));
+            assert!(!requests.probing(Some(which)) && !game.cancelled());
+        }
+    }
+
+    #[test]
+    fn close_or_replace_retires_queued_shelf_updates_for_one_game_only() {
+        for which in [Which::Anno1800, Which::Anno117] {
+            let requests = Requests::default();
+            let background = requests.read(other(which));
+            let first = requests.read(which);
+            let queued = [first.clone(), first.clone(), first];
+            let replacement = requests.read(which);
+            assert!(queued.iter().all(Load::cancelled));
+            assert!(!replacement.cancelled() && !background.cancelled());
+            requests.retire(which);
+            let base = requests.read(which);
+            assert!(replacement.cancelled() && !base.cancelled() && !background.cancelled());
+        }
+    }
+
+    #[test]
     fn new_choices_and_game_switches_retire_old_answers_in_either_order() {
         for which in [Which::Anno1800, Which::Anno117] {
             for reverse in [false, true] {
@@ -700,7 +903,8 @@ mod tests {
         ];
         let from = PathBuf::from(std::env::var_os("ANNO_MODS").unwrap());
         let start = std::time::Instant::now();
-        let Chosen { which, folder, with, own } = chosen(&games, from, false).unwrap();
+        let Chosen { which, folder, with, own } =
+            chosen(&games, from, false, &Load::new(Which::Anno117)).unwrap();
         println!("Selection {:?}", start.elapsed());
         assert_eq!(which, Which::Anno117);
         mods::wants(&folder, vec![with]);
@@ -722,12 +926,54 @@ mod tests {
     }
 
     #[test]
+    fn deferred_report_preserves_changed_asset_and_explicit_page_choices() {
+        let changed = PreviewReport::for_selection(true, 0).unwrap();
+        assert!(changed.keep_page(Some(Page::Assets), Page::Assets));
+        assert!(changed.keep_page(Some(Page::Tools), Page::Assets));
+        assert_eq!(PreviewReport::for_selection(true, 1), None);
+
+        let settings = PreviewReport::for_selection(false, 0).unwrap();
+        // An explicit Tools → Assets selection clears requested_from via stays_on_page.
+        assert!(settings.keep_page(None, Page::Assets));
+        assert!(settings.keep_page(Some(Page::Assets), Page::Tools));
+        assert!(settings.keep_page(Some(Page::Assets), Page::Extract));
+        // With no intervening navigation the report remains the intended result.
+        assert!(!settings.keep_page(Some(Page::Tools), Page::Assets));
+        assert!(!settings.keep_page(Some(Page::Assets), Page::Assets));
+    }
+
+    #[test]
+    fn background_preview_failure_restores_only_the_inactive_game_history() {
+        use super::super::trail::Trails;
+        for inactive in [Which::Anno117, Which::Anno1800] {
+            let active = other(inactive);
+            let requests = Requests::default();
+            let mut trail = Trails::default();
+            trail.opens(inactive, "original.cfg");
+            trail.counts(inactive);
+            trail.change_source(inactive, true);
+            let mounting = requests.read(inactive);
+            trail.opens(active, "other.cfg");
+            trail.counts(active);
+            let current = requests.read(active);
+            requests.retire(inactive);
+            // forgets_game after removing the failed source, without switching games.
+            trail.change_source(inactive, false);
+            assert!(mounting.cancelled() && !current.cancelled());
+            assert_eq!(trail.resume(inactive, |_| true).as_deref(), Some("original.cfg"));
+            assert_eq!(trail.resume(active, |_| true), None);
+            trail.opens(active, "next.cfg");
+            assert_eq!(trail.goes(active, false).as_deref(), Some("other.cfg"));
+        }
+    }
+
+    #[test]
     fn the_source_names_the_selection_only_for_its_game() {
         for which in [Which::Anno1800, Which::Anno117] {
             for name in ["[Content] Quays", "Quays.zip", "quay.cfg"] {
                 let from = Path::new("mods").join(name);
                 let path = from.display().to_string();
-                let own = Outside {
+                let mut own = Outside {
                     which,
                     from,
                     preview: Preview {
@@ -737,10 +983,11 @@ mod tests {
                     },
                     is_alone: false,
                     is_read: true,
+                    requested_from: None,
                     said: Vec::new(),
                     brings: 0,
                     reached: None,
-                    report_when_ready: false,
+                    report_when_ready: None,
                 };
                 assert_eq!(
                     source(Some(&own), Some(which)),
@@ -749,6 +996,18 @@ mod tests {
                 assert_eq!(source(Some(&own), Some(other(which))), None);
                 assert_eq!(source(Some(&own), None), None);
                 assert_eq!(source(None, Some(which)), None);
+                assert!(own.ready_for(Some(which)));
+                assert!(!own.ready_for(Some(other(which))));
+                own.is_read = false;
+                assert!(!own.ready_for(Some(which)));
+                for start in [Page::Assets, Page::Tools, Page::Extract] {
+                    own.requested_from = Some(start);
+                    assert!(own.should_open(start));
+                    assert_eq!(own.should_open(Page::Tools), start == Page::Tools);
+                    assert_eq!(own.should_open(Page::Extract), start == Page::Extract);
+                    own.requested_from = None;
+                    assert!(!own.should_open(start));
+                }
             }
         }
     }
