@@ -172,11 +172,14 @@ fn pulls(mesh: &Mesh, pose: &[Matrix], seconds: f64, found: &mut Stretch) {
 /// What is wrong with the *clip* on that *model*; None: nothing.
 fn moved(model: &Model, clip: &Clip, animations: &Animations, root: &Node) -> Option<String> {
     let Some(skeleton) = Skeleton::of(model) else {
-        return Some("the mesh has no joints".into());
+        return Some("mesh has no joints".into());
     };
     let Some(bound) = skeleton.bind(clip) else {
         let first = clip.tracks.first().map_or("", |own| own.joint.as_str());
-        return Some(format!("none of its {} tracks has a joint, {first}…", clip.tracks.len()));
+        return Some(format!(
+            "no matching joints for {} tracks, starting with {first}…",
+            clip.tracks.len()
+        ));
     };
     let mut found = Stretch::default();
     for time in 0..TIMES {
@@ -262,10 +265,10 @@ pub fn lines(
     };
     let mut lines = Vec::new();
     for (title, about, own) in [
-        ("Clips that do not fit", "the joints or the mesh do not go with what plays", moved),
-        ("Pictures that are almost black", "shipped so; what has them looks black", dark),
-        ("Very small pictures", "shipped so; what has them looks blurred", small),
-        ("In the color of the owner", "the color that is chosen for the player", dyed),
+        ("Animation compatibility warnings", "missing joints or excessive mesh deformation", moved),
+        ("Near-black textures", "the source texture is nearly black", dark),
+        ("Low-resolution textures", "limited source resolution can blur details", small),
+        ("Player-colored textures", "uses the selected player color", dyed),
     ] {
         if own.is_empty() {
             continue;

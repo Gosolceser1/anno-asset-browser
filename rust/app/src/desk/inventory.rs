@@ -42,7 +42,7 @@ fn written(entry: &Node) -> String {
     };
     let all = [entry].into_iter().chain(steps).flat_map(|own| &own.children).filter(is_place);
     let all: Vec<_> = all.map(|own| format!("{} = {}", own.name, own.text)).collect();
-    if all.is_empty() { "nothing, it stands as usual".into() } else { all.join(", ") }
+    if all.is_empty() { "Default transform".into() } else { all.join(", ") }
 }
 
 /// What the entry of a part names, and what it says itself. Nothing where the part comes from
@@ -73,7 +73,7 @@ fn materials(all: &[Material]) -> Vec<String> {
             Alpha::Opaque => "opaque".into(),
             Alpha::Mask(least) => format!("mask from {least:.3}"),
             Alpha::Blend => "blended".into(),
-            Alpha::Cut => "cuts a hole".into(),
+            Alpha::Cut => "cutout".into(),
         };
         let sides = if own.is_double_sided { " · double-sided" } else { "" };
         let kind = own.origin.prop.as_ref().map_or(String::new(), |own| format!("{own} · "));
@@ -96,8 +96,8 @@ fn state(parts: &[Part], missing: &[String]) -> Vec<String> {
     let mut lines = vec![
         format!("Package build status: {state}"),
         format!(
-            "Package components: {} placed · {files_lost} missing · {textures_lost} textures not \
-             in the game (nothing in their place)",
+            "Package components: {} placed · {files_lost} missing files · \
+             {textures_lost} missing textures",
             thousands(parts.len())
         ),
     ];
@@ -116,7 +116,7 @@ fn part(number: usize, own: &Part, archive: &str) -> [String; 6] {
         Kind::Prop => "prop",
     };
     let Place { position, rotation, scale } = own.place;
-    let mesh = if own.mesh.is_empty() { "(a flat picture)" } else { &own.mesh };
+    let mesh = if own.mesh.is_empty() { "(2D image)" } else { &own.mesh };
     let source = if own.prop.is_empty() { String::new() } else { format!("  ·  {}", own.prop) };
     [
         format!("#{number:03}  {kind}"),
@@ -138,7 +138,7 @@ pub fn lines(shelf: &Shelf, file: &str) -> Vec<String> {
     let mut lines = state(&all.all, &all.missing);
     let found = all.all;
     let many = thousands(found.len());
-    lines.push(format!("Placed parts ({many}), where they stand in the world:"));
+    lines.push(format!("Placed parts ({many}) and world transforms:"));
     let read = |cfg: &str| {
         let bytes = game.bytes(cfg).unwrap_or_default();
         Node::read(&String::from_utf8_lossy(&bytes))
@@ -160,13 +160,13 @@ pub fn lines(shelf: &Shelf, file: &str) -> Vec<String> {
             if first == at {
                 lines.extend(materials(&own.materials));
             } else {
-                lines.push(format!("    PRP materials: as at #{:03}", first + 1));
+                lines.push(format!("    PRP materials: same as #{:03}", first + 1));
             }
         }
         lines.push(String::new());
     }
     let cfgs: BTreeSet<&str> = found.iter().map(|own| &*own.cfg).chain([file]).collect();
-    lines.push("Assets of the game that show these .cfg files:".into());
+    lines.push("Assets of the game using these CFG files:".into());
     for cfg in cfgs {
         let all = shelf.catalogue.assets_of(cfg);
         if all.is_empty() {
@@ -212,7 +212,7 @@ mod tests {
         let steps = node("transformer", "", vec![step]);
         let own = node("config", "", vec![node("scale", "2", Vec::new()), steps]);
         assert_eq!(written(&own), "scale = 2, position.x = 1.5");
-        assert_eq!(written(&Node::default()), "nothing, it stands as usual");
+        assert_eq!(written(&Node::default()), "Default transform");
     }
 
     #[test]

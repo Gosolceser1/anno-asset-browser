@@ -66,7 +66,7 @@ impl What {
             Self::Source => "Source XML",
             Self::Needs { .. } => "Dependencies",
             Self::Changes => "Changes",
-            Self::Kit => "The game's kit",
+            Self::Kit => "Shared regional files",
             Self::Users => "Used by",
         }
     }
@@ -119,20 +119,20 @@ fn source(game: &Game, file: &str) -> Result<Read, String> {
     let is_plain = looks_like_text(&raw);
     if let Some((mut text, is_all)) = if is_plain { None } else { tagged::tree(&raw, TREE) } {
         if !is_all {
-            text += "\n… The preview stops here. Extract the file to read all of it.";
+            text += "\n… Preview truncated. Extract the file to view the full contents.";
         }
         let spans = colored::xml(&text);
-        let about = format!("{}   |   binary tags, values as bytes in hex", size(raw.len() as u64));
+        let about = format!("{}   |   Binary tags with hexadecimal values", size(raw.len() as u64));
         return Ok(Read { text, spans, about, files: Vec::new() });
     }
     if !is_text(file) && !is_plain {
         let (kind, long) = (ending(file), size(raw.len() as u64));
         let what = if kind.is_empty() { "this file".into() } else { format!(".{kind} files") };
         let text = format!(
-            "No preview for {what}\n{long}. Extract saves it as it is.\n\n{}",
+            "No preview for {what}\n{long}. Extract to save the original file.\n\n{}",
             as_bytes(&raw)
         );
-        let about = format!("{long}   |   its first bytes (4 KB at most), in hex and as letters");
+        let about = format!("{long}   |   Hex and text preview (up to 4 KB)");
         return Ok(Read { text, spans: Vec::new(), about, files: Vec::new() });
     }
     let (text, note) = readable(file, &raw);
@@ -197,7 +197,7 @@ fn needs(shelf: &Shelf, root: &str, deep: bool) -> Read {
     }
     let size_of = |file: &String| game.size(file).unwrap_or(0);
     let total: u64 = found.keys().map(size_of).sum();
-    let scope = if deep { "everything (with nested props)" } else { "what the .cfg names itself" };
+    let scope = if deep { "including nested props" } else { "direct CFG references" };
     let mut lines = vec![
         format!("Dependency summary for: {root}"),
         format!("Scope: {scope}"),
@@ -253,7 +253,7 @@ fn buildings(many: usize) -> String {
 /// What the game's buildings of that *region* are made of, the most used first: what a building of a
 /// mod can be made of to belong there.
 fn kit(shelf: &Shelf, region: Option<&str>) -> Result<Read, String> {
-    let region = region.ok_or("the region of this object is not known")?;
+    let region = region.ok_or("Unknown asset region")?;
     let files: Vec<File> = shelf
         .kit()?
         .of(region)
@@ -265,9 +265,9 @@ fn kit(shelf: &Shelf, region: Option<&str>) -> Result<Read, String> {
         })
         .collect();
     if files.is_empty() {
-        return Err(format!("no two buildings of the region {region} share a file"));
+        return Err(format!("No buildings in {region} share files"));
     }
-    let head = format!("What the game's buildings of the region {region} share:");
+    let head = format!("Files shared by buildings in {region}:");
     let files = used::in_order(files);
     let mut lines = vec![head];
     for own in &files {
@@ -281,7 +281,7 @@ fn kit(shelf: &Shelf, region: Option<&str>) -> Result<Read, String> {
 fn users(shelf: &Shelf, file: &str) -> Result<Read, String> {
     let all = shelf.kit()?.users(file);
     if all.is_empty() {
-        let text = "No building of the game uses this file.".into();
+        let text = "No buildings use this file.".into();
         let about = String::new();
         return Ok(Read { text, spans: Vec::new(), about, files: Vec::new() });
     }
@@ -292,7 +292,7 @@ fn users(shelf: &Shelf, file: &str) -> Result<Read, String> {
         size: Some(shelf.game.size(cfg).unwrap_or(0)),
         last: (*name).into(),
     });
-    let files = used::together("Buildings of the game", files.collect());
+    let files = used::together("Buildings", files.collect());
     Ok(Read { text: lines.join("\n"), spans: Vec::new(), about: String::new(), files })
 }
 
@@ -317,7 +317,7 @@ pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
             What::Kit => kit(&shelf, region.as_deref()),
             What::Users => users(&shelf, &file),
         }));
-        let broke = |_| Err("the app met something in it that it did not expect".to_string());
+        let broke = |_| Err("Unexpected error while reading file data".to_string());
         let read = read.unwrap_or_else(broke).unwrap_or_else(|why| Read {
             about: String::new(),
             text: format!("{UNREAD}: {why}"),

@@ -213,8 +213,7 @@ impl List {
         let (tree, rows) = (self.tree.borrow(), self.rows.borrow());
         let Some(&Row::Branch(at)) = rows.get(self.chosen.get()?) else { return None };
         let own = tree.as_ref()?.get(at)?;
-        own.has_no_model()
-            .then(|| format!("{}: a street is laid with Scene > Build on one ground", own.name))
+        own.has_no_model().then(|| format!("{}: Use Scene > Build mode to place streets", own.name))
     }
 
     /// The rows that are seen, as they are written.
@@ -1213,7 +1212,9 @@ mod tests {
         assert_eq!((own.picked(), own.why_not()), (vec!["data/Mill.cfg".into()], None));
         // One without a file says so and opens nothing.
         assert_eq!(own.press(at(2), &PLACE, 25, false), None);
-        assert!(own.why_not().unwrap().starts_with("Road: a street is laid"));
+        assert!(
+            own.why_not().unwrap().starts_with("Road: Use Scene > Build mode to place streets")
+        );
         assert!(own.picked().is_empty() && own.section_at(at(2), &PLACE, 25).is_none());
         assert_eq!(own.counted(), "6 buildings · 1 chain");
     }
