@@ -4378,3 +4378,63 @@ with vertex heights from 1.921875 to 16.875 metres. The closed edges and
 new intersections distinguish this from counting original vertices in a
 half-open square above. No gameplay crop, runtime level or on-screen result
 is asserted. The reader rejects Anno 117 before looking for a page.
+### Ordinary ground under Violins 137598, scene sampling and relief
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+PROVEN for the installed Anno 1800 data and the viewer's CPU path only.
+The 20:07:53 run reports 179 objects and 220 street tiles. The 57 tiles
+refer to a cart route. They do not measure the width of this scene.
+Its 2,125 ground samples include 737 with GroundType None. That tag drives
+plant scattering. It is not a construction rule.
+
+1. In app/src/on_ground.rs the scene collects land plots, streets, enabled
+   work tiles and trees, fills their convex hull and uses OF_PLOT. In
+   app/src/land.rs the padding is grown + ROUNDS × half = 5 m per side.
+   The square width is the larger tile span plus twice that padding and
+   the start on each axis is its lowest tile edge minus the padding.
+   Starting at 64 m, double the cached width until both endpoints on both
+   axes fit in ±half that width. Each width has its own selected origin.
+   Piece::cut maps scene (x,z) to island (x,z) + start of the cached
+   square + half its width on both axes. The model stands on a flat plane,
+   while paint and plants sample their real island positions.
+2. files/src/land_place.rs excludes a square if any sampled height is
+   nonpositive. It only penalizes a steep cell, using the viewer's weight
+   0.001. Steep means max(abs(H(x+1,z)-H(x,z)), abs(H(x,z+1)-H(x,z)))
+   exceeds 64 raw coarse steps at metre centres. Flat cells use the
+   regional frequency of the visible diffuse map divided by the largest
+   frequency, floored at 0.001. The square score is exp(mean(log(weight))).
+   These are viewer choices. There is no test here of whether a factory,
+   road or farm module may occupy its actual cells.
+3. Installed Moderate_l_08.a7m has rd3d.data Terrain/CoarseHeightMap/map
+   and gamedata.data GameSessionManager/TerrainManager/HeightMap/HeightMap,
+   each 641 × 641 signed 16-bit samples. At each metre centre (x+.5,z+.5)
+   in BOTH squares below, abs(coarse - 2 × session) <= 1 at [2x+1,2z+1].
+   This equality within one step does not hold across the whole island.
+   MaterialIDs2 has 320 × 320 words and MaterialAlphas2 640 × 640 words.
+   At each centre use word [x,z] and [2x+1,2z+1] respectively. Sum each
+   material's matching five-bit shares across the six slots, divide by
+   31 and take the topmost reaching half, else the largest. This tests
+   the selection score, not the final fragment colour. GroundType below
+   uses Land::ground separately at those same centres.
+
+| Cached square, metres | Island centre | Coarse min to max | Steep | GroundType None | Dominant m_mountain_01 |
+|---|---|---|---:|---:|---:|
+| 64 from [123,63] | [155,95] | 128 to 1526 | 5 | 154 | 3 |
+| 128 from [64,61] | [128,125] | 6 to 7551 | 3094 | 3652 | 1557 |
+| Central 60 of the 128 | [128,125] | unmeasured | 1104 | 1178 | 585 |
+
+Across the four possible integer and half-integer grid phases combined,
+the 64 m square has only 594 None samples. The 737 reported on distinct
+hull tiles point to the larger cache. INFERRED for this particular frame
+because the cache hit did not print the key or per-object coordinates.
+The largest square wholly free of the viewer's steep flag inside the
+128 m crop is 65 m ending at inclusive [188,125]. A demand that all 128 m
+pass even this proxy would reject useful smaller spans. Check the actual
+occupied cells separately from unused padding and cache capacity.
+
+UNKNOWN here are the construction mask and valid slope rules per ground
+class. WorldManager/Water and RiverGrid each have 12,800 bytes of bits on
+this island. Their mere presence does not identify all buildable cells.
+Do not use material colour, GroundType or the viewer's steep threshold as
+a game restriction. Mine slots and water buildings require their own
+eligibility and elevation. No change to selection or rendering in this check.
