@@ -30,12 +30,18 @@ as standalone queries. The version is the tool's Rust package version. Use the
 commit in `DOWNLOAD.txt` to identify the source. The viewer runs without the
 legacy `keep_working` hook.
 
-`anno_bench compare` checks opacity separately from RGB in RGBA PNGs and 32-bit
-TGAs with eight attribute bits. Zero attribute bits mean the fourth byte is padding.
-The comparison counts each changed pixel once. When opacity differs, `--out`
-adds a fourth panel showing the opacity difference in grey. PNG transparency
-specified by a `tRNS` chunk is currently ignored. For leak tests a missing sample
-after the model appears makes the measurement incomplete.
+`anno_bench compare` returns 1 when RGB or opacity differs. It reports them separately
+and counts each changed pixel once in the total. When opacity differs, `--out` adds
+a fourth panel showing the opacity difference in grey. RGBA PNGs and 32-bit TGAs
+with eight attribute bits supply opacity directly. With zero attribute bits the
+fourth TGA byte is padding.
+
+**The v0.0.20 download ignores PNG transparency keys.** Builds from `3bab6cc5`
+onward read the `tRNS` key in 8-bit truecolor RGB PNGs. Exact matches in all three
+channels are transparent. Other pixels are opaque. A keyed image compares equal
+to an RGBA image with the same colors and matching opacity.
+
+For leak tests a missing sample after the model appears makes the measurement incomplete.
 
 ## What each one is for
 

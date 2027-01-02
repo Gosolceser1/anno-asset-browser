@@ -19,9 +19,11 @@ const USAGE: &str = "\
 Pictures are .tga files as the program writes them with --check, or .png files.
 
     anno_bench compare <a> <b> [<a> <b> ...] [--out <picture.png>]
-        exit 1 if RGB or alpha differs. RGB is opaque unless alpha is supplied (RGBA PNG or
-        32-bit TGA with 8 attribute bits). Counts, differences over 12 of 255 and maxima are
-        separate. Shows a, b, RGB difference and, if changed, alpha in grey. Differences use 8x.
+        exit 1 if RGB or alpha differs. For 8-bit truecolor PNGs, a tRNS key makes exact RGB
+        matches transparent and all other pixels opaque. RGBA PNGs and 32-bit TGAs with 8
+        attribute bits supply alpha directly. Other RGB pixels are opaque.
+        Reports RGB and alpha counts, differences over 12 of 255 and maxima separately.
+        Shows a, b, RGB difference and, if changed, alpha in grey. Differences use 8x.
     anno_bench sheet <out.png> <a,b,...> [<row> ...] [--wide <pixels>]
         pictures side by side, one word a row, each made so wide (512)
     anno_bench distances <exe> <game folder> <cfg> <folder> --switch \"<words>\"
