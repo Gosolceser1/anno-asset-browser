@@ -25,6 +25,8 @@ const SIZES: (u64, &str) =
 const WAY: (u64, &str) =
     (0x1_40D6_13BE, "f30f104010f30f5e05????????f30f5905????????f3480f2cc04805????????");
 const REST: (u64, &str) = (0x1_40D6_0859, "ba????????488b4940e8????????4863c84803d9");
+// CreateWorker advances the initial delay between workers in the new batch. See free-area.md.
+const STAGGER: (u64, &str) = (0x1_40D5_F750, "4181c4????????4883ad90010000014c8b7d80");
 const FALLS: (u64, &str) =
     (0x1_41E9_3529, "f3480f2ac00f28c8f30f590d????????f30f59c8f30f5cd1f3410f5fd0");
 const LIES: (u64, &str) = (0x1_41E9_3569, "f30f593d????????440f28e1f3410f59c0f3450f5ce2");
@@ -44,6 +46,17 @@ pub struct Felling {
 }
 
 impl Felling {
+    /// Initial spacing in milliseconds. Do not use the return rest for this.
+    pub fn stagger(game: &Game) -> Option<f64> {
+        if game.which != Which::Anno1800 {
+            return None;
+        }
+        let program = Program::open(&game.exe()).ok()?;
+        let [raw] = written(&program, STAGGER.0, STAGGER.1, [3])?;
+        let delay = i32::from_le_bytes(raw);
+        (delay > 0).then_some(f64::from(delay))
+    }
+
     /// None: another game, or not found in the exe.
     pub fn read(game: &Game) -> Option<Self> {
         if game.which != Which::Anno1800 {
@@ -97,6 +110,7 @@ mod tests {
         // Slowly at first, and faster and faster.
         assert!(own.leans(400.0) < own.leans(800.0) / 3.9 && own.leans(800.0) < own.leans(1200.0));
         assert_eq!(own.way(9.0), 31999.0); // 9 / 0.3 is a little less than 30 in the numbers of the exe
+        assert_eq!(Felling::stagger(&game), Some(2000.0));
         assert!(own.way(11.0) > own.way(9.0));
     }
 }

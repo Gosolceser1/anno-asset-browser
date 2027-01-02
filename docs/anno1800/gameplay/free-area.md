@@ -77,6 +77,76 @@ if no free tiles are queued: workers *= 2? (the list at +0x70 == +0x78 doubles t
 worker i starts at now + 2000 ms * i + random(0..WorkerPause)
 ```
 
+**First dispatch, confirmed 2027-01-01 by shows (Codex desktop, Astra, Extra High).**
+The last line gives the earliest time the worker can leave. The clock starts here
+when the game creates workers, which need not coincide with placing a building.
+In `CreateWorker` at 0x140d5f3c0, for a new batch indexed from zero, the deadline
+in milliseconds is
+`creation clock + i × stagger + floor(random_word × (P + 1) / 2^32)`.
+For zero P the random term is zero. The setting P is WorkerPause, read at
+0x14224767f–0x14224768d into FreeAreaProductivity +0x30 (find the WorkerPause
+string and `4D 8D 45 30`). The integer draw uses the low 32 bits of this time.
+The instruction `41 81 C4 D0 07 00 00` at 0x140d5f750 adds 2000 ms after
+each new worker. Find the loop after the CreateWorker text. At 0x140d5f6c5
+through 0x140d5f6fd the game reads P, draws a delay in [0,P], stores the deadline at
+worker +8 and initializes the state to zero. The clock comes from the current
+context +0x518, otherwise the global time +100 ms (`48 83 C3 64`).
+
+In TickWorker, 0x140d6056a through 0x140d605b3 compare that deadline with the same
+clock and promote state 0 to 1 only when due and enabled. Find the deadline load
+`4C 8B 4F 08` before the state switch and the write `C7 07 01 00 00 00`.
+TickWorkerSimple handles state 1 on its own update. It can call the target picker
+at 0x140d5f96a. The picker compares the target count with the current count
+at 0x140d60c08 (`39 43 20 7E 7C`) and tests the tree map for an empty site
+when below target. In the viewer `app/src/areas.rs` distinguishes new Build
+sites from the established forest preview. The trigger relative to placement,
+the exact tick spacing and initial world tree map remain UNKNOWN.
+
+**From new ground to normal work, confirmed 2027-01-01 by shows (Codex desktop,
+Astra, Extra High).** On the ordinary path without item bonuses or a world
+override, `InitializeForestMinTreeAreaPercent` at +0x38 sets a threshold,
+not a limit. Find its reader from that name at 0x142247696, after
+`4D 8D 45 38`. At 0x140d5debe–0x140d5dedc (`F3 0F 2C C8 0F AF 4B 38`)
+the threshold is the integer quotient of
+`trunc(NeededAreaPercent) × InitializeForestMinTreeAreaPercent × circle tile count`
+by 10000. This counts the full circle, including the building. The path through
+0x140d5deb8 (`45 89 75 20`) can instead zero the threshold if setup +0x93
+is set. That setup is absent from the viewer's scene.
+
+CreateWorker rounds the product of worker count and productivity up at
+0x140d5f453, takes at least zero, then adds AdditionalWorkerForForestation
+(setting +0x2c, `41 03 4F 2C` at 0x140d5f46d) while below the threshold.
+At 0x140d5f794 and 0x140d5f7d0 it clears worker +0x10 within the required
+count and sets it on excess workers (`43 C6 44 08 10 01`). This stops new
+dispatches for the extras. No clearing queue is supplied in the new-ground
+preview. At or above the threshold, the picker branches at 0x140d60c0b
+straight to 0x140d60c89, which returns the selected location. It no longer
+checks for a tree there. At the destination, 0x140d60750 calls the tree map
+(`E8 4B 38 B7 FF`). An empty eligible slot still admits planting. A tree
+instead goes through the growing check at 0x140d60762 (`E8 69 5B B7 FF`).
+
+In the viewer's `grove_1800.rs` the time origin is creation of the workers
+on the scene animation clock. From their initial deadlines, an outbound trip
+takes T = trunc(f32(f32(radius / speed) × milliseconds per second)) + overhead.
+Find the division and multiplication after `F3 0F 10 40 10` at 0x140d613be.
+`felling_1800.rs` reads these operands and the initial stagger from the exe.
+At an empty slot, state 5 (`C7 07 05 00 00 00` at 0x140d607b3) waits
+trunc(P / 2) ms. State 6 (`C7 07 06 00 00 00` at 0x140d60827) then permits
+PlantTree. The call at 0x140d60187 (`E8 14 43 B7 FF`) supplies the GrowingTime
+G and a zero sixth argument. The zero branch at 0x1408d47c0 (`74 1D`) uses
+start = planting time − draw(0, trunc(G / 2)), duration = G + a second such
+draw. Before planting, the tree is hidden. After planting its scale is
+final size × clamp((now − start) / duration, 0, 1). The return takes T again,
+followed by a rest drawn from the exe minimum through P.
+
+**Preview limitations.** The session seed, choice among available slots,
+overlap partition, absence of map trees and the half-hour schedule are show
+choices. The viewer makes no claim to game tick alignment, saved-game replay
+or planting clips. It shows the tree appearing and growing and schedules
+the existing felling clips separately. After the schedule the last trees
+continue to grow. The scene's optional `buildSeconds` stores elapsed preview
+time. It does not describe an Anno save file.
+
 ## Simple worker (`TickWorkerSimple` 0x140d5f820)
 
 1. Pick a tile: one queued in the free-tile list, otherwise `sub_140d60a00`; walk there (trip time below).
@@ -364,8 +434,10 @@ calls slot 3 at 0x1420eb572 (`FF 50 18`). In table 0x1452c16f0 this is
 0x1420eb310. It copies the parent's byte at +0x5e at 0x1420eb3b6
 (`0F B6 47 5E 88 43 5E`). Without a parent, 0x1420eb49f zeroes EDI
 (`33 FF C6 43 10 00`) and 0x1420eb4f2 clears the eight bytes at +0x58
-(`48 89 7B 58 48 89 7B 60`). The tag read at 0x1420eb855 writes to
-+0x5e (`4D 8D 46 5E`). Street record builder 0x140c68160 takes its
+(`48 89 7B 58 48 89 7B 60`). **Correction, shows (Codex desktop, Astra, Extra High),
+2027-01-01.** At 0x1420eb855 the code loads the IsGroundDecal name.
+The call at 0x1420eb85f (`E8 2C C5 F8 FD`) reads it into +0x5e
+(`4D 8D 46 5E`). Street record builder 0x140c68160 takes its
 low bit at 0x140c68446 (`41 0F B6 46 5E 24 01`), shifts it twice while
 adding railway and road flags, and stores the combined byte at 0x140c68465
 (`88 55 2B`, record starts at rbp−9 per 0x140c68532).

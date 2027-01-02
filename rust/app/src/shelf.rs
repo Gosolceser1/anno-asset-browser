@@ -488,6 +488,18 @@ impl Shelf {
         goes: &[(Actor, Place)],
         picks: Picks,
     ) -> Result<Model, String> {
+        self.edited_scene(stands, (streets, trees), &[], goes, picks)
+    }
+
+    /// The same, retaining which sites started bare in Build across scene refreshes.
+    pub fn edited_scene(
+        &self,
+        stands: &[Stand],
+        (streets, trees): (&Tiles, &Trees),
+        fresh: &[Option<f64>],
+        goes: &[(Actor, Place)],
+        picks: Picks,
+    ) -> Result<Model, String> {
         let one = |own: &Stand| {
             let opening = cast::opening(&own.cfg, &self.game, &self.catalogue);
             (own.clone(), opening)
@@ -495,8 +507,11 @@ impl Shelf {
         let mut all: Vec<_> = stands.iter().map(one).collect();
         self.lays_the_ground(&mut all);
         let hands = field_workers::in_scene(self, stands);
-        let out =
-            if picks.area { areas::in_scene(self, &mut all, streets, goes) } else { Vec::new() };
+        let out = if picks.area {
+            areas::in_scene(self, &mut all, streets, fresh, goes)
+        } else {
+            Vec::new()
+        };
         // Nobody works at a ruin.
         let own: &[&[_]] = if picks.is_ruin { &[] } else { &[&hands, &out] };
         let goes = [&[goes], own].concat().concat();

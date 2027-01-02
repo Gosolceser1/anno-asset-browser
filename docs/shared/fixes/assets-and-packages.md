@@ -544,6 +544,50 @@ each with the spot that it needs itself, the ground it works on, and the fertili
   game's own scripts, gives the kind (+0x12) only if `SnapsToSlot` (+0x10) is set, else 0; the part is read by 0x14282d9f0
   there and by 0x1420d13f0 in Anno 1800, into the same places. Found again by the text `GetNeededSlotType`. Our program does
   not read the exe for it. The place where the game compares the kind of a building with that of the ground was not read.
+  **Anno 1800 reader only, confirmed 2027-01-01 by shows (Codex desktop, Astra, Extra High).**
+  In the installed 430808600-byte executable dated 2026-11-26 the Slot reader above takes
+  `SnapsToSlot` at +0x10 (`0x1420d1415 4D 8D 45 10` prepares its destination), writes the
+  `SlotType` word at +0x12 (`0x1420d1578 66 45 89 65 12`), then reads `WorkArea` at +0x14,
+  `AutoChangeVariation` at +0x18, `HighlightOnSelection` at +0x19, `SlotCategoryName` at +0x1c,
+  `WorkAreaPathSnapDummy` at +0x20 (`0x1420d1602 E8 09 FE FC FF` calls the string reader),
+  `WorkAreaSupportsLogistic` at +0x28 and `WorkAreaStayVisibleWithoutSnapPartner` at +0x29.
+  Find this reader by the two dummy and visibility tag names. The viewer reads settings in
+  `whole_building.rs`. These offsets do not establish the placement test.
+
+  **Mine package and viewer handoff, partly traced by shows (Codex desktop, Astra, Extra High),
+  2027-01-01.** Installed Anno 1800, no mods. Reproduce with `1800 asset` for the IDs below,
+  `Chains::whole_with` with default additions and `Markers::read` on each distinct CFG.
+
+  1. Advanced Weapons 500029 starts with Iron 1010305 and Coal 1010304. Light Bulbs 500017
+     stage 2 (zero-based) also uses Coal. Its stage 0 Sand Mine 1010560 is coastal with
+     no Slot property in this asset. Both ore buildings inherit SnapsToSlot from SlotFactoryBuilding7.
+  2. Coal requests Coal and WorkArea 1010542, which itself requests WorkAreaCave. Iron requests
+     Iron and 1010543, which requests WorkAreaMountain. The two corresponding carriers 100419
+     and 1000253 each use the same CFG as their respective work area, name `mining_mountain`
+     for both the path snap and Bézier start and set TransformOnlyStartPoint. The work areas
+     both name `mining_rail_01.cfg`. Coal slot 1010500 names `workareapath` and sets
+     AutoChangeVariation. A CFG name alone cannot identify the role or recover the curve.
+  3. All nine distinct files tested shipped (three Coal looks, Iron, two galleries, rail,
+     moderate blocker and Sand). In local XYZ the three Coal `mining_ground` markers are
+     (0.5,0,0), Iron (0.547051,0.06324143,0.02491695). Gallery `mining_mountain` is
+     (1.295553,1.535034,-0.3575808) for Coal and (-0.6158457,0.1837871,0) for Iron.
+     Both mines and the blocker have two BuildBlocker outlines, x ±1.5 z ±1.5 and
+     x [1.5,6.5] z ±2.5. Coal middle, left, right and Iron have distinct `transporter_spawn`
+     XZ positions (-1.195364,-1.013308), (-1.183197,-1.323402), (-1.156686,-1.275362),
+     (-1.297808,-0.2828447). None is a world placement.
+  4. **MISSING in the viewer.** `whole_chain.rs` supplies `Stage.whole.stands_on`, but
+     `chain_scene::kinds` passes only GUID and first look to `furnished`, which starts with
+     a default stand and handles modules. The road code transforms `transporter_spawn`
+     and mirrors X in `gate`. It has no companion stand or gallery path to reserve.
+     `desk/whole.rs` displays the required spot and second piece. In Build,
+     `desk/building.rs` supplies a caption and `desk/town.rs` checks grid snap and
+     `Piece::may_be` without enforcing a matching free island slot. For a single object
+     `files/src/mounts.rs` reports an indexed path CFG as lacking a curve.
+  5. **UNKNOWN here.** Island pair selection, transform, variation, occupied or invalid
+     placement response, how the road reaches a placed package and what drives running
+     gallery feedback. Zero island or visual tests in this probe. Keep mine curves separate
+     from Railway streets in Electricity.
+
 - The spots told are all of the same kind, each with the regions that it names. The region is no rule: spot 1010507 (GoldOre)
   says Moderate, and the sets of spots of the New World name it (`MineSlotSet` 141561, 141557, 141559), where the gold mine
   101311 stands. In Anno 117 the spots name no region. Spots of the kind `Random` are left out: what they become is not in the asset.

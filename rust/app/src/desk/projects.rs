@@ -69,6 +69,7 @@ impl State {
             starts: None,
             stands: Vec::new(),
             floor: super::scenes::Floor::default(),
+            fresh: Vec::new(),
             carts: None,
             is_wider: false,
             with: super::farms::With::of(&self.now.get().wishes),

@@ -238,6 +238,50 @@ fn stands(game: &Game, area: &Area, dice: &Dice, free: &[Tile]) -> Wood {
     }
 }
 
+/// The first planting on empty land in an Anno 1800 show. No items or map setup overrides.
+fn first_wood(
+    game: &Game,
+    areas: &Areas,
+    own: &Fells,
+    free: &[Tile],
+    dice: &Dice,
+    placed: f64,
+) -> Option<Wood> {
+    use anno_files::work_area::Needed;
+    let area = own.area;
+    let trees = area.trees.iter().find(|own| !own.objects.is_empty())?;
+    let Some(Does::Of1800(works, rule)) = working(game, area, Some(trees)) else {
+        return None;
+    };
+    let Needed::Percent(percent) = area.needed? else { return None };
+    let [extra, cover] = works.forestation?;
+    let planted = Planted::read(game)?;
+    if !planted.plants(&area.kind) || works.pause < rule.rest {
+        return None;
+    }
+    let taken = |point| !free.iter().any(|tile| tile.middle == point);
+    let count = areas.counted(area, is_whole(&own.markers)?, taken, &[])?;
+    let target = (percent as usize).checked_mul(cover)?.checked_mul(own.tiles.len())? / 10_000;
+    let base = (works.workers as f32 * count.productivity as f32).ceil() as usize;
+    let workers = if target > 0 { base.checked_add(extra)? } else { base };
+    let stagger = felling_1800::Felling::stagger(game)?;
+    let trip = rule.way(area.radius);
+    let start = grove_1800::Planting { workers, base, target, stagger, trip, placed };
+    let task = task(area)?;
+    let grove = |tiles| {
+        let own = start.first(tiles, works, rule, task, dice);
+        let first = own.lives.iter().filter_map(|own| own.life.planted).min_by(f64::total_cmp);
+        tells(&format!(
+            "Build {}: {tiles} sites, threshold {target}, {workers} then {base} workers, step {stagger} ms, \
+             trip {trip} ms, first {first:?} ms on scene clock, placed at {placed} s. \
+             NOT DRAWN: planting clips. No simulation tick rounding.",
+            area.guid,
+        ));
+        Some(own)
+    };
+    Some(wood(&planted, trees, free, dice, grove))
+}
+
 /// Who goes out to these trees and fells them, or gathers what they have.
 fn fellers(shelf: &Shelf, area: &Area, markers: &Markers, wood: &Wood) -> Vec<(Actor, Place)> {
     if wood.felled.is_empty() {
@@ -369,6 +413,7 @@ pub fn in_scene(
     shelf: &Shelf,
     all: &mut [(Stand, Opening)],
     streets: &Tiles,
+    fresh: &[Option<f64>],
     goes: &[(Actor, Place)],
 ) -> Vec<(Actor, Place)> {
     let game = &shelf.game;
@@ -384,6 +429,11 @@ pub fn in_scene(
         return Vec::new();
     }
     let one = |(at, stand)| Fells::of(game, areas, at, stand);
+    let is_new = |own: &Fells| {
+        game.which == Which::Anno1800
+            && fresh.get(own.at).is_some_and(Option::is_some)
+            && own.area.plants == Some(true)
+    };
     let fells: Vec<Fells> = there_are.iter().enumerate().filter_map(one).collect();
     let on_street = laid_on(game.which, streets, |guid| match shelf.streets()? {
         Streets::Anno1800(own) => own.blocks_work_area(guid),
@@ -411,13 +461,24 @@ pub fn in_scene(
                 let (far, mine) = (x.hypot(z), a.hypot(b));
                 let is_nearer =
                     far < mine - 1e-6 || (far - mine).abs() <= 1e-6 && other.at < own.at;
-                is_nearer && other.tiles.iter().any(is_near)
+                let theirs = if is_new(own) == is_new(other) { is_nearer } else { is_new(own) };
+                theirs && other.tiles.iter().any(is_near)
             };
             free.retain(|tile| !is_theirs(tile));
         }
         // Two of a kind do not fell in step.
-        let dice = Dice::of(&format!("{} {}", middle.cfg, own.at));
-        let wood = stands(game, own.area, &dice, &free);
+        let seed = format!("{} {}", middle.cfg, own.at);
+        let wood = if is_new(own) {
+            let Some(placed) = fresh[own.at] else { continue };
+            let Some(wood) = first_wood(game, areas, own, &free, &Dice::fixed(&seed), placed)
+            else {
+                tells(&format!("NOT FOUND: initial planting data for {}", own.area.guid));
+                continue;
+            };
+            wood
+        } else {
+            stands(game, own.area, &Dice::of(&seed), &free)
+        };
         let who = fellers(shelf, own.area, &own.markers, &wood);
         goes.extend(who.into_iter().map(|(one, _)| (one, middle.place())));
         let opening = &mut all[own.at].1;
@@ -644,7 +705,7 @@ mod tests {
                 let there_are = [stand(40.0, -30.0, 90.0), stand(48.0, -30.0, 0.0)];
                 let none = |own: &Stand| (own.clone(), Opening::default());
                 let mut all: Vec<_> = there_are.iter().map(none).collect();
-                let goes = in_scene(&shelf, &mut all, &Tiles::new(), &[]);
+                let goes = in_scene(&shelf, &mut all, &Tiles::new(), &[], &[]);
                 let mut trees: Vec<[f64; 2]> = Vec::new();
                 for (stand, opening) in &all {
                     // One tile has many in turn: a tree, its stump and the next one.
@@ -698,7 +759,7 @@ mod tests {
                 longest = longest.max(from.elapsed().as_secs_f64() * 1000.0);
                 let none = |own: &Stand| (own.clone(), Opening::default());
                 let mut all: Vec<_> = whole.stands.iter().map(none).collect();
-                in_scene(&shelf, &mut all, &streets, &whole.goes);
+                in_scene(&shelf, &mut all, &streets, &[], &whole.goes);
                 let trees = all.iter().flat_map(|(stand, own)| {
                     let at = |mount: &Mount| {
                         let [x, _, z] = mount.place.position;
@@ -739,7 +800,7 @@ mod tests {
         let stand = Stand { cfg: hut.files[0].clone(), ..Stand::default() };
         let positions = |streets: &Tiles| {
             let mut all = [(stand.clone(), Opening::default())];
-            in_scene(&shelf, &mut all, streets, &[]);
+            in_scene(&shelf, &mut all, streets, &[], &[]);
             let position = |own: &Mount| {
                 let [x, _, z] = own.place.position;
                 there(&stand, [x, z]).map(f64::to_bits)
@@ -753,6 +814,32 @@ mod tests {
         assert_eq!((bare.len(), beside.len()), (196, 180));
         assert!(beside.is_subset(&bare));
         assert_eq!(positions(&Tiles::new()), bare);
+        let mut new = [(stand.clone(), Opening::default())];
+        let actors = in_scene(&shelf, &mut new, &Tiles::new(), &[Some(0.)], &[]);
+        let lives = &new[0].1.lives;
+        println!("{} actors for the later felling trips", actors.len());
+        assert_eq!(lives.len(), new[0].1.mounts.len());
+        let seen =
+            |at| lives.iter().filter(|(_, life)| life.stands(at) != crate::figure::GONE).count();
+        assert_eq!(seen(0.), 0);
+        assert_eq!(seen(36.998), 0);
+        assert!(seen(60.) > 0 && seen(60.) < lives.len());
+        assert!(seen(1800.) > 40 && seen(1800.) <= bare.len());
+        assert_eq!(seen(3600.), seen(1800.));
+        println!("Initial trees at 0, 60, 1800 s: {}, {}, {}", seen(0.), seen(60.), seen(1800.));
+        for placed in [500., -60.] {
+            let mut shifted = [(stand.clone(), Opening::default())];
+            in_scene(&shelf, &mut shifted, &Tiles::new(), &[Some(placed)], &[]);
+            let now = &shifted[0].1.lives;
+            assert_eq!(now.len(), lives.len());
+            for (index, tree) in now {
+                for age in [0., 36.998, 60., 450., 1800.] {
+                    if placed + age >= 0. {
+                        assert_eq!(tree.stands(placed + age), lives[index].stands(age));
+                    }
+                }
+            }
+        }
     }
 
     #[test]
