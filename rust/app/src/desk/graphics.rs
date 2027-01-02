@@ -1,6 +1,6 @@
 //! The panel "Graphics settings": the options menus of the game that have to do with the picture,
 //! row by row as the game has them, with the levels of its engine.ini (graphics.rs). That file is
-//! never written. A row that does nothing in this program is grey and says why.
+//! never written. Grey rows cannot be changed individually in this panel.
 use std::cell::{Cell, RefCell};
 use std::ptr::null_mut;
 use std::sync::Arc;
@@ -29,15 +29,15 @@ const HELP: i32 = 300;
 const PICTURE: i32 = 300;
 const V_SYNC: &str = "VSync";
 const PRESET: &str = "GraphicsQuality";
-/// Those whose levels do something here, and those that do it only for Anno 1800.
+/// Choices the panel lets the user adjust individually.
 const DOES: [&str; 5] = ["ViewDistance", "Shadow", "Lighting", "AntiAlias", "Texture"];
 const DOES_1800: [&str; 2] = ["Water", "Shader"];
 
 const READS: &str = "Reading the options of the game …";
 const NO_GAME: &str = "Choose a game first.";
 const RESET: &str = "As in the game";
-const START: &str = "The levels start as they are in the game. Its own file is never changed. \
-                     Grey: does nothing in this app yet.";
+const START: &str = "Changes apply only to this app. Grey settings cannot be adjusted individually. \
+                     Point to a setting to see how the app uses it.";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act {
@@ -66,7 +66,13 @@ pub struct GraphicsPanel {
     reads: Cell<Option<Which>>,
 }
 
-/// Why a row does nothing here; None: it does.
+/// A preset or reset can also change the field workers and, in Anno 117, other people.
+fn reload_levels(which: Which, number: impl Fn(&str) -> Option<f64>) -> Vec<Option<f64>> {
+    let extra = (which == Which::Anno1800).then_some(DOES_1800).into_iter().flatten();
+    DOES.into_iter().chain(extra).chain(["Feedback"]).map(number).collect()
+}
+
+/// Why the panel keeps a row read-only.
 fn why_off(option: &str, which: Which) -> Option<&'static str> {
     let own = option.to_lowercase();
     let is_one = |names: &[&str]| names.iter().any(|name| own.contains(name));
@@ -74,24 +80,37 @@ fn why_off(option: &str, which: Which) -> Option<&'static str> {
     if does || [V_SYNC, PRESET].contains(&option) {
         return None;
     }
-    Some(
-        if is_one(&["dlss", "xess", "fsr", "upscaling", "framegen", "reflex", "xell", "antilag"]) {
-            "This app draws every picture itself and at full size: it has no upscaling and makes \
-         no pictures between two others."
-        } else if is_one(&["raytracing"]) {
-            "This app has no ray tracing."
-        } else if own == "posteffects" && which == Which::Anno1800 {
-            "In normal play the game switches only its light shafts with this. They come from the sky \
-         around the sun, and this app shows no sky behind an object."
-        } else if is_one(&["windowmode"]) {
-            "Not connected here. F11 fills the screen."
-        } else if is_one(&["resolution", "adapter", "gamma", "fps", "hdr", "colorblind", "sun"]) {
-            "Not built in this app."
-        } else {
-            "Does nothing here yet: what its levels change in the engine of this game is not proven \
-         yet."
-        },
-    )
+    Some(if option == "Feedback" && which == Which::Anno117 {
+        "Graphics presets can change how many workers appear in fields and which optional \
+             people appear around buildings. Crowds cannot be adjusted separately here."
+    } else if option == "Feedback" && which == Which::Anno1800 {
+        "Graphics presets can change how many workers appear in fields. The app does not \
+             use Feedback Quality to thin out people around buildings."
+    } else if option == "Object" {
+        "The app uses View Distance when choosing how much detail to draw. It does not \
+             apply Object Quality as a separate setting."
+    } else if option == "Water" && which == Which::Anno117 {
+        "The app uses Lighting Quality for water reflections. It does not apply Water \
+             Quality separately."
+    } else if option == "Terrain" {
+        "The app does not use Terrain Quality when drawing the ground."
+    } else if is_one(&["reflex", "xell", "antilag"]) {
+        "The app does not support this low latency mode."
+    } else if is_one(&["framegen"]) {
+        "The app draws each frame itself without frame generation."
+    } else if is_one(&["dlss", "xess", "fsr", "upscaling"]) {
+        "The app draws at full size without upscaling."
+    } else if is_one(&["raytracing"]) {
+        "This app has no ray tracing."
+    } else if own == "posteffects" && which == Which::Anno1800 {
+        "The app does not use Post-Processing to switch light shafts on or off."
+    } else if is_one(&["windowmode"]) {
+        "Press F11 to switch between windowed and full screen."
+    } else if is_one(&["resolution", "adapter", "gamma", "fps", "hdr", "colorblind", "sun"]) {
+        "This display setting cannot be changed in this panel."
+    } else {
+        "This setting is read-only in the app."
+    })
 }
 
 /// What is not as in the game of a row that works.
@@ -296,9 +315,7 @@ impl State {
     fn changes(&self, change: impl FnOnce(&mut Graphics)) {
         let Some(shelf) = self.shelf() else { return };
         let (is_other, name, written) = with(&shelf, |own| {
-            let levels = |own: &Graphics| {
-                (DOES.map(|name| own.number(name)), DOES_1800.map(|name| own.number(name)))
-            };
+            let levels = |own: &Graphics| reload_levels(own.which, |name| own.number(name));
             let before = levels(own);
             change(own);
             let is_other = levels(own) != before;
@@ -550,9 +567,26 @@ mod tests {
         assert!(why_off("Water", old).is_none());
         assert!(why_off("UpscalingIndex", new).unwrap().contains("upscaling"));
         assert!(why_off("Raytracing", new).unwrap().contains("ray tracing"));
-        assert!(why_off("Water", new).unwrap().contains("not proven"));
+        assert!(why_off("Water", new).unwrap().contains("Lighting Quality"));
         assert!(why_off("Texture", old).is_none() && why_off("Texture", new).is_none());
         assert!(why_off("Posteffects", old).unwrap().contains("light shafts"));
         assert!(remark("AntiAlias", new).is_some() && remark("AntiAlias", old).is_none());
+    }
+
+    #[test]
+    fn changing_only_feedback_in_a_preset_or_reset_reloads_both_games() {
+        for game in [Which::Anno117, Which::Anno1800] {
+            let baseline = reload_levels(game, |_| Some(0.0));
+            let changed = |key| reload_levels(game, |name| Some(f64::from(name == key)));
+            assert_ne!(baseline, changed("Feedback"));
+            assert_eq!(baseline, changed("Object"));
+            for key in ["Water", "Shader"] {
+                assert_eq!(baseline != changed(key), game == Which::Anno1800);
+            }
+            assert!(why_off("Object", game).unwrap().contains("View Distance"));
+            let help = why_off("Feedback", game).unwrap();
+            assert!(help.contains("fields"));
+            assert_eq!(help.contains("optional"), game == Which::Anno117);
+        }
     }
 }
