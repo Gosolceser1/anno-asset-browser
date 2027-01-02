@@ -11,6 +11,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Fixed
+- Open a single-volume ZIP64 mod directly, including packs with more than
+  65,535 entries. The browser reads files on demand and checks their CRCs.
+  Split archives and individual files over 1 GiB are unsupported.
 - Anno 117 mod patches can now read paired material names in base CFG files.
   The Egyptian mud decal and both Mausoleum examples reach the requested
   change. An unmatched selector still reports that it found nothing.
@@ -19,6 +22,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   the contents of files and relative paths before sharing a report.
 
 ### Checked
+- Azure’s All-in-One Decorations v1.1.0 for Anno 117 opened as a ZIP64
+  archive. The reader indexed all 119,352 files with no refusals.
 - Nine isolated Anno 117 cases covered missing targets, missing selectors
   and applied changes. The file tests passed 580 cases with 230 ignored.
 - Five focused report tests passed. The normal Anno 1800 and Anno 117

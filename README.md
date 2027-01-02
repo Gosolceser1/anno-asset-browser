@@ -71,7 +71,8 @@ a warehouse by road. The viewer checks grass and flowers against streets and rai
 Mine slots, actual shores, train dispatch and warehouse stock remain incomplete.
 Change Ground while an Anno 1800 chain loads to keep that chain on the
 new ground. Try another island from View. Build mode reuses the preview reader
-when you place several buildings. The sidebar identifies an open mod or file
+when you place several buildings. Open single-volume ZIP64 mods directly
+without unpacking them. The sidebar identifies an open mod or file
 and offers **Back to game**. Larger scenes can play sounds beyond the fourth
 building, including separate loops for nearby copies in Anno 1800.
 Graphics settings explain how presets affect workers in both games.

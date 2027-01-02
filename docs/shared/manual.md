@@ -282,8 +282,13 @@ Blender…*. If you have none, it opens Blender's download page.
 
 A model that you or another modder made opens with the game's own files behind it: *☰* → *Open from outside the game*.
 
-- *A file…* opens a `.cfg` from anywhere on the disk, or a whole mod packed as `.zip`; *A folder…* takes a whole mod.
-  Of a mod its first object opens. A `.cfg` alone finds only what lies beside it: if files are missing, open the folder.
+- Choose **A file…** for a single `.cfg` or a whole mod in a `.zip`. Choose **A folder…**
+  for an unpacked mod. Opening the whole mod lets the first object find its related files.
+- A single ZIP64 archive can contain more than 65,535 entries, even when the download
+  is smaller than 4 GB. The browser indexes the archive and reads individual files
+  in memory. It supports stored and Deflate entries up to 1 GiB each. Split archives,
+  password-protected files and other compression methods are unsupported. If the
+  index exceeds its memory budget, open an unpacked folder instead.
 - In **Asset list**, the **Source** row names the open file or folder. Hover over
   the name for its path. **Catalog** counts the combined list for the game and the
   mod, subject to your search and filters. Use **Back to game** to remove the
