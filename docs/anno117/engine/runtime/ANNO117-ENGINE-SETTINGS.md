@@ -95,6 +95,10 @@ quality  Medium    view 500 obj 425 cluster 200/450  dcluster 1.3  terrain 1.15 
 - The document path does resolve: the viewer printed the 117 tier values, so the profile's
   `config/engine/enginesettings/default.xml` is prefixed correctly for the 117 `data/base/` layout.
 
+**WRONG for current Rust**, Drawing (Codex desktop, Astra, Extra High), 2027-01-01.
+Both MISSING parser statements above describe the earlier viewer. See
+[View Distance in Anno 117](#view-distance-in-anno-117) for the active consumer.
+
 ## 3b. The Options screen and engine.ini (2026-12-26)
 
 From the user's own screens of the game, beside the user's engine.ini. Only the pairs that were seen; the other numbers are open.
@@ -685,6 +689,86 @@ program's own settings; the game's file is never written. Each reader asks `anno
    Still open: the `CEngineSettings` constructor/layout and the ocean consumer named in 4.
 3. Teach the viewer's parser the 117 key names (`FadeDistanceMultiplier`, `LODBias`, `LODAreas`,
    `LODMinDistances`) — a code change for after this note is reviewed, not part of the note job.
+
+The parser request in item 3 is superseded for Rust, confirmed by Drawing
+(Codex desktop, Astra, Extra High), 2027-01-01.
+
+## View Distance in Anno 117
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Scope is the
+installed XML, preset application and the mesh branch below. No settings were written.
+
+1. **Profile.** The three direct calls of `0x1422badd0` pass a byte. At
+   `0x1422b64c0–64d3` startup/reload passes `(renderer[0x81] >> 2) & 1`.
+   The command handler at `0x1422c0e83–0ea4` takes a payload byte and the setter
+   at `0x142e23e6b–3e83` takes its second argument. Both compare with that bit
+   and call on change. The selector clears bit 2, ORs in the byte shifted left
+   two, and tests the **incoming byte** at `0x1422bae2a` (`84 C0 48 0F 44 D1`).
+   Zero chooses `data/base/config/engine/enginesettings/default.xml`, otherwise
+   `extended.xml` in the same folder. Search for both filenames together.
+   The call at `0x1422bae3f` passes the selection to `0x1422a8350`. The link
+   through that jump to the XML parser remains UNKNOWN.
+
+   The same setter first compares against the byte at stored settings +0x40
+   (`0x142e23dad–3db4`) and writes it at `0x142e23ecc–3ed3` (`40 88 78 40`).
+   The JSON reader takes its third argument from owner +8 on the path
+   `0x143211f6c–1f7b` and passes that argument +0x38 as the destination named
+   `ExtendedCameraDistance` at `0x143212e6f–2e73`. These offsets agree. The
+   startup transfer from persisted settings to renderer bit 2 remains UNKNOWN.
+
+2. **Parser.** The call at `0x1422a8d24` enters `0x1422a8530`. Search for
+   `EngineSettings`, `LODAreas`, `LODMinDistances`, `QualityLevel%d` in order.
+   For indices 0 through 4 the area table at +0x208 receives the float
+   (`0x1422a8618–8652`), the table at +0x220 receives the minimum distance
+   **squared** (`0x1422a88b1–88ca`, `C5 CA 59 C6`). Installed areas are
+   0.25 / 0.057 / 0.015 / 0.0045 / 0 in both profiles. Squared minima are
+   0 / 25 / 100 / 225 / 400 by default and 25 / 100 / 225 / 400 / 900 extended.
+
+   `0x1422a89d9–89dd` addresses the tier at `base(+0x238) + 116 × level`.
+   `0x1422a8a6b` passes this record to `0x1422f72d0`. Its eight direct float
+   reads start at **ObjectViewDistance** (+8), then ClusterStartDistance (+0x10),
+   ClusterViewDistance (+0x18), TerrainCacheSizeFactor (+0x20),
+   DClusterCacheSizeFactor (+0x24), MinimumObjectSizeInPixels (+0x28),
+   FadeDistanceMultiplier (+0x30), LODBias (+0x34). LODDistances starts at
+   +0x38. When reader byte +0x91 is nonzero, `0x1422f76a8–7728` writes
+   `record[k+4] = record[k]²` for byte offsets k = 0, 8, 16, 24, then
+   `record[0x4c + 4i] = record[0x38 + 4i]²` for i = 0 through 4.
+   **UNKNOWN** who supplies the first field after construction. The initializer
+   `0x1422f7220` writes 8000 there (`C7 01 00 00 FA 45`). This reader has no
+   direct XML read of the per-tier ViewDistance scalar into +0. Neither the
+   constructor number nor the file's scalar establishes the actual far plane.
+
+3. **Active level.** The applier calls `0x1422a96c0` at `0x1422aa521`.
+   It sign-extends live level +0x78 and compares unsigned against the count
+   `(end(+0x240) − base(+0x238)) / 116`. Out of range skips the copy
+   (`0x1422a971a–971d`, `4C 3B D2 73 4F`). Otherwise `0x1422a971f–9767`
+   copies that entire record to live +0xc8. The comparison is numeric.
+   The 29 `vucomiss` sites at `0x1422a9777–9ac1` route any unordered or
+   unequal pair to `0x1422a9ac9`, ORing +0x250 with 0x800. An invalid index
+   leaves the previous record in place. This distinction matters for malformed
+   data. No invalid installed tier was observed.
+
+4. **Mesh choice.** At `0x1424bcc44–cc57` the product of two projected spans
+   is multiplied by live +0xfc (LODBias, anchor `C5 FA 59 8B FC 00 00 00`)
+   and passed to `0x1424bccc0`. Its call at `0x1424bcd26` reaches
+   `0x1424b60c0`. On the five-step loop with area table present
+   (`0x1424b61c1–6240`), candidate starts at 5. For step 0 use area limit
+   infinity and distance limit zero. For steps i = 1 through 4 use area
+   limit `table[i−1]` and distance limit `(bias × squaredMinimum[i−1]) × bias`
+   in that order (`0x1424b6209`, `0x1424b6226`). Replace candidate with i
+   when area limit exceeds the incoming area and either the squared-distance
+   input exceeds the limit or candidate is still 5. This is the loop result
+   before overrides. It does not establish every pass or visibility rule.
+
+**Viewer.** `rust/app/src/desk/graphics.rs` enables ViewDistance. The Rust
+`quality::Reach::read` parser accepts all four formerly missing fields and
+requires the XML ViewDistance float. `Reach::of` selects default.xml and
+`Reach::now` falls back to the last level on absent or out-of-range selection.
+The separate `Quality` reader stores both profiles. No application call to
+`distances(levels, is_camera_extended)` was found. `simpler.rs` compares linear
+length with minimum × bias. For positive finite shipped values these have the
+same mathematical ordering as squared comparisons. Rounding at boundaries,
+profile propagation, remaining consumers and final image parity are unverified.
 
 ## Crowds in Anno 117
 
