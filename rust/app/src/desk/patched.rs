@@ -158,7 +158,7 @@ pub(super) fn by_name(
 ) -> Result<End, String> {
     let game = is(shelf.which());
     let goes = |done: usize, all: usize| works.counts(done, all, "archives");
-    let own = patched::named(&shelf.game, (word, patch), &works.stop, goes)?;
+    let mut own = patched::named(&shelf.game, (word, patch), &works.stop, goes)?;
     if own.is_stopped {
         let lines = vec!["stopped; nothing was written".into()];
         return Ok(End { lines, is_stopped: true, ..End::default() });
@@ -166,21 +166,52 @@ pub(super) fn by_name(
     let mut lines = vec![format!("{game}: what the patches changed")];
     lines.extend(own.lines());
     if let Some(to) = page {
-        let text = match (is_data(to), own.is_short) {
-            (true, _) => own.data(),
-            (_, false) => own.page(game, &minutes()),
-            _ => {
-                let what = patch.map_or_else(|| "the patches".into(), |own| format!("\"{own}\""));
-                let about = word.map_or(String::new(), |own| format!(" of \"{own}\""));
-                let title = format!("{game}: all that {what} changed{about}");
-                own.whole_page(&title, &minutes())
-            }
-        };
+        let text = for_sharing(&mut own, game, word, patch, is_data(to));
         std::fs::write(to, text).map_err(|why| format!("{}: {why}", to.display()))?;
         lines.extend([String::new(), format!("  page    {}", to.display())]);
     }
     let has_problems = !own.problems.is_empty();
     Ok(End { lines, has_problems, opens: page.map(Path::to_path_buf), ..End::default() })
+}
+
+/// A search may be a pasted local path. Keep the original for matching, but
+/// leave it out of both the suggested filename and the report.
+pub(super) fn shared_label(word: &str) -> &str {
+    let path = word.trim().trim_matches(['"', '\'']).trim();
+    let drive = path
+        .as_bytes()
+        .windows(3)
+        .any(|s| s[0].is_ascii_alphabetic() && s[1] == b':' && matches!(s[2], b'/' | b'\\'));
+    if drive
+        || path.starts_with(['/', '\\'])
+        || path.get(..5).is_some_and(|s| s.eq_ignore_ascii_case("file:"))
+    {
+        "local path omitted"
+    } else {
+        word
+    }
+}
+
+fn for_sharing(
+    own: &mut patched::Named,
+    game: &str,
+    word: Option<&str>,
+    patch: Option<&str>,
+    data: bool,
+) -> String {
+    // The normal page repeats the normalized query. The large page also
+    // uses the original query and optional archive filter in its title.
+    own.word = shared_label(&own.word).to_owned();
+    if data {
+        return own.data();
+    }
+    if !own.is_short {
+        return own.page(game, &minutes());
+    }
+    let what = patch.map_or_else(|| "the patches".into(), |s| format!("\"{}\"", shared_label(s)));
+    let about = word.map_or(String::new(), |s| format!(" of \"{}\"", shared_label(s)));
+    let title = format!("{game}: all that {what} changed{about}");
+    own.whole_page(&title, &minutes())
 }
 
 /// The time without its seconds.
@@ -211,7 +242,7 @@ impl State {
         let Some(folder) = journal::beside("reports") else {
             return self.say("There is no folder for reports".into());
         };
-        let to = folder.join(format!("patched-{number}-{}.html", as_name(&word)));
+        let to = folder.join(format!("patched-{number}-{}.html", as_name(shared_label(&word))));
         self.extract.shows_files.set(false);
         let line = self.line_of("patched", &[&word, "--report", &to.display().to_string()]);
         self.starts("patched files by name", &line, None, move |works| {
@@ -249,6 +280,49 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_patch_pages_omit_local_search_paths() {
+        for game in ["Anno 1800", "Anno 117"] {
+            for query in [
+                r"X:\Users\ProbeIdentity\data",
+                "x:/Users/ProbeIdentity/data",
+                r"\\ProbeIdentity\share\file",
+                "//ProbeIdentity/share/file",
+                r"\\?\C:\ProbeIdentity",
+                "  \"file:///ProbeIdentity\" ",
+                "/home/ProbeIdentity",
+            ] {
+                assert_eq!(as_name(shared_label(query)), "local-path-omitted");
+                for is_short in [true, false] {
+                    let mut own = patched::Named {
+                        word: query.trim().to_lowercase().replace('\\', "/"),
+                        is_short,
+                        ..Default::default()
+                    };
+                    for data in [false, true] {
+                        let text = for_sharing(&mut own, game, Some(query), Some(query), data);
+                        assert!(!text.to_lowercase().contains("probeidentity"));
+                        assert!(data || text.contains("local path omitted"));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn shared_patch_pages_keep_relative_game_paths_and_escape_text() {
+        for query in ["aqueduct", r"data\graphics\heavy_06", "data/base/<a>&b"] {
+            assert_eq!(shared_label(query), query);
+        }
+        for is_short in [false, true] {
+            let word = "data/base/<a>&b";
+            let mut own = patched::Named { word: word.into(), is_short, ..Default::default() };
+            let html = for_sharing(&mut own, "Anno 117", Some(word), None, false);
+            assert!(html.contains("data/base/&lt;a&gt;&amp;b"));
+            assert!(!html.contains(word));
+        }
+    }
 
     #[test]
     fn what_is_different_is_named() {

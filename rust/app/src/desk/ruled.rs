@@ -12,6 +12,7 @@ use anno_files::inspect::spared::{mods_folders, spares};
 
 use super::is;
 use super::job::End;
+use super::patched::shared_label;
 use crate::graphics::documents;
 use crate::saved;
 use crate::shelf::Shelf;
@@ -118,6 +119,13 @@ pub(super) fn changes(
     let mut lines = vec![format!("{}: what changed in its settings", is(shelf.which()))];
     lines.extend(ruled::lines(&own, &between));
     if let Some(to) = page {
+        let word = shared_label(word);
+        // An older folder may itself be named after a person. The local
+        // comparison keeps its label, but a shared page needs only the source.
+        let mut between = between.clone();
+        if !game.archives().iter().any(|a| a.name.eq_ignore_ascii_case(pair.0)) {
+            between[0] = "local settings file".into();
+        }
         let about = if word.is_empty() { String::new() } else { format!(": \"{word}\"") };
         let title = format!("{}: what changed in its settings{about}", is(shelf.which()));
         let text = match is_data(to) {
