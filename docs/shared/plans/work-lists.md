@@ -158,6 +158,30 @@ exact runtime variant and effort unknown. Earlier assignments stay open.
   Checks approved `0ea895c0` for uniform roads with rectangular plots.
   Shows checks shortened routes. Files checks sparse construction grids
   and Drawing checks the large Toys layout on its own region's islands.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  sparse island maps `98af4918`, street contact `33f5a87d` and regional
+  island selection `3dd140b1`. Main (Codex desktop, GPT-6.3 Astra,
+  Extra High), 2027-01-01, merged them and checked the installed data
+  logs. The [two Toys islands](../fixes/ground-water-and-placement.md#toys-on-two-new-world-islands)
+  fit all 1,243 ordinary samples. Eight of 14 Toys trips pass with either
+  bonus setting. The earlier nine relied on a rounded rectangle.
+- [>] Check the remaining Anno 1800 session rules separately. Resolve
+  ore and occupancy before drawing a mine with its partner. The coast
+  grid, live construction blockers, mixed roads, warehouse stock and
+  orders for available trains remain open. M03 has 32 unnamed ground
+  samples including five on streets. M05 has one away from streets.
+- [>] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01,
+  verified the merged Toys scene at 179 seconds. Of the ordinary
+  app, files and sound tests 1,310 passed and 398 were ignored. Both
+  comparison sets were unchanged in 400 cases each. Drawing checks
+  the mine alignment and plants crossing streets. Shows checks rail
+  continuity, warehouse access and unsupported inland coastal stages.
+  Keep hand-built scenes intact. Checks reviews each change.
+- [>] Files owns the separate Anno 117 mod compatibility prototype.
+  Compare 1.6, 2.0, 2.1 and installed 3.0.2, exercise six forward
+  migrations and report actual XML effects and uncertain matches.
+  Keep all repairs on isolated test copies outside the installed mods.
+  Checks reviews the results and main verifies them before handoff.
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.

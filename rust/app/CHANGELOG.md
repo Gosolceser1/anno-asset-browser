@@ -21,7 +21,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Changed
 - In automatic Anno 1800 layouts, a cart needs a road within its producer's
   reach. The viewer tries a shorter connection and reports missing trips
-  in Info. This check uses rectangular plots and one road type.
+  in Info. It checks where the road touches the building's occupied
+  tiles. A rerouted cart starts at that edge. This covers one road type.
 - In Anno 1800 Build mode, a newly placed woodcutter now starts with clear
   ground. Trees appear as time passes. Saving the scene keeps their age.
 - Anno 1800 production chains with working woods open with the trees
@@ -33,6 +34,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The Anno 1800 chain preview checks the island under ordinary buildings,
   fields and streets. If the layout crosses unsuitable cells, the viewer
   looks for a place on the same island where these footprints fit.
+- Toys can now open on New World terrain. When a large square of dry land
+  is missing, the preview tries the layout's actual size on islands in
+  the same region. It can also read construction maps stored in blocks.
 - The Anno 1800 work grid follows the building in your hand as you move it.
 - In Anno 1800 Build mode, tracks drawn to a matching entrance continue
   inside the building. Separate parallel tracks keep their connections

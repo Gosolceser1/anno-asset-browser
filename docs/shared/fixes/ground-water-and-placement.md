@@ -83,6 +83,32 @@ check still needs the street tool's own tests. The viewer has no live
 ownership, occupancy or coast grid for these previews. See
 [the island checks](../../anno1800/engine/world/ANNO1800-ISLAND-DATA-MAP.md#ordinary-building-footprints-on-moderate-islands-anno-1800).
 
+### Toys on two New World islands
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+The old search required a dry 128 m square. The Toys layout needs a
+92 m crop. When the large square is missing, the viewer tests the crop
+on islands in the region of the first producer. It tries the islands in
+file order, including islands marked both Normal and Starter. These are
+viewer choices. A map stored in blocks is also usable.
+
+I checked Drawing's installed test logs. With bonuses on and off, Colony01
+M03 fit at (160, 160). With bonuses on, switching islands chose M05.
+There 202 footprints failed at (160, 160). The preview moved to (145, 196).
+All three runs passed the 1,243 ordinary samples, including 356 street
+tiles. A separate count found area ID 8193 across all 3,686 cells inside
+the outline on both islands. The Sand Mine still needs a coast test.
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+I rendered Toys on `5bf6ac4e` at 3840 × 2400 with the default bonuses
+and work areas shown. At 179 seconds M03 had 3,922 active parts drawn,
+342 people and eight senders. The preview reported six unavailable
+cart trips. The driver returned no GL error but warned about texture
+units. The field fences have missing pieces. Plants cross some roads
+and the Sand Mine appears inland. Excluding a coastal plot from the
+ground test was insufficient because the preview filled between the
+surrounding plots. Neither result is evidence of legal placement.
+
 ### Work trees and deliveries
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
@@ -120,6 +146,10 @@ The view camera advances while it settles, so use the final clock in the log.
   links. The one with 13 joins had continuous rails at both doors and
   logged zero missing links. Both frames were at 131 seconds. The separate
   installed entrance, roadside forest and Cotton Fabric tests all passed.
+- In Advanced Weapons, 37 footprints failed at (128, 125). The preview
+  moved to (128, 114), where all 266 ordinary cells passed. I checked
+  the 181 second frame and log. The viewer drew all 515 active parts.
+  The two mines and Saltpetre Works still need separate placement checks.
 - Checks (Codex desktop, Astra, Extra High), 2027-01-01, rendered Electricity
   at 129 seconds with 49 external rail tiles connecting five facilities.
   I checked the frame and log. The device reported no GL error. The first
@@ -142,6 +172,18 @@ street segment was the same type and contact was measured against the
 rectangular plot. A concave building can give a different result.
 The viewer reports skipped trips. This does not create a warehouse,
 simulate dispatch or determine whether a factory has enough stock.
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+Correction after `33f5a87d` replaces the rectangular contact test above.
+I checked the revised Toys log. With bonuses on or off, 8 of 14 trips
+remain, 5 exceed the supplier's range and 1 has no street connection.
+Rounding a corn field's boundary outward had added a row and shortened
+one trip. Using its occupied tiles gives 408 against a limit of 387.
+Shows and Checks verified 106 pairs in 13 layouts. All four redirected
+trips now begin on a shared edge and run half a tile to the road centre.
+These counts cover planned routes on one road type. They exclude vehicle
+lane offsets, warehouse queues and stock. See the
+[road calculation](../../anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md#warehouse-reach-and-production-in-the-old-world).
 
 ### Which chains need a slot
 

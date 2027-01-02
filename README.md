@@ -61,10 +61,10 @@ In the source build, painted trees reach the 3D scene and the ground extends
 under work areas. Anno 1800 roads keep generated trees off their tiles even without carts.
 Newly placed woodcutters grow trees over time. Anno 1800 chains with working
 woods open with them visible. Chain previews check ordinary plots against the
-island's construction areas, height and rivers. Mines and shorelines still
-need separate checks. Electricity previews connect oil facilities by rail.
-Build mode saves rail connections. The preview checks road distance for
-producer carts. Train dispatch and warehouse stock are still missing.
+island's construction areas, height and rivers. Toys can now use New World terrain.
+Mines and shores need separate checks. Electricity previews connect oil facilities by rail.
+Build mode saves rail connections. The preview checks each producer's
+road access and cart range. Train dispatch and warehouse stock are still missing.
 Try another island's ground from View. Larger scenes can play sounds beyond
 the fourth building. If audio output fails, toggle Play sounds to retry.
 The source build also reads PNG transparency keys. The [benchmark guide](tools/dev/README.md)
