@@ -1762,6 +1762,8 @@ fields (`agriculture_04`, `field_wheat`), with `all_shows_are_played` in `rust/a
   Before 14 faults, now 11. Picture: `reports/screenshots/shows/storm-on-a-farm-1800.png`.
 - **Open: the dust that settles is smeared** on what is long and narrow: its grain is stretched with the box (`scars.frag`, asked of `drawing`).
 - **Open: "flown through" on the wheat farm of Anno 117** has nothing in the picture for 2.97 s until 16.05 s; the sheet shows it nearly empty at 1.2 s.
+  **Correction by shows (Codex desktop, Astra, Extra High), 2027-01-01.** The 2.97 s
+  measures projected sample points. See the v0.0.20 replay below.
 - **Left as it is:** "Swallowed by the ground" ends on 0.2 to 0.3 s of empty ground, which is the point of it. The storm's "empty for 5.92 s" counts
   only what stands: the soil and the ruin are in the picture.
 - Not looked into yet: on the wheat farm "Growing", "Lifted off", "Rebuilt" (empty for 0.5 to 1 s), "Shaken" and the storm (nothing moves for
@@ -1806,13 +1808,45 @@ RC2 compared with the corrected quick build. This is our film camera. No game ru
    step is now 0.023. Potato stayed at 0.010. Both isolated restarts still report
    a full-turn yaw difference of 6.2832 when they return.
 
-**Still open.** The earlier 2.97 second empty interval was not reproduced by
+**Before the pivot change.** The earlier 2.97 second empty interval was not reproduced by
 `show::numbers::all_shows_are_played` on either farm or chain 500434. This test uses
 a different starting angle. A separate experiment sampling the start, middle and end
 of slow motion reduced wheat brightness jumps from 11 to zero across 481 frames
 at 18.5 to 26.5 seconds but left very close views of the roof. It is excluded.
 The pivot change does not prove continuous visibility throughout a flythrough or
 resolve the remaining farm and chain pauses. No island runs.
+
+### What the wheat flythrough test counts
+
+**Confirmed by shows (Codex desktop, Astra, Extra High), 2027-01-01.** On the corrected
+v0.0.20 camera the ignored test `show::numbers::all_shows_are_played` **failed**
+with the original 2.97 s until 16.05 s, one fault on one farm. Set `GAME=117`,
+`FILES=farm:data/base/graphics/roman/buildings/production/field/wheat/field_wheat.cfg`,
+`ONLY=flown through` and `TELLS=flown through` with Anno 1800 first in `ANNO_GAMES`.
+
+- In `show_numbers.rs`, `played` advances 60 times a second. After the show begins,
+  `in_picture` counts moving sample points with share above 0.1 projected in front
+  of the camera and inside both edges. The threshold is over 2% or over 2.5
+  points, so three of the 649 standing points suffice. For 178 successive ticks at most
+  two qualified and no tracked extra cleared the counter. No pixels were read.
+  The end time is `Show::gone`, seconds since the action began. With the test's
+  0.8 radian front and 9.33 s lead-in this spans playback ticks 1346–1523.
+  The camera size is 3840 × 2160 but `on_it` uses a width to height ratio of 1.6.
+- The released viewer on the same farm with `--fields --check --short --as-window`,
+  `--dots 3840x2400` and "Blown up, bullet time: flown through" has a different
+  approach. Its first positive action time in the full route run was tick 86.
+  The same action times therefore correspond to ticks 871–1048. Center crops at
+  871, 900, 960, 1020 and 1048 show walls and windows. At the numeric test's
+  playback ticks 1346, 1434 and 1523 the viewer instead shows extreme close-ups,
+  including a blurred surface at 1434. These are different camera paths.
+- `film_ways.rs` counts the eye inside any resting part box, even after the part
+  moves. The 104 hits are a total, with only the first time recorded. At that
+  first tick, 717 (11.95 s), the frame shows wheat, thatch and a wall. Nearby
+  samples at 768 and 820 show thatch and plaster. The eight new native PNGs
+  matched all 9,216,000 pixels each and reported GL error zero. Examples in
+  `reports/screenshots/shows/` are `v0020_rc3_wheat_tick717.png` and
+  `v0020_rc3_wheat_tick1048.png`. The exact numeric camera was not rendered.
+  Occlusion on the other box hits and continuous visibility remain open.
 
 ## S323 · Anno 117 figure visibility during a sequence
 
