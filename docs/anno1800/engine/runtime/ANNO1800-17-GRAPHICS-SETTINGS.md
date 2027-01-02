@@ -1550,6 +1550,30 @@ value is not in `default.xml`/`extended.xml` (§5.4); it comes from the user's `
 
 ### 3.10 Adjust Gamma → `cGammaAdjust`
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-02. Anno 1800 installed
+main assets.xml `[Options Gamma]` is a slider, English 10214 Adjust Gamma, infotip
+501603. Confirmed the queue write of opcode 0x12 and four bytes and the alternative
+device +0x34 store below. Confirmed the device store in the handler at
+`0x141c468b9`. The apply guard at `0x1400e87b3` tests r14b. Its source and the
+slider range have not been established here.
+
+WRONG below to give `g != 0` as the arithmetic bound. The unguarded division requires
+a nonzero **denominator**, computed in single precision as (g − 1) + 2.2.
+At `0x141e678d4`, rdi is the first argument plus 0x60. Thus the stores below
+are +0x19c and +0x1a0 relative to rdi, or +0x1fc and +0x200 relative to the
+argument. Find them by the device +0x34 load and two +0x388 tests. The constants
+at `0x141e67997` and `0x141e680f7` supply 1 and 2.2. At `0x141e6831e` xmm1
+takes the former before the division. Confirmed the formula and both branches
+below. For g = 1 only cGammaAdjust equals 1 on both branches. On the ordinary
+branch cInvGammaAdjusted is approximately 0.454545, versus 1 on override.
+
+In installed data1.rda `posteffect_aa_bloom.fx:500` calls GammaAdjust.
+`functions.fxh:106–132` gives RGB = pow(abs(RGB), cGammaAdjust) with alpha
+preserved for float4, or identity with DISABLE_GAMMA_CORRECTION. Which variant
+runs remains UNKNOWN. Viewer `rust/app/src/desk/graphics.rs` disables the
+slider. `rust/render/src/curves.rs` uses LinearToGamma, which does not supply
+this separate exponent. No blanket correction should be applied to every pass.
+
 Storage chain (2026-11-07, CONFIRMED):
 
 | claim | address | proving line |
