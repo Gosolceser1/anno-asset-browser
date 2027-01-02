@@ -1884,6 +1884,50 @@ No hit means no qualifying triangle intersected that center ray. Other direction
 material transparency, shader deformation and the final pixels remain unchecked.
 The variation between runs is unexplained. The test still fails.
 
+### Which farm the viewer constructs
+
+**Confirmed in the viewer by shows (Codex desktop, Astra, Extra High), 2027-01-01.**
+On `c31b0723`, three fresh test processes chose the same shipped placements for
+each farm. The geometry varied with ordinary random choices enabled. This does
+not isolate the source of a particular flythrough failure.
+
+`fields::Farm::of` uses `chain_scene::arrangement`. For the requested building
+cfg, `Layouts::of` takes the first nonempty source among stamps, cities and
+islands. Owners can share a cfg. `arranged::chosen` ranks the alternatives by
+module entries, closeness to the main limit and outline. For a placed module
+`Layout::file` resolves the variation against the owner's list and checks the
+file. For a drawn field `Farm::made` looks up the module by the layout's owner
+and field GUID, chooses the diagonal files for a directed diagonal field when
+available, then asks `Folder::laid` to cover its grid. Fences are separate.
+`Layout::beside` takes the owner's yaw a out of the horizontal offsets (x,z),
+giving (x cos a + z sin a, z cos a − x sin a), and subtracts a from the turn.
+The viewer flattens the height. `stand` and `Stand::place` reverse X twice.
+
+* **117 wheat 2693** used one of 28 candidates, from `benchmark2.a8s` at
+  (2201, 3.4140625, 1611.5), yaw π. The 560 covered quarters were 140 full
+  tiles. Twelve 1×1, twelve 2×2 and five 4×4 pieces covered all 140 exactly
+  once. With the house, turns 0°, 90°, 180°, 270° occurred 11, 4, 9, 6 times.
+  The other 19 stands had no building outline and were excluded from this
+  overlap check.
+* **1800 potato 1010265** used its only candidate, the `potato_farm` default
+  stamp at (−10, 0, 0), yaw 0. All 72 placed files resolved. All 72 centers
+  matched their source offsets with zero error and no duplicates. Including
+  the house, 36 stands faced 0° and 37 faced 180°.
+
+To repeat the temporary test, compare the non-fence covered tile centers or
+placed offsets with the unit cells of each rectangular `BUILDS` marker. Transform
+the cells by the stand's turn and position back to the source grid, rounding
+to the nearest half tile. Both farms had zero extra cells, omissions, doubled
+cells and intersections with the house. This checks these footprints only.
+
+For each process hash the ordered stand cfg and X, Z and turn bits before
+`fields::opened` with default picks. The hashes agreed across all three runs.
+Two runs used both `dice::same_in_every_run` and `cast::draws_the_same` as in
+`--check`. Their `pieces::at_rest` coordinates hashed identically per farm.
+Triangle counts were 119,788 for wheat and 98,430 for potato. Without those
+calls, as in the numeric show test, the counts were 119,866 and 106,375.
+This comparison does not separate casting from model variation or test pixels.
+
 ## S323 · Anno 117 figure visibility during a sequence
 
 **PROVEN, confirmed 2027-01-01 by shows (Codex desktop, Astra, Extra High).**
