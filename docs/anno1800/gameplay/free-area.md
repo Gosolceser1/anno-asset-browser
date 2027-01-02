@@ -77,6 +77,31 @@ if no free tiles are queued: workers *= 2? (the list at +0x70 == +0x78 doubles t
 worker i starts at now + 2000 ms * i + random(0..WorkerPause)
 ```
 
+**First dispatch, confirmed 2027-01-01 by shows (Codex desktop, Astra, Extra High).**
+The last line gives the earliest time the worker can leave. The clock starts here
+when the game creates workers, which need not coincide with placing a building.
+In `CreateWorker` at 0x140d5f3c0, for a new batch indexed from zero, the deadline
+in milliseconds is
+`creation clock + i × stagger + floor(random_word × (P + 1) / 2^32)`.
+For zero P the random term is zero. The setting P is WorkerPause, read at
+0x14224767f–0x14224768d into FreeAreaProductivity +0x30 (find the WorkerPause
+string and `4D 8D 45 30`). The integer draw uses the low 32 bits of this time.
+The instruction `41 81 C4 D0 07 00 00` at 0x140d5f750 adds 2000 ms after
+each new worker. Find the loop after the CreateWorker text. At 0x140d5f6c5
+through 0x140d5f6fd the game reads P, draws a delay in [0,P], stores the deadline at
+worker +8 and initializes the state to zero. The clock comes from the current
+context +0x518, otherwise the global time +100 ms (`48 83 C3 64`).
+
+In TickWorker, 0x140d6056a through 0x140d605b3 compare that deadline with the same
+clock and promote state 0 to 1 only when due and enabled. Find the deadline load
+`4C 8B 4F 08` before the state switch and the write `C7 07 01 00 00 00`.
+TickWorkerSimple handles state 1 on its own update. It can call the target picker
+at 0x140d5f96a. The picker compares the target count with the current count
+at 0x140d60c08 (`39 43 20 7E 7C`) and tests the tree map for an empty site
+when below target. In the viewer `app/src/areas.rs` distinguishes new Build
+sites from the established forest preview. The trigger relative to placement,
+the exact tick spacing and initial world tree map remain UNKNOWN.
+
 ## Simple worker (`TickWorkerSimple` 0x140d5f820)
 
 1. Pick a tile: one queued in the free-tile list, otherwise `sub_140d60a00`; walk there (trip time below).
@@ -364,8 +389,10 @@ calls slot 3 at 0x1420eb572 (`FF 50 18`). In table 0x1452c16f0 this is
 0x1420eb310. It copies the parent's byte at +0x5e at 0x1420eb3b6
 (`0F B6 47 5E 88 43 5E`). Without a parent, 0x1420eb49f zeroes EDI
 (`33 FF C6 43 10 00`) and 0x1420eb4f2 clears the eight bytes at +0x58
-(`48 89 7B 58 48 89 7B 60`). The tag read at 0x1420eb855 writes to
-+0x5e (`4D 8D 46 5E`). Street record builder 0x140c68160 takes its
+(`48 89 7B 58 48 89 7B 60`). **Correction, shows (Codex desktop, Astra, Extra High),
+2027-01-01.** At 0x1420eb855 the code loads the IsGroundDecal name.
+The call at 0x1420eb85f (`E8 2C C5 F8 FD`) reads it into +0x5e
+(`4D 8D 46 5E`). Street record builder 0x140c68160 takes its
 low bit at 0x140c68446 (`41 0F B6 46 5E 24 01`), shifts it twice while
 adding railway and road flags, and stores the combined byte at 0x140c68465
 (`88 55 2B`, record starts at rbp−9 per 0x140c68532).
