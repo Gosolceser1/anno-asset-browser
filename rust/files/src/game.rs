@@ -56,7 +56,7 @@ pub struct Game {
     unread: Vec<Unread>,
     /// What is laid over it, and what was asked for: `mods::wants`.
     mods: Vec<Mod>,
-    wanted: Vec<PathBuf>,
+    wanted: Vec<mods::Request>,
     /// What of them cannot be done.
     undone: Vec<String>,
     /// For each file, in lower case, the archive and the entry that the game sees.
@@ -116,7 +116,7 @@ impl Game {
     pub fn shared(folder: &Path) -> Result<Arc<Self>, String> {
         // Whoever comes while it is opened waits for it.
         let mut open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
-        let wanted = mods::wanted(folder);
+        let wanted = mods::requests(folder);
         let is_it = |own: &Arc<Self>| own.folder == folder && own.wanted == wanted;
         let known = open.iter().filter_map(Weak::upgrade).find(is_it);
         known.map_or_else(|| Self::for_all(&mut open, folder, &|_, _| ()), Ok)
@@ -134,7 +134,7 @@ impl Game {
     }
 
     fn for_all(open: &mut Open, folder: &Path, told: &Told) -> Result<Arc<Self>, String> {
-        let own = Arc::new(Self::opens(folder, told, mods::wanted(folder))?);
+        let own = Arc::new(Self::opens(folder, told, mods::requests(folder))?);
         open.retain(|known| known.upgrade().is_some_and(|known| known.folder != folder));
         open.push(Arc::downgrade(&own));
         Ok(own)
@@ -147,15 +147,15 @@ impl Game {
 
     /// The same with these mods over it, in the game's own order: folders, or single .cfg files.
     pub fn open_with(folder: &Path, mods: &[PathBuf]) -> Result<Self, String> {
-        Self::opens(folder, &|_, _| (), mods.into())
+        Self::opens(folder, &|_, _| (), mods.iter().cloned().map(mods::Request::Preview).collect())
     }
 
-    fn opens(folder: &Path, told: &Told, wanted: Vec<PathBuf>) -> Result<Self, String> {
+    fn opens(folder: &Path, told: &Told, wanted: Vec<mods::Request>) -> Result<Self, String> {
         let data = folder.join("maindata");
         let which = crate::which::which(folder)
             .ok_or_else(|| format!("{}: neither Anno 117 nor Anno 1800", folder.display()))?;
         // First, as a wrong path is told at once.
-        let (mods, mut undone) = order::ordered(which, mods::read(&wanted)?);
+        let (mods, mut undone) = order::ordered(which, mods::selected(folder, which, &wanted)?);
         let (mut archives, unread) = archive::opens(&data, told)?;
         archives.extend(mods.iter().map(Mod::archive));
         let mut files = archive::table(&archives);
@@ -528,7 +528,7 @@ mod tests {
             eprintln!("{:?} ten surface reads {before:?} vs {:?}", game.which, start.elapsed());
             game.rearrange(&[]);
             assert!(game.surfaces.get().is_none());
-            game.wanted.push(folder.into());
+            game.wanted.push(mods::Request::Preview(folder.into()));
             assert_eq!(game.surfaces(), expected);
             assert!(game.surfaces.get().is_none());
             game.wanted.clear();

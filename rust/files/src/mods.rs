@@ -58,18 +58,42 @@ pub struct Mod {
     pub problems: Vec<String>,
 }
 
-type Wanted = Vec<(PathBuf, Vec<PathBuf>)>;
+/// The same folder can mean either the game's installed mod or an explicit
+/// preview of the full collection. Keep that distinction in the cache key.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Request {
+    Installed(PathBuf),
+    Preview(PathBuf),
+}
+
+impl Request {
+    fn path(&self) -> &Path {
+        match self {
+            Self::Installed(path) | Self::Preview(path) => path,
+        }
+    }
+}
+
+type Wanted = Vec<(PathBuf, Vec<Request>)>;
 static WANTED: Mutex<Wanted> = Mutex::new(Vec::new());
 
 /// From the next opening on, `Game::shared` and `Game::anew` give the game in *folder* with these
 /// *mods* over it, in the game's own order: folders, or single .cfg files. None: the game as it is.
 pub fn wants(folder: &Path, mods: Vec<PathBuf>) {
+    select(folder, mods.into_iter().map(Request::Preview).collect());
+}
+
+pub fn select(folder: &Path, mods: Vec<Request>) {
     let mut all = WANTED.lock().unwrap_or_else(PoisonError::into_inner);
     all.retain(|own| own.0 != folder);
     all.push((folder.into(), mods));
 }
 
 pub fn wanted(folder: &Path) -> Vec<PathBuf> {
+    requests(folder).iter().map(|own| own.path().to_owned()).collect()
+}
+
+pub(crate) fn requests(folder: &Path) -> Vec<Request> {
     let all = WANTED.lock().unwrap_or_else(PoisonError::into_inner);
     all.iter().find(|own| own.0 == folder).map_or_else(Vec::new, |own| own.1.clone())
 }
@@ -641,12 +665,50 @@ fn alone_title(file: &Path) -> String {
 
 /// The mods of what is *wanted*, in that order, each once.
 pub fn read(wanted: &[PathBuf]) -> Result<Vec<Mod>, String> {
+    read_paths(wanted.iter().map(|path| (path.as_path(), None)))
+}
+
+/// Re-opening an installed parent must not add ZIP children that discovery
+/// excluded. Keep explicit previews independent, even for the same path.
+pub(crate) fn selected(
+    folder: &Path,
+    which: crate::game::Which,
+    wanted: &[Request],
+) -> Result<Vec<Mod>, String> {
+    let reason = if which == crate::game::Which::Anno117
+        && wanted.iter().any(|own| matches!(own, Request::Installed(_)))
+    {
+        let program = crate::program::Program::open(&crate::game::exe_of(folder, which))?;
+        Some(crate::mods_on::zip_reason_117(&program))
+    } else {
+        None
+    };
+    read_paths(wanted.iter().map(|own| {
+        let skip = match own {
+            Request::Installed(_) => reason.as_deref(),
+            Request::Preview(_) => None,
+        };
+        (own.path(), skip)
+    }))
+}
+
+fn read_paths<'a>(
+    wanted: impl Iterator<Item = (&'a Path, Option<&'a str>)>,
+) -> Result<Vec<Mod>, String> {
     let mut found: Vec<Mod> = Vec::new();
-    for own in wanted {
+    for (own, skip) in wanted {
         if disk::is_dir(own) {
             let mut refused = Vec::new();
-            let mut all = inside(own, own, &mut refused, &mut |_| true)?;
-            if all.is_empty() {
+            let mut skipped = Vec::new();
+            let mut all = inside(own, own, &mut refused, &mut |file| {
+                if let Some(why) = skip {
+                    skipped.push(format!("{} skipped. {why}", file.display()));
+                    return false;
+                }
+                true
+            })?;
+            refused.append(&mut skipped);
+            if all.is_empty() && skip.is_none() {
                 all.extend(placed(&texts_in(own, true), own)?);
                 // The links in it are known already.
                 all.iter_mut()
@@ -813,6 +875,47 @@ mod tests {
             seen.push(which);
         }
         assert!(seen.contains(&Which::Anno117) && seen.contains(&Which::Anno1800));
+    }
+
+    #[test]
+    #[ignore = "ANNO_GAMES with both installed games, scratch overlays only"]
+    fn installed_parent_cache_is_separate_from_preview() {
+        let place = Place::new("local-cache");
+        let parent = place.0.join("parent");
+        place.has("parent/modinfo.json", r#"{"ModID":"parent-origin"}"#);
+        place.has("parent/data/origin-parent.cfg", "parent");
+        let child = parent.join("child.zip");
+        let bytes = disk::tests::packed(&[
+            ("modinfo.json", br#"{"ModID":"nested-origin"}"#, 0),
+            ("data/origin-child.cfg", b"child", 0),
+        ]);
+        fs::write(&child, bytes).unwrap();
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';').map(Path::new) {
+            let which = crate::which::which(folder).unwrap();
+            let keep = which == crate::game::Which::Anno1800;
+            let local = Request::Installed(parent.clone());
+            select(folder, vec![local.clone()]);
+            let game = Game::shared(folder).unwrap();
+            assert!(std::sync::Arc::ptr_eq(&game, &Game::shared(folder).unwrap()));
+            assert_eq!(game.bytes("data/origin-parent.cfg").unwrap(), b"parent");
+            assert_eq!(game.has("data/origin-child.cfg"), keep);
+            assert_eq!(game.mods().len(), if keep { 2 } else { 1 });
+            if !keep {
+                assert!(game.mods()[0].problems.iter().any(|why| why.contains("unpacked")));
+            }
+            wants(folder, vec![parent.clone()]);
+            let preview = Game::shared(folder).unwrap();
+            assert!(!std::sync::Arc::ptr_eq(&game, &preview));
+            assert_eq!(preview.bytes("data/origin-child.cfg").unwrap(), b"child");
+            drop(game);
+            drop(preview);
+            let mixed = selected(folder, which, &[local, Request::Preview(child.clone())]).unwrap();
+            assert_eq!(mixed.len(), 2);
+            assert_eq!(mixed[0].folder, parent);
+            assert_eq!(mixed[1].folder, child);
+            select(folder, Vec::new());
+            assert!(requests(folder).is_empty());
+        }
     }
 
     #[test]

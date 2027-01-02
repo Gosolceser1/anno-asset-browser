@@ -1119,6 +1119,19 @@ other document were left untouched.
    `Game::opens` then used the explicit reader, which also finds that child.
    The installed-program test `installed_zip_candidates_and_explicit_previews`
    reproduces both results with scratch fixtures.
+
+   **Installed requests at game open.** Files (Codex desktop, Astra, Extra
+   High), confirmed 2027-01-02. The follow-up keeps the origin on each
+   ordered request. `modded::laid` marks enabled folders from `--mods all`
+   and results by installed name or ID as installed. An absolute folder or
+   ZIP remains an explicit preview. `Game::shared` includes that origin in
+   the cache key and `Game::opens` uses `mods::selected`. The installed
+   Anno 117 path now rechecks nested archives and reports skipped paths.
+   `installed_parent_cache_is_separate_from_preview` reads scratch packages
+   over both installed games. With an installed parent the child file is
+   absent in 117 and present in 1800. A preview of the same path gives a
+   distinct cache entry and reads the child in both. A mixed explicit child
+   remains selectable. No installed files were changed.
 5. **Game-folder `modinfo.json` at the top of the game folder:** the installed game folder does contain `modinfo.json` (213 bytes, read today): `{ "Anno": 7, "ModID": "anno-117-pax-romana", "Version": "1.0.0", "ModName": {"English": "anno-117-pax-romana"}, "Category": {"English": "Misc"}, "Description": {"English": ""} }` — note it declares `"Anno": 7`, not 8, and its ModID is the game's product id. `0x1404023a0` only joins the Documents mods path with `mod-loader.log`; the readable loader strings `"{}: modinfo.json: {}"` / `"modinfo.json"` belong to `0x14044ba70`/`0x14044ce80`/`0x14045eba0` (per-mod file under `mods/<mod>/modinfo.json`); the `"modinfo.json"` text at `0x14544259a` is the tail of the error message `... Expected "Anno": 8 in modinfo.json` (`0x145442560`), referenced by the 86 KB function `0x147fc16f6` (protected/not understood). No readable loader code reads `<game>/modinfo.json`; its purpose is UNKNOWN / NOT FOUND in readable exe (likely packaging/mod-manager metadata; an old schema `Anno 7` gameplay mod cannot be the loader's own root since the loader requires 8).
 
 ### (b) `modinfo.json` every field read (`0x14045d2e0`; called from `0x14044ce80` on each mod record)

@@ -195,6 +195,15 @@ fn loose_zip_117(program: &Program) -> Result<(), String> {
     Ok(())
 }
 
+pub(crate) fn zip_reason_117(program: &Program) -> String {
+    match loose_zip_117(program) {
+        Ok(()) => {
+            "Anno 117 requires an unpacked mod folder. Open the ZIP separately to preview it".into()
+        }
+        Err(why) => why,
+    }
+}
+
 pub(crate) fn local(
     root: &Path,
     which: Which,
@@ -206,12 +215,7 @@ pub(crate) fn local(
     }
     let mut gate = None;
     mods::players_if(root, &mut |file| {
-        let why = match gate.get_or_insert_with(|| loose_zip_117(program)) {
-            Ok(()) => {
-                "Anno 117 requires an unpacked mod folder. Open the ZIP separately to preview it"
-            }
-            Err(why) => why.as_str(),
-        };
+        let why = gate.get_or_insert_with(|| zip_reason_117(program));
         problems.push(format!("{} skipped. {why}", file.display()));
         false
     })
@@ -295,13 +299,22 @@ pub fn every(folder: &Path) -> Result<(Vec<Installed>, Vec<String>), String> {
 /// What to ask for (`mods::wants`) so that the game in *folder* is there as the player has it: the
 /// outermost of the mods that are on.
 pub fn on(folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let (all, problems) = every(folder)?;
+    for why in problems {
+        eprintln!("{why}");
+    }
+    Ok(enabled(all))
+}
+
+/// Outermost enabled folders in discovery order. Callers also report the problems from every().
+pub fn enabled(all: Vec<Installed>) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = Vec::new();
-    for Installed { own, off } in every(folder)?.0 {
+    for Installed { own, off } in all {
         if off.is_none() && !found.iter().any(|around| own.folder.starts_with(around)) {
             found.push(own.folder);
         }
     }
-    Ok(found)
+    found
 }
 
 /// What the player set in the options of the mods, by `<ModID>.<option>` (`0x14040d410` of
