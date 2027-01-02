@@ -29,6 +29,7 @@ use crate::shelf::Shelf;
 use crate::streets::Tiles;
 
 mod arranged;
+mod railway;
 mod streets;
 
 /// OURS: between two buildings one street, which is one tile wide in both games: see the test
@@ -345,6 +346,9 @@ fn kinds(shelf: &Shelf, chain: &Chain) -> Result<(Vec<Kind>, Vec<String>), Strin
         let Stage { building, look, steps, many, .. } = own;
         let name = &building.name;
         let Some(look) = look.filter(|own| shelf.game.has(own)) else {
+            if railway::rail(shelf, own).is_some() {
+                continue;
+            }
             said.push(format!("NOT DRAWN: {name}: its asset names no file that is shipped"));
             continue;
         };
@@ -416,6 +420,11 @@ fn trips(
     for (from, kind) in kinds.iter().enumerate() {
         // Those who help name their takers by a list of their own.
         let Some(stage) = chain.stages.get(kind.stage) else { continue };
+        // Whole-chain product flow skips the infrastructure stages. Do not
+        // invent a parallel cart delivery for a railway connection.
+        if stage.next.is_some_and(|i| railway::rail(shelf, &chain.stages[i]).is_some()) {
+            continue;
+        }
         let maker = stage.building.guid;
         let trip = |own| Trip { maker, ways: Vec::new(), from: before[from] + own, to: vec![] };
         let mut all: Vec<Trip> = (0..kind.many).map(trip).collect();
@@ -546,11 +555,12 @@ pub fn with_streets(
         chain_carts::of(&shelf.game, chains, region, &trips, &stops);
     said.push(format!("the longest way of a cart is {most:.0} tiles"));
     said.push(format!("{} tiles of street", roads.len()));
-    let streets = streets::tiles(&shelf.game, region, &roads).unwrap_or_else(|why| {
+    let mut streets = streets::tiles(&shelf.game, region, &roads).unwrap_or_else(|why| {
         said.push(why);
         Tiles::new()
     });
     said.extend(told.into_iter().chain(lost));
+    railway::lay(shelf, &chain, &kinds, &places, &mut streets, &mut said);
     let stands: Vec<Stand> = places.into_iter().flatten().flatten().collect();
     if stands.is_empty() {
         return Err(format!("nothing of the chain {} can be drawn", chain.own.name));

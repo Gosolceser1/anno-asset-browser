@@ -51,7 +51,7 @@ pub struct Tracks {
 
 /// World space in the game has positive map coordinates. Recover the tile there
 /// before mirroring X. A negative scene coordinate must round down, not toward zero.
-fn rail_tile(first: [i64; 2], stand: &Stand, position: [f64; 3]) -> Option<[i64; 2]> {
+pub(crate) fn rail_tile(first: [i64; 2], stand: &Stand, position: [f64; 3]) -> Option<[i64; 2]> {
     let mut place = stand.place();
     place.then(Place { position, ..Place::default() });
     let [x, _, z] = place.position;
