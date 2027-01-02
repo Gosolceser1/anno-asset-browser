@@ -229,6 +229,9 @@ and 84 percent free space against 80 required. Nine producers send
 direct carts. All 15 producers are within road range of storage.
 The preview uses the recipe region's warehouse. Its road calculation
 alone cannot verify supply, a free loading ramp or live stock.
+The [warehouse warning](#when-the-warehouse-warning-appears) checks
+connections that the game has already recorded. Measuring straight-line
+distance from the nearest warehouse would miss that distinction.
 
 ### Dry ground and road access
 
@@ -267,6 +270,28 @@ against 80 required. Street clearance excluded 239 of 952 plant clumps,
 six only at coarser detail. At 3840 × 2400 the renderer drew 4,164 of
 4,164 parts with graphics error zero. The log still lists missing farm
 fence props. Only this island was rendered after extending the roads.
+
+### Switching Ground while a chain loads
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+I checked both window and debug logs from Shows (Codex desktop, Astra,
+Extra High), 2027-01-02, on quick build `ccc1d8cb` including `4c304672`.
+Both Anno 1800 tours finished with zero wrong steps. Each requested a
+Ground switch after requesting Electricity and before the first layout
+was logged. In the second tour the window confirmed the switch after
+the nine-object scene appeared. These timestamps cannot establish when
+the internal flag changed.
+
+| Last choice | Replies in order | Scene actually opened |
+|---|---|---|
+| Ground on | Full diagram, then dry | Seven objects. Info explained that the Oil Store and Small Oil Harbour require a shore. |
+| Ground off | Dry, then full diagram | Nine objects with both shore buildings. The diagram included 49 railway tiles. |
+
+Before the second switch, Bread showed one Small Warehouse and three
+of three producers within road range. Its report disappeared when the
+Electricity scene opened. No stock orders were simulated. These runs test
+which reply reaches the window. They do not establish legal shore placement
+or verify the separate Anno 117 path.
 
 ### Plants crossing streets and tracks
 
@@ -367,6 +392,7 @@ is a viewer choice. A match to the full island render remains unverified.
   - [Producer reach](#producer-reach-in-the-toys-layout)
   - [Warehouse coverage](#where-warehouses-fit)
   - [Dry ground and road access](#dry-ground-and-road-access)
+  - [Switching Ground during loading](#switching-ground-while-a-chain-loads)
   - [Plants crossing streets and tracks](#plants-crossing-streets-and-tracks)
   - [Chains that need a slot](#which-chains-need-a-slot)
 - [Road through a work area](#road-through-a-work-area)
@@ -4086,6 +4112,29 @@ Question: the oil train shows as many wagons as the game gives it (asset 3 vs fo
 
 
 ## Job 282 — Both games separately: the infolayer sign "No Warehouse in Range", InfoLayerPriority, AdditionalYOffset, MissingFarmfieldThreshold / MissingAreaThreshold (subagents exe/ship/refute; merged 2026-12-31)
+
+### When the warehouse warning appears
+
+**Scope of the distance claim in (a).** Checks (Codex desktop, Astra,
+Extra High), confirmed 2027-01-02. Main (Codex desktop, GPT-6.3 Astra,
+Extra High), 2027-01-02, recorded the review without repeating the
+disassembly. Checks independently found asset 500449 in both games.
+The sign update consults stored connections. The statement about no
+distance check applies to that update alone. A road search can apply a
+distance limit earlier.
+
+| Game | What Checks rechecked in the sign update |
+|---|---|
+| Anno 1800 | The two connection ranges at +38/+40 and +20/+28, the extra +224 condition and output +168. |
+| Anno 117 | The two ranges at +58/+60 and +38/+40, nonzero +20 or an input in +148…+150 with a positive 32-bit value at entry+4, the extra +1f1 condition and output +160. |
+
+Offsets are hexadecimal in the respective records described below. The
+review covers the readers and the sign decision. Upstream writers, anchor,
+priority and animation still need separate verification. The viewer counts
+roads in generated layouts. No matching sign consumer was found there.
+Check three layouts per game with the same producer. First remove storage
+access with no direct buyer. Next connect a direct buyer only. Finally
+restore the road to storage. Record both lists and the sign separately.
 
 Scope: Anno 1800 and Anno 117 each in own installed exe (`anno_research 1800|117 about/short/code/callers/refs/tag`), shipped copies confirmed with `about`; Anno 117 protected addresses marked **(protected part)**. No whole assets.xml loaded; no game/viewer run.
 

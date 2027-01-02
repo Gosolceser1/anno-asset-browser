@@ -336,6 +336,18 @@ page that stands alone, and with nothing in the field what every patch changed a
 the last digits or the order changed stand apart); and *Show layers of*, which says which archive has which version of one file
 (*assets.xml*, *templates.xml* and *texts_english.xml* are ready to click).
 
+**Sharing a report from the development build.** You can search with a local
+path. The report and suggested filename omit an absolute search path. A
+settings comparison labels a local source on either side as *local settings
+file*. Read the report before sharing it. A relative path or text inside a
+mod can still identify its author.
+
+**When an Anno 117 patch has no effect.** Check whether the base file
+exists first. A parser error gives the line where reading stopped. If the
+file loaded but the selector missed, the report says it found nothing at
+that path. A count of zero unmet conditions alone cannot tell you whether
+the selector matched. See the [Egyptian decal example](../anno117/engine/resources/ANNO117-05-CONFIG.md#anno-117-cfg-patch-target-parser-failure-and-selector-results).
+
 **What changed in the rules of the game, and the way back** (in a terminal): `--ask settings-changes <game folder> <older> [word or number]
 [--report <to.html>] [--mod <new folder>]`. *Older* is an older *assets.xml*, a folder that has one, or an archive of the game (Anno 1800
 keeps every version, Anno 117 only the newest); `data31.rda..data32.rda` compares two of them. A report whose name ends in `.json`

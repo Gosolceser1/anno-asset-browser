@@ -20,9 +20,9 @@ that consumes its output is still missing.
 | Graphics in [1800](anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md#feedback-quality-and-unit-counts) and [117](anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md#crowds-in-anno-117) | The settings survey covers both menus. Changing only the crowd level now refreshes the preview in the test build. | Actor selection, [117 distance profile selection](anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md#view-distance-in-anno-117), inactive controls and final rendering. |
 | [Hospital airship](shared/fixes/rendering-and-materials.md#a-black-model-in-a-lit-scene) | Matched before and after views show the hull receiving light. | Driver warnings and other actors need separate checks. |
 | [Sound and speech](shared/fixes/sound.md#anno-1800-portrait-speech-and-aarhant) | Aarhant has 255 recordings per checked language and 254 subtitle links. | One unverified text link, expression timing, device playback and the separate [object mix](shared/fixes/sound.md#object-sounds-of-anno-1800). |
-| [Anno 117 mods](anno117/engine/resources/ANNO117-05-CONFIG.md#anno-117-cfg-patch-target-parser-failure-and-selector-results) | A shipped decal distinguishes missing targets, parser failures and selectors with no match. | Wider mod compatibility, load order and user-visible reports. |
+| [Anno 117 mods](anno117/engine/resources/ANNO117-05-CONFIG.md#anno-117-cfg-patch-target-parser-failure-and-selector-results) | The corrected reader reaches the requested changes on the Egyptian decal and two Mausoleum files. [Shared reports](shared/manual.md#tools-and-messages) hide local source labels on either side of a comparison. | Wider mod compatibility, load order, relative paths and text inside mod files. |
 
-Follow the [team queue](shared/plans/work-lists.md) for reviews and release checks,
+Follow the [team queue](shared/plans/work-lists.md#current-checks-and-open-work-january-2) for reviews and release checks,
 the [engine plan](shared/plans/engine-work-plan.md) for research questions and the
 [migration table](shared/plans/python-to-rust.md) for remaining GUI comparisons.
 Project instructions are in [AGENTS.md](../AGENTS.md) and [shared rules](#rules-sharedrules).
@@ -215,7 +215,7 @@ front-page pictures. Line counts help with searching long documents.
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO117-06-ATMOSPHERE.md`](anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md) | Anno 117 — physical atmosphere, sky and aerial perspective | 1,129 |
+| [`ANNO117-06-ATMOSPHERE.md`](anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md) | Anno 117 — physical atmosphere, sky and aerial perspective | 1,287 |
 | [`ANNO117-06-SHADERS.md`](anno117/engine/rendering/ANNO117-06-SHADERS.md) | Anno 117 — shaders: what ships, how it is stored, what is recoverable | 2,753 |
 | [`ANNO117-22-SPLAT-ORDER.md`](anno117/engine/rendering/ANNO117-22-SPLAT-ORDER.md) | Anno 117 exe — splat order, material-set default, header gate | 108 |
 | [`ANNO117-ANIMATION-MAP.md`](anno117/engine/rendering/ANNO117-ANIMATION-MAP.md) | ENGINE-117-ANIMATION-MAP — Anno 117 animation config, transforms and clocks | 146 |
@@ -236,7 +236,7 @@ front-page pictures. Line counts help with searching long documents.
 | [`ANNO117-01-CONTAINER.md`](anno117/engine/resources/ANNO117-01-CONTAINER.md) | Anno 117 — the RDA container, all 42 archives | 1,198 |
 | [`ANNO117-02-INDEX.md`](anno117/engine/resources/ANNO117-02-INDEX.md) | Anno 117 — `maindata\file_h.db`, in full | 844 |
 | [`ANNO117-03-FORMATS.md`](anno117/engine/resources/ANNO117-03-FORMATS.md) | Anno 117 — the shipped file formats | 445 |
-| [`ANNO117-05-CONFIG.md`](anno117/engine/resources/ANNO117-05-CONFIG.md) | Anno 117 — the configuration tree | 1,229 |
+| [`ANNO117-05-CONFIG.md`](anno117/engine/resources/ANNO117-05-CONFIG.md) | Anno 117 — the configuration tree | 1,252 |
 | [`ANNO117-13-PROP-DESCRIPTOR.md`](anno117/engine/resources/ANNO117-13-PROP-DESCRIPTOR.md) | Anno 117 — the `.cfg` prop descriptor, field by field against Anno 1800 | 767 |
 | [`ANNO117-FILE-TYPE-ENGINE-MAP.md`](anno117/engine/resources/ANNO117-FILE-TYPE-ENGINE-MAP.md) | ANNO 117 — file type → engine-code map (Anno117.exe) | 129 |
 | [`ANNO117-MODEL-RESOLVER.md`](anno117/engine/resources/ANNO117-MODEL-RESOLVER.md) | ANNO 117 — model resolver (Anno117.exe) | 390 |
@@ -251,7 +251,7 @@ front-page pictures. Line counts help with searching long documents.
 | [`ANNO117-COLOR-TRANSFORM.md`](anno117/engine/runtime/ANNO117-COLOR-TRANSFORM.md) | Anno 117 — COLOR_TRANSFORM (E41, answered) | 51 |
 | [`ANNO117-COMPOSITE-UNIT-ACTOR.md`](anno117/engine/runtime/ANNO117-COMPOSITE-UNIT-ACTOR.md) | Anno 117 — CompositeUnitActor: how the soldiers of a troop stand (job 78, 2026-12-27, installed exe raw `code` + shipped files) | 27 |
 | [`ANNO117-CREW-MODEL-CHOICE.md`](anno117/engine/runtime/ANNO117-CREW-MODEL-CHOICE.md) | Anno 117 — crew member's `Models` and `RelativeWeight` (E19, answered 2026-12-26) | 102 |
-| [`ANNO117-ENGINE-SETTINGS.md`](anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md) | ANNO 117 — engine settings and quality appliers (Anno117.exe + the 117 archive) | 971 |
+| [`ANNO117-ENGINE-SETTINGS.md`](anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md) | ANNO 117 — engine settings and quality appliers (Anno117.exe + the 117 archive) | 1,040 |
 | [`ANNO117-OBJECT-CONDITION-BITS.md`](anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md) | Anno 117 — object render-condition bits (E1, in progress) | 8,305 |
 | [`ANNO117-SHIP-MODULES.md`](anno117/engine/runtime/ANNO117-SHIP-MODULES.md) | Anno 117 — how a ship's module slots and first modules are set up (E45 `ships.rs`) | 107 |
 | [`ANNO117-VOLCANO-PHASES.md`](anno117/engine/runtime/ANNO117-VOLCANO-PHASES.md) | Anno 117 — volcano phase effects (E17) | 106 |
@@ -330,7 +330,7 @@ front-page pictures. Line counts help with searching long documents.
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO1800-17-GRAPHICS-SETTINGS.md`](anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md) | Anno 1800 — Graphics settings | 2,860 |
+| [`ANNO1800-17-GRAPHICS-SETTINGS.md`](anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md) | Anno 1800 — Graphics settings | 3,059 |
 | [`ANNO1800-AI-PIPELINE-MAP.md`](anno1800/engine/runtime/ANNO1800-AI-PIPELINE-MAP.md) | Anno 1800 AI pipeline map | 200 |
 | [`ANNO1800-ASSET-ENUM-MAP.md`](anno1800/engine/runtime/ANNO1800-ASSET-ENUM-MAP.md) | Anno 1800 asset enum map (DataSet enums: name tables, storage, value limits) | 33 |
 | [`ANNO1800-ENGINE-DIAGNOSTICS.md`](anno1800/engine/runtime/ANNO1800-ENGINE-DIAGNOSTICS.md) | Anno 1800 engine diagnostics: what the original executable can tell us | 463 |
@@ -364,7 +364,7 @@ front-page pictures. Line counts help with searching long documents.
 
 | File | Title | Lines |
 |---|---|---|
-| [`manual.md`](shared/manual.md) | Anno Asset Browser: the manual | 1,193 |
+| [`manual.md`](shared/manual.md) | Anno Asset Browser: the manual | 1,205 |
 
 ### `shared/audits/`
 
@@ -396,7 +396,7 @@ front-page pictures. Line counts help with searching long documents.
 | [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 2,916 |
 | [`blender-and-export.md`](shared/fixes/blender-and-export.md) | Blender and export (Anno 1800 + Anno 117) | 585 |
 | [`cloth-and-plants.md`](shared/fixes/cloth-and-plants.md) | Cloth, wind and plants (Anno 1800 + Anno 117) | 1,689 |
-| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 5,075 |
+| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 5,124 |
 | [`particles-and-effects.md`](shared/fixes/particles-and-effects.md) | Particles and effects (Anno 1800 + Anno 117) | 4,780 |
 | [`performance.md`](shared/fixes/performance.md) | Performance (Anno 1800 + Anno 117) | 1,760 |
 | [`rendering-and-materials.md`](shared/fixes/rendering-and-materials.md) | Rendering and materials (Anno 1800 + Anno 117) | 2,443 |
@@ -412,7 +412,7 @@ front-page pictures. Line counts help with searching long documents.
 | [`python-to-rust.md`](shared/plans/python-to-rust.md) | What the Rust program still lacks: every Python file, one by one | 2,841 |
 | [`show-effects-polish.md`](shared/plans/show-effects-polish.md) | Polishing the Show menu of the exploded view (Anno 117 and Anno 1800) | 2,110 |
 | [`showcase-video.md`](shared/plans/showcase-video.md) | Showcase video of the exploded view (Anno 117 and Anno 1800) | 174 |
-| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 1,669 |
+| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 1,713 |
 
 ### `shared/rules/`
 

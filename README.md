@@ -43,6 +43,7 @@ Windows 10 or 11, a graphics card with current drivers, and an installed Anno 18
 **[Download the newest version](https://github.com/Gosolceser1/anno-asset-browser/releases/latest)**: unpack the zip anywhere and start
 `anno_asset_browser.exe`. Windows may warn about an unknown program, because it is not signed.
 From v0.0.21, **Help → Check for updates…** compares your version with the latest stable release.
+For changes still in development, see [mod support, graphics and known limits](docs/README.md#what-works-and-what-still-needs-checking).
 
 Or build it yourself (Rust 1.101, nothing is downloaded):
 

@@ -10,6 +10,20 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+### Fixed
+- Anno 117 mod patches can now read paired material names in base CFG files.
+  The Egyptian mud decal and both Mausoleum examples reach the requested
+  change. An unmatched selector still reports that it found nothing.
+- Shared patch reports omit absolute paths pasted into the search box.
+  Settings comparisons hide local folder labels on either side. Review
+  the contents of files and relative paths before sharing a report.
+
+### Checked
+- Nine isolated Anno 117 cases covered missing targets, missing selectors
+  and applied changes. The file tests passed 580 cases with 230 ignored.
+- Five focused report tests passed. The normal Anno 1800 and Anno 117
+  sample pages matched the originals apart from their timestamps.
+
 ## v0.0.21, 2027-01-01
 
 ### Added
