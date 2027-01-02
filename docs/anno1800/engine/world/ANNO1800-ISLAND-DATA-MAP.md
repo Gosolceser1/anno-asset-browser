@@ -1486,3 +1486,95 @@ Merged from the docs-migration extracts (`work/engine/docs-migration/extract/bat
 - PropGrid read call site in rd3d::CSession::ProcessResource: 0x141dbe17d LEA RDX,[RBX+0x20] (resource FileDb) / 0x141dbe181 MOV RCX,[RBX+0x110] (prop-grid container) before CALL 0x141efe3b0 — PROVEN — src: Old docs/anno1800/archive/superseded-2026-11-27/readers/READER-GAMEDATA.md:559
 - PropGrid reader 0x141efe575 map probe then *(ushort*)(node+0x30)=tag id; 0x141efea94 null skip; 0x141efeb6d SUB/SAR 5 (0x20-byte element count) — PROVEN — src: Old docs/anno1800/archive/superseded-2026-11-27/readers/READER-GAMEDATA.md:384
 - TemplateElement write tag at 0x141175da5 LEA "TemplateElement" (0x145150ec8) / 0x141175daf CALL 0x140098f20 — PROVEN — src: Old docs/anno1800/archive/superseded-2026-11-27/readers/READER-GAMEDATA.md:205
+
+## Mountain mines in two Moderate island packages, Anno 1800
+
+files (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+PROVEN in the installed files below. This inventory concerns the unoccupied authored sites.
+No session seed or occupied save was supplied. The viewer has no grounds here for picking
+the nearest cave, inventing a cliff or turning every random deposit into coal.
+
+1. **Region and site list.** The Moderate pool carries both `moderate_l_08` and
+   `moderate_l_11`. For each basename N read `data/sessions/islands/pool/moderate/N/N.a7minfo`,
+   `ObjectMetaInfo/SlotObjects`. Each pair of anonymous nodes is a key (`value/id`, u16)
+   and a list of `ObjectId` (u64), `ObjectGuid` (u32) and `Position` (xyz, three f32).
+   The keys here are 1 (random), 3 (mountain) and 15 (cave). The first includes clay
+   and oil too. It does not identify an ore.
+2. **Instance records.** Inside sibling `N.a7m` open `gamedata.data`,
+   `GameSessionManager/AreaManagerData`. In both islands the two u16 area keys 1 and
+   8193 alternate with `ByteCount` and `Data` records. Each Data payload is a separate
+   FileDB document. The unmarked layout does not pass the trailer check in the separate
+   farm reader `layouts.rs::visit`. Use `filedb::read` directly for this named field.
+   Join `AreaObjectManager/GameObject/objects` by full unsigned ID, check guid and position
+   against the metadata. Save ObjectFolderID, Direction, Variation, Mesh/Orientation and
+   Scale as supplied. A missing field remains absent.
+3. **Authored work areas.** For each `BezierPath/Path` retain Minimum, Maximum, optional
+   TangentScale and ordered BezierCurve points p, i, o. The optional eight bytes d have
+   UNKNOWN semantics. Points carry their own heights. The two records sampled below
+   have different origins and rotations even though they belong to one mine.
+4. **Groups.** `AreaObjectManager/ObjectGroupCollection/ObjectGroups` stores alternating
+   names and lists of u64 GameObjects. Preserve each distinct name and ordered ID list,
+   including dangling references. The same groups recur across areas. Both
+   `GameSessionManager/CSlotManager/SnapPartner` tables are empty. Group membership,
+   folder and runtime partner are separate facts.
+5. **Session resource selection.** Confirmed in the installed executable with short
+   then code. The template reader at `0x141176ec5` names `MineSlotMapping` for +0xb0 and
+   dispatches at `0x141176ed5` or `0x141176edc` according to archive mode.
+   `DistributeMineSlotsV2` calls `ApplyMineSlotSetToIsland` at `0x141182dee`.
+   In that function `0x141183601..0x14118360e` calls the generator's GetRandom with
+   consecutive i32 bounds from record +0x28 and +0x2c. The diagnostics at
+   `0x141183c10` and `0x141183f00` name invalid metadata GUIDs and the reached editor
+   slot limit. Recover these sites by the names and diagnostic strings above.
+   None is used by the new reader. The session-specific set draw, random stream state,
+   removals, correspondence to a campaign override and resulting resource GUID per
+   island object are UNKNOWN for these two island files alone.
+6. **Slot assets.** The installed Slot reader at `0x1420d13f0` is found again by
+   `SnapsToSlot`. Its tag loads and destinations through `0x1420d162e` are SnapsToSlot
+   +0x10, SlotType +0x12 (word stored at `0x1420d1578`), WorkArea +0x14,
+   AutoChangeVariation +0x18, HighlightOnSelection +0x19, SlotCategoryName +0x1c,
+   WorkAreaPathSnapDummy +0x20, WorkAreaSupportsLogistic +0x28 and
+   WorkAreaStayVisibleWithoutSnapPartner +0x29. The viewer's `whole_building::Spots`
+   reads the type, snap requirement and second piece through assets and templates.
+   It deliberately omits Random entries. Installed Coal Mine 1010304 uses coal spot
+   1010500 with three references to the same mining_blocker_moderate_01.cfg and
+   WorkArea 1010542 mining_01_slot_01.cfg. Iron Mine 1010305 uses spot 1010501 with
+   one reference to that blocker and 1010543 mining_02_slot_01.cfg. These are
+   different from the map's three editor GUIDs. Do not merge variations by filename.
+7. **Placement and remaining runtime.** Re-find the placement branch via Slot getter
+   followed by `80 78 10 00` at `0x140b34ad0`. It tests SnapsToSlot. The lookup
+   at `0x140b34b73` sets failure bit 1 on null. On success `0x140b34b8d..0x140b34ba4`
+   stores the returned pointer at output +0x20 and copies +0x40..+0x4f to output
+   +4..+0x13. With the matched slot's AutoChangeVariation byte set, the code at
+   `0x140b34bc2..0x140b34bdf` copies +0x38..+0x3f into +0x14..+0x1b. The new data
+   reader does not run this branch. UNKNOWN here are final runtime occupancy, hide/show
+   of the blocker and work areas, path snapping, feedback and unloading. Height,
+   terrain mesh, materials, prop placement, visibility, clipping and GPU output still
+   require their own consumers and tests.
+
+### Installed evidence and reproduction
+
+Run `cargo test --offline -p anno_files installed_slot_records -- --ignored` with ANNO_1800
+set to the installation. `rust/files/src/island_slots_1800.rs` checks the two names
+only. Mismatches, duplicate IDs, nonfinite transforms and unsupported populated partner
+tables return errors. No changes to the farm reader, exports, renderer or Anno 117.
+
+| Moderate | Matched IDs | Random mining 1000029 | Cave 100419 | Mountain 1000253 | Other random | Paths | Mine variation absent / 1 / 2 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| l_08 | 71 | 18 | 18 | 17 | 18 | 35 | 8 / 5 / 5 |
+| l_11 | 54 | 12 | 12 | 12 | 18 | 24 | 3 / 3 / 6 |
+
+On l_08, 16 named triples resolve in full. `New Group` contains just a mine and
+a cave. `New Group 18` references three IDs absent from the slot list. Do not pair
+the remaining records by folder to compensate. On l_11 all 12 groups are triples.
+Member order differs among groups. Within l_08 `New Group 1` the following positions
+are in island space, with Direction in radians.
+
+| ObjectId | GUID | Position x,y,z | Direction |
+|---|---:|---|---:|
+| 9242547244765282306 | 1000029 | 171.5, 3.96601, 209.5 | 4.712389 |
+| 9242547244765282322 | 100419 | 171.72704, 4.2787666, 203.84875 | 4.826541 |
+| 9242547244765282327 | 1000253 | 174.89113, 9.4083185, 198.50883 | 1.9245017 |
+
+The cave's five-point curve ends at (171.5, 3.96601, 209.0). Its tangent scale
+is 0.3. That end is half a metre from the mine origin. A single shared transform
+would lose the offset and the independent height profile of the cave.

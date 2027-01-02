@@ -93,6 +93,7 @@ pub mod inspect;
 pub mod installs;
 pub mod interface_117;
 pub mod island_grass;
+pub mod island_slots_1800;
 pub mod joined_1800;
 pub mod json;
 pub mod lamp_afar;
