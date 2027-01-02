@@ -241,10 +241,23 @@ fn paint(
                 is_hidden: &|at| hidden.is_on(at),
             };
             own.grows(&shelf.game, (&tiles, OF_PLOT), trees, bare);
+            if !own.plants.is_empty() {
+                own.streets = street_centres(shelf.game.which, streets);
+            }
             drop(gives.send(own));
         }
         Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
     }
+}
+
+/// Same quarter-tile origin as Streets::lay_beside, even on a mixed grid.
+fn street_centres(game: Which, streets: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    if game != Which::Anno1800 {
+        return Vec::new();
+    }
+    let Some(first) = streets.first() else { return Vec::new() };
+    let off = first.map(|v| (v - 0.5).rem_euclid(1.0));
+    streets.iter().map(|p| [0, 1].map(|i| (p[i] - 0.5 - off[i]).round() + 0.5 + off[i])).collect()
 }
 
 /// Only occupied cells constrain the new preview, never its soft edge or empty space.
@@ -418,11 +431,28 @@ mod tests {
                     .zip(roads.iter())
                     .all(|(group, at)| group.as_slice() == [at.map(|v| v.floor() as i32)])
             );
+            let roads = roads.clone();
             let enabled = crate::areas::chain_area(&shelf, &chain.stands).unwrap_or(false);
             tiles.extend(work(&shelf, &all, enabled, false).under);
             let hull = with_all_between(&tiles);
             groups.insert("hull", hull.iter().map(|t| t.middle).collect());
-            let laid = shelf.land(all[0].0, (&hull, OF_PLOT), Whose::Chain(&footprints)).unwrap();
+            let laid = if matches!(id, 500506 | 137596) {
+                let (gives, takes) = std::sync::mpsc::channel();
+                let picks =
+                    crate::plays::Picks { chain_ground: true, area: enabled, ..Default::default() };
+                paints_scene(&shelf, &chain.stands, (streets, &[]), picks, gives);
+                let mut laid = takes.recv().unwrap();
+                assert_eq!(laid.streets.len(), roads.len());
+                let street = on_street(&roads);
+                for plant in &laid.plants {
+                    let [x, _, z] = plant.place.position;
+                    assert!(!street([x, z]));
+                }
+                crate::model::grass::check(&shelf.game, &laid.plants, &mut laid.streets);
+                laid
+            } else {
+                shelf.land(all[0].0, (&hull, OF_PLOT), Whose::Chain(&footprints)).unwrap()
+            };
             let (land, middle) = laid.sample();
             let areas =
                 anno_files::build_area_1800::Areas::read(&shelf.game, &land.island).unwrap();
@@ -481,6 +511,8 @@ mod tests {
     fn streets_keep_their_own_grid_across_zero() {
         for centre in [[-1.25, 0.75], [-0.5, 0.5], [0.0, -1.0], [1.25, -0.75]] {
             let row = [centre];
+            assert_eq!(street_centres(Which::Anno1800, &row), row);
+            assert!(street_centres(Which::Anno117, &row).is_empty());
             let road = on_street(&row);
             assert!(road(centre));
             for axis in 0..2 {
