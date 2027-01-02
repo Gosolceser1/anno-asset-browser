@@ -5825,3 +5825,52 @@ This describes only that branch. `rules_1800.rs::playing` uses the work sequence
 alone as the viewer's approximation. The scene lacks the verified runtime component
 flags. No forced productivity, substituted sequence or volume change. No live
 game audio, speaker, island or Anno 117 playback comparison.
+
+## Anno 1800 portrait speech and Aarhant
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Data and offline
+viewer decoder only. Aarhant has recorded dialogue. His angry talking animation does
+not itself specify which recording to play.
+
+**Portrait.** In the installed data33.rda main assets.xml, profile 31 names portrait
+1000130 (151676–151690). Its variation at 628575–628583 points to
+`data/graphics/portraits/narrative/advisor_02/advisor_02.cfg`. The other occurrence
+of this path at 740436 is in GlobalPreloads. Sequence name `portrait_angry_talk`
+maps to 10021 at 740819. The installed data8.rda CFG lines 221–234 give a looping
+20,000 ms track, Type 0, ModelID 0, AnimationID 7. No Type 3 sound cue in that
+sequence. The viewer's `files/src/sequence.rs::elements` collects sound GUIDs
+from Type 3 and `sound/src/cues.rs::of_sequence` schedules those cues.
+`app/src/desk/sounds.rs` builds a set from the objects and their play state.
+Selecting that portrait and sequence supplies no movie line through this path.
+The existing 1800 language and bank readers can resolve speech by event.
+
+**One verified example.** Movie_Chapter1_FirstFuneral (Video 600170) gives right
+portrait 1000130 and Audio 254663 together in VideoSubtitle/AudioScenes at TimeCode
+7000 (assets.xml 2342211–2342224). AudioText 254663 has LineID 4875 and AudioAsset
+274567 (2571255–2571269). The localized strings are keyed by 254663 in
+`data/config/gui/texts_english.xml` 218045–218046 and `texts_german.xml`
+218089–218090. Audio 274567 has WwiseID 4255298018 (1689226–1689257).
+In `data/sound/generatedsoundbanks/windows/soundbanksinfo.xml`, the en_us
+event at 1090373–1090375 references streamed file 2068136402. Its declared
+duration is 25.922979 seconds. The corresponding installed paths under that
+Windows folder are en_us/2068136402.wem, de_de/2066887224.wem,
+fr_fr/2066760456.wem and ru_ru/2068005897.wem.
+
+**Scope and reproduction.** Stream the extracted main assets.xml. Of 31 left/right
+portrait occurrences for 1000130, 24 have an immediately following Audio element
+on that same side. Those yield 24 distinct AudioText GUIDs, LineIDs, AudioAssets and
+Wwise events. For each event take the per-language ReferencedStreamedFiles entry.
+Use `anno_research 1800 files <maindata> <id>.wem ...` separately for each
+language and check full paths. All 96 files were present, 24 each in en_us, de_de,
+fr_fr and ru_ru. English and German text files both contained all 24 GUIDs.
+This is a lower bound. It excludes other dialogue systems and opposite-side cues.
+
+For an offline check, set ANNO_GAMES to the installed 1800 folder and ANNO_SOUNDS
+to `274567:2068136402` or the English AudioAsset:media pairs separated by pipes.
+Run `cargo test -p anno_sound how_far_a_show_is_heard -- --ignored --nocapture`.
+The existing test filters by media ID. It rendered three seconds in memory at
+each distance. All 24 English pairs gave nonzero output. At 15 m, the reported
+peaks ranged from -16 to -10 dB after compensation for the test gain. The example
+gave -13 dB. No device playback or audio export. Full durations, the other
+languages' decoded samples and the game's choice of expression for a line were
+not checked.
