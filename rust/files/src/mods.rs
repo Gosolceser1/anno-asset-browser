@@ -181,12 +181,25 @@ impl Mod {
 
     /// Everything in *folder*, which is *name* in the game.
     fn lays(&mut self, folder: &Path, name: &str) {
-        let all = sorted(folder).unwrap_or_else(|why| {
-            self.problems.push(why);
-            Vec::new()
-        });
-        for path in all {
-            if let Some(why) = unfollowed(&self.folder, &path) {
+        self.lays_in(folder, name, &mut disk::Batch::new(folder));
+    }
+
+    fn lays_in(&mut self, folder: &Path, name: &str, batch: &mut disk::Batch) {
+        let all: Vec<_> = match batch.children(folder) {
+            Some(children) => children.into_iter().map(|(path, dir)| (path, Some(dir))).collect(),
+            None => sorted(folder)
+                .unwrap_or_else(|why| {
+                    self.problems.push(why);
+                    Vec::new()
+                })
+                .into_iter()
+                .map(|path| (path, None))
+                .collect(),
+        };
+        for (path, virtual_dir) in all {
+            if virtual_dir.is_none()
+                && let Some(why) = unfollowed(&self.folder, &path)
+            {
                 self.problems.push(why);
                 continue;
             }
@@ -195,12 +208,13 @@ impl Mod {
                 continue;
             };
             let name = format!("{name}/{last}").to_lowercase();
-            if disk::is_dir(&path) {
-                self.lays(&path, &name);
+            if virtual_dir.unwrap_or_else(|| disk::is_dir(&path)) {
+                self.lays_in(&path, &name, batch);
                 continue;
             }
             let is_list = name.ends_with(".xml")
-                && disk::read(&path)
+                && batch
+                    .read(&path)
                     .is_ok_and(|own| String::from_utf8_lossy(&own).contains(CHANGES));
             if is_list {
                 self.changes.push(Own { name, path });
@@ -237,8 +251,9 @@ impl Mod {
 
     /// As one more archive of the game, which is what the rest of the program knows.
     pub(crate) fn archive(&self) -> Archive {
+        let batch = disk::Batch::new(&self.folder);
         let one = |(at, own): (usize, &Own)| {
-            let (size, time) = disk::about(&own.path).unwrap_or_default();
+            let (size, time) = batch.about(&own.path).unwrap_or_default();
             Entry::loose(own.name.clone(), at, size, time)
         };
         Archive {
@@ -580,45 +595,108 @@ fn loose(file: &Path) -> Result<Mod, String> {
 /// many of the files that it names and does not bring there are, and how many of them the game has.
 /// That of the two games which has the larger part of them is the one; none of either says nothing.
 pub fn fits(game: &Game, with: &Path) -> Result<[usize; 2], String> {
-    let mods = read(&[with.into()])?;
-    let own: Vec<&Own> = mods.iter().flat_map(|own| &own.files).collect();
-    let mut stems: HashMap<&str, Vec<&str>> = HashMap::new();
-    for (to, last) in own.iter().filter_map(|own| own.name.rsplit_once('/')) {
-        stems.entry(to).or_default().push(last);
+    Ok(Prepared::read(with)?.fits(game))
+}
+
+/// One opening of a package. No game has been selected and no file payloads
+/// are retained. Match every candidate game against the same references.
+pub struct Prepared {
+    mods: Vec<Mod>,
+    external: Vec<String>,
+    wholes: Vec<String>,
+}
+
+impl Prepared {
+    pub fn read(with: &Path) -> Result<Self, String> {
+        let mods = read(&[with.to_owned()])?;
+        let mut parts = HashSet::new();
+        let mut external = Vec::new();
+        let mut known = HashSet::new();
+        let stems = supplied(&mods);
+        references(&mods, |file, path| {
+            if path != file && path.ends_with(".cfg") {
+                parts.insert(path.clone());
+            }
+            if !known.insert(path.clone()) {
+                return;
+            }
+            let (to, last) = path.rsplit_once('/').unwrap_or(("", &path));
+            if !stems.contains(&(to, stem(last))) {
+                external.push(path);
+            }
+        });
+        let wholes = whole_names(&mods, &parts);
+        Ok(Self { mods, external, wholes })
     }
-    let brings = |path: &str| {
-        let (to, last) = path.rsplit_once('/').unwrap_or(("", path));
-        let stem = last.rsplit_once('.').map_or(last, |own| own.0);
-        stems.get(to).is_some_and(|own| own.iter().any(|own| is_of(own, stem)))
-    };
-    let (mut known, mut found) = (HashSet::new(), [0, 0]);
-    for file in own.iter().filter(|own| TEXTS.iter().any(|end| ends(&own.path, end))) {
-        let Ok(bytes) = disk::read(&file.path) else { continue };
-        for path in named(&String::from_utf8_lossy(&bytes)).map(|own| resolved(&file.name, own)) {
-            if !brings(&path) && known.insert(path.clone()) {
-                found[0] += 1;
-                found[1] += usize::from(game.pick(&path).is_some());
+
+    pub fn mods(&self) -> &[Mod] {
+        &self.mods
+    }
+
+    pub fn fits(&self, game: &Game) -> [usize; 2] {
+        let found = self.external.iter().filter(|path| game.pick(path).is_some()).count();
+        [self.external.len(), found]
+    }
+
+    pub fn wholes(&self) -> Vec<String> {
+        self.wholes.clone()
+    }
+}
+
+fn stem(last: &str) -> &str {
+    last.rsplit_once('.').map_or(last, |own| own.0)
+}
+
+/// Index exactly the base names accepted by is_of. A numbered level
+/// contributes both its own name and its immediate unnumbered stem.
+fn supplied(mods: &[Mod]) -> HashSet<(&str, &str)> {
+    let mut stems = HashSet::new();
+    for file in mods.iter().flat_map(|own| &own.files) {
+        let Some((to, last)) = file.name.rsplit_once('/') else { continue };
+        let name = stem(last);
+        stems.insert((to, name));
+        if let Some((base, _)) = name.rsplit_once('_')
+            && is_of(last, base)
+        {
+            stems.insert((to, base));
+        }
+    }
+    stems
+}
+
+fn references(mods: &[Mod], mut visit: impl FnMut(&str, String)) {
+    for item in mods {
+        let mut batch = disk::Batch::new(&item.folder);
+        for file in &item.files {
+            if !TEXTS.iter().any(|end| ends(&file.path, end)) {
+                continue;
+            }
+            let Ok(bytes) = batch.read(&file.path) else { continue };
+            for path in named(&String::from_utf8_lossy(&bytes)) {
+                visit(&file.name, resolved(&file.name, path));
             }
         }
     }
-    Ok(found)
 }
 
 /// The .cfg files of *mods* that no other file of theirs names, by name: the whole objects.
 pub fn wholes(mods: &[Mod]) -> Vec<String> {
-    let texts = || mods.iter().flat_map(|own| &own.files).filter(|own| own.name.ends_with(".cfg"));
     let mut parts = HashSet::new();
-    for file in mods.iter().flat_map(|own| &own.files) {
-        if !TEXTS.iter().any(|end| ends(&file.path, end)) {
-            continue;
+    references(mods, |file, path| {
+        if path != file && path.ends_with(".cfg") {
+            parts.insert(path);
         }
-        let bytes = disk::read(&file.path).unwrap_or_default();
-        let text = String::from_utf8_lossy(&bytes);
-        let all = named(&text).map(|own| resolved(&file.name, own));
-        parts.extend(all.filter(|own| *own != file.name));
-    }
-    let mut found: Vec<String> =
-        texts().filter(|own| !parts.contains(&own.name)).map(|own| own.name.clone()).collect();
+    });
+    whole_names(mods, &parts)
+}
+
+fn whole_names(mods: &[Mod], parts: &HashSet<String>) -> Vec<String> {
+    let mut found: Vec<_> = mods
+        .iter()
+        .flat_map(|own| &own.files)
+        .filter(|own| own.name.ends_with(".cfg") && !parts.contains(&own.name))
+        .map(|own| own.name.clone())
+        .collect();
     found.sort();
     found
 }
@@ -817,6 +895,106 @@ mod tests {
         let own = Json::read(&without_remarks(text)).unwrap();
         assert_eq!(own.get("a").and_then(Json::text), Some(r#"http://x " // y"#));
         assert_eq!(own.get("b").and_then(Json::number), Some(1.0));
+    }
+
+    #[test]
+    fn supplied_names_match_the_original_level_rule() {
+        for last in [
+            "plant",
+            "plant.cfg",
+            "plant_lod1.rdm",
+            "plant_0.dds",
+            "plant_0_01.cfg",
+            "plant_lod.cfg",
+            "plant_9x.dds",
+            "plant_-1.cfg",
+            "plant_x.y_123.rdm",
+            "_lod1.rdm",
+            "plant_lod3_1.rdm",
+            "plant_lod_3.rdm",
+            "plant_é.dds",
+        ] {
+            let file = Own { name: format!("data/a/{last}"), path: last.into() };
+            let all = [Mod { files: vec![file], ..Default::default() }];
+            let stems = supplied(&all);
+            for at in stem(last).char_indices().map(|(i, _)| i).chain([stem(last).len()]) {
+                let prefix = &last[..at];
+                assert_eq!(
+                    stems.contains(&("data/a", prefix)),
+                    is_of(last, prefix),
+                    "{last}/{prefix}"
+                );
+                assert!(!stems.contains(&("data/b", prefix)));
+            }
+        }
+    }
+
+    #[test]
+    fn prepared_read_shares_references_keeps_order_and_refreshes_archives() {
+        let place = Place::new("prepared");
+        let zip = place.0.join("models.zip");
+        let contents =
+            b"<m>data/leaf.fbx</m><p>data/part.cfg</p><s>data/top.cfg</s><q>data/x.cfg</q>";
+        let files = [
+            ("A/Data/top.cfg", &contents[..], 0),
+            ("A/Data/leaf_lod1.rdm", b"rdm", 0),
+            ("A/Data/part.cfg", b"part", 0),
+            ("A/Data/link.prp", b"<a>data/x.cfg</a><b>data/new.cfg</b>", 0),
+            ("A/Data/ops.xml", b"<ModOps></ModOps>", 0),
+            ("A/Data/empty/", b"", 0),
+            ("../outside.cfg", b"denied", 0),
+        ];
+        fs::write(&zip, disk::tests::packed(&files)).unwrap();
+        let prepared = Prepared::read(&zip).unwrap();
+        assert_eq!(prepared.mods().len(), 1);
+        let item = &prepared.mods()[0];
+        assert_eq!(item.files.len(), 4);
+        assert_eq!(item.changes.len(), 1);
+        assert_eq!(item.problems.len(), 1);
+        assert_eq!(prepared.wholes(), ["data/top.cfg"]);
+        assert_eq!(prepared.external, ["data/x.cfg", "data/new.cfg"]);
+        let mut batch = disk::Batch::new(&item.folder);
+        for own in &item.files {
+            assert_eq!(batch.about(&own.path), disk::about(&own.path));
+            assert_eq!(batch.read(&own.path).unwrap(), disk::read(&own.path).unwrap());
+        }
+        drop(batch);
+        fs::write(&zip, disk::tests::packed(&[("A/Data/next.cfg", b"next", 0)])).unwrap();
+        let later = Prepared::read(&zip).unwrap();
+        assert_eq!(later.wholes(), ["data/next.cfg"]);
+        assert_eq!(prepared.wholes(), ["data/top.cfg"]);
+    }
+
+    #[test]
+    #[ignore = "ANNO_ZIP and ANNO_GAMES. Read the same package against both games"]
+    fn prepared_package_matches_both_games() {
+        let zip = PathBuf::from(std::env::var_os("ANNO_ZIP").unwrap());
+        let start = std::time::Instant::now();
+        let prepared = Prepared::read(&zip).unwrap();
+        let whole = prepared.wholes();
+        let lists: Vec<_> = prepared.mods().iter().flat_map(|own| &own.changes).collect();
+        println!(
+            "prepared {:?} mods {} whole {} lists {}",
+            start.elapsed(),
+            prepared.mods().len(),
+            whole.len(),
+            lists.len()
+        );
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';').map(Path::new) {
+            let game = Game::open(folder).unwrap();
+            let start = std::time::Instant::now();
+            let [named, found] = prepared.fits(&game);
+            let matched = lists.iter().filter(|own| game.has(&own.name)).count();
+            println!(
+                "{:?} named {named}, found {found}, with lists {}/{} in {:?}",
+                game.which,
+                found + matched,
+                named + lists.len(),
+                start.elapsed()
+            );
+            assert!(found <= named);
+        }
+        assert_eq!(wholes(prepared.mods()), prepared.wholes());
     }
 
     #[test]
