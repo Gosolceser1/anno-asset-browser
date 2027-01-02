@@ -1542,6 +1542,25 @@ The load-time remap of the ini value is in §5.3 (and contested, §C12/§O3). `F
 
 #### 3.9.6 V-Sync
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-02. Installed Anno 1800
+main assets.xml `[Options VSync]`, English 10215 Enable V-Sync, infotip 501604.
+The input at +0x30 takes a signed upper clamp to 1 at `0x141c3584b` and
+`0x141c358c6–cd`. The two UI states are 0 and 1. At `0x141c35915–23` bit
+0x400 is set if the value changes **or** +0x1b4 is zero. The new value is
+stored at +0x70 at `0x141c35985`.
+
+Confirmed the flag test and indirect call below. The device table installed
+at `0x141d37760–67` is `0x1451f3b70`. Its +0xe0 entry at `0x1451f3c50`
+points to `0x14004ee00` (`C2 00 00`, immediate return). The actual presentation
+path loads the object at +0x258 at `0x141d453e6` and skips the call for null.
+`0x141d453fc` clears r8d. At `0x141d4541b–2c` the call through slot +0x40
+passes the current interval directly as edx, with zero flags.
+
+Viewer. `rust/app/src/desk/graphics.rs` switches the same waits state used in
+`desk/mod.rs`, stored under v-sync. `pace/mod.rs` reads “off” as Off and
+otherwise On. `card.rs::waits` requests interval 0 or 1 through wglSwapIntervalEXT.
+The return value is ignored. Actual driver acceptance and timing are UNKNOWN.
+
 `0x141c42670 TEST dword [RDX+0x1b0],0x400` → `0x141c42683 CMP dword [RDX+0x70],EBX(0)` / `0x141c42686
 SETNZ DL` → `0x141c4268c CALL qword ptr [RAX+0xe0]`. Consumed by `0x141d45422 MOV RAX,[0x1462bc5e8]` /
 `0x141d45429 MOV EDX,dword ptr [RAX+0x70]` / `0x141d4542c CALL R9` =
