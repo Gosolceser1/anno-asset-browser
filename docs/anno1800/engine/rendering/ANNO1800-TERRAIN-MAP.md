@@ -4359,3 +4359,22 @@ scale from cTrnUnitScale. This check did not trace that constant upload.
 The result precedes mirroring, island placement and material evaluation.
 The triangle clipping policy, runtime node selection and choice between
 floor geometry and these records still require proof before rendering.
+
+**Reader and crop check, drawing (Codex desktop, Astra, Extra High user
+label), 2027-01-01.** `rust/files/src/land/mesh.rs` now reads an explicitly
+selected 1800 TMC page. It retains each 16-byte source vertex, the material
+bits if present and the local indices. Shipped `terrain.fxh` lines 2140–2145
+specify TriList for TerrainDefaultSimple. This confirms the interpretation
+used for that input. TerrainDefaultDetailed specifies Patch4 at line 2170.
+The crop applies to the triangle list only. For each x or z plane at edge e,
+keep the inside vertices and insert a crossing at t = (e−a)/(b−a), where
+a and b are the signed coordinates of the segment endpoints on that axis.
+Interpolate position and the three source weights by A + t × (B−A), then
+triangulate the surviving polygon as a fan. Vertical faces remain valid.
+
+The installed data test on the level 2 page above reads 1024 populated cells.
+The closed diagnostic square [160,192] × [192,224] produces 3955 triangles
+with vertex heights from 1.921875 to 16.875 metres. The closed edges and
+new intersections distinguish this from counting original vertices in a
+half-open square above. No gameplay crop, runtime level or on-screen result
+is asserted. The reader rejects Anno 117 before looking for a page.
