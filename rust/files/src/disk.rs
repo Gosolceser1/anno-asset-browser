@@ -6,13 +6,15 @@
 //! is a program, and no size that it names is believed (`Zip::bytes`). Each is told (`refused`).
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::extract::crc32;
 use crate::inflate::{MOST, inflate_raw};
+
+mod directory;
 
 /// What Windows would run, and what a mod does not need to be seen. Our own choice, not the games'.
 const PROGRAMS: [&str; 18] = [
@@ -41,6 +43,8 @@ struct Packed {
 
 #[derive(Default)]
 struct Zip {
+    /// A local header and its payload must both precede the central directory.
+    directory: u64,
     /// By the name in lower case, as Windows finds a file.
     files: HashMap<String, Packed>,
     /// What each folder has in it, both in lower case, and as it is written.
@@ -104,41 +108,60 @@ impl Zip {
         let size = file.metadata().map_err(|why| why.to_string())?.len();
         let from = size.saturating_sub(END.1 as u64 + REMARK);
         let last = read_at(&mut file, from, size - from)?;
-        let is_end = |at: &usize| last[*at..].starts_with(&END.0);
-        let end = (0..(last.len() + 1).saturating_sub(END.1)).rev().find(is_end);
-        let end = end.ok_or("it is no .zip, or its end is missing")?;
-        let own = &last[end..];
-        let (many, wide, at) = (short(own, 10), long(own, 12), long(own, 16));
-        if many == u16::MAX || wide == u32::MAX || at == u32::MAX {
-            return Err("it is a .zip for very large files (ZIP64), which is not read".into());
+        let is_end = |at: &usize| {
+            last[*at..].starts_with(&END.0)
+                && *at + END.1 + usize::from(short(&last, *at + 20)) == last.len()
+        };
+        // Even a complete-looking end marker may be part of a ZIP comment.
+        let mut directory = Err("it is no .zip, or its end is missing".into());
+        for end in (0..(last.len() + 1).saturating_sub(END.1)).rev().filter(is_end) {
+            directory = directory::locate(&mut file, from + end as u64, &last[end..]);
+            if directory.is_ok() {
+                break;
+            }
         }
-        let list = u64::from(at)..u64::from(at) + u64::from(wide);
-        if list.end > from + end as u64 {
-            return Err("its list of files is damaged".into());
-        }
-        let list = read_at(&mut file, list.start, list.end - list.start)?;
-        let mut zip = Self::default();
-        let mut rest = &list[..];
+        let (many, wide, at) = directory?;
+        file.seek(SeekFrom::Start(at)).map_err(|why| why.to_string())?;
+        let mut list = BufReader::new(file.take(wide));
+        let mut zip = Self { directory: at, ..Self::default() };
+        let mut line = [0; LINE.1];
+        let mut tail = Vec::new();
+        // Viewer memory budget for the index, including expanded folder prefixes.
+        let mut budget = 512 * 1024 * 1024_usize;
         for _ in 0..many {
-            if rest.len() < LINE.1 || !rest.starts_with(&LINE.0) {
+            list.read_exact(&mut line).map_err(|_| "short .zip directory entry")?;
+            if !line.starts_with(&LINE.0) {
                 return Err("its list of files is damaged".into());
             }
-            let ends = [28, 30, 32].map(|at| usize::from(short(rest, at)));
-            let (line, more) = rest.split_at(LINE.1);
-            let name = more.get(..ends[0]).ok_or("its list of files is damaged")?;
-            zip.takes(line, &String::from_utf8_lossy(name));
-            rest = more.get(ends.iter().sum()..).ok_or("its list of files is damaged")?;
+            let [name, extra, comment] = [28, 30, 32].map(|at| usize::from(short(&line, at)));
+            tail.resize(name + extra + comment, 0);
+            list.read_exact(&mut tail).map_err(|_| "short .zip directory record")?;
+            let entry = directory::entry(&line, &tail[name..name + extra], at)?;
+            let name = String::from_utf8_lossy(&tail[..name]);
+            let too_big = "this .zip needs too much memory to index";
+            budget = budget.checked_sub(512 + name.len() * 6).ok_or(too_big)?;
+            zip.takes(&line, &name, entry, &mut budget).ok_or(too_big)?;
         }
+        directory::finish(list)?;
         Ok(zip)
     }
 
     /// One *line* of the list, and its *name*.
-    fn takes(&mut self, line: &[u8], name: &str) {
+    fn takes(
+        &mut self,
+        line: &[u8],
+        name: &str,
+        entry: directory::Entry,
+        budget: &mut usize,
+    ) -> Option<()> {
         let parts = match parts(name) {
             Ok(own) => own,
-            Err(why) => return self.refused.push(format!("{name}: not taken: {why}")),
+            Err(why) => {
+                self.refused.push(format!("{name}: not taken: {why}"));
+                return Some(());
+            }
         };
-        let Some((last, around)) = parts.split_last() else { return };
+        let Some((last, around)) = parts.split_last() else { return Some(()) };
         let is_folder = name.ends_with(['/', '\\']);
         let ending = last.rsplit_once('.').map_or("", |own| own.1).to_lowercase();
         let why = match short(line, 10) {
@@ -149,25 +172,29 @@ impl Zip {
             _ => Some("it is packed in a way that is not read"),
         };
         if let Some(why) = why {
-            return self.refused.push(format!("{name}: not taken: {why}"));
+            self.refused.push(format!("{name}: not taken: {why}"));
+            return Some(());
         }
         let mut folder = String::new();
         for part in around.iter().chain(is_folder.then_some(last)) {
             let own = part.to_lowercase();
             self.folders.entry(folder.clone()).or_default().insert(own.clone(), (*part).into());
             folder = below(&folder, &own);
-            self.folders.entry(folder.clone()).or_default();
+            if !self.folders.contains_key(&folder) {
+                *budget = budget.checked_sub(768 + 4 * folder.len())?;
+                self.folders.entry(folder.clone()).or_default();
+            }
         }
         if is_folder {
-            return;
+            return Some(());
         }
         let own = last.to_lowercase();
         self.folders.entry(folder.clone()).or_default().insert(own.clone(), (*last).into());
         let packed = Packed {
             name: name.into(),
-            at: long(line, 42).into(),
-            stored: long(line, 20).into(),
-            size: long(line, 24).into(),
+            at: entry.at,
+            stored: entry.stored,
+            size: entry.size,
             is_deflated: short(line, 10) == 8,
             sum: long(line, 16),
             time: seconds(short(line, 14), short(line, 12)),
@@ -175,6 +202,7 @@ impl Zip {
         if let Some(first) = self.files.insert(below(&folder, &own), packed) {
             self.refused.push(format!("{}: it is there twice, the last one is taken", first.name));
         }
+        Some(())
     }
 
     fn bytes(&self, zip: &Path, name: &str) -> Result<Vec<u8>, String> {
@@ -182,15 +210,29 @@ impl Zip {
         // A small file can say that it is a huge one.
         let most =
             if own.is_deflated { own.stored.saturating_mul(MOST as u64) } else { own.stored };
-        if own.size > most {
+        // The viewer returns a complete member in memory. Limit both buffers separately.
+        if own.stored.max(own.size) > 1024 * 1024 * 1024 {
+            return Err("this .zip member exceeds the viewer's 1 GiB read limit".into());
+        }
+        if own.size > most || (!own.is_deflated && own.stored != own.size) {
             return Err("it is damaged: it cannot be as large as it says".into());
         }
         let mut file = File::open(zip).map_err(|why| why.to_string())?;
         let head = read_at(&mut file, own.at, FILE.1 as u64)?;
-        if !head.starts_with(&FILE.0) {
+        if !head.starts_with(&FILE.0)
+            || short(&head, 6) & 1 != 0
+            || short(&head, 8) != if own.is_deflated { 8 } else { 0 }
+        {
             return Err("it is damaged: it does not begin where the list says".into());
         }
         let skips = FILE.1 as u64 + u64::from(short(&head, 26)) + u64::from(short(&head, 28));
+        if skips > self.directory - own.at - own.stored {
+            return Err("a .zip member overlaps the directory".into());
+        }
+        let name = read_at(&mut file, own.at + FILE.1 as u64, u64::from(short(&head, 26)))?;
+        if String::from_utf8_lossy(&name) != own.name {
+            return Err("the .zip directory names a different file".into());
+        }
         let bytes = read_at(&mut file, own.at + skips, own.stored)?;
         let bytes = if own.is_deflated {
             let size = usize::try_from(own.size).map_err(|why| why.to_string())?;
@@ -377,6 +419,175 @@ pub(crate) mod tests {
         assert_eq!(about(&root.join("b.txt")), Some((3, 1_798_550_056)));
         assert!(read(&root.join("c.txt")).is_err() && sorted(&root.join("no")).is_err());
         assert!(refused(&own.0).is_empty());
+    }
+
+    #[test]
+    fn mods_open_in_both_games_with_classic_and_zip64_directories() {
+        use crate::game::Which;
+        let manifest = br#"{"ModID":"fixture","Version":"1.0"}"#;
+        let old = packed(&[("a/modinfo.json", manifest, 0), ("a/data/one.cfg", b"hello", 0)]);
+        for (name, bytes) in [("small", old.clone()), ("large", as_zip64(old))] {
+            let path = place(name, &bytes);
+            for game in [Which::Anno117, Which::Anno1800] {
+                let mods = crate::mods::read(std::slice::from_ref(&path.0)).unwrap();
+                let (mods, problems) = crate::patch::order::ordered(game, mods);
+                assert!(problems.is_empty(), "{problems:?}");
+                assert_eq!(mods.len(), 1);
+                assert_eq!(mods[0].id.as_deref(), Some("fixture"));
+                assert_eq!(read(&mods[0].files[0].path).unwrap(), b"hello");
+            }
+        }
+    }
+
+    fn as_zip64(mut data: Vec<u8>) -> Vec<u8> {
+        let mut end = data.split_off(data.len() - END.1);
+        let at = data.len() as u64;
+        data.extend(b"PK\x06\x06");
+        data.extend(44_u64.to_le_bytes());
+        data.extend([45, 0, 45, 0]);
+        data.extend([0; 8]);
+        for value in [
+            short(&end, 8).into(),
+            short(&end, 10).into(),
+            u64::from(long(&end, 12)),
+            long(&end, 16).into(),
+        ] {
+            data.extend(value.to_le_bytes());
+        }
+        data.extend(b"PK\x06\x07");
+        data.extend([0; 4]);
+        data.extend(at.to_le_bytes());
+        data.extend(1_u32.to_le_bytes());
+        end[8..12].fill(255);
+        data.extend(end);
+        data
+    }
+
+    #[test]
+    fn classic_count_limit_and_signatures_inside_comments() {
+        let mut data = packed(&vec![("folder/", &b""[..], 0); u16::MAX as usize]);
+        let end = data.len() - END.1;
+        let last = end - LINE.1 - "folder/".len();
+        data[last + 32] = 20;
+        let length = long(&data, end + 12) + 20;
+        data[end + 12..end + 16].copy_from_slice(&length.to_le_bytes());
+        data[end + 20] = 22;
+        data.splice(end..end, *b"PK\x06\x07ordinary comment");
+        data.extend(END.0);
+        data.extend([0; 18]);
+        let path = place("literal-count", &data);
+        assert!(Zip::read(&path.0).unwrap().folders.contains_key("folder"));
+    }
+
+    #[test]
+    fn reading_a_member_rechecks_local_bounds_and_identity() {
+        let mut archive = as_zip64(packed(&[("a", b"x", 0)]));
+        for byte in [6, 8, 26, 28, 30] {
+            let old = archive[byte];
+            archive[byte] = 255;
+            let path = place("bad-local", &archive);
+            let index = Zip::read(&path.0).unwrap();
+            assert!(index.bytes(&path.0, "a").is_err(), "byte {byte}");
+            archive[byte] = old;
+        }
+    }
+
+    #[test]
+    fn zip64_end_is_checked_even_when_the_classic_sizes_fit() {
+        let archive = as_zip64(packed(&[("one.cfg", b"yes", 0)]));
+        let start = archive.len() - END.1 - 20 - 56;
+        let mut full = archive.clone();
+        full[start + 80..start + 96].fill(255);
+        let path = place("all-wide", &full);
+        assert_eq!(read(&path.0.join("one.cfg")).unwrap(), b"yes");
+        // Signature, record size, disk numbers, counts, length, offset,
+        // locator, offset to record, number of disks, and old header.
+        for i in [0, 4, 16, 20, 24, 32, 40, 48, 56, 60, 64, 72, 80, 82, 84, 88, 92, 96] {
+            let mut damaged = archive.clone();
+            damaged[start + i] ^= 1;
+            let path = place("wrong-end", &damaged);
+            assert!(Zip::read(&path.0).is_err(), "byte {i}");
+        }
+    }
+
+    #[test]
+    fn all_zip64_fields_keep_their_high_bits_and_check_ranges() {
+        let mut line = [0; LINE.1];
+        for start in [20, 24, 42] {
+            line[start..start + 4].fill(255);
+        }
+        line[34..36].fill(255);
+        let mut extra = vec![1, 0, 28, 0];
+        let size = 1_u64 << 35;
+        let stored = 1_u64 << 33;
+        let at = 1_u64 << 34;
+        for value in [size, stored, at] {
+            extra.extend(value.to_le_bytes());
+        }
+        extra.extend([0; 4]);
+        let limit = at + stored + FILE.1 as u64;
+        let found = directory::entry(&line, &extra, limit).unwrap();
+        assert_eq!((found.size, found.stored, found.at), (size, stored, at));
+        assert!(directory::entry(&line, &extra, limit - 1).is_err());
+        assert!(directory::entry(&line, &[extra.clone(), extra.clone()].concat(), limit).is_err());
+        for end in 0..extra.len() {
+            assert!(directory::entry(&line, &extra[..end], limit).is_err());
+        }
+        extra[20..28].fill(255);
+        assert!(directory::entry(&line, &extra, u64::MAX).is_err());
+    }
+
+    #[test]
+    fn zip64_member_fields_follow_only_their_own_sentinels() {
+        let mut archive = packed(&[("a", b"x", 0), ("b", b"test", 0)]);
+        let end = archive.len() - END.1;
+        let second = long(&archive, end + 16) as usize + LINE.1 + 1;
+        let at = long(&archive, second + 42);
+        let mut extra = vec![9, 0, 1, 0, 42, 1, 0, 20, 0];
+        extra.extend(4_u64.to_le_bytes());
+        extra.extend(u64::from(at).to_le_bytes());
+        extra.extend([0; 4]);
+        archive[second + 20..second + 24].fill(255);
+        archive[second + 42..second + 46].fill(255);
+        archive[second + 34..second + 36].fill(255);
+        archive[second + 30] = extra.len() as u8;
+        archive[end + 12] += extra.len() as u8;
+        archive.splice(end..end, extra);
+        let path = place("partial", &archive);
+        assert_eq!(read(&path.0.join("b")).unwrap(), b"test");
+        for i in [5, 7, 16, 24, 25] {
+            let mut bad = archive.clone();
+            bad[end + i] = 255;
+            assert!(Zip::read(&place("bad-member", &bad).0).is_err(), "extra {i}");
+        }
+    }
+
+    #[test]
+    #[ignore = "read-only discovery of a mod ZIP64 archive in ANNO_ZIP"]
+    fn zip64_mod() {
+        let path = PathBuf::from(std::env::var_os("ANNO_ZIP").unwrap());
+        let found = zip(&path).unwrap();
+        assert!(!sorted(&path).unwrap().is_empty());
+        assert!(found.files.len() > u16::MAX as usize);
+        let mods = crate::mods::read(std::slice::from_ref(&path)).unwrap();
+        assert!(!mods.is_empty());
+        let cfgs = found.files.iter().filter(|(name, _)| name.ends_with(".cfg"));
+        println!(
+            "{} files, {} CFGs, {} mods, {} refused",
+            found.files.len(),
+            cfgs.clone().count(),
+            mods.len(),
+            found.refused.len()
+        );
+        for deflated in [true, false] {
+            if let Some((name, member)) =
+                cfgs.clone().find(|(_, member)| member.is_deflated == deflated)
+            {
+                let bytes = read(&path.join(name)).unwrap();
+                assert_eq!(member.size, bytes.len() as u64);
+                println!("deflated={deflated}, read {} bytes", bytes.len());
+            }
+        }
     }
 
     #[test]
