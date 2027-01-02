@@ -30,6 +30,7 @@ use crate::streets::Tiles;
 
 mod arranged;
 mod railway;
+mod reach;
 mod streets;
 
 /// OURS: between two buildings one street, which is one tile wide in both games: see the test
@@ -545,20 +546,21 @@ pub fn with_streets(
     let missing = || format!("NOT FOUND: a chain {guid} in the build menu");
     let chain = chains.whole_with(guid, added).ok_or_else(missing)?;
     let (mut kinds, mut said) = kinds(shelf, &chain)?;
-    let Laid { places, trips, stops, lost, free, roads } = laid(shelf, &chain, &mut kinds);
+    let Laid { places, mut trips, stops, lost, free, roads } = laid(shelf, &chain, &mut kinds);
     said.extend(told_of_land(shelf, &free));
-    let long = |own: &Vec<[f64; 2]>| own.windows(2).map(|own| far(own[0], own[1])).sum::<f64>();
-    let most = trips.iter().flat_map(|own| &own.ways).map(long).fold(0.0, f64::max);
     // A chain that several regions have stands in the first of them.
     let region = chains.regions(guid).first().map_or("", |own| own.id.as_str());
-    let Carts { goes, said: told, ride: tour } =
-        chain_carts::of(&shelf.game, chains, region, &trips, &stops);
-    said.push(format!("the longest way of a cart is {most:.0} tiles"));
-    said.push(format!("{} tiles of street", roads.len()));
     let mut streets = streets::tiles(&shelf.game, region, &roads).unwrap_or_else(|why| {
         said.push(why);
         Tiles::new()
     });
+    reach::check(&shelf.game, chains, &places, &streets, &mut trips, &mut said);
+    let long = |own: &Vec<[f64; 2]>| own.windows(2).map(|own| far(own[0], own[1])).sum::<f64>();
+    let most = trips.iter().flat_map(|own| &own.ways).map(long).fold(0.0, f64::max);
+    let Carts { goes, said: told, ride: tour } =
+        chain_carts::of(&shelf.game, chains, region, &trips, &stops);
+    said.push(format!("the longest way of a cart is {most:.0} tiles"));
+    said.push(format!("{} tiles of street", roads.len()));
     said.extend(told.into_iter().chain(lost));
     railway::lay(shelf, &chain, &kinds, &places, &mut streets, &mut said);
     let stands: Vec<Stand> = places.into_iter().flatten().flatten().collect();

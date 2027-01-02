@@ -4926,6 +4926,116 @@ restrictions, all causes of +0x200 and session override, service factor source
 and live queue state. No live save or measured throughput. Do not insert a fixed
 warehouse radius or infer ongoing production from an animation.
 
+#### Automatic cart reach in the chain preview
+
+Shows (Codex desktop, Astra, Extra High), confirmed 2027-01-01 for Anno 1800.
+This resolves the ordinary producer range question in the warehouse note.
+The route is a preview on a generated road network. It cannot prove any
+building has stock, workers, power, a free ramp or permission to trade.
+
+1. **Which side sets the limit.** The factory pair builder takes outputs
+   unless teleport to island storage is set (+0x8c, branch at `0x140a658b6`).
+   At `0x140a65950` (39 39 74 0B) it compares the product with each input.
+   A match records producer → receiver at +0x70 and the reverse at +0xb0
+   (`0x140a6595f` 49 8D 4F 70, `0x140a6598c` 49 8D 8F B0 00 00 00).
+   Lookup `0x140a656e0` returns 0 on forward, 1 on reverse and −1 for
+   neither (33 C0 at `0x140a657df`, B8 01 00 00 00 at `0x140a657f1`).
+   The enumerator calls it at `0x1407ad040`, drops −1, takes the captured
+   source range on 0 or asks the other factory on 1 (FF 92 70 01 00 00
+   at `0x1407ad094`). The source range comes from the same slot 46 at
+   `0x1407acb86` (FF 90 70 01 00 00). The grouped value is copied at
+   `0x1407ace39` into +4 of the request for `CAreaPathManager::AddTrack`,
+   called at `0x1407acec1`. These identify the producer for a matched
+   delivery. The viewer already has the pair from `whole_chain::flow`.
+2. **Ordinary Factory7 range.** Slot 46 at `0x145118248` forwards the asset
+   GUID to `0x140d4ace0` (48 8B 41 08 8B 48 08 E9 at `0x140d4c3a0`).
+   `files/src/carts/reach_1800.rs` uses that producer's LogisticNode
+   TransporterAsset (+0x14, 8B 70 14 at `0x140d4ad52`). Its Transporter7
+   supplies capacity and speed, irrespective of the cart later chosen.
+   Take Q = min(capacity, minimum output StorageAmount) across the 12-byte
+   output records (39 51 08 0F 4C 51 08 at `0x140d4ada0`). The call at
+   `0x140d4adc8` passes no live factory, so `0x140d4abca` (49 0F AF C0)
+   uses Q × trunc(CycleTime × 1000) ms. No progress or output divisor.
+   Subtract the max of trunc(LoadingTime × LoadingTimeModifier × 1000)
+   and trunc(UnloadingTime × UnloadingTimeModifier × 1000) ms (48 0F 4C C8
+   at `0x1410febc1`, 48 29 03 at `0x140d4ac3d`).
+   FactoryBase reader sites `0x14220ee13` and `0x14220f28b` clear R9D
+   (45 33 C9) for ClampMaxTransporterLogisticCost and
+   TeleportProducedGoodsIntoAreaStorage. With the clamp enabled take the
+   smaller of the result and D(ClampedMaxTransporterLogisticCost), where
+   D(C) = 0 if C+2 <= 9.99999997e−7, otherwise
+   trunc((C+2)/speed × 1000) + 1000 ms (E8 76 4F 51 FF at `0x140d4aca5`,
+   48 05 E8 03 00 00 at `0x14025fc55`). Halve toward zero for budget B
+   (48 D1 F8 at `0x140d4acc4`). The range in normal-speed tiles is
+   max(0, float(B − 1000) × 0.001 × speed − 1 × 2) with f32 arithmetic.
+   Find 48 81 C3 18 FC FF FF at `0x140d4ae1a`, followed by the two
+   multiplies, subtraction and max. A nonpositive B also returns zero.
+3. **Route cost.** The ordinary fresh cache search takes request +4 at
+   `0x14020fbe4` (F3 0F 10 47 04), passes the range with a present byte
+   at `0x14020fc91..97`, and calls the building pair search at
+   `0x14020fcb3`. It sets mode 1, street layer 2, limit =
+   trunc(range × 12) at `0x14020f83e..84f` (F3 0F 59 05 5E E4 2F 05).
+   Zero selects unbounded search at `0x140c6e941` (E8 8A 5F 01 00).
+   Positive limits select bounded search at `0x140c6e96f` (E8 EC 64 01 00).
+   The first tile starts at zero (`0x140c84eb4` 41 81 E4 00 00 00 FF).
+   The low 24 bits of accumulated cost stop the search only **above** the
+   limit (`0x140c8508e..95`, 25 FF FF FF 00 3B C1 77 22).
+   Each entered road checks IsLogicRoad and charges trunc((1 / SpeedFactor)
+   × 12), confirmed at `0x140c683d8..fc` and `0x140c8e7f6..800` below.
+   The installed dirt street 1000178 charges 12, stone 1010035 charges 8.
+4. **Viewer scope, CLOSE.** `chain_scene/reach.rs` searches only the uniform
+   street already laid by this preview, from every side of the producer
+   plot to any side of the destination, excluding corner contacts. The
+   full rectangle ring uses floor/ceil as in `0x141fadd20..45` (E8 23 D2
+   C5 02 then E8 AB E4 9E 02), after the full-shape test at `0x141fad860`
+   (80 7B 2C 00). The viewer takes the bounding rectangle of BuildBlocker.
+   It keeps a valid original way, otherwise tries the shortest laid street.
+   An excessive cost, missing link or missing data is shown in Info.
+   This does not replace an island path planner. Irregular mask cells, extra
+   linked slot rings, alternate suppliers, mixed roads, terrain, preexisting
+   cache entries and order scheduling remain outside this preview.
+   Anno 117 and train routing do not use this filter.
+
+**Installed CPU check, 2027-01-01.** On the automatic chain path
+`Chains::whole_with` → `chain_scene::with_streets`, count stands including
+modules, the final road tiles, and the animated carts (`goes`). Excluded
+pairs and carts count different things. A single cart can visit multiple
+receivers. Run each case with all three Added flags off and again with
+module, power and fertilizer on, except Electricity (off only). Results
+coincide between those settings unless listed separately. This tests the
+generated plan, with zero islands and no rendering or timing measurements.
+
+| Recipe | Objects | Street tiles | Carts | Pairs over cost | Pairs without a street |
+|---|---:|---:|---:|---:|---:|
+| Toys 137596 | 499 | 356 | 9 | 4 | 1 |
+| Violins 137598 | 179 | 220 | 8 | 2 | 0 |
+| Typewriters 137600 off | 351 | 279 | 7 | 3 | 6 |
+| Typewriters 137600 on | 183 | 304 | 8 | 2 | 6 |
+| Light Bulbs 500017 | 5 | 27 | 4 | 0 | 0 |
+| Advanced Weapons 500029 | 13 | 67 | 7 | 0 | 0 |
+| Cotton Fabric 124742 | 6 | 26 | 2 | 0 | 0 |
+| Electricity 500506 | 9 | 49 rails | 0 | 0 | 0 |
+
+Before filtering, Toys with bonuses off showed 14 carts and a longest
+animation of 62 tiles. Afterwards it shows 9 and 43. All its ordinary
+roads are 1000178. For Corn Farm 101270, Q = min(10, 2), cycle = 60 s,
+service = max(20000, 20000) ms, B = 50000 ms and speed = 0.7. The
+installed reader returns 387 units, enough for 32 dirt steps or 48 stone
+steps. Its route to Ethanol 135134 needs 660. Ethanol's own limit (1143)
+and the Toys workshop's (135669, 639) do not extend the corn supplier's
+range. The remaining over-limit Toys pairs cost 480, 444 and 732 against
+387. These are static asset limits even with preview bonuses. A missing
+pair does not prove a warehouse would receive anything. Dispatch still
+depends on the live gates above.
+
+Counting side-adjacent road tiles on the final plots explains the other
+omissions. In Toys with bonuses off, orchard 134614 has zero contacts
+and its receiver 135224 has seven. In both Typewriters layouts each
+of the two brass smelteries 1010282 has zero. That prevents four incoming
+and two outgoing trips. The earlier route builder takes the nearest
+street even when it does not touch the building. The reach check reports
+this gap without adding streets or moving the buildings.
+
 
 Read 2026-12-30 in the installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800`, `short`/`code`/`bytes`/`callers`/`about`) and shipped data via `about` of the tags. **Anno 1800 only; nothing here is taken from Anno 117.** Evidence labels: PROVEN unless marked. Scratch: `C:/Users/vadim/AppData/Local/Temp/opencode/ds/data/job227d/` (short dumps).
 
