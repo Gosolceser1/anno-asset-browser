@@ -76,6 +76,10 @@ The per-tier keys that 117 shares with 1800 (`ViewDistance`, `ObjectViewDistance
 found about their type; the actual level arithmetic (e.g. 2 − option as in 1800's applier) is **UNKNOWN**
 for 117 — no applier function was identified.
 
+**WRONG for Texture**, Drawing (Codex desktop, Astra, Extra High), 2027-01-02.
+The former labels are outdated. See [Texture in Anno 117](#texture-in-anno-117)
+for the current setter and consumers, superseding item 1 of section 5.
+
 ## 3. Viewer status — PROVEN by the run log
 
 `EngineQualitySettings` (viewer) parses the shared keys and prints the 117 ladder correctly for them.
@@ -366,6 +370,10 @@ input (4.0 at levels 2 and 3).
   step (0x142400a2f), and while memory is short every texture above 4 KiB gets coarser by up to +16CCh sizes, but not beyond size +16D0h = 5, 6, 7 (0x142401987).
   With upscaling on, it also moves the sharpness: (log2(drawn / shown) - (1 - 0.5 * level)) * [+524h] (0x142564f9f, 0x142565022). **[Job 245, confirmed 2026-12-31: this is the K=3 branch of cbPerFrame writer `0x142564bd0` (`q[R+0x88]`); K=4 has the same formula with ratio `i[R+0x3f4]/i[R+0x3fc]` (refute fix); `cUpscaleMipBias` at `cbPerFrame+0x5c` (constants.fxh:74), writer stores `f[arg1+0xdc]` at `0x14256508e`; K=1 adds `+1e-5`, K=2 drops level term; see rendering-and-materials.md Job 245.]** So the level opens **no smaller
   files**, unlike in Anno 1800.
+
+**Qualification**, Drawing (Codex desktop, Astra, Extra High), 2027-01-02.
+The extra allowance has three further gates. See [Texture in Anno 117](#texture-in-anno-117)
+for the mode 2 correction and mip limits within a file.
 
 | Lighting level | `+0x140..143` bytes | `+0x143` pass | `+0x144` | `+0x145` | `+0x1ec` | `+0x1ed` | `+0x1ee` | `+0x1fc` |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
@@ -666,6 +674,8 @@ program's own settings; the game's file is never written. Each reader asks `anno
   see section 10 of ANNO117-TAA.md.
   Decoded 2026-12-26: AA 0 is deferred shading + SMAA T2x (`data/shaders/fx/smaa.fx`, 2 subsamples, ±0.25 px alternating jitter, resolve 50–100% old sample, history 90% at rest and clipped/rejected by depth range, velocity, contrast and stencil 0x20) — full addresses and rules in `docs/anno117/engine/rendering/ANNO117-TAA.md`.
 - **Texture:** nothing to do: this program keeps all textures of an object whole, as the game does while it has the memory.
+  **WRONG for current Rust**, Drawing (Codex desktop, Astra, Extra High), 2027-01-02.
+  The installed prop test below demonstrates mip removal.
 - **Object, Terrain, Water, Raytracing:** nothing yet; the window says so.
 
 ## 4. UNKNOWN (tried)
@@ -692,6 +702,75 @@ program's own settings; the game's file is never written. Each reader asks `anno
 
 The parser request in item 3 is superseded for Rust, confirmed by Drawing
 (Codex desktop, Astra, Extra High), 2027-01-01.
+
+## Texture in Anno 117
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-02.
+
+1. **Control.** The current TextureQuality references at `0x142beceba`
+   (return name) and `0x1439e7aa4` (pass name beside a word set to 15)
+   are labels. Search for the literal next to TerrainQuality. The viewer
+   enables Texture in `desk/graphics.rs`. The option copy at
+   `0x14a1e3d82–3d85` (protected part, `8B 47 28 89 43 68`) transfers
+   input +0x28 to live +0x68. The applier `0x1422aa410` clears ESI at
+   `0x1422aa5d5`, then `0x1422aa857–a89b` (`8B 4B 68 8B 93 E8 01 00 00`)
+   writes wanted = 2 for level 0, 1 for level 1, 0 otherwise to +0x1e8.
+   A change ORs 0x40 into the flags at `0x1422aa8a4`.
+
+2. **Streaming.** Find rd3d::CTextureStreaming::UpdateEngineSettings in
+   `0x142400030`. The read at `0x142400058` selects index i = min(unsigned
+   wanted, 2) in the normal path. The base byte budget B is
+   `[1536,650,500][i] << 20` (`0x142400175–019d`). Manager mode +0x16dc
+   equal to 1 gives B − 150 MiB. Mode 2 gives **min(B − 250 MiB, B/2)**,
+   hence 768, 325 or 250 MiB. See the compare and unsigned conditional move
+   at `0x1424001cb–01ce` (`48 3B C1 48 0F 42 C8`). Other modes keep B at
+   this step. Only with mode 0, manager +0x16db nonzero, device byte +0x161
+   zero and device qword M at +0x128 above 8 GiB, add
+   `floor((M − 8 GiB) / [10,20,40][i])` (`0x1424001e2–0245`).
+   The result goes to manager +0x148. The writes at `0x14240024c–02a0`
+   also select +0x16c8 = [5,4,3][i], +0x16cc = [2,3,4][i] and
+   +0x16d0 = [5,6,7][i]. Mode sources and device memory meaning are UNKNOWN
+   here. These budgets are not applied by the Rust mip cutter.
+
+3. **Image limits.** `0x142608070` has direct calls at `0x1426039cd` and
+   `0x1426041fb`. Search for the wide string `_lod4_` next to the load of
+   live +0x1e8. The incoming metadata byte +9 is limit L, zero on no pointer.
+   With byte 255, the branch at `0x142608098–80ff` uses the low byte of
+   `(u32[metadata+4] >> 14) − 1` and, for table entries above 1, also caps
+   it by the block calculation. For valid 2D blocks the last consecutive
+   halving where both shifted dimensions remain divisible by four is used,
+   capped by the input limit. In `0x142285da0` find the width check
+   `F6 C1 06`, then the paired shifts and low-two-bit tests. Offline
+   `run` with widths 32, 256, 12, height 16, depth 1, dimensions 2 and
+   limit 5 returned 2, 2, 0.
+
+   At `0x142608102–8197`, if image byte +0x9e ≥ 2, cap L at 4. If kind
+   +0x9d is 4 and the name contains `_lod4_`, cap L at wanted + 1 and set
+   request R = 0. Kind 9 also sets R = 0. Otherwise R = wanted.
+   With F = byte +0xa3, compute D = min(L, max(R, (F >> 1) & 3)).
+   Decrement D if positive and F has bit 3 set. Write D at +0xaa and
+   either L (when +0xa1 has bit 6) or D at +0xa9. Return L
+   (`0x1426081b1–8213`, stores `88 96 AA 00 00 00 88 8E A9 00 00 00`).
+   The material request uses 0x400 at `0x1426046e7` before calling
+   `0x142603cb0`. Seven calls from `0x142632400` use 0x1100. The descriptor
+   goes to +0x90 at `0x142603e66`, putting these kinds at +0x9d.
+   Metadata flag 0x40000000 at `0x14260415b` can set F bit 3 at
+   `0x142604178–4188`. The flag is on metadata, not an unconditional
+   quality adjustment.
+
+4. **Viewer coverage.** Installed config.rda contains
+   `data/base/config/engine/imageinfos.dat` (4,863,200 bytes).
+   `fewer_sizes_117.rs` uses byte 17 of each 32-byte file record,
+   not byte 9 from the beginning of the file record. The mapping to the
+   in-memory metadata was not independently retraced. Rust cuts eligible
+   block DDS data through `early_pictures::cut` in `model.rs` and
+   `shipped.rs`, keeping the name exception regardless of kind.
+   `cargo test -p anno_files --lib fewer_sizes_117::tests -- --include-ignored`
+   with both games passed all three tests. The 1800 guard returned no rule
+   at all three levels. At the lowest 117 level, 531 installed library prop
+   images ending in `_0.dds` lost mips, five kept all. All 536 table limits
+   matched the dimension calculation. No live residency, GPU output, full
+   kind coverage, upscaling or visual equivalence claim.
 
 ## View Distance in Anno 117
 
