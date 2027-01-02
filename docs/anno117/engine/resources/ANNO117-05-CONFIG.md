@@ -1112,3 +1112,58 @@ COLOR on a light), and the code has a reader for each kind. What a step says was
   references checked; see data-loading-speed line 57 for the shared switch).
 - Behaviour of the never-shipped kinds `COLLISIONSHAPE`, `LOD_TRANSFORM`, `PHYSICS_TRANSFORM`,
   `DESTRUCTION_TRANSFORM`, `WATERWAVE_TRANSFORM` in the viewer and in-game effects.
+
+## Anno 117 ModOps across four XML exports
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01 from the historical exports
+and installed config.rda under data/base/config/export. Main (Codex desktop, GPT-6.3 Astra,
+Extra High), 2027-01-01 verified Steam 3274580 build 27057271 as patch 3.0.2. Offline
+XML simulation only. Game loader and runtime behavior remain UNKNOWN.
+
+Both 2.0 sources match by SHA-256 for assets.xml, properties.xml, templates.xml and
+properties-meta.xml. The four snapshots hold 30,771, 32,911, 33,040 and 42,424 distinct
+Standard GUIDs respectively. Index signed values and trim surrounding space. Duplicate
+GUIDs stop the experiment. Assets are streamed and individually reread. This reader expects
+standalone outer Asset delimiters as observed in these exports.
+
+| Upgrade | Added GUIDs | Removed | Changed bytes by record | Changed names | Changed template assignments | Changed DataType at retained paths |
+|---|---:|---:|---:|---:|---:|---:|
+| 1.6 → 2.0 | 2147 | 7 | 6871 | 86 | 665 | 10 |
+| 2.0 → 2.1 | 130 | 1 | 229 | 2 | 0 | 0 |
+| 2.1 → 3.0.2 | 10329 | 945 | 3802 | 115 | 13 | 7 |
+| 1.6 → 2.1 | 2277 | 8 | 6938 | 87 | 665 | 10 |
+| 1.6 → 3.0.2 | 12606 | 953 | 8766 | 172 | 671 | 16 |
+| 2.0 → 3.0.2 | 10459 | 946 | 3830 | 114 | 13 | 7 |
+
+Building/SteepnessMaxHeightDiff changed from Integer to Float in 2.0. The later
+ConditionTutorialInteraction/RefGuid changed from Integer to Asset between 2.1 and 3.0.2.
+The schema comparison groups DataType by named Property and nested ValueDefinition paths.
+Equal scalar values or similar names alone cannot establish a GUID or property migration.
+
+The isolated example rust/research/examples/compat_117 uses anno_files::patch::ops with
+Which::Anno117 on projected records. In 2.0 → 2.1 GUID 80582 kept its ConstructionCategory
+template but changed Standard/Name. AssetPool 50585 Item[2] switched from 15514 to 2794.
+Targeting the unique member 15514 restores the intended removal only for an author who
+means that member. Another author may want the second item. Out-of-range old positions,
+complex item bodies and unknown GUID replacements are unsupported.
+
+All 72 generated mods produced the intended source XML. On target, 66 broke including
+12 silent wrong effects. With explicit fixture identity, 36 changes passed comparison
+against an independently constructed expected tree, a reload and byte-identical restoration.
+Six suggestions awaited confirmation, twelve needed manual structural review and twelve
+lacked required assets. Six controls remained unchanged. Three direct Replace results equalled
+their multistep counterparts byte for byte. No estimate for real mods follows from these tests.
+
+Build cargo build --offline -j 4 -p anno_research --example compat_117 through the build
+queue. Each output directory must be new. Supply export folders containing assets.xml,
+properties.xml, templates.xml and optionally properties-meta.xml.
+
+    compat_117 NEW_DIR EXPORT_1.6 EXPORT_2.0 EXPORT_2.1 EXPORT_3.0.2
+    compat_117 learn NEW_DIR SOURCE_EXPORT TARGET_EXPORT
+    compat_117 preview NEW_DIR TARGET_EXPORT MIGRATION_TSV MOD_XML [SOURCE_EXPORT]
+
+Learn emits candidate selectors and change ledgers. Preview evaluates one supported literal
+Path on a direct ModOp, validates the destination match and writes separate before/after files.
+It does not execute external operations or modify the input. A known source must reproduce
+the candidate table and original match. Unknown-source results remain suggestions. Preview
+accepts up to 1 MiB each for mod and table. The production viewer is unchanged.
