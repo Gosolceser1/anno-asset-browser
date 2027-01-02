@@ -4318,3 +4318,63 @@ every prop. A slot-aware renderer still needs the actual runtime associations,
 mesh and material pages at the correct coordinates and resolution, elevation
 with the saved transforms, visibility and replacement rules, volume and terrain
 cuts, grass and prop clearance, and comparison of the assembled draw.
+
+#### Coal example, shipped mesh page coverage
+
+Drawing (Codex desktop, Astra, Extra High user label), confirmed 2027-01-01.
+The island named above has 144 installed `_gamedata/moderate_l_08/meshes`
+TMC pages. I checked all of those pages for vertex records in the same
+diagnostic square 160 ≤ x < 192, 192 ≤ z < 224 metres. This counts stored
+entries, including duplicates at boundaries and any skirts. It does not select
+a runtime LOD or define the world extent of a slot.
+
+| page relative to meshes | vertex entries in square | stored y range (m) | clusters with entries | indices in those whole clusters |
+|---|---:|---:|---:|---:|
+| 2/1x1.tmc | 2392 | 2.125 to 16.875 | 81 | 14598 |
+| 3/0x0.tmc | 1155 | 2.1015625 to 16.875 | 25 | 9678 |
+| 4/0x0.tmc | 668 | 2.21875 to 16.875 | 9 | 9123 |
+| 5/0x0.tmc | 537 | 1.97265625 to 16.875 | 4 | 13557 |
+| 6/0x0.tmc | 318 | 3.08984375 to 16.875 | 2 | 11178 |
+| 7/0x0.tmc | 108 | 2.62109375 to 16.3984375 | 1 | 10539 |
+| 8/0x0.tmc | 63 | 2.62109375 to 16.671875 | 1 | 22572 |
+
+All indices in those clusters were below the corresponding vertex count.
+There were no matching vertex entries in the other pages with both buffers.
+The level zero grass query alone cannot supply this geometry.
+
+Confirmed the buffer widths from the earlier mesh page section. The cluster
+reader `0x141ddecd0` uses the strings Indices, Vertices and UsedMaterialBits.
+Its Indices helper `0x141cf8770` checks the low bit (`A8 01`) then divides
+the byte count by two (`48 D1 EA`). The Vertices read checks the low nibble
+(`A8 0F` at `0x141ddf2dd`) then divides by 16 (`48 C1 EA 04` at
+`0x141ddf2e3`). The Rust viewer's island_grass.rs only reads GroundObjects
+in this path. model.rs still supplies a flat square instead of those buffers.
+
+Read `Meshes/map` as FileDB. For each 16-byte vertex interpret its first
+three little-endian u16 words as X,Y,Z. Shipped `terrain.fxh` lines 484 and
+540 and `functions_terrain_internal.fxh` line 8 unpack local metres as
+(X × unit, Y × 1/256 − 128, Z × unit). The diagnostic uses the installed
+`rd3d.data/Terrain/UnitScale` of 0.03125 as unit. The shader takes its
+scale from cTrnUnitScale. This check did not trace that constant upload.
+The result precedes mirroring, island placement and material evaluation.
+The triangle clipping policy, runtime node selection and choice between
+floor geometry and these records still require proof before rendering.
+
+**Reader and crop check, drawing (Codex desktop, Astra, Extra High user
+label), 2027-01-01.** `rust/files/src/land/mesh.rs` now reads an explicitly
+selected 1800 TMC page. It retains each 16-byte source vertex, the material
+bits if present and the local indices. Shipped `terrain.fxh` lines 2140–2145
+specify TriList for TerrainDefaultSimple. This confirms the interpretation
+used for that input. TerrainDefaultDetailed specifies Patch4 at line 2170.
+The crop applies to the triangle list only. For each x or z plane at edge e,
+keep the inside vertices and insert a crossing at t = (e−a)/(b−a), where
+a and b are the signed coordinates of the segment endpoints on that axis.
+Interpolate position and the three source weights by A + t × (B−A), then
+triangulate the surviving polygon as a fan. Vertical faces remain valid.
+
+The installed data test on the level 2 page above reads 1024 populated cells.
+The closed diagnostic square [160,192] × [192,224] produces 3955 triangles
+with vertex heights from 1.921875 to 16.875 metres. The closed edges and
+new intersections distinguish this from counting original vertices in a
+half-open square above. No gameplay crop, runtime level or on-screen result
+is asserted. The reader rejects Anno 117 before looking for a page.

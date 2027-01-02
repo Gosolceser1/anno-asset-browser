@@ -13,6 +13,8 @@ use crate::land_place::{self, Common, Seen};
 use crate::operands::place;
 use crate::program::Program;
 
+pub mod mesh;
+
 /// So many materials share a texel, five bits each for the number and for the share.
 pub const SLOTS: usize = 6;
 pub(crate) const FIVE: u32 = 31;
