@@ -7,7 +7,7 @@
 - [Look at it](#look-at-it)
 - [Extract, convert, export](#extract-convert-export)
 - [Blender](#blender)
-- [Files from outside the game](#files-from-outside-the-game)
+- [Mods and external files](#mods-and-external-files)
 - [Tools and messages](#tools-and-messages)
 - [Keyboard](#keyboard)
 - [Every menu](#every-menu)
@@ -39,41 +39,45 @@ You need Windows 10 or 11, a graphics card with current drivers, and an installe
 1. Download the newest version from the [releases](https://github.com/Gosolceser1/anno-asset-browser/releases/latest) and unpack
    the whole zip anywhere. Do not start it from inside the zip: Blender's add-on lies beside the program.
 2. Start `anno_asset_browser.exe`. Windows may warn about an unknown program, because it is not signed.
-3. It finds installed games by itself. If it finds none, *☰* → *Games and programs* → *Choose game folder…* (`Ctrl+O`) takes the
-   folder with `maindata` in it. *Find installed games again* looks once more.
+3. If the browser cannot find a game, choose *☰* → *Games and tools* → *Choose game folder…*
+   (`Ctrl+O`) and select the folder containing `maindata`. Use *Rescan for games* to search again.
 4. The box at the top right switches between the games.
 
-**Update the browser.** Choose *☰* → *Help* → *Check for updates…* to compare your
+**Update the browser.** Choose *☰* → *Help* → *Check for updates* to compare your
 version with the latest stable release on GitHub. The check runs only when you ask.
 If a newer version is available, *Open on GitHub* opens the release in your browser.
 Download the Windows ZIP, close the viewer, unpack the whole ZIP into a new folder
-and start the new copy. If the check cannot connect, use *Help* → *Download the newest version*
+and start the new copy. If the check cannot connect, use *Help* → *View releases on GitHub*
 to open the releases page directly. The app never replaces its own files.
 
 ---
 
 ## Find something
 
-*Browse assets* on the start screen, *Asset list* in the bar, or `Ctrl+B` shows the list. *All assets* has every object of the
-game, in the game's own groups and with its in-game names.
+Choose *Browse assets* on the start screen or toggle *Asset list* with `Ctrl+B`.
+*All assets* groups the objects in the current list by their in-game names.
+During a mod preview, choose *Game and mod* to include the rest of the game.
 
 - **Search**: a name ("Stage Theater"), a GUID ("118239"), a file name or a path, in any word order. British and American
   spellings match each other, and a misspelled name gets a "Did you mean". The first answer opens by itself.
-- **Open and shut a group**: a click on its title or on the small arrow before it, or `→` and `←`.
+- **Expand or collapse a group** by selecting its name or using `→` and `←`.
 - **Choose several**: `Shift` or `Ctrl` with a click, `Shift` with the arrows, or drag. *Extract selected* saves them.
 - **Long names**: `Shift` with the mouse wheel moves the list sideways.
-- *Filters* narrows the list by folder, file type and archive. There too: *Hide low-detail copies*, *Sections* (the groups of
-  the game), *File paths* (paths instead of names), *Thumbnails* (small
-  pictures of the first 24 images in the list) and *Clear filters*. The box *All asset files* chooses one kind of file.
-- **Listen to a voice line.** In *All assets*, change *All asset files* to
-  *Everything (\*)*. Search for the recording's name or its numbered `.wem`
+- Choose *Filters* to narrow the list by folder, file type or archive. You can
+  also hide low-detail copies, group items by *Sections*, show *File paths*
+  or display *Thumbnails* for the first 24 images.
+- *Clear filters* keeps the search and your list preferences. When offered,
+  *Show all assets* also clears the search. Both return to *Common files*.
+  Press `Esc` in a filter field to discard the current edit.
+- **Listen to a voice line.** In *All assets*, change *Common files* to
+  *All files (\*)*. Search for the recording's name or its numbered `.wem`
   file. Select the recording and click *Play*. With the search field out
   of focus, `Space` also toggles playback. In Anno 1800, search for
   `01AARHA_` to browse Aarhant's recordings across languages. Try
   `2068136402.wem` for a neutral line from Chapter 1 or `2067936477.wem`
   for a line marked negative. That mood maps to `Portrait_angry_talk`.
   Selecting the animation alone does not start a recording.
-- `Ctrl+K`, or *☰* → *Find anything…*, finds any object or command from anywhere.
+- Press `Ctrl+K` or choose *☰* → *Search assets and commands…* from any page.
 - Favorites (`Ctrl+D`) and the objects you looked at last are on the start screen, each with a picture, and at the top of `Ctrl+K`.
 
 **The game's own build menu.** *Build menu* above the list shows it as the game has it: pick the region, then *By tier* or
@@ -85,48 +89,60 @@ A production chain is a graph with arrows. The number on each building says how 
 for the details, also for why one has a `?` instead. In Anno 1800 the switches above the graph add *Silo or tractor barn*,
 *Silo for fertilizer* or *Electricity*, and the numbers follow; only those are there that help a building of that chain.
 
-*Show this chain on the ground* puts the whole chain into the picture: as many of each building as the numbers say, with their
+*Preview chain in 3D* puts the whole chain into the picture: as many of each building as the numbers say, with their
 fields and modules, one after the other in the order of the goods. The number of each building is the game's; where
 they stand is ours. It becomes the scene (see *Several objects*), so you can move, save and change it, and `Ctrl+Z` brings back the
-scene before. The carts of the game drive between the buildings, as long as you change nothing in the scene. *Show* → *Camera* →
-*With the carts, from the first to the last* rides along with them. *Info* names what the game's files do not let us show. The
+scene before. The carts of the game drive between the buildings, as long as you change nothing in the scene. *Shows* → *Camera moves* →
+*Follow production chain carts* rides along with them. *Info* names what the game's files do not let us show. The
 longest chains take some seconds.
 
 ---
 
 ## Look at it
 
-An object opens as a 3D view, seen from its front, and plays what the game plays. Drag turns it, the right button moves it, the
-wheel zooms, *Reset camera* (`F`) brings it back.
+Drag to rotate the model, drag with the right mouse button to pan and scroll to
+zoom. Choose *View* → *Reset camera* (`F`) to return to the starting view.
 
 | In the bar | What it does |
 |---|---|
-| *3D*, *Images* | the model, or its textures: all of them, or one kind (only the colors, the normal maps and so on) |
-| *Info* (`I`) | what the game says about it: cost, upkeep, goods, region, and the buildings its goods come from and go to; a click opens one |
-| *More ▾* | what is under *This object* in the *☰* menu |
-| *Extract* | saves the object with its models and textures |
+| *3D*, *Images* | Switch between the model and its textures. You can filter textures by type. |
+| *Info* (`I`) | View costs, upkeep, trade goods and region. Select a supplier or customer to open it. |
+| *Asset ▾* | Compare assets, export files and inspect dependencies. |
+| *Extract* | Save the selected asset with its models and textures. |
 | ⏸, ⏭, the timeline | play or pause (`Space`), one step (`→`, back `←`), or pull to any moment |
-| *Game default* | the *Animation* box: every sequence the object has, those *at work* and *at rest* first |
-| *Work* | the *State* box: what its people and animals do, *Intact* or *As a ruin* |
-| *Sound ▾* | *Play sounds* (off at first) and the volume, one switch for each sound of the object |
-| *Show ▾*, *Light ▾*, *View ▾* | see [Every menu](#every-menu) |
+| *Game default* | The *Animation* list includes the sequences available for this asset. |
+| *State* | Choose an available state such as *Work*, *Intact* or *Ruined*. |
+| *Sound ▾* | *Enable sound* (off at first) and the volume, one switch for each sound of the object |
+| *Shows ▾*, *Lighting ▾*, *View ▾* | see [Every menu](#every-menu) |
 | ⛶ (`F11`), ? | full screen; mouse and keyboard |
 
-Pictures, sounds, texts and the XML of a file open in views of their own.
+**Return to an asset or close it**
 
-**The ground.** *View* → *Ground grid* (`G`): *As in the game* is the grid of the game's own build mode; a new user starts with it.
-*As in Anno 117, slanted* is that game's second grid. *Quiet* and *Clear* are ours: a cell is one tile, each fifth line a
-little stronger. *Building plot* marks the ground that the building takes. *Ground height* moves ships and quays against the water.
-*View* → *Ground of its region* lays the land of its region under what stands on plain land (on at first, and kept); quays, coast,
+- *Back* (`Alt+←`) and *Forward* (`Alt+→`) follow your viewing history.
+  You can also find them in *Asset* when the toolbar is narrow. Opening
+  a different asset after going back clears the old forward history.
+- In *Images*, press `Backspace` to return from a texture to the gallery.
+  From the model's gallery, press `Esc` to return to *3D*.
+- Choose *Asset* → *Close asset* to leave a single game asset. Press
+  `Alt+←` to reopen it. This command is unavailable while editing a layout,
+  working on a scene or previewing a mod. Closing the asset list with
+  `Ctrl+B` just gives the preview more room.
+- Each game has its own history. Opening a mod keeps the base game's
+  history separate. To return to the base game, use *Close mod preview*.
+
+**The ground.** *View* → *Ground grid* (`G`): *Game grid* is the grid of the game's own build mode; a new user starts with it.
+*Angled grid (Anno 117)* is that game's second grid. *Subtle grid* and *High-contrast grid* are ours: a cell is one tile, each fifth line a
+little stronger. *Building plot* marks the ground that the building takes. *Ground height slider* moves ships and quays against the water.
+*View* → *Regional terrain* lays the land of its region under what stands on plain land (on at first, and kept); quays, coast,
 beach and water have none. It is only in the picture: exports, Blender and the numbers of the card are without it.
 
 **The card in the corner and *Info*** say what a building needs around it:
 
 | Line | What it says |
 |---|---|
-| *Stands on* | the spot of the island that it needs, for example an ore deposit |
-| *Comes with* | a second part that stands apart from it |
-| *Modules on* | the ground that its modules need |
+| *Required site* | the spot of the island that it needs, for example an ore deposit |
+| *Companion asset* | a second part that stands apart from it |
+| *Module sites* | the ground that its modules need |
 | *Work area* | the ground that a woodcutter, hunter or planter works on |
 | *Productivity* | what it makes of that ground when it stands alone: free tiles, all tiles, tiles needed, and the percentage. A beekeeper of Anno 117 has no number |
 | *Materials* | how many parts the game itself ships without a texture; they are plain in the game's files, not a fault of the app (on the card only) |
@@ -137,15 +153,15 @@ A click on a line copies it, for a file the whole path.
 are in your own saved games. *View* → *Work area and trees* shows the ground of a woodcutter, hunter or planter, with the
 trees. A grey line says why it is not there for this object.
 
-**Lay out a farm, palace or zoo yourself.** *View* → *Lay out its modules* shows the game's tiles around a building that has
+**Lay out a farm, palace or zoo yourself.** *View* → *Edit module layout* shows the game's tiles around a building that has
 fields, wings or enclosures.
 
 1. Choose the piece at the left of the bar below the picture. The number beside it says how many you have and how many the game
    allows.
 2. Click to lay one, or hold `Shift` and drag to lay many. `R` turns the piece, in Anno 117 by an eighth, so it can stand slanted.
 3. The piece hangs on the mouse as its real model. Where it may not stand it turns red, and the bar says why not. A right-click
-   takes a piece away, *Take all away* takes all.
-4. *Done* hides the tiles. What you laid is kept, also after a restart: *View* → *As I laid it out* shows it again.
+   takes a piece away, *Clear layout* takes all.
+4. *Done* hides the tiles. What you laid is kept, also after a restart: *View* → *Use custom layout* shows it again.
 
 In Anno 117 you draw the fields of a farm as in the game: hold `Shift`, press beside the building and pull a rectangle. What is green
 becomes a field when you let go. The game leaves out what is taken and what does not touch the farm or another field of it, and it
@@ -162,18 +178,20 @@ different looks by themselves; places and turns stay as you laid them.
 In Anno 117 a pasture gets another look with each click, and by its tile when you lay many with `Shift`. Most crop farms of Anno
 117 cannot be laid out yet, because the game draws the border of their fields freely.
 
-**Set the time of day.** *Light* → *Time of day* or *Light settings…*: type a time such as `13:05` or pull the slider, and
+**Set the time of day.** Choose *Lighting* → *Time of day…* or *Light settings…*. Enter a time such as `13:05` or drag the slider, and
 sun, sky and lamps are those of the game at that hour. A double-click on the slider goes back to the game's day.
-*The day goes on by itself* lets dusk, night, dawn and day follow one another; a whole day takes 24 minutes. *View* → *Speed*
+*Advance time of day* lets dusk, night, dawn and day follow one another; a whole day takes 24 minutes. *View* → *Playback speed*
 makes it faster and has the games' own speeds. Pause holds the day, and so does picking an hour.
 
-**Studio light.** *Light* → *Studio light* has eight skies. *Light settings…* then sets *Direction*, *Strength*, *Background* and
-*Background blur*, and switches *The object's own lamps*, *The game's own light* and
-*Light stays in place when the view turns*. *Reset* puts them back.
+**Studio light.** *Lighting* → *Studio light* has eight skies. *Light settings…* then sets *Direction*, *Strength*, *Background opacity* and
+*Background blur*, and switches *Asset lights*, *Game lighting* and
+*Lock studio lighting to the scene*. *Reset* puts them back.
 
-**Graphics settings.** Open *Light* → *Graphics settings…*. The browser reads the game's
-`engine.ini` and saves your changes separately for each game. *As in the game* restores
-the game's quality levels. V-Sync is a separate viewer setting.
+**Graphics settings.** Open *Lighting* → *Graphics settings…*. The browser reads the game's
+`engine.ini` and saves your changes separately for each game. *Restore game quality settings*
+restores the game's quality levels. V-sync is a separate viewer setting. On a
+short screen, use the mouse wheel, the arrows or `Page Up` and `Page Down`
+to see more settings.
 
 Both games let you change Graphics Quality, Anti-Aliasing, Texture Quality, Lighting Quality,
 Shadow Quality and View Distance. Anno 1800 also lets you change Water Quality and Shader Quality.
@@ -187,35 +205,35 @@ does not guarantee more people on screen.
 **Take it apart.** *View* → *Exploded view* (`E`): a building goes up by its floors, ships and carts open outward. The slider
 sets how far, the box *Layers* the direction. Click a piece for its files: model, material, shader, textures. Double-click a part
 or floor to open it alone, `Esc` goes back; `Shift`+drag moves one by hand; `Ctrl`+`PgDn` takes the top floor off, `Ctrl`+`PgUp`
-puts it back; the percent button puts all together. *Parts* lists the building, its floors and pieces beside the picture. *Turn* (`T`)
-turns it slowly. An orange edge shows where the app itself cut a wall that is one mesh in the game. *Slicing plane and round
-hole* (`C`) cuts the model open.
+puts it back; the percent button puts all together. *Parts* lists the building, its floors and pieces beside the picture. *Spin* (`T`)
+turns it slowly. An orange edge shows where the app itself cut a wall that is one mesh in the game. *Section cut and circular
+cutout* (`C`) cuts the model open.
 
-**Play a show.** *Show ▾* lets the model appear as a hologram, come together or be taken apart, in about 50 ways, with a film camera,
+**Play a show.** *Shows ▾* lets the model appear as a hologram, come together or be taken apart, in about 50 ways, with a film camera,
 dust and sound, and all is back a moment later. The pieces are as heavy as they look. `Esc` skips a show; move the view and it
 is yours again at once. New profiles open objects without a show. To play one automatically,
-turn on *A random show for each object I open* in *Show ▾* or *☰* → *Appearance*.
+turn on *Play a random show when opening an asset* in *Shows ▾* or *☰* → *Appearance*.
 The browser remembers your choice.
 
-**Several objects.** *Compare with another…* asks for a second object and shows both side by side. A right-click on an object in
-the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and removes the objects and adds more, *Save…* and
-*Load…* keep a scene, and `Ctrl+Z` undoes the last change. A production chain comes back with its carts as long as nothing in it was
+**Several objects.** *Compare assets…* asks for a second object and shows both side by side. A right-click on an object in
+the list has *Add to scene* and the menu *Scene*: *Arrange scene…* moves, turns and removes the objects and adds more, *Save scene…* and
+*Load scene…* keep a scene, and `Ctrl+Z` undoes the last change. A production chain comes back with its carts as long as nothing in it was
 moved. A farm that is shown with its fields comes into the scene with them, and is moved, turned, removed and saved as one.
 In Anno 117 the turns to choose from have the slanted ones (45°, 135° …) for the buildings that the game lets stand so.
 
-**Build with the mouse.** Switch on *Build on one ground* (above the build menu, or in the menu *Scene*). What you choose in the
+**Build with the mouse.** Switch on *Build mode* (above the build menu, or in the menu *Scene*). What you choose in the
 list now hangs on the mouse over the game's tiles instead of opening. A click builds it, a right-click takes a building
 away. What you build gives way under its own weight for a moment, raises dust and is heard, as in the games.
 `Shift`+drag builds a row, one beside the other without a gap; it stands when you let go of the mouse. Held a little over another building, it goes to the
 nearest free place beside it, as in the games. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
 `V` takes its next look where the game lets the player choose one. `C` over a building that stands there puts another one like it into your hand,
-turned the same way and with the same look; `M` moves that one: the next click puts it down, and right-click, `Esc` or *Leave it* leaves it where it was.
+turned the same way and with the same look; `M` moves that one: the next click puts it down, and right-click, `Esc` or *Cancel move* leaves it where it was.
 Several at once: with nothing in your hand, `Shift`+drag pulls a frame over the ground. The buildings and streets in it are chosen; then `C` copies them
 together, `M` moves them, and a right-click on one of them takes them all away. `R` turns the whole group. Red ones have no room there: a copy leaves them
 out; a move in Anno 1800 asks you to click again and then tears them down, as the game does, and in Anno 117 it waits for a place where all have room.
 Modules are built the same way: a field, a wing or an enclosure from the list goes to a building of its own that stands there, and belongs to it from
 then on. The frame is red while it lies too far away, does not touch, or the building has all that the game allows it.
-`Esc` or *Put it away* empties your hand; `Esc` again, or *Done*, ends building. What you built is the scene: save it,
+`Esc` or *Cancel placement* empties your hand; `Esc` again, or *Done*, ends building. What you built is the scene: save it,
 arrange it, undo each step with `Ctrl+Z`. It is the building itself that
 hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is
 in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
@@ -238,26 +256,30 @@ trees: there it is an addition of this program.
 
 ## Extract, convert, export
 
-**One object.** *Extract* in the bar saves the object with all models and textures it needs. *This object* → *What Extract saves*
-chooses *Only its images* and how large the textures are. The line at the bottom tells how far it is; *Stop* or `Esc` ends it, and
+**One object.** *Extract* in the bar saves the object with all models and textures it needs. *Asset* → *Extraction options*
+chooses *Images only* and how large the textures are. The line at the bottom tells how far it is; *Stop* or `Esc` ends it, and
 *Open folder* opens the object's own folder.
 
 **Many.** The page *Extract*:
 
 | Choice | What it saves |
 |---|---|
-| *Everything* (`F5`) | the whole game with all patches applied, 156 GiB for Anno 117 and 70 GiB for Anno 1800 |
-| *Only what patches changed* | files that patches added or replaced |
-| *Everything for Blender* | all that the add-on reads |
-| *My own selection* | folders, file types and archives of your choice, or a ready-made *Profile*; *+ graphics*, *+ config*, *+ interface* and, in Anno 117, *+ shared* add those folders, *Only patch changes* leaves the rest out, *Clear* empties the fields. With nothing filled in it is the whole game |
+| *All files* (`F5`) | the whole game with all patches applied, 156 GiB for Anno 117 and 70 GiB for Anno 1800 |
+| *Files changed by patches* | files that patches added or replaced |
+| *All Blender assets* | all that the add-on reads |
+| *Custom extraction* | Choose folders, file types, archives or a *Profile*. *Changed files only* limits the selection to patch changes. *Clear* removes your filters. An empty selection includes the whole game. |
 
-*Save to* is the folder; *Browse…* chooses another. *More options* (and *Fewer options* to shut it) has: what happens to *Existing files*, *Convert textures* (PNG, TGA, JPG or BMP) with *Alpha* and
-*Delete .dds after converting*, *Trial run (only count, save nothing)* (`F6`), *Verify extracted files*, *Unpack .a7m islands*,
-*Islands also as XML for Blender (large)* (for Blender's island import; switch on *Unpack .a7m islands* first),
-*List every file in the log*, *Open the folder when done*, *Folder sizes* and *Profile sizes*. *Copy command* copies the line that does
-the same in a terminal; *Start extraction* begins.
+Use *Browse…* to choose where to save the files. Under *More options* you can
+choose how to handle existing files, convert textures to PNG, TGA, JPG or BMP,
+keep alpha, delete DDS files after conversion, verify files or log every file.
+To use *Export island XML* for Blender, enable *Unpack .a7m islands* first.
 
-**GLB.** *This object* → *Export GLB…* writes the object as it is picked in the view: what it plays, its state, the detail level,
+Use *Folder sizes* and *Profile sizes* to estimate space. Choose *Preview only*
+and *Preview extraction* to count files without saving them, or press `F6`.
+Turn off the preview to use *Start extraction*. *Copy command*
+copies the equivalent terminal command.
+
+**GLB.** *Asset* → *Export GLB…* writes the object as it is picked in the view: what it plays, its state, the detail level,
 the ship and the height of the ground. Fields, wings and pens that the picture shows with it are in the file too, but not the trees
 of a work area.
 
@@ -265,25 +287,27 @@ of a work area.
 
 ## Blender
 
-*This object* → *Open in Blender* hands the object over as the game has it, with the add-on ready. It uses the Blender you have
-(4.2 or newer); the program never downloads or changes a Blender. If it does not find yours: *☰* → *Games and programs* → *Locate
-Blender…*. If you have none, it opens Blender's download page.
+*Asset* → *Open in Blender* hands the object over as the game has it, with the add-on ready. It uses the Blender you have
+(4.2 or newer). If it cannot find Blender, choose *☰* → *Games and tools* → *Locate Blender…*.
+If you need Blender, the browser can open the download page.
 
-- *Still picture (Blender)* lets Blender draw one picture of the object.
+- *Render still in Blender* lets Blender draw one picture of the object.
 - *☰* → *Open Blender project…* opens a `.blend` file.
 - *Tools* → *Set up add-on* copies the add-on into your own Blender, after asking; *Launch Blender* starts it.
 - *Locate rdm4…*, *Locate texconv…* and *Locate FileDBReader…* tell the add-on where these converters are. The
   program itself needs none of them.
-- *Check the object in Blender* tests the hand-over.
+- *Check model in Blender* verifies that Blender can open the selected model.
 
 ---
 
-## Files from outside the game
+## Mods and external files
 
-A model that you or another modder made opens with the game's own files behind it: *☰* → *Open from outside the game*.
+Choose *☰* → *Mods and external files* to preview a mod using the models and textures
+from your installed game.
 
-- Choose **A file…** for a single `.cfg` or a whole mod in a `.zip`. Choose **A folder…**
-  for an unpacked mod. Opening the whole mod lets the first object find its related files.
+- Choose **Open model or mod…** for a single CFG model or a ZIP archive.
+  Choose **Open mod folder…** for an unpacked mod. Opening the whole folder lets
+  the browser find related files.
 - A single ZIP64 archive can contain more than 65,535 entries, even when the download
   is smaller than 4 GB. The browser indexes the archive and reads individual files
   in memory. It supports stored and Deflate entries up to 1 GiB each. Split archives,
@@ -296,31 +320,42 @@ A model that you or another modder made opens with the game's own files behind i
   See [Anno 117 installation instructions](https://www.anno-union.com/modding-in-anno-117-pax-romana/).
   **Anno 1800** also has an in-game browser for subscriptions. Its local loader
   can open ZIP candidates separately. See the [Anno 1800 mod FAQ](https://www.anno-union.com/modding-in-anno-1800-faq/).
-- In **Asset list**, the **Source** row names the open file or folder. Hover over
-  the name for its path. **Catalog** counts the combined list for the game and the
-  mod, subject to your search and filters. Use **Back to game** to remove the
-  overlay and browse the original files again.
-- Nothing is copied and nothing in the game's folder changes. The files lie over the game's only in this program, until
-  *Back to the game as it is* or until you close it.
-- The card (exploded view) says *From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere*.
-  Click the line for the names of the 7: those are the files that you forgot to pack, or whose path is written wrong.
-- The program finds out itself for which game the model was made, by the files that it names and the lists of the game that it
-  changes, and changes to that game.
-- A mod's lists of changes (`<ModOps>`) count, so its buildings stand in the list and in the build menu with their names
-  and prices. The list behind the card's line says what was changed, and what could not be.
-- A mod that only changes settings has nothing to look at: the messages say which entries of the game it changes. One that only
-  changes the trees of a region opens on the building that plants them, with its work area. What a mod changes stands in
-  *☰* → *Logs* → *Extractions and checks*.
-- *The game's kit of its region* (*Object* → *Inspect*) lists what the game's buildings of that region share, the most used first: models,
-  textures, effects and props that a building of yours can use to belong there. Under a file, *Buildings that use this file* names
+- In **Asset list**, hover over **Source** for the path to the open file or folder.
+  **Mod only** shows the files the mod supplies and the assets it changes. The preview
+  can still use textures and models from the game. **Game and mod** includes the
+  rest of the game in the list without closing your preview. Search and filters
+  apply to the list you choose.
+- Choose **Close mod preview** while the mod is opening to cancel it. Once
+  loaded, the same command returns to the original game files and reopens
+  your previous asset if available. Previewing a mod leaves your game folder
+  unchanged.
+- **Mod preview** shows how many referenced files come from the mod, how many
+  come from the game and how many are missing. Select the summary to see the
+  missing paths and which changes the browser could apply.
+- The browser can switch games automatically. It compares the mod's file
+  references and change targets with each installed game. If a mod folder
+  or archive has neither, it checks which game contains the exact paths
+  the mod supplies.
+  If both games match equally, your selected game takes priority.
+  Changes in `<ModOps>` can add
+  buildings to the asset list and build menu with their names and prices.
+- If the browser opens a report automatically, *Close mod preview* takes you
+  back to *Assets*. If you switched to another tab or opened the log yourself,
+  closing the mod keeps that page open.
+- A settings-only mod opens a report. For a mod that changes a region's trees,
+  the preview can show the building that plants them and its work area.
+  To review changes, choose *☰* → *Logs* → *View extraction and verification log*.
+- *Shared regional files* (*Asset* → *Inspect*) lists what the game's buildings of that region share, the most used first: models,
+  textures, effects and props that a building of yours can use to belong there. Under a file, *Buildings using this file* names
   the game's buildings that have it.
-- *Stand it beside the game's* puts the building on one ground between the four different buildings of the game that are nearest to
-  it (its kind, its region, its size), in the same light, and the camera rides round them once. For a building on land none at
-  the water is taken. *Info* says *Kind guessed* when no list of the game knows the building: then they can be the wrong ones.
-- *Compare its style with the game's*, also a line of the card, tells in three groups what will not work, what stands out
-  and what fits. Only the mod's own files are judged. It takes some seconds for each object; *Copy the report* takes the
-  text along. A double click on a line of the report opens its building, with colours where they show what the line says.
-- *View* → *Inspect* → *Sharpness of its pictures* and *Brightness beside the game's* show the same on any building, also one of the
+- *Preview with similar buildings* places your building next to up to four similar buildings
+  in the same light. The camera circles them once. The browser compares type, region and size,
+  and excludes waterfront buildings when comparing land buildings. Check *Info* for *Kind guessed*
+  if the comparison looks wrong.
+- *Analyze mod style* checks the mod's own files and groups the results by what
+  will fail, what stands out and what fits. Double-click a result to open the building.
+  Use *Copy comparison report* to put the results on the clipboard.
+- *View* → *Inspect* → *Texture sharpness* and *Brightness vs. game assets* show the same on any building, also one of the
   game: green is like the game's, blue is blurred or darker, orange is sharper or brighter, grey was not compared. The first time in a
   game this takes minutes, later seconds.
 - Such an object is not kept under *Recent* and cannot be a favorite.
@@ -331,22 +366,28 @@ A model that you or another modder made opens with the game's own files behind i
 
 | On the page *Tools* | What it does |
 |---|---|
-| *Look again*, *Locate…* | looks for Blender and the converters once more; you say where one is |
-| *The game's own files*: *Check* (`F7`) | are all archives complete and readable? Nothing is extracted. *Also read sample files when checking the game files* makes it thorough |
-| *Files that patches replaced*: *Report…* (`F8`) | a page with images of before and after |
-| *An extracted folder*: *Check…* | is it the same as the installed game? |
-| *Two extracted folders*: *Compare…* | what is new, changed or gone between them |
-| *Test the app* | its programs, the game's files, 3D view and sound |
-| *Write a report* | saves what is needed to find a fault |
+| *Rescan tools*, *Locate…* | Searches for Blender and converters or lets you specify a location. |
+| *Game files* → *Verify* (`F7`) | Checks that archives are complete and readable without extracting files. |
+| *Patch changes* → *Report…* (`F8`) | Creates a report with before and after images. |
+| *Extracted files* → *Verify…* | Compares an extracted folder with the installed game. |
+| *Extracted folders* → *Compare…* | Lists files added, changed or removed between two folders. |
+| *App diagnostics* → *Run* | Checks external tools, game files, 3D rendering and sound. |
+| *Diagnostic report* → *Save* | Saves the information needed to investigate a problem. |
 
-Under *More tools* (*Fewer tools* shuts it): *Check for missing Blender files…*, *Audit descriptor chains*, *Write checksums…*, *Verify checksums…*,
-*Open debug log*, *Open last object trace*, *Open reports folder*, *Open cache folder*, *Clear caches*; *Look inside the archives*
-with *Load order*, *Profile sizes*, *Folder sizes* (`F9`) and *Compare with index*; *Find a file*, which lists every archive with that file, or
-takes the search over with *Show in Assets*, or says with *In patches* what each patch changed in the files with that in their name, as a
-page that stands alone, and with nothing in the field what every patch changed at all (in a terminal:
-`--ask patched <game folder> [word | all] [archive] [--report <to.html>]`; XML files are told part by part, and those where only a stamp,
-the last digits or the order changed stand apart); and *Show layers of*, which says which archive has which version of one file
-(*assets.xml*, *templates.xml* and *texts_english.xml* are ready to click).
+Use *Read sample files during verification* for a more thorough archive check.
+*More tools* also offers Blender file checks, archive descriptor audits,
+checksum creation and verification, logs, reports and cache controls.
+
+Under *Archives*, inspect the load order, compare it with the index or check
+profile and folder sizes. *Find a file* lists the archives that contain it.
+Use *File layers* to see the versions of a file in each archive. You can
+choose *assets.xml*, *templates.xml* or *texts_english.xml* directly.
+
+To report patch changes, search for part of a filename or leave the field
+empty to include every file. From a terminal, use
+`--ask patched <game folder> [word | all] [archive] [--report <to.html>]`.
+The report separates changes in XML content from changes in timestamps,
+numeric precision and element order.
 
 **Sharing a report from the development build.** You can search with a local
 path. The report and suggested filename omit an absolute search path. A
@@ -372,8 +413,8 @@ The lists of names (*datasets.xml*), the templates, the defaults of each propert
 where the older version has them: beside its *assets.xml*, or in the archives up to the one you name. Where a part went and another came at
 the same place of the same assets, it is said once, with which value became which: it looks like a new name.
 
-**Messages.** What a job says is on the page *Messages*, its files on *Files*: *☰* → *Logs* → *Extractions and checks*. The page has its own
-tab once something was said.
+**Messages.** Choose *☰* → *Logs* → *View extraction and verification log*. The *Messages* tab
+shows job results and *Files* lists the files involved.
 
 ---
 
@@ -383,25 +424,26 @@ tab once something was said.
 
 | App | What it does |
 |---|---|
-| `Ctrl+K` | Find any object or command |
-| `?` | This list |
+| `Ctrl+K` | Search assets and commands |
+| `?` | Keyboard shortcuts |
 | `Ctrl+O` | Choose the game folder |
-| `Alt+F` | Menu |
-| `Alt+R` `V` `H` | Menus: jobs, appearance, help |
-| `F1` | Read the manual |
-| `F3` `Shift+F3` | Next or previous find |
-| `Tab` | To the next control |
+| `Alt+F` | Main menu |
+| `Alt+R` / `Alt+V` | Extraction and verification / Appearance |
+| `Alt+H` | Show all hidden parts of a visible model, or open Help when no model is visible |
+| `F1` | Open user manual |
+| `F3` `Shift+F3` | Next or previous match |
+| `Tab` | Focus next control |
 | `Ctrl+Q` | Quit |
 
-| Extract and check | What it does |
+| Extraction and verification | What it does |
 |---|---|
-| `F5` | Extract everything |
-| `F6` | Trial run (saves nothing) |
-| `F7` | Check the game files |
-| `F8` | Patched files |
-| `F9` | Folder sizes |
+| `F5` | Extract all files |
+| `F6` | Preview extraction (saves nothing) |
+| `F7` | Verify game files |
+| `F8` | Save patch report… |
+| `F9` | View folder sizes |
 | `Esc` | Stop the running job |
-| `Esc` | Skip the show that plays |
+| `Esc` | Skip current show |
 
 | 3D view | What it does |
 |---|---|
@@ -445,12 +487,12 @@ tab once something was said.
 | `Ctrl+F` | Search the asset list |
 | `Enter` | In the search: open the first one |
 | `Ctrl+B` | Show or hide the asset list |
-| `→` `←` | In the list: open or close a group |
+| `→` `←` | Expand or collapse a group in the asset list |
 | `Ctrl/Shift+click` | In the list: choose several |
-| `←` `→` `Backspace` | In images: before, after, back to all |
+| `←` `→` `Backspace` | Previous image, next image or return to the gallery |
 | `Ctrl+D` | Add to favorites, or remove |
 | `I` | Info about the object, or close it |
-| `Alt+←` `Alt+→` | Previous or next object |
+| `Alt+←` `Alt+→` | Back or forward in asset history |
 | `Ctrl+Z` | Undo the last change to a scene |
 | `R`, `V`, `Esc` | While you build: turn, next look (with `Shift`: the other way round), empty the hand and then end |
 
@@ -466,61 +508,61 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 
 | Under | Lines |
 |---|---|
-| the menu itself | *Find anything…*, *Open output folder*, *Choose output folder…*, *Open Blender project…*, *Quit* |
-| *Open from outside the game* | *A file…*, *A folder…*, *Stand it beside the game's*, *Compare its style with the game's*, *Copy the report*, *Back to the game as it is* |
-| *Extract and check* | *Extract everything*, *Extract what patches changed*, *Extract everything for Blender*, *My own selection…*, *Trial run*, *Check the game files*, *Check an extraction…*, *Patched files…*, *Check the object in Blender*, *Folder sizes*, *Load order*, *Profile sizes*, *Audit descriptor chains* |
-| *Games and programs* | *Choose game folder…*, *Find installed games again*, *Locate Blender…*, *Locate rdm4…*, *Locate texconv…*, *Locate FileDBReader…* |
-| *Appearance* | *Larger text*, *A random show for each object I open*, *Reset window position*; *Theme*: *Dark*, *Light*, *High contrast* |
-| *Logs* | *Extractions and checks*, *Copy last command*, *Warnings and errors*, *Everything (debug log)*, *The last opened object*, *Folder of all objects opened* |
-| *Help* | *Read the manual*, *Keyboard shortcuts*, *Test the app*, *Write a report*, *Report a problem*, *What's new*, *Check for updates…*, *Download the newest version*, *About* |
+| the menu itself | *Search assets and commands…*, *Open output folder*, *Choose output folder…*, *Open Blender project…*, *Quit* |
+| *Mods and external files* | *Open model or mod…*, *Open mod folder…*, *Preview with similar buildings*, *Analyze mod style*, *Copy comparison report*, *Close mod preview* |
+| *Extraction and verification* | *Extract all files*, *Extract files changed by patches*, *Extract all Blender assets*, *Custom extraction…*, *Preview extraction*, *Verify game files*, *Verify extracted files…*, *Save patch report…*, *Check model in Blender*, *View folder sizes*, *View archive load order*, *View profile sizes*, *Audit archive descriptors* |
+| *Games and tools* | *Choose game folder…*, *Rescan for games*, *Locate Blender…*, *Locate rdm4…*, *Locate texconv…*, *Locate FileDBReader…* |
+| *Appearance* | *Theme* (*Dark*, *Light*, *High contrast*), *Larger text*, *Play a random show when opening an asset*, *Reset window size and position* |
+| *Logs* | *View extraction and verification log*, *Copy last command*, *Open warnings and errors log*, *Open debug log*, *Open last asset log*, *Open asset logs folder* |
+| *Help* | *Open user manual*, *Keyboard shortcuts*, *Run app diagnostics*, *Save diagnostic report*, *Report a problem*, *What's new*, *Check for updates*, *View releases on GitHub*, *About* |
 
-**Show**
-
-| Under | Lines |
-|---|---|
-| the menu itself | *Film camera in the effects*, *A random show for each object I open* |
-| *Blueprints of the game* | *Planned, then built*, *Upgraded* |
-| *Holograms* | *Hologram build-up*, *Blueprint from side to side*, *Glass cubes*, *Energy shield from the middle*, *Falling code from the top down*, *Faulty signal*, *Forged from glowing metal*, *Beamed in as golden dust* |
-| *Assemble* | *From the middle outwards*, *From the outside in*, *Floor by floor from the sky*, *Raining down, tumbling*, *Growing out of the ground*, *Wave from one end to the other*, *Whirlwind*, *Orbit, docking one by one*, *Magnet, floating pieces snap in*, *Rebuilt from its ruin*, *Folding up like a pop-up card*, *Clockwork, screwed out of the ground*, *Explosion running backwards*, *Out of an explosion*, *Blast after blast* |
-| *Take apart* | *Blown up*, *Blown up in slow motion*, *Shaken down by an earthquake*, *Lifted and slammed by gravity*, *Collapsing into a heap*, *Felled like a tree*, *Torn away by a storm*, *Carried off by a whirlwind*, *Losing its weight, then crashing down*, *Into a black hole*, *Swallowed by the ground*, *Lifted off piece by piece*, *Blown up, bullet time: once around it*, *Blown up, bullet time: flown through*, *Blown up, bullet time: under fire*, *Shelled from far away*, *Bombed from an airship* (1800), *Under an erupting volcano* (117) |
-| *Camera* | *Into it and through it*, *Once around it, low*, *Up from the street to the roof*, *Slowly closer, from below*, *From high above down to the street*, *Away from close by*, *Straight from the front*, *Past it, sideways*, and for a production chain *With the carts, from the first to the last* |
-
-**Light**
+**Shows**
 
 | Under | Lines |
 |---|---|
-| the menu itself | *In-game look*, *Plain materials*, *Game day*, *Game dawn*, *Game dusk*, *Game night*, *Time of day…*, *The day goes on by itself*, *Night: N more fires and lamps*, *Fix Sun Position*, *With electricity (Anno 1800)*, *Edge smoothing*, *V-sync*, *Depth blur and contact shadows*, *Light settings…*, *Graphics settings…* |
+| the menu itself | *Use cinematic camera for shows*, *Play a random show when opening an asset* |
+| *Construction* | *Build from blueprint*, *Building upgrade* |
+| *Holograms* | *Hologram build-up*, *Blueprint sweep*, *Glass cubes*, *Expanding energy shield*, *Falling code*, *Signal interference*, *Molten metal*, *Golden dust* |
+| *Assembly* | *Assemble from center*, *Assemble from edges*, *Lower floors into place*, *Tumbling pieces*, *Rise from the ground*, *Assembly wave*, *Whirlwind assembly*, *Orbit into place*, *Magnetic assembly*, *Rebuild from ruins*, *Pop-up assembly*, *Clockwork spiral*, *Reverse explosion*, *Emerging from a blast*, *Successive blasts* |
+| *Destruction* | *Explosion*, *Slow-motion explosion*, *Earthquake*, *Gravity slam*, *Structural collapse*, *Topple like a tree*, *Storm damage*, *Whirlwind destruction*, *Weightless collapse*, *Black hole*, *Sink into the ground*, *Lift away in pieces*, *Bullet time: orbit*, *Bullet time: fly-through*, *Bullet time: under fire*, *Artillery strike*, *Airship bombing* (1800), *Volcanic eruption* (117) |
+| *Camera moves* | *Fly through the model*, *Low orbit*, *Rise from street to roof*, *Low-angle approach*, *Descend to street level*, *Pull back from close-up*, *Front view*, *Side pass*, and for a production chain *Follow production chain carts* |
+
+**Lighting**
+
+| Under | Lines |
+|---|---|
+| the menu itself | *Game materials*, *Plain materials*, *Daylight*, *Dawn*, *Dusk*, *Nighttime*, *Time of day…*, *Advance time of day*, *Night: N more fires and lamps*, *Lock sun position*, *Electricity (Anno 1800)*, *Anti-aliasing*, *V-sync*, *Depth blur and contact shadows*, *Light settings…*, *Graphics settings…* |
 | *Studio light* | *City*, *Courtyard*, *Forest*, *Interior*, *Night*, *Studio*, *Sunrise*, *Sunset* |
 
 **View**
 
 | Under | Lines |
 |---|---|
-| the menu itself | *Reset camera*, *Perspective*, *One frame back*, *One frame on*, *Ground of its region*, *Ground height*, *Fields and modules*, *Lay out its modules*, *As I laid it out*, *Work area and trees*, *Exploded view*, *Slicing plane and round hole*, *Zoom to the selected part*, *Hide the selected part*, *Show only the selected part*, *Show all parts*, *Save picture (PNG)*, *Copy picture* |
+| the menu itself | *Reset camera*, *Perspective*, *Previous frame*, *Next frame*, *Regional terrain*, *Switch island terrain*, *Ground height slider*, *Fields and modules*, *Edit module layout*, *Use custom layout*, *Work area and trees*, *Exploded view*, *Section cut and circular cutout*, *Zoom to selected part*, *Hide selected part*, *Isolate selected part*, *Show all parts*, *Save image as PNG*, *Copy image* |
 | *Detail level* | *Best*, *LOD 0*, *LOD 1*, *LOD 2*, *LOD 3*, *LOD 4* |
-| *Speed* | *0.1x*, *0.25x*, *0.5x*, *1x*, *2x*, *5x* |
-| *Ground grid* | *Off*, *As in the game*, *As in Anno 117, slanted*, *Quiet*, *Clear*, *Building plot* |
-| *Exploded view shows* | *Names and lines*, *Facts*, *Dust and weight*, *Film camera*, *Parts tree* |
-| *Inspect* | *Parts and materials*, *Wireframe*, *Light and particle markers*, *Bones*, *Dummies, blockers and lights*, *Front and back of surfaces*, *Sharpness of its pictures*, *Brightness beside the game's*, *Walls seen from inside*, *Times over the picture*, *Trace slow frames*, *Find what slows it down* |
+| *Playback speed* | *0.1x*, *0.25x*, *0.5x*, *1x*, *2x*, *5x* |
+| *Ground grid* | *Off*, *Game grid*, *Angled grid (Anno 117)*, *Subtle grid*, *High-contrast grid*, *Building plot* |
+| *Exploded view options* | *Part labels and guides*, *Part details*, *Dust and weight*, *Cinematic camera*, *Part hierarchy* |
+| *Inspect* | *Parts and materials*, *Wireframe*, *Light and particle markers*, *Bones*, *Dummies, blockers and lights*, *Highlight front and back faces*, *Texture sharpness*, *Brightness vs. game assets*, *Interior walls*, *Frame timing overlay*, *Trace slow frames*, *Identify performance bottlenecks* |
 
-**This object**
+**Asset**
 
 | Under | Lines |
 |---|---|
-| the menu itself | *Add to favorites*, *Previous object*, *Next object*, *Compare with another…*, *Open in Blender*, *Export GLB…*, *Still picture (Blender)*, *Show one model* |
-| *What Extract saves* | *Object with models and textures*, *Only its images*, *Textures: full size*, *Textures: medium*, *Textures: small*, *Textures: every size* |
-| *Inspect* | *Dependencies*, *Source XML*, *The game's kit of its region*, *Buildings that use this file*, *Debug report*, *List props inside props too*, *Details bar* |
+| the menu itself | *Add to favorites*, *Back*, *Forward*, *Close asset*, *Compare assets…*, *Open in Blender*, *Export GLB…*, *Render still in Blender*, *Isolate model* |
+| *Extraction options* | *Asset with models and textures*, *Images only*, *Textures: full size*, *Textures: medium*, *Textures: small*, *Textures: every size* |
+| *Inspect* | *Dependencies*, *Source XML*, *Shared regional files*, *Buildings using this file*, *Asset diagnostics*, *Include nested props*, *Details bar* |
 
 ---
 
 ## Settings and folders
 
 - **Settings** are kept in `%APPDATA%\anno-rda-extract\program.txt`, the logs in `logs` beside it. The window opens where it was, unless
-  that place is no longer on a monitor; *Reset window position* helps.
+  that place is no longer on a monitor; *Reset window size and position* helps.
 - **What can be made again** (lists, pictures of the start screen) is in `%LOCALAPPDATA%\anno-rda-extract`; *Clear caches* empties it.
 - **Extracted files** go to `AnnoRDA\1800` or `AnnoRDA\117` in your user folder until you choose another; *Open output folder* and
   *Choose output folder…* are in the *☰* menu.
-- **Online**: there is no telemetry. *Read the manual*, *Report a problem*, *Download the newest version* and Blender's download
+- **Online**: there is no telemetry. *Open user manual*, *Report a problem*, *View releases on GitHub* and Blender's download
   page open in your browser, when you ask for them.
 
 ---
@@ -583,9 +625,10 @@ anno_asset_browser.exe --ask find "D:\Games\Anno 1800" hospital 20 --type cfg
 - **A click on the list opens nothing you expect**: several things can have the same name (a farm and an ornament with a piece of
   its field, for example). A search opens the one that a player builds; the group above each row says what the others are.
 - **The disk is too small**: a trial run (`F6`) counts first; the job stops before the drive is full.
-- **It is slow**: *View* → *Inspect* → *Find what slows it down* names the slow part.
-- **Something else**: *Test the app*, then *Write a report*, then *Report a problem* opens the page for it.
-  *☰* → *Logs* has *Warnings and errors*, *Everything (debug log)* and *The last opened object*.
+- For slow previews, choose *View* → *Inspect* → *Identify performance bottlenecks*.
+- For other problems, choose *☰* → *Help* → *Run app diagnostics*, then *Save diagnostic report*.
+  Review the report before sharing it. *Report a problem* opens the issue form.
+  *☰* → *Logs* includes *Open warnings and errors log*, *Open debug log* and *Open last asset log*.
 
 ---
 

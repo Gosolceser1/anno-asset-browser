@@ -70,6 +70,131 @@ scratch folder under Temp, `anno-<chat>` except for shows, which keeps
 `opencode/notes-shows`. Use the main installation of `tools/dev` from each worktree.
 Send each hand-in to main and checks. Keep review and implementation in separate contexts.
 
+#### Mod opening, sidebar and menu review, January 2
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02. The user started
+Main directly. This scheduled run continued with the user's requests for
+faster loading, a mod-only list and clearer menu commands. The live session
+reports GPT-6. The variant and effort are the user's display labels. Main
+rotated the four delegated Codex desktop helpers in the registered trees.
+They report GPT-6, with exact runtime variant and effort unknown. Their
+user-supplied label is Astra, Extra High.
+
+- Main opened Azure's ZIP from the menu with Anno 1800 selected. The earlier
+  quick package picked Anno 117 and showed the Craftsman's House. The journal
+  recorded 134.006 seconds from the menu command to the first frame. The
+  separate 3840 × 2400 command-line check took 98.474 seconds and matched
+  the earlier image at every pixel. The tests ran on a shared machine.
+- Files `12485f43`, reviewed by Checks and merged in `47981ffe`, reuses the
+  archive handle within a pass and matches both games from one set of
+  references. Main verified the logs for 590 passing tests, 234 ignored,
+  two additional fixture checks and the workspace check. Checks independently
+  compared 32,073 whole-object names and both game scores.
+- Drawing traced the later shader and figure lookups. The calls alone do
+  not establish their cost. Shows owns the preview worker and sidebar,
+  Drawing the list filter and Files the menu wording with Shows' agreement.
+  Checks reviews each change separately.
+- Checks approved Drawing `23348d2b`, Files `253b2473` and Shows `8d2b56fa`
+  and `8b6892b5`. At `514402cd`, Checks ran the locked offline workspace check
+  and 669 app tests passed, 149 ignored. Main checked the same menu path
+  on Azure again. The journal recorded 13.029 seconds to the same model's
+  first frame. These are single observations with variable background load.
+  The 4K check took 27.928 seconds. All 9,216,000 pixels and 6,009 sorted
+  mod, change, reference and warning messages matched the baseline.
+- The asset list had previously used the combined catalog. It now starts
+  with supplied files and changed assets. In the Azure tour a search for
+  `tavern_01.cfg` returned 6 assets and 13 files, then 11 and 20 with
+  **Game and mod**, then 6 and 13 again. Closing the preview restored 36,856
+  assets. The Anno 1800 Community Bugfixes folder showed 655, then 25,177,
+  then 655. A binary UI override opened a report with 117 selected. Both tours
+  completed without a failed step. The Azure test still lacks
+  `consolidated-menus`. There are 638 unresolved references, 193 reported
+  problems and an unsupported binary change list. This checks a preview,
+  not a working installation of that mod.
+- Checks approved Drawing `d01e8b34` with `3e286eab` and Shows `5a4e2014`.
+  Main merged them in `9cc2fa92` and `b2abbfc1`. The first Azure menu trace
+  handed the model to the viewer after 10.603 seconds. Preparing the mod
+  took 3.885 seconds and building the catalog took 5.340. Checking references
+  took 7.876 seconds in the background and ended after the handoff. The
+  command-line run checked references before handoff and matched all 4K
+  pixels and the same 6,009 messages. See [Measuring mod loading](../../../tools/dev/README.md#measuring-mod-loading).
+- The user requested a full naming pass. Main assigned Files the main menu,
+  Tools, extraction, export and dialogs. Shows covers the 3D viewer, scenes,
+  placement, sound and tour compatibility. Drawing covers the asset list,
+  information panels and graphics settings. Keep the games' own names intact.
+- Checks approved the viewer and menu changes merged in `67d4d199`,
+  `3767794b` and `f8a80cb5`. Main compared all 58 main menu commands and
+  groups with the manual, ran the new and previous names in a window tour
+  and checked the Tools and Extract images at 1,064 × 790 with larger text.
+  The extraction and island XML checkboxes now fit. Checks ran the offline
+  workspace check, 675 app tests and 34 benchmark tests. Another 149 app
+  tests were ignored. This covers the viewer UI on Windows, with no island
+  runs or engine changes in this pass.
+- Main reproduced three navigation problems on `f8a80cb5`. Forward reopened
+  Hospital after Back and a different factory selection. Closing a mod and
+  switching games could lose the original selection. Close mod preview was
+  disabled while the ZIP was being matched, then the browser switched games
+  even after the attempt to cancel. Checks traced a further case where a
+  late report could replace the current page. Drawing found that clearing
+  filters reset search and display settings, and Escape in a filter could
+  stop an active job. Review the actions as well as their labels.
+- Files `615f2466` and Shows `75863737` passed review together after the
+  inactive-game and deferred-report corrections. Main merged in `011b0ddf`
+  and `03621fff`. In the Files tree 305 desk tests passed and 34 were ignored.
+  Clippy flagged three unrelated items in `in_hand.rs`, `plays.rs` and
+  `putting.rs`. A read in progress can finish after cancellation. Its result
+  is discarded. Checks also approved Drawing `da176a67` and Shows `b6dd38ec`,
+  merged in `c5bfb881` and `b68c0cdf`. Drawing tested graphics layout at
+  480, 700 and 1080 pixels. Shows tested stale results, including two requests
+  for the same file. The respective test logs show 13 and 304 passes.
+- Shows `51ce88d1` added Back, Forward and Close asset. Checks approved the
+  merge in `3ec50a57` and ran the locked offline workspace check. Main checked
+  the logs. The default suites passed 688 app tests and 34 benchmark tests,
+  with 149 app tests ignored. Checks ran two of those tests separately.
+  Azure's ZIP passed. The XML settings test picked 117 for Free Farmfields.
+  The same test failed on Taller Needs List, a binary UI override that
+  provided no scorable references or XML changes. Starting in 117 had
+  hidden the tie in the first window tour.
+- Main unpacked the quick preview into an empty folder, verified all 82 files
+  and replayed the navigation failures. Canceling Azure during game detection
+  left the Anno 1800 factory open. Forward stayed disabled after choosing
+  a different factory. Returning from the Anno 117 Theatre restored that
+  factory. Explicit Close asset on both games stayed closed on return, then
+  Alt+Left reopened Hospital. Escape returned from Images to 3D.
+  Clearing filters restored the five Hospital matches and kept File paths
+  on and Sections off. Show all assets restored 25,149 entries. All four
+  tours passed. No live extraction was interrupted to test Escape.
+- Three further tours on the same package passed. The Azure preview loaded
+  while Tools stayed open. Closing it restored the Anno 117 Theatre. In
+  Anno 1800, closing Community Bugfixes restored Hospital and Back reopened
+  the factory. Escape dismissed the graphics window in each game with larger
+  text. These seven tours together ran 204 steps. The Azure journal still
+  reports an unreadable BFG for the first house, also present before the
+  changes. Extremely short displays were covered by layout tests only.
+- Main used `anno_research files` to check the binary UI override in the
+  installed archives. Its exact path occurs once in Anno 117 (6,151 bytes
+  in `zz_patchfiles_200.rda`) and zero times in Anno 1800. The replacement
+  is 6,329 bytes. Checks reviewed Files `c09e3c46`, merged in `fcaaeb65`.
+  When the package has no file references or XML change targets, the browser
+  checks supplied paths in the original archives. This is a viewer selection
+  rule. It neither identifies the games by mod name nor interprets the UI binary.
+- On `fcaaeb65` Checks ran the workspace check, all 689 default app tests
+  and the extra two-mod test. With 1800 first, both Taller Needs List and
+  Free Farmfields scored one hit in 117 and none in 1800. Main verified
+  those logs and both window paths. Azure took 11.024 seconds from the
+  menu command to OPENED, including 9.535 seconds to handoff. All 9,216,000
+  pixels and 6,009 sorted messages matched the earlier run. Taller Needs List
+  opened the report in 117, but closing it left the report on screen even
+  though the game catalog had returned.
+- Checks approved Files `7c4c7b6f`, merged in `6e08cc2d`. The locked workspace
+  check passed, 690 app tests passed and 149 remained opt-in. Clippy
+  reported the same three unrelated warnings. Main verified the 82 files
+  of the unpacked quick build. Closing the automatic report returned to
+  Assets. Closing after selecting Tools or manually opening the log kept
+  the chosen page. The final Azure check matched all 9,216,000 pixels and
+  6,009 sorted messages. These were isolated builds. The installed version,
+  game folders and release tags were left unchanged.
+
 #### Large downloaded mods, January 2
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02. The user

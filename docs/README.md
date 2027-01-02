@@ -364,7 +364,7 @@ front-page pictures. Line counts help with searching long documents.
 
 | File | Title | Lines |
 |---|---|---|
-| [`manual.md`](shared/manual.md) | Anno Asset Browser: the manual | 1,217 |
+| [`manual.md`](shared/manual.md) | Anno Asset Browser: the manual | 1,260 |
 
 ### `shared/audits/`
 
@@ -412,7 +412,7 @@ front-page pictures. Line counts help with searching long documents.
 | [`python-to-rust.md`](shared/plans/python-to-rust.md) | What the Rust program still lacks: every Python file, one by one | 2,841 |
 | [`show-effects-polish.md`](shared/plans/show-effects-polish.md) | Polishing the Show menu of the exploded view (Anno 117 and Anno 1800) | 2,110 |
 | [`showcase-video.md`](shared/plans/showcase-video.md) | Showcase video of the exploded view (Anno 117 and Anno 1800) | 174 |
-| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 1,760 |
+| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 1,885 |
 
 ### `shared/rules/`
 

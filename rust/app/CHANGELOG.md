@@ -10,7 +10,45 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+### Added
+- Use **Back** and **Forward** in the asset toolbar or the **Asset** menu.
+  Use **Asset → Close asset** to leave a single preview.
+- Use `--steps` to record how long the browser spends opening a mod. The
+  developer tool `anno_bench mod-times` ranks the slowest steps and compares
+  two runs. Normal browsing leaves this tracing off.
+
+### Faster
+- Opening a large ZIP now checks both games against the same list of references.
+  The browser reuses the archive handle while reading files and picks a preview
+  in the background. It still verifies each file it reads.
+
+### Changed
+- Open **☰ → Mods and external files** to choose a CFG, ZIP or unpacked mod.
+  The menu now names the two comparison tools and the command to close a preview.
+  The extraction, game, log and help menus describe what each action does.
+- The 3D viewer groups commands under **Asset**, **Shows**, **Lighting**,
+  **Sound** and **View**. Use **Build mode** to place assets and **Preview
+  chain in 3D** to see a production chain. Existing tours can still use the
+  previous names.
+- **Tools** and **Extract** make room for search fields and options at larger
+  text sizes. The new option labels keep your existing extraction settings.
+
 ### Fixed
+- **Close mod preview** works while the browser is opening a mod. A late
+  result can no longer reopen a canceled preview or switch you away from
+  Tools or Extract. Closing a loaded mod restores the previous game asset
+  if it is still available.
+- Opening another asset after going back immediately clears Forward.
+- **Clear filters** keeps your search and list preferences. Pressing Escape
+  in a filter field discards that edit without stopping an extraction.
+- On shorter screens, page through graphics settings with the mouse wheel,
+  arrows or Page Up and Page Down. Restoring quality settings leaves V-sync alone.
+- Opening a mod starts the asset list with the files it supplies and the
+  assets it changes. Switch to the full list to browse the game alongside it.
+- A mod that only replaces files, such as Taller Needs List, can now select
+  the correct game by matching paths in the original game archives.
+- When a mod opens a report automatically, **Close mod preview** returns you
+  to **Assets**. A page you chose yourself stays open.
 - Open a single-volume ZIP64 mod directly, including packs with more than
   65,535 entries. The browser reads files on demand and checks their CRCs.
   Split archives and individual files over 1 GiB are unsupported.
@@ -37,7 +75,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Added
 - Open a mod, ZIP or model file and the sidebar shows its name. Hover for
   the path. **Back to game** returns to the original catalog.
-- Help > Check for updates… compares your version with the latest stable
+- Help > Check for updates compares your version with the latest stable
   release on GitHub. If a newer version is available, you can open the
   release page to download it. The check runs only when you ask.
 - Anno 1800 chain layouts can add Small Warehouses. Info lists the

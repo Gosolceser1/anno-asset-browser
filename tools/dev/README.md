@@ -103,6 +103,77 @@ If you type `117 assset 144837`, the tool suggests `asset`. For `1800 fieldz` it
 suggests `field` or `fields`. Both typos exit with code 2. Run the corrected command
 yourself.
 
+### Measuring mod loading
+
+Use a browser and `anno_bench` built from the same revision. In PowerShell 7,
+set `$browser` and `$bench` to their executable paths, `$game` to the game
+folder and `$mod` to the ZIP or mod folder. Set `$scratch` to an empty scratch
+folder and run these commands from the repository root. Save the log as UTF-8.
+
+```powershell
+$log = Join-Path $scratch 'first.log'
+$frame = Join-Path $scratch 'first.tga'
+& .\tools\dev\quietly.exe picture $browser --test --model $game $mod --check $frame --short --steps *> $log
+$browserExit = $LASTEXITCODE
+& $bench mod-times $log
+"Browser exit $browserExit, analyzer exit $LASTEXITCODE"
+```
+
+For a second run use new output names, then run
+`& $bench mod-times $log (Join-Path $scratch 'second.log')`. Use the same
+game, mod, entry point and graphics settings. Keep each process in its own
+log. For the menu path, use `quietly.exe unseen` with `--test --steps --tour`
+and the tour file. Include time for the asset list and reference scan to
+finish. The menu also measures how the browser chooses a game. The command
+line supplies a game directly.
+
+- Read the longest individual durations first. Workers can overlap. Adding
+  their times overstates the delay. The elapsed time through `handoff` ends
+  when the browser sends a model for loading or shows a report for a mod
+  without a model. The list can finish later. An independent catalog refresh
+  ends at `list` or `references`.
+  Check `OPENED` or the saved image separately for the first visible frame.
+- Comparisons use peak times for matching steps. A negative change means the
+  second run was faster. `--steps N` can repeat rendering while reusing a
+  mounted mod. Start a new process to measure another full load.
+- Exit code 1 flags incomplete or inconsistent requests or a comparison with
+  no common measurements. Exit code 2 indicates an input or usage error,
+  including a log without timing records. Also check the browser's exit code
+  and its warnings about missing dependencies.
+- Only `--steps` enables `MOD_STEPS` records. They omit paths. Other lines
+  in the same log can contain local paths, so review logs before sharing.
+
+### Checking navigation after a UI change
+
+Run a window tour with `quietly.exe unseen`, `--test` and `--tour`. Use an
+empty settings folder for each run. Check the selected object, page and
+available actions after each transition. A tour can execute every step and
+still open the wrong asset. For example, this Anno 1800 sequence tests
+whether a new selection immediately replaces the old Forward destination.
+
+```text
+game Anno 1800
+wait 2
+open data/graphics/buildings/production/heavy_06/heavy_06.cfg
+wait 2
+open data/graphics/buildings/public/institution_03/institution_03.cfg
+wait 2
+key alt+left
+wait 1
+open data/graphics/buildings/production/heavy_04/heavy_04.cfg
+key alt+right
+wait 2
+press Asset
+tells
+```
+
+Check the `object:` transitions. After `heavy_04.cfg`, Forward should be
+unavailable and Hospital should stay closed. For a cancellation test, start
+with a base game asset, open a large mod and choose *Close mod preview* while
+it is loading. Wait past the usual loading time. The selected game, asset
+and page should still match the ones you started with. Repeat after the
+mod finishes loading to test restoration of the previous selection.
+
 ### Checking command arguments and incomplete runs
 
 checks (Codex desktop, Astra, Extra High), 2027-01-01. Source through `0a01f208`.

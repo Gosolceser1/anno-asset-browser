@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/pictures/hero-colosseum-whirlwind.jpg" alt="The Colosseum of Anno 117 taken apart ring by ring by the show Carried off by a whirlwind, at dusk, with its crowd still on the stands" width="900">
+  <img src="docs/pictures/hero-colosseum-whirlwind.jpg" alt="Whirlwind destruction lifts the rings of the Anno 117 Colosseum at dusk, with the crowd still in the stands" width="900">
 </p>
 
 <table align="center">
@@ -31,7 +31,7 @@
 - **Finds anything.** Search about 25,000 objects of Anno 1800 and 38,000 of Anno 117 by name, number or file.
 - **Shows it as the game does.** Models with their materials, animations, people, smoke, light by day and night,
   and what the game mounts on them: guns, wagons, flags, quays.
-- **Plays shows.** Around 50 effects with a film camera, dust and sound, from assembly to “Shelled from far away”.
+- **Plays shows.** Choose from around 50 effects with camera moves and sound, from assembly to *Artillery strike*.
 - **Extracts.** Single objects or whole selections, in the game's own load order, with textures converted to PNG.
 - **Exports.** GLB files, and a hand-over to Blender with the add-on in `tools/blender-addons`.
 - **Never writes to the game.** Right-click removal in build mode changes only your local scene.
@@ -42,7 +42,7 @@ Windows 10 or 11, a graphics card with current drivers, and an installed Anno 18
 
 **[Download the newest version](https://github.com/Gosolceser1/anno-asset-browser/releases/latest)**: unpack the zip anywhere and start
 `anno_asset_browser.exe`. Windows may warn about an unknown program, because it is not signed.
-From v0.0.21, **Help → Check for updates…** compares your version with the latest stable release.
+From v0.0.21, **Help → Check for updates** compares your version with the latest stable release.
 For changes still in development, see [mod support, graphics and known limits](docs/README.md#what-works-and-what-still-needs-checking).
 
 Or build it yourself (Rust 1.101, nothing is downloaded):
@@ -58,6 +58,9 @@ What changed in each version: [the change log](rust/app/CHANGELOG.md).
 
 ## Where it stands
 
+This section describes the current source build. Some features are still
+in development and will appear in a future download.
+
 Daylight keeps moving at 0.1× speed in both games.
 New profiles open objects without starting a random show. Painted trees appear in 3D and the ground extends
 under work areas. Anno 1800 roads keep generated trees off their tiles even without carts.
@@ -69,17 +72,20 @@ Turn off terrain to inspect the full chain, including the Electricity railway.
 Info checks painted rail connections and reports how many producers can reach
 a warehouse by road. The viewer checks grass and flowers against streets and rails.
 Mine slots, actual shores, train dispatch and warehouse stock remain incomplete.
-Change Ground while an Anno 1800 chain loads to keep that chain on the
-new ground. Try another island from View. Build mode reuses the preview reader
-when you place several buildings. Preview single-volume ZIP64 mods directly.
-Anno 117 counts unpacked folders as installed. The sidebar identifies an open mod or file
-and offers **Back to game**. Larger scenes can play sounds beyond the fourth
+Change **Regional terrain** while an Anno 1800 chain loads to keep that chain on the
+new ground. Choose **View → Switch island terrain**. Build mode reuses the preview reader
+when you place several buildings. Use **☰ → Mods and external files** to open a
+folder, a CFG or a single-volume ZIP64 mod. The browser checks both games in one scan.
+The sidebar starts with the mod's assets. Use **Close mod preview** to cancel
+loading or return to the game. **Back** and **Forward** follow your asset history.
+Anno 117 counts unpacked folders as installed.
+Larger scenes can play sounds beyond the fourth
 building, including separate loops for nearby copies in Anno 1800.
 Graphics settings explain how presets affect workers in both games.
-If audio output fails, toggle Play sounds to retry.
+If audio output fails, toggle **Enable sound** to retry.
 Anno 1800 airships and rubble in shows now use the scene's sky lighting.
 The viewer also reads PNG transparency keys. The [benchmark guide](tools/dev/README.md)
-explains how this affects picture comparisons after v0.0.20.
+covers image comparisons and [mod loading times](tools/dev/README.md#measuring-mod-loading).
 This version restores two inherited Anno 1800 cattle pasture appearances
 and identifies missing field boundaries in the Anno 117 chain log.
 See [the 26 affected chains](docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md#which-chains-omit-fields).
