@@ -15,6 +15,10 @@ opened in the Old World build menu and matched to the viewer log.
 | Light Bulbs 500017 | Five objects and 27 street tiles. The Sand Mine conveyors lead down an exposed bank into empty space. The Coal Mine has a flat backdrop. | Water reaches the conveyors, the yard stays accessible and the Coal Mine has its own matching slot. |
 | Advanced Weapons 500029 | Thirteen objects and 67 street tiles. Saltpetre Works, iron and coal mines share ground with a pig farm. | Keep the water at the works. Check both mines. The pig pens also use the fence system and must stay dry. |
 | Electricity 500506 | Nine objects, 57 street tiles and two quay footprints. Railway was skipped for lack of a building file. | Separate the Oil Store and Small Oil Harbour from inland ground. Trace the railway and its train separately from cart traffic. |
+| Cotton Fabric 124742 | Six objects and 26 street tiles. The hut reports 82% free, but the scene opens with no forest. | Check the hut at 171 seconds, with farm modules and electricity selected. Keep the road outside the trees. |
+| Toys 137596 | 499 objects, 356 street tiles and 14 senders. The longest cart trip is 62 tiles. | Check the workshops, direct supply, storage access and what stops if the final goods cannot leave. |
+| Violins 137598 | 179 objects and 220 street tiles. The longest cart trip is 57 tiles. | Check the rock under ordinary buildings and streets, both mines and the Sand Mine separately. |
+| Typewriters 137600 | 183 objects and 304 street tiles. The longest cart trip is 83 tiles. | Compare the rock patch with Violins at the same island coordinates and check every field tile. |
 
 The viewer's `on_ground::with_all_between` fills between land plots and
 streets. A building omitted from the list of land plots can still be inside
@@ -34,6 +38,40 @@ the connecting path, terrain, cutouts, props and materials. Check the
 entrance and road from both sides after rotation. Compare a standalone
 object, a saved scene and the production chain. Keep river and oil slots
 as controls and verify Anno 117 separately. These checks remain open.
+
+### The same rock under two chains
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+With all three bonuses selected, both Violins and Typewriters reuse a
+168-module corn layout. Both logs report 31 height differences omitted.
+On v0.0.20 the vegetation counts include 737 ground samples classified as
+`None` for Violins and 1,055 for Typewriters. These are grass classifications.
+They cannot establish the number of blocked construction tiles.
+`land::laid_for` doubles the side of the cached square until the scene fits.
+`land_place::best` scores the dry square by material frequency and discounts
+steep ground. It never tests construction permissions against the footprints.
+Check the actual translated island coordinates and all covered tiles, including
+the outermost field pieces. A larger square can contain a mountain even when
+the portion needed by the buildings could fit elsewhere.
+
+### Work trees and deliveries
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+I checked `Chains::whole_with` and `Carts::of` against installed Old World
+data. Cotton Fabric supplies the Advanced Cotton Mill (124739) with wool
+and wood. Hut 1010266 reports a nine-tile radius, 80% free area for full
+production and a growing time of 480,000 ms. The Build preview assigns
+nine extra workers during initial planting. With 256 sites its threshold
+is floor(256 × 0.80 × 0.20) = 40 sites. Trees continue growing after this.
+
+Toys has 15 production stages. The workshop (135669) has a warehouse
+transporter (1010105, or 120027 with electricity). The preview currently
+builds trips to consumers from recipe links. It does not maintain a local
+stock ledger or calculate a warehouse trip for the final product.
+The cart animation cannot establish that the workshop can keep producing.
+Files and Checks traced the stock and dispatch gates separately in
+[Warehouse reach and production](../../anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md#warehouse-reach-and-production-in-the-old-world).
+I verified the assets and preview path, leaving the executable checks to them.
 
 ### Which chains need a slot
 

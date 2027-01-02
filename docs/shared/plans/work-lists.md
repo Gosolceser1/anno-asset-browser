@@ -117,6 +117,21 @@ exact runtime variant and effort unknown. Earlier assignments stay open.
   Drawing checks ground, water, cliff geometry and materials. Checks
   reviews each change separately. Main compares the scenes in 4K.
   See [the preview cases](../fixes/ground-water-and-placement.md#coastal-buildings-and-mountain-slots).
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  island site records `da6e7e0b`, terrain triangles `f0a41ea5`, material
+  reads `96e41dfd`, input checks `28bfc5b3` and the combined test
+  `07d4a48c`. Main verified the two-island report with 125 site records
+  and 59 paths. Three references remain unresolved. No in-scene mountain
+  or water pass has passed review.
+- [>] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01, resumed
+  the four Codex helpers for Cotton Fabric, Toys, Violins and Typewriters.
+  Checks approved the dispatch investigation `8e16578a`, warehouse
+  investigation `069f954f` and terrain sample comparison `f6449a7a`.
+  Files traces construction permissions. Drawing checks the two terrain
+  samples under the occupied tiles. Shows checks the hut at 171 seconds
+  and keeps rail joins across scene edits. Check road access separately
+  from work radius. Verify train availability and actual orders before
+  showing a departure. Checks returned `4ceb4f76` for malformed coordinates.
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.

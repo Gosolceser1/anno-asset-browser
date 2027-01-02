@@ -37,6 +37,10 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   The viewer used to miss two filenames inherited from the base pasture.
 
 ### Known problems
+- Large Anno 1800 chains can reuse a rocky patch. The preview does not
+  yet check each building against the island's construction rules.
+- A moving cart shows a supply route. The preview does not check whether
+  the final goods can reach storage or simulate train dispatch.
 - The planting preview covers 30 minutes. The workers' planting animations
   are missing.
 - The Anno 1800 mine preview lacks the separate gallery and the curved
