@@ -266,6 +266,10 @@ A model that you or another modder made opens with the game's own files behind i
 
 - *A file…* opens a `.cfg` from anywhere on the disk, or a whole mod packed as `.zip`; *A folder…* takes a whole mod.
   Of a mod its first object opens. A `.cfg` alone finds only what lies beside it: if files are missing, open the folder.
+- In **Asset list**, the **Source** row names the open file or folder. Hover over
+  the name for its path. **Catalog** counts the combined list for the game and the
+  mod, subject to your search and filters. Use **Back to game** to remove the
+  overlay and browse the original files again.
 - Nothing is copied and nothing in the game's folder changes. The files lie over the game's only in this program, until
   *Back to the game as it is* or until you close it.
 - The card (exploded view) says *From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere*.

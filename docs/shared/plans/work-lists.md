@@ -226,6 +226,27 @@ variant and effort are unknown. All four used their active Codex worktrees.
   Main confirmed the installed viewer logged a 1,307 ms scene opening and
   explicitly excluded three assets from the sound list on a later opening.
   The measurements do not establish the game's rules.
+- [>] User requested a GUI walkthrough. Main resumed the same user session
+  in Codex desktop after context shortening. Runtime GPT-6, exact variant
+  and effort unknown, display label as above. Main found the Anno 117
+  external source absent from the list on a file and folder tour. Shows
+  added a source label and Back to game in `26c56eed`. Check a narrow
+  sidebar, larger text, search, light settings, Info, parts, shortcuts,
+  extraction and reports on the packaged build. Keep the Python parity
+  checks open for controls outside these cases.
+- [>] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  `70cdea94`, `948d8322`, `21e489c6`, `1d6caffa`, `395402f0`, `75937ccb`
+  and `26c56eed`. Main merged the manual update check, quiet first launch,
+  preview retry, reader reuse, complete surface cache and source label.
+  Check end-to-end placement time separately from cached read time.
+- [>] Files and Checks (Codex desktop, Astra, Extra High), 2027-01-01,
+  traced and reviewed the [sound changes](../fixes/sound.md) in
+  `2b105527` and `aa20f092`. Checks approved both. Main repeated the
+  independent pair mix and inspected Files' grouped test logs. At the
+  center of the first pair, both factories played in 12 of 12 blocks.
+  With a distant pair added, Files measured 0 before and 12 after.
+  Main did not repeat the executable trace. Device playback, moving
+  groups, large crowds and Anno 117 mixing remain unverified.
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.

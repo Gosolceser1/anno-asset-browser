@@ -13,6 +13,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## v0.0.21, 2027-01-01
 
 ### Added
+- Open a mod, ZIP or model file and the sidebar shows its name. Hover for
+  the path. **Back to game** returns to the original catalog.
 - Help > Check for updates… compares your version with the latest stable
   release on GitHub. If a newer version is available, you can open the
   release page to download it. The check runs only when you ask.
@@ -46,6 +48,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
+- If a preview fails to load, selecting the building again retries it.
+- In Anno 1800, nearby copies of the same building can play their own
+  ambient loops even when other copies are grouped farther away.
 - The Anno 1800 preview checks grass and flower clumps for overlap with
   streets and tracks at each available level of detail.
 - The Anno 1800 chain preview checks the island under ordinary buildings,
@@ -72,7 +77,14 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 1800's New World cattle farm can use all four pasture appearances.
   The viewer used to miss two filenames inherited from the base pasture.
 
+### Faster
+- Build mode reuses a preview reader for repeated placements and skips
+  superseded previews. Unmodified game catalogs can reuse a complete set
+  of surface settings when rebuilding a scene.
+
 ### Known problems
+- Opening a new model and rebuilding the scene can still take time.
+  Some buildings only have sound in certain working states.
 - Chain terrain checks cover construction areas, height and rivers.
   Special slots, coastlines, occupancy and street permissions remain open.
   When the viewer cannot find suitable ground it leaves the grid visible.

@@ -68,8 +68,11 @@ Turn off terrain to inspect the full chain, including the Electricity railway.
 Info checks painted rail connections and reports how many producers can reach
 a warehouse by road. The viewer checks grass and flowers against streets and rails.
 Mine slots, actual shores, train dispatch and warehouse stock remain incomplete.
-Try another island's ground from View. Larger scenes can play sounds beyond
-the fourth building. If audio output fails, toggle Play sounds to retry.
+Try another island's ground from View. Build mode reuses the preview reader
+when you place several buildings. The sidebar identifies an open mod or file
+and offers **Back to game**. Larger scenes can play sounds beyond the fourth
+building, including separate loops for nearby copies in Anno 1800.
+If audio output fails, toggle Play sounds to retry.
 The viewer also reads PNG transparency keys. The [benchmark guide](tools/dev/README.md)
 explains how this affects picture comparisons after v0.0.20.
 This version restores two inherited Anno 1800 cattle pasture appearances
