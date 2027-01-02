@@ -776,6 +776,10 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01; helper 317_c read 2027-01-01 (d
 - **Writer of `weather+0x2ac`:** `0x1422ed9e0` at `0x1422eda3c` (`f[q[v1+0x90]+0x2ac] = strength`); scene selection `v1 = q[q[0x1472e7260]+0x28]` for arg3==−1, else `q[CRenderInterface+0x1c0 + arg3*8]` if index valid and update flag `&0x20==0` and kind `&0x1f==14` (`CRenderInterface = q[0x14746f878]`); reached from `CVolcanoEruptionManager` via `0x142d33620 → 0x1422ed9e0` direct/command 307 (`0x1422c0ae0` case 307 at `0x1422c7a2c`). Weather object ctor `0x142502de0` (0x2B0 B, `+0x2ac=0` at `0x142502fc5`). Identity scene-list entry `arg3` with `q[world+0x20]` INFERRED (same layout; main scene likely 0).
 - **Phase timer and fraction (per tick, ms from session clock `q[q[0x1472e6600]+0x98]+0x64` or state kind 8 `q[state+0x618]`):** `0x142d2ec50` (called by slot 51 `0x142d349e0`): `PhaseTime(+0xf0) = PhaseTimeModifier(+0xd8) − PhaseStartTimestamp(+0xc8) + v1`; `VFXTime(+0x100) = PhaseTime + VFXOffset(+0xf8)`; if `0x142d35a50` first phase of config equals current (Roman first phase 145352 Phase 0 Inactive) refresh `PhaseStartTimestamp = v1`; phase end `PhaseEndTime(+0xe0)` from Duration block (`BaseDuration +0x10`, + rand(MinAdded +0x18, MaxAdded +0x20), overtime flags +0x28/+0x29, FirstBaseDuration +0x2a/+0x30/+0x38; reader `0x142bcbd0`); shipped durations Eruption 480000 + rand(0,120000), Winter 3000000 + rand(0,600000), Bloom 3600000 + rand(900000,1800000) + template AddOvertimeToAccumulatedOvertime=1; `FadeInNextPhaseWhenTimeLeft` F = `q[phase+0x148]` (template 10000 ms; 144837 overrides 20000). Fraction `0x142d2bbe0` (slot 14): if game active/DLC; `F=q[phase+0x148]`, `R = PhaseEndTime − F`; if `R<=0 or F<=0` t=0; else if `PhaseEndTime − VFXTime > F` **t = VFXTime / (PhaseEndTime − F)** (normal); else **t = (VFXTime − (PhaseEndTime − F)) / F** (last F ms fade window).
 - **Spline evaluation:** `0x142d33620(manager, t, currentPhaseGuid)` loops type 0 FoliageDensity / 1 AshDensity / 2 RainDensity (`EnvironmentEffect` at `phase+0xd0+type*0x28`): if `b[+0x0] IsActive`: `M = f[+0xc] MaximumValue`; `out = 0x144de3620(curve = manager+0x240+type*0x50, &out_pair, t)`; **`strength = clamp(M * out.y, 0, M)`** (`0x142d336f5..370b`) → `0x142d33150(type 1 → 0x1422ed9e0)`. Curve point format 28 B (`+0x4 ch0(x)`, `+0x8 ch1(y)`, offsets at +0xc/+0x10 bw, +0x14/+0x18 fw); tangent scale 1/6 (`0x144de34ec 0x3e2aaaab`); `0x144de3620` finds left/right by `xq=t*maxX`, `u=(xq−left.x)/(right.x−left.x)`, `a=(1−u)²; t5=u*3a; t6=a(1−u); t7=u²·3(1−u); t8=u³`; `out = (left + left.fwd)*t5 + t6*left + (right + right.bwd)*t7 + t8*right` (cubic Hermite/Bezier, central difference tangents `(next−prev)*1/6`). **No dt/rate growth or melting exists** (NOT FOUND; 1800 weather density is different, not 117).
+  **WRONG as a literal algorithm**, Drawing (Codex desktop, Astra, Extra High),
+  2027-01-02. Search uses accumulated keys, distinct from X. The scale is
+  at least one. See D317 interpolation below for the finite-input formula.
+  The last absence claim was not established by this recheck.
 - **Curve builders:** normal `0x142d33a00` (called at StartPhase `0x142d30eb8`): reset curve; first `(0, FadeStartEffectStrength)`; AdditionalStrengthPoints (24-B `Strength +0, AtPhasePercentage +4, UseAbsoluteTime +8, AtPhaseTime +0x10`): UseAbsoluteTime!=0 → skip if `AtPhaseTime >= PhaseEndTime`, else x=`AtPhaseTime/PhaseEndTime`, y=Strength; else require 0≤AtPhasePercentage≤1 and 0≤Strength≤1 → x=AtPhasePercentage; sort ascending x, add; last `(1, FadeEndEffectStrength)`; boundary tangent rewrite if previous phase: xdiff=`−prev.F/max(E−prev.F,1)`, ydiff=`prev.FadeEnd(type)−cur.FadeStart(type)`, norm → first `+0xc=nx,+0x10=ny`, last `+0x14=1,+0x18=0` (stored; evaluator uses left.fwd/right.bwd inside [0,1]). Fade curve `0x142d33760` (last F ms): two points `(0, cur.FadeEnd)` → `(1, next.FadeStart)`; boundary tangent from next first AdditionalStrengthPoint (`baseX=AtPhasePercentage/F, baseY=Strength`) or else `baseX=(next.BaseDuration−F)/F, baseY=next.FadeEnd`; dy=baseY−y1, dx=baseX, normalized → first `+0xc=−1,+0x10=0`, last `+0x14=tx,+0x18=ty`; then at phase end rebuild normal curves (`0x142d34aa7..aac`).
 - **Shipped AshDensity phase curves (`tools/settings/anno117/assets.xml`, confirmed 2027-01-01):** 144837 Phase 2 Eruption IsActive 1 FadeEnd 0.4 Max 1 FadeStart 0; points (0,0), (330000/E,0), (480000/E,0.4), (1,0.4), E=480000±rand(0..120000), F=20000 → strength 0 until 330000 ms, grows 0→0.4 by min(480000,E) (cubic Hermite), holds 0.4, last F blends 0.4→0.4 constant. 145212 Phase 3 Winter FadeStart 0.4 FadeEnd 1 Max 1, point (420000/E,1), E=3,000,000+rand(0..600000), F=10000 → curve (0,0.4),(420000/E,1),(1,1): 0.4→1 over first 420000 ms, holds 1, last 10 ms blend 1→1. 145213 Phase 4 Bloom FadeStart 1 FadeEnd 0 Max 1, point (60000/E,0), E=3,600,000+rand(900000..1800000), F=10000 → melts 1→0 over first 60000 ms / E then 0. 145352 Inactive/144831 Prelude have no AshDensity block (IsActive 0 → no update; slot 48 `0x142d2ba90` zeroes strengths when scheduler inactive). Numeric examples E=480000: VFXTime 330000 → t=330000/460000=0.71739, point x=0.6875 y=0; VFXTime 480000 → fade t=1 → 0.4; VFXTime 470000 → t=0.5 → 0.4; 0..~328000 → 0. For 145212 E=3,000,000 at VFXTime=420000: t=420000/2990000=0.14047, point x=0.14 y=1 → 1. CVolcanoEruptionManager vtable `0x1456d0aa8` (slots 14 `0x142d2bbe0`, 48 `0x142d2ba90`, 51 `0x142d349e0`, 54 `0x142d2b7e0`, 22 serializer `0x142d34ad0` with field names PhaseStartTimestamp +0xc8, PhaseTimeModifier +0xd8, PhaseEndTime +0xe0, PhaseTime +0xf0, VFXOffset +0xf8, VFXTime +0x100, AccumulatedOvertime +0x108, CurrentPhase +0xc0, SchedulerIsActive +0xbc); curve array 3×0x50 B at manager+0x240 (index 0/1/2 = Foliage/Ash/Rain). Protected: clock getter `0x14e09ecd0` via `0x142fb5230` (protected part, obfuscated), queue index `0x14e965c80` via `0x143182ee0` (protected part), weather scene alloc `0x14af04bd0` (protected part). INFERRED: scene-list arg3 identity with `q[world+0x20]`; tangent fallback when norm==0 in `0x142d33760`; last call float argument in builders. UNKNOWN: exact gameplay trigger leaving Inactive first phase.
 
@@ -1231,3 +1235,52 @@ preview of the next phase's visual effect.
 the scheduler state. At equal times with zero VFXOffset, the ordinary
 phase-end comparison is false even though the visual countdown has reached
 zero. Other transitions, live state and callback ordering remain unverified.
+
+### D317 interpolation of an assembled Anno 117 ash curve
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-02. For valid
+finite inputs, each operation below is single precision.
+
+1. **Keys.** The ordinary and fade builders call the same pair at
+   `0x142d33d7b–3d83` and `0x142d33972–397a`. First `0x144de3970`
+   walks 28-byte records. At `0x144de39b3–39cd` (find `C4 81 72 5C 44 08 E8`),
+   store K[0] = X[0], K[i] = (X[i] − X[i−1]) + K[i−1]. K is at +0,
+   X at +4, Y at +8. Cancelling the terms can change rounding.
+   Then `0x144de3890` starts S at 1 and uses S = max(X[i], S) at
+   `0x144de3910–391b`, writing curve +0x48. This is separate from K.
+2. **Lookup.** At `0x142d336f0` (`E8 2B FF 0A 02`) the active effect
+   calls `0x144de3620` with curve at manager +0x240 + 80 × effect index.
+   Count is (end at +0x10 − start at +8) / 28. Empty returns (0,0),
+   one point returns its (X,Y) (`0x144de3654–3676`, `0x144de3878`).
+   Otherwise q = t × S. The reverse scan at `0x144de3693` takes the
+   last K ≤ q as L. The forward scan at `0x144de36c0` takes the first
+   K ≥ q as R. Outside the ordered range take the nearer endpoint
+   (`0x144de3836–3877`). For equal keys u = 0, otherwise
+   u = (q − K[L]) / (K[R] − K[L]) at `0x144de3732–373c`. At a repeated
+   exact key this selects the last matching record's pair.
+3. **Both channels.** At `0x144de3740–380b`, v = 1 − u, a = v × v,
+   b = u × u. Weights in accumulation order are A = (u × 3) × a,
+   B = a × v, C = (b × 3) × v, D = b × u. For each coordinate P,
+   return `(((P[L] + forward[L]) × A + B × P[L]) + (P[R] + back[R]) × C) + D × P[R]`.
+   Forward offsets are +0x14/+0x18, back +0xc/+0x10. This evaluates Y
+   directly in u, without solving for a parameter using the returned X.
+   For an ordinary interior point the helper `0x144de3a10` uses adjacent
+   differences before multiplying by the scale at curve +0
+   (`0x144de3a82–3b19`). For example forward X is
+   `((X[i] − X[i−1]) + (X[i+1] − X[i])) × scale`. Reset at
+   `0x144de34ec` sets scale to rounded 1/6 (`41 C7 00 AB AA 2A 3E`).
+4. **Output.** For nonnegative MaximumValue M, `0x142d336f5–370b`
+   clamps M × returned Y to [0,M]. The call at `0x142d3371f` enters
+   `0x142d33150`, where index 1 branches to `0x142d33342`. The call to
+   `0x1422ed9e0` at `0x142d3343a` is conditional. A nonzero pointer
+   at the `0x142d3338a` test can take the other path. This alone does
+   not prove drawing.
+
+**Offline check.** Two synthetic records, K = 0,2, (X,Y) = (0.125,0.25)
+and (0.875,0.75), zero handles and S = 2 to distinguish lookup keys
+from coordinates. Seven direct evaluator calls for t = −0.25, 0, 0.25,
+0.5, 0.75, 1, 1.25 returned Y = 0.25, 0.25, 0.328125, 0.5, 0.671875,
+0.75, 0.75. This tests the evaluator in isolation. No shipped curve or
+renderer was simulated. `rust/files/src/phases.rs` lacks this effect data.
+Endpoint edits in the builders, cache consumers, dispatch and final pass
+remain separate questions.
