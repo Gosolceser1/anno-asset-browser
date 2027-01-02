@@ -67,6 +67,8 @@ pub struct Outside {
     brings: usize,
     reached: Option<Arc<Reached>>,
     report_when_ready: Option<PreviewReport>,
+    /// Only the report that took focus automatically should return focus on Close.
+    automatic_report: bool,
 }
 
 /// A settings change can open an existing asset without supplying any whole models.
@@ -127,10 +129,12 @@ pub(super) fn mounted(shelf: &Shelf) -> Option<(String, String)> {
 /// Both numbers: a mod whose .cfg uses only files of the game names none of its own.
 fn line(brings: usize, named: &Reached) -> String {
     let (own, games, nowhere) = (named.own, named.games, named.nowhere.len());
-    let unit = if brings == 1 { "file" } else { "files" };
-    format!(
-        "Mod preview · {brings} {unit} · References: {own} mod, {games} game, {nowhere} missing"
-    )
+    let files = file_count(brings);
+    format!("Mod preview · {files} · References: {own} mod, {games} game, {nowhere} missing")
+}
+
+fn file_count(count: usize) -> String {
+    if count == 1 { "1 file".into() } else { format!("{count} files") }
 }
 
 /// The files that are nowhere, by name. *said*: `told`, which the line at the bottom shows only for
@@ -164,7 +168,7 @@ fn told(game: &Game) -> Vec<String> {
     let mut said = Vec::new();
     for own in game.mods() {
         let laid = own.laid.as_ref().map_or_else(String::new, |own| format!(", laid at {own}"));
-        said.push(format!("{}: {} files{laid}", own.title(), own.files.len()));
+        said.push(format!("{}: {}{laid}", own.title(), file_count(own.files.len())));
         if !own.changes.is_empty() {
             said.push(match own.changes.len() {
                 1 => "1 list of changes".into(),
@@ -453,6 +457,7 @@ fn chosen(
         brings: 0,
         reached: None,
         report_when_ready: None,
+        automatic_report: false,
     };
     Ok(Chosen { which, folder, with, own })
 }
@@ -491,6 +496,9 @@ impl State {
                     self.lay_out();
                 }
                 return;
+            }
+            if let Some(own) = self.outside.borrow().as_ref() {
+                self.page.set(page_after_close(self.page.get(), own.automatic_report));
             }
             return self.puts_back(which, &game);
         }
@@ -595,6 +603,13 @@ impl State {
         self.outside_request.requested_from.take();
         if let Some(own) = self.outside.borrow_mut().as_mut() {
             own.requested_from = None;
+            own.automatic_report = false;
+        }
+    }
+
+    pub(super) fn replaces_preview_report(&self) {
+        if let Some(own) = self.outside.borrow_mut().as_mut() {
+            own.automatic_report = false;
         }
     }
 
@@ -739,6 +754,10 @@ impl State {
         self.lists_nowhere();
         if report.keep_page(from, page) {
             self.page.set(page);
+        } else if self.page.get() == Page::Output
+            && let Some(own) = self.outside.borrow_mut().as_mut()
+        {
+            own.automatic_report = true;
         }
     }
 
@@ -831,9 +850,23 @@ impl State {
     }
 }
 
+fn page_after_close(current: Page, automatic_report: bool) -> Page {
+    if automatic_report && current == Page::Output { Page::Assets } else { current }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn close_leaves_only_the_automatic_preview_report() {
+        assert_eq!(page_after_close(Page::Output, true), Page::Assets);
+        assert_eq!(page_after_close(Page::Output, false), Page::Output);
+        for page in [Page::Assets, Page::Extract, Page::Tools] {
+            assert_eq!(page_after_close(page, true), page);
+            assert_eq!(page_after_close(page, false), page);
+        }
+    }
 
     #[test]
     fn cancel_a_probe_before_mount_without_retiring_the_current_shelf() {
@@ -1007,6 +1040,7 @@ mod tests {
                     brings: 0,
                     reached: None,
                     report_when_ready: None,
+                    automatic_report: false,
                 };
                 assert_eq!(
                     source(Some(&own), Some(which)),
@@ -1104,6 +1138,7 @@ mod tests {
 
     #[test]
     fn the_card_says_what_is_nowhere() {
+        assert_eq!(file_count(1), "1 file");
         let mut own = Reached { own: 109, games: 139, nowhere: vec!["data/a.psd".into(); 7] };
         let told = "Mod preview · 171 files · References: 109 mod, 139 game, ";
         assert_eq!(line(171, &own), format!("{told}7 missing"));

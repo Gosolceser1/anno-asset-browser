@@ -705,6 +705,7 @@ impl State {
             // A second one would take its place, and nothing could stop the first any more.
             return self.say("Wait for the current job to finish or press Esc to stop.".into());
         }
+        self.replaces_preview_report();
         self.keeps_extract();
         self.extract.has_told.set(false);
         let head = if line.is_empty() {
@@ -1241,7 +1242,10 @@ impl State {
                     self.hears_job(Word::Ended(number, Ok(stopped)));
                 }
             }
-            Act::Details => self.page.set(Page::Output),
+            Act::Details => {
+                self.stays_on_page();
+                self.page.set(Page::Output);
+            }
             Act::OpenMade => self.opens_made(),
             Act::ShowsSaved => self.shows_saved(),
             Act::Shut => self.jobs.shuts(),
