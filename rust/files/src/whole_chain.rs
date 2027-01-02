@@ -269,6 +269,29 @@ fn all_works(
 }
 
 impl Chains {
+    /// Ordinary street warehouse available directly in this region's build
+    /// menu. Never pick a harbour, upgrade or foreign warehouse by its name.
+    pub fn warehouse_1800(&self, region: &str) -> Option<(&Named, &str)> {
+        fn find<'a>(
+            entries: &'a [Entries],
+            accepts: &impl Fn(i64) -> bool,
+        ) -> Option<(&'a Named, &'a str)> {
+            entries.iter().find_map(|e| match &e.kind {
+                Kind::Category(items) => find(items, accepts),
+                Kind::Building(Some(cfg)) if accepts(e.own.guid) => Some((&e.own, cfg.as_str())),
+                _ => None,
+            })
+        }
+        let accepts = |id| self.carts.is_store_1800(id, region);
+        self.menu
+            .regions
+            .iter()
+            .find(|r| r.id == region)?
+            .lists
+            .iter()
+            .find_map(|list| find(&list.entries, &accepts))
+    }
+
     /// Err: what of the game was not readable.
     pub fn read(game: &Game) -> Result<Self, String> {
         std::thread::scope(|threads| {

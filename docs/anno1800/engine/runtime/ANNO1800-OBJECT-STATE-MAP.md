@@ -5074,6 +5074,56 @@ The other corn supplier needs 696 instead of 660. Other cart counts are
 unchanged. Over-limit costs for Violins are 696 and 636. Typewriters
 costs are 744, 756 and 624 with bonuses off, 828 and 852 with them on.
 
+#### Regional warehouse access in generated layouts
+
+Shows (Codex desktop, Astra, Extra High), confirmed 2027-01-01. The installed
+build menus, inherited Warehouse/StorageType, Building/TerrainType,
+Building/AssociatedRegions and LogisticNode/PathLayers identify street
+warehouses by region. Taking the first ordinary warehouse the regional menu
+offers gives 1010371 Moderate, 101323 Colony01, 112656 Arctic and 114509
+Africa. In Moderate the asset is on Terrain with Street and zero outbound
+transporters. Kontor 1010517 is a separate Coast asset. The reader in
+`carts/reach_1800.rs` and `whole_chain.rs` uses the actual regional entries.
+
+Confirmed the earlier dispatch distinction in this executable. After
+free-space query `FF 50 78` at `0x140d4d280`, a positive answer and
+nonempty assignments at +0xd0..d8 skip the warehouse attempt. The call
+at `0x140d4d324` (`E8 07 04 00 00`) reaches TryStartWarehouseDelivery.
+For budget B and trip duration D in ms, its timing tests at
+`0x140d4dadb..e4` and `0x140d4de42..47` pass when B ≤ 0 or D ≤ B
+(`4C 3B F8` followed by signed less-or-equal). This uses live quantities.
+The scene has no inventory, queue or production progress to establish an
+order. These calls are unused in the preview.
+
+**Viewer choice.** `chain_scene/reach/storage.rs` keeps the existing roads,
+plots and carts. It tries side contacts on free sites along the laid street,
+reserving occupied ground and the bounds of work areas. Each producer's
+search starts at its adjacent road tiles at zero cost and charges the
+ordinary street cost per step up to its static limit as above. The preview
+chooses sites covering the most remaining producers, then lowest total
+cost, then scene coordinates. It reports the nearest selected site per
+producer by street cost. This greedy layout uses the unturned warehouse.
+It cannot guarantee a minimum count or solve a disconnected road network.
+The same layout may depict stages from several regions together. It does
+not imply those stages can trade across islands or dispatch a cart.
+
+The same preview can extend the road by one neighbouring tile to reach
+a detached work area. It checks placed outlines including modules and
+recounts the free share of every work area with the new street. It keeps
+the extension only if every area still meets its own requirement.
+Installed CPU test `toys_and_light_bulbs_have_warehouse_access` with
+default bonuses and the full diagram, before any terrain restrictions,
+found Toys 137596 went from 14/15 to 15/15 in range of four warehouses.
+All 499 original objects and 356 road tiles stayed in place. Street
+1000178 at scene (2.5, −11.5) brought orchard 134614 within 468 cost units
+of a warehouse. The four work areas had 86, 84, 89 and 84 percent free
+against 80 required. None of 890 generated work-area mounts in this run
+occupied a street tile. The direct cart previews increased from 8 to 9.
+Light Bulbs 500017 covered 5/5 with one warehouse. Electricity 500506
+kept its 49 external rails, zero warehouses and zero carts. Loading the
+two older road layouts reproduced the original buildings without adding
+warehouses. No loaded or hand-built layout is rewritten.
+
 
 Read 2026-12-30 in the installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800`, `short`/`code`/`bytes`/`callers`/`about`) and shipped data via `about` of the tags. **Anno 1800 only; nothing here is taken from Anno 117.** Evidence labels: PROVEN unless marked. Scratch: `C:/Users/vadim/AppData/Local/Temp/opencode/ds/data/job227d/` (short dumps).
 

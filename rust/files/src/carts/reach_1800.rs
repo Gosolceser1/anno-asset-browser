@@ -7,6 +7,7 @@ use crate::program::Program;
 pub(super) struct Bounds {
     producer: HashMap<i64, u32>,
     street: HashMap<i64, u32>,
+    stores: HashMap<i64, String>,
 }
 
 struct Scale {
@@ -178,11 +179,30 @@ impl Bounds {
                 Some((guid, scale.range(&entry, carts.kinds.get(&sends.usual[0])?)?))
             })
             .collect();
-        Some(Self { producer, street })
+        let stores = carts
+            .sends
+            .keys()
+            .filter_map(|&id| {
+                let e = reader.entry(id)?;
+                (e.value("warehouse/storagetype") == "Warehouse"
+                    && e.value("building/terraintype") == "Terrain"
+                    && e.value("logisticnode/pathlayers")
+                        .split(';')
+                        .any(|layer| layer.trim() == "Street"))
+                .then(|| (id, e.value("building/associatedregions")))
+            })
+            .collect();
+        Some(Self { producer, street, stores })
     }
 }
 
 impl Carts {
+    pub(crate) fn is_store_1800(&self, guid: i64, region: &str) -> bool {
+        self.bounds.as_ref().and_then(|b| b.stores.get(&guid)).is_some_and(|regions| {
+            regions.split(';').any(|id| id.trim().eq_ignore_ascii_case(region))
+        })
+    }
+
     /// Anno 1800 static range and entered street cost in the same planner units.
     /// Range zero selects the unbounded search. None means unknown.
     pub fn road_cost_1800(&self, producer: i64, street: i64) -> Option<(u32, u32)> {
@@ -220,7 +240,12 @@ mod tests {
                     assert_eq!(cost(135134, 1010035), Some((1143, 8)));
                     assert_eq!(cost(101270, 1010136), None);
                 }
-                Which::Anno117 => assert!(chains.carts.bounds.is_none()),
+                Which::Anno117 => {
+                    assert!(chains.carts.bounds.is_none());
+                    assert!(
+                        chains.menu.regions.iter().all(|r| chains.warehouse_1800(&r.id).is_none())
+                    );
+                }
             }
             seen.push(game.which);
         }
