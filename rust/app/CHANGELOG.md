@@ -13,6 +13,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## v0.0.21, 2027-01-01
 
 ### Added
+- Help > Check for updates… compares your version with the latest stable
+  release on GitHub. If a newer version is available, you can open the
+  release page to download it. The check runs only when you ask.
 - Anno 1800 chain layouts can add Small Warehouses. Info lists the
   number of producers that can reach one by road. The log lists their costs.
 - In an Anno 1800 scene, Info checks whether painted rails connect a
@@ -25,6 +28,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   that could not be read.
 
 ### Changed
+- New profiles open objects without playing a random show. You can turn
+  random shows on under Appearance or Show. Your saved choice still applies.
 - On dry ground, generated Anno 1800 chains leave out stages that require
   a shore or water and explain why. Turn off terrain for the full layout.
 - Loading a manual Anno 1800 scene clears the previous chain's carts and

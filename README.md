@@ -42,6 +42,7 @@ Windows 10 or 11, a graphics card with current drivers, and an installed Anno 18
 
 **[Download the newest version](https://github.com/Gosolceser1/anno-asset-browser/releases/latest)**: unpack the zip anywhere and start
 `anno_asset_browser.exe`. Windows may warn about an unknown program, because it is not signed.
+From v0.0.21, **Help → Check for updates…** compares your version with the latest stable release.
 
 Or build it yourself (Rust 1.101, nothing is downloaded):
 
@@ -57,7 +58,7 @@ What changed in each version: [the change log](rust/app/CHANGELOG.md).
 ## Where it stands
 
 Daylight keeps moving at 0.1× speed in both games.
-In v0.0.21, painted trees reach the 3D scene and the ground extends
+New profiles open objects without starting a random show. Painted trees appear in 3D and the ground extends
 under work areas. Anno 1800 roads keep generated trees off their tiles even without carts.
 Newly placed woodcutters grow trees over time. Anno 1800 chains with working
 woods open with them visible. Chain previews check ordinary plots against the

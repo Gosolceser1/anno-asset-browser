@@ -43,6 +43,13 @@ You need Windows 10 or 11, a graphics card with current drivers, and an installe
    folder with `maindata` in it. *Find installed games again* looks once more.
 4. The box at the top right switches between the games.
 
+**Update the browser.** Choose *☰* → *Help* → *Check for updates…* to compare your
+version with the latest stable release on GitHub. The check runs only when you ask.
+If a newer version is available, *Open on GitHub* opens the release in your browser.
+Download the Windows ZIP, close the viewer, unpack the whole ZIP into a new folder
+and start the new copy. If the check cannot connect, use *Help* → *Download the newest version*
+to open the releases page directly. The app never replaces its own files.
+
 ---
 
 ## Find something
@@ -168,7 +175,9 @@ hole* (`C`) cuts the model open.
 
 **Play a show.** *Show ▾* lets the model appear as a hologram, come together or be taken apart, in about 50 ways, with a film camera,
 dust and sound, and all is back a moment later. The pieces are as heavy as they look. `Esc` skips a show; move the view and it
-is yours again at once. *A random show for each object I open* is on at first: switch it off in *Show ▾* or in *☰* → *Appearance*.
+is yours again at once. New profiles open objects without a show. To play one automatically,
+turn on *A random show for each object I open* in *Show ▾* or *☰* → *Appearance*.
+The browser remembers your choice.
 
 **Several objects.** *Compare with another…* asks for a second object and shows both side by side. A right-click on an object in
 the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and removes the objects and adds more, *Save…* and
@@ -417,7 +426,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 | *Games and programs* | *Choose game folder…*, *Find installed games again*, *Locate Blender…*, *Locate rdm4…*, *Locate texconv…*, *Locate FileDBReader…* |
 | *Appearance* | *Larger text*, *A random show for each object I open*, *Reset window position*; *Theme*: *Dark*, *Light*, *High contrast* |
 | *Logs* | *Extractions and checks*, *Copy last command*, *Warnings and errors*, *Everything (debug log)*, *The last opened object*, *Folder of all objects opened* |
-| *Help* | *Read the manual*, *Keyboard shortcuts*, *Test the app*, *Write a report*, *Report a problem*, *What's new*, *Download the newest version*, *About* |
+| *Help* | *Read the manual*, *Keyboard shortcuts*, *Test the app*, *Write a report*, *Report a problem*, *What's new*, *Check for updates…*, *Download the newest version*, *About* |
 
 **Show**
 

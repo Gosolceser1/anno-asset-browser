@@ -207,6 +207,26 @@ exact runtime variant and effort unknown. Earlier assignments stay open.
   by the generic XML reader. No arbitrary mod rewrites or game runs.
   See [the method](../../anno117/engine/resources/ANNO117-05-CONFIG.md#anno-117-modops-across-four-xml-exports).
 
+#### Preparing v0.0.21
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01. The user's
+scheduled run resumed the direct session. The user then asked for the
+build, an update check in Help, smoother placement and a sound investigation.
+Main delegated to Drawing, Files, Shows and Checks in rotation. Codex reports
+the GPT-6 family. The labels are from the user. The exact runtime model
+variant and effort are unknown. All four used their active Codex worktrees.
+
+- [>] Keep the first local build from `73f76f91` out of releases. It predates
+  Help's update check. Files owns the version lookup and Shows owns the
+  window. Checks reviews the two together. Repeat the camera, opening,
+  picture and window checks on the final executable before installing it.
+- [>] Drawing checks time spent loading a repeated building and rendering
+  its placement. Shows checks the wait in the window. Files checks simultaneous
+  sounds and repeated instances against the Anno 1800 executable and data.
+  Main confirmed the installed viewer logged a 1,307 ms scene opening and
+  explicitly excluded three assets from the sound list on a later opening.
+  The measurements do not establish the game's rules.
+
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.
 
