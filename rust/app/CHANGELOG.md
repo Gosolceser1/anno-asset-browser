@@ -48,6 +48,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
+- Switching games or reloading a mod clears the previous placement rules.
+  Delayed clicks stay with the scene you were editing. Undo and loading a
+  saved layout cancel outdated clicks.
 - If a preview fails to load, selecting the building again retries it.
 - In Anno 1800, nearby copies of the same building can play their own
   ambient loops even when other copies are grouped farther away.

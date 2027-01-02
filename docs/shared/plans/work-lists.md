@@ -247,6 +247,17 @@ variant and effort are unknown. All four used their active Codex worktrees.
   With a distant pair added, Files measured 0 before and 12 after.
   Main did not repeat the executable trace. Device playback, moving
   groups, large crowds and Anno 117 mixing remain unverified.
+- [>] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  Shows' `be0932cb` after `c23efe85` covered an identical reload.
+  Main merged both in `00a093c8`. The 23 passing tests include both games,
+  pending clicks across a switch, stale replies and undo. Ten installed
+  tests were skipped. A live switch during the timer remains unverified.
+- [>] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01, matched
+  the Hospital screenshot to the attack airship in the viewer log at
+  22:50:16. Drawing owns the separate model's sky and material inputs.
+  Compare the same attack and camera before and after, using the show's
+  time rather than the object's clock. Hold the release for that check.
+  The earlier binary from `3ff63dcb` lacks both this work and the switch fix.
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.
