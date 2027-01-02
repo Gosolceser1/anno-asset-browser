@@ -72,10 +72,10 @@ mod portrait_view;
 mod projects;
 mod readable;
 mod report;
-mod ruled;
 mod rests;
 mod rich;
 mod ring;
+mod ruled;
 mod said_files;
 mod scenes;
 mod script;
@@ -783,7 +783,11 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
                         (&floor.0, &floor.1, floor.2.as_ref()),
                         &fresh,
                         goes,
-                        Picks { area: with == farms::With::Area, ..picks },
+                        Picks {
+                            area: with == farms::With::Area,
+                            chain_ground: carts.as_ref().is_some_and(|c| c.automatic),
+                            ..picks
+                        },
                     )
                     .map(|mut model| {
                         model.tour = carts.as_ref().and_then(|own| own.tour.clone());

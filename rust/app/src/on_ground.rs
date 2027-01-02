@@ -48,6 +48,7 @@ pub fn built(shelf: &Shelf, stands: &[Stand]) -> Vec<[f64; 2]> {
 /// The soil extends under every tile. Only HideGrassInRange clears small plants.
 #[derive(Default)]
 struct Work {
+    chain_ground: bool,
     under: Vec<Tile>,
     hidden: Vec<[f64; 2]>,
 }
@@ -187,12 +188,22 @@ fn paint(
     gives: Sender<Laid>,
 ) {
     let mut tiles = plots(shelf, all);
+    let footprints;
+    let whose = if work.chain_ground && shelf.game.which == Which::Anno1800 {
+        footprints = match footprints_1800(shelf, all, &tiles, streets) {
+            Ok(own) => own,
+            Err(why) => return tells(&format!("NOT DRAWN: chain ground: {why}")),
+        };
+        Whose::Chain(&footprints)
+    } else {
+        whose
+    };
     let built = Built::of(tiles.iter().map(|own| own.1.middle));
     let road = on_street(streets);
     let any = !tiles.is_empty();
     tiles.retain(|own| shelf.is_for_land(all[own.0].0));
     let mut tiles: Vec<Tile> = tiles.into_iter().map(|own| own.1).collect();
-    if whose == Whose::Scene {
+    if whose != Whose::Own {
         if !tiles.is_empty() || (all.is_empty() && !trees.is_empty()) {
             let one = |own: &[f64; 2]| Tile { middle: *own, quarters: [true; 4] };
             tiles.extend(streets.iter().map(one));
@@ -236,19 +247,55 @@ fn paint(
     }
 }
 
+/// Only occupied cells constrain the new preview, never its soft edge or empty space.
+/// Keep each footprint separate, since the full construction area must match within it.
+fn footprints_1800(
+    shelf: &Shelf,
+    all: &[(&str, Place)],
+    plots: &[(usize, Tile)],
+    streets: &[[f64; 2]],
+) -> Result<Vec<Vec<[i32; 2]>>, String> {
+    let cell = |at: [f64; 2]| at.map(|v| v.floor() as i32);
+    let mut groups = vec![Vec::new(); all.len()];
+    for (i, tile) in plots {
+        groups[*i].push(cell(tile.middle));
+    }
+    let mut checks = Vec::new();
+    let mut skipped = std::collections::BTreeMap::new();
+    for ((cfg, _), cells) in all.iter().zip(groups) {
+        let why = if !shelf.is_for_land(cfg) {
+            "outside ordinary land"
+        } else if shelf.needs_slot(cfg)? {
+            "slot required"
+        } else if cells.is_empty() {
+            return Err(format!("missing footprint for {cfg}"));
+        } else {
+            checks.push(cells);
+            continue;
+        };
+        *skipped.entry((cfg, why)).or_insert(0usize) += 1;
+    }
+    for ((cfg, why), count) in skipped {
+        tells(&format!("NOT CHECKED: placement of {count} × {cfg}: {why}"));
+    }
+    checks.extend(streets.iter().map(|&at| vec![cell(at)]));
+    Ok(checks)
+}
+
 /// The same for a scene.
 pub fn paints_scene(
     shelf: &Shelf,
     stands: &[Stand],
     (streets, trees): (&Tiles, &[Mount]),
-    enabled: bool,
+    picks: crate::plays::Picks,
     gives: Sender<Laid>,
 ) {
     let all: Vec<_> = stands.iter().map(|own| (own.cfg.as_str(), own.place())).collect();
     // The picture has x the other way round.
     let streets: Vec<_> =
         streets.keys().map(|[x, z]| [-*x as f64 / 4.0, *z as f64 / 4.0]).collect();
-    let work = work(shelf, &all, enabled, !trees.is_empty());
+    let mut work = work(shelf, &all, picks.area, !trees.is_empty());
+    work.chain_ground = picks.chain_ground;
     paint(shelf, Stood { all: &all, streets: &streets, trees }, Whose::Scene, work, gives);
 }
 
@@ -285,10 +332,24 @@ mod tests {
                 tiles.push(Tile { middle, quarters: [true; 4] });
                 groups.entry("streets").or_default().push(middle);
             }
+            let footprints =
+                footprints_1800(&shelf, &all, &plots(&shelf, &all), &groups["streets"]).unwrap();
+            let enabled = crate::areas::chain_area(&shelf, &chain.stands).unwrap_or(false);
+            tiles.extend(work(&shelf, &all, enabled, false).under);
             let hull = with_all_between(&tiles);
             groups.insert("hull", hull.iter().map(|t| t.middle).collect());
-            let laid = shelf.land(all[0].0, (&hull, OF_PLOT), Whose::Scene).unwrap();
+            let laid = shelf.land(all[0].0, (&hull, OF_PLOT), Whose::Chain(&footprints)).unwrap();
             let (land, middle) = laid.sample();
+            let areas =
+                anno_files::build_area_1800::Areas::read(&shelf.game, &land.island).unwrap();
+            for group in &footprints {
+                let mut first = None;
+                for cell in group {
+                    let at = [0, 1].map(|axis| (middle[axis] + f64::from(cell[axis])) as usize);
+                    let area = areas.land(at).unwrap();
+                    assert_eq!(*first.get_or_insert(area), area);
+                }
+            }
             println!(
                 "{id} {} stands {} streets {} {:?} width {} centre {middle:?} cut {:?}",
                 all.len(),
