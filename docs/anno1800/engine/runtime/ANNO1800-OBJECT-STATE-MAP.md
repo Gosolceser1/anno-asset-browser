@@ -756,10 +756,10 @@ confirmed 2026-12-28 by `checks`, read again in today's exe:
   on the fields: both formulas stand below as in the exe, with 20 fields as the least for a vehicle. Not used by us yet.
 - (a) only `HardFarmsConfig` at +0x90 (0x1422c973f). Not read again: the rest of (a), (b) to (d), the fence, the spawners of (h).
 
-- **Shipped data read today (2026-12-28, `data/config/export/main/asset/assets.xml`, 289,292,488 B, `data33.rda`):** 61 assets carry `<ModuleOwner>`: templates FarmBuilding 31, RecipeFarm 9, CultureBuilding 4, CultureBuildingColony 3, FarmBuilding_Arctic 3, Actions 2, AirshipPlatform 2, no template 2, DocklandMain 1, FarmBuilding_BuildPermit 1, FarmBuilding_Electrifiable 1, Hacienda 1, Palace 1.
-  - **`<HardFarmsConfig>` appears 12 times:** value 1 on 7 assets — Grain Farm 1010262 (limit 144, module 1010270), Bell Pepper Farm 100654 (108, 100656), Sugar Cane Farm 1010329 (128, 1010334), Tobacco Farm 1010330 (192, 1010335), Banana Farm 101263 (128, 101280), and Grain Farm variants 269850/269851 (limit 144, module 1010270; AdditionalModule 270041 / 269839); value 2 on 5 assets — Hop Farm 1010264 (96, 1010272), Vineyard 100655 (128, 100657), Cocoa Farm 1010332 (128, 1010337), Caoutchouc Farm 1010333 (144, 1010338), Coffee Beans Farm 101251 (168, 101253); all HardFarmsConfig assets are PlantFarm with ModuleBuildRadius 0 and `Main/Limit` 96..192.
+- **Shipped data read today (2026-12-28, `data/config/export/main/asset/assets.xml`, 289,292,488 B, `data33.rda`):** 61 assets carry `<ModuleOwner>`: templates FarmBuilding 31, RecipeFarm 9, CultureBuilding 4, CultureBuildingColony 3, FarmBuilding_Arctic 3, Actions 2, AirshipPlatform 2, no template 2, DocklandMain 1, FarmBuilding_BuildPermit 1, FarmBuilding_Electrifiable 1, Hacienda 1, Palace 1. **[WRONG, files (Codex desktop, Astra, Extra High), 2027-01-01. 61 direct owners confirmed. The breakdown has three Electrifiable and no Actions among the 61. See the farm settings inventory below.]**
+  - **`<HardFarmsConfig>` appears 12 times:** value 1 on 7 assets — Grain Farm 1010262 (limit 144, module 1010270), Bell Pepper Farm 100654 (108, 100656), Sugar Cane Farm 1010329 (128, 1010334), Tobacco Farm 1010330 (192, 1010335), Banana Farm 101263 (128, 101280), and Grain Farm variants 269850/269851 (limit 144, module 1010270; AdditionalModule 270041 / 269839); value 2 on 5 assets — Hop Farm 1010264 (96, 1010272), Vineyard 100655 (128, 100657), Cocoa Farm 1010332 (128, 1010337), Caoutchouc Farm 1010333 (144, 1010338), Coffee Beans Farm 101251 (168, 101253); all HardFarmsConfig assets are PlantFarm with ModuleBuildRadius 0 and `Main/Limit` 96..192. **[WRONG, files (Codex desktop, Astra, Extra High), 2027-01-01. 1010329 lacks HardFarmsConfig. 1010331 has 1. 269850 and 269851 omit FarmType. See the farm settings inventory below.]**
   - **Plant farms without HardFarmsConfig:** e.g. Potato Farm 1010265 (limit 72, module 1010273, AdjustModuleOrientationOnceSpecialModuleWasPlaced 1), Corn 101270 (168, 101282), Flax 114448 (96, 114490), Hibiscus 114447 (144, 114488), Teff 114450 (168, 114492), Indigo 114451 (144, 114494), Spice Grower 114452 (128, 114495), Beekeeper 114453 (192, 114496), Herb 5463 (128, 5464), Orchid 5814 (128, 5815); the nine Hacienda RecipeFarm assets 24794..25128 have limit 64, ModuleBuildRadius 0, FarmType PlantFarm, no HardFarmsConfig.
-  - **Animal farms:** limit = number of modules (4..6) and **`ModuleBuildRadius` 7, 9 or 12** (Cattle 1010263 limit 4 radius 7 module 1010271; Sheep 1010267 3/7/1010275; Pig 1010269 5/7/1010277; colony Cattle 101269 6/7/101281; Alpaca 101272 4/7/101283; colony02 Goat 114456 4/7/114498; Sanga 114439 5/9/114499; arctic Goose 112676 5/7/112677; Husky 112682 4/7/112683; Nandu 5457 4/7/8026; Aquafarm 24658 5/7/1010277; Test factory_Scenario02_Fuel 24836 3/12/100524; Cyanide Leacher 24844 8/12/24845), `FarmType AnimalFarm`, no HardFarmsConfig.
+  - **Animal farms:** limit = number of modules (4..6) and **`ModuleBuildRadius` 7, 9 or 12** (Cattle 1010263 limit 4 radius 7 module 1010271; Sheep 1010267 3/7/1010275; Pig 1010269 5/7/1010277; colony Cattle 101269 6/7/101281; Alpaca 101272 4/7/101283; colony02 Goat 114456 4/7/114498; Sanga 114439 5/9/114499; arctic Goose 112676 5/7/112677; Husky 112682 4/7/112683; Nandu 5457 4/7/8026; Aquafarm 24658 5/7/1010277; Test factory_Scenario02_Fuel 24836 3/12/100524; Cyanide Leacher 24844 8/12/24845), `FarmType AnimalFarm`, no HardFarmsConfig. **[WRONG, files (Codex desktop, Astra, Extra High), 2027-01-01. AnimalFarm limits span 3–6. 101269 and 5457 inherit radius 10. 24844 omits FarmType. See the farm settings inventory below.]**
   - **No Limit / no FarmType / no HardFarmsConfig:** CultureBuilding Zoo 1010470, Museum 1010471, BotanicalGarden 110935; CultureBuildingColony Zoo 102282, Museum 102283, BotanicalGarden 114141; Palace 249947 (6 module GUIDs: 249950, 269086, 269083, 269549, 269084, 269085); DocklandMain 601470 (6 GUIDs); AirshipPlatform 962/963/4258; Oil Heavy Industry 101331/1010561; Gas Mine 112690; Hacienda 24768 (limit 999, 9 GUIDs); test Fake Ornament 100448 (limit 0).
   - GPU/engine rule answer, formulas and the Palace/zoo proof follow in the job 96 answer (subagents on reader `0x1422c8fb0` and the field layout functions).
 
@@ -2537,7 +2537,7 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 ### 3. Farm fields and work areas (how their reaches show)
 - **Plant farms** (`ModuleBuildRadius 0`, `AllowModulesInSameHarbor 0`; all shipped plant farms): no circle is chosen (arg5/arg7 `+0x80` are 0) → mode **1 Default** around the dragged ghost cell (`min(20,max(w,d)+8)`); each dragged cell is tested only by free tiles/overlap/touch-chain `0x14108dcc0` and module count `0x14108e400` (jobs 123/166). Work-area tiles already used by another building get tile styles 9/10/11 (`FreeAreaUsed`, fill `80BFBFBF`, line `FF808080`).
-- **Animal farms** (`ModuleBuildRadius 7/9/12` shipped): holding a field module selects mode **2** with `r = owner ModuleBuildRadius` at owner Position, fade off, **outside darkened to 0.4**; each dragged cell is accepted only if `inside >= outside` of its tiles' centres inside the circle `dx²+dz²<=R²` (`0x14108f3b0`, Jobs 104/123).
+- **Animal farms** (`ModuleBuildRadius 7/9/12` shipped): holding a field module selects mode **2** with `r = owner ModuleBuildRadius` at owner Position, fade off, **outside darkened to 0.4**; each dragged cell is accepted only if `inside >= outside` of its tiles' centres inside the circle `dx²+dz²<=R²` (`0x14108f3b0`, Jobs 104/123). **[WRONG, files (Codex desktop, Astra, Extra High), 2027-01-01. The shipped radius list omits 10 from the Electrifiable template. See the farm settings inventory below.]**
 - **Work-area buildings** (lumberjack/hunter/etc., `FreeAreaProductivity.InfluenceRadius` 3/9/11/13/15): holding the building itself selects mode **0**, `r = InfluenceRadius` (raw), fade off, opaque mode-0 border (thickness 3, colour default `FF7D7D7D`); the work-area tick itself caps the counted area at 30 (`min(trunc(InfluenceRadius),30)`, job 119). Selected (no tool) draws mode 7 ring of `0x140d5ca00`'s capped radius.
 
 ### Parent own piece merged (2026-12-29) — free-area tile test and selected overlay rectangle
@@ -6053,3 +6053,207 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01; helper refute read 2027-01-01 (
 **Anno 117:**
 - **Model clips/ANIMATION_TRANSFORM oscillators have a real-time branch for layers with flag `0x1000`** (parent row `Animation = GAME V+0x2c` holds for default but incomplete): `ANIMATION_TRANSFORM` evaluator `0x14a471360` (protected part, calls read only: spring `0x1423188f0` at `0x14a471401`, alignment `0x142318f60` at `0x14a471415`, position offset `0x1423180d0` at `0x14a471457`, rotation `0x1423184a0` at `0x14a471490`). Position oscillator `0x1423180d0`: `0x142318146 F7 43 44 00 10 00 00 test dword [rbx+0x44],1000h`; if set `0x142318157..15e mov rax,[14746F0C8]; mov ecx,[rax+324]` = real frame delta ms `env+0x324`; else `0x142318166..174 mov rax,[14746F610]; mov rcx,[rax+3DC8]; mov ecx,[rcx+34]` = game delta ms `V+0x34`; phase `f[arg1+0x20] = fmod(float(dt_ms)/1000 * f[arg3+0x2c] + f[arg1+0x20], 2π)` (`0x14231819c`, 6.28318548), sin/cos offsets; `rbx` owner walking `arg1.vt1` stops at type 9 or 0 (`0x142318120..146`) carrying flags +0x44. Rotation oscillator `0x1423184a0` same branch `0x1423186dd`/`6e4` real `env+0x324` vs game `V+0x34` `0x1423186f5..703`; phase `f[arg1+0x24] = fmod(float(dt_ms)/1000 * (v9*f[arg3+0x40]) + f[arg1+0x24], 2π)` (`0x14231872c`). Producers of `+0x44 |= 0x1000`: visual-state record spawner `0x1424d2030` at `0x1424d2486`, `0x1424d271a`, `0x1424d28d6` (e.g. construct_dust feedback layer via `0x14255bd70` at `0x1424d246d`); effect spawn helpers `0x1422cc280` and `0x1422e0bc0` when spawn flag bit 10 set (`(v8>>10)&1`): `0x1422cc3c8..3ca 81 4B 44 00 10 00 00 or dword [rbx+44h],1000h`, `0x1422e0d49..d4b 81 4F 44 00 10 00 00 or dword [rdi+44h],1000h`. Consequence: inside a 0x1000-flagged layer, model clip/oscillator runs on real frame delta `env+0x324` (keeps going during pause, does not speed up at 2×/5×); default/game layers run on game delta `V+0x34`.
 - **117 camera mixed stands** (raw `q[clock+0x48]` clamped 5..100 at `0x143156014/026`; controller `0x143c6fc20` uses real `float(arg2)/1000` in damping `exp(-f[+0x30]*arg2/1000)` `0x143c6fd4b` but scales one motion term by game speed `s_d0/1000*float(arg2)*f[q[0x1472e6600]+0xb0]` `0x143c6fffb`) — so "camera = real time" wrong for 117. Real clock `env+0x324` has 6 readers (e.g. `0x1423180d0/0x1423184a0`, `0x142405050`, `0x142458310`, `0x14247e000`, `0x1425d8450`); HUD text game hour; UI animation UNKNOWN. Pause: `b[clock+0x1F0]` writer still NOT FOUND below boundary (`117 field 0x1f0 --in 0x142e2d000 0x142e2f000` only read `0x142e2e7c6` and clear `0x142e2e7d0` in `ApplyGameSpeed`; in `0x142fb0000..0x142fc0000` reads only) → whether ordinary 117 pause sets it UNKNOWN. Protected not read: `0x14a471360`, `0x14e0a15d0`/`0x14e0a12c0`, `0x14c599b60`, `0x14dbe2b50`, speed request helpers, `0x14dbe4280` (protected part).
+
+#### Farm settings, footprints and appearance selection in Anno 1800
+
+files (Codex desktop, Astra, Extra High), 2027-01-01. **PROVEN** for installed data and
+viewer behaviour at `c31b0723`. The viewer can resolve all 215 field placements in the
+five default stamp layouts. Two inherited appearance slots and two spice prop mesh
+links need separate investigation. No new claim about executable behaviour.
+
+**How to reproduce.** Start with `anno_research both about Farmfield` and
+`anno_research 1800 about ModulesRequiredForFullProductivity`. Use
+`anno_research 1800 files <maindata> data/config/export/main/asset/ --out <scratch>`.
+Stream each Asset by XML reader, retaining its Standard GUID, template, base GUID and
+the farm and module properties. Join base chains before selecting owners. The source
+chosen in `rust/files/src/catalogue.rs:40–45` is `assets.xml` (data33.rda,
+289,292,488 bytes), `templates.xml` (data27) and `properties.xml` (data31).
+`assetspc.xml` in data25 is different. It lacks farms 5457, 5463 and 5814 and has
+30 direct Farmfield definitions versus 34. No conclusion here on game version selection.
+
+Of 96,102 Asset records, 61 have a direct ModuleOwner. The 48 below comprise 31
+FarmBuilding, three each Arctic and Electrifiable, one BuildPermit, nine RecipeFarm
+and 1010561 derived from 101331. The other 13 include Hacienda 24768, whose seventh
+construction option 24794 is the blank farm. It has IsBlank 1 and shares RecipeList
+24795 with eight choices. Recipe GUIDs 24796, 25010, 25012, 25013, 25015, 25023,
+25024 and 25349 point respectively to 24798, 25003, 25005, 25006, 25009, 25019,
+25020 and 25128 (assets.xml lines 4330053–4330256).
+
+**Reading the table.** P and A mean PlantFarm and AnimalFarm. N means no FarmType
+override of NoFarm. A dash means absent. Main is the limit, Full is the separate
+ModulesRequiredForFullProductivity. The data31 `properties-toolone.xml` descriptions
+at 9354–9423 say zero requires all main modules, zero radius requires adjacency,
+and Shift increases the Main limit. The farm templates set radius 10 and
+ImplicitProductivityModules 0, overriding the latter's property default 1.
+`t` denotes a template radius and `b` a value from the base. 1010561 replaces
+101331's module 101332 with 100524. Additional and Fertilizer are optional GUIDs
+with separate default limits of one (properties.xml 2714–2738). Hard is
+HardFarmsConfig. Dimensions are max minus min X and Z over BuildBlocker positions
+in the companion IFO before rotation. Looks counts explicit ordered filenames,
+including repeats. These numbers describe shipped definitions, including test
+assets, without asserting that every one is playable.
+
+| Owner | Name | Type | Owner X×Z | Module | Module X×Z | Looks | Main | Full | Radius | Additional | Fertilizer | Hard |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 100654 | Bell Pepper Farm | P | 3x3 | 100656 | 1x1 | 7 | 108 | - | 0 | 269837 | 25240 | 1 |
+| 100655 | Vineyard | P | 4x3 | 100657 | 1x1 | 7 | 128 | - | 0 | 269837 | 25240 | 2 |
+| 1010262 | Grain Farm | P | 4x3 | 1010270 | 1x1 | 10 | 144 | - | 0 | 269839 | 25240 | 1 |
+| 1010263 | Cattle Farm | A | 4x5 | 1010271 | 3x4 | 3 | 4 | - | 7 | 269957 | - | - |
+| 1010264 | Hop Farm | P | 3x4 | 1010272 | 1x1 | 10 | 96 | - | 0 | 269837 | 25240 | 2 |
+| 1010265 | Potato Farm | P | 3x3 | 1010273 | 1x1 | 10 | 72 | - | 0 | 269837 | 25240 | - |
+| 1010267 | Sheep Farm | A | 3x3 | 1010275 | 3x3 | 5 | 3 | - | 7 | 269957 | - | - |
+| 1010269 | Pig Farm | A | 4x3 | 1010277 | 2x3 | 5 | 5 | - | 7 | 269957 | - | - |
+| 1010329 | Sugar Cane Farm | P | 3x4 | 1010334 | 1x1 | 18 | 128 | - | 0 | 269849 | 25241 | - |
+| 1010330 | Tobacco Farm | P | 4x3 | 1010335 | 1x1 | 6 | 192 | - | 0 | 269848 | 25241 | 1 |
+| 1010331 | Cotton Farm | P | 4x4 | 1010336 | 1x1 | 7 | 144 | - | 0 | 269848 | 25241 | 1 |
+| 1010332 | Cocoa Farm | P | 5x4 | 1010337 | 1x1 | 10 | 128 | - | 0 | 269848 | 25241 | 2 |
+| 1010333 | Caoutchouc Farm | P | 3x3 | 1010338 | 1x1 | 5 | 144 | - | 0 | 269848 | 25241 | 2 |
+| 1010561 | Oil Heavy Industry | N | 5x5 | 100524 | 3x3 | 1 | - | 1b | 12b | - | - | - |
+| 101251 | Coffee Beans Farm | P | 3x4 | 101253 | 1x1 | 6 | 168 | - | 0 | 269848 | 25241 | 2 |
+| 101263 | Banana Farm | P | 3x3 | 101280 | 1x1 | 6 | 128 | - | 0 | 269848 | 25241 | 1 |
+| 101269 | Cattle Farm | A | 4x5 | 101281 | 3x4 | 2 | 6 | - | 10t | 269958 | - | - |
+| 101270 | Corn Farm | P | 3x3 | 101282 | 1x1 | 11 | 168 | - | 0 | 269849 | 25241 | - |
+| 101272 | Alpaca Farm | A | 3x3 | 101283 | 3x3 | 5 | 4 | - | 7 | 269958 | - | - |
+| 101331 | Oil Heavy Industry | N | 5x5 | 101332 | 3x3 | 1 | - | 1 | 12 | - | - | - |
+| 112676 | Goose Farm | A | 3x3 | 112677 | 2x3 | 3 | 5 | - | 7 | - | - | - |
+| 112682 | Husky Farm | A | 3x4 | 112683 | 3x4 | 3 | 4 | - | 7 | - | - | - |
+| 112690 | Gas Mine | N | 4x4 | 113751 | 3x3 | 1 | - | 1 | 10t | - | - | - |
+| 114439 | Sanga Farm | A | 3x3 | 114499 | 4x4 | 4 | 5 | - | 9 | 119025 | - | - |
+| 114447 | Hibiscus | P | 4x3 | 114488 | 1x1 | 3 | 144 | - | 0 | 119026 | 25242 | - |
+| 114448 | Flax Farm | P | 3x3 | 114490 | 1x1 | 3 | 96 | - | 0 | 119026 | 25242 | - |
+| 114450 | Teff Farm | P | 4x3 | 114492 | 1x1 | 8 | 168 | - | 0 | 119026 | 25242 | - |
+| 114451 | Indigo Farm | P | 4x4 | 114494 | 1x1 | 6 | 144 | - | 0 | 119026 | 25242 | - |
+| 114452 | Spice Grower | P | 4x4 | 114495 | 1x1 | 5 | 128 | - | 0 | 119026 | 25242 | - |
+| 114453 | Beekeeper | P | 3x3 | 114496 | 1x1 | 7 | 192 | - | 0 | 119026 | - | - |
+| 114456 | Goat Farm | A | 4x3 | 114498 | 3x4 | 4 | 4 | - | 7 | 119025 | - | - |
+| 24658 | Aquafarm | A | 4x3 | 1010277 | 2x3 | 5 | 5 | - | 7 | 269957 | - | - |
+| 24794 | Hacienda blank | P | 6x4 | 1010334 | 1x1 | 18 | 64 | - | 0 | 269849 | 25241 | - |
+| 24798 | Hacienda Sugar Cane | P | 6x4 | 1010334 | 1x1 | 18 | 64 | - | 0 | 269849 | 25241 | - |
+| 24836 | factory_Scenario02_Fuel | A | 5x5 | 100524 | 3x3 | 1 | 3 | - | 12 | - | - | - |
+| 24844 | Cyanide Leacher | N | 9x6 | 24845 | 3x4 | 3 | 8 | 8 | 12 | - | - | - |
+| 25003 | Hacienda Corn | P | 6x4 | 101282 | 1x1 | 11 | 64 | - | 0 | 269849 | 25241 | - |
+| 25005 | Hacienda Coffee | P | 6x4 | 101253 | 1x1 | 6 | 64 | - | 0 | 269849 | 25241 | - |
+| 25006 | Hacienda Caoutchouc | P | 6x4 | 1010338 | 1x1 | 5 | 64 | - | 0 | 269849 | 25241 | - |
+| 25009 | Hacienda Cocoa | P | 6x4 | 1010337 | 1x1 | 10 | 64 | - | 0 | 269849 | 25241 | - |
+| 25019 | Hacienda Potatoes | P | 6x4 | 1010273 | 1x1 | 10 | 64 | - | 0 | 269849 | 25241 | - |
+| 25020 | Hacienda Spices | P | 6x4 | 25890 | 1x1 | 5 | 64 | - | 0 | 269849 | 25241 | - |
+| 25128 | Hacienda Grain | P | 6x4 | 1010270 | 1x1 | 10 | 64 | - | 0 | 269849 | 25241 | - |
+| 269850 | Grain Farm | N | 4x3 | 1010270 | 1x1 | 10 | 144 | - | 0 | 270041 | - | 1 |
+| 269851 | Grain Farm | N | 4x3 | 1010270 | 1x1 | 10 | 144 | - | 0 | 269839 | - | 1 |
+| 5457 | Nandu Farm | A | 3x5 | 8026 | 4x4 | 5 | 4 | - | 10t | 269958 | - | - |
+| 5463 | Herb Farm | P | 4x4 | 5464 | 1x1 | 7 | 128 | - | 0 | 269849 | 25241 | - |
+| 5814 | Orchid Farm | P | 3x4 | 5815 | 1x1 | 6 | 128 | - | 0 | 269849 | 25241 | - |
+
+**Coverage.** The 48 construction options reference 36 distinct modules. Of 34
+direct Farmfield definitions, 29 occur as primaries here. Another two primaries
+inherit Farmfield, 101281 from 1010271 and 101283 from 1010275. OilPumpBuilding
+100524, 101332 and 113751, BuffFactoryModule 24845 and FactoryModuleElectric 8026
+account for the other five. Unreferenced by these 48 are Wood Field 1010274 and
+Hunting Grounds 1010559 without explicit variation filenames, Teak 114489 (1×1),
+Watusi 13991 (4×4) and Goat 13992 (3×4). Additional modules 119026, 269837, 269839,
+269848, 269849 and 270041 are 2×3. Additional modules 119025, 269957, 269958
+and fertilizers 25240–25242 are 3×2. 41 owners list an additional module and 29
+list fertilizer. 1010334 has 18 filename entries for 10 distinct files, 114496
+has seven for four. Deduplicating before choosing changes the result.
+
+For these 101 IDs, ask `files` for each distinct Object/Variations/Item/Filename
+through the dot before cfg, compare exact paths, then follow FILE links recursively.
+257 unique root CFGs have 257 IFOS, 257 BFGs and 153 same-stem FCs. All 153 FCs have
+DummyRoot, IdCounter, SplineData, FeedbackDefinition and ActorNames (722 actor-name
+entries). Counted as fragments after excluding control characters in memory.
+104 CFGs have no same-stem FC. This alone does not establish missing behaviour.
+37 nested CFGs add 37 IFOS and BFGs and two BRPs. All 294 CFGs parsed, with 211
+FILE nodes. All 210 named links resolve and one FileName is empty in
+`agriculture_silo_02.cfg`. A separate name and sibling-folder search found another
+153 MAIN configs with IFOS, BFGs and 36 FCs, including dry settings and tractor
+fields. These extras are outside the asset join and its totals.
+
+**Missing spice meshes.** All 367 PRP, 139 RDM and 17 RDP distinct direct path
+references were found. The PRPs reference 304 distinct RDM paths. Two were absent.
+Under `data/dlc06/graphics/buildings/production/production_colony02_06/`,
+`props/production_colony02_06_field_02.prp` and its `04` sibling name the matching
+`rdm/production_colony02_06_field_02_lod0.rdm` and `04` mesh. Searching both stems
+through `_lod` returned zero across the live archives. There are ten references
+in seven CFGs, all in containers with VariationEnabled 0. They occur in appearances
+02, 04 and 05 of 114495 and 25890 and in the Hacienda spices building. In
+`parts.rs:1839–1867` the missing mesh is recorded after prop selection. It does
+not reroll the field. Other props or a hidden state may affect what is visible.
+
+**How the viewer places fields.** In `layouts.rs:128–139` owners sharing a CFG are
+eligible together. 1010262, 269850 and 269851 share a grain building, 1010269 and
+24658 a pig building. The first nonempty source wins in stamp, city, island order.
+`chain_scene/arranged.rs:64–87` maximizes the number placed and drawn, breaking ties
+by adjacency and outline scores. The 16 installed default stamps yielded five
+layouts through `layouts::stamps`. Sanga 114439 has five pieces using indices
+2 and 3. Sleeping bags contains two Goose 112676 layouts of five each using
+indices 0–2. Banana 101263 has 128 with 0–5, Potato 1010265 has 72 with 0–9.
+All 215 resolved via `Layout::file`. No city layout returned. No island scan.
+`layouts.rs:509` expects eight owner IDs over all sources, a different population.
+`placement.rs:187–245` treats zero as free of the distance test. For positive
+radius it counts tile centres within or on the circle in the turned bounding
+rectangle, requiring at least as many inside as outside. That test alone does
+not establish adjacency. `desk/plot.rs:445–458` excludes added modules from
+manual selection.
+
+**Variation and rotation.** Nine focused Rust tests passed, including the installed
+`modules` and `field_looks` tests. The viewer reports 61 owners and 95 module IDs
+over all owners. All 36 farm primaries have no fixed start and no influenced
+neighbours. Of 32 with PlazaSize 20, 27 have a 180 degree step. Grain 1010270,
+Sheep 1010275, Caoutchouc 1010338, Alpaca 101283 and Nandu 8026 have 90.
+The three OilPumpBuilding IDs have 90 with no plaza, and 24845 has both zero.
+
+`desk/plot.rs:238–252,429–440,731–738` rolls a starting look for a held kind, with
+the first valid look as fallback. A pulled row uses a positive plaza and excludes
+non-square pieces with a 90 degree step. For each axis the tile is the floor of
+placement plus the site offset. In `quay_1800.rs:252` and `field_looks.rs:137–180`
+the viewer reads separate starts for look and turn. For each start, with wrapping
+32-bit arithmetic and logical shifts, the viewer computes
+
+```text
+u = x + (z << 16) + start
+u = u + NOT(u << 15)
+u = (u XOR (u >> 10)) * 9
+u = u XOR (u >> 6)
+u = u + NOT(u << 11)
+hash = u XOR (u >> 16)
+look = hash_look mod ordered_slot_count
+quarters = floor((hash_turn AND 3) * step_degrees / 90 + 0.5) mod 4
+direction_in_eighths = (held_direction + 2 * quarters) mod 8
+```
+
+A missing indexed look keeps the held choice. In a saved arrangement,
+`Layout::file` uses variation modulo list length and returns None for a missing
+slot. In a generated chain, `chain_scene.rs:218–242,263–328` places a block and
+tries 64 horizontal offsets, choosing the smallest offset maximizing distinct
+files. Only centred square footprints receive the generated rotation there.
+
+**Reproduction of the chain fallback.** A scratch Rust probe linked the viewer's
+`anno_files` and used the above revision's Ground, columns, block, built and
+by_tile_of functions. Force one trial for each owner using its first CFG, first
+non-added module and that module's first BuildBlocker. Count selected shifts after
+all 64 trials, skipping the initial shipped-layout preference for this experiment.
+There were 3,803 placements, five substitutions, all in 101269. In 101281 the
+last two of four slots have only InheritedIndex 1 and 2. The base has those
+filenames, but `inherited.rs:24–39` keeps empty strings and `modules.rs:182–184`
+filters them out of usable and lost files. At winning shift zero the six tile
+keys (3,−3), (6,−3), (9,−3), (3,1), (6,1), (9,1) choose slots 3,2,3,2,1,3.
+Only the fifth resolves directly. The chain substitutes `files[n mod 2]` for the
+other five, with n counted from zero. For spice owners 114452 and 25020 the
+same trial selects CFGs referencing the absent prop meshes on 69/128 and 35/64
+placements respectively. These are potential references before visibility tests.
+
+**Separate source of variation.** Of 483 PROPCONTAINER entries, 103 enable
+variation and 47 of those have probability below 100. In `parts.rs:1784–1837`
+a nonempty varied container with valid shader chance data keeps exactly
+`roll mod count` if `roll mod percent < probability`, otherwise none.
+`dice.rs:27–44` hashes the lowercased model and roll number with a per-run key.
+`main.rs:327–329` fixes props and casting for `--check`. An ignored test entering
+`show_numbers.rs` directly does not go through this switch.
+
+**UNKNOWN.** No game-code proof here for the two inherited slots, actual chain
+reachability, island layouts or game choice of random seed. The viewer's Owner
+stores limits, radius and full-productivity count. It does not carry HardFarmsConfig,
+Shift AddModuleLimit (default 100, zero on 101269, 101272 and 5457), the eight
+irrigation profiles or the orientation adjustment specified for 100655, 1010264,
+1010265, 1010330, 1010331 and 101263. No validation of dynamic production, BFG
+execution, texture conversion, saves, rendered frames or equivalence to the game.
