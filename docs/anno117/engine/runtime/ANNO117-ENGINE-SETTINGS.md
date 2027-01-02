@@ -151,7 +151,7 @@ the earlier note did not name. **PROVEN** from the instructions unless marked.
 - The shadow manager receives its whole copy at `0x1425e2da0`: settings `+0x160` -> manager `+0x1d8` (`0x1425e2dd6`),
   `+0x180` -> `+0x1f8` (`0x1425e2de6`) and qword `+0x190` -> `+0x208` (`0x1425e2df6`).
 
-### Shadow — input `+0x60`; written by `0x14a1ebad0`
+### Shadow — input `+0x60`; written by `0x14a1ebad0` (protected part)
 
 Every level also writes word `+0x160 = 1` (bytes `+0x160 = 1`, `+0x161 = 0`), dword `+0x174 = 0`, and
 float `+0x178 = 0.25`.
@@ -181,6 +181,39 @@ float `+0x178 = 0.25`.
   (the extra part is counted at `0x1425e5829` when `+0x188=1`). In the shipped
   `data/shaders/fx/model_culler.fx:203`: `if (!obj.VolumePartition && cShadowVolumetricCascade &&
   i == cUsedShadowPartitions - 1 && i != 0) continue;` — zero leaves the object out of the last shadow part.
+
+**WRONG maximum counts above**, Drawing (Codex desktop, Astra, Extra High),
+2027-01-02. The ordinary limits **including** the extra part are **2/2/3/4/4**.
+The increment comes before the clamp. Confirmed on the current Anno 117 build.
+
+1. `0x14a1e3d76–3d79` (protected part, `8B 47 20 89 43 60`) copies input
+   +0x20 to +0x60. The protected part Shadow writer in this heading reads
+   it at `0x14a1ebb09` (protected part, `8B 51 60`). Its paired map writes
+   above are in the protected part. Offline runs with each level 0 to 4 in
+   +0x60 reproduced the five rows, including map edges, reach and +0x188 bytes.
+2. `0x1425e2dd6–2dee` copies 32 bytes at settings +0x160 to manager
+   +0x1d8, then 16 bytes from +0x180 to +0x1f8. Thus manager +0x1f0
+   is the 0.25 step, +0x1f4 the row maximum M and +0x200 the volume flag.
+   Find `C5 FC 11 81 D8 01 00 00`. The count starts at one. If renderer
+   byte +0x3bc differs from one, `0x1425e56ea–56f1` skips the calculation.
+   Otherwise for the nonnegative input X in xmm0 at `0x1425e5802`, take
+   N = ceil(X / step). Increment N if N ≥ 2 and the volume flag is set.
+   Then take min(max(1,N), M) at `0x1425e582b–583c` (unsigned compare,
+   `3B C8 44 0F 47 F0`). For example, N = 3 on level 2 becomes 4 then 3.
+   At `0x1425e5840–5856` nonzero global dword `0x14746f5c0` replaces this
+   result, then a set manager byte +0x968 forces M. Their origins and the
+   upstream calculation of X were not checked here.
+3. Confirmed the +0x188 gate and kinds 4/6 branch above. At `0x142626d06`
+   r12d receives r9d, cleared at `0x142626cec`. Search for the paired +0x18a
+   and +0x189 tests at `0x142626e89–6e99`. The installed shader in
+   shaders.rda still checks VolumePartition on line 203.
+4. **Viewer.** `split.rs::count` applies the ordinary clamp. At level 2
+   `split.rs::is_drawn` excludes the entire last part when count exceeds
+   one, and `sun_parts.rs` skips its draw callback. The kinds 4/6 exception
+   is MISSING there. Six tests across `shadow_parts` and `plant_shadows_117`
+   passed, including installed level rows and the other-game guard. No
+   GPU visibility or override parity claim.
+
 - `+0x194 = 1` from level 1 up is the switch of the screen-space/contact shadows (the earlier note's "every
   Shadow level but the lowest").
 - Level-4 evidence: `0x14a1ebb64 mov r8d,1400h` (5120), `0x14a1ebb6a` writes float `43FA0000h` (500) to
