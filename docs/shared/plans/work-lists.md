@@ -84,13 +84,19 @@ harness and model family. The user supplied the Astra, Extra High label.
   per game. The v0.0.20 binaries remain unchanged.
 - [>] Shows `271a8d8a` reproduced the 2.97-second failure. Checks reviewed the
   [wheat replay](show-effects-polish.md#what-the-wheat-flythrough-test-counts).
-  The numeric test follows a different camera. Check what the moved parts cover
-  at that exact pose. Keep the failing check intact.
+  In `6ec3b9d7` the numeric camera's center ray missed eligible triangles for all
+  66 and 178 flagged ticks in two runs. Main verified the logs and reproduced
+  a 1.15-second failure separately. Identify why the loaded parts and path vary.
+  Check what the rest of the frame covers. Keep the failing check intact.
 - [>] Drawing and Checks counted 42 undefined texture warnings among 78 driver
   messages in five v0.0.20 runs. Main recounted the logs. Units 29, 30, 31, 42
   and 43 appear in all five. The three route checks return before printing those
-  messages. Identify the draw, shader and active sampler before changing a binding.
-  The effect on visible pixels is unknown.
+  messages. Drawing ran three controls each on `heavy_04` and `field_wheat`.
+  Main verified identical 3840 × 2400 PNGs with and without `--still twice`
+  on both models. On wheat the warnings for units 29 and 30 moved after the
+  buffer and shader messages. The `--still plants` control changes wind and
+  pixels, so it cannot isolate an unbound sampler. Identify the draw, shader
+  and active sampler before changing a binding. The visible impact is unknown.
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
 
