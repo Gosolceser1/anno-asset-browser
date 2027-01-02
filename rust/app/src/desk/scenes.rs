@@ -183,6 +183,15 @@ impl Scenes {
         self.carts.take();
     }
 
+    fn loaded_chain(&self, mut chain: Chain, own: Whole, reconstructed: bool) {
+        if reconstructed && chain.storage.is_some() {
+            chain.storage = Some("Reach unknown. Streets were reconstructed.".into());
+        }
+        self.chain.replace(Some(chain));
+        let carts = Carts { automatic: false, goes: own.goes, tour: own.tour };
+        self.carts.replace(Some(Arc::new(carts)));
+    }
+
     /// Those of that game.
     fn stands(&self, which: Which) -> Vec<Stand> {
         let now = self.now.borrow();
@@ -265,7 +274,12 @@ impl Scenes {
         let (old, lay) = (self.stands(which), self.floor(which));
         let was = self.fresh(which);
         let is_same = old == all && fresh == was;
-        if is_same && lay == laid {
+        // A load replaces the scene's identity even when every stand and
+        // street is identical. Keep the old chain in the undo snapshot.
+        let replaces_chain = which == Which::Anno1800
+            && what == LOADS
+            && (self.chain.borrow().is_some() || self.carts.borrow().is_some());
+        if is_same && lay == laid && !replaces_chain {
             return;
         }
         let mut before = self.before.borrow_mut();
@@ -275,7 +289,7 @@ impl Scenes {
         let extra = before.len().saturating_sub(STEPS);
         before.drain(..extra);
         self.now.replace((!all.is_empty()).then_some((which, all, laid, fresh)));
-        if !is_same || roads_changed {
+        if !is_same || roads_changed || replaces_chain {
             self.ends_chain();
         } else if which == Which::Anno1800
             && let Some(chain) = self.chain.borrow_mut().as_mut()
@@ -678,13 +692,8 @@ impl State {
         match read {
             Ok((own, _)) => {
                 let area = crate::areas::chain_area(shelf, &own.stands);
-                let mut its = Chain { asked: Some(chain), area, ..Chain::of(name, &own.said) };
-                if shelf.which() == Which::Anno1800 && legacy && its.storage.is_some() {
-                    its.storage = Some("Reach unknown. Streets were reconstructed.".into());
-                }
-                self.scenes.chain.replace(Some(its));
-                let carts = Carts { automatic: false, goes: own.goes, tour: own.tour };
-                self.scenes.carts.replace(Some(Arc::new(carts)));
+                let its = Chain { asked: Some(chain), area, ..Chain::of(name, &own.said) };
+                self.scenes.loaded_chain(its, own, shelf.which() == Which::Anno1800 && legacy);
             }
             Err(why) => {
                 journal::tells(&format!("NOT DRAWN: the carts of the chain: {why}"));
@@ -953,6 +962,41 @@ mod tests {
             assert_eq!(scenes.floor(game), (road, Planted::from([([10, 2], 9)]), None));
             assert_eq!(scenes.before.borrow().last().unwrap().scene.2, before);
         }
+    }
+
+    #[test]
+    fn a_loaded_scene_can_replace_the_same_automatic_layout() {
+        let scenes = Scenes::default();
+        let game = Which::Anno1800;
+        let stands = vec![Stand::default()];
+        let mut floor = (Laid::from([([2, 2], 7)]), Planted::new(), None);
+        let said = [crate::chain_scene::NEEDS_SHORE.into(), "Warehouse access: 1/1".into()];
+        scenes.takes_all(game, stands.clone(), floor.clone(), "Chain");
+        for trees in [false, true] {
+            scenes.chain.replace(Some(Chain::of("Automatic".into(), &said)));
+            scenes.carts.replace(Some(Arc::new(Carts {
+                automatic: true,
+                goes: Vec::new(),
+                tour: None,
+            })));
+            if trees {
+                floor.1.insert([6, 6], 9);
+            }
+            let before = scenes.before.borrow().len();
+            // Manual and failed loads install no new chain.
+            scenes.takes_all(game, stands.clone(), floor.clone(), LOADS);
+            assert!(scenes.chain().is_none() && scenes.carts().is_none());
+            assert_eq!(scenes.floor(game), floor);
+            assert_eq!(scenes.before.borrow().len(), before + 1);
+            let undo = scenes.before.borrow();
+            assert!(undo[before].chain.as_ref().unwrap().shore);
+            assert!(undo[before].carts.as_ref().unwrap().automatic);
+        }
+        // A successful replacement carries only the loaded chain's data.
+        let own = Whole { stands, goes: Vec::new(), tour: None, said: Vec::new() };
+        scenes.loaded_chain(Chain::of("Loaded".into(), &said), own, true);
+        assert!(!scenes.carts().unwrap().automatic);
+        assert!(scenes.chain().unwrap().storage.unwrap().contains("Reach unknown"));
     }
 
     #[test]
