@@ -1178,3 +1178,56 @@ resolves the flag writer above for the phase-switch path with valid records.
 infer a selected ash transition from a sequence alone. The +0xbd gate's
 origin, complete state lifetime, seed, runtime session, duration modifier
 consumer, interpolation and render pass remain UNKNOWN. Static proof only.
+
+### D317 quest gate and two clocks in Anno 117
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-02. This
+identifies the +0xbd gate above and distinguishes a phase change from a
+preview of the next phase's visual effect.
+
+1. **Manager serialization.** Search for IsPausedViaQuests and
+   AbortEruptionAfterThisPhase in `0x142d34ad0`. The address arguments at
+   `0x142d34b82` and `0x142d34f3b` bind them to +0xbd and +0x128. Both use
+   the same helper at `0x142d34baf` and `0x142d34f68`. SchedulerIsActive
+   is the separate byte +0xbc (`0x142d34b3e`). Their initial word at
+   `0x142d2b052` is zero (`66 C7 83 BC 00 00 00 00 00`). AbortModifier
+   at `0x142d34ee5–4f24` names the manager's +0x110 state, distinct from
+   the phase's scalar AbortModifier. The +0xbd test in the flag writer
+   thus bypasses the abort decision while paused via quests. Who sets
+   the pause during a session is UNKNOWN.
+2. **Clock inputs.** The same serializer binds PhaseStartTimestamp +0xc8,
+   PhaseTime +0xf0, PhaseEndTime +0xe0, VFXOffset +0xf8, VFXTime +0x100
+   and PhaseTimeModifier +0xd8 (calls `0x142d34bf0`, `0x142d34d92`,
+   `0x142d34dd6`, `0x142d34fac`, `0x142d34ff0`, `0x142d3525a` in that order).
+   The normal update passes zero as argument 2 at `0x142d34a0d–4a19`.
+   In `0x142d2ec50`, a clear +0xbc skips the clock writes, **not** the
+   later phase check. For an active scheduler, with T the thread state
+   from `0x142d2ec8f`, use the session qword +0x98 plus 100 ms if T
+   is null or its kind (+0x2c) is 5 or 6. Otherwise use q[T +0x618]
+   (`0x142d2ec97–ecc4`, find `48 8B 9B 18 06 00 00`). The older kind-8
+   description is incomplete. Call the result now.
+3. **Update.** `0x142d35a50` checks global G = q[0x14746ed10] is neither
+   0 nor 8 and word[q[G +0x50] +0xb0] is nonzero before querying the
+   regional list (`0x142d35a79`). If nonempty and the first entry equals
+   CurrentPhase, set PhaseStartTimestamp = now at `0x142d2ecd4`. Then
+   `0x142d2ecdb–ecfa` computes, in signed milliseconds,
+   `PhaseTime = PhaseTimeModifier − PhaseStartTimestamp + now` and
+   `VFXTime = PhaseTime + VFXOffset`. The visual countdown above subtracts
+   VFXTime at `0x142d34a7c` (`48 2B 9F 00 01 00 00`).
+4. **Change.** With a region record, the branch at `0x142d2ed19–ed38`
+   takes the phase change when argument 2 is nonzero or when
+   `PhaseTime > PhaseEndTime` and the helper returns true. The comparison
+   is strict (`7E 04`). The helper `0x142d2eed0` returns true for a clear
+   phase +0x1fa (`0x142d2ef0c–ef13`, `0x142d2f10d`), named by
+   AwaitIncidentsAndFestivalsFinished at `0x142bd0b0c–0b21`. Its active
+   incident and festival checks remain UNKNOWN. With abort set, the
+   successful lookup at `0x142d2ed4a–ed79` sends **current** +0x20c to
+   StartPhase (find OnVolcanoPhaseChanged). With abort clear,
+   `0x142d2ed86–ed90` sends the next-ID helper's result. The fade lookup
+   above can use the **candidate's** override. Both installed overrides
+   happen to agree. Do not assume they agree for mods.
+
+**Viewer MISSING.** `rust/files/src/phases.rs` would need both times and
+the scheduler state. At equal times with zero VFXOffset, the ordinary
+phase-end comparison is false even though the visual countdown has reached
+zero. Other transitions, live state and callback ordering remain unverified.
