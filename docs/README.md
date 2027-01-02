@@ -257,9 +257,9 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`ANNO1800-PROPS-MAP.md`](anno1800/engine/rendering/ANNO1800-PROPS-MAP.md) | Anno 1800 props rendering map | 608 |
 | [`ANNO1800-RENDERER-CORE-MAP.md`](anno1800/engine/rendering/ANNO1800-RENDERER-CORE-MAP.md) | Anno 1800 renderer core map (rd3d engine, device, frame, submit) | 3,505 |
 | [`ANNO1800-SHADOWS-MAP.md`](anno1800/engine/rendering/ANNO1800-SHADOWS-MAP.md) | Anno 1800 shadows map | 294 |
-| [`ANNO1800-TERRAIN-MAP.md`](anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md) | Anno 1800 terrain engine map | 4,228 |
+| [`ANNO1800-TERRAIN-MAP.md`](anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md) | Anno 1800 terrain engine map | 4,321 |
 | [`ANNO1800-VEGETATION-MAP.md`](anno1800/engine/rendering/ANNO1800-VEGETATION-MAP.md) | Anno 1800 vegetation map (prop sets, ground-cover scatter, plant shading) | 354 |
-| [`ANNO1800-WATER-ENGINE-MAP.md`](anno1800/engine/rendering/ANNO1800-WATER-ENGINE-MAP.md) | Anno 1800 water engine map | 12,384 |
+| [`ANNO1800-WATER-ENGINE-MAP.md`](anno1800/engine/rendering/ANNO1800-WATER-ENGINE-MAP.md) | Anno 1800 water engine map | 12,419 |
 
 ### `anno1800/engine/resources/`
 
