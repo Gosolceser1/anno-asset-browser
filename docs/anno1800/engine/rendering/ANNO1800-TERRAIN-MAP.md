@@ -4657,3 +4657,49 @@ engine changes the saved curve or object pose when Iron replaces the
 deposit, which partner is active, and the visible rail sweep, terrain
 cuts and vegetation clearance. The viewer does not add the two hidden
 markers, terrain patch or a straight connecting rail to an occupied mine.
+
+### Plants rooted beside the street but reaching into it
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-01, Anno 1800.
+In the installed GroundObjects loop, the three bit tests at 0x141ddf90d,
+0x141ddf967 and 0x141ddf9be (each 0F A3 C8, followed by 0F 82) jump to
+the next plant if set. They test the transformed point's tile in each
+available in-bounds grid. For nonnegative integer tile X,Z the word index
+is Z times the grid row stride in words plus floor(X/32), bit X mod 32.
+The viewer's island_grass and land::of_the_island use the saved root.
+The role of every runtime grid is still UNKNOWN.
+
+For procedural small plants the installed comparison loads 0.330000013
+at 0x141f030c4 (F3 44 0F 10 1D). At 0x141f03655, F3 0F 5E C8 44 0F 2F D9
+divides the converted counters and compares the quotient to that value.
+The branch at 0x141f0365d skips the candidate below this threshold.
+small_plants::has_room uses the free fraction in the surrounding rectangle
+and land::plants excludes roots on roads. Neither predicate alone tests
+the blades against the road. These checks continue to run before assembly.
+
+The additional clearance is a viewer requirement. Shelf::edited_scene
+provides the completed track set to on_ground::paints_scene. Convert
+each centre from picture quarters to game metres as (−X/4,Z/4), using
+the same grid origin and rounding as Streets::lay_beside. For the two
+sources of ground plants only, model/grass.rs transforms the actual
+RDM vertices by their assembled part matrix before the picture mirror.
+It checks indexed triangles in XZ against the open unit street squares.
+For each triangle edge normal n, the half extent of the square projected
+onto n is (abs(n.x) + abs(n.z))/2. Test both coordinate axes and each
+nonzero edge normal. If no axis separates, the triangle enters the tile.
+Boundary-only contact is excluded. The viewer omits the intersecting
+mount at all distances, testing the available meshes at each level.
+No extra margin, no change to work trees or player-planted trees, and
+no new clearance rule for Anno 117. This tests static geometry before
+texture alpha and wind displacement.
+
+Installed CPU results on Moderate L08 Electricity 500506 and Colony01 M03
+Toys 137596. All 67 linked rail cells and 356 street cells respectively
+reached the terrain, and zero roots were on them. Electricity had 194
+mounts before geometric clearance. Of those, 15 saved island plants
+and 36 procedural plants entered the tracks, leaving 143. Toys had
+1105 procedural mounts. 278 crossed in the finest meshes and seven
+more on coarser levels, leaving 820 for both bonus settings. A second
+pass on the retained geometry found zero further intersections on each
+layout. The first check took 4 ms and 18–21 ms respectively in the quick
+profile. The CPU test does not measure animated blades or final pixels.

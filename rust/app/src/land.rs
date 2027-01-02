@@ -123,6 +123,8 @@ pub struct Laid {
     island: (Arc<Result<Land, String>>, [f64; 2]),
     /// The grass and small plants on it, in the space of the game.
     pub plants: Vec<Mount>,
+    /// Anno 1800 street cells in the same space as the plant mounts.
+    pub streets: Vec<[f64; 2]>,
 }
 
 /// It is painted while the model is read, and sent when it is done; nothing is sent when it was NOT FOUND.
@@ -618,7 +620,15 @@ impl Piece {
         let cover = Cover::of(low, [wide.ceil() + 3.0; 2], is_there);
         let middle = [0, 1].map(|axis| self.start[axis] + from[axis] - inside.start[axis]);
         let island = (Arc::clone(&self.land), middle);
-        Ok(Laid { place, material: painted(game)?, cover, pictures, island, plants: Vec::new() })
+        Ok(Laid {
+            place,
+            material: painted(game)?,
+            cover,
+            pictures,
+            island,
+            plants: Vec::new(),
+            streets: Vec::new(),
+        })
     }
 }
 

@@ -81,7 +81,10 @@ use crate::surround::Surround;
 use crate::swaying::Swaying;
 use crate::thrown::Thrown;
 use crate::tiny::{Goes, Tiny};
+
 use crate::titles;
+
+pub(crate) mod grass;
 
 const PLAIN: [f64; 3] = [0.75, 0.73, 0.70]; // of a mesh without a .cfg
 const PAVING: &str = "decal_terrain.fx"; // the effect of what lies on the ground
@@ -516,6 +519,17 @@ impl<'a> Making<'a> {
             number: 0,
             dyes: Dyes::default(),
         }
+    }
+
+    fn coarser(
+        &mut self,
+        stills: &Stills,
+        part: &Part,
+        finest: &rdm::Model,
+    ) -> Option<stills::Read> {
+        let covers = stills::covers(part).map(|own| own.parts.clone());
+        let key = (part.mesh.clone(), part.kind == Kind::Cloth, covers);
+        self.simpler.entry(key).or_insert_with(|| stills.of(self.game, part, finest)).clone()
     }
 
     fn mesh(&mut self, name: &str) -> Result<Rc<rdm::Model>, String> {
@@ -1122,8 +1136,10 @@ impl Model {
         self.sorts_holes();
         opening_times::took("holes");
         let mut plants = Vec::new();
+        let mut roads = Vec::new();
         if let Some(mut own) = opening.land.as_ref().and_then(|own| own.recv().ok()) {
             plants = std::mem::take(&mut own.plants);
+            roads = std::mem::take(&mut own.streets);
             // Before all others, so it lies below them; its number is that of no part.
             making.part = found.all.len();
             self.lays(own, making);
@@ -1134,8 +1150,10 @@ impl Model {
             self.add(("", &own.mesh), &Rc::new(own.materials), &place.matrix(), making);
         }
         // What grows on the ground came with it: like that it is no part that one can pick.
-        let plants =
+        let mut grass =
             if plants.is_empty() { Parts::default() } else { street(&plants, opening, game) };
+        grass::clear(&mut grass, &plants, &mut roads, making, self.stills.as_ref());
+        let plants = grass;
         let (mut reach, all) = (None, found.all.len() + plants.all.len());
         for (number, part) in found.all.iter().chain(&plants.all).enumerate() {
             if number == found.all.len() {
@@ -1634,10 +1652,8 @@ impl Model {
             return;
         };
         let Some(mut stills) = self.stills.take() else { return };
-        let covers = stills::covers(part).map(|own| own.parts.clone());
-        let (game, name) = (making.game, (part.mesh.clone(), part.kind == Kind::Cloth, covers));
-        let read = making.simpler.entry(name).or_insert_with(|| stills.of(game, part, finest));
-        let Some(read) = read.clone() else {
+        let game = making.game;
+        let Some(read) = making.coarser(&stills, part, finest) else {
             self.stills = Some(stills);
             return;
         };
