@@ -5351,6 +5351,11 @@ before: a scene plays equal objects once). Six sounds gather but name no `Cluste
 Files (Codex desktop, Astra, Extra High), 2027-01-01. The once-per-CFG description
 is historical for independent looped ambient events. Gathered events retain the shortcut.
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Member removal via
+`0x140c92dc0` and `0x140c7dc50` is per object and loop index. WRONG as a game rule:
+nearest alone. The viewer shortcut above has since been removed. See “Cluster members
+and individual loops” below.
+
 **Anno 117: not built.** The same rule stands there in the plain code: the ear at `0x143259007` and `0x143259272` (again
 D^2 > distance^2 leaves it out), the middle and the range at `0x143259373` to `0x1432593b4`, the two numbers at `0x14325281a` and
 `0x143252835`; and its sounds name 303 `ClusterEvent`s in `audio_generated.xml`. But what compares the number of members with
@@ -5752,3 +5757,71 @@ game remains UNKNOWN. With default Play, replacing the right building at +11 wit
 heavy_10 or electricity_01 produced event names but no nonzero direct samples at its
 position in those 60 blocks. Neither production state nor the bank decision behind
 that result is established. No OS endpoint, live viewer or island run in this check.
+
+## Cluster members and individual loops
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01 in Anno 1800.
+This supersedes the nearest-only limitation above. The game suppresses the individual
+loop of **each accepted member**. Another building with the same sound can keep playing.
+
+1. The near test for an existing group compares D² with squared distance as above.
+   At `0x140c43255` (`0F 2F C1 76 11`) the branch skips removal for D² <= distance².
+   Otherwise `0x140c43263` calls the member removal helper. At `0x140c4369f` the count
+   check from the preceding section must succeed. The failure branch at `0x140c436a6`
+   bypasses the following member loop.
+2. Find the callback table via `48 8D 05 65 DC 4C 04` at `0x140c436e4`.
+   For each member (`0x140c43720` copies the key and `0x140c437a6` loops), the call
+   `FF 50 10` at `0x140c43763` uses slot 2, table `0x145111350` + 0x10. The thunk
+   `0x140c92dc0` loads the captured tree from +8 and jumps to `0x140c7dc50`.
+   Here `4C 39 48 20` at `0x140c7dc73` compares owner +0x20 and `39 48 28` at
+   `0x140c7dc7e` compares event index +0x28. A hit decrements the size at
+   `0x140c7dcb4` and unlinks the node at `0x140c7dcbe`. It does not erase by GUID.
+3. The post-group playback loop checks the surviving tree with these same keys at
+   `0x140c41157` and `0x140c41162`. Missing keys skip playback, as does already
+   playing (`41 80 7F 04 00` at `0x140c4119e`). After the position and play calls
+   above, `0x140c4120f` sets that loop's +4 flag. The branch `0F 85 01 FE FF FF`
+   at `0x140c41289` returns for the next owner/index until the sentinel.
+
+`library.rs::gathered` now stages one Anno 1800 seat per placement using its own CFG
+and parameters, alongside the cluster seats. If preparation fails the partial set
+is discarded. `crowd.rs::heard` marks every member outside a sounding group individually.
+`Stands::follows` supplies presence to the existing gain and limit paths. No change to
+thresholds or limits. Viewer groups are still formed at scene creation. Dynamic movement
+between groups, updating aggregate parameters after membership changes, exact silent
+timeline phase on re-entry and performance with large crowds remain unverified.
+
+**Installed regression.** Run `cargo test -p anno_sound scene_ -- --ignored --nocapture`
+using ANNO_1800. Four heavy_04 objects at x = -4, 4, 30, 36, y = z = 0 form two pairs
+per event. With the eye at [0,1.5,2], the first pair is near enough to leave both
+groups and the second remains together. The same 12-block direct sample test as
+above yielded left/right/both/output 12/0/0/12 before and 12/12/12/12 after.
+The original ±11 test still passed. The synthetic group test also checks a permanent
+outlier plus an active group, dissolution, exact distance equality and rejoining.
+
+**Different buildings.** A separate local probe used `Library::set` with one installed
+CFG at [11,0,0], ear [11,3,4], default Play then sequence 3000, 60 blocks of 2,400
+frames, ambient timelines only. Counts are candidate bank voices on the named loop
+and nonzero direct blocks at that position across the ambient mix.
+
+| CFG | Loop GUID | Default sequence | Default voices / blocks | 3000 voices / blocks |
+|---|---:|---:|---:|---:|
+| heavy_04 | 206298 | 1000 | 34 / 60 | 31 / 60 |
+| heavy_10 | 239321 | 0 | 0 / 0 | 26 / 29 |
+| electricity_01 | 200832 | 1000 | 0 / 0 | 34 / 60 |
+
+At zero Productivity the latter two banks produced no candidates for the named event.
+`tree.rs::tells_silence` reported that changing parameter 4245494245 alone could lift a
+voice above the quietest threshold. Its first successful sample, 0.5, is a diagnostic
+probe value only. Twelve blocks in a separate run missed all heavy_10 output even
+with 3000 selected. Counts depend on timing and the selected recordings.
+
+**Game state boundary.** Find Productivity by `BA E5 19 0D FD` at `0x140db8334`.
+The branch with component 338 reads its sequence through +0x18 at `0x140db82e1`
+and compares with the sequence table +0xf7c at `0x140db82fa`. Equality also needs
+`0x140c1d040` called at `0x140db8306`. With component 338 present, that helper
+tests (byte at +0x28 AND 5) == 5 at `0x140c1d05c` (`0F B6 40 28 24 05 3C 05`).
+Both true selects 100 at `0x140db830f`, otherwise zero at `0x140db8319`.
+This describes only that branch. `rules_1800.rs::playing` uses the work sequence
+alone as the viewer's approximation. The scene lacks the verified runtime component
+flags. No forced productivity, substituted sequence or volume change. No live
+game audio, speaker, island or Anno 117 playback comparison.

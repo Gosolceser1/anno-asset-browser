@@ -17,7 +17,7 @@
 //! (0x140c3c7af) and how many of them have a productivity above 0 (0x140c3c7c8).
 //!
 //! Left out: a middle that moves smoothly (`ClusterSmoothPositioning`), as nothing here walks; and the members do not change
-//! from one cluster to another while the camera moves. Of those that are heard alone the viewer plays the nearest.
+//! from one cluster to another while the camera moves. Each ungrouped member retains its position.
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -108,8 +108,8 @@ pub struct Crowd {
 struct Heard {
     /// Where each group sounds; None: it is silent, and its members are heard alone.
     groups: Vec<Option<Point>>,
-    /// The nearest that is in none.
-    alone: Option<Point>,
+    /// Per original object, true when no sounding group contains it.
+    alone: Vec<bool>,
 }
 
 impl Crowd {
@@ -170,24 +170,27 @@ impl Crowd {
             }
             groups.push(at);
         }
-        let alone = self.places.iter().zip(&is_alone).filter(|own| *own.1).map(|own| *own.0);
-        let off = |own: &Point| ear.map_or(0.0, |ear| apart(*own, ear));
-        let alone = alone.min_by(|one, other| off(one).total_cmp(&off(other)));
-        Heard { groups, alone }
+        Heard { groups, alone: is_alone }
     }
 }
 
-/// One of the sounds of a crowd.
+/// Anno 1800 removes only successful cluster members from individual playback.
+/// See sound.md, "Cluster members and individual loops".
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Source {
+    Group(usize),
+    Member(usize),
+}
+
 #[derive(Clone)]
 pub struct Seat {
-    pub crowd: Arc<Crowd>,
-    /// None: the nearest that is heard alone.
-    pub group: Option<usize>,
+    pub(crate) crowd: Arc<Crowd>,
+    pub(crate) source: Source,
 }
 
 impl std::fmt::Debug for Seat {
     fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(to, "Seat({:?} of {})", self.group, self.crowd.groups.len())
+        write!(to, "Seat({:?})", self.source)
     }
 }
 
@@ -199,12 +202,18 @@ impl Seat {
             *last = Some((ear, self.crowd.heard(ear)));
         }
         let heard = &last.as_ref()?.1;
-        self.group.map_or(heard.alone, |own| heard.groups[own])
+        match self.source {
+            Source::Group(i) => heard.groups[i],
+            Source::Member(i) => heard.alone[i].then_some(self.crowd.places[i]),
+        }
     }
 
     /// Where it stands while nobody listens.
     pub fn begins(&self) -> Point {
-        let Some(group) = self.group else { return self.crowd.places[0] };
+        let group = match self.source {
+            Source::Group(i) => i,
+            Source::Member(i) => return self.crowd.places[i],
+        };
         let all = self.crowd.groups[group].iter().map(|&own| self.crowd.places[own]);
         middle(&all.collect::<Vec<_>>())
     }
@@ -244,20 +253,24 @@ mod tests {
     #[test]
     fn one_near_the_ear_is_heard_alone() {
         let own = Arc::new(crowd(&[0.0, 4.0, 8.0, 60.0]).unwrap());
-        let seats = [Some(0), None].map(|group| Seat { crowd: own.clone(), group });
-        let at =
-            |x: f64, y: f64| [0, 1].map(|own| seats[own].at(Some([x, y, 0.0])).map(|own| own[0]));
-        assert_eq!(at(4.0, 50.0), [Some(4.0), Some(60.0)]);
-        // Nearer than 7 to the first alone: two are left.
-        assert_eq!(at(-4.0, 0.0), [Some(6.0), Some(0.0)]);
-        assert_eq!(at(-2.0, 0.0), [None, Some(0.0)]);
-        // Just as far counts as far.
-        assert_eq!(at(-7.0, 0.0), [Some(4.0), Some(60.0)]);
-        assert_eq!(
-            (seats[0].at(None), seats[1].at(None)),
-            (Some([4.0, 0.0, 0.0]), Some([60.0, 0.0, 0.0]))
-        );
+        let seats = [
+            Source::Group(0),
+            Source::Member(0),
+            Source::Member(1),
+            Source::Member(2),
+            Source::Member(3),
+        ]
+        .map(|source| Seat { crowd: own.clone(), source });
+        let at = |x, y| seats.each_ref().map(|seat| seat.at(Some([x, y, 0.])).map(|p| p[0]));
+        assert_eq!(at(4., 50.), [Some(4.), None, None, None, Some(60.)]);
+        assert_eq!(at(-4., 0.), [Some(6.), Some(0.), None, None, Some(60.)]);
+        assert_eq!(at(-2., 0.), [None, Some(0.), Some(4.), Some(8.), Some(60.)]);
+        // Just as far counts as far. Members are silenced again after rejoining.
+        assert_eq!(at(-7., 0.), [Some(4.), None, None, None, Some(60.)]);
+        assert_eq!(seats[0].at(None), Some([4., 0., 0.]));
+        assert_eq!(seats[4].at(None), Some([60., 0., 0.]));
         assert_eq!(seats[0].begins(), [4.0, 0.0, 0.0]);
+        assert_eq!(seats[2].begins(), [4.0, 0.0, 0.0]);
     }
 
     #[test]
