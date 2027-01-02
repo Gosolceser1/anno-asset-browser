@@ -1665,6 +1665,18 @@ impl Shown {
         found
     }
 
+    /// Anno 1800 show models use the same environment light as the building. They
+    /// have their own materials and poses, so leave its damage and animation out.
+    pub fn lit_beside(&self, projection: &Matrix, view: &Matrix) -> Settings {
+        let mut found = self.lit(projection, view);
+        if self.light.game.as_ref().map(|own| own.model)
+            == Some(anno_render::light::Model::Anno1800)
+        {
+            self.add_sky(&mut found);
+        }
+        found
+    }
+
     /// All pieces are at their places.
     pub fn home(&mut self) {
         self.away.clear();
@@ -1691,6 +1703,17 @@ impl Shown {
         self.stains.filter(|_| self.dirt.is_some()).map_or(0.0, |own| own.seen(lost))
     }
 
+    fn add_sky(&self, settings: &mut Settings) {
+        let sky = match (&self.mix, self.mixed) {
+            (Some(mix), Some(skies)) => mix.shown(skies),
+            _ => self.skies.iter().find(|own| Some(own.0) == self.time).map(|own| &own.1),
+        };
+        if let Some(own) = sky {
+            own.bind(self.renderer.gl());
+        }
+        settings.extend(sky.map_or_else(|| SkyCubes::default().settings(), SkyCubes::settings));
+    }
+
     fn settings(&self, projection: &Matrix, view: &Matrix) -> Settings {
         self.places.iter().for_each(|own| own.bind(self.renderer.gl()));
         let mut settings = self.lit(projection, view);
@@ -1715,14 +1738,7 @@ impl Shown {
         settings.extend(waves(&self.sways, self.blasts.1, self.blasts.2));
         let (size, side) = (self.blasts.1, self.blasts.2);
         settings.extend(hanging_sheets::settings(&self.flaps, size, side, self.gale));
-        let sky = match (&self.mix, self.mixed) {
-            (Some(mix), Some(skies)) => mix.shown(skies),
-            _ => self.skies.iter().find(|own| Some(own.0) == self.time).map(|own| &own.1),
-        };
-        if let Some(own) = sky {
-            own.bind(self.renderer.gl());
-        }
-        settings.extend(sky.map_or_else(|| SkyCubes::default().settings(), SkyCubes::settings));
+        self.add_sky(&mut settings);
         // Its lamps, glow and glass follow its own game also in the light of a studio.
         settings.push(("u_anno_mode".into(), Value::Ints(1, vec![self.is_117.into()])));
         let gloss = self.gloss_exponent.unwrap_or(0.0) as f32;

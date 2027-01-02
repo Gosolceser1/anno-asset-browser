@@ -89,6 +89,8 @@ impl Bringing {
             more: if all.more.is_empty() { &[] } else { &more },
             ..Corners::default()
         };
+        self.renderer.surface_shader =
+            figures.iter().find_map(|own| own.surface.as_deref()).cloned();
         self.renderer.begins(&corners, all.blocks, std::mem::take(&mut self.materials))
     }
 

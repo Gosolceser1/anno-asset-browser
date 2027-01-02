@@ -177,6 +177,7 @@ fn made(own: &Rubble) -> Result<Ready, String> {
     looks.textures.fetches = true;
     let mut half = Half(Some((renderer, looks)));
     let (renderer, looks) = half.0.as_mut().ok_or("nothing")?;
+    renderer.surface_shader = own.surface.as_deref().cloned();
     let mut rounds = Rounds::default();
     // The card is asked for the next one when it has ended the last.
     let mut ends_round = |renderer: &Renderer| {
