@@ -977,6 +977,42 @@ string when both the setting byte and the layer's own byte (and the device flag 
 
 ### 3.7 Option 10 — Object, `+0x74`, max 4
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Current instructions,
+six controlled helper calls and installed data confirm the five rows below, the
+change flag, the ordinary level floor and the integer expression through its
+conversion at `0x141da107a`. No claim here about the later GPU allocation.
+
+- Main assets.xml 2416155–2416175 binds [Options Object] to 10228, **Object Quality**
+  in installed English. Five options Low through Ultra High, IsRestartRequired 1.
+  `quality/rules_1800.rs::settings` uses the name and cap tables found via
+  `49 8B BC F5` at `0x140a70605` and `41 0F B6 94 B5` at `0x140a706c1`.
+  Index 10 points from `0x145f046f0` to “Object” and its maximum is 4. The applier
+  computes min(input +0x34 field, 4) at `0x141c358d0–0x141c358d8`, writes +0x74
+  at `0x141c3598b` and calls the thunk below at `0x141c35995`.
+- Reproduce with `1800 run 0x14f8da980 rcx=@a a+0x74=1:i32` for levels 0..4.
+  All five zero-initialized cases raised bit 0x800 at +0x1b0. Rerunning level 1
+  with `a+0x80=1:i32 a+0x88=60:i32 a+0x8c=2.5:f32` left the flag clear.
+  Compare the two old and new 8-byte regions at `0x14f8daa65–0x14f8daa80`.
+- ViewDistance supplies the thresholds. Find LODDistances and LOD%d at
+  `0x141c72252` and `0x141c72283`. The five floats at row +0x30..+0x40
+  are squared into +0x44..+0x54 at `0x141c7241f–0x141c72469`. In the
+  object picker, a nonnegative settings +0x84 bypasses the ordinary search
+  (`0x141cc2015`). Otherwise start with 5, take the first i from 0..4 with
+  threshold²[i] > object distance² at +0x68 (`0x141cc2021–0x141cc204a`),
+  then take max(i, +0x80) as below. Later tests can still select 5. For
+  example, if the level is below 5 and settings +0xb8 exceeds object +0x6c,
+  `0x141cc20ce–0x141cc20db` selects 5. At `0x141cc20df–0x141cc20e6` the result
+  replaces the low three bits of +0x44.
+- **Rust gap.** `quality::Reach::now` and `app/src/simpler.rs::Rules::level_by`
+  currently use ViewDistance alone and search for a finer available mesh. At
+  ViewDistance High both installed data19.rda EngineSettings XML files have
+  LOD0 = 20. At distance 10 the ordinary search gives 0. With all meshes,
+  no override or later rejection, Object Low requires 2, Medium 1, High and
+  above 0. Rust needs a separately validated, game-specific Object result
+  before mesh availability selection. Verify the remaining fade, override
+  and missing-mesh paths before implementing. The prop buffer count formula
+  below does not give a CPU visibility threshold. No renderer or island run.
+
 Body `0x14f8da980` (thunk `0x141c35a80`), reads `+0x74` at `0x14f8da98b`.
 
 | field | t0 | t1 | t2 | t3 | t4 | written at |
