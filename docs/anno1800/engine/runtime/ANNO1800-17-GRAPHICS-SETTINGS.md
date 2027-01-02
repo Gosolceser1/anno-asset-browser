@@ -1420,6 +1420,36 @@ Primary for the post chain: `ANNO1800-14-LIGHTING-ATMOSPHERE-POST.md`.
 
 #### 3.9.3 Anti-Aliasing — scene MSAA by define
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-02. Installed Anno 1800
+main assets.xml `[Options AntiAlias]`, English 10216 Anti-Aliasing, infotip
+501605, restart 1. Entries 10217 through 10220 are Off, 2x, 4x, 8x.
+
+1. The device table in §3.9.6 contains consecutive slots 26 and 27 at
+   `0x1451f3c40`. Slot 26 at `0x141d45b80` tries integers 0 through 32 in
+   ascending order (`0x141d45bb3–b5`, `0x141d45cd6–db`). It checks the first
+   format via +0x68 at `0x141d45bea`. The second check at `0x141d45c25`
+   applies only when the device's format index at +0x14 is nonzero.
+   Both checks when taken require success and a nonzero returned count.
+   Thus the menu labels do not establish a particular device's supported list.
+2. The former UNKNOWN identity below is resolved. Confirmed the 0x80 flag
+   test and call through +0xd8. Slot 27 at `0x141d45d10` checks the unsigned
+   index against (end − start)/48. For an in-range record it compares the +0x20
+   count against device +0x318 and only on change copies that count and +0x24
+   quality into +0x318/+0x31c. Test with two synthetic records using
+   `1800 run 0x141d45d10 rcx=@a a+0x40=@b a+0x48=@b+0x60 b+0x20=1:i32
+   b+0x24=0:i32 b+0x50=4:i32 b+0x54=7:i32 a+0x318=1:i32 a+0x31c=9:i32
+   rdx=0,1,2`. Equal count leaves quality at 9, index 1 stores 4 and 7,
+   out-of-range index 2 writes neither. Return values 0, 1, 0.
+3. Verified the define guards and single-sample back-buffer stores below.
+   The shader path also excludes index 0 explicitly at `0x141e98a0c–0e`.
+
+Viewer. `rust/files/src/samples.rs` enumerates the installed range and selects
+the requested index among passing counts. `rust/app/src/picture.rs` accepts 1
+and the candidates in `rust/render/src/finish.rs` (8, 4, 2 filtered by the GL
+maximum). Missing index falls back to one sample. Absent choice uses the
+highest offered value or no MSAA. Per-format validation and the unchanged-state
+rule differ. No physical device coverage or image comparison here.
+
 ```
 141e98a02  MOV ESI,dword ptr [RAX + 0x60]
 141e98a0c  TEST ESI,ESI / JZ                    ; 0 = off
