@@ -17,12 +17,12 @@ const GROUPS: [Group; 5] = [
     (
         "App",
         &[
-            ("Ctrl+K", "Find any object or command"),
+            ("Ctrl+K", "Search objects and commands"),
             ("?", "This list"),
             ("Ctrl+O", "Choose the game folder"),
             ("Alt+F", "Menu"),
             ("Alt+R  V  H", "Menus: jobs, appearance, help"),
-            ("F1", "Read the manual"),
+            ("F1", "User manual"),
             ("F3  Shift+F3", "Next or previous find"),
             ("Tab", "To the next control"),
             ("Ctrl+Q", "Quit"),
@@ -31,10 +31,10 @@ const GROUPS: [Group; 5] = [
     (
         "Extract and check",
         &[
-            ("F5", "Extract everything"),
-            ("F6", "Trial run (saves nothing)"),
-            ("F7", "Check the game files"),
-            ("F8", "Patched files"),
+            ("F5", "Extract all files"),
+            ("F6", "Preview extraction (no files saved)"),
+            ("F7", "Verify game files"),
+            ("F8", "Save patch report"),
             ("F9", "Folder sizes"),
             ("Esc", "Stop the running job"),
             ("Esc", "Skip the show that plays"),
@@ -441,7 +441,7 @@ mod tests {
 
     #[test]
     fn a_search_finds_a_key_or_what_it_does() {
-        assert!(fits("ctrl k", "App", "Ctrl+K", "Find any object or command"));
+        assert!(fits("ctrl k", "App", "Ctrl+K", "Search objects and commands"));
         assert!(fits("GRID", "3D view: more", "G", "Ground grid on or off"));
         assert!(!fits("grid ctrl", "3D view: more", "G", "Ground grid on or off"));
         assert!(fits(" ", "App", "?", "This list"));

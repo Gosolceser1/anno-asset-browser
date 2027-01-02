@@ -150,7 +150,7 @@ fn lay_out(now: Now) -> Line {
 
 fn surprise(now: Now) -> Line {
     let is_on = now.wishes.surprises;
-    turns("A random show for each object I open", "", is_on, Sees::Surprise)
+    turns("Random show on open", "", is_on, Sees::Surprise)
 }
 
 /// The pages of the project that Help opens in the browser.
@@ -165,21 +165,21 @@ pub fn main(now: Now) -> Vec<Line> {
     let themes =
         themes.map(|own| Line::choice(own.1.title, now.theme == own.0, Does::Theme(own.0)));
     vec![
-        Line::new("Find anything…", "Ctrl+K", Does::Find),
+        Line::new("Search objects and commands…", "Ctrl+K", Does::Find),
         Line::Rule,
         act("Open output folder", "", Act::OpenFolder),
         act("Choose output folder…", "", Act::Browse),
         act("Open Blender project…", "", Act::Looks(Task::OpensProject)),
         inside(
-            "Open from outside the game",
+            "Mods and external files",
             vec![
-                Line::new("A file…", "", Does::Outside(outside::Act::File)),
-                Line::new("A folder…", "", Does::Outside(outside::Act::Folder)),
+                Line::new("Open file (.cfg or .zip)…", "", Does::Outside(outside::Act::File)),
+                Line::new("Open mod folder…", "", Does::Outside(outside::Act::Folder)),
                 Line::Rule,
                 only(
                     now.is_modded,
                     Line::new(
-                        "Stand it beside the game's",
+                        "Show beside game buildings",
                         "",
                         Does::Outside(outside::Act::Beside),
                     ),
@@ -187,18 +187,18 @@ pub fn main(now: Now) -> Vec<Line> {
                 only(
                     now.is_outside,
                     Line::new(
-                        "Compare its style with the game's",
+                        "Compare style with base game",
                         "",
                         Does::Outside(outside::Act::Style),
                     ),
                 ),
                 only(
                     now.has_style,
-                    Line::new("Copy the report", "", Does::Outside(outside::Act::Copies)),
+                    Line::new("Copy comparison report", "", Does::Outside(outside::Act::Copies)),
                 ),
                 only(
                     now.is_outside,
-                    Line::new("Back to the game as it is", "", Does::Outside(outside::Act::Back)),
+                    Line::new("Close mod preview", "", Does::Outside(outside::Act::Back)),
                 ),
             ],
         ),
@@ -206,28 +206,28 @@ pub fn main(now: Now) -> Vec<Line> {
         inside(
             "Extract and check",
             vec![
-                act("Extract everything", "F5", Act::Everything),
-                act("Extract what patches changed", "", Act::Changed),
-                act("Extract everything for Blender", "", Act::ForBlender),
-                act("My own selection…", "", Act::Own),
-                act("Trial run", "F6", Act::Trial),
+                act("Extract all files", "F5", Act::Everything),
+                act("Extract files changed by patches", "", Act::Changed),
+                act("Extract all Blender assets", "", Act::ForBlender),
+                act("Custom extraction…", "", Act::Own),
+                act("Preview extraction", "F6", Act::Trial),
                 Line::Rule,
-                act("Check the game files", "F7", Act::Looks(Task::Game)),
-                act("Check an extraction…", "", Act::Looks(Task::Folder)),
-                act("Patched files…", "F8", Act::Looks(Task::Patched)),
-                act("Check the object in Blender", "", Act::Looks(Task::Blender(Gives::Checks))),
+                act("Verify game files", "F7", Act::Looks(Task::Game)),
+                act("Verify extracted files…", "", Act::Looks(Task::Folder)),
+                act("Save patch report…", "F8", Act::Looks(Task::Patched)),
+                act("Check model in Blender", "", Act::Looks(Task::Blender(Gives::Checks))),
                 Line::Rule,
                 act("Folder sizes", "F9", Act::FolderSizes),
-                act("Load order", "", Act::Looks(Task::Order)),
-                act("Profile sizes", "", Act::ProfileSizes),
-                act("Audit descriptor chains", "", Act::Looks(Task::Budget)),
+                act("Archive load order", "", Act::Looks(Task::Order)),
+                act("Extraction profile sizes", "", Act::ProfileSizes),
+                act("Audit archive descriptors", "", Act::Looks(Task::Budget)),
             ],
         ),
         inside(
-            "Games and programs",
+            "Games and tools",
             vec![
                 Line::new("Choose game folder…", "Ctrl+O", Does::GameFolder),
-                Line::new("Find installed games again", "", Does::FindGames),
+                Line::new("Rescan for games", "", Does::FindGames),
                 Line::Rule,
                 act("Locate Blender…", "", Act::Looks(Task::Locates(0))),
                 act("Locate rdm4…", "", Act::Looks(Task::Locates(1))),
@@ -249,28 +249,28 @@ pub fn main(now: Now) -> Vec<Line> {
         inside(
             "Logs",
             vec![
-                act("Extractions and checks", "", Act::Details),
+                act("Extraction and check log", "", Act::Details),
                 act("Copy last command", "", Act::CopiesLast),
                 Line::Rule,
                 Line::new("Warnings and errors", "", Does::Opens(Log::Problems)),
-                Line::new("Everything (debug log)", "", Does::Opens(Log::Everything)),
-                Line::new("The last opened object", "", Does::Opens(Log::LastObject)),
-                Line::new("Folder of all objects opened", "", Does::Opens(Log::Objects)),
+                Line::new("Debug log", "", Does::Opens(Log::Everything)),
+                Line::new("Last object log", "", Does::Opens(Log::LastObject)),
+                Line::new("Open object logs folder", "", Does::Opens(Log::Objects)),
             ],
         ),
         inside(
             "Help",
             vec![
-                Line::new("Read the manual", "F1", Does::Web(MANUAL)),
+                Line::new("User manual", "F1", Does::Web(MANUAL)),
                 Line::new("Keyboard shortcuts", "?", Does::Keys),
                 Line::Rule,
-                act("Test the app", "", Act::Looks(Task::Program)),
-                act("Write a report", "", Act::Looks(Task::Report)),
+                act("Run diagnostics", "", Act::Looks(Task::Program)),
+                act("Save diagnostic report", "", Act::Looks(Task::Report)),
                 Line::new("Report a problem", "", Does::Web(PROBLEM)),
                 Line::Rule,
                 Line::new("What's new", "", Does::Changes),
                 Line::new("Check for updates…", "", Does::CheckForUpdates),
-                Line::new("Download the newest version", "", Does::Web(VERSIONS)),
+                Line::new("View releases on GitHub", "", Does::Web(VERSIONS)),
                 Line::new("About", "", Does::About),
             ],
         ),
@@ -635,6 +635,39 @@ mod tests {
             more(now, vec![], vec![], Line::Rule),
             view(now, Vec::new(), &Picked::default(), [false; 4]),
         ]
+    }
+
+    #[test]
+    fn external_file_actions_keep_their_order_and_availability() {
+        use outside::Act::{Back, Beside, Copies, File, Folder, Style};
+        let actions = |now| {
+            main(now)
+                .into_iter()
+                .find_map(|line| match line {
+                    Line::Inside(title, lines) if title == "Mods and external files" => Some(
+                        lines
+                            .into_iter()
+                            .filter_map(|line| match line {
+                                Line::Does { does, .. } => Some(does),
+                                _ => None,
+                            })
+                            .collect::<Vec<_>>(),
+                    ),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        let mut expected = [File, Folder, Beside, Style, Copies, Back].map(Does::Outside);
+        let mut now = Now { is_modded: true, is_outside: true, has_style: true, ..Now::default() };
+        assert_eq!(actions(now), expected);
+        now.has_style = false;
+        expected[4] = Does::NotNow;
+        assert_eq!(actions(now), expected);
+        now.is_modded = false;
+        expected[2] = Does::NotNow;
+        assert_eq!(actions(now), expected);
+        expected[2..].fill(Does::NotNow);
+        assert_eq!(actions(Now::default()), expected);
     }
 
     #[test]
