@@ -1097,6 +1097,16 @@ other document were left untouched.
    remains useful. Unpack a local mod so its folder contains the manifest and
    data. UNKNOWN for other non-null contexts, downloads, reparse points and live
    activation. No archive was installed or game launched.
+
+   **Profile comment.** Shows (Codex desktop, Astra, Extra High), 2027-01-02
+   traced this reference. Files (Codex desktop, Astra, Extra High), confirmed
+   2027-01-02. The `mod.io` hit in the 117 executable is the profile comment
+   `## Download mods at: https://mod.io/g/anno-117-pax-romana`.
+   The writer at `0x14040b3fd–40d` passes 58 bytes and this string to an
+   indirect write (`41 B8 3A 00 00 00 48 8D 15 ?? ?? ?? ?? 48 8B 09 FF 15`,
+   unique). The error path at `0x14040b425` names `Error writing to %ls`.
+   This establishes a text link only. No download mechanism was verified.
+   The viewer does not use that string to detect archives.
 5. **Game-folder `modinfo.json` at the top of the game folder:** the installed game folder does contain `modinfo.json` (213 bytes, read today): `{ "Anno": 7, "ModID": "anno-117-pax-romana", "Version": "1.0.0", "ModName": {"English": "anno-117-pax-romana"}, "Category": {"English": "Misc"}, "Description": {"English": ""} }` — note it declares `"Anno": 7`, not 8, and its ModID is the game's product id. `0x1404023a0` only joins the Documents mods path with `mod-loader.log`; the readable loader strings `"{}: modinfo.json: {}"` / `"modinfo.json"` belong to `0x14044ba70`/`0x14044ce80`/`0x14045eba0` (per-mod file under `mods/<mod>/modinfo.json`); the `"modinfo.json"` text at `0x14544259a` is the tail of the error message `... Expected "Anno": 8 in modinfo.json` (`0x145442560`), referenced by the 86 KB function `0x147fc16f6` (protected/not understood). No readable loader code reads `<game>/modinfo.json`; its purpose is UNKNOWN / NOT FOUND in readable exe (likely packaging/mod-manager metadata; an old schema `Anno 7` gameplay mod cannot be the loader's own root since the loader requires 8).
 
 ### (b) `modinfo.json` every field read (`0x14045d2e0`; called from `0x14044ce80` on each mod record)
