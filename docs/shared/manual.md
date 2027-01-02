@@ -70,8 +70,9 @@ game, in the game's own groups and with its in-game names.
   file. Select the recording and click *Play*. With the search field out
   of focus, `Space` also toggles playback. In Anno 1800, search for
   `01AARHA_` to browse Aarhant's recordings across languages. Try
-  `2068136402.wem` for an English line from Chapter 1. Opening his
-  `Portrait_angry_talk` animation by itself only moves the portrait.
+  `2068136402.wem` for a neutral line from Chapter 1 or `2067936477.wem`
+  for a line marked negative. That mood maps to `Portrait_angry_talk`.
+  Selecting the animation alone does not start a recording.
 - `Ctrl+K`, or *☰* → *Find anything…*, finds any object or command from anywhere.
 - Favorites (`Ctrl+D`) and the objects you looked at last are on the start screen, each with a picture, and at the top of `Ctrl+K`.
 

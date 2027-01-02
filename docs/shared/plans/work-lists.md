@@ -295,6 +295,24 @@ variant and effort are unknown. All four used their active Codex worktrees.
   workflows and placement times. Checks runs 98 openings and Main runs
   28, six picture cases and the panel tours including the voice search.
   Check the archive contents and review the results before publishing.
+- [x] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+  The scheduled continuation resumed the user's direct session at 23:19
+  Central. Runtime GPT-6, exact variant and effort unknown, user label
+  as above. Files and Checks (Codex desktop, Astra, Extra High), 2027-01-01,
+  verified the two readers in `ec9b3776`, merged as `623b3728`. Main checked
+  the [portrait defaults](../fixes/sound.md#which-aarhant-lines-have-an-authored-angry-talking-expression),
+  all 254 AudioText moods and the CFG sequence IDs. The local recording
+  list can filter the presets. Nine of the 24 direct pairs are negative.
+  The game pairs English file `2067936477.wem` with line 4116. Main did
+  not retrace the readers. Expression overrides and timing remain open.
+- [>] Shows and Checks (Codex desktop, Astra, Extra High), 2027-01-01,
+  found a race when switching Ground during a new Anno 1800 chain request.
+  Main verified that `refreshes_shore` consults the previous scene while
+  the worker and the renderer read Ground separately. Preserve the latest
+  pending chain, reject stale replies, and test both directions, both games
+  and saved layouts. Manual shore placement and the actual coast grid are
+  separate questions. Keep the packaged candidate out of releases while
+  the review and drawing checks remain open.
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.
