@@ -10,6 +10,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+## v0.0.21, 2027-01-01
+
 ### Added
 - Anno 1800 chain layouts can add Small Warehouses. Info lists the
   number of producers that can reach one by road. The log lists their costs.
@@ -78,6 +80,13 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - In Anno 117, 26 default production chains use 13 farms whose fields the
   automatic preview still omits. You can draw the fields on the individual
   farms in build mode. Chain previews do not use these personal layouts.
+
+### Checked
+- In 20 Anno 1800 test layouts, every supported producer could reach a
+  warehouse by road. In the Toys preview on one New World island, all 14
+  producers were in range. The preview left out the coastal Sand Mine.
+- In a saved railway scene, Info found one connection with the track intact
+  and none after the middle join was removed.
 
 ## v0.0.20, 2027-01-01
 

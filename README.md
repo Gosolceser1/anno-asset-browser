@@ -57,7 +57,7 @@ What changed in each version: [the change log](rust/app/CHANGELOG.md).
 ## Where it stands
 
 Daylight keeps moving at 0.1× speed in both games.
-In the source build, painted trees reach the 3D scene and the ground extends
+In v0.0.21, painted trees reach the 3D scene and the ground extends
 under work areas. Anno 1800 roads keep generated trees off their tiles even without carts.
 Newly placed woodcutters grow trees over time. Anno 1800 chains with working
 woods open with them visible. Chain previews check ordinary plots against the
@@ -69,9 +69,9 @@ a warehouse by road. The viewer checks grass and flowers against streets and rai
 Mine slots, actual shores, train dispatch and warehouse stock remain incomplete.
 Try another island's ground from View. Larger scenes can play sounds beyond
 the fourth building. If audio output fails, toggle Play sounds to retry.
-The source build also reads PNG transparency keys. The [benchmark guide](tools/dev/README.md)
+The viewer also reads PNG transparency keys. The [benchmark guide](tools/dev/README.md)
 explains how this affects picture comparisons after v0.0.20.
-The source build restores two inherited Anno 1800 cattle pasture appearances
+This version restores two inherited Anno 1800 cattle pasture appearances
 and identifies missing field boundaries in the Anno 117 chain log.
 See [the 26 affected chains](docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md#which-chains-omit-fields).
 
