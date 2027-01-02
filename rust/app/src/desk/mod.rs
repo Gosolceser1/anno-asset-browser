@@ -2803,6 +2803,7 @@ impl State {
             return self.say(format!("{} was not found on this PC", is(which)));
         }
         if self.which.get() != Some(which) {
+            self.asks_no_more(); // A switch back can reuse exactly the same shelf.
             self.leaves_building();
         }
         let before = self.which.replace(Some(which));

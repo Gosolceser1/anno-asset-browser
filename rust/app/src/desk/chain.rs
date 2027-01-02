@@ -106,11 +106,11 @@ pub fn stands(
     (guid, added): (i64, Added),
     saved: Option<Vec<anno_files::scene::Stand>>,
     number: u32,
+    land: bool,
     reporter: Reporter,
 ) {
     std::thread::spawn(move || {
         let begins = std::time::Instant::now();
-        let land = super::HAS_LAND.load(std::sync::atomic::Ordering::Relaxed);
         let count = saved.as_ref().map(Vec::len);
         let own = if let Some(all) = saved.filter(|_| shelf.which() == Which::Anno1800) {
             // A file may hold either complete or inland geometry, regardless
