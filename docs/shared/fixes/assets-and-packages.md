@@ -2292,6 +2292,63 @@ NOT read by me: the counts in the shipped stamps, the new numbers at set-down, e
 - Full branch meanings of the `0x140b47cb0` entry loops (flags `0x100`, argument 8 values 1/2/3, single vs multi old-source destruction) were only partly read; what is stated above is from the read branches; no game frame or viewer run.
 - No `ComplexOwnerID` in any Anno 1800 `.a7s`/save object record and no owner ID in a saved `BuildingModule` node: **PROVEN for map document** (`0` tags/`612` nodes with only `CultureSlotIndex`) and code-proven for saves (`0x14108b5e0`, `0x140d1a550`); no shipped 1800 `.a7s` was available to test on disk.
 
+### Anno 117 — which farms have a shipped field layout (Job 222 follow-up)
+
+**PROVEN for the installed data sampled, files (Codex desktop, Astra, Extra High),
+2027-01-01.** At revision `cb7ae03c`, 21 of 45 owners have a layout for their
+first CFG. Five others use individual modules. The remaining 19 use 29 field
+modules with folders. The sampled data contains **zero** of those 19 owner
+GUIDs in object records and **zero** of their 29 module GUIDs in polygons,
+even before the reader checks positions, dimensions or owner links.
+
+**Archive coverage.** After `both about Farmfield` and `both about a7t`,
+`anno_research 117 index` counted 496,123 entries including superseded
+versions. The only three saved cities were the benchmark .a8s files. No
+.a7s or default stamp files appeared. The stamp name matches were scripts
+and graphical assets. Effective `Game::names` counts were three .a8s,
+146 .a7m islands and 51 .a7t province templates. No DLC city was excluded
+by the suffix check in `rust/files/src/layouts.rs::cities`.
+
+**Reader check.** A scratch Rust probe used `Owners::read` and counted
+GUIDs at entry to `Standing::object` and `Standing::polygon` in the same
+layout reader. It counted each polygon record before looking for
+`ModuleOwner/ObjectID`, then counted the records retained in `Standing::drawn`.
+The reader requires a usable owner ID and grid, checks row lengths,
+`BoundingRectWS` and `SubTileCount`. A retained ID can still lack a matching
+object. `Standing::layouts` joins by ID and keeps known buildings with
+placed or drawn modules. A layout can have multiple fields.
+
+| City | Polygon records | Retained | Retained without matching object | Layouts |
+| --- | ---: | ---: | ---: | ---: |
+| benchmark | 254 | 109 | 48 | 146 |
+| benchmark1 | 463 | 259 | 28 | 276 |
+| benchmark2 | 1,356 | 450 | 191 | 339 |
+| Total | 2,073 | 818 | 267 | 761 |
+
+**Test case.** `Layouts::of` considers owners sharing a CFG and takes the
+first nonempty source among stamps, cities and islands. Trying every owner
+CFG added no layouts for the missing 19. Roman Celtic Grapes 23723 and its
+field 23743 had no hits. Roman Celtic Wheat 5972 had 59 object records,
+51 polygons for 8425 and 17 layouts. The other 18 missing owners were
+Celtic Barley 2799 and 17 Egyptian or Greco Roman owners. In
+`rust/app/src/chain_scene.rs::furnished` the fallback skips modules with
+folders. Relaxing grid validation cannot supply the absent GUIDs.
+
+**Other sources and limits.** `layouts::islands` excludes Anno 117.
+Its comment “No map of Anno 117 has one” remains unverified beyond the
+sample. The game guard alone establishes only what the viewer reads.
+Reading the game data member directly with `standing` for four campaign
+player islands, the first Celtic and Roman traders, DLC01 Roman medium 01
+and both files for DLC03 valley large 08 gave zero polygons and zero
+known owners in all nine files. No other island was opened.
+The .a7t files comprise three campaign, two event and 46 pool templates.
+The Roman campaign 01 template contained a game session with terrain,
+island and game object managers. Its two object GUIDs were 54652 and
+95121, with no polygons. This verifies one template only.
+**UNKNOWN** for the other 137 islands, 50 templates, unrecognised record
+types and runtime generation. The reasons for each rejected polygon were
+not classified. No renderer or game execution was tested.
+
 ### Job 222 (Anno 117, parent own piece) — how a farm and its fields belong together in Anno 117's own stamps and saves (2026-12-30; installed `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`field`; static only)
 
 **Target:** `docs/shared/fixes/assets-and-packages.md` under `## Job 222` (the Anno 1800 piece is 222A). **Scope:** Anno 117 only; no Anno 1800 value or rule is carried over. Every address is below `0x1478ed000` unless marked protected (`>= 0x1478ed000`, body not read, UNKNOWN). Protected addresses cited in this piece: `0x148282980`, `0x14a29e690`, `0x14b019f98`, `0x14c5528f0`, `0x14e865400`, `0x1511c24c0`; what their bodies do is INFERRED from old notes or UNKNOWN, never PROVEN below boundary.
