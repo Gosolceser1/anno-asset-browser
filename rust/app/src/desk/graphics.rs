@@ -35,9 +35,9 @@ const DOES_1800: [&str; 2] = ["Water", "Shader"];
 
 const READS: &str = "Loading graphics settings…";
 const NO_GAME: &str = "Choose a game first.";
-const RESET: &str = "Restore game settings";
-const START: &str = "Settings apply only to the viewer. Unavailable options are read-only. \
-                     Hover over a setting for details.";
+const RESET: &str = "Restore game quality settings";
+const START: &str = "Restore the game's quality preset and levels in the viewer. \
+                     V-sync is a separate viewer preference. Hover over a setting for details.";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act {
@@ -47,6 +47,7 @@ pub enum Act {
     Row(usize),
     /// Take that one of the row's choices.
     Take(usize, usize),
+    Page(usize),
     Reset,
 }
 
@@ -58,6 +59,8 @@ pub struct GraphicsPanel {
     near: Cell<Option<usize>>,
     /// Which of the menus is shown, and the row whose help is.
     menu: Cell<usize>,
+    page: Cell<usize>,
+    pages: Cell<usize>,
     row: Cell<Option<usize>>,
     /// Where the rows are, by their number in the menu, and the help.
     rows: RefCell<Vec<(usize, Rect)>>,
@@ -116,6 +119,9 @@ fn why_off(option: &str, which: Which) -> Option<&'static str> {
 /// What is not as in the game of a row that works.
 fn remark(option: &str, which: Which) -> Option<&'static str> {
     match (option, which) {
+        (V_SYNC, _) => {
+            Some("V-sync is saved separately. Restoring quality settings keeps this choice.")
+        }
         ("AntiAlias", Which::Anno117) => Some(
             "With game lighting, temporal anti-aliasing (TAA) smooths edges across frames. \
              Studio lighting and plain materials use the highest sample count supported by \
@@ -140,6 +146,11 @@ fn is_seen(row: &Row, own: &Graphics) -> bool {
     row.condition.is_empty()
         || row.kind == Shape::Headline
         || own.number(&row.option).is_some_and(|own| own > 0.0)
+}
+
+/// Reserve the footer and its margins before fitting whole rows.
+fn rows_per_page(height: i32, top: i32, high: i32) -> usize {
+    ((height - top - high - 2 * PAD) / (high + GAP)).max(1) as usize
 }
 
 impl GraphicsPanel {
@@ -221,6 +232,8 @@ impl State {
         own.parts.take();
         own.rows.take();
         own.near.set(None);
+        own.row.set(None);
+        own.page.set(0);
         if let Some(window) = own.window.take() {
             forgets_state(window);
             DestroyWindow(window);
@@ -229,11 +242,23 @@ impl State {
 
     /// A key while the panel has them; whether it was one of its own.
     pub(super) fn keys_of_graphics(&self, root: Pointer, key: usize) -> bool {
-        let is_own = self.graphics.window.get() == Some(root) && key == ESCAPE;
-        if is_own {
-            self.shuts_graphics();
+        if self.graphics.window.get() != Some(root) {
+            return false;
         }
-        is_own
+        match key {
+            ESCAPE => self.shuts_graphics(),
+            super::PAGE_UP | super::PAGE_DOWN => self.turns_settings(key == super::PAGE_DOWN),
+            _ => return false,
+        }
+        true
+    }
+
+    fn turns_settings(&self, next: bool) {
+        let page = self.graphics.page.get();
+        let to = if next { page + 1 } else { page.saturating_sub(1) };
+        if page != to && to < self.graphics.pages.get() {
+            self.does_graphics(Act::Page(to));
+        }
     }
 
     pub(super) fn does_graphics(&self, act: Act) {
@@ -241,6 +266,13 @@ impl State {
         match act {
             Act::Menu(number) => {
                 own.menu.set(number);
+                own.page.set(0);
+                own.row.set(None);
+                self.lays_graphics();
+            }
+            Act::Page(page) => {
+                own.page.set(page);
+                own.near.set(None);
                 own.row.set(None);
                 self.lays_graphics();
             }
@@ -353,18 +385,26 @@ impl State {
     /// Put all of it in its place, and make the window as large as that.
     fn lays_graphics(&self) {
         let own = &self.graphics;
-        let letters = own.letters.borrow();
-        let (Some(letters), Some(window)) = (letters.as_ref(), own.window.get()) else { return };
+        let borrowed = own.letters.borrow();
+        let (Some(letters), Some(window)) = (borrowed.as_ref(), own.window.get()) else { return };
         let shelf = self.shelf();
         let none = if self.which.get().is_some() { READS } else { NO_GAME };
         let menus = shelf.as_ref().map_or(Err(none.into()), |own| self.menus_of(own));
         let title = shelf.as_ref().map_or(String::new(), |own| format!(" of {}", is(own.which())));
         let title = format!("Graphics settings{title}");
         let mut inside = Rect::default();
+        let (mut whole, mut before) = (Rect::default(), Rect::default());
+        GetWindowRect(window, &mut whole);
+        GetClientRect(window, &mut before);
+        let free = screen_of(window).free;
+        let frame_x = whole.right - whole.left - before.right;
+        let frame_y = whole.bottom - whole.top - before.bottom;
+        let width = free.right - free.left - frame_x;
+        let height = free.bottom - free.top - frame_y;
         match (shelf, menus) {
             (Some(shelf), Ok(menus)) => {
                 own.menu.set(own.menu.get().min(menus.len() - 1));
-                inside = self.lays_rows(&shelf, &menus, letters);
+                inside = self.lays_rows(&shelf, &menus, letters, width, height);
             }
             (_, why) => {
                 let why = why.err().unwrap_or_default();
@@ -375,24 +415,31 @@ impl State {
                 let kind = Kind::Label(Font::Usual, self.theme().text, Side::Left);
                 own.parts.replace(vec![Part::new(place, kind, why, None)]);
                 own.rows.take();
+                own.pages.set(0);
                 own.help.set(Rect::default());
             }
         }
         {
-            let (mut whole, mut before) = (Rect::default(), Rect::default());
-            GetWindowRect(window, &mut whole);
-            GetClientRect(window, &mut before);
-            let across = inside.right + (whole.right - whole.left) - before.right;
-            let down = inside.bottom + (whole.bottom - whole.top) - before.bottom;
-            let how = 0x2 | NO_ACTIVATE_NO_ORDER; // SWP_NOMOVE
-            SetWindowPos(window, null_mut(), 0, 0, across, down, how);
+            let across = inside.right + frame_x;
+            let down = inside.bottom + frame_y;
+            let x = whole.left.min(free.right - across).max(free.left);
+            let y = whole.top.min(free.bottom - down).max(free.top);
+            drop(borrowed);
+            SetWindowPos(window, null_mut(), x, y, across, down, NO_ACTIVATE_NO_ORDER);
             labels(window, &title);
         }
         own.redraws();
     }
 
     /// The menu that is chosen, row by row, and the help beside it; how large that is.
-    fn lays_rows(&self, shelf: &Arc<Shelf>, menus: &[Menu], letters: &Letters) -> Rect {
+    fn lays_rows(
+        &self,
+        shelf: &Arc<Shelf>,
+        menus: &[Menu],
+        letters: &Letters,
+        width: i32,
+        height: i32,
+    ) -> Rect {
         let (own, theme) = (&self.graphics, self.theme());
         let wide_of = |text: &str| letters.wide(text, Font::Usual);
         // As wide as the widest of all menus: the window does not jump from one to the other.
@@ -445,11 +492,20 @@ impl State {
             };
             Some((kind, text, does))
         };
+        let per_page = rows_per_page(height, top, high);
+        let start = top;
         let is_changed = with(shelf, |settings| {
-            for (number, one) in menus[own.menu.get()].rows.iter().enumerate() {
-                if !is_seen(one, settings) {
-                    continue;
-                }
+            let visible: Vec<_> = menus[own.menu.get()]
+                .rows
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| is_seen(row, settings))
+                .collect();
+            let pages = visible.len().div_ceil(per_page).max(1);
+            own.pages.set(pages);
+            let page = own.page.get().min(pages - 1);
+            own.page.set(page);
+            for (number, one) in visible.into_iter().skip(page * per_page).take(per_page) {
                 let place = Rect { left: PAD, top, right, bottom: top + high };
                 match row((number, one), settings) {
                     Some((kind, text, does)) => {
@@ -468,15 +524,43 @@ impl State {
             }
             !settings.is_as_in_game()
         });
+        if own.pages.get() > 1 {
+            top = start + per_page as i32 * (high + GAP);
+        }
         let does = if is_changed { Does::Graphics(Act::Reset) } else { Does::NotNow };
         let wide = wide_of(RESET) + 2 * PAD;
         let place = Rect { left: PAD, top: top + PAD, right: PAD + wide, bottom: top + PAD + high };
         parts.push(Part::new(place, Kind::Button, RESET, Some(does)));
-        let (from, to) = (right + 2 * PAD, right + 2 * PAD + letters.scaled(HELP));
-        own.help.set(Rect { left: from, top: PAD, right: to, bottom: place.bottom });
+        let pages = own.pages.get();
+        let mut end = right.max(place.right);
+        if pages > 1 {
+            let page = own.page.get();
+            let mut x = place.right + PAD;
+            for (text, target, kind) in [
+                ("‹".to_string(), page.checked_sub(1), Kind::Button),
+                (
+                    format!("{} / {pages}", page + 1),
+                    None,
+                    Kind::Label(Font::Usual, theme.text, Side::Middle),
+                ),
+                ("›".to_string(), (page + 1 < pages).then_some(page + 1), Kind::Button),
+            ] {
+                let right = x + (wide_of(&text) + PAD).max(high);
+                let rect = Rect { left: x, right, ..place };
+                let does = target.map_or(Does::NotNow, |p| Does::Graphics(Act::Page(p)));
+                parts.push(Part::new(rect, kind, text, Some(does)));
+                end = end.max(right);
+                x = right + GAP;
+            }
+        }
+        let from = end + 2 * PAD;
+        let to = (from + letters.scaled(HELP)).min(width - PAD);
+        let help =
+            (to > from).then_some(Rect { left: from, top: PAD, right: to, bottom: place.bottom });
+        own.help.set(help.unwrap_or_default());
         own.parts.replace(parts);
         own.rows.replace(rows);
-        Rect { left: 0, top: 0, right: to + PAD, bottom: place.bottom + PAD }
+        Rect { left: 0, top: 0, right: to.max(end) + PAD, bottom: place.bottom + PAD }
     }
 
     fn draws_graphics(&self, device: Pointer, inside: Rect) {
@@ -513,7 +597,10 @@ impl State {
         if let Some(own) = which.and_then(says) {
             writes(own, Font::Usual, theme.soft);
         }
-        let size = letters.scaled(PICTURE);
+        let size = letters.scaled(PICTURE).min(help.right - help.left).min(help.bottom - top);
+        if size <= 0 {
+            return;
+        }
         if let Some(shelf) = self.shelf()
             && let Some(icon) = self.icons.give(&shelf, &row.picture, size)
         {
@@ -541,6 +628,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         PAINT => paints(window, |device, inside| state.draws_graphics(device, inside)),
         PAINT_BACKGROUND => return 1,
         MOUSE_MOVE => own.nears(x, y),
+        WHEEL => state.turns_settings(((word >> 16) as i16) < 0),
         LEFT_DOWN | DOUBLE_CLICK => {
             SetFocus(window);
             if let Some(act) = own.act(x, y) {
@@ -558,6 +646,32 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_work_areas_keep_the_reset_and_every_row_accessible() {
+        for (height, high, count, menus) in [(700, 37, 17, 1), (480, 25, 27, 2), (1080, 25, 17, 1)]
+        {
+            let top = PAD + if menus > 1 { high + PAD } else { 0 };
+            let page = rows_per_page(height, top, high);
+            let rows: Vec<_> = (0..count).collect();
+            let pages: Vec<_> = rows.chunks(page).collect();
+            assert_eq!(pages.len() > 1, height < 1080);
+            for visible in pages {
+                assert!(top + visible.len() as i32 * (high + GAP) + 2 * PAD + high <= height);
+            }
+        }
+    }
+
+    #[test]
+    fn quality_reset_excludes_the_viewer_sync_preference() {
+        for game in [Which::Anno1800, Which::Anno117] {
+            assert!(remark(V_SYNC, game).unwrap().contains("saved separately"));
+            assert_eq!(
+                reload_levels(game, |_| None),
+                reload_levels(game, |name| (name == V_SYNC).then_some(1.0))
+            );
+        }
+    }
 
     #[test]
     fn what_works_and_what_says_why_not() {
