@@ -1146,6 +1146,19 @@ reader `0x142a8ffe0`).
     the properties file is parsed there and `templates.xml` (kind 1) is queued
     next; that chain is not proven in plain code (the plain caller only queues
     kind 0 with path `+0xb8`). Any other kind falls through returning `kind-3`.
+    **Correction, Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-01.**
+    `44 8B 42 50` loads **R8D**, then `0x142a332db` copies it to EAX.
+    The kind 0 jump at `0x142a33359` uses `0x142a33380` to reach the protected
+    part. At `0x14c8ccb31–b3b` (protected part) loader+0x40's data and the buffer
+    and length enter the jump at `0x142a2e5a0`. On parse success, in the protected
+    part `0x14c8a6d22–d34` calls the data+0x148 defaults object's slot 1 with
+    data+8. Vtable `0x145687a00` selects `0x142a30b30`, which jumps to
+    `0x14c8c13f0` (protected part, find by Properties and the 1057-key loop).
+    Back in the kind 0 handler, `0x14c8ccd4c–d95` (protected part) reads the
+    templates path from loader+0xd8, sets R9D to 1 and calls the request queue.
+    The kind 1 path `0x142a33333–345` sends buffer, length and a false flag to
+    `0x142a33610`. See [D317 effective owner](rendering/ANNO117-06-ATMOSPHERE.md#d317-effective-owner-and-omitted-strengths-for-the-three-shipped-ash-phases)
+    for the resulting parent chain. The viewer does not use this dispatch.
   - kind 1 → `0x142a33610(loader, buf, len, 0)`.
   - kind 2 or 3 → `0x142a339e0(loader, buf, len, job, kind==2)`.
   - kind 4 → `0x142a33610(loader, buf, len, 1)` (scenario file).
