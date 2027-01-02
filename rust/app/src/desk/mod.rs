@@ -600,7 +600,6 @@ struct State {
     has_images: Cell<bool>,
     /// The picture that Blender made: of which object, and its file; and whether it is on show.
     still: RefCell<Still<Shelf>>,
-    sees_still: Cell<bool>,
     /// The camera is so far away that nothing of the object is drawn.
     is_gone: Cell<bool>,
     /// The pictures of the list are seen instead of the object.
@@ -1032,7 +1031,6 @@ impl Desk {
             asks_images,
             has_images: Cell::new(false),
             still: RefCell::default(),
-            sees_still: Cell::new(false),
             is_gone: Cell::new(false),
             has_thumbs: Cell::new(false),
             has_text: Cell::new(None),
@@ -1853,7 +1851,6 @@ impl State {
         self.has_text.set(None);
         self.has_thumbs.set(false);
         self.has_images.set(true);
-        self.sees_still.set(true);
         self.page.set(Page::Assets);
         self.lay_out();
     }
@@ -2121,7 +2118,6 @@ impl State {
         if let (Some(files), Some(own)) = (found, object.as_ref())
             && let Some(shelf) = self.shelf_of(own.which)
         {
-            self.sees_still.set(false);
             self.images.enlarges((shelf, &self.asks_images), &own.file, files);
             self.has_images.set(true);
         }
@@ -2280,7 +2276,7 @@ impl State {
                 shelf.as_ref().and_then(|shelf| self.icons.give(shelf, &own.lead.icon, bars::ICON));
             let still = self.still.borrow();
             let still = shelf.as_ref().and_then(|source| still.for_asset(source, &own.file));
-            let still = still.map(|_| self.sees_still.get() && self.sees_pictures());
+            let still = still.map(|_| self.images.is_still() && self.sees_pictures());
             let sees_still = still == Some(true);
             let has_images = self.sees_pictures() && !sees_still;
             let is_open = (self.is_listed.get(), self.sees_info(), has_images);
@@ -2911,7 +2907,6 @@ impl State {
         self.has_text.set(None);
         self.has_images.set(false);
         self.has_thumbs.set(false);
-        self.sees_still.set(false);
         self.still.take();
         self.about.forgets();
         self.images.forgets();
@@ -3367,7 +3362,6 @@ impl State {
         self.step.take();
         self.has_images.set(false);
         self.has_thumbs.set(false);
-        self.sees_still.set(false);
         let which = shelf.which();
         if lead.section == leads::OTHERS {
             lead.name = leads::called(&shelf, &file);
@@ -4545,7 +4539,6 @@ impl State {
             }
             Does::Still => self.shows_still(),
             Does::Images => {
-                self.sees_still.set(false);
                 // From one of the list back to all of them, else to those of the object.
                 self.has_text.set(None);
                 if !(self.images.leaves() && self.has_thumbs.get()) {

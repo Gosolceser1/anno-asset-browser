@@ -237,6 +237,8 @@ pub struct Images {
     shown_at: Cell<Rect>,
     /// They are the textures of a part of that object; "": of none. One is always seen alone.
     of_part: RefCell<String>,
+    /// Only the current full image can select the Blender render tab.
+    still: Cell<bool>,
     /// How many cards stand side by side, and where: the top of the first row, the height of
     /// one, and the room.
     grid: Cell<(usize, i32, i32, Rect)>,
@@ -423,7 +425,11 @@ impl Images {
     /// The picture that Blender made of *cfg*, from the disk; false: it does not read.
     pub fn shows_still(&self, which: Which, cfg: &str, file: &Path) -> bool {
         let bytes = std::fs::read(file).unwrap_or_default();
-        let Some((size, pixels)) = any(&bytes, WHOLE as usize) else { return false };
+        self.decode_still(which, cfg, file, &bytes)
+    }
+
+    fn decode_still(&self, which: Which, cfg: &str, file: &Path, bytes: &[u8]) -> bool {
+        let Some((size, pixels)) = any(bytes, WHOLE as usize) else { return false };
         let name = file.display().to_string().replace('\\', "/");
         // No file is so called.
         self.begins(which, &format!("a still picture: {name}"), String::new());
@@ -436,8 +442,13 @@ impl Images {
         let (pixels, why) = (Some(pixels), String::new());
         let picture = Picture { file: name.clone(), size, pixels, why, from };
         self.whole.replace(Some(Card { picture: Some(picture), ..Card::new(name) }));
+        self.still.set(true);
         self.zoom.another();
         true
+    }
+
+    pub fn is_still(&self) -> bool {
+        self.still.get()
     }
 
     /// One texture of a part is on show.
@@ -554,6 +565,7 @@ impl Images {
 
     /// Back to all of them; false: they were there already.
     pub fn leaves(&self) -> bool {
+        self.still.set(false);
         self.whole.take();
         self.next.take();
         if !self.of_part.take().is_empty() {
@@ -850,6 +862,34 @@ impl Images {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn switching_from_a_still_to_thumbnails_drops_its_tab_and_back_target() {
+        let bytes = anno_files::png::packed(&[0, 1, 2, 255], 1, 4).unwrap();
+        let file = Path::new("render.png");
+        for game in [Which::Anno117, Which::Anno1800] {
+            let images = Images::default();
+            assert!(images.decode_still(game, "a.cfg", file, &bytes));
+            assert!(images.is_still() && images.is_of_part());
+            let old = images.of.borrow().clone();
+            // Thumbnails begins a list before its async names arrive.
+            let list = "the list: b.dds";
+            images.begins(game, list, title(1, 1));
+            assert!(!images.is_still() && !images.is_of_part());
+            assert!(images.path().is_none());
+            images.hears(list, Found::Names(vec!["b.dds".into()]));
+            images.hears(&old, Found::Names(vec!["old.dds".into()]));
+            assert_eq!(images.files(), ["b.dds"]);
+            assert!(!images.decode_still(game, "a.cfg", file, &[]));
+            assert_eq!(images.files(), ["b.dds"]);
+            assert!(images.decode_still(game, "a.cfg", file, &bytes));
+            images.hears(list, Found::Names(vec!["late.dds".into()]));
+            assert_eq!(images.files(), ["render.png"]);
+            assert!(!images.leaves());
+            assert!(!images.is_still() && !images.is_of_part());
+            assert!(images.alone().is_none());
+        }
+    }
 
     #[test]
     fn returning_to_the_same_image_path_starts_fresh_after_a_shelf_change() {
