@@ -488,18 +488,27 @@ impl Shelf {
         goes: &[(Actor, Place)],
         picks: Picks,
     ) -> Result<Model, String> {
-        self.edited_scene(stands, (streets, trees), &[], goes, picks)
+        self.edited_scene(stands, (streets, trees, None), &[], goes, picks)
     }
 
     /// The same, retaining which sites started bare in Build across scene refreshes.
     pub fn edited_scene(
         &self,
         stands: &[Stand],
-        (streets, trees): (&Tiles, &Trees),
+        (streets, trees, joins): (&Tiles, &Trees, Option<&anno_files::scene::Joins>),
         fresh: &[Option<f64>],
         goes: &[(Actor, Place)],
         picks: Picks,
     ) -> Result<Model, String> {
+        let tracks = if streets.is_empty() || self.game.which != Which::Anno1800 || picks.is_ruin {
+            None
+        } else if let Some(Streets::Anno1800(own)) = self.streets() {
+            streets::tracks(own, stands, streets, joins, &self.game)
+        } else {
+            None
+        };
+        let streets = tracks.as_ref().map_or(streets, |own| &own.tiles);
+        let joins = tracks.as_ref().map(|own| &own.joins).or(joins);
         let one = |own: &Stand| {
             let opening = cast::opening(&own.cfg, &self.game, &self.catalogue);
             (own.clone(), opening)
@@ -525,7 +534,8 @@ impl Shelf {
                 });
                 comes
             });
-            Model::of_scene(&self.game, &all, &goes, picks, land, self.lays(stands, streets, grown))
+            let laid = self.lays(stands, streets, joins, grown);
+            Model::of_scene(&self.game, &all, &goes, picks, land, laid)
         })?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
@@ -556,8 +566,14 @@ impl Shelf {
     }
 
     /// The streets, and the *trees* that stand beside them. None: there are neither.
-    fn lays(&self, stands: &[Stand], tiles: &Tiles, trees: &[Mount]) -> Option<streets::Laid> {
-        let mut found = self.lays_streets_beside(stands, tiles);
+    fn lays(
+        &self,
+        stands: &[Stand],
+        tiles: &Tiles,
+        joins: Option<&anno_files::scene::Joins>,
+        trees: &[Mount],
+    ) -> Option<streets::Laid> {
+        let mut found = self.lays_streets_beside(stands, tiles, joins);
         if !trees.is_empty() {
             found.get_or_insert_default().stands.extend_from_slice(trees);
         }
@@ -566,7 +582,7 @@ impl Shelf {
 
     /// None: there are none, or it is told why not.
     pub fn lays_streets(&self, tiles: &Tiles) -> Option<streets::Laid> {
-        self.lays_streets_beside(&[], tiles)
+        self.lays_streets_beside(&[], tiles, None)
     }
 
     /// The same street definitions serve the work areas and the picture.
@@ -579,14 +595,19 @@ impl Shelf {
     }
 
     /// The same with what Anno 117 lays between them and the houses that *stand* there.
-    fn lays_streets_beside(&self, stands: &[Stand], tiles: &Tiles) -> Option<streets::Laid> {
+    fn lays_streets_beside(
+        &self,
+        stands: &[Stand],
+        tiles: &Tiles,
+        joins: Option<&anno_files::scene::Joins>,
+    ) -> Option<streets::Laid> {
         if tiles.is_empty() {
             return None;
         }
         let own = self.streets()?;
         let is_117 = self.game.which == Which::Anno117;
         let built = if is_117 { on_ground::built(self, stands) } else { Vec::new() };
-        let own = own.lay_beside(tiles, Some(&streets::joins_of(tiles)), &built, &self.game);
+        let own = own.lay_beside(tiles, joins, &built, &self.game);
         own.notes.iter().for_each(|own| say(&format!("NOT DRAWN: {own}")));
         Some(own)
     }

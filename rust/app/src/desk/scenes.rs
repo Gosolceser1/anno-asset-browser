@@ -58,7 +58,7 @@ pub enum Act {
 /// The objects of a scene, all of one game, and the streets between them.
 type Scene = (Which, Vec<Stand>, Floor, Vec<Option<f64>>);
 /// The streets and the trees between them.
-pub type Floor = (Laid, Planted);
+pub type Floor = (Laid, Planted, Option<anno_files::scene::Joins>);
 
 /// What was there before a change.
 struct Before {
@@ -106,6 +106,8 @@ pub(super) struct Carts {
 /// A chain of the build menu that is the scene, as long as nothing of it is changed.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Chain {
+    /// Scene-only switch. Keep the user's single-object field selection intact.
+    area: Option<bool>,
     name: String,
     lacks: Vec<String>,
     /// The kind of the building in its middle, when nothing of the game says it.
@@ -128,7 +130,7 @@ impl Chain {
             }
         }
         let guess = said.iter().find_map(|own| own.strip_prefix(GUESSED)).map(str::to_owned);
-        Self { name, lacks: all, guess, asked: None }
+        Self { name, lacks: all, guess, asked: None, area: None }
     }
 }
 
@@ -141,6 +143,25 @@ pub(super) fn short(which: Which) -> &'static str {
 }
 
 impl Scenes {
+    pub(super) fn area(&self) -> Option<bool> {
+        self.chain.borrow().as_ref()?.area
+    }
+
+    pub(super) fn sets_area(&self, on: bool) {
+        if let Some(chain) = self.chain.borrow_mut().as_mut() {
+            chain.area = Some(on);
+        }
+    }
+
+    pub(super) fn with(&self, otherwise: super::farms::With) -> super::farms::With {
+        use super::farms::With;
+        match self.area() {
+            Some(true) => With::Area,
+            Some(false) => With::Nothing,
+            None => otherwise,
+        }
+    }
+
     pub(super) fn chain(&self) -> Option<Chain> {
         self.chain.borrow().clone()
     }
@@ -543,7 +564,7 @@ impl State {
             fresh: self.scenes.fresh(which),
             carts: self.scenes.carts(),
             is_wider,
-            with: super::farms::With::of(&self.now.get().wishes),
+            with: self.scenes.with(super::farms::With::of(&self.now.get().wishes)),
         });
     }
 
@@ -590,7 +611,7 @@ impl State {
     fn hears_loaded_chain(
         &self,
         shelf: &Shelf,
-        (chain, (all, (streets, trees))): ((i64, Added), (Vec<Stand>, Floor)),
+        (chain, (all, (streets, trees, joins))): ((i64, Added), (Vec<Stand>, Floor)),
         (name, read): (String, Result<(Whole, Laid), String>),
     ) {
         let read = read.and_then(|own| {
@@ -602,10 +623,11 @@ impl State {
         // A file of before the streets were kept has none: then the chain has its own.
         let its = read.as_ref().ok().filter(|_| streets.is_empty());
         let streets = its.map_or(streets, |own| own.1.clone());
-        self.scenes.takes_all(shelf.which(), all, (streets, trees), LOADS);
+        self.scenes.takes_all(shelf.which(), all, (streets, trees, joins), LOADS);
         match read {
             Ok((own, _)) => {
-                let its = Chain { asked: Some(chain), ..Chain::of(name, &own.said) };
+                let area = crate::areas::chain_area(shelf, &own.stands);
+                let its = Chain { asked: Some(chain), area, ..Chain::of(name, &own.said) };
                 self.scenes.chain.replace(Some(its));
                 let carts = Carts { goes: own.goes, tour: own.tour };
                 self.scenes.carts.replace(Some(Arc::new(carts)));
@@ -637,10 +659,11 @@ impl State {
             Err(why) => return self.say(format!("The chain cannot be shown: {why}")),
         };
         let is_chain = !name.ends_with(BESIDE);
+        let area = is_chain.then(|| crate::areas::chain_area(&shelf, &stands)).flatten();
         self.rounds.set(!is_chain);
         let what = if is_chain { format!("Show the chain {name}") } else { name.clone() };
-        self.scenes.takes_all(shelf.which(), stands, (streets, Planted::new()), &what);
-        let its = Chain { asked: chain, ..Chain::of(name, &said) };
+        self.scenes.takes_all(shelf.which(), stands, (streets, Planted::new(), None), &what);
+        let its = Chain { asked: chain, area, ..Chain::of(name, &said) };
         self.scenes.chain.replace(Some(its));
         self.scenes.carts.replace(Some(Arc::new(Carts { goes, tour })));
         self.shows_scene(true);
@@ -695,7 +718,7 @@ impl State {
         }
         let chain = self.scenes.chain().and_then(|own| own.asked);
         let game = short(which).into();
-        let (streets, trees) = self.floor();
+        let (streets, trees, joins) = self.floor();
         let now = self.scene_time();
         let ages = self
             .scenes
@@ -704,7 +727,7 @@ impl State {
             .enumerate()
             .filter_map(|(at, start)| Some((at, (now - start?).max(0.0))))
             .collect();
-        let own = Kept { game, stands, ages, chain, streets, trees, joins: None };
+        let own = Kept { game, stands, ages, chain, streets, trees, joins };
         match std::fs::write(&to, own.text()) {
             Ok(()) => self.saved("Scene saved", &to),
             Err(why) => self.tells("The scene was not saved", &format!("{}: {why}", to.display())),
@@ -721,7 +744,7 @@ impl State {
         };
         let read = std::fs::read_to_string(&file);
         let read = read.map_err(|own| format!("{}: {own}", file.display()));
-        let Kept { game, stands: mut all, ages, chain, streets, trees, .. } =
+        let Kept { game, stands: mut all, ages, chain, streets, trees, joins } =
             match read.and_then(|own| Kept::read(&own)) {
                 Ok(own) => own,
                 Err(why) => return self.tells("The scene was not opened", &why),
@@ -760,7 +783,7 @@ impl State {
             own.cfg = named(which, &own.cfg, |name| shelf.game.has(name));
         }
         let Some(chain) = chain else {
-            self.scenes.records(which, all, (streets, trees), LOADS, fresh);
+            self.scenes.records(which, all, (streets, trees, joins), LOADS, fresh);
             return self.shows_scene(true);
         };
         let chains = {
@@ -768,13 +791,32 @@ impl State {
             let own = known.iter().find(|own| own.0 == which).and_then(|own| own.1.as_ref());
             own.and_then(|own| own.as_ref().ok()).cloned()
         };
-        self.lays_chain(shelf, chains, chain, Some((all, (streets, trees))));
+        self.lays_chain(shelf, chains, chain, Some((all, (streets, trees, joins))));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chain_can_show_its_woods_without_changing_the_field_view() {
+        use super::super::farms::With;
+        let scenes = Scenes::default();
+        for current in [With::Nothing, With::Modules, With::Laid, With::Area] {
+            assert_eq!(scenes.with(current), current);
+            let mut chain = Chain::of("chain".into(), &[]);
+            chain.area = Some(true);
+            scenes.chain.replace(Some(chain));
+            assert_eq!(scenes.with(current), With::Area);
+            scenes.sets_area(false);
+            assert_eq!(scenes.with(current), With::Nothing);
+            scenes.sets_area(true);
+            assert_eq!(scenes.with(current), With::Area);
+            scenes.ends_chain();
+            assert_eq!(scenes.with(current), current);
+        }
+    }
 
     #[test]
     fn what_changes_nothing_is_no_step_to_undo() {
@@ -786,7 +828,7 @@ mod tests {
         assert_eq!(own.before.borrow().len(), 1);
         assert_eq!(own.last(Which::Anno1800), None);
         // A street between them is one, and goes with the scene.
-        let floor = (Laid::from([([2, 2], 7)]), Planted::from([([6, 2], 8)]));
+        let floor = (Laid::from([([2, 2], 7)]), Planted::from([([6, 2], 8)]), None);
         let stands = own.stands(game);
         own.takes_all(game, stands.clone(), floor.clone(), "Build");
         assert_eq!((own.before.borrow().len(), own.floor(game)), (2, floor.clone()));
@@ -830,7 +872,7 @@ mod tests {
             let more = vec![new, old.clone(), Stand { x: 20.0, ..old }];
             scenes.edits(game, more.clone(), floor.clone(), "Build", Some(51.));
             assert_eq!(scenes.fresh(game), [first, None, first]);
-            let painted = (Laid::new(), Planted::from([([6, 2], 8)]));
+            let painted = (Laid::new(), Planted::from([([6, 2], 8)]), None);
             scenes.edits(game, more.clone(), painted, "Plant", Some(93.));
             assert_eq!(scenes.fresh(game), [first, None, first]);
             scenes.takes_all(game, more, floor, LOADS);
@@ -847,15 +889,15 @@ mod tests {
             let scenes = Scenes::default();
             let stands = vec![Stand { cfg: "house.cfg".into(), ..Stand::default() }];
             let planted = Planted::from([([6, 2], 8), ([10, 2], 9)]);
-            let before = (Laid::new(), planted.clone());
+            let before = (Laid::new(), planted.clone(), None);
             scenes.takes_all(game, stands.clone(), before.clone(), "Plant");
             let off = [0.0; 2];
             let road = Laid::from([([6, 2], 7)]);
             let streets = Streets::new(&road, off);
             let mut trees = Trees::new(&scenes.floor(game).1, off);
             trees.leaves(&streets.there().collect());
-            scenes.takes_all(game, stands, (streets.laid(off), trees.planted(off)), "Street");
-            assert_eq!(scenes.floor(game), (road, Planted::from([([10, 2], 9)])));
+            scenes.takes_all(game, stands, (streets.laid(off), trees.planted(off), None), "Street");
+            assert_eq!(scenes.floor(game), (road, Planted::from([([10, 2], 9)]), None));
             assert_eq!(scenes.before.borrow().last().unwrap().scene.2, before);
         }
     }

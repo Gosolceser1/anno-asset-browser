@@ -53,6 +53,8 @@ pub struct Way {
 #[derive(Default)]
 pub struct Streets {
     own: Quays,
+    /// Names requested from a building's .ifo by its logistic node.
+    pub sockets: Option<(String, Vec<String>)>,
     work_blocks: HashMap<i64, bool>,
     /// The rim of a cell, as a part of the cell. None: NOT FOUND.
     rim: Option<f64>,
@@ -109,6 +111,27 @@ impl Street {
     }
 }
 
+// CLogisticNode loads the base name and the prefix, then appends the loop index.
+// See ground-water-and-placement.md, Rails inside buildings. Verify the two loads,
+// the initializer and the inclusive loop bound before reading either name.
+fn sockets(program: &Program) -> Option<(String, Vec<String>)> {
+    let string = |at, signature, start: usize| {
+        let (at, bytes) = program.located(at, signature)?;
+        let jump = i32::from_le_bytes(bytes.get(start..start + 4)?.try_into().ok()?);
+        program.text((at + start as u64 + 4).checked_add_signed(i64::from(jump))?)
+    };
+    let base = string(0x1_410F_1CA2, "48 8d 05 ?? ?? ?? ?? 48 89 44 24 40 4c 8d 44 24 40", 3)?;
+    let prefix = string(0x1_410F_2190, "f2 0f 10 05 ?? ?? ?? ?? f2 0f 11 45 bf 0f b6 05", 4)?;
+    let (zero, _) = program.located(0x1_410F_2153, "45 33 ff")?;
+    let (init, first) = program.located(0x1_410F_2163, "48 89 81 c8 00 00 00 41 8d 7f ??")?;
+    let (_, last) = program.located(0x1_410F_2324, "ff c7 83 ff ?? 7f 4c e9 40 fe ff ff")?;
+    let range = first[10]..=last[4];
+    if init.checked_sub(zero)? != 0x10 || range.is_empty() {
+        return None;
+    }
+    Some((base, range.map(|number| format!("{prefix}{number}")).collect()))
+}
+
 impl Streets {
     /// From assets.xml, the *text*. None: not readable.
     pub fn read(text: &[u8], game: &Game) -> Option<Self> {
@@ -136,7 +159,30 @@ impl Streets {
         }
         own.fills(inherited::default(&rest, "defaultvalues", "street"));
         let rim = program.as_ref().and_then(rim);
-        Some(Self { own, work_blocks, rim })
+        let sockets = program.as_ref().and_then(sockets);
+        Some(Self { own, work_blocks, rim, sockets })
+    }
+
+    /// A track or crossing that is actually drawn on the map.
+    pub fn is_rail(&self, guid: i64) -> bool {
+        self.own.streets.get(&guid).is_some_and(Street::is_laid_rail)
+    }
+
+    /// Carry the track's regional picture into the building, without copying a road
+    /// or pipe crossing into it. Ambiguous definitions give no answer.
+    pub fn plain_rail(&self, guid: i64) -> Option<i64> {
+        let rail = self.own.streets.get(&guid).filter(|own| own.is_laid_rail())?;
+        let plain = |own: &Street| !own.crosses.is_road && !own.crosses.is_pipe;
+        if plain(rail) {
+            return Some(guid);
+        }
+        let mut matches = self
+            .own
+            .streets
+            .iter()
+            .filter(|(_, own)| own.cfg == rail.cfg && own.is_laid_rail() && plain(own));
+        let found = *matches.next()?.0;
+        matches.next().is_none().then_some(found)
     }
 
     /// Anno 1800 free-area productivity rejects a street unless it is a ground decal.
