@@ -38,23 +38,18 @@ type Tool = (&'static str, &'static str, &'static str, Task);
 /// A button that is only there with "More tools".
 type More = (&'static str, Task);
 const CHECKS: [Tool; 4] = [
-    ("Game files", "Check archive completeness and readability.", "Verify", Task::Game),
-    (
-        "Patch changes",
-        "Save an HTML report with before and after images.",
-        "Report…",
-        Task::Patched,
-    ),
-    ("Extracted files", "Compare a folder with the installed game.", "Verify…", Task::Folder),
-    ("Extracted folders", "Find added, changed and removed files.", "Compare…", Task::Folders),
+    ("Game files", "Check for unreadable archives.", "Verify", Task::Game),
+    ("Patch changes", "Save a visual HTML report.", "Report…", Task::Patched),
+    ("Extracted files", "Compare with installed files.", "Verify…", Task::Folder),
+    ("Extracted folders", "Compare folder contents.", "Compare…", Task::Folders),
 ];
 const REPAIRS: [Tool; 2] = [
-    ("App diagnostics", "Check tools, game paths, graphics and sound.", "Run", Task::Program),
-    ("Diagnostic report", "Save app details, settings and recent activity.", "Save", Task::Report),
+    ("App diagnostics", "Check tools, games, 3D and sound.", "Run", Task::Program),
+    ("Diagnostic report", "Save app settings and activity.", "Save", Task::Report),
 ];
 const MORE_CHECKS: [More; 4] = [
-    ("Check for missing Blender files…", Task::Named),
-    ("Audit archive descriptors", Task::Budget),
+    ("Missing Blender files…", Task::Named),
+    ("Audit descriptors", Task::Budget),
     ("Write checksums…", Task::WritesSums),
     ("Verify checksums…", Task::VerifiesSums),
 ];
@@ -393,10 +388,10 @@ impl Page<'_> {
         let mut line = self.line(place.left, place.right, place.top);
         let unless_busy = |own| if now.is_busy { None } else { Some(Does::Extract(own)) };
         for (name, does) in [
-            ("Load order", unless_busy(Act::Looks(Task::Order))),
-            ("Profile sizes", unless_busy(Act::ProfileSizes)),
-            ("Folder sizes", unless_busy(Act::FolderSizes)),
-            ("Compare with index", unless_busy(Act::Looks(Task::Index))),
+            ("Order", unless_busy(Act::Looks(Task::Order))),
+            ("Profiles", unless_busy(Act::ProfileSizes)),
+            ("Folders", unless_busy(Act::FolderSizes)),
+            ("Check index", unless_busy(Act::Looks(Task::Index))),
         ] {
             line.put(Kind::Button, name, does);
             line.left += 5;
@@ -408,11 +403,7 @@ impl Page<'_> {
             (
                 Field::FindFile,
                 "Find a file",
-                &[
-                    ("Find in Assets", Task::InAssets),
-                    ("Find patch changes", Task::InPatches),
-                    ("Find", Task::File),
-                ][..],
+                &[("Assets", Task::InAssets), ("Patches", Task::InPatches), ("Find", Task::File)][..],
             ),
             (Field::Layers, "File layers", &[("Show", Task::Layers)][..]),
         ] {
