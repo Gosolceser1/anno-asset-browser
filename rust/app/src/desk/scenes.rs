@@ -107,6 +107,7 @@ pub(super) struct Carts {
 /// A chain of the build menu that is the scene, as long as nothing of it is changed.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Chain {
+    shore: bool,
     storage: Option<String>,
     /// Scene-only switch. Keep the user's single-object field selection intact.
     area: Option<bool>,
@@ -134,7 +135,8 @@ impl Chain {
         let guess = said.iter().find_map(|own| own.strip_prefix(GUESSED)).map(str::to_owned);
         let storage =
             said.iter().find_map(|s| s.strip_prefix("Warehouse access: ").map(String::from));
-        Self { name, lacks: all, guess, asked: None, area: None, storage }
+        let shore = said.iter().any(|s| s == crate::chain_scene::NEEDS_SHORE);
+        Self { name, lacks: all, guess, asked: None, area: None, storage, shore }
     }
 }
 
@@ -179,6 +181,15 @@ impl Scenes {
     fn ends_chain(&self) {
         self.chain.take();
         self.carts.take();
+    }
+
+    fn loaded_chain(&self, mut chain: Chain, own: Whole, reconstructed: bool) {
+        if reconstructed && chain.storage.is_some() {
+            chain.storage = Some("Reach unknown. Streets were reconstructed.".into());
+        }
+        self.chain.replace(Some(chain));
+        let carts = Carts { automatic: false, goes: own.goes, tour: own.tour };
+        self.carts.replace(Some(Arc::new(carts)));
     }
 
     /// Those of that game.
@@ -263,17 +274,29 @@ impl Scenes {
         let (old, lay) = (self.stands(which), self.floor(which));
         let was = self.fresh(which);
         let is_same = old == all && fresh == was;
-        if is_same && lay == laid {
+        // A load replaces the scene's identity even when every stand and
+        // street is identical. Keep the old chain in the undo snapshot.
+        let replaces_chain = which == Which::Anno1800
+            && what == LOADS
+            && (self.chain.borrow().is_some() || self.carts.borrow().is_some());
+        if is_same && lay == laid && !replaces_chain {
             return;
         }
         let mut before = self.before.borrow_mut();
+        let roads_changed = which == Which::Anno1800 && (lay.0 != laid.0 || lay.2 != laid.2);
         let (chain, carts) = (self.chain(), self.carts());
         before.push(Before { what: what.into(), scene: (which, old, lay, was), chain, carts });
         let extra = before.len().saturating_sub(STEPS);
         before.drain(..extra);
         self.now.replace((!all.is_empty()).then_some((which, all, laid, fresh)));
-        if !is_same {
+        if !is_same || roads_changed || replaces_chain {
             self.ends_chain();
+        } else if which == Which::Anno1800
+            && let Some(chain) = self.chain.borrow_mut().as_mut()
+        {
+            // The user edited trees. Never replace that floor
+            // with a fresh automatic layout on a ground toggle.
+            chain.shore = false;
         }
     }
 
@@ -351,6 +374,12 @@ pub(super) fn about(shelf: &Shelf, stands: &[Stand], chain: Option<&Chain>) -> F
         links: vec![("Objects", once(stands.iter().map(one)))],
         ..Facts::default()
     }
+}
+
+/// Automatic roads join implicitly. A saved explicit edge set or other
+/// tiles need new routes. Legacy files reconstruct streets from the chain.
+fn matches_streets(which: Which, saved: &Laid, explicit: bool, generated: &Laid) -> bool {
+    which != Which::Anno1800 || (!explicit && (saved.is_empty() || saved == generated))
 }
 
 impl State {
@@ -593,6 +622,27 @@ impl State {
         self.lays_chain(shelf, Some(chains.clone()), (guid, self.added.get()), None);
     }
 
+    /// Only an untouched automatic chain can change layout with its ground.
+    pub(super) fn refreshes_shore(&self) -> bool {
+        if self.which.get() != Some(Which::Anno1800)
+            || !self.is_scene()
+            || !self.object.borrow().as_ref().is_some_and(|o| o.is_shown)
+            || self.building.is_on()
+            || !self.scenes.carts().is_some_and(|c| c.automatic)
+        {
+            return false;
+        }
+        let Some(chain) = self.scenes.chain().filter(|c| c.shore).and_then(|c| c.asked) else {
+            return false;
+        };
+        let Some(shelf) = self.shelf() else { return false };
+        let all = self.chains.borrow();
+        let known = all.iter().find(|own| own.0 == shelf.which()).and_then(|own| own.1.as_ref());
+        let Some(Ok(chains)) = known else { return false };
+        self.lays_chain(shelf, Some(chains.clone()), chain, None);
+        true
+    }
+
     /// *chains*: None, they are still to be read. *loaded*: where a file has it.
     fn lays_chain(
         &self,
@@ -603,7 +653,7 @@ impl State {
     ) {
         self.say("Working out where the buildings of the chain stand…".into());
         let (number, reporter) = (self.asks_no_more(), self.reporter.clone());
-        let saved = loaded.as_ref().map(|(stands, _)| stands.len());
+        let saved = loaded.as_ref().map(|(stands, _)| stands.clone());
         self.scenes.waits.replace(Some(Waits { number, chain, loaded }));
         std::thread::spawn(move || {
             match chains.map_or_else(|| Chains::read(&shelf.game).map(Arc::new), Ok) {
@@ -624,22 +674,26 @@ impl State {
         (name, read): (String, Result<(Whole, Laid), String>),
     ) {
         let read = read.and_then(|own| {
+            if !matches_streets(shelf.which(), &streets, joins.is_some(), &own.1) {
+                return Err("Saved streets differ from the generated chain. Cart routes and \
+                    warehouse reach cannot be verified."
+                    .into());
+            }
             let is_same = scene::is_same(&own.0.stands, &all);
             is_same.then_some(own).ok_or_else(|| {
                 "This version of the game or of the program lays the chain otherwise.".into()
             })
         });
         // A file of before the streets were kept has none: then the chain has its own.
-        let its = read.as_ref().ok().filter(|_| streets.is_empty());
+        let legacy = streets.is_empty();
+        let its = read.as_ref().ok().filter(|_| legacy);
         let streets = its.map_or(streets, |own| own.1.clone());
         self.scenes.takes_all(shelf.which(), all, (streets, trees, joins), LOADS);
         match read {
             Ok((own, _)) => {
                 let area = crate::areas::chain_area(shelf, &own.stands);
                 let its = Chain { asked: Some(chain), area, ..Chain::of(name, &own.said) };
-                self.scenes.chain.replace(Some(its));
-                let carts = Carts { automatic: false, goes: own.goes, tour: own.tour };
-                self.scenes.carts.replace(Some(Arc::new(carts)));
+                self.scenes.loaded_chain(its, own, shelf.which() == Which::Anno1800 && legacy);
             }
             Err(why) => {
                 journal::tells(&format!("NOT DRAWN: the carts of the chain: {why}"));
@@ -690,17 +744,16 @@ impl State {
             self.ends_building();
         }
         self.scenes.now.replace((!is_empty).then_some((which, all, laid, fresh)));
+        // A street-only edit can end an automatic chain too.
+        self.scenes.chain.replace(chain);
+        self.scenes.carts.replace(carts);
         if is_same {
-            // Only streets were laid or trees planted: the buildings stay, and what drives between them.
             if self.building.is_on() {
                 self.asks_ground();
             }
             self.shows_scene(false);
             return self.say(format!("Undone: {what}"));
         }
-        // One that was a chain is one again, with its carts.
-        self.scenes.chain.replace(chain);
-        self.scenes.carts.replace(carts);
         if !is_empty {
             self.shows_scene(false);
         } else {
@@ -909,6 +962,66 @@ mod tests {
             assert_eq!(scenes.floor(game), (road, Planted::from([([10, 2], 9)]), None));
             assert_eq!(scenes.before.borrow().last().unwrap().scene.2, before);
         }
+    }
+
+    #[test]
+    fn a_loaded_scene_can_replace_the_same_automatic_layout() {
+        let scenes = Scenes::default();
+        let game = Which::Anno1800;
+        let stands = vec![Stand::default()];
+        let mut floor = (Laid::from([([2, 2], 7)]), Planted::new(), None);
+        let said = [crate::chain_scene::NEEDS_SHORE.into(), "Warehouse access: 1/1".into()];
+        scenes.takes_all(game, stands.clone(), floor.clone(), "Chain");
+        for trees in [false, true] {
+            scenes.chain.replace(Some(Chain::of("Automatic".into(), &said)));
+            scenes.carts.replace(Some(Arc::new(Carts {
+                automatic: true,
+                goes: Vec::new(),
+                tour: None,
+            })));
+            if trees {
+                floor.1.insert([6, 6], 9);
+            }
+            let before = scenes.before.borrow().len();
+            // Manual and failed loads install no new chain.
+            scenes.takes_all(game, stands.clone(), floor.clone(), LOADS);
+            assert!(scenes.chain().is_none() && scenes.carts().is_none());
+            assert_eq!(scenes.floor(game), floor);
+            assert_eq!(scenes.before.borrow().len(), before + 1);
+            let undo = scenes.before.borrow();
+            assert!(undo[before].chain.as_ref().unwrap().shore);
+            assert!(undo[before].carts.as_ref().unwrap().automatic);
+        }
+        // A successful replacement carries only the loaded chain's data.
+        let own = Whole { stands, goes: Vec::new(), tour: None, said: Vec::new() };
+        scenes.loaded_chain(Chain::of("Loaded".into(), &said), own, true);
+        assert!(!scenes.carts().unwrap().automatic);
+        assert!(scenes.chain().unwrap().storage.unwrap().contains("Reach unknown"));
+    }
+
+    #[test]
+    fn a_saved_street_edit_must_not_reuse_automatic_warehouse_access() {
+        let original = Laid::from([([2, 2], 7), ([6, 2], 7)]);
+        let changed = Laid::from([([2, 2], 7)]);
+        let game = Which::Anno1800;
+        assert!(matches_streets(game, &original, false, &original));
+        assert!(matches_streets(game, &Laid::new(), false, &original));
+        assert!(!matches_streets(game, &changed, false, &original));
+        assert!(!matches_streets(game, &original, true, &original));
+        assert!(!matches_streets(game, &Laid::new(), true, &original));
+        assert!(matches_streets(Which::Anno117, &changed, true, &original));
+
+        let scenes = Scenes::default();
+        let stands = vec![Stand::default()];
+        scenes.takes_all(game, stands.clone(), (original, Planted::new(), None), "Chain");
+        let said = [crate::chain_scene::NEEDS_SHORE.into(), "Warehouse access: 1/1".into()];
+        scenes.chain.replace(Some(Chain::of("Chain".into(), &said)));
+        scenes.takes_all(game, stands, (changed.clone(), Planted::new(), None), "Road");
+        assert!(scenes.chain().is_none());
+        assert_eq!(scenes.floor(game).0, changed);
+        let old = scenes.before.borrow().last().unwrap().chain.clone().unwrap();
+        assert!(old.shore);
+        assert_eq!(old.storage.as_deref(), Some("1/1"));
     }
 
     #[test]

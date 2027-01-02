@@ -104,13 +104,29 @@ pub fn reads(shelf: Arc<Shelf>, reporter: Reporter) {
 pub fn stands(
     (shelf, chains): (Arc<Shelf>, Arc<Chains>),
     (guid, added): (i64, Added),
-    saved: Option<usize>,
+    saved: Option<Vec<anno_files::scene::Stand>>,
     number: u32,
     reporter: Reporter,
 ) {
     std::thread::spawn(move || {
         let begins = std::time::Instant::now();
-        let own = chain_scene::for_scene(&shelf, &chains, guid, added, saved);
+        let land = super::HAS_LAND.load(std::sync::atomic::Ordering::Relaxed);
+        let count = saved.as_ref().map(Vec::len);
+        let own = if let Some(all) = saved.filter(|_| shelf.which() == Which::Anno1800) {
+            // A file may hold either complete or inland geometry, regardless
+            // of the current ground switch. Never replace its saved stands.
+            let full = chain_scene::for_scene(&shelf, &chains, guid, added, count);
+            if full.as_ref().is_ok_and(|(w, _)| {
+                w.said.iter().any(|s| s == chain_scene::NEEDS_SHORE)
+                    && !anno_files::scene::is_same(&w.stands, &all)
+            }) {
+                chain_scene::preview(&shelf, &chains, guid, added, None, true)
+            } else {
+                full
+            }
+        } else {
+            chain_scene::preview(&shelf, &chains, guid, added, count, land)
+        };
         crate::journal::tells(&format!("chain {guid}: laid out in {:.0?}", begins.elapsed()));
         match &own {
             Ok((own, _)) => own.said.iter().for_each(|own| crate::journal::tells(own)),

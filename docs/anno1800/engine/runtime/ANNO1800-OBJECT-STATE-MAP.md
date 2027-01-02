@@ -700,6 +700,29 @@ The wanted bits of the ground (`+0x58`) come from `TerrainType` by the table in 
 4 Beach = 32, no; 5 Terrain_Including_Beach = 33, no. So bit 0 is dry land, 1 water, 2 coast, 5 beach. *Used for:* nothing; the bar of
 `desk/building.rs` tells the name of the tag. *Found again:* the jump table over 0 to 5 in `0x140b20e70`, called by `0x140b20f00`.
 
+Shows (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+The terrain switch above still selects the mask written at +0x58 and
+the flag at +0x3f. For example `C7 41 58 04 00 00 00 C6 41 3F 01`
+selects coast, which cannot use the plain terrain bit. The installed
+Building/TerrainType for Small Oil Harbour 100783 is Coast. Oil Store
+100784, Sand Mine 1010560 and Saltpetre Works 1010310 each require
+Water_Including_Coast. Oil Refinery 101331 and Oil Power Plant 100780
+take Terrain. The viewer reads the stage GUID and its placed module GUIDs
+from the chain including support stages, then their terrain names from
+`footprints::Rules`. No CFG name or water decoration is a placement test.
+
+`chain_scene/coast.rs` is an **APPROXIMATE** viewer safeguard for new
+1800 layouts on ground. An unverified shore stage stays in the diagram
+and in the full inspection layout with ground off. It is reported in Info
+and omitted before placing inland stages, routing and checking warehouses.
+This also avoids claiming a usable railway without a harbour. A missing
+shore for the only stage gives the reason and inspection option. Saved
+stands are retained. A changed street map or explicit joins invalidate
+the generated cart and reach assumptions. Legacy files with no stored
+streets retain reconstruction and have unknown saved warehouse reach.
+Actual legal coast transforms, quay assembly, a dry inland rail route
+without the harbour, live orders and dispatch are still unverified.
+
 `0x140b1d410` takes the objects near the place without those in hand (`0x140b1cacb`). For each it reads the settings `Blocking` (`0x14200b490`) and
 passes over it where `BlocksBuilding` is 0 (`0x140b1d4c8` `80 78 39 00`; the default is 1). Then, with `own` in hand and `its` standing there, each
 laid with its place and direction, `tiles` = its `BuildBlocker`, `box` = the whole rectangle around that (`0x141fa9c70` compares two such grounds,
