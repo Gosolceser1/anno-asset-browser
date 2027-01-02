@@ -634,8 +634,18 @@ impl Library {
         let loops = self.of_lists(cfg, &playing.loops, &told, &mut set);
         let once = self.of_lists(cfg, &playing.once, &told, &mut set);
         let alone = loops.iter().filter(|own| !gathered.contains(&own.0));
-        set.ambient = alone.map(|own| self.makes(&own.1, cfg, place)(0.0)).collect();
         let which = self.game.which;
+        // Anno 1800 queues each active loop on its owning object. The scene groups equal
+        // CFGs for lookup, but a loop outside a cluster still needs each emitter position.
+        // See sound.md, "Independent Anno 1800 placements".
+        for (_, event) in alone {
+            set.ambient.push(self.makes(event, cfg, place)(0.0));
+            if which == Which::Anno1800 && event.is_looped {
+                for &(at, _) in &asked.also {
+                    set.ambient.push(self.makes(event, cfg, at)(0.0));
+                }
+            }
+        }
         let mut cues = sequence.as_ref().map_or(vec![], |own| cues::of_sequence(cfg, own, which));
         for (file, plays) in &asked.files {
             if plays.is_none() {
@@ -699,6 +709,54 @@ mod tests {
     use crate::curves::{self, Drives};
     use crate::shape::{drawn, shape};
     use anno_files::clock::{Part, Period};
+
+    #[test]
+    #[ignore = "reads installed Anno 1800 sound banks via ANNO_1800"]
+    fn scene_placements() {
+        let folder = std::env::var("ANNO_1800").unwrap();
+        let library = Arc::new(Library::open(Path::new(&folder)).unwrap());
+        // Both active events stay outside their cluster radii at this spacing.
+        let left = Asked {
+            cfg: "data/graphics/buildings/production/heavy_04/heavy_04.cfg".into(),
+            place: [-11., 0., 0.],
+            ..Default::default()
+        };
+        let right = Asked { place: [11., 0., 0.], ..left.clone() };
+        let mut both = left.clone();
+        both.also.push((right.place, 0.));
+        let around = Around::default();
+        let set = library.sets(&[both], &around);
+        let separate = library.sets(&[left.clone(), right.clone()], &around);
+        assert_eq!(set.ambient.len(), separate.ambient.len());
+        assert!(!set.names.iter().any(|(_, list)| list.starts_with("ClusterEvent")));
+        let mut mix = crate::mixer::Mixer::new(set.ambient, library.ears());
+        mix.trace_direct();
+        let mut sample = |x| {
+            library.looks(View {
+                place: [x, 3., 4.],
+                ahead: [0., -0.6, -0.8],
+                edges: Some([1., 0.6]),
+            });
+            let mut counts = [0; 4];
+            for _ in 0..12 {
+                let data = mix.render(2400, 1.);
+                let signal = data.iter().flatten().any(|&value| value != 0);
+                let a = mix.audible().contains(&left.place);
+                let b = mix.audible().contains(&right.place);
+                for (n, heard) in counts.iter_mut().zip([a, b, a && b, signal]) {
+                    *n += usize::from(heard);
+                }
+            }
+            println!("listener x={x}, blocks [left, right, both, output] {counts:?}");
+            counts
+        };
+        assert!(sample(-11.)[0] > 0);
+        let centre = sample(0.);
+        assert!(centre[2] > 0 && centre[3] > 0);
+        assert!(sample(11.)[1] > 0);
+        assert!(sample(100.)[3] < 12);
+        assert!(sample(-11.)[0] > 0);
+    }
 
     #[test]
     #[ignore = "reads installed Anno 1800 sound banks via ANNO_1800"]
