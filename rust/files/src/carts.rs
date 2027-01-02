@@ -38,6 +38,8 @@ use crate::game::{Game, Which};
 use crate::people::Unit;
 use crate::{catalogue, inherited, opens_117, states_1800, street_units};
 
+mod reach_1800;
+
 /// Where a cart goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum To {
@@ -108,6 +110,7 @@ struct Sends {
 /// The carts of all buildings that were asked for.
 #[derive(Debug, Default)]
 pub struct Carts {
+    bounds: Option<reach_1800::Bounds>,
     sends: HashMap<i64, Sends>,
     kinds: HashMap<i64, Kind>,
     /// By the `RegionID` in small letters and the `FeedbackType`.
@@ -241,7 +244,10 @@ impl Carts {
         let size = street_units::size(game.which, raw);
         let small = size.is_none().then(|| "NOT FOUND: how large the game draws carts".to_owned());
         let lost = plays.as_ref().err().cloned().into_iter().chain(small).collect();
-        Self { sends, kinds, looks: found, plays: plays.ok(), size, lost }
+        let mut carts =
+            Self { sends, kinds, looks: found, plays: plays.ok(), size, lost, bounds: None };
+        carts.bounds = reach_1800::Bounds::read(game, raw, all, reader, &carts);
+        carts
     }
 
     /// The numbers of the sequences of a cart: standing empty, going empty, standing with a load,
