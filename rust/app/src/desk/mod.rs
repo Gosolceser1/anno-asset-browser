@@ -505,6 +505,7 @@ struct State {
     farm: RefCell<(String, farms::Known, farms::Ground)>,
     /// The list shows the build menu of the game, and which region of each game.
     is_built: Cell<bool>,
+    include_game: Cell<bool>,
     region: Cell<[usize; 2]>,
     /// It is shown as rows, and how far its icons are scrolled down.
     built_rows: Cell<bool>,
@@ -626,6 +627,7 @@ struct State {
     views: views::Views,
     page: Cell<Page>,
     is_listed: Cell<bool>,
+    list_hidden: Cell<bool>,
     has_info: Cell<bool>,
     has_filters: Cell<bool>,
     now: Cell<menus::Now>,
@@ -935,6 +937,7 @@ impl Desk {
             asks_farm,
             farm: RefCell::default(),
             is_built: Cell::new(false),
+            include_game: Cell::new(false),
             built_rows: Cell::new(false),
             built_down: Cell::new(0),
             region: Cell::default(),
@@ -1017,6 +1020,7 @@ impl Desk {
             views: views::Views::default(),
             page: Cell::new(Page::Assets),
             is_listed: Cell::new(false),
+            list_hidden: Cell::new(false),
             has_info: Cell::new(kept.get(INFO) == Some("on")),
             has_filters: Cell::new(false),
             now: Cell::new(now),
@@ -1415,7 +1419,7 @@ fn list_width(wide: i32) -> i32 {
 }
 
 fn source_row(line: &mut bars::Line<'_>, title: &str, path: &str, color: u32) {
-    line.end(Kind::Button, "Back to game", Some(Does::Outside(outside::Act::Back)));
+    line.end(Kind::Button, "Close mod preview", Some(Does::Outside(outside::Act::Back)));
     let label = Kind::Label(Font::Usual, color, Side::Left);
     let (top, left) = (line.top, line.left);
     let place = Rect { left, top, right: line.right - 6, bottom: top + line.letters.high };
@@ -1601,7 +1605,7 @@ impl State {
         let all = if field == FOLDER {
             let mut limits = self.filters.limits();
             limits.folder.clear();
-            filters::folders(&leads::all(&shelf, &self.asked(), &limits))
+            filters::folders(&self.asset_list(&shelf, &self.asked(), &limits))
         } else {
             let mut own: Vec<String> = shelf.game.archive_names().map(String::from).collect();
             own.sort_by_key(|own| filters::by_number(own));
@@ -2112,7 +2116,7 @@ impl State {
             (at, parts.iter_mut().rfind(|own| own.does == Some(Does::Games)))
         {
             let (which, folder) = &self.installs.borrow()[at];
-            let other = "Another folder: ☰ > Games and programs";
+            let other = "Choose another folder under ☰ > Games and tools.";
             own.hint = Some(format!("{}\n{}\n{other}", is(*which), folder.display()).into());
         }
         let whole = Rect { top, ..inside };
@@ -2392,7 +2396,8 @@ impl State {
         parts.push(Part::new(rule, Kind::Fill(theme.line), "", None));
         let (left, right, high) = (whole.left + 8, whole.right - 8, letters.high);
         let mut line = bars::Line { parts, letters, left, right, top: whole.top + 7 };
-        let source = outside::source(self.outside.borrow().as_ref(), self.which.get());
+        let source = outside::source(self.outside.borrow().as_ref(), self.which.get())
+            .or_else(|| self.shelf().and_then(|own| outside::mounted(&own)));
         if let Some((title, path)) = &source {
             source_row(&mut line, title, path, theme.text);
             line.top += high + 4;
@@ -2405,8 +2410,7 @@ impl State {
             own.hint = Some("Close asset list (Ctrl+B or Esc in empty search).".into());
         }
         // A search is answered before the list of everything is made.
-        let is_there =
-            self.shelf().is_some_and(|own| own.whole.get().is_some() || self.is_empty.get());
+        let is_there = self.shelf().is_some_and(|own| self.list_ready(&own) || self.is_empty.get());
         let is_unread = self.which.get().is_some_and(|own| self.unread.borrow().contains(&own));
         let says = if self.is_built.get() && self.list.is_empty() {
             let (built, which) = (self.built.borrow(), self.which.get());
@@ -2414,7 +2418,13 @@ impl State {
             build_menu::waits(which, own.map(|own| &own.1)).into()
         } else if is_there || !self.list.is_empty() {
             let count = self.list.counted();
-            if source.is_some() { format!("Catalog · {count}") } else { count }
+            if source.is_none() || self.is_built.get() {
+                count
+            } else if self.include_game.get() {
+                format!("Game and mod · {count}")
+            } else {
+                format!("Mod only · {count}")
+            }
         } else if is_unread {
             "the game's files could not be read".into()
         } else {
@@ -2444,7 +2454,18 @@ impl State {
         line.top += high + 5;
         (line.left, line.right) = (left, right);
         let is_built = self.is_built.get();
-        let ways = [("All assets", false), ("Build menu", true)];
+        if source.is_some() {
+            let include = self.include_game.get();
+            let modes = [("Mod only", false), ("Game and mod", true)];
+            let modes = modes.map(|(text, all)| {
+                (text, Does::Outside(outside::Act::IncludeGame(all)), !is_built && include == all)
+            });
+            line.segments(&modes, theme.line);
+            line.top += high + 5;
+            (line.left, line.right) = (left, right);
+        }
+        let assets = if source.is_some() { "Assets" } else { "All assets" };
+        let ways = [(assets, false), ("Build menu", true)];
         let ways = ways.map(|(own, to)| (own, Does::Builds(to), is_built == to));
         line.segments(&ways, theme.line);
         line.top += high + 5;
@@ -2788,6 +2809,11 @@ impl State {
 
     fn reads_anew(&self, which: Which) {
         self.forgets_game(which);
+        self.include_game.set(false);
+        self.is_built.set(false);
+        self.filters.clear();
+        self.show_filters();
+        labels(self.search.get(), "");
         self.unread.borrow_mut().retain(|own| *own != which);
         self.opens(which);
     }
@@ -2803,6 +2829,7 @@ impl State {
             return self.say(format!("{} was not found on this PC", is(which)));
         }
         if self.which.get() != Some(which) {
+            self.include_game.set(false);
             self.outside_request.next();
             self.asks_no_more(); // A switch back can reuse exactly the same shelf.
             self.leaves_building();
@@ -2829,16 +2856,33 @@ impl State {
             self.installs.borrow().iter().find(|own| own.0 == which).map(|own| own.1.clone());
         let (reporter, folder) = (self.reporter.clone(), folder.unwrap_or_default());
         let preview = self.preview(which);
+        let scoped = preview.is_some() || !mods::wanted(&folder).is_empty();
+        let mod_limits = self.filters.limits();
         let limits = self.filters.limits();
         thread::spawn(move || {
             let hears = reporter.clone();
             let told = move |done: usize, all: usize| hears.tell(News::Reads(which, done, all));
-            let shelf = Shelf::read_told(&folder, &told).map(Arc::new);
+            let shelf = Shelf::read_told(&folder, &told).map(|mut shelf| {
+                if scoped || !shelf.game.mods().is_empty() {
+                    shelf.mod_list = Some(crate::shelf::ModList::read(&shelf.game));
+                }
+                Arc::new(shelf)
+            });
             let own = shelf.as_ref().ok().cloned();
             let opened = crate::opening_times::many();
-            let opening = own.as_ref().and_then(|own| preview.map(|p| p.read(&own.game)));
+            let opening = own.as_ref().and_then(|own| {
+                let changed = own.mod_list.as_ref()?.touched.as_deref().unwrap_or_default();
+                Some(preview?.read(&own.game, changed))
+            });
             reporter.tell(News::Shelf(which, shelf, opening));
             if let Some(own) = own {
+                if let Some(list) = &own.mod_list {
+                    list.ready.get_or_init(|| {
+                        let all = leads::all_in(&own, "", &mod_limits, &list.scope);
+                        (mod_limits, Arc::new(all))
+                    });
+                    reporter.tell(News::Listed(which));
+                }
                 if !own.game.mods().is_empty() {
                     reporter.tell(News::Reached(own.clone(), mods::reached(&own.game)));
                 }
@@ -2948,6 +2992,30 @@ impl State {
         self.lay_out();
     }
 
+    fn mod_list<'a>(&self, shelf: &'a Shelf) -> Option<&'a crate::shelf::ModList> {
+        shelf.mod_list.as_ref().filter(|_| !self.include_game.get())
+    }
+
+    fn list_ready(&self, shelf: &Shelf) -> bool {
+        match self.mod_list(shelf) {
+            Some(list) => list.ready.get().is_some(),
+            None => shelf.whole.get().is_some(),
+        }
+    }
+
+    fn asset_list(&self, shelf: &Shelf, asked: &str, limits: &leads::Limits) -> Arc<Vec<Lead>> {
+        let Some(list) = self.mod_list(shelf) else {
+            return leads::answers(shelf, asked, limits);
+        };
+        if let Some((old, found)) = list.ready.get()
+            && asked.trim().is_empty()
+            && old == limits
+        {
+            return found.clone();
+        }
+        Arc::new(leads::all_in(shelf, asked, limits, &list.scope))
+    }
+
     /// Fill the list with what answers to the search.
     fn lists(&self) {
         if self.is_built.get() {
@@ -2957,7 +3025,7 @@ impl State {
         let shelf = self.shelf();
         let example = shelf.as_ref().and_then(|own| filters::example(own.game.archive_names()));
         self.entries.hints(Field::Archives, &example.unwrap_or_default());
-        let is_ready = |own: &Arc<Shelf>| own.whole.get().is_some() || !asked.trim().is_empty();
+        let is_ready = |own: &Arc<Shelf>| self.list_ready(own) || !asked.trim().is_empty();
         if !shelf.as_ref().is_some_and(is_ready) {
             // It comes from the thread that has read the game.
             self.is_empty.set(false);
@@ -2965,7 +3033,7 @@ impl State {
             return self.lay_out();
         }
         let limits = self.filters.limits();
-        let leads = shelf.map_or_else(Arc::default, |own| leads::answers(&own, &asked, &limits));
+        let leads = shelf.map_or_else(Arc::default, |own| self.asset_list(&own, &asked, &limits));
         journal::tells(&format!("list: {} assets in {:.0?}", leads.len(), begins.elapsed()));
         self.meant.replace(if leads.is_empty() { self.guesses(&asked) } else { Vec::new() });
         self.is_empty.set(leads.is_empty());
@@ -2979,6 +3047,17 @@ impl State {
             return Vec::new();
         };
         let things = || shelf.catalogue.things.iter().filter(|own| !own.files.is_empty());
+        if let Some(list) = self.mod_list(&shelf) {
+            let available: Vec<_> = things().filter_map(|item| list.scope.lead(item)).collect();
+            let names = near::near(asked, available.iter().map(|own| own.name.as_str()));
+            return names
+                .into_iter()
+                .filter_map(|name| {
+                    let row = available.iter().find(|own| own.name == name)?;
+                    Some((row.files.first()?.clone(), row.name.clone()))
+                })
+                .collect();
+        }
         let names = near::near(asked, things().map(|own| own.name.as_str()));
         let of = |name: &str| things().find(|own| own.name == name);
         let own = names.into_iter().filter_map(of);
@@ -2999,11 +3078,12 @@ impl State {
         let meant = self.meant.borrow();
         if self.is_built.get() {
             let detail = format!("It is not in the build menu of {}.", self.region_named());
-            let button = (Kind::Accent, "Search all assets".into(), Does::Builds(false));
+            let button = (Kind::Accent, "Search assets".into(), Does::Builds(false));
             page.start(free, (&title, &detail), &[button], &[]);
             return;
         }
         let is_limited = !asked.is_empty() && !self.filters.value(TYPES).is_empty();
+        let scoped = self.shelf().is_some_and(|own| self.mod_list(&own).is_some());
         let (detail, buttons) = if !meant.is_empty() {
             let own = meant.iter().enumerate();
             let own = own.map(|(at, own)| (Kind::Button, own.1.clone(), Does::Meant(at)));
@@ -3011,6 +3091,14 @@ impl State {
         } else if is_limited && let Some(all) = KINDS.iter().position(|own| own.1.is_empty()) {
             let button = (Kind::Accent, "Search all file types".into(), Does::OfKind(all));
             ("Only some file types were searched.", vec![button])
+        } else if scoped {
+            let all = (
+                Kind::Accent,
+                "Include base game".into(),
+                Does::Outside(outside::Act::IncludeGame(true)),
+            );
+            let clear = (Kind::Button, "Clear filters".into(), Does::ClearFilters);
+            ("No mod assets match this view. Some mods only change settings.", vec![clear, all])
         } else {
             let button = (Kind::Accent, "Show all assets".into(), Does::ClearFilters);
             ("Try part of the name, or show all assets again.", vec![button])
@@ -3021,6 +3109,7 @@ impl State {
     /// Go into the search, and open the list for it.
     fn looks_for(&self) {
         self.page.set(Page::Assets);
+        self.list_hidden.set(false);
         self.is_listed.set(true);
         self.reads_menu(); // the search opens what stands in it first
         self.lay_out();
@@ -3339,6 +3428,12 @@ impl State {
                             self.shelves.borrow_mut().push(shelf.clone());
                             // The list of the other game stays as it is.
                             if self.which.get() == Some(which) {
+                                if shelf.mod_list.is_some() {
+                                    self.include_game.set(false);
+                                    self.is_built.set(false);
+                                    self.is_listed.set(!self.list_hidden.get());
+                                    self.page.set(Page::Assets);
+                                }
                                 self.lists();
                                 self.graphics_changed();
                                 let damaged = self.damaged(which);
@@ -3843,6 +3938,7 @@ impl State {
     /// Open the list at that *file*, whatever was searched or left out before.
     fn finds_in_list(&self, file: &str) {
         self.is_built.set(false);
+        self.list_hidden.set(false);
         self.is_listed.set(true);
         self.filters.lets_in(file);
         self.show_filters();
@@ -4014,6 +4110,7 @@ impl State {
                 }
             }
             Does::List if self.is_listed.get() && self.page.get() == Page::Assets => {
+                self.list_hidden.set(true);
                 turn(&self.is_listed);
             }
             Does::List => self.looks_for(),
@@ -5197,11 +5294,16 @@ impl State {
             let to = if is_seen { &mut viewing } else { &mut commands };
             to.extend(find::of_menu(all, place));
         }
-        let mut first: Vec<Entry> =
-            self.starred().into_iter().map(|own| of(own, "Favorite")).collect();
-        first.extend(self.recent().into_iter().take(5).map(|own| of(own, "Recent")));
+        let mut first: Vec<Entry> = Vec::new();
+        if !self.has_outside(self.which.get()) || self.include_game.get() {
+            first.extend(self.starred().into_iter().map(|own| of(own, "Favorite")));
+            first.extend(self.recent().into_iter().take(5).map(|own| of(own, "Recent")));
+        }
         first.extend(viewing.iter().take(3).chain(&commands).cloned());
-        let mut all = shelf.as_ref().map_or(Vec::new(), |own| leads::named(own));
+        let mut all = shelf.as_ref().map_or(Vec::new(), |own| match self.mod_list(own) {
+            Some(list) => leads::named_in(own, &list.scope),
+            None => leads::named(own),
+        });
         all.extend(viewing.into_iter().chain(commands));
         let icon = |icon: &str| self.icons.give(shelf.as_ref()?, icon, find::ICON);
         let look = (self.theme(), &self.own_letters());

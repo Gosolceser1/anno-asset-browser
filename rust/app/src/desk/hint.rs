@@ -47,19 +47,25 @@ pub fn about(does: Does) -> &'static str {
     match does {
         Does::Menu => "Menu: output folder, extraction, programs, appearance, help (Alt+F).",
         Does::Open(Page::Assets) => "",
-        Does::Games => "Game shown. Another folder: ☰ > Games and programs.",
+        Does::Games => "Choose the game folder under ☰ > Games and tools.",
         Does::List => {
             "Show or hide the asset list (Ctrl+B). Closing returns full width to the preview."
         }
         Does::ClearSearch => "Clear the search (Esc).",
         Does::Kinds => "Which kind of file to list.",
-        Does::Builds(false) => "Everything that is in the game files.",
+        Does::Builds(false) => "List assets using the current filters.",
         Does::Builds(true) => "What a player can build, in the order of the game's own menu.",
+        Does::Outside(super::outside::Act::IncludeGame(false)) => {
+            "Show only files and assets added or changed by the active mods."
+        }
+        Does::Outside(super::outside::Act::IncludeGame(true)) => {
+            "Include the game's assets while keeping the mods active."
+        }
         Does::Outside(super::outside::Act::File) => {
-            "A .cfg of a mod or of your own; what it names is looked for beside it and in the game."
+            "Preview a .cfg file or a packed .zip mod using the game's resources."
         }
         Does::Outside(super::outside::Act::Folder) => {
-            "The folder of a mod: its files lie over the game's until you go back."
+            "Preview the mod folder until you close the mod preview."
         }
         Does::Outside(super::outside::Act::Beside) => {
             "One ground, one light: between the buildings of the game that are nearest to it."
@@ -68,7 +74,7 @@ pub fn about(does: Does) -> &'static str {
             "What will not work, what stands out and what fits: only the mod's own files are judged."
         }
         Does::Outside(super::outside::Act::Copies) => "The last comparison as text, to send it on.",
-        Does::Outside(super::outside::Act::Back) => "Only the files of the game again.",
+        Does::Outside(super::outside::Act::Back) => "Close mod preview and show the base game.",
         Does::Building(super::building::Act::Shown) => {
             "What you choose in the list hangs on the mouse, over the tiles of the game: a click \
              builds it. What stands there is the scene: Save, Undo and Arrange go with it."
