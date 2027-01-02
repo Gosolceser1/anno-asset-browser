@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::rails::Kind;
 use super::{Quays, Street};
-use crate::cfg::Place;
+use crate::cfg::{Node, Place};
 use crate::game::Game;
 use crate::inherited::{self, Assets};
 use crate::program::Program;
@@ -53,8 +53,26 @@ pub struct Way {
 #[derive(Default)]
 pub struct Streets {
     own: Quays,
+    work_blocks: HashMap<i64, bool>,
     /// The rim of a cell, as a part of the cell. None: NOT FOUND.
     rim: Option<f64>,
+}
+
+// Street reader slot 3 clears the whole word at +0x58, including IsGroundDecal at
+// +0x5e, when there is no base. Verify both the zero and its store for absent tags.
+fn decal_default(program: &Program) -> Option<bool> {
+    let (start, _) = program.located(0x1_420E_B49F, "33 ff c6 43 10 00 48 89 7b 18 48 85 c9")?;
+    let (store, _) = program.located(0x1_420E_B4F2, "48 89 7b 58 48 89 7b 60 66 89 7b 68")?;
+    (store.checked_sub(start)? == 0x53).then_some(false)
+}
+
+fn blocks(street: &Node, default: Option<bool>) -> Option<bool> {
+    match street.child("isgrounddecal").map(|tag| tag.text.trim()) {
+        Some("1") => Some(false),
+        Some("0") => Some(true),
+        Some(_) => None,
+        None => default.map(|decal| !decal),
+    }
 }
 
 fn rim(program: &Program) -> Option<f64> {
@@ -94,6 +112,12 @@ impl Street {
 impl Streets {
     /// From assets.xml, the *text*. None: not readable.
     pub fn read(text: &[u8], game: &Game) -> Option<Self> {
+        if game.which != crate::game::Which::Anno1800 {
+            return None;
+        }
+        let program = Program::open(&game.exe()).ok();
+        let default = program.as_ref().and_then(decal_default);
+        let mut work_blocks = HashMap::new();
         let usual = inherited::usual(game, &["street"])?;
         let rest = inherited::defaults(game)?;
         let (numbers, rails) = (super::Numbers::read(game), super::rails(game));
@@ -104,12 +128,22 @@ impl Streets {
             assets.with_templates(&usual, |_| true);
             for line in assets.with_tag() {
                 let Some(street) = assets.whole(&line, &["street"], &usual) else { continue };
+                if let Some(blocked) = blocks(&street, default) {
+                    work_blocks.insert(line[0], blocked);
+                }
                 own.streets.insert(line[0], Street::of(&street));
             }
         }
         own.fills(inherited::default(&rest, "defaultvalues", "street"));
-        let rim = Program::open(&game.exe()).ok().and_then(|own| rim(&own));
-        Some(Self { own, rim })
+        let rim = program.as_ref().and_then(rim);
+        Some(Self { own, work_blocks, rim })
+    }
+
+    /// Anno 1800 free-area productivity rejects a street unless it is a ground decal.
+    /// See free-area.md. Unknown streets and unreadable flags give None. This does
+    /// not decide whether the renderer hides grass.
+    pub fn blocks_work_area(&self, guid: i64) -> Option<bool> {
+        self.work_blocks.get(&guid).copied()
     }
 
     /// Every street, by its number.
@@ -226,6 +260,45 @@ mod tests {
     use crate::game::Which;
     use crate::quay_1800::{ELSEWHERE, NO_RAIL};
     use std::path::Path;
+
+    #[test]
+    fn work_area_distinguishes_ground_decals_from_unknown_flags() {
+        let street = Node::read;
+        assert_eq!(blocks(&street(""), None), None);
+        assert_eq!(blocks(&street(""), Some(false)), Some(true));
+        for (value, wanted) in [("0", Some(true)), ("1", Some(false)), ("2", None), ("", None)] {
+            let node = street(&format!("<IsGroundDecal>{value}</IsGroundDecal>"));
+            assert_eq!(blocks(&node, Some(false)), wanted);
+        }
+        assert_eq!(Streets::default().blocks_work_area(123), None);
+    }
+
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn work_area_classifies_installed_streets() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(Path::new(folder)).unwrap();
+            if game.which != Which::Anno1800 {
+                assert!(Streets::read(&[], &game).is_none());
+                continue;
+            }
+            let text = game.bytes(catalogue::sources(game.which).assets).unwrap();
+            let own = Streets::read(&text, &game).unwrap();
+            for id in own.all() {
+                let street = &own.own.streets[&id];
+                let blocks = own.blocks_work_area(id).unwrap();
+                println!("{id} {blocks} rail={} {}", street.is_rail, street.cfg);
+            }
+            // Ordinary streets and laid rails, including a crossing.
+            for id in [101308, 101309, 1010136, 1010165, 117729] {
+                assert_eq!(own.blocks_work_area(id), Some(true));
+            }
+            // Quay paving, base under rails, and a decal sharing 117729's CFG.
+            for id in [100446, 1010584, 117730] {
+                assert_eq!(own.blocks_work_area(id), Some(false));
+            }
+        }
+    }
 
     #[test]
     fn a_cell_lies_inside_its_part_of_the_picture() {
