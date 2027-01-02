@@ -4438,3 +4438,32 @@ this island. Their mere presence does not identify all buildable cells.
 Do not use material colour, GroundType or the viewer's steep threshold as
 a game restriction. Mine slots and water buildings require their own
 eligibility and elevation. No change to selection or rendering in this check.
+
+### Installed automatic chain CPU controls before construction checks
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Reproduce
+with ANNO_1800_CHAIN_GROUND set to the game directory and the anno_app
+test installed_chain_ground_samples with output enabled. The test runs
+chain_scene::with_streets with module, fertilizer and power enabled, then
+plots, the street transform, with_all_between and shelf.land without any
+work-area extension, matching the reported runs. This verifies the cache
+attribution above for the reproduced layout. No GPU claim.
+
+| Chain | Stands | Moderate_l_08 cache start and width | Cut width | Hull ID 1 / all | GroundType None | Street ID 1 / all | Corn ID 1 / all |
+|---|---:|---|---:|---:|---:|---:|---:|
+| Violins 137598 | 179 | [64,61] 128 | 77 | 765/2125 | 737 | 97/220 | 100/168 |
+| Typewriters 137600 | 183 | [64,61] 128 | 87 | 1126/2946 | 1055 | 86/304 | 31/168 |
+| Cotton Fabric 124742 | 6 | [123,63] 64 | 25 | 0/170 | 11 | 0/26 | absent |
+
+For each real tile centre the plant tag is sampled at its position plus
+the cache centre. For the containing island tile [x,z] (floor on each
+axis), the two-byte AreaIDs/val index is z × 320 + x. The session height
+sample index is (2z+1) × 641 + 2x+1. These dimensions are for this island.
+In both large chains all 48 tiles of multifactory_01_colony_02 lie on
+ID 1. Their signed session heights span 1397..2339 and 928..1608 raw units
+respectively. Street heights span 213..2923 and 201..2833. For Cotton
+Fabric all hull tiles have ID 8193, heights 223..428. The plant-tag
+histograms match the reported runs. ID 1 and GroundType None differ in
+all three chains. The viewer flattens the surface regardless of this
+height range. A footprint area check alone cannot verify slot, coast or
+water placement.

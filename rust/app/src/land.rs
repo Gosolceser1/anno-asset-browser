@@ -810,6 +810,11 @@ pub struct Bare<'a> {
 }
 
 impl Laid {
+    #[cfg(test)]
+    pub(crate) fn sample(&self) -> (&Land, [f64; 2]) {
+        (self.island.0.as_ref().as_ref().unwrap(), self.island.1)
+    }
+
     /// Strew its small plants, as `plants` says.
     pub fn grows(&mut self, game: &Game, under: (&[Tile], Rim), trees: &[Mount], bare: Bare) {
         self.plants = plants(game, self, under, trees, bare)

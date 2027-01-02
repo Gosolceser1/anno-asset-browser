@@ -256,6 +256,82 @@ pub fn paints_scene(
 mod tests {
     use super::*;
 
+    /// Optional CPU-only check of the flat chain preview against its source island.
+    #[test]
+    fn installed_chain_ground_samples() {
+        use anno_files::{archive, filedb, helps::Added, whole_chain::Chains};
+        use std::collections::BTreeMap;
+
+        let Some(path) = std::env::var_os("ANNO_1800_CHAIN_GROUND") else { return };
+        let shelf = Shelf::read(path.as_ref()).unwrap();
+        assert_eq!(shelf.game.which, Which::Anno1800);
+        let chains = Chains::read(&shelf.game).unwrap();
+        let added = Added { module: true, fertilizer: true, power: true };
+        for id in [137598, 137600, 124742] {
+            let (chain, streets) =
+                crate::chain_scene::with_streets(&shelf, &chains, id, added).unwrap();
+            let all: Vec<_> = chain.stands.iter().map(|s| (s.cfg.as_str(), s.place())).collect();
+            let mut groups = BTreeMap::<_, Vec<_>>::new();
+            let mut tiles = Vec::new();
+            for (index, tile) in plots(&shelf, &all) {
+                let cfg = all[index].0;
+                groups.entry(cfg).or_default().push(tile.middle);
+                if shelf.is_for_land(cfg) {
+                    tiles.push(tile);
+                }
+            }
+            for &[x, z] in streets.keys() {
+                let middle = [-x as f64 / 4.0, z as f64 / 4.0];
+                tiles.push(Tile { middle, quarters: [true; 4] });
+                groups.entry("streets").or_default().push(middle);
+            }
+            let hull = with_all_between(&tiles);
+            groups.insert("hull", hull.iter().map(|t| t.middle).collect());
+            let laid = shelf.land(all[0].0, (&hull, OF_PLOT), Whose::Scene).unwrap();
+            let (land, middle) = laid.sample();
+            println!(
+                "{id} {} stands {} streets {} {:?} width {} centre {middle:?} cut {:?}",
+                all.len(),
+                streets.len(),
+                land.island,
+                land.start,
+                land.wide,
+                laid.place
+            );
+            let raw = shelf.game.bytes(&land.island).unwrap();
+            let saved = archive::inside(&raw, |n| n == "gamedata.data").unwrap().unwrap();
+            let data = filedb::read(&saved).unwrap();
+            let session = filedb::child(&data, "GameSessionManager").unwrap();
+            let areas = filedb::child(session, "AreaIDs").unwrap();
+            let ids = filedb::bytes(areas, "val").unwrap();
+            let heights = filedb::child(session, "TerrainManager").unwrap();
+            let heights = filedb::child(heights, "HeightMap").unwrap();
+            let map = filedb::bytes(heights, "HeightMap").unwrap();
+            let side = (ids.len() / 2).isqrt();
+            assert_eq!(ids.len(), side * side * 2);
+            let width = 2 * side + 1;
+            assert_eq!(map.len(), width * width * 2);
+            for (cfg, cells) in groups {
+                let mut kinds = BTreeMap::new();
+                let mut codes = BTreeMap::new();
+                let mut range = [i16::MAX, i16::MIN];
+                for [x, z] in cells {
+                    let at = [x + middle[0], z + middle[1]];
+                    *kinds.entry(land.ground(at)).or_insert(0usize) += 1;
+                    assert!(at.iter().all(|&v| v >= 0.0 && v < side as f64));
+                    let [x, z] = at.map(|v| v.floor() as usize);
+                    let i = 2 * (z * side + x);
+                    let code = u16::from_le_bytes([ids[i], ids[i + 1]]);
+                    *codes.entry(code).or_insert(0usize) += 1;
+                    let k = 2 * ((2 * z + 1) * width + 2 * x + 1);
+                    let y = i16::from_le_bytes([map[k], map[k + 1]]);
+                    range = [range[0].min(y), range[1].max(y)];
+                }
+                println!("{id} {cfg} {codes:?} session {range:?} {kinds:?}");
+            }
+        }
+    }
+
     #[test]
     fn streets_keep_their_own_grid_across_zero() {
         for centre in [[-1.25, 0.75], [-0.5, 0.5], [0.0, -1.0], [1.25, -0.75]] {
