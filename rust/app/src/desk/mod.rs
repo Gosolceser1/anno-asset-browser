@@ -97,6 +97,7 @@ mod town;
 mod trail;
 pub(crate) mod tree;
 mod trees;
+mod updates;
 mod used;
 mod versions;
 pub mod views;
@@ -335,6 +336,7 @@ enum News {
     /// So many of the archives of that game are read, of so many.
     Reads(Which, usize, usize),
     Says(String),
+    LatestVersion(Result<String, String>),
     /// What is done of the object that is read, and how far along that is, 0 to 1.
     Step(String, f64),
     /// That file is in the picture now, and whether something of it moves; or why it is not.
@@ -577,6 +579,7 @@ struct State {
     plays: RefCell<Plays>,
     news: Receiver<News>,
     reporter: Reporter,
+    checking_updates: Cell<bool>,
     installs: RefCell<Vec<(Which, PathBuf)>>,
     search: Cell<Pointer>,
     fields: Cell<[Pointer; 3]>,
@@ -977,6 +980,7 @@ impl Desk {
             news,
             icons: Icons::new(reporter.clone()),
             reporter,
+            checking_updates: Cell::new(false),
             installs: RefCell::new(installed(&kept)),
             search: Cell::new(null_mut()),
             fields: Cell::new([null_mut(); 3]),
@@ -3132,6 +3136,7 @@ impl State {
             }
             match news {
                 News::Says(what) => self.say(what),
+                News::LatestVersion(result) => self.shows_update(result),
                 News::Facts(file, told) => {
                     self.about.hears(&file, *told);
                     self.lay_out();
@@ -4604,6 +4609,7 @@ impl State {
                     paper::show(self.window.get(), look, (WHATS_NEW, &changes()), (None, false));
                 shown.err().into_iter().for_each(|why| self.say(why));
             }
+            Does::CheckForUpdates => self.checks_for_updates(),
             Does::Web(page) => self.opens_folder(Path::new(page)),
             Does::Quit => self.closes(),
             Does::ExtractWhat(number) => {

@@ -269,6 +269,7 @@ pub fn main(now: Now) -> Vec<Line> {
                 Line::new("Report a problem", "", Does::Web(PROBLEM)),
                 Line::Rule,
                 Line::new("What's new", "", Does::Changes),
+                Line::new("Check for updates…", "", Does::CheckForUpdates),
                 Line::new("Download the newest version", "", Does::Web(VERSIONS)),
                 Line::new("About", "", Does::About),
             ],
@@ -634,6 +635,23 @@ mod tests {
             more(now, vec![], vec![], Line::Rule),
             view(now, Vec::new(), &Picked::default(), [false; 4]),
         ]
+    }
+
+    #[test]
+    fn help_has_a_manual_update_check_and_a_separate_download_link() {
+        let menu = main(Now::default());
+        let help = menu
+            .iter()
+            .find_map(|line| match line {
+                Line::Inside(title, lines) if title == "Help" => Some(lines),
+                _ => None,
+            })
+            .unwrap();
+        assert!(help.windows(3).any(|items| matches!(items,
+            [Line::Does { does: Does::Changes, .. },
+             Line::Does { text, does: Does::CheckForUpdates, .. },
+             Line::Does { does: Does::Web(VERSIONS), .. }] if text == "Check for updates…"
+        )));
     }
 
     #[test]
