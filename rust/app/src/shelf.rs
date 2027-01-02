@@ -495,7 +495,8 @@ impl Shelf {
         let mut all: Vec<_> = stands.iter().map(one).collect();
         self.lays_the_ground(&mut all);
         let hands = field_workers::in_scene(self, stands);
-        let out = if picks.area { areas::in_scene(self, &mut all, goes) } else { Vec::new() };
+        let out =
+            if picks.area { areas::in_scene(self, &mut all, streets, goes) } else { Vec::new() };
         // Nobody works at a ruin.
         let own: &[&[_]] = if picks.is_ruin { &[] } else { &[&hands, &out] };
         let goes = [&[goes], own].concat().concat();
@@ -553,16 +554,21 @@ impl Shelf {
         self.lays_streets_beside(&[], tiles)
     }
 
+    /// The same street definitions serve the work areas and the picture.
+    pub(crate) fn streets(&self) -> Option<&Streets> {
+        let read = || {
+            Streets::read(&self.game)
+                .inspect_err(|why| say(&format!("NOT FOUND, no street: {why}")))
+        };
+        self.streets.get_or_init(read).as_ref().ok()
+    }
+
     /// The same with what Anno 117 lays between them and the houses that *stand* there.
     fn lays_streets_beside(&self, stands: &[Stand], tiles: &Tiles) -> Option<streets::Laid> {
         if tiles.is_empty() {
             return None;
         }
-        let read = || {
-            Streets::read(&self.game)
-                .inspect_err(|why| say(&format!("NOT FOUND, no street: {why}")))
-        };
-        let own = self.streets.get_or_init(read).as_ref().ok()?;
+        let own = self.streets()?;
         let is_117 = self.game.which == Which::Anno117;
         let built = if is_117 { on_ground::built(self, stands) } else { Vec::new() };
         let own = own.lay_beside(tiles, Some(&streets::joins_of(tiles)), &built, &self.game);
