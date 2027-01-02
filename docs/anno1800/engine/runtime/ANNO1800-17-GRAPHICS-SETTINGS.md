@@ -777,6 +777,9 @@ Each helper compares the block it owns against a stack copy and ORs **its own** 
 first read); the consumer `0x141ebc2d8` reads `+0x180` after testing `0x40`, so the bit is recorded as
 **shared**, which producer a consumer means is not established.
 
+WRONG, Files (Codex desktop, Astra, Extra High), 2027-01-01. The Lighting producer
+above sets 0x4000. High to Very High isolates it in §3.4. Texture uses 0x40 (§3.9.1).
+
 ### 3.3 Option 0 — Water, `+0x4c`, max 2
 
 Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800 data33.rda
@@ -855,6 +858,29 @@ re-established by a live read. **Filled 2026-12-26 (installed exe, PROVEN where 
 
 ### 3.4 Option 1 — Lighting, `+0x50`, max 3 — the SSAO preset
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Installed Anno 1800
+data33.rda main assets.xml `[Options Lighting]`, English 10223 Lighting Quality,
+infotip 501608, restart 1. Four levels from Low to Very High.
+
+1. Reproduce a High starting record with `1800 run 0x14f8db900 rcx=@a
+   a+0x50=0,1,2,3:i32 a+0xe8=257:i16 a+0xea=1:i8 a+0x124=1:i8 a+0x154=8:i32
+   a+0x158=4:i32 a+0x15c=4:i32 a+0x160=1:i8 a+0x194=1:i16 a+0x1b0=0:i32`.
+   The four resulting change masks are 0x4014, 0x4014, 0 and 0x4000. Confirmed
+   the table. The comparison at `0x14f8dba45–a57` covers +0xe8…ea (bit 4).
+   The block starting at +0x124 includes its enable byte. High to Low preserves
+   the counts but changes that byte to zero at `0x14f8dba2e`, setting bit 0x10.
+2. Find `SSAO_THREAD_GROUPS_X` via the flag test at `0x141da3e00` and call at
+   `0x141da3e0e`. Confirmed the parameter bindings below at `0x141da3fc0–4070`.
+   The separate word comparison at `0x14f8dba7c–a91` drives 0x4000. The handler
+   at `0x141e88d50` tests that bit. At `0x141e88d9d–daf` it computes
+   `disableGI = byte[+0x195] == 0` and `disableLSAO = byte[+0x194] == 0`.
+   The names `DISABLE_GLOBAL_ILLUMINATION` and `DISABLE_LSAO_SAMPLING` occur
+   beside those byte tests at `0x141e889ac–b3` and `0x141e88b60–6b`.
+3. `rust/files/src/occlusion_1800.rs` selects Medium counts for both lower tiers
+   and disables SSAO at Low. High and Very High share SSAO counts. This selection
+   alone cannot reproduce retained Low state or the separate GI transition.
+   Final shader variants, GI contribution and live changes are UNKNOWN here.
+
 Body `0x14f8db900` (thunk `0x141c35c60`), reads `+0x50` at `0x14f8db933`. Owned block `+0x124 … +0x163`
 (0x40-byte `memcmp` at `0x14f8dba6c`) plus `+0xe8`/`+0xea`, `+0x154…+0x160`, `+0x194`.
 
@@ -872,6 +898,10 @@ Body `0x14f8db900` (thunk `0x141c35c60`), reads `+0x50` at `0x14f8db933`. Owned 
 **Tier 0 does not write `+0x154 … +0x160`** (CONFIRMED): they keep the previous tier's values and the
 `0x10` compare reports "unchanged" — engine behaviour a faithful viewer must reproduce or print.
 `+0x194` is one `ushort` holding two byte gates (`0x0001` at t2, `0x0101` at t3), not a boolean.
+
+WRONG, Files (Codex desktop, Astra, Extra High), 2027-01-01, for the earlier
+“unchanged” claim. The 64-byte comparison includes the on/off byte. See the
+High to Low test above.
 
 Parameter names (consumer `0x141da3df6`, flag `0x10`):
 
