@@ -1,9 +1,31 @@
 # Documentation index (Anno Asset Browser)
 
-Start here. The rules for agents are in `AGENTS.md` at the project root and in `docs/shared/rules/`.
+Read the [manual](shared/manual.md) for controls and examples, the
+[change log](../rust/app/CHANGELOG.md) for versions and the
+[project page](../README.md) for downloads. Use [Every file](#every-file)
+to browse the complete collection.
 
-The manual for users (every command, option and recipe) is `shared/manual.md`; the short front page is `README.md` at the project
-root, with its picture in `pictures/`.
+## What works and what still needs checking
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+The installed viewer is v0.0.20. This table includes work checked in
+source and in test builds. A reader can be verified while the feature
+that consumes its output is still missing.
+
+| Topic | Evidence in this project | Still open |
+|---|---|---|
+| [Anno 1800 production](shared/fixes/ground-water-and-placement.md#dry-ground-and-road-access) | Toys reached storage by road for 15 of 15 producers in the diagram and 14 of 14 on dry ground. The dry preview omitted the Sand Mine. | Shore sites, queues, stock and individual direct deliveries. One warehouse circle cannot answer those questions. |
+| [Islands and streets](shared/fixes/ground-water-and-placement.md#what-each-placement-check-can-establish) | [Two Toys island tests](shared/fixes/ground-water-and-placement.md#toys-on-two-new-world-islands) and [plant clearance](shared/fixes/ground-water-and-placement.md#plants-crossing-streets-and-tracks) are recorded separately. | Rotated shore and cliff sites, entrances, special slots and remaining vegetation intersections. |
+| [Anno 117 farms](anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md#which-chains-omit-fields) | The menu survey identifies which chains omit fields. | Resolve the missing field owners and verify visible plots. |
+| Graphics in [1800](anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md#feedback-quality-and-unit-counts) and [117](anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md#crowds-in-anno-117) | The settings survey covers both menus. Changing only the crowd level now refreshes the preview in the test build. | Actor selection, [117 distance profile selection](anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md#view-distance-in-anno-117), inactive controls and final rendering. |
+| [Hospital airship](shared/fixes/rendering-and-materials.md#a-black-model-in-a-lit-scene) | Matched before and after views show the hull receiving light. | Driver warnings and other actors need separate checks. |
+| [Sound and speech](shared/fixes/sound.md#anno-1800-portrait-speech-and-aarhant) | Aarhant has 255 recordings per checked language and 254 subtitle links. | One unverified text link, expression timing, device playback and the separate [object mix](shared/fixes/sound.md#object-sounds-of-anno-1800). |
+| [Anno 117 mods](anno117/engine/resources/ANNO117-05-CONFIG.md#anno-117-cfg-patch-target-parser-failure-and-selector-results) | A shipped decal distinguishes missing targets, parser failures and selectors with no match. | Wider mod compatibility, load order and user-visible reports. |
+
+Follow the [team queue](shared/plans/work-lists.md) for reviews and release checks,
+the [engine plan](shared/plans/engine-work-plan.md) for research questions and the
+[migration table](shared/plans/python-to-rust.md) for remaining GUI comparisons.
+Project instructions are in [AGENTS.md](../AGENTS.md) and [shared rules](#rules-sharedrules).
 
 ## Where to write
 
@@ -20,49 +42,49 @@ root, with its picture in `pictures/`.
 
 | File | Holds |
 |---|---|
-| `AGENT_PRINCIPLES.md` | Working rules for this folder and the general principles |
-| `PYTHON_AGENT_CLEAN_CODE_STANDARD.md` | Code standard for the Python that stays (the Blender add-on); new code is Rust |
-| `RULES.md` | How a claim about the game exes is proven and quoted |
+| [`AGENT_PRINCIPLES.md`](shared/rules/AGENT_PRINCIPLES.md) | Working rules for this folder and the general principles |
+| [`PYTHON_AGENT_CLEAN_CODE_STANDARD.md`](shared/rules/PYTHON_AGENT_CLEAN_CODE_STANDARD.md) | Code standard for the Python that stays (the Blender add-on); new code is Rust |
+| [`RULES.md`](shared/rules/RULES.md) | How a claim about the game exes is proven and quoted |
 
 ## Plans (`shared/plans/`)
 
 | File | Holds |
 |---|---|
-| `engine-work-plan.md` | Research queue for the Codex file owners, evidence format (E), engine managers (M1 to M10) and decode plan (A to D) |
-| `mail.md` | Historical handoffs. The active team uses direct messages and records decisions in `work-lists.md`. |
-| `work-lists.md` | What each chat works on, what comes next, and how it is proven |
-| `python-to-rust.md` | Every Python file: done in Rust, partly, missing, not needed, or for Blender |
-| `rust/app/CHANGELOG.md` (not in `docs/`) | Change log of the Rust program in `tools\bin`: per version what was added, changed, fixed, and how it was checked |
-| `showcase-video.md` | Shot list of the Discord video of the exploded view |
-| `show-effects-polish.md` | What to polish in the effects of the Show menu, and who does it |
-| `cut-of-picture.md` | DONE 2026-12-28, kept as the record: how `rust/app/src/picture.rs` was cut into 12 files without changing what it does: the owner of each part and the order |
+| [`engine-work-plan.md`](shared/plans/engine-work-plan.md) | Research queue for the Codex file owners, evidence format (E), engine managers (M1 to M10) and decode plan (A to D) |
+| [`mail.md`](shared/plans/mail.md) | Historical handoffs. The active team uses direct messages and records decisions in `work-lists.md`. |
+| [`work-lists.md`](shared/plans/work-lists.md) | What each chat works on, what comes next, and how it is proven |
+| [`python-to-rust.md`](shared/plans/python-to-rust.md) | Every Python file: done in Rust, partly, missing, not needed, or for Blender |
+| [`rust/app/CHANGELOG.md`](../rust/app/CHANGELOG.md) (not in `docs/`) | Change log of the Rust program in `tools\bin`: per version what was added, changed, fixed, and how it was checked |
+| [`showcase-video.md`](shared/plans/showcase-video.md) | Shot list of the Discord video of the exploded view |
+| [`show-effects-polish.md`](shared/plans/show-effects-polish.md) | What to polish in the effects of the Show menu, and who does it |
+| [`cut-of-picture.md`](shared/plans/cut-of-picture.md) | DONE 2026-12-28, kept as the record: how `rust/app/src/picture.rs` was cut into 12 files without changing what it does: the owner of each part and the order |
 
 ## Fixes and open issues, by topic (`shared/fixes/`)
 
 | File | Holds |
 |---|---|
-| `animation-and-feedback.md` | Clips, sequences, skinning, bone links, feedback actors |
-| `app-and-tools.md` | Asset list, search, viewer controls, scenes, logs, launchers, tests, refactoring |
-| `assets-and-packages.md` | Archive reading, file resolving, package building, states and variants, disk writes |
-| `blender-and-export.md` | Blender add-on, round trips, GLB export, static renders |
-| `cloth-and-plants.md` | Cloth, wind, plants and grass |
-| `ground-water-and-placement.md` | Terrain height, ground sheets, water, placement |
-| `particles-and-effects.md` | Fire, smoke, spray and other particles |
-| `performance.md` | Load time, memory, caches, frame time |
-| `rendering-and-materials.md` | Shaders, materials, textures, lighting, shadows, post effects |
-| `sound.md` | Object, sequence and feedback sounds |
+| [`animation-and-feedback.md`](shared/fixes/animation-and-feedback.md) | Clips, sequences, skinning, bone links, feedback actors |
+| [`app-and-tools.md`](shared/fixes/app-and-tools.md) | Asset list, search, viewer controls, scenes, logs, launchers, tests, refactoring |
+| [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Archive reading, file resolving, package building, states and variants, disk writes |
+| [`blender-and-export.md`](shared/fixes/blender-and-export.md) | Blender add-on, round trips, GLB export, static renders |
+| [`cloth-and-plants.md`](shared/fixes/cloth-and-plants.md) | Cloth, wind, plants and grass |
+| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Terrain height, ground sheets, water, placement |
+| [`particles-and-effects.md`](shared/fixes/particles-and-effects.md) | Fire, smoke, spray and other particles |
+| [`performance.md`](shared/fixes/performance.md) | Load time, memory, caches, frame time |
+| [`rendering-and-materials.md`](shared/fixes/rendering-and-materials.md) | Shaders, materials, textures, lighting, shadows, post effects |
+| [`sound.md`](shared/fixes/sound.md) | Object, sequence and feedback sounds |
 
 ## Engine and game data, both games (`shared/engine/`)
 
 | File | Holds |
 |---|---|
-| `engine-managers.tsv` | Every engine manager with address, evidence, status and next step |
-| `engine-readers.md` | How values are read from the exes and shipped files at run time |
-| `feedback-actors-timing.md` | Feedback actors: timing, movement, placement |
-| `game-data-scan.md` | Counts and rules measured over all shipped files |
-| `hand-written-values.md` | Typed values still in the code, and where each should come from |
-| `shaders-117-1800.md` | Shader IDs, effects and render passes of each game |
-| `blender-addon-unified.md` | The Blender add-on for both games |
+| [`engine-managers.tsv`](shared/engine/engine-managers.tsv) | Every engine manager with address, evidence, status and next step |
+| [`engine-readers.md`](shared/engine/engine-readers.md) | How values are read from the exes and shipped files at run time |
+| [`feedback-actors-timing.md`](shared/engine/feedback-actors-timing.md) | Feedback actors: timing, movement, placement |
+| [`game-data-scan.md`](shared/engine/game-data-scan.md) | Counts and rules measured over all shipped files |
+| [`hand-written-values.md`](shared/engine/hand-written-values.md) | Typed values still in the code, and where each should come from |
+| [`shaders-117-1800.md`](shared/engine/shaders-117-1800.md) | Shader IDs, effects and render passes of each game |
+| [`blender-addon-unified.md`](shared/engine/blender-addon-unified.md) | The Blender add-on for both games |
 
 ## Names in the exes (`anno117/engine/names/`, `anno1800/engine/names/`)
 
@@ -93,48 +115,75 @@ Brought here from IslandEditor-Old on 2026-12-25 and kept from now on in this fo
 
 | Folder | Holds |
 |---|---|
-| `anno1800/engine/ANNO1800-ENGINE-MAP.md` | Start for Anno 1800: systems, managers and how they hang together |
+| [`anno1800/engine/ANNO1800-ENGINE-MAP.md`](anno1800/engine/ANNO1800-ENGINE-MAP.md) | Start for Anno 1800: systems, managers and how they hang together |
 | `anno1800/engine/managers/` | Texture manager; `ANNO1800-OPTIMIZATION-MAP.md`: every system that makes the engine fast, beside our Rust program, and the notes of the developers (section 5) |
 | `anno1800/engine/rendering/` | Animation, camera, decals, frame passes, lighting, materials and shaders, ocean addresses, post effects, props, renderer core, shadows, terrain, vegetation, water |
 | `anno1800/engine/resources/` | Archives and FileDB, file types, models, meshes and skeletons (04), object configs, interface files, archive scan, reader inventory, sound, streaming, textures (05) |
 | `anno1800/engine/runtime/` | AI, asset lists, diagnostics, engine settings, graphics settings (17), gameplay, input, jobs, load sequence, object state, Python scripting, render command queue, window |
 | `anno1800/engine/world/` | Feedback, island data, island documents (07), sessions |
-| `anno117/engine/ANNO117-ENGINE-MAP.md` | Start for Anno 117 |
+| [`anno117/engine/ANNO117-ENGINE-MAP.md`](anno117/engine/ANNO117-ENGINE-MAP.md) | Start for Anno 117 |
 | `anno117/engine/managers/` | Every manager name in the exe; `ANNO117-OPTIMIZATION-MAP.md`: every system that makes the engine fast, beside our Rust program, the notes of the developers (section 7, full lists in `reports/developer-notes/`), and how older addresses move to the installed exe |
 | `anno117/engine/rendering/` | Cloth, effect binding, ocean, sky cube, TAA (SMAA T2x); older: shaders (06), atmosphere (06), splat order (22), render core |
 | `anno117/engine/resources/` | File types, model and texture resolvers; older: container (01), index (02), formats (03), config (05), prop descriptor (13), archive descriptors |
 | `anno117/engine/runtime/` | Engine settings, object transformers (COLOR_TRANSFORM); older: the exe (07) |
 | `anno117/engine/world/` | Older: islands (04), game data (12), Bezier paths |
-| `shared/engine/DECODED-FINDINGS.md` | One row for each fact found in the old documents of both games |
+| [`shared/engine/DECODED-FINDINGS.md`](shared/engine/DECODED-FINDINGS.md) | One row for each fact found in the old documents of both games |
 
-Left behind, because they are about the old viewer and not the games: the hard-code audits, viewer debugging, the runtime architecture plan, porting and mod notes.
+### What carried over from IslandEditor
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+The comparison covered 812 Markdown files in the four requested folders.
+It used file names, headings and matching lines to find leads. A missing
+text match can mean that a section moved or was rewritten. A matching
+line does not validate an address or a game rule.
+
+| Original folder | Files | Where to find the useful parts now |
+|---|---:|---|
+| `anno1800` | 44 | [1800 engine map](anno1800/engine/ANNO1800-ENGINE-MAP.md) and [black model diagnosis](shared/fixes/rendering-and-materials.md#a-black-model-in-a-lit-scene) |
+| `anno117` | 10 | [117 engine map](anno117/engine/ANNO117-ENGINE-MAP.md), [model resolution](anno117/engine/resources/ANNO117-MODEL-RESOLVER.md) and [texture resolution](anno117/engine/resources/ANNO117-TEXTURE-RESOLVER.md). Check the installed build before using old locations. |
+| `shared` | 3 | [Cross-game findings](shared/engine/DECODED-FINDINGS.md) and the resource history check in the black model diagnosis. The old viewer audits describe another implementation. |
+| `Old docs` | 755 | [Placement controls](shared/fixes/ground-water-and-placement.md#what-each-placement-check-can-establish) and [the Egyptian decal test](anno117/engine/resources/ANNO117-05-CONFIG.md#anno-117-cfg-patch-target-parser-failure-and-selector-results). The archive includes superseded reports and earlier copies. |
 
 ## One game only
 
 | File | Holds |
 |---|---|
-| `anno1800/engine/data-loading-speed.md` | How the Anno 1800 engine makes its data fast, its quality settings and limits |
-| `anno1800/engine/fire-incident.md` | How a burning house is shown in Anno 1800: places, effects, growth |
-| `anno1800/gameplay/free-area.md` | Free-area productivity (lumberjacks, hunters, tree planters) |
-| `anno117/engine/arrow-flight.md` | How an arrow flies in Anno 117: speed, angle, curve, the archer's shot |
-| `anno117/engine/data-loading-speed.md` | How the Anno 117 engine makes its data fast, its quality settings and limits |
-| `anno117/engine/fire-incident.md` | How a burning house is shown in Anno 117: places, effects, growth |
-| `anno117/engine/runtime/ANNO117-SHIP-MODULES.md` | How Anno 117 sets up a ship's 8 module slots and its first modules (E45 `ships.rs`) |
+| [`anno1800/engine/data-loading-speed.md`](anno1800/engine/data-loading-speed.md) | How the Anno 1800 engine makes its data fast, its quality settings and limits |
+| [`anno1800/engine/fire-incident.md`](anno1800/engine/fire-incident.md) | How a burning house is shown in Anno 1800: places, effects, growth |
+| [`anno1800/gameplay/free-area.md`](anno1800/gameplay/free-area.md) | Free-area productivity (lumberjacks, hunters, tree planters) |
+| [`anno117/engine/arrow-flight.md`](anno117/engine/arrow-flight.md) | How an arrow flies in Anno 117: speed, angle, curve, the archer's shot |
+| [`anno117/engine/data-loading-speed.md`](anno117/engine/data-loading-speed.md) | How the Anno 117 engine makes its data fast, its quality settings and limits |
+| [`anno117/engine/fire-incident.md`](anno117/engine/fire-incident.md) | How a burning house is shown in Anno 117: places, effects, growth |
+| [`anno117/engine/runtime/ANNO117-SHIP-MODULES.md`](anno117/engine/runtime/ANNO117-SHIP-MODULES.md) | How Anno 117 sets up a ship's 8 module slots and its first modules (E45 `ships.rs`) |
 
 ## Audits (`shared/audits/`)
 
 | File | Holds |
 |---|---|
-| `architecture-audit.md` | `app/` structure, dependency graph and refactoring order of the Python app (2026-12-07 and 2026-12-20); sizes have grown since. Useful for what depends on what while it moves to Rust |
+| [`architecture-audit.md`](shared/audits/architecture-audit.md) | `app/` structure, dependency graph and refactoring order of the Python app (2026-12-07 and 2026-12-20); sizes have grown since. Useful for what depends on what while it moves to Rust |
 
 ## Old names
 
 `docs/bug-hunt-plan.md` was split on 2026-12-22 into the files under `shared/fixes/`, plus `shared/plans/engine-work-plan.md`, `shared/engine/engine-readers.md`, `shared/engine/hand-written-values.md` and the two `data-loading-speed.md` files. `docs/anno1800-free-area.md` is now `anno1800/gameplay/free-area.md`. Every other file kept its name and moved into a folder above. Taken out on 2026-12-25 as outdated: `shared/archive/` (two old work plans, two old test lists) and `shared/audits/root-audit.md`; see `shared/fixes/app-and-tools.md`, "What was taken out".
 
-<!-- every-file: written by the main chat's doc_index.py, do not edit by hand -->
 ## Every file
 
-Each document with its own title, by folder. Lines say how long it is: over 1,500, search it, do not read it whole.
+This index, 132 other Markdown documents, nine tab-separated tables and seven
+front-page pictures. Line counts help with searching long documents.
+
+### Tables for lookup
+
+| Scope | Files |
+|---|---|
+| Anno 1800 | [Properties](anno1800/engine/names/ANNO1800-PROPERTIES.tsv) · [Settings](anno1800/engine/names/ANNO1800-SETTINGS.tsv) · [Fields](anno1800/engine/names/FIELDS.tsv) · [Register](anno1800/engine/names/REGISTER.tsv) |
+| Anno 117 | [Properties](anno117/engine/names/ANNO117-PROPERTIES.tsv) · [Settings](anno117/engine/names/ANNO117-SETTINGS.tsv) · [Fields](anno117/engine/names/FIELDS.tsv) · [Register](anno117/engine/names/REGISTER.tsv) |
+| Both | [Engine managers](shared/engine/engine-managers.tsv) |
+
+### Front-page pictures
+
+- [Colosseum](pictures/hero-colosseum-whirlwind.jpg)
+- [Baths](pictures/baths.jpg) · [Clipper](pictures/clipper.jpg) · [Iron Tower](pictures/iron-tower.jpg)
+- [Lighthouse](pictures/lighthouse.jpg) · [Palace](pictures/palace.jpg) · [Skyscraper](pictures/skyscraper.jpg)
 
 ### `anno117/engine/`
 
@@ -142,7 +191,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`ANNO117-ENGINE-MAP.md`](anno117/engine/ANNO117-ENGINE-MAP.md) | ANNO 117 — engine architecture and reconstruction map | 1,614 |
 | [`arrow-flight.md`](anno117/engine/arrow-flight.md) | Anno 117: how an arrow flies | 133 |
-| [`data-loading-speed.md`](anno117/engine/data-loading-speed.md) | Anno 117: how the engine makes its data fast | 2,193 |
+| [`data-loading-speed.md`](anno117/engine/data-loading-speed.md) | Anno 117: how the engine makes its data fast | 2,229 |
 | [`fire-incident.md`](anno117/engine/fire-incident.md) | Anno 117: how a fire incident is shown | 31 |
 
 ### `anno117/engine/managers/`
@@ -150,7 +199,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | File | Title | Lines |
 |---|---|---|
 | [`ANNO117-MANAGER-MAP.md`](anno117/engine/managers/ANNO117-MANAGER-MAP.md) | ANNO 117 — manager corpus and recovery plan (Anno117.exe) | 553 |
-| [`ANNO117-OPTIMIZATION-MAP.md`](anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md) | Anno 117: optimization map (what makes the engine fast) | 2,114 |
+| [`ANNO117-OPTIMIZATION-MAP.md`](anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md) | Anno 117: optimization map (what makes the engine fast) | 2,122 |
 
 ### `anno117/engine/names/`
 
@@ -166,7 +215,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO117-06-ATMOSPHERE.md`](anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md) | Anno 117 — physical atmosphere, sky and aerial perspective | 978 |
+| [`ANNO117-06-ATMOSPHERE.md`](anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md) | Anno 117 — physical atmosphere, sky and aerial perspective | 1,129 |
 | [`ANNO117-06-SHADERS.md`](anno117/engine/rendering/ANNO117-06-SHADERS.md) | Anno 117 — shaders: what ships, how it is stored, what is recoverable | 2,753 |
 | [`ANNO117-22-SPLAT-ORDER.md`](anno117/engine/rendering/ANNO117-22-SPLAT-ORDER.md) | Anno 117 exe — splat order, material-set default, header gate | 108 |
 | [`ANNO117-ANIMATION-MAP.md`](anno117/engine/rendering/ANNO117-ANIMATION-MAP.md) | ENGINE-117-ANIMATION-MAP — Anno 117 animation config, transforms and clocks | 146 |
@@ -187,7 +236,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`ANNO117-01-CONTAINER.md`](anno117/engine/resources/ANNO117-01-CONTAINER.md) | Anno 117 — the RDA container, all 42 archives | 1,198 |
 | [`ANNO117-02-INDEX.md`](anno117/engine/resources/ANNO117-02-INDEX.md) | Anno 117 — `maindata\file_h.db`, in full | 844 |
 | [`ANNO117-03-FORMATS.md`](anno117/engine/resources/ANNO117-03-FORMATS.md) | Anno 117 — the shipped file formats | 445 |
-| [`ANNO117-05-CONFIG.md`](anno117/engine/resources/ANNO117-05-CONFIG.md) | Anno 117 — the configuration tree | 1,198 |
+| [`ANNO117-05-CONFIG.md`](anno117/engine/resources/ANNO117-05-CONFIG.md) | Anno 117 — the configuration tree | 1,229 |
 | [`ANNO117-13-PROP-DESCRIPTOR.md`](anno117/engine/resources/ANNO117-13-PROP-DESCRIPTOR.md) | Anno 117 — the `.cfg` prop descriptor, field by field against Anno 1800 | 767 |
 | [`ANNO117-FILE-TYPE-ENGINE-MAP.md`](anno117/engine/resources/ANNO117-FILE-TYPE-ENGINE-MAP.md) | ANNO 117 — file type → engine-code map (Anno117.exe) | 129 |
 | [`ANNO117-MODEL-RESOLVER.md`](anno117/engine/resources/ANNO117-MODEL-RESOLVER.md) | ANNO 117 — model resolver (Anno117.exe) | 390 |
@@ -202,7 +251,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`ANNO117-COLOR-TRANSFORM.md`](anno117/engine/runtime/ANNO117-COLOR-TRANSFORM.md) | Anno 117 — COLOR_TRANSFORM (E41, answered) | 51 |
 | [`ANNO117-COMPOSITE-UNIT-ACTOR.md`](anno117/engine/runtime/ANNO117-COMPOSITE-UNIT-ACTOR.md) | Anno 117 — CompositeUnitActor: how the soldiers of a troop stand (job 78, 2026-12-27, installed exe raw `code` + shipped files) | 27 |
 | [`ANNO117-CREW-MODEL-CHOICE.md`](anno117/engine/runtime/ANNO117-CREW-MODEL-CHOICE.md) | Anno 117 — crew member's `Models` and `RelativeWeight` (E19, answered 2026-12-26) | 102 |
-| [`ANNO117-ENGINE-SETTINGS.md`](anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md) | ANNO 117 — engine settings and quality appliers (Anno117.exe + the 117 archive) | 703 |
+| [`ANNO117-ENGINE-SETTINGS.md`](anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md) | ANNO 117 — engine settings and quality appliers (Anno117.exe + the 117 archive) | 971 |
 | [`ANNO117-OBJECT-CONDITION-BITS.md`](anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md) | Anno 117 — object render-condition bits (E1, in progress) | 8,305 |
 | [`ANNO117-SHIP-MODULES.md`](anno117/engine/runtime/ANNO117-SHIP-MODULES.md) | Anno 117 — how a ship's module slots and first modules are set up (E45 `ships.rs`) | 107 |
 | [`ANNO117-VOLCANO-PHASES.md`](anno117/engine/runtime/ANNO117-VOLCANO-PHASES.md) | Anno 117 — volcano phase effects (E17) | 106 |
@@ -281,7 +330,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO1800-17-GRAPHICS-SETTINGS.md`](anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md) | Anno 1800 — Graphics settings | 2,703 |
+| [`ANNO1800-17-GRAPHICS-SETTINGS.md`](anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md) | Anno 1800 — Graphics settings | 2,860 |
 | [`ANNO1800-AI-PIPELINE-MAP.md`](anno1800/engine/runtime/ANNO1800-AI-PIPELINE-MAP.md) | Anno 1800 AI pipeline map | 200 |
 | [`ANNO1800-ASSET-ENUM-MAP.md`](anno1800/engine/runtime/ANNO1800-ASSET-ENUM-MAP.md) | Anno 1800 asset enum map (DataSet enums: name tables, storage, value limits) | 33 |
 | [`ANNO1800-ENGINE-DIAGNOSTICS.md`](anno1800/engine/runtime/ANNO1800-ENGINE-DIAGNOSTICS.md) | Anno 1800 engine diagnostics: what the original executable can tell us | 463 |
@@ -344,13 +393,13 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`animation-and-feedback.md`](shared/fixes/animation-and-feedback.md) | Animation and feedback actors (Anno 1800 + Anno 117) | 7,540 |
 | [`app-and-tools.md`](shared/fixes/app-and-tools.md) | App, UI and tools (Anno 1800 + Anno 117) | 1,762 |
-| [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 2,914 |
+| [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 2,916 |
 | [`blender-and-export.md`](shared/fixes/blender-and-export.md) | Blender and export (Anno 1800 + Anno 117) | 585 |
 | [`cloth-and-plants.md`](shared/fixes/cloth-and-plants.md) | Cloth, wind and plants (Anno 1800 + Anno 117) | 1,689 |
-| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 5,043 |
-| [`particles-and-effects.md`](shared/fixes/particles-and-effects.md) | Particles and effects (Anno 1800 + Anno 117) | 4,778 |
+| [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 5,075 |
+| [`particles-and-effects.md`](shared/fixes/particles-and-effects.md) | Particles and effects (Anno 1800 + Anno 117) | 4,780 |
 | [`performance.md`](shared/fixes/performance.md) | Performance (Anno 1800 + Anno 117) | 1,760 |
-| [`rendering-and-materials.md`](shared/fixes/rendering-and-materials.md) | Rendering and materials (Anno 1800 + Anno 117) | 2,396 |
+| [`rendering-and-materials.md`](shared/fixes/rendering-and-materials.md) | Rendering and materials (Anno 1800 + Anno 117) | 2,443 |
 | [`sound.md`](shared/fixes/sound.md) | Sound (Anno 1800 + Anno 117) | 5,944 |
 
 ### `shared/plans/`
@@ -363,7 +412,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`python-to-rust.md`](shared/plans/python-to-rust.md) | What the Rust program still lacks: every Python file, one by one | 2,841 |
 | [`show-effects-polish.md`](shared/plans/show-effects-polish.md) | Polishing the Show menu of the exploded view (Anno 117 and Anno 1800) | 2,110 |
 | [`showcase-video.md`](shared/plans/showcase-video.md) | Showcase video of the exploded view (Anno 117 and Anno 1800) | 174 |
-| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 1,630 |
+| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 1,669 |
 
 ### `shared/rules/`
 

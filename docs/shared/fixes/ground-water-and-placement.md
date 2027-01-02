@@ -54,6 +54,28 @@ Check the actual translated island coordinates and all covered tiles, including
 the outermost field pieces. A larger square can contain a mountain even when
 the portion needed by the buildings could fit elsewhere.
 
+### What each placement check can establish
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+These are Anno 1800 test cases. I checked the Rust consumers below. The
+IslandEditor records supply comparison cases only. No additional island
+run or new engine permission is claimed here.
+
+| Question | Check in the viewer | Keep as a separate test |
+|---|---|---|
+| Can the object load? | Resolve its asset, finite transform and model. Count records without a mesh separately. | The old 301-island placement scan checked references and transforms. An object can pass that scan and still stand on blocked cells. |
+| May this footprint go here? | Use the rotated `BuildBlocker` outlines from `markers.rs` and `footprints.rs`. Test every covered cell and road against the chosen island grid. | A valid centre can hide a blocked corner or a second area ID. Compare the same chain on two islands and two chains at the same origin. Record the island, origin, rotation and first failed tile. |
+| Does this record describe a building site? | Identify the owning manager and full property path. | Keep `AnimalManager/HerdAreas/None/ConstructionArea` as a negative control when looking for buildable ground. A name match under a herd record cannot establish a construction permission. |
+| Does it face water? | `neighbours.rs` groups `QuayArea`, `InvisibleQuayArea` and `WaterBlocker` as water clues. Test the footprint on dry ground and across a shoreline in both orientations. | Check shore direction, land entrance, water extent and street connection independently. The dry preview omits unsupported coastal sites. Legal shore placement remains open. |
+| Can it occupy a cliff slot? | Compare a matching resource, an occupied slot, a wrong resource and a bare rock patch. Rotate the entrance and check the path again. | `ifo_lines.rs` can draw `UnevenBlocker`. Showing that outline does not establish the slope or slot rule. |
+
+Historical leads in IslandEditor-Old, under `docs/Old docs`, are
+`audit/PLACEMENT-SCAN-2026-11-08.md` (game unspecified),
+`anno1800/ANNO1800-07-ISLAND-DOCUMENTS.md` (owner paths) and
+`anno1800/ANNO1800-22-UNREAD-FORMATS-SOUND.md` §6.1 (outlines).
+Use [the measured dry layouts](#dry-ground-and-road-access) for current
+examples. The separate Anno 117 check needs its own island and consumers.
+
 ### Ordinary footprints on the island
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
@@ -337,6 +359,16 @@ is a viewer choice. A match to the full island render remains unverified.
 
 ## Contents
 
+- [Coastal buildings and mountain slots](#coastal-buildings-and-mountain-slots)
+  - [Rock under two chains](#the-same-rock-under-two-chains)
+  - [What each placement check can establish](#what-each-placement-check-can-establish)
+  - [Ordinary footprints](#ordinary-footprints-on-the-island)
+  - [Toys on two New World islands](#toys-on-two-new-world-islands)
+  - [Producer reach](#producer-reach-in-the-toys-layout)
+  - [Warehouse coverage](#where-warehouses-fit)
+  - [Dry ground and road access](#dry-ground-and-road-access)
+  - [Plants crossing streets and tracks](#plants-crossing-streets-and-tracks)
+  - [Chains that need a slot](#which-chains-need-a-slot)
 - [Road through a work area](#road-through-a-work-area)
 - [Open issues](#open-issues)
 - [Markers, grid and placement](#markers-grid-and-placement)

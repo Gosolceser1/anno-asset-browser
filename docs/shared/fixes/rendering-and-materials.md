@@ -7,6 +7,7 @@ Inside a section, entries are in the order they were written; a later one can co
 ## Contents
 
 - [Open issues](#open-issues)
+- [A black model in a lit scene](#a-black-model-in-a-lit-scene)
 - [Materials and textures](#materials-and-textures)
 - [Decals and ground materials](#decals-and-ground-materials)
 - [Alpha tests](#alpha-tests)
@@ -68,6 +69,52 @@ Inside a section, entries are in the order they were written; a later one can co
 - [The shining ice floe is shipped so (Anno 1800, 2026-12-27)](#the-shining-ice-floe-is-shipped-so-anno-1800-2026-12-27)
 - [The Coal Harbour and the Coal Storage of Anno 1800 are shipped white (2026-12-28)](#the-coal-harbour-and-the-coal-storage-of-anno-1800-are-shipped-white-2026-12-28)
 - [The hard edge of a beam of light: the shipped shader's (Anno 117, 2026-12-28)](#the-hard-edge-of-a-beam-of-light-the-shipped-shaders-anno-117-2026-12-28)
+
+## A black model in a lit scene
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+An Anno 1800 Hospital can look normal while the airship above it is
+almost black. The hull is visible against the background. That gives
+two separate questions for a rendering test.
+
+1. Did the draw write any pixels? Compare the background and the object
+   separately. If necessary, use an opt-in test target with a distinct clear
+   colour. An untouched target points to missing coverage. A black write
+   points to the shader inputs or a later pass. Keep normal frames unchanged.
+2. Where did the expected input disappear? For the same object and pass,
+   record the requested path, competing mounts and winning file, then the
+   decoded resource, binding and output. Compare the first differing stage
+   with a working object. A resolved path alone cannot prove a texture was
+   bound. A lit main model cannot prove that an attached actor received its
+   environment.
+
+This adapts the 2026-12-02 diagnostic from IslandEditor-Old's
+`anno1800/engine/runtime/ANNO1800-VIEWER-DEBUGGING.md` and the resource
+history check from `shared/engine/ANNO1800-ANNO117-RUNTIME-ARCHITECTURE-PLAN.md`.
+The old renderer settings and game addresses were not transferred.
+
+**Reproduction.** Open `data/graphics/buildings/public/institution_03/institution_03.cfg`.
+Select “Bombed from an airship” explicitly at 7 seconds. Use 3840 × 2400,
+with views `127,8,0.4,0,0.75,0` and `307,8,0.4,0,0.75,0`. The object
+clock read 13.3 seconds. At 127°, take the strip at (0, 939), 3840 × 249.
+At 307°, use (1140, 920), 720 × 280. Coordinates start at the top left.
+Keep pixels whose RGB differs from the top-left background in both views
+of the same angle. Count pure black within that common foreground.
+Change `308d6130` passes the scene lighting to show actors through
+`rust/app/src/shown.rs`, `figure.rs` and the picture draws.
+
+| Yaw | Shared foreground pixels | Pure black in v0.0.20 | Pure black in first v0.0.21 candidate | Largest channel difference |
+|---:|---:|---:|---:|---:|
+| 127° | 77,812 | 4,153 | 0 | 173 |
+| 307° | 77,741 | 59,815 | 0 | 185 |
+
+Drawing (Codex desktop, Astra, Extra High), 2027-01-01, measured the
+first candidate (`648B1756` SHA-256 prefix). Main inspected the crops
+and independently reproduced all table values from the unpacked replacement
+(`0024E5AF`). At 127° the changed pixel count was 77,768 and at 307° it was 77,741.
+The replacement completed with GL error 0 and 18 driver messages.
+Texture units without a defined base level remain open. These are viewer
+comparisons on one model and zero islands. They do not prove game parity.
 
 ## Open issues
 
