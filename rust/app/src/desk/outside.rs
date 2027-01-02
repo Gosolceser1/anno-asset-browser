@@ -51,10 +51,7 @@ pub struct Outside {
     pub which: Which,
     /// What was chosen on the disk.
     from: PathBuf,
-    /// What opens when the game is read, by its name in the game. None: the first of the folder.
-    opens: Option<String>,
-    /// That one is seen with its work area: all that the mod changes are the trees in it.
-    has_area: bool,
+    preview: Preview,
     /// It is a .cfg that belongs to no mod.
     is_alone: bool,
     /// The game with it was read: a failure from now on is not its own.
@@ -63,6 +60,7 @@ pub struct Outside {
     /// How many files the mods bring.
     brings: usize,
     reached: Option<Arc<Reached>>,
+    report_when_ready: bool,
 }
 
 /// Only the selected game has this source. A catalogue entry can still belong to the base game.
@@ -142,14 +140,63 @@ fn summed(said: &str, changed: &[Touched], opens: bool, many: usize) -> String {
     said
 }
 
-/// Which entries of the game the mods change, once they are read.
-pub struct Changes {
-    /// What the bar says of the mods.
-    said: String,
-    opens: bool,
-    /// How many whole objects they bring.
+/// An explicit CFG wins over the package's first object.
+#[derive(Clone, Debug)]
+pub(super) struct Preview {
+    opens: Option<String>,
+    packed: Option<Packed>,
+}
+
+/// Keep only the summary needed from a single ZIP. Folder contents can change independently,
+/// and a collection can lose members when ordered for a particular game.
+#[derive(Clone, Debug)]
+struct Packed {
+    path: PathBuf,
+    folder: PathBuf,
+    stamp: (u64, std::time::SystemTime),
+    first: Option<String>,
+    many: usize,
+}
+
+fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
+    let metadata = path.metadata().ok()?;
+    Some((metadata.len(), metadata.modified().ok()?))
+}
+
+impl Packed {
+    fn matches(&self, mounted: &[mods::Mod]) -> bool {
+        matches!(mounted, [one] if one.folder == self.folder)
+            && stamp(&self.path) == Some(self.stamp)
+    }
+}
+
+pub(super) struct Opening {
+    opens: Option<String>,
+    has_area: bool,
     many: usize,
     found: Result<Vec<Touched>, String>,
+}
+
+impl Preview {
+    /// Called on the shelf reader. Resolve against the ordered, patched game that will be shown.
+    pub(super) fn read(self, game: &Game) -> Opening {
+        let (first, many) = match self.packed.filter(|own| own.matches(game.mods())) {
+            Some(own) => (own.first, own.many),
+            None => {
+                let all = mods::wholes(game.mods());
+                (all.first().cloned(), all.len())
+            }
+        };
+        let found =
+            if self.opens.is_none() || many == 0 { touched::touched(game) } else { Ok(Vec::new()) };
+        let (opens, has_area) = match self.opens {
+            Some(name) => (Some(name), false),
+            None => modded::selected(game, found.as_deref().unwrap_or_default(), || first)
+                .map_or((None, false), |(name, area)| (Some(name), area)),
+        };
+        let found = if opens.is_some() && many > 0 { Ok(Vec::new()) } else { found };
+        Opening { opens, has_area, many, found }
+    }
 }
 
 /// What is laid over which game, and what opens then.
@@ -158,6 +205,22 @@ pub struct Chosen {
     folder: PathBuf,
     with: PathBuf,
     own: Outside,
+}
+
+/// A second choice, Back, a reload or a game switch supersedes a pending file probe.
+#[derive(Default)]
+pub(super) struct Requests(std::cell::Cell<u64>);
+
+impl Requests {
+    pub(super) fn next(&self) -> u64 {
+        let next = self.0.get().wrapping_add(1);
+        self.0.set(next);
+        next
+    }
+
+    fn current(&self, request: u64) -> bool {
+        self.0.get() == request
+    }
 }
 
 fn other(which: Which) -> Which {
@@ -182,12 +245,13 @@ fn belongs(counts: &[[usize; 2]]) -> usize {
 
 /// How much of *with* speaks for that game: the files that it names, and the lists of the game that
 /// it changes, which have other names in each game. A mod that only changes settings names no file.
-fn speaks(game: &Game, with: &PathBuf) -> Result<[usize; 2], String> {
-    let [named, has] = mods::fits(game, with)?;
-    let mods = mods::read(std::slice::from_ref(with))?;
-    let lists: Vec<_> = mods.iter().flat_map(|own| &own.changes).collect();
-    let there = lists.iter().filter(|own| game.has(&own.name)).count();
-    Ok([named + lists.len(), has + there])
+fn speaks(game: &Game, with: &mods::Prepared) -> [usize; 2] {
+    let [mut named, mut has] = with.fits(game);
+    for change in with.mods().iter().flat_map(|own| &own.changes) {
+        named += 1;
+        has += usize::from(game.has(&change.name));
+    }
+    [named, has]
 }
 
 /// *games*: that which is chosen first.
@@ -202,30 +266,41 @@ fn chosen(
     } else {
         (from.clone(), None)
     };
+    let before = disk::is_zip(&with).then(|| stamp(&with)).flatten();
+    let prepared = mods::Prepared::read(&with)?;
     let mut counts = Vec::new();
     for (_, folder, shelf) in games {
         counts.push(match shelf {
-            Some(own) => speaks(&own.game, &with)?,
+            Some(own) => speaks(&own.game, &prepared),
             // A game that cannot be read says nothing of it.
-            None => Game::open(folder).map_or(Ok([0, 0]), |own| speaks(&own, &with))?,
+            None => Game::open(folder).map_or([0, 0], |own| speaks(&own, &prepared)),
         });
     }
     let (which, folder, _) = games.get(belongs(&counts)).ok_or("no game was found on this PC")?;
     let (which, folder) = (*which, folder.clone());
-    let (opens, has_area) = match opens {
-        Some(own) => (Some(own), false),
-        None => modded::opens_how(&folder, &with).map_or((None, false), |own| (Some(own.0), own.1)),
+    let packed = match (before, prepared.mods()) {
+        (Some(stamp), [one]) => {
+            let names = prepared.wholes();
+            Some(Packed {
+                path: with.clone(),
+                folder: one.folder.clone(),
+                stamp,
+                many: names.len(),
+                first: names.into_iter().next(),
+            })
+        }
+        _ => None,
     };
     let own = Outside {
         which,
         is_alone: is_file && with == from,
         from,
-        opens,
-        has_area,
+        preview: Preview { opens, packed },
         is_read: false,
         said: Vec::new(),
         brings: 0,
         reached: None,
+        report_when_ready: false,
     };
     Ok(Chosen { which, folder, with, own })
 }
@@ -278,15 +353,19 @@ impl State {
             games.push((own, folder, shelf));
         }
         self.say(format!("Looking at {} …", from.display()));
+        let request = self.outside_request.next();
         let reporter = self.reporter.clone();
         thread::spawn(move || {
             let found = chosen(&games, from, is_file);
-            reporter.tell(News::Outside(which, found));
+            reporter.tell(News::Outside(which, request, found));
         });
     }
 
     /// *before*: the game that was chosen when the user asked for it.
-    pub(super) fn hears_chosen(&self, before: Which, found: Result<Chosen, String>) {
+    pub(super) fn hears_chosen(&self, before: Which, request: u64, found: Result<Chosen, String>) {
+        if !self.outside_request.current(request) || self.which.get() != Some(before) {
+            return;
+        }
         let Chosen { which, folder, with, own } = match found {
             Ok(own) => own,
             Err(why) => {
@@ -294,7 +373,7 @@ impl State {
                 return self.tells("It cannot be opened", &why);
             }
         };
-        if self.which.get() != Some(before) || self.reads.borrow().contains(&which) {
+        if self.reads.borrow().contains(&which) {
             return self.say("Another game was chosen meanwhile; open it again".into());
         }
         // Only one game has something over it.
@@ -312,6 +391,7 @@ impl State {
     }
 
     fn puts_back(&self, which: Which, game: &Path) {
+        self.outside_request.next();
         mods::wants(game, Vec::new());
         self.outside.replace(None);
         self.style.take();
@@ -345,10 +425,17 @@ impl State {
         });
     }
 
+    pub(super) fn preview(&self, which: Which) -> Option<Preview> {
+        let outside = self.outside.borrow();
+        let own = outside.as_ref().filter(|own| own.which == which && !own.is_read)?;
+        Some(own.preview.clone())
+    }
+
     /// The game was read with it: open what was chosen.
-    pub(super) fn opens_outside(&self, shelf: &Arc<Shelf>) {
+    pub(super) fn opens_outside(&self, shelf: &Arc<Shelf>, opening: Opening) {
+        let Opening { opens, has_area, many, found } = opening;
         let which = shelf.which();
-        let (opens, has_area, said) = {
+        let said = {
             let mut outside = self.outside.borrow_mut();
             let Some(own) = outside.as_mut().filter(|own| own.which == which && !own.is_read)
             else {
@@ -357,10 +444,9 @@ impl State {
             own.is_read = true;
             own.said = told(&shelf.game);
             own.brings = shelf.game.mods().iter().map(|own| own.files.len()).sum();
-            (own.opens.take(), own.has_area, own.said.join(" · "))
+            own.said.join(" · ")
         };
         crate::journal::tells(&format!("{FROM}: {said}"));
-        let many = mods::wholes(shelf.game.mods()).len();
         // Many mods bring no object and only change those of the game.
         let asks = opens.is_none() || many == 0;
         if let Some(file) = &opens {
@@ -379,21 +465,7 @@ impl State {
         if !asks {
             return self.say(summed(&said, &[], true, many));
         }
-        self.say(format!("{said} · looking at what it changes …"));
-        // All entries of the game are read for it: seconds, in which the window goes on.
-        let (shelf, reporter, opens) = (shelf.clone(), self.reporter.clone(), opens.is_some());
-        thread::spawn(move || {
-            let found = touched::touched(&shelf.game);
-            reporter.tell(News::Touched(shelf, Changes { said, opens, many, found }));
-        });
-    }
-
-    pub(super) fn hears_touched(&self, shelf: &Arc<Shelf>, own: Changes) {
-        // Another mod, or none, was laid over the game meanwhile.
-        if !self.shelf_of(shelf.which()).is_some_and(|own| Arc::ptr_eq(&own, shelf)) {
-            return;
-        }
-        let Changes { said, opens, many, found } = own;
+        let opens = opens.is_some();
         let changed = found.unwrap_or_else(|why| {
             self.tells("What it changes cannot be told", &why);
             Vec::new()
@@ -403,7 +475,13 @@ impl State {
             own.said.insert(0, status::sentence(&modded::settings(&changed)));
         }
         if !opens || !changed.is_empty() {
-            self.lists_nowhere();
+            // The shelf reader sends its dependency counts after the shelf. Waiting here would
+            // either block the window or produce a report with zero missing files by mistake.
+            if shelf.game.mods().is_empty() {
+                self.lists_nowhere();
+            } else if let Some(own) = self.outside.borrow_mut().as_mut() {
+                own.report_when_ready = true;
+            }
         }
         if opens {
             self.page.set(Page::Assets); // what one wants to see is the object
@@ -422,9 +500,19 @@ impl State {
         true
     }
 
-    pub(super) fn hears_reached(&self, which: Which, reached: Reached) {
-        if let Some(own) = self.outside.borrow_mut().as_mut().filter(|own| own.which == which) {
+    pub(super) fn hears_reached(&self, shelf: &Arc<Shelf>, reached: Reached) {
+        let which = shelf.which();
+        if !self.shelf_of(which).is_some_and(|own| Arc::ptr_eq(&own, shelf)) {
+            return;
+        }
+        let report = {
+            let mut outside = self.outside.borrow_mut();
+            let Some(own) = outside.as_mut().filter(|own| own.which == which) else { return };
             own.reached = Some(Arc::new(reached));
+            std::mem::take(&mut own.report_when_ready)
+        };
+        if report && self.which.get() == Some(which) {
+            self.lists_nowhere();
         }
         self.lay_out();
     }
@@ -515,6 +603,74 @@ mod tests {
     use super::*;
 
     #[test]
+    fn new_choices_and_game_switches_retire_old_answers_in_either_order() {
+        for which in [Which::Anno1800, Which::Anno117] {
+            for reverse in [false, true] {
+                let requests = Requests::default();
+                let first = requests.next();
+                let last = requests.next();
+                let replies = if reverse { [last, first] } else { [first, last] };
+                assert_eq!(replies.map(|id| requests.current(id)), [reverse, !reverse]);
+                for _ in [other(which), which] {
+                    requests.next();
+                    assert!(!requests.current(last));
+                }
+                let probe = requests.next();
+                requests.next(); // Back
+                assert!(!requests.current(probe));
+            }
+        }
+    }
+
+    #[test]
+    fn a_packed_summary_needs_the_same_single_mount_and_unchanged_archive() {
+        let path = std::env::current_exe().unwrap();
+        let one = mods::Mod { folder: path.join("inside"), ..Default::default() };
+        let mut packed = Packed {
+            folder: one.folder.clone(),
+            stamp: stamp(&path).unwrap(),
+            path,
+            first: Some("data/object.cfg".into()),
+            many: 1,
+        };
+        let same = std::slice::from_ref(&one);
+        assert!(packed.matches(same));
+        assert!(!packed.matches(&[]));
+        assert!(!packed.matches(&[mods::Mod::default()]));
+        assert!(!packed.matches(&[one.clone(), one.clone()]));
+        packed.stamp.0 += 1;
+        assert!(!packed.matches(same));
+        packed.stamp.0 -= 1;
+        packed.stamp.1 = std::time::UNIX_EPOCH;
+        assert!(!packed.matches(same));
+    }
+
+    #[test]
+    #[ignore = "needs ANNO_GAMES (1800;117) and one Anno 117 mod with its own model in ANNO_MODS"]
+    fn preview_opens_a_model_on_the_selected_game() {
+        let folders = std::env::var("ANNO_GAMES").unwrap();
+        let folders: Vec<_> = folders.split(';').map(PathBuf::from).collect();
+        let games = [
+            (Which::Anno1800, folders[0].clone(), None),
+            (Which::Anno117, folders[1].clone(), None),
+        ];
+        let from = PathBuf::from(std::env::var_os("ANNO_MODS").unwrap());
+        let start = std::time::Instant::now();
+        let Chosen { which, folder, with, own } = chosen(&games, from, false).unwrap();
+        println!("Selection {:?}", start.elapsed());
+        assert_eq!(which, Which::Anno117);
+        mods::wants(&folder, vec![with]);
+        let shelf = Shelf::read_told(&folder, &|_, _| ()).unwrap();
+        println!("Shelf {:?}", start.elapsed());
+        mods::wants(&folder, Vec::new());
+        let Opening { opens, many, .. } = own.preview.read(&shelf.game);
+        let first = opens.expect("no model selected");
+        println!("Ready {:?}, {many} objects, {first}", start.elapsed());
+        assert!(shelf.game.has(&first));
+        assert!(shelf.game.is_modded(&first));
+    }
+
+    #[test]
     fn the_source_names_the_selection_only_for_its_game() {
         for which in [Which::Anno1800, Which::Anno117] {
             for name in ["[Content] Quays", "Quays.zip", "quay.cfg"] {
@@ -523,13 +679,13 @@ mod tests {
                 let own = Outside {
                     which,
                     from,
-                    opens: Some("data/another.cfg".into()),
-                    has_area: false,
+                    preview: Preview { opens: Some("data/another.cfg".into()), packed: None },
                     is_alone: false,
                     is_read: true,
                     said: Vec::new(),
                     brings: 0,
                     reached: None,
+                    report_when_ready: false,
                 };
                 assert_eq!(
                     source(Some(&own), Some(which)),
@@ -568,8 +724,8 @@ mod tests {
         let games: Vec<_> =
             folders.split(';').map(|own| Game::open(own.as_ref()).unwrap()).collect();
         for own in std::env::var("ANNO_MODS").unwrap().split(';') {
-            let counts: Vec<_> =
-                games.iter().map(|game| speaks(game, &own.into()).unwrap()).collect();
+            let prepared = mods::Prepared::read(Path::new(own)).unwrap();
+            let counts: Vec<_> = games.iter().map(|game| speaks(game, &prepared)).collect();
             assert_eq!(games[belongs(&counts)].which, Which::Anno117, "{own}: {counts:?}");
             println!("SPEAKS {own}: {counts:?}");
         }

@@ -324,13 +324,11 @@ const STARRED: &str = "favorites";
 
 /// What other threads have to say.
 enum News {
-    Shelf(Which, Result<Arc<Shelf>, String>),
+    Shelf(Which, Result<Arc<Shelf>, String>, Option<outside::Opening>),
     /// Where the files are that a mod names, which lies over that game.
-    Reached(Which, mods::Reached),
+    Reached(Arc<Shelf>, mods::Reached),
     /// What the user chose from outside, and where it belongs.
-    Outside(Which, Result<outside::Chosen, String>),
-    /// What the mods change that lie over that game.
-    Touched(Arc<Shelf>, outside::Changes),
+    Outside(Which, u64, Result<outside::Chosen, String>),
     /// The list without a search is there.
     Listed(Which),
     /// So many of the archives of that game are read, of so many.
@@ -544,6 +542,7 @@ struct State {
     has_text: Cell<Option<What>>,
     /// What the user has laid over a game.
     outside: RefCell<Option<outside::Outside>>,
+    outside_request: outside::Requests,
     /// The last comparison of a mod with the style of the game.
     style: RefCell<Arc<Mutex<String>>>,
     /// The picture that is seen was opened from that list.
@@ -961,6 +960,7 @@ impl Desk {
             has_thumbs: Cell::new(false),
             has_text: Cell::new(None),
             outside: RefCell::default(),
+            outside_request: outside::Requests::default(),
             from_table: RefCell::default(),
             area_for: RefCell::default(),
             starts: Cell::default(),
@@ -2803,6 +2803,7 @@ impl State {
             return self.say(format!("{} was not found on this PC", is(which)));
         }
         if self.which.get() != Some(which) {
+            self.outside_request.next();
             self.asks_no_more(); // A switch back can reuse exactly the same shelf.
             self.leaves_building();
         }
@@ -2827,6 +2828,7 @@ impl State {
         let folder =
             self.installs.borrow().iter().find(|own| own.0 == which).map(|own| own.1.clone());
         let (reporter, folder) = (self.reporter.clone(), folder.unwrap_or_default());
+        let preview = self.preview(which);
         let limits = self.filters.limits();
         thread::spawn(move || {
             let hears = reporter.clone();
@@ -2834,10 +2836,11 @@ impl State {
             let shelf = Shelf::read_told(&folder, &told).map(Arc::new);
             let own = shelf.as_ref().ok().cloned();
             let opened = crate::opening_times::many();
-            reporter.tell(News::Shelf(which, shelf));
+            let opening = own.as_ref().and_then(|own| preview.map(|p| p.read(&own.game)));
+            reporter.tell(News::Shelf(which, shelf, opening));
             if let Some(own) = own {
                 if !own.game.mods().is_empty() {
-                    reporter.tell(News::Reached(which, mods::reached(&own.game)));
+                    reporter.tell(News::Reached(own.clone(), mods::reached(&own.game)));
                 }
                 own.whole.get_or_init(|| {
                     let all = leads::all(&own, "", &limits);
@@ -2866,6 +2869,7 @@ impl State {
     fn reads_again(&self) {
         let Some(which) = self.which.get() else { return };
         if self.reads.borrow().is_empty() {
+            self.outside_request.next();
             self.leaves_building();
             self.shelves.borrow_mut().clear();
             self.built.borrow_mut().clear();
@@ -3319,10 +3323,9 @@ impl State {
                     }
                 }
                 News::Reads(..) => {}
-                News::Reached(which, own) => self.hears_reached(which, own),
-                News::Outside(before, own) => self.hears_chosen(before, own),
-                News::Touched(shelf, own) => self.hears_touched(&shelf, own),
-                News::Shelf(which, read) => {
+                News::Reached(shelf, own) => self.hears_reached(&shelf, own),
+                News::Outside(before, request, own) => self.hears_chosen(before, request, own),
+                News::Shelf(which, read, opening) => {
                     if self.far.get().is_some_and(|own| own.0 == which) {
                         self.far.take();
                     }
@@ -3342,7 +3345,9 @@ impl State {
                                 if !damaged.is_empty() || self.says.borrow().starts_with(READS) {
                                     self.say(damaged);
                                 }
-                                self.opens_outside(&shelf);
+                                if let Some(opening) = opening {
+                                    self.opens_outside(&shelf, opening);
+                                }
                             }
                         }
                         // As the Python window: a box with the reason, and the list says so.

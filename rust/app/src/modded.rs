@@ -117,7 +117,11 @@ fn counted(many: usize, what: &str) -> String {
 /// is nothing in it to see.
 ///
 /// A great building comes in phases, each an asset of its own (template `Monument`): its building sites are the last choice.
-fn first(all: &[Touched], wholes: &[String], is_its_own: impl Fn(&str) -> bool) -> Option<String> {
+fn first(
+    all: &[Touched],
+    whole: impl FnOnce() -> Option<String>,
+    is_its_own: impl Fn(&str) -> bool,
+) -> Option<(String, bool)> {
     let is_site = |own: &&Touched| own.template == "Monument";
     let of_kind = |new: bool, site: bool| {
         all.iter().filter(move |own| own.is_new == new && is_site(own) == site)
@@ -126,8 +130,18 @@ fn first(all: &[Touched], wholes: &[String], is_its_own: impl Fn(&str) -> bool) 
         let whole = of_kind(true, false).chain(of_kind(false, false));
         whole.chain(of_kind(true, true)).chain(of_kind(false, true)).flat_map(|own| &own.files)
     };
-    let own = in_order().find(|own| is_its_own(own)).or_else(|| wholes.first());
-    own.or_else(|| in_order().next()).cloned()
+    let preferred = in_order().find(|own| is_its_own(own));
+    let trees = all.iter().filter(|own| !own.files.is_empty()).all(|own| own.template == TREES);
+    // Finding all the top-level objects reads every CFG and PRP in the package. Only a
+    // tree-only change needs that information when we already have a preferred model.
+    if let Some(file) = preferred
+        && !trees
+    {
+        return Some((file.clone(), false));
+    }
+    let other = whole();
+    let own = preferred.or(other.as_ref()).or_else(|| in_order().next())?;
+    Some((own.clone(), trees && other.is_none()))
 }
 
 /// The same for the mod in the folder or .zip *with*, over the *game*. It is read for this, which takes seconds.
@@ -140,13 +154,18 @@ pub fn opens(game: &Path, with: &Path) -> Option<String> {
 pub fn opens_how(game: &Path, with: &Path) -> Option<(String, bool)> {
     let game = Game::open_with(game, &[with.to_path_buf()]).ok()?;
     let all = touched::touched(&game).unwrap_or_default();
-    let wholes = mods::wholes(game.mods());
-    let own = first(&all, &wholes, |own| game.is_modded(own))?;
+    selected(&game, &all, || mods::wholes(game.mods()).into_iter().next())
+}
+
+pub(crate) fn selected(
+    game: &Game,
+    all: &[Touched],
+    whole: impl FnOnce() -> Option<String>,
+) -> Option<(String, bool)> {
+    let (own, is_trees) = first(all, whole, |own| game.is_modded(own))?;
     // It only changes what somebody plants around a building: that one shows them all.
-    let shown = || all.iter().filter(|own| !own.files.is_empty());
-    let is_trees = wholes.is_empty() && shown().all(|own| own.template == TREES);
-    let areas = is_trees.then(|| Areas::read(&game).ok()).flatten();
-    let plants = areas.and_then(|areas| planted_by(&areas.all, &all));
+    let areas = is_trees.then(|| Areas::read(game).ok()).flatten();
+    let plants = areas.and_then(|areas| planted_by(&areas.all, all));
     let wants_area = plants.is_some();
     Some((plants.unwrap_or(own), wants_area))
 }
@@ -253,14 +272,15 @@ fn asks_whose() {
     mods_on::documents_are(crate::graphics::documents());
 }
 
-/// Ask for the mods before anybody opens a game: the window reads its own, and does not wait for the
-/// picture, which asks for them, too. What cannot be done is told there.
-pub fn asks_early() {
+/// The desk opens the game independently, so select its mods before starting either thread.
+/// The picture thread uses that same choice for every --steps repeat and reports any error.
+pub fn asks_early() -> Result<Option<(PathBuf, String)>, String> {
     asks_whose();
     let mut words = crate::told("--model");
-    if let (Some(game), Some(name)) = (words.next(), words.next()) {
-        _ = laid(Path::new(&game), name);
-    }
+    let (Some(game), Some(name)) = (words.next(), words.next()) else { return Ok(None) };
+    let folder = PathBuf::from(game);
+    let name = laid(&folder, name)?;
+    Ok(Some((folder, name)))
 }
 
 /// What a modder wants to know before a mod is published: the folder or .zip *with*, over the *game*
@@ -442,7 +462,19 @@ mod tests {
         let all = [one(1, false, "theirs.cfg"), one(2, false, "mod/old.cfg")];
         let is_its_own = |own: &str| own.starts_with("mod/");
         let wholes = ["mod/railing.cfg".to_owned()];
-        let opens = |all: &[Touched], wholes: &[String]| first(all, wholes, is_its_own);
+        let opens = |all: &[Touched], wholes: &[String]| {
+            first(all, || wholes.first().cloned(), is_its_own).map(|own| own.0)
+        };
+        assert_eq!(
+            first(&all, || panic!("unexpected scan"), is_its_own),
+            Some(("mod/old.cfg".into(), false))
+        );
+        let trees = [Touched { template: TREES.into(), ..one(4, false, "mod/tree.cfg") }];
+        assert_eq!(first(&trees, || None, is_its_own), Some(("mod/tree.cfg".into(), true)));
+        assert_eq!(
+            first(&trees, || Some("other.cfg".into()), is_its_own),
+            Some(("mod/tree.cfg".into(), false))
+        );
         assert_eq!(opens(&all, &wholes).unwrap(), "mod/old.cfg");
         // What is new comes before what is changed.
         let more = [&all[..], &[one(3, true, "mod/temple.cfg")]].concat();
