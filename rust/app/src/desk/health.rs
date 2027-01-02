@@ -204,6 +204,7 @@ impl State {
         told.push("To verify archives, use Tools > Game files > Verify.".into());
         self.extract.shows_files.set(false);
         self.entries.adds(Field::Messages, &told.join("\n"));
+        self.stays_on_page();
         self.page.set(Page::Output);
         self.say(format!("App diagnostics: {sum}"));
         self.lay_out();
