@@ -69,6 +69,8 @@ struct Shared {
     changed: Condvar,
     /// The bits of a number.
     volume: AtomicU64,
+    submitted: AtomicBool,
+    signal: AtomicBool,
     is_over: AtomicBool,
     error: Mutex<String>,
 }
@@ -90,7 +92,19 @@ impl Player {
             }
         };
         let thread = std::thread::Builder::new().name("sound".into()).spawn(work);
-        Self { shared, thread: thread.ok() }
+        Self::started(shared, thread)
+    }
+
+    fn started(shared: Arc<Shared>, thread: std::io::Result<JoinHandle<()>>) -> Self {
+        let thread = match thread {
+            Ok(own) => Some(own),
+            Err(why) => {
+                *shared.error.lock().unwrap_or_else(PoisonError::into_inner) =
+                    format!("Cannot start sound thread: {why}");
+                None
+            }
+        };
+        Self { shared, thread }
     }
 
     fn change(&self, change: impl FnOnce(&mut (bool, bool))) {
@@ -112,9 +126,24 @@ impl Player {
         self.shared.is_over.load(Ordering::Relaxed)
     }
 
+    /// Whether Windows has accepted a block and, if so, whether any submitted sample
+    /// was nonzero. This cannot tell whether the device or app session is muted.
+    pub fn submitted_signal(&self) -> Option<bool> {
+        self.shared
+            .submitted
+            .load(Ordering::Acquire)
+            .then(|| self.shared.signal.load(Ordering::Relaxed))
+    }
+
     /// Why nothing is heard; "": it is well.
     pub fn error(&self) -> String {
-        self.shared.error.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        let stopped = self.thread.as_ref().is_some_and(JoinHandle::is_finished);
+        let why = self.shared.error.lock().unwrap_or_else(PoisonError::into_inner);
+        if stopped && why.is_empty() {
+            "Sound thread stopped unexpectedly".into()
+        } else {
+            why.clone()
+        }
     }
 }
 
@@ -170,7 +199,15 @@ impl Shared {
             }
             feed.place(output.waiting(), EACH);
             let volume = f64::from_bits(self.volume.load(Ordering::Relaxed));
-            output.write(&feed.wide(BLOCK, volume))?;
+            let frames = feed.wide(BLOCK, volume);
+            output.write(&frames)?;
+            if !self.signal.load(Ordering::Relaxed) {
+                let channels = output.speakers().count();
+                if frames.iter().any(|frame| frame[..channels].iter().any(|&sample| sample != 0)) {
+                    self.signal.store(true, Ordering::Relaxed);
+                }
+            }
+            self.submitted.store(true, Ordering::Release);
         }
     }
 }
@@ -240,6 +277,36 @@ impl Feed for Listened {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_output_thread_that_never_starts_reports_the_reason() {
+        let failure = std::io::Error::other("test failure");
+        let player = Player::started(Arc::default(), Err(failure));
+        assert!(player.error().contains("test failure"));
+    }
+
+    #[test]
+    #[ignore = "plays silence through two players on the default Windows endpoint"]
+    fn ambience_and_cues_can_run_together() {
+        let make = || {
+            let silence = Listened::new(&Clip::silence(6.0));
+            let player = Player::new(silence.clone(), 1.0);
+            player.runs(true);
+            (silence, player)
+        };
+        let pair = [make(), make()];
+        for may in [false, true, false] {
+            std::thread::sleep(Duration::from_millis(700));
+            for (silence, player) in &pair {
+                let why = player.error();
+                assert!(why.is_empty(), "{why}");
+                assert_eq!(player.submitted_signal(), Some(false));
+                println!("silence advanced to {} seconds", silence.seconds());
+                assert!(silence.seconds() > 0.0);
+                player.runs(may);
+            }
+        }
+    }
 
     #[test]
     fn it_is_where_it_is_heard() {
