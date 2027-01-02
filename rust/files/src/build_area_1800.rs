@@ -1,14 +1,17 @@
 //! Anno 1800 construction areas, one test of an ordinary footprint.
 //! AreaIDs in gamedata.data, before session relocation. See ANNO1800-ISLAND-DATA-MAP.md.
-//! A matching area does not check terrain type, rivers, ownership or existing blockers.
+//! The separate land test also checks the saved height and river grids.
+//! Ownership, session coast flags and existing blockers are not available here.
 use crate::archive;
 use crate::filedb::{self, Entry, Held};
 use crate::game::{Game, Which};
 use crate::program::Program;
+mod ground;
 
 pub struct Areas {
     side: usize,
     ids: Vec<u16>,
+    land: Vec<bool>,
     mask: u16,
     minimum: u16,
 }
@@ -54,8 +57,11 @@ impl Areas {
         )
         .ok_or("NOT FOUND: Anno 1800 construction area lower bound")?;
         let minimum = u16::try_from(u32::from_le_bytes(bound)).map_err(|_| "invalid area bound")?;
-        Self::dense(nodes, u16::from(test[7]), minimum)
-            .map_err(|error| format!("{island}: {error}"))
+        let mut map = Self::dense(nodes, u16::from(test[7]), minimum)
+            .map_err(|error| format!("{island}: {error}"))?;
+        map.land = ground::read(game, &program, session, map.side)
+            .map_err(|error| format!("{island}: {error}"))?;
+        Ok(map)
     }
 
     fn dense(nodes: &[Entry<'_>], mask: u16, minimum: u16) -> Result<Self, String> {
@@ -83,7 +89,7 @@ impl Areas {
             return Err("wrong AreaIDs val length".into());
         }
         let ids = values.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes).collect();
-        Ok(Self { side, ids, mask, minimum })
+        Ok(Self { side, ids, mask, minimum, land: Vec::new() })
     }
 
     pub fn side(&self) -> usize {
@@ -97,6 +103,12 @@ impl Areas {
         }
         let id = self.ids[z * self.side + x];
         (id != 0 && id & self.mask != 0 && id >= self.minimum).then_some(id)
+    }
+
+    /// Ordinary land candidate passing area, height and river checks only.
+    pub fn land(&self, at: [usize; 2]) -> Option<u16> {
+        let id = self.area(at)?;
+        self.land.get(at[1] * self.side + at[0]).copied()?.then_some(id)
     }
 
     /// Every occupied tile must have the same valid full ID. Empty footprints have none.
@@ -156,8 +168,8 @@ mod tests {
     fn installed_area_maps() {
         let folder = std::env::var("ANNO_1800").unwrap();
         let game = Game::open(folder.as_ref()).unwrap();
-        for (name, side, count, centre) in
-            [("moderate_l_08", 320, 34070, 2757), ("moderate_l_11", 384, 34354, 3899)]
+        for (name, side, count, centre, dry) in
+            [("moderate_l_08", 320, 34070, 2757, 28799), ("moderate_l_11", 384, 34354, 3899, 29645)]
         {
             let path = format!("data/sessions/islands/pool/moderate/{name}/{name}.a7m");
             let areas = Areas::read(&game, &path).unwrap();
@@ -169,6 +181,13 @@ mod tests {
             };
             assert_eq!(total(0, 0, side), count);
             assert_eq!(total(96, 93, 64), centre);
+            assert_eq!(
+                (0..side)
+                    .map(|z| (0..side).filter(|&x| areas.land([x, z]).is_some()).count())
+                    .sum::<usize>(),
+                dry
+            );
+            assert_eq!(areas.land([side, 0]), None);
         }
     }
 }

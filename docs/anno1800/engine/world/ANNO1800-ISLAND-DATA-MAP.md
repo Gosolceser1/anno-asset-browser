@@ -1628,3 +1628,49 @@ are in island space, with Direction in radians.
 The cave's five-point curve ends at (171.5, 3.96601, 209.0). Its tangent scale
 is 0.3. That end is half a metre from the mine origin. A single shared transform
 would lose the offset and the independent height profile of the cave.
+
+## Height and river checks for the ordinary footprint
+
+files (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+**PROVEN** for Anno 1800, continuing the area checks above. The Violins
+chain 137598 uses 135397, whose Building.TerrainType is Terrain. No street
+tool, coast, mountain slot or Anno 117 equivalence is claimed.
+
+1. Find the session field by `1800 text HeightMap`. In the terrain loader
+   `0x1402883b5..bf` passes +0x78 to `0x1402b64f0` for HeightMap.
+   `0x14116e700` calls the inner HeightMap reader for the signed word
+   samples. The terrain flag writer `0x140aff4a0` adds 0.5 to each tile
+   coordinate and calls `0x14116dda0` at `0x140aff525`. It doubles the
+   coordinates, samples four neighbours via `0x14116fcf0`, sign extends
+   the words and scales by the factor at `0x14116de59` (load starting
+   `F3 0F 10 1D`). At tile centres the fractional parts are zero, so
+   `h = i16[(2*z+1)*Width + 2*x+1] * 0.0078125` metres. Read the scale
+   from the installed executable. Both sampled maps have Width and Height
+   equal to twice the island side plus one.
+2. The TerrainType switch at `0x140b20e70` writes mask 1 at +0x58 for
+   Terrain. The test at `0x140b1e1ec` calls `0x140b1ef90`, which asks the
+   flag writer at `0x140b1efc2` and intersects the requested bits for land.
+   Find the BuildingBaseTiles source at `0x140aff5c9` by the GUID load and
+   slot 3 call (`BA ?? ?? ?? ?? 48 8B 01 FF 50 18`). Asset 2001241
+   inherits MinimumStreetHeight 0.1 m. The tag binds +0x58 at
+   `0x14207d692..696`. Terrain bit 0 at `0x140aff60a..61b` requires
+   **strictly** h > MinimumStreetHeight and a separate session bit clear.
+   No upper height test in this branch. The beach bit is independent,
+   MinimumBeachHeight <= h <= MaximumBeachHeight at `0x140aff5f2..608`.
+3. Find `RiverGrid` via `0x140292354..365`, which reads WorldManager
+   +0x88. The footprint test takes that pointer at `0x140b1e1f5` and
+   rejects a set bit at `0x140b1e23e..241`. For nonnegative in-bounds
+   coordinates, bit `x % 32` of the little-endian word at
+   `z * ceil(width/32) + floor(x/32)` is the river flag. Both sampled maps
+   have no set river bits. The synthetic test covers river exclusion, row
+   padding, signed heights, equality at the threshold and malformed data.
+4. `rust/files/src/build_area_1800/ground.rs` supplies these two additional
+   static filters to `Areas::land`. After the area check, 28,799 tiles on
+   moderate_l_08 and 29,645 on moderate_l_11 pass both. Keep the same
+   returned ID across the footprint. **UNKNOWN** source of the session
+   bit used above (`0x140aff532..56f`, bit grid +0xd0, not consumed).
+   In the l_08 sample at [64,61] the saved Water grid has all 16,384 bits
+   set, including raised dry ground. It is not a verified substitute.
+   The game also checks existing streets and objects separately at
+   `0x140b1ce16` and `0x140b1cf7b` after the area call. These filters
+   alone cannot guarantee final placement.
