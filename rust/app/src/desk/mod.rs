@@ -1474,7 +1474,7 @@ impl State {
             ground,
             is_laid,
             is_laying: self.laying.is_on(),
-            is_outside: self.has_outside(self.which.get()),
+            is_outside: self.can_analyze(),
             can_close_preview: self.has_outside(self.which.get())
                 || self.outside_request.probing(self.which.get()),
             is_modded: self.is_modded(),
@@ -3494,7 +3494,9 @@ impl State {
                                     self.include_game.set(false);
                                     self.is_built.set(false);
                                     self.is_listed.set(!self.list_hidden.get());
-                                    self.page.set(Page::Assets);
+                                    if self.show_preview(which) {
+                                        self.page.set(Page::Assets);
+                                    }
                                 }
                                 self.lists();
                                 self.graphics_changed();
@@ -4129,6 +4131,7 @@ impl State {
         match does {
             Does::Menu => self.asks(does, &menus::main(now)),
             Does::Open(page) => {
+                self.stays_on_page();
                 self.page.set(page);
                 self.lay_out();
             }
