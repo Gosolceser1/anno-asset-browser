@@ -5310,6 +5310,10 @@ Scope: Anno 1800 and Anno 117 each own installed exe (`anno_research 1800|117 ab
 
 ## Many that are alike sound as one (Anno 1800, 2026-12-31)
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01 for event identity,
+distance, radius and minimum count only. The nearest-only individual is a viewer choice.
+See “Independent Anno 1800 placements” below for the playback consumer.
+
 Written and read in the exe by files (Opus 5.6, Medium), 2026-12-31.
 
 `rust/sound/src/crowd.rs`, begun by `library.rs::gathered`, moved by `ear.rs`. Job 285 named the functions; every line here was
@@ -5343,6 +5347,9 @@ Left out, each by name: `ClusterSmoothPositioning` (a middle that glides; nothin
 change from one cluster to another while the camera moves (the groups are made once for a scene, with all members); the limit of
 80 m and the activation range before the grouping. Of those that are heard alone the viewer plays the nearest (its own choice, as
 before: a scene plays equal objects once). Six sounds gather but name no `ClusterEvent`: played as before.
+
+Files (Codex desktop, Astra, Extra High), 2027-01-01. The once-per-CFG description
+is historical for independent looped ambient events. Gathered events retain the shortcut.
 
 **Anno 117: not built.** The same rule stands there in the plain code: the ear at `0x143259007` and `0x143259272` (again
 D^2 > distance^2 leaves it out), the middle and the range at `0x143259373` to `0x1432593b4`, the two numbers at `0x14325281a` and
@@ -5669,3 +5676,79 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01. Subagent piece read 2027-01-01 
 - 1800 Audio 9818759 / WwiseID 40107473 is included by bank 900779387 (`BNK_UI_main`): 8 `IncludedMemoryFiles` IDs: 128216359, 212056341, 218226852, 325652640, 671084909, 934138142, 1000738355, 1055795990.
 - 117 Audio 43888 / WwiseID 3848772124 is in bank 1412296107 (`BNK_NONPREPARED`): 12 `MediaRef` rows, 6 distinct IDs (112096477, 151665706, 205997741, 485080599, 757178311, 925298954); each matches a `Media/File` ID in that bank's installed XML.
 - Rust source path checked: `rules_1800.rs` uses `bank_list.rs` for event-to-bank lookup; `rules_117.rs` reads the Audio WwiseID and listed banks; `Bank::media` resolves media IDs. This validates metadata mapping only, not bank-binary contents, which candidate plays, or any trigger/action behavior.
+
+## Independent Anno 1800 placements
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01 in installed Anno 1800
+and today's raw instructions. Consumer `rust/sound/src/library.rs::set_without`.
+The test uses the shipped sound banks and the viewer mixer. No recording of the running game.
+
+1. **Owner and position.** In the component setup, `0x140dba69b` registers the owner and
+   `0x140dba700` calls the position path. Find it from `SoundEmitterDummy` at
+   `0x140db8483`, lookup at `0x140db84ba`, alternate query at `0x140db852d`,
+   owner coordinates at +0x40..+0x48 on the fallback at `0x140db853e`, and submission at
+   `0x140db8571`. We use the supplied placement. A complete match to the dummy transform
+   and the alternate query remains UNKNOWN.
+2. **Active loops.** The start call at `0x140db93dd` requests list zero, which reads the
+   +0x10..+0x18 vector at `0x140db9ac8`. Per event, `0x140db86e3` calls the dispatcher.
+   Find `4C 8B 43 08` at `0x140db879b`, owner from component+8, before the call at
+   `0x140db87c6`. The callee looks up that object in session+0x98 at `0x140c4286e`.
+   The nonzero Audio+0x14 branch (`80 7F 14 00 75 42` at `0x140c428b0`) appends a
+   loop entry, `48 89 04 CF` at `0x140c4291b`. The owner's list starts at +0x20
+   with count at +0x38 and 8 bytes per item. Thus two owners may queue the same event.
+3. **Clustering.** Before playback `0x140c41072` calls the group pass, which calls the
+   candidate check at `0x140c42deb`. Match the event (`39 08 0F 85` at `0x140c43394`).
+   For candidate p and listener e, exclude if D² > sum over XYZ of (p - e)²
+   (`0F 2F C1 0F 87` at `0x140c43442`). With m = sum(p_i)/n after adding p,
+   reject if any sum over XYZ of (p_i - m)² > R² (`0F 2F CE 77 40` at `0x140c435b0`).
+   D is ClusteringDistance and R is ClusterRange in metres. Find ClusterRange and
+   ClusterCount at `0x142070f02` and `0x142070f18`, offsets +0xcc and +0xd0. The copy
+   at `0x140c3b643..652` puts count at +0xc and range at +0x10. The count check
+   (`48 39 81 A8 00 00 00 0F 82` at `0x140c3b8a1`) rejects n < ClusterCount.
+   This patch leaves `crowd.rs` and all events already handled by `gathered` alone.
+4. **Independent playback.** After grouping, `0x140c410a5` resolves the object and
+   loop index. Look for the owner lookup at `0x140c45e77`, index check against
+   +0x38 at `0x140c45ec4` and entry = base + 8 × index (`48 8D 3C C1` at
+   `0x140c45f4c`). The consumer at `0x140c411ed` calls the position routine which
+   sends the record's +0x10 position at `0x140c4504d` (`E8 9E B6 3D 03`).
+   `4D 8B 46 08` at `0x140c41200` loads that record's +8 object ID before
+   `0x140c4120a` calls `rdse::CSoundEngine::PlaySoundEffect`. The identity used
+   for playback follows the object through to the consumer. A CFG path alone loses it.
+5. **Voice limits.** The separate pass at `0x1449fa328` calls a group check that
+   skips a zero limit (word +0x10, branch `0x144a035a0`) or count at +8 <= limit
+   (`0F 86 35 01 00 00` at `0x144a035af`). An excess can reach the call at
+   `0x144a036c6`. No change to `Mixer::fates` or gain. Full ranking parity UNKNOWN.
+
+**Viewer.** The 0.0.20 log at 21:55:16.086 reports the four-asset cutoff for three
+more buildings. Main already removed that cutoff. Separately, `plays::heard_in_scene`
+combines repeated CFGs, storing additional positions in `Asked.also`. Before this fix
+the surroundings and groups saw these positions but independent ambient events used
+only the first. Now each additional position gets its own timeline for looped Anno 1800
+ambient events outside the gathered set. Cues, one-shots, per-CFG play state, crowd
+selection and Anno 117 stay unchanged. `desk/sounds.rs` replaces the set on Object,
+so active sounds can restart. Off, resting or hidden playback and zero work share can
+mute the scene. Neither the event name count nor the gain alone proves audible output.
+
+**Installed check.** Run `cargo test -p anno_sound scene_placements -- --ignored --nocapture`
+with ANNO_1800 pointing to the installation. For heavy_04 the two active loops were
+214813 (R 10, D 9, count 2, cluster 214811) and 206298 (R 8, D 7, count 2, cluster
+206299). At x = ±15 m the former scene path had four timelines versus six for separately
+submitted placements. After the change both paths had six. At x = ±11 m neither event
+qualifies for a cluster either. The test counts nonzero direct samples per exact XYZ
+after voice gain and fades, before reverb, and nonzero final stereo output separately.
+At each eye [x,3,4] it renders 12 consecutive 2,400-frame blocks at unity volume.
+
+| Eye x in order | Left | Right | Both in one block | Output |
+|---|---:|---:|---:|---:|
+| -11 | 12 | 0 | 0 | 12 |
+| 0 | 12 | 12 | 12 | 12 |
+| 11 | 1 | 12 | 1 | 12 |
+| 100 | 0 | 1 | 0 | 1 |
+| -11 | 12 | 0 | 0 | 12 |
+
+**Open.** The near pair at ±6 m creates two groups. The viewer still chooses one
+nearest individual for each group when members separate. Matching that choice to the
+game remains UNKNOWN. With default Play, replacing the right building at +11 with
+heavy_10 or electricity_01 produced event names but no nonzero direct samples at its
+position in those 60 blocks. Neither production state nor the bank decision behind
+that result is established. No OS endpoint, live viewer or island run in this check.

@@ -56,6 +56,8 @@ pub struct Mixer {
     limiter: Limiter,
     /// Those that got something not long ago.
     buses: Vec<Bus>,
+    #[cfg(test)]
+    direct: Option<Vec<[f64; 3]>>,
 }
 
 fn frames(seconds: f64) -> i64 {
@@ -66,7 +68,18 @@ impl Mixer {
     pub fn new(ambient: Vec<Timeline>, ears: Ears) -> Self {
         let (live, active, limiter) = (Vec::new(), Vec::new(), Limiter::default());
         let buses = Vec::new();
-        Self { ambient, live, active, ears, frame: 0, volume: None, limiter, buses }
+        Self {
+            ambient,
+            live,
+            active,
+            ears,
+            frame: 0,
+            volume: None,
+            limiter,
+            buses,
+            #[cfg(test)]
+            direct: None,
+        }
     }
 
     /// Where the next block begins on its own clock.
@@ -103,6 +116,17 @@ impl Mixer {
     #[cfg(test)]
     pub(crate) fn count(&self) -> usize {
         self.active.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn trace_direct(&mut self) {
+        self.direct = Some(Vec::new());
+    }
+
+    /// Positions with nonzero direct samples after voice gain and fades, before bus effects.
+    #[cfg(test)]
+    pub(crate) fn audible(&self) -> &[[f64; 3]] {
+        self.direct.as_deref().unwrap_or_default()
     }
 
     /// Of each limited group how many are heard after the last block, for sounds on one object.
@@ -199,6 +223,10 @@ impl Mixer {
         let hears = |own: &Active| self.ears.hears(&own.own);
         let all: Vec<Now> = self.active.iter().map(hears).collect();
         let fates = self.fates(&all);
+        #[cfg(test)]
+        if let Some(direct) = &mut self.direct {
+            direct.clear()
+        }
         let sounding = self.active.iter_mut().zip(&all).zip(&fates);
         for ((active, now), fate) in sounding {
             let Active { start: begins, own, loud, copies, of_copies, ends: is_stopped, .. } =
@@ -266,6 +294,17 @@ impl Mixer {
                     }
                 }
             };
+            #[cfg(test)]
+            if let Some(direct) = &mut self.direct {
+                let mut isolated = vec![Each::default(); count];
+                adds(&mut isolated, &sounds, first, ends);
+                if isolated.iter().flatten().any(|x| *x != 0.0) {
+                    let at = own.place.now();
+                    if !direct.contains(&at) {
+                        direct.push(at)
+                    }
+                }
+            }
             adds(&mut mix, &sounds, first, ends);
             let Some(numbers) = self.ears.echoes.filter(|_| has_echo) else { continue };
             for (echo, (first, ends)) in own.voice.echoes.iter().zip(of_echoes) {
