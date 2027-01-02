@@ -1020,6 +1020,39 @@ reach the map is downstream of that copy (§C6). Primary for the pass: `ENGINE-S
 
 ### 3.6 Option 3 — Terrain, `+0x58`, max 2
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-02. Anno 1800 installed
+main assets.xml `[Options Terrain]`, English 10231 Terrain Quality, Low/Medium/High,
+infotip 501614 and restart flag 1. PROVEN for the selected inputs and gates.
+
+1. Confirmed all seven field values for three levels below with the installed code
+   and `1800 run 0x14f8dd560 rcx=@a a+0x58=0,1,2:i32 a+0x164=-1:i32 a+0x168=-1:i32
+   a+0x16c=-1:f32 a+0x170=-1:i32 a+0x174=-1:i32 a+0x178=-1:i16 a+0x17c=-1:i32
+   a+0x1b0=0:i32`. The comparison call is at `0x14f8dd6bd`, after the argument
+   setup at `0x14f8dd6b8`. All three set bit 0x20 against the sentinel record.
+2. The View Distance reader places `TerrainCacheSizeFactor` at row +0x20
+   (`0x141c72203–07`), active +0xb0 (§3.8). For increasing View Distance the
+   installed factors are 1.05/1.15/1.25/1.40/1.55 in default.xml and
+   1.25/1.40/1.55/1.65/1.75 in extended.xml. For each budget B the engine takes
+   `trunc(f32(B) * factor)`. At `0x141eba893–8b0` the +0x164 result undergoes
+   unsigned integer division by the accumulated divisor (helper results added
+   at `0x141eba87a`). At `0x141eb98d9–8f5` a request above the +0x168 result
+   branches away. At `0x141de3bdc–bec` the bias becomes 2 raised to the power
+   of +0x16c. `run 0x1443fe4c0 xmm0=2 xmm1=0,-0.15,-0.3` returns 1, 0.9012505
+   and 0.8122524.
+3. Confirmed the named height/normal bake branches at `0x141de897c–89c8`.
+   Height requires any byte +0x174, +0x176 or +0x177. Normal requires +0x175.
+   This stage permits neither at Low, only normal at Medium, both at High.
+   These are choices of shader defines. Layer and device checks still matter.
+4. WRONG below for Medium +0x179. The +0x178 word at Medium is 1, so its
+   high byte is zero. Only High (0x0101) reaches the manager path at
+   `0x141eb74e4–4f5`. Rechecked the bit cache and inversion at `0x141eb7511–54e`.
+   The manager's full purpose and final rendered output remain UNKNOWN.
+
+Viewer. `rust/app/src/desk/graphics.rs` marks Terrain unsupported. The ground
+reader cannot implement the control by switching to a different island or by
+changing only the normal map. It also needs the View Distance record and the
+separate baking and cache paths.
+
 Body `0x14f8dd560` (thunk `0x141c35ff0`), reads `+0x58` at `0x14f8dd573` (all seven values re-decoded
 2026-11-12, `ghidra.ps1 const` + XOR).
 
@@ -1412,6 +1445,37 @@ and its +0x24 (quality) to +0x31C; a level beyond the list changes nothing. The 
 
 #### 3.9.4 Shader — `SHADER_QUALITY` define
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-02. Installed Anno 1800
+main assets.xml `[Options Shader]`, English headline 10222 Shader Quality, infotip
+501607 and restart 1. Three values Low, Medium, High.
+
+1. The upper bound is 2 at `0x141c35845`. The signed clamp at `0x141c358af–b8`
+   applies to input +0x28. A change at +0x68 sets bit 0x100 at `0x141c35905–0b`
+   before the store at `0x141c3597b`. The test at `0x141e9867a` reads this bit.
+   Both named define values go through the same helper at `0x141e98741` and
+   `0x141e987a3`. At `0x141e98777–86` the shift count uses an unsigned minimum.
+   These valid levels emit sample counts 1, 2 and 4.
+2. Installed data1.rda `data/shaders/include/defines.fxh` lines 54–55 and 364–380
+   force one sample without ENABLE_SHADER_AA and supply offsets in pixel units.
+   Low samples the centre. Medium uses (0.25,0.25) and (−0.25,−0.25). High uses
+   (−0.125,−0.375), (0.375,−0.125), (−0.375,0.125) and (0.125,0.375).
+   `model_common.fxh` lines 402–448 form each UV offset as x·DdX + y·DdY
+   and divide gloss and glow sums by the count.
+3. WRONG below to call the resolved normal the mean of all normals.
+   `functions.fxh::ResolveShaderAANormal` lines 782–818 return the single
+   normal unchanged for one sample. Otherwise let lo and hi be component-wise
+   minima and maxima of the tangent-space normals. The output is
+   `normalize(hi + lo)`. With d = (hi − lo)/2, gloss becomes
+   `min(gloss, 1 − abs((d.x+d.y+d.z)/3)^0.4)`.
+4. `rust/files/src/smooth_shine.rs::count_1800` reads the two immediates,
+   using the maximum when the level is absent. `surface_rules.rs` loads the
+   result. `rust/app/src/shown.rs` binds the settings through `anno_render`.
+   `looks.rs` sets u_shine per surface. `shaders/scene.frag` lines 2214–2250
+   implement the extrema formula and apply the gloss bound for normal-alpha
+   gloss. Confirmed the separate Medium-or-higher guards in installed
+   `functions_shadow.fxh:14` and `functions_pbr_lighting.fxh:108`.
+   Other shader families, effective material coverage and GPU output remain open.
+
 `0x141e98723 MOV EBX,dword ptr [RAX + 0x68]` (`RAX = [0x1462bc5e8]`) in `BuildShaderDefines`;
 `0x141e98726 LEA RDX,[0x14520be90]` = `"SHADER_QUALITY"`, `0x141e98737 MOV R8D,EBX`, `0x141e98741 CALL
 0x141e997c0` (`_itoa_s(v, buf, 0x32, 10)`), `0x141e9874b CALL 0x14004f180` (emit). Its effect is what
@@ -1485,6 +1549,30 @@ SETNZ DL` → `0x141c4268c CALL qword ptr [RAX+0xe0]`. Consumed by `0x141d45422 
 value is not in `default.xml`/`extended.xml` (§5.4); it comes from the user's `engine.ini` (§5.5).
 
 ### 3.10 Adjust Gamma → `cGammaAdjust`
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-02. Anno 1800 installed
+main assets.xml `[Options Gamma]` is a slider, English 10214 Adjust Gamma, infotip
+501603. Confirmed the queue write of opcode 0x12 and four bytes and the alternative
+device +0x34 store below. Confirmed the device store in the handler at
+`0x141c468b9`. The apply guard at `0x1400e87b3` tests r14b. Its source and the
+slider range have not been established here.
+
+WRONG below to give `g != 0` as the arithmetic bound. The unguarded division requires
+a nonzero **denominator**, computed in single precision as (g − 1) + 2.2.
+At `0x141e678d4`, rdi is the first argument plus 0x60. Thus the stores below
+are +0x19c and +0x1a0 relative to rdi, or +0x1fc and +0x200 relative to the
+argument. Find them by the device +0x34 load and two +0x388 tests. The constants
+at `0x141e67997` and `0x141e680f7` supply 1 and 2.2. At `0x141e6831e` xmm1
+takes the former before the division. Confirmed the formula and both branches
+below. For g = 1 only cGammaAdjust equals 1 on both branches. On the ordinary
+branch cInvGammaAdjusted is approximately 0.454545, versus 1 on override.
+
+In installed data1.rda `posteffect_aa_bloom.fx:500` calls GammaAdjust.
+`functions.fxh:106–132` gives RGB = pow(abs(RGB), cGammaAdjust) with alpha
+preserved for float4, or identity with DISABLE_GAMMA_CORRECTION. Which variant
+runs remains UNKNOWN. Viewer `rust/app/src/desk/graphics.rs` disables the
+slider. `rust/render/src/curves.rs` uses LinearToGamma, which does not supply
+this separate exponent. No blanket correction should be applied to every pass.
 
 Storage chain (2026-11-07, CONFIRMED):
 
@@ -2424,6 +2512,13 @@ enginesettings LODDistances`; when the chosen level has no mesh page it falls ba
 level and prints that.
 
 ### 6.4 Per-row viewer status
+
+**Historical C# viewer.** Files (Codex desktop, Astra, Extra High), 2027-01-02.
+The C# rows and proposed fixes in §§6.4–6.5 describe the former viewer. For this
+repository use the Rust snapshot at §6.5.1 and the later individual checks in
+§§3.3–3.9. In particular, the current Rust viewer reads more than the six settings
+in the old Graphics Quality row. Verified consumer paths and gaps are recorded
+separately for each control. No complete preset or rendering parity claim.
 
 | menu row | status | where the viewer does it | what is missing / reason |
 |---|---|---|---|

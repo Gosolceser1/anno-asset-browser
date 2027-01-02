@@ -1226,3 +1226,26 @@ yet neither selector reaches `patch/ops.rs`. The scratch control changed just th
 pair of names to `Common`. Both controls produced `unmet = 0` because that counts
 conditions. Compare problems and made counts for selectors. Output line breaks
 changed even for the miss. No byte-preservation or game-runtime claim.
+
+### Follow-up on the line 29 CFG failure
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-02. The earlier failures
+describe the viewer before the reader correction. The existing scene reader in
+`rust/files/src/cfg.rs` recognizes the group suffix as material information.
+The patch reader must also retain the spelling in the original file. For Anno 117
+base `.cfg` files only, `patch/changed.rs::base_tree` enables paired names of the
+form `Group [Class]` in `patch/tree.rs`, keeping the whole name for comparison.
+Each part must be nonempty and contain only ASCII letters, digits or underscores.
+The two Mausoleum samples above contain 1,181 such pairs in total. Their contents
+were empty or repeated the marker. Different classes sharing a group remain distinct.
+
+The five cases above were rerun. Missing target and both controls behaved as before.
+The shipped Egyptian decal now reaches selector evaluation. The miss produced one
+problem and zero operations made. The hit removed SimplygonFlags once without a
+problem. The unchanged source and two scratch Mausoleum copies each passed the
+same comparison against the expected content ignoring whitespace between lines.
+Mausoleum copies used the same scratch target name, tested separately.
+
+Scope excludes ModOp payload dialect changes, selector aliases for material groups,
+general XML and Anno 1800. Seven malformed pairs still failed. No installed mod was
+edited. No claim about live loader behavior, byte preservation or untested CFG forms.
