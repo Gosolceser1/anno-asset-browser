@@ -45,9 +45,11 @@ pub const TYPES: &str =
 /// What it says about what a click there does; "": nothing.
 pub fn about(does: Does) -> &'static str {
     match does {
-        Does::Menu => "Menu: output folder, extraction, programs, appearance, help (Alt+F).",
+        Does::Menu => {
+            "Open the main menu (Alt+F) for mods, extraction, tools, appearance, logs and help."
+        }
         Does::Open(Page::Assets) => "",
-        Does::Games => "Choose the game folder under ☰ > Games and tools.",
+        Does::Games => "Use Games and tools > Choose game folder…",
         Does::List => {
             "Show or hide the asset list (Ctrl+B). Closing returns full width to the preview."
         }
@@ -62,18 +64,18 @@ pub fn about(does: Does) -> &'static str {
             "Include the game's assets while keeping the mods active."
         }
         Does::Outside(super::outside::Act::File) => {
-            "Preview a .cfg file or a packed .zip mod using the game's resources."
+            "Preview a model (.cfg) or mod archive (.zip) with game resources."
         }
-        Does::Outside(super::outside::Act::Folder) => {
-            "Preview the mod folder until you close the mod preview."
-        }
+        Does::Outside(super::outside::Act::Folder) => "Preview a mod from an unpacked folder.",
         Does::Outside(super::outside::Act::Beside) => {
-            "One ground, one light: between the buildings of the game that are nearest to it."
+            "Preview the selected asset with similar game buildings under the same lighting."
         }
         Does::Outside(super::outside::Act::Style) => {
-            "What will not work, what stands out and what fits: only the mod's own files are judged."
+            "Compare mod assets with base game buildings and report potential style issues."
         }
-        Does::Outside(super::outside::Act::Copies) => "The last comparison as text, to send it on.",
+        Does::Outside(super::outside::Act::Copies) => {
+            "Copy the latest style comparison to the clipboard."
+        }
         Does::Outside(super::outside::Act::Back) => "Close mod preview and show the base game.",
         Does::Building(super::building::Act::Shown) => {
             "What you choose in the list hangs on the mouse, over the tiles of the game: a click \
@@ -180,25 +182,22 @@ fn of_task(task: Task) -> &'static str {
         Task::Order => "Show archive load order and live/deleted counts from the game index.",
         Task::Index => "Compare layered load order against the game index path by path.",
         Task::InPatches => {
-            "What did the patches change in the files with this in their name, or, with nothing \
-             here, in all? As a page."
+            "Show patch changes for matching file names. Leave the search blank for all files."
         }
-        Task::InAssets => "Search for this on the Assets page.",
-        Task::Named => "Has every .cfg of an extracted folder the files it names?",
+        Task::InAssets => "Search for matching files in Assets.",
+        Task::Named => "Check extracted .cfg files for missing dependencies.",
         Task::Budget => "Audit the 32-byte descriptor chain and byte budget across archives.",
         Task::WritesSums => "Create _checksums.sha1 in an extracted folder.",
         Task::VerifiesSums => "Verify an extracted folder against its _checksums.sha1 file.",
         Task::Opens(Log::Everything) => "Open logs/debug.log.",
-        Task::Opens(Log::LastObject) => {
-            "The last opened object's trace: problems first, then every step."
-        }
+        Task::Opens(Log::LastObject) => "Open the last asset log with problems listed first.",
         Task::ReportsFolder => "Saved reports.",
         Task::CacheFolder => "The local index and preview cache.",
         Task::ClearsCaches => {
             "Clear archive indexes, material maps, converted previews and the pictures of the \
              start screen. They are rebuilt when needed."
         }
-        Task::LooksAgain => "Look for Blender and the converters again.",
+        Task::LooksAgain => "Rescan for Blender and file converters.",
         _ => "",
     }
 }

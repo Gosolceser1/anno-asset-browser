@@ -1175,7 +1175,7 @@ impl Desk {
                 LEFT => state.does(Does::Neighbour(false)),
                 RIGHT => state.does(Does::Neighbour(true)),
                 _ if key == usize::from(b'F') => state.does(Does::Menu),
-                _ if key == usize::from(b'R') => state.opens_menu("Extract and check"),
+                _ if key == usize::from(b'R') => state.opens_menu(menus::EXTRACTION),
                 _ if key == usize::from(b'V') => state.opens_menu("Appearance"),
                 // With a model on show, Alt+H brings back what is hidden.
                 _ if key == usize::from(b'H') && !state.sees_model() => state.opens_menu("Help"),
@@ -2116,7 +2116,7 @@ impl State {
             (at, parts.iter_mut().rfind(|own| own.does == Some(Does::Games)))
         {
             let (which, folder) = &self.installs.borrow()[at];
-            let other = "Choose another folder under ☰ > Games and tools.";
+            let other = "Use Games and tools > Choose game folder… to select another installation.";
             own.hint = Some(format!("{}\n{}\n{other}", is(*which), folder.display()).into());
         }
         let whole = Rect { top, ..inside };

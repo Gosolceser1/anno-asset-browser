@@ -255,12 +255,12 @@ fn is_called(own: &str, asked: &str) -> bool {
 // Stored tours address menu items by their displayed text. Resolve the earlier
 // names only on input, keeping menu listings and recorded actions current.
 const MENU_NAMES: &[(&str, &str)] = &[
-    ("Find anything…", "Search objects and commands…"),
+    ("Find anything…", "Search assets and commands…"),
     ("Open from outside the game", "Mods and external files"),
-    ("A file…", "Open file (.cfg or .zip)…"),
+    ("A file…", "Open model or mod…"),
     ("A folder…", "Open mod folder…"),
-    ("Stand it beside the game's", "Show beside game buildings"),
-    ("Compare its style with the game's", "Compare style with base game"),
+    ("Stand it beside the game's", "Preview with similar buildings"),
+    ("Compare its style with the game's", "Analyze mod style"),
     ("Copy the report", "Copy comparison report"),
     ("Back to the game as it is", "Close mod preview"),
     ("Extract everything", "Extract all files"),
@@ -272,32 +272,76 @@ const MENU_NAMES: &[(&str, &str)] = &[
     ("Check an extraction…", "Verify extracted files…"),
     ("Patched files…", "Save patch report…"),
     ("Check the object in Blender", "Check model in Blender"),
-    ("Load order", "Archive load order"),
-    ("Profile sizes", "Extraction profile sizes"),
+    ("Load order", "View archive load order"),
+    ("Profile sizes", "View profile sizes"),
     ("Audit descriptor chains", "Audit archive descriptors"),
     ("Games and programs", "Games and tools"),
     ("Find installed games again", "Rescan for games"),
-    ("A random show for each object I open", "Random show on open"),
-    ("Extractions and checks", "Extraction and check log"),
-    ("Everything (debug log)", "Debug log"),
-    ("The last opened object", "Last object log"),
-    ("Folder of all objects opened", "Open object logs folder"),
-    ("Read the manual", "User manual"),
-    ("Test the app", "Run diagnostics"),
+    ("A random show for each object I open", "Play a random show when opening an asset"),
+    ("Extractions and checks", "View extraction and verification log"),
+    ("Everything (debug log)", "Open debug log"),
+    ("The last opened object", "Open last asset log"),
+    ("Folder of all objects opened", "Open asset logs folder"),
+    ("Read the manual", "Open user manual"),
+    ("Test the app", "Run app diagnostics"),
     ("Write a report", "Save diagnostic report"),
     ("Download the newest version", "View releases on GitHub"),
+    ("Open file (.cfg or .zip)…", "Open model or mod…"),
+    ("Show beside game buildings", "Preview with similar buildings"),
+    ("Compare style with base game", "Analyze mod style"),
+    ("Extract and check", "Extraction and verification"),
+    ("Folder sizes", "View folder sizes"),
+    ("Archive load order", "View archive load order"),
+    ("Extraction profile sizes", "View profile sizes"),
+    ("Random show on open", "Play a random show when opening an asset"),
+    ("Reset window position", "Reset window size and position"),
+    ("Extraction and check log", "View extraction and verification log"),
+    ("Warnings and errors", "Open warnings and errors log"),
+    ("Debug log", "Open debug log"),
+    ("Last object log", "Open last asset log"),
+    ("User manual", "Open user manual"),
+    ("Run diagnostics", "Run app diagnostics"),
+    ("Check for updates…", "Check for updates"),
+    ("Search objects and commands…", "Search assets and commands…"),
+    ("Open object logs folder", "Open asset logs folder"),
 ];
 
-fn earlier(text: &str) -> Option<&'static str> {
-    MENU_NAMES.iter().find_map(|&(old, new)| (new == text).then_some(old))
+const PAGE_NAMES: &[(&str, &str)] = &[
+    ("Check", "Verify"),
+    ("Check…", "Verify…"),
+    ("Test", "Run"),
+    ("Write", "Save"),
+    ("Open last object trace", "Open last asset log"),
+    ("Look again", "Rescan tools"),
+    (
+        "Also read sample files when checking the game files",
+        "Read sample files during verification",
+    ),
+    ("In patches", "Find patch changes"),
+    ("Everything", "All files"),
+    ("Only what patches changed", "Files changed by patches"),
+    ("Everything for Blender", "All Blender assets"),
+    ("My own selection", "Custom extraction"),
+    ("Open the folder when done", "Open output folder when finished"),
+    ("Trial run (only count, save nothing)", "Preview only (count files without saving)"),
+    ("Delete .dds after converting", "Delete .dds files after conversion"),
+    ("List every file in the log", "Log every file"),
+    ("Islands also as XML for Blender (large)", "Export island XML for Blender (large)"),
+    ("Start trial run", "Preview extraction"),
+    ("Only patch changes", "Changed files only"),
+    ("Show in Assets", "Find in Assets"),
+];
+
+fn earlier(text: &str) -> impl Iterator<Item = &'static str> + '_ {
+    MENU_NAMES.iter().chain(PAGE_NAMES).filter_map(move |&(old, new)| (new == text).then_some(old))
 }
 
 fn same_name(text: &str, asked: &str) -> bool {
-    text == asked || earlier(text) == Some(asked)
+    text == asked || earlier(text).any(|old| old == asked)
 }
 
 fn menu_match(text: &str, asked: &str) -> bool {
-    is_called(text, asked) || earlier(text).is_some_and(|old| is_called(old, asked))
+    is_called(text, asked) || earlier(text).any(|old| is_called(old, asked))
 }
 
 impl State {
@@ -480,9 +524,8 @@ impl State {
 
     fn takes_each(&self, of: &str) {
         let skipped = self.toured.skipped.borrow();
-        let is_left = |own: &String| {
-            !skipped.contains(own) && !earlier(own).is_some_and(|old| skipped.contains(old))
-        };
+        let is_left =
+            |own: &String| !skipped.contains(own) && !earlier(own).any(|old| skipped.contains(old));
         let steps: Vec<String> = match of {
             "part" => {
                 let parts = self.parts.borrow();
@@ -542,7 +585,7 @@ impl State {
                     None => (rest, 1_usize),
                 };
                 let all = self.parts.borrow().clone();
-                let mut own = all.iter().filter(|own| own.is_used() && is_called(&own.text, name));
+                let mut own = all.iter().filter(|own| own.is_used() && menu_match(&own.text, name));
                 match own.nth(number.max(1) - 1).and_then(|own| own.does) {
                     Some(own) => {
                         SetFocus(window); // as a click does (`presses`)
@@ -940,14 +983,22 @@ mod tests {
                 }
             }
         }
-        let mut names = Vec::new();
-        collect(&super::super::menus::main(Default::default()), &mut names);
-        for &(old, new) in MENU_NAMES {
-            assert_eq!(names.iter().filter(|name| same_name(name, old)).count(), 1, "{old}");
-            assert!(same_name(new, new) && menu_match(new, old));
-            assert!(!names.iter().any(|name| name == old));
+        use super::super::menus::{self, Now};
+        use anno_files::game::Which;
+        for game in [Which::Anno117, Which::Anno1800] {
+            let mut names = Vec::new();
+            collect(&menus::main(Now { which: Some(game), ..Now::default() }), &mut names);
+            for &(old, new) in MENU_NAMES {
+                assert_eq!(names.iter().filter(|name| same_name(name, old)).count(), 1, "{old}");
+                assert!(same_name(new, new) && menu_match(new, old));
+                assert!(!names.iter().any(|name| name == old));
+            }
         }
-        assert!(menu_match("Open file (.cfg or .zip)…", "A file*"));
+        for &(old, new) in PAGE_NAMES {
+            assert!(menu_match(new, old), "{old}");
+        }
+        assert!(menu_match("Open model or mod…", "Open file*"));
+        assert!(menu_match("Open model or mod…", "A file*"));
         assert!(!same_name("Open mod folder…", "A file…"));
     }
 

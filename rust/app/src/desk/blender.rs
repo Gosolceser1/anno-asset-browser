@@ -210,7 +210,7 @@ fn tells_error(label: &str, works: &Works) -> impl FnOnce(i32) + Send + 'static 
     move |number| {
         journal::notes(&format!("Blender with {label} ended with the number {number}"));
         let text = format!("Blender stopped with an error: {label}. ");
-        says(text + "For details, use ☰ > Help > Save diagnostic report.");
+        says(text + "For details, use Help > Save diagnostic report.");
     }
 }
 

@@ -15,25 +15,24 @@ use super::pictures::{FORMATS, PAGE_ALPHAS};
 use crate::system::Rect;
 
 const EXTRACTS: [(&str, &str); 4] = [
-    ("Everything", "The whole game with all patches applied. Very large."),
-    ("Only what patches changed", "Files that patches added or replaced."),
+    ("All files", "All game files with patches applied. Very large."),
+    ("Files changed by patches", "Files that patches added or replaced."),
     (
-        "Everything for Blender",
+        "All Blender assets",
         "All models, textures, props and effects the Blender add-on reads. Large.",
     ),
-    ("My own selection", "Choose folders, file types or a ready-made profile."),
+    ("Custom extraction", "Choose folders, file types or a ready-made profile."),
 ];
 const SWITCHES: [&str; 7] = [
-    "Open the folder when done",
-    "Trial run (only count, save nothing)",
+    "Open output folder when finished",
+    "Preview only (count files without saving)",
     "Verify extracted files",
     "Unpack .a7m islands",
-    "Delete .dds after converting",
-    "List every file in the log",
-    "Islands also as XML for Blender (large)",
+    "Delete .dds files after conversion",
+    "Log every file",
+    "Export island XML for Blender (large)",
 ];
-const SELECTION: &str =
-    "Pick a ready-made profile, or name folders (one per line) and file types below.";
+const SELECTION: &str = "Choose a profile or specify folders (one per line) and file types.";
 
 fn act(own: Act) -> Option<Does> {
     Some(Does::Extract(own))
@@ -110,7 +109,7 @@ impl Page<'_> {
         };
         let high = self.head_of_card() + 16 + said.iter().map(row).sum::<i32>();
         let card = Rect { bottom: left.top + high, ..left };
-        let mut place = Self::inside(self.card(card, "What to extract"));
+        let mut place = Self::inside(self.card(card, "Extraction scope"));
         for (number, ((name, _), lines)) in EXTRACTS.iter().zip(&said).enumerate() {
             let own = Rect { bottom: place.top + letters.line + 4, ..place };
             self.add(own, Kind::Radio(number == what), name, Some(Does::ExtractWhat(number)));
@@ -166,7 +165,7 @@ impl Page<'_> {
         }
         let unless_busy = |own| if now.is_busy { None } else { act(own) };
         let mut line = self.line(whole.left + 10, whole.right - 10, top);
-        let text = if own.is_on(TRIAL) { "Start trial run" } else { "Start extraction" };
+        let text = if own.is_on(TRIAL) { "Preview extraction" } else { "Start extraction" };
         line.put(Kind::Accent, text, unless_busy(Act::Start));
         line.left += 6;
         let text = if now.has_more { "Fewer options" } else { "More options" };
@@ -226,8 +225,8 @@ impl Page<'_> {
 
     fn selection(&mut self, whole: Rect, own: &Extract, which: Option<Which>, fields: &mut Fields) {
         let (letters, theme) = (self.letters, self.theme);
-        let mut place = Self::inside(self.card(whole, "My own selection"));
-        let aside = letters.wide("Leave out", Font::Usual) + 10;
+        let mut place = Self::inside(self.card(whole, "Custom extraction"));
+        let aside = letters.wide("Exclude", Font::Usual) + 10;
         let profile = own.profile.get().checked_sub(1).map(|at| &PROFILES[at]);
         let name = profile.map_or("(none)", |own| own.name);
         self.choice(place, aside, "Profile", (name, act(Act::Asks(Asked::Profile))));
@@ -264,7 +263,7 @@ impl Page<'_> {
         let out = (free / 3).max(least);
         for (name, own, high) in [
             ("Folders", Field::Folders, (free - out).max(least)),
-            ("Leave out", Field::LeaveOut, out),
+            ("Exclude", Field::LeaveOut, out),
         ] {
             let line = Rect { bottom: place.top + letters.high, ..place };
             self.label(line, Font::Usual, theme.soft, name);
@@ -279,13 +278,13 @@ impl Page<'_> {
         let left = own_row.left + aside;
         field(self, Field::Types, Rect { left, right: middle - 5, ..own_row });
         let right = Rect { left: middle + 5, ..own_row };
-        self.label(right, Font::Usual, theme.soft, "Leave out");
+        self.label(right, Font::Usual, theme.soft, "Exclude");
         field(self, Field::LeaveOutTypes, Rect { left: right.left + aside, ..right });
         let own_row = row(own_row.bottom + 6);
         self.label(own_row, Font::Usual, theme.soft, "Archives");
         let mut line = self.line(own_row.left, own_row.right, own_row.top);
         let is_on = Kind::Check(own.only_changed.get());
-        line.end(is_on, "Only patch changes", act(Act::OnlyChanged));
+        line.end(is_on, "Changed files only", act(Act::OnlyChanged));
         let right = line.right - 10;
         field(self, Field::Archives, Rect { left, right, ..own_row });
         let mut line = self.line(own_row.left, own_row.right, own_row.bottom + 8);
@@ -330,7 +329,7 @@ impl Page<'_> {
         let text = match (summary.is_empty(), is_busy) {
             (false, _) => summary,
             (true, true) => "",
-            (true, false) => "Extractions and checks write here.",
+            (true, false) => "Extraction and verification log.",
         };
         self.label(Rect { left: foot.left + 8, ..foot }, Font::Usual, theme.soft, text);
         let own = if shows_files { Field::Files } else { Field::Messages };
