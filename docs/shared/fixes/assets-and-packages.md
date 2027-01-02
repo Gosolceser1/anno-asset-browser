@@ -1472,8 +1472,48 @@ strangers, so all paths of a mod go through one gate, `rust/files/src/inside.rs`
 `rust/files/src/disk.rs`: a path may lead through a .zip, which is then a folder like any other for all that reads mods. Nothing is
 unpacked to the disk; a file is unpacked in memory when it is read, and its sum is checked. Not taken, and told by name: names that
 lead out of it (`..`, a drive, a slash at the beginning), programs (`.exe`, `.dll`, `.bat`, ...: our own list), files with a
-password or packed in another way than the usual two. A size that cannot be true is refused before any memory is taken. ZIP64
-(over 4 GB) is not read, and says so.
+password or packed in another way than the usual two. Before the January 2 change the reader refused ZIP64.
+
+**ZIP64 in the browser, confirmed 2027-01-02.** Main (Codex desktop, GPT-6.3 Astra,
+Extra High), with Files and Checks (Codex desktop, Astra, Extra High). The old
+description tied ZIP64 to 4 GB. A large entry count also triggers it. Azure's
+All-in-One Decorations v1.1.0 for Anno 117 is 566,057,397 bytes. Both classic
+entry counts are 65,535. The ZIP64 record gives 120,914 entries, a directory
+length of 24,731,062 and a start at byte 541,326,237. The archive contains
+1,562 directory records and 119,352 files. None needs a ZIP64 member field.
+
+1. `rust/files/src/disk/directory.rs` follows the locator before the classic end
+   record. It checks that the records agree, the archive occupies one volume
+   and the directory ends at the expected offset. Exactly 65,535 entries can
+   also be a valid classic ZIP if the directory accounts for all of them.
+2. The browser streams directory entries. The ZIP64 extra field supplies just
+   the overflowing member fields in order, from unpacked length through stored
+   length, local header offset and disk number. See
+   [PKWARE APPNOTE §§4.3 and 4.5.3](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT).
+3. `disk.rs` indexes names and reads each requested file in memory. The viewer
+   budgets 512 MiB for estimated index costs and limits each stored or decoded
+   member to 1 GiB. It checks the file range and CRC before returning bytes.
+   These limits belong to the browser. No new crate or game installation is needed
+   to parse a ZIP directory.
+
+Files and Checks ran the opt-in `disk::tests::zip64_mod` with `ANNO_ZIP` pointing
+at the original download. It found one mod and 42,291 CFGs with zero refused
+entries. Checks independently verified the CRCs of all 119,352 files
+(1,282,261,064 bytes unpacked). Main confirmed the counts and directory data
+separately. The archive declares `consolidated-menus` as required. An absent
+dependency is a separate issue from reading the ZIP. Checks ran the viewer's
+`--ask mod` on the original ZIP with Anno 117. The report identified 119,328
+files under `data` and 22 XML change lists. It reported 664 unresolved references
+and the missing required mod. These results describe this setup only.
+
+The browser's external preview and each game's installed-mod scan are separate.
+Files and Checks confirmed the ordinary
+[Anno 117 scan](../../anno117/engine/runtime/ANNO117-07-EXECUTABLE.md#a-folders-searched-order-zip-game-folder-modinfo)
+skips loose ZIPs before the manifest reader. The
+[Anno 1800 scan](../../anno1800/engine/resources/ANNO1800-FILE-TYPE-ENGINE-MAP.md#a-folders-searched-order-zip)
+passes local ZIP candidates to its archive opener. Main reviewed their notes
+and the viewer source. Checks independently read both executables. No live
+game installation was attempted.
 
 `--ask mod <1800 or 117> <folder or .zip>` (`rust/files/src/mod_check.rs`, `checked`) tells of a mod, each with its number and by name:
 its modinfo.json; files that it names and does not have, and by which file; paths that this game does not have, and how far it has

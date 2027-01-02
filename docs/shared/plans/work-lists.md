@@ -70,6 +70,33 @@ scratch folder under Temp, `anno-<chat>` except for shows, which keeps
 `opencode/notes-shows`. Use the main installation of `tools/dev` from each worktree.
 Send each hand-in to main and checks. Keep review and implementation in separate contexts.
 
+#### Large downloaded mods, January 2
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02. The user
+resumed Main directly with the ZIP64 error, then asked for both loaders.
+The session identifies GPT-6. The display label and effort come from the
+user. Main reused Files, Shows and Checks (Codex desktop, Astra, Extra High
+by user label, exact runtime variants and effort unknown). Drawing retained
+its rendering assignment. Main reviewed the source, engine notes and test
+reports. Files and Shows read the executable paths. Checks independently
+reviewed them. Main did not repeat the disassembly.
+
+- Files `d39ea3dd`, reviewed by Checks and merged in `bafd4337`, handles
+  [single-volume ZIP64 archives](../fixes/assets-and-packages.md#a-mod-in-a-zip-and-what-a-modder-wants-to-know-before-publishing-f52-2026-12-29).
+  Checks passed all ten disk tests, including the opt-in real archive.
+  The file suite passed 586 tests with 231 ignored in the ordinary run.
+- Shows ran the game matcher on `841c4eb0` with Anno 1800 first. Of 15,269
+  references the games matched 1 and 14,620 respectively. Anno 117 won.
+  Checks opened the original ZIP through `--ask mod` for 117. The separate
+  Anno 1800 control opened a local mod with 77 files and 189 change lists.
+  No game installation, activation or live game was part of these tests.
+- Files `930e55ea` and `fc04eeda`, reviewed by Checks, separate the local
+  Anno 117 directory check from the Anno 1800 archive opener. Keep the
+  subscription installer and explicit browser previews separate.
+- The earlier viewer queue stopped before `i1_info` while waiting for the
+  installed viewer. The ten completed tours below still describe that
+  earlier build only. Use a fresh candidate for release verification.
+
 #### Current checks and open work, January 2
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.

@@ -289,6 +289,11 @@ A model that you or another modder made opens with the game's own files behind i
   in memory. It supports stored and Deflate entries up to 1 GiB each. Split archives,
   password-protected files and other compression methods are unsupported. If the
   index exceeds its memory budget, open an unpacked folder instead.
+- Previewing a ZIP does not install the mod. For **Anno 117**, extract downloaded
+  mods into a supported mods folder and check their required dependencies.
+  See [Anno 117 installation instructions](https://www.anno-union.com/modding-in-anno-117-pax-romana/).
+  **Anno 1800** also has an in-game browser for subscriptions. Its local loader
+  can open ZIP candidates separately. See the [Anno 1800 mod FAQ](https://www.anno-union.com/modding-in-anno-1800-faq/).
 - In **Asset list**, the **Source** row names the open file or folder. Hover over
   the name for its path. **Catalog** counts the combined list for the game and the
   mod, subject to your search and filters. Use **Back to game** to remove the
