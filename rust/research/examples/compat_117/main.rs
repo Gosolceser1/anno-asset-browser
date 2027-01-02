@@ -1,7 +1,9 @@
 //! Offline simulations only. Arguments are 117 export directories in ascending version order.
+mod archives;
 mod compare;
 mod migration;
 mod preview;
+mod resources;
 mod simulate;
 mod snapshot;
 mod spans;
@@ -16,12 +18,25 @@ fn main() -> Result<()> {
     {
         println!(
             "Anno 117 offline XML research. All output directories must be new.\n\
+          archives NEW_DIR GAME_ROOT SOURCE_EXPORT TARGET_EXPORT GUID\n\
           learn NEW_DIR SOURCE_EXPORT TARGET_EXPORT\n\
           preview NEW_DIR TARGET_EXPORT MIGRATION_TSV MOD_XML [SOURCE_EXPORT]\n\
           NEW_DIR EXPORT_1.6 EXPORT_2.0 EXPORT_2.1 EXPORT_3.0.2\n\
           Each export holds assets.xml, templates.xml, properties.xml and optionally properties-meta.xml."
         );
         return Ok(());
+    }
+    if args.first().is_some_and(|a| a == "archives") {
+        let [_, out, game, src, dst, guid] = args.as_slice() else {
+            return Err("archives NEW_DIR GAME_ROOT SOURCE_EXPORT TARGET_EXPORT GUID".into());
+        };
+        return archives::run(
+            Path::new(out),
+            Path::new(game),
+            Path::new(src),
+            Path::new(dst),
+            guid.to_str().ok_or("invalid GUID")?.parse()?,
+        );
     }
     if args.first().is_some_and(|a| a == "learn") {
         let [_, out, src, dst] = args.as_slice() else {

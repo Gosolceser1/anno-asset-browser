@@ -1167,3 +1167,31 @@ Path on a direct ModOp, validates the destination match and writes separate befo
 It does not execute external operations or modify the input. A known source must reproduce
 the candidate table and original match. Unknown-source results remain suggestions. Preview
 accepts up to 1 MiB each for mod and table. The production viewer is unchanged.
+
+### Recovered Anno 117 resources and mod controls
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. The compat_117 example also
+accepts `archives NEW_DIR GAME_ROOT SOURCE_EXPORT CURRENT_EXPORT GUID`. It requires a unique
+changed variation path with a stable GUID, name, template and base, plus a traceable replacement
+in the installed archive chain. This is a focused experiment on the case below.
+
+The ten data/ reports for archive suffixes 150, 151, 152, 160, 161, 200, 210, 300, 301 and
+302 each have an installed RDA with a readable changed predecessor/replacement pair. Suffixes
+identify layers only. All ten added, replaced and removed counts agreed with independent
+directory replay. Replaced describes a name, even when bytes are identical. The four export
+paths above occurred once each in config.rda. The HTML reports and patch archives cannot
+supply complete prior settings snapshots.
+
+GUID 149831 has a single Object/Variations/Item/Filename in all four exports. The earlier
+Mausoleum under hall_of_fame moved to seasonal_rewards. The old configuration and main mesh
+from archive 150 disappeared in 301, which added the new paths. Both RDMs decoded. Geometry
+changed from 75,623 vertices and 59,238 triangles to 75,686 and 59,234. A ModOp scoped by
+the GUID and former path failed on the current asset. The current path restored the intended
+Name edit. The GUID-only control survived untouched. Three PlatformInfo.xml text guards
+also failed on replacements and produced validated previews. Three unguarded metadata
+controls and four whole-CFG controls survived. No automatic updates or in-game tests.
+
+The general patch tree rejected decorated material closing tags in the two Mausoleum CFGs
+at lines 1588 and 1887. The CFG-specific reader accepted both. A projection of model names
+and links showed that changing only a patch destination can leave an obsolete FileName
+selector or unresolved payload behind. Full handling of that CFG dialect remains UNKNOWN.

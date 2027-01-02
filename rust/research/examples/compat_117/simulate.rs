@@ -24,7 +24,7 @@ fn canonical(tree: &Tree, node: Place, out: &mut Vec<String>) {
     }
     out.push("/".into());
 }
-fn tokens(tree: &Tree) -> Vec<String> {
+pub(crate) fn tokens(tree: &Tree) -> Vec<String> {
     let mut out = vec![];
     canonical(tree, TOP, &mut out);
     out
