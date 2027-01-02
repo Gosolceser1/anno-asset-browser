@@ -18,16 +18,16 @@ use crate::shelf::Shelf;
 use crate::wishes::Sees;
 use crate::{Told, modded};
 
-const FILE: &str = "Open file (.cfg or .zip)";
+const FILE: &str = "Open model or mod (.cfg or .zip)";
 const FOLDER: &str = "Open mod folder";
-/// What "A file…" offers.
+/// File dialog filters.
 const KINDS: [(&str, &str); 3] =
-    [("Object or packed mod", "*.cfg;*.zip"), ("Object", "*.cfg"), ("Packed mod", "*.zip")];
+    [("Models and mods", "*.cfg;*.zip"), ("Models", "*.cfg"), ("Mod archives", "*.zip")];
 /// For a .cfg that was opened alone, some of whose files are nowhere.
-const CLICKS: &str = "Double-click a line to see its building, with colours where they show it";
-const AROUND: &str = "Only what lies beside the .cfg was looked for. If its files are elsewhere in the \
-                      mod, open the folder around it via ☰ > Mods and external files > Open mod folder…";
-/// The line of the card, and the start of what is said below.
+const CLICKS: &str = "Double-click a building entry to preview the model.";
+const AROUND: &str = "For files outside the model folder, open the full mod using \
+                      Mods and external files > Open mod folder…";
+/// Keep the existing journal prefix for log readers.
 pub const FROM: &str = "From outside the game";
 
 /// What a line of the menu does.
@@ -87,13 +87,14 @@ pub(super) fn mounted(shelf: &Shelf) -> Option<(String, String)> {
     Some((format!("Source · {title}"), path))
 }
 
-/// "From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere".
+/// The preview summary counts references separately from included files.
 /// Both numbers: a mod whose .cfg uses only files of the game names none of its own.
 fn line(brings: usize, named: &Reached) -> String {
     let (own, games, nowhere) = (named.own, named.games, named.nowhere.len());
-    let files =
-        if brings == 1 { "1 file. It names".into() } else { format!("{brings} files. They name") };
-    format!("{FROM}: {files} {own} of these, {games} of the game's, {nowhere} found nowhere")
+    let unit = if brings == 1 { "file" } else { "files" };
+    format!(
+        "Mod preview · {brings} {unit} · References: {own} mod, {games} game, {nowhere} missing"
+    )
 }
 
 /// The files that are nowhere, by name. *said*: `told`, which the line at the bottom shows only for
@@ -107,9 +108,9 @@ fn nowhere(brings: usize, own: &Reached, said: &[String]) -> Vec<String> {
     lines.extend(said.iter().cloned());
     lines.push(String::new());
     if own.nowhere.is_empty() {
-        lines.push("Every file that it names is there.".into());
+        lines.push("All referenced files were found.".into());
     } else {
-        lines.push("Named, but neither beside it nor in the game:".into());
+        lines.push("Files missing from the mod and game:".into());
         lines.extend(own.nowhere.iter().map(|own| format!("  {own}")));
     }
     lines
@@ -147,11 +148,11 @@ fn summed(said: &str, changed: &[Touched], opens: bool, many: usize) -> String {
     let mut said = said.to_owned();
     match changed.len() {
         0 => {}
-        1 => said += " · it changes 1 entry of the game",
-        many => said += &format!(" · it changes {many} entries of the game"),
+        1 => said += " · 1 modified game entry",
+        many => said += &format!(" · {many} modified game entries"),
     }
     if many > 1 {
-        said += &format!(" · {many} objects in it");
+        said += &format!(" · {many} assets");
     }
     said
 }
@@ -339,7 +340,7 @@ impl State {
             _ => {}
         }
         let Some(which) = self.which.get() else {
-            return self.say("Choose the game first that it belongs to".into());
+            return self.say("Select the target game first.".into());
         };
         if self.reads.borrow().contains(&which) {
             return self.say(format!("{} is still being read", is(which)));
@@ -387,11 +388,11 @@ impl State {
             Ok(own) => own,
             Err(why) => {
                 self.say(String::new());
-                return self.tells("It cannot be opened", &why);
+                return self.tells("Unable to open mod preview", &why);
             }
         };
         if self.reads.borrow().contains(&which) {
-            return self.say("Another game was chosen meanwhile; open it again".into());
+            return self.say("The selected game changed. Reopen the preview.".into());
         }
         // Only one game has something over it.
         let last = self.outside.replace(None).filter(|own| own.which != which);
@@ -486,7 +487,7 @@ impl State {
         let opens = opens.is_some();
         let Some(list) = &shelf.mod_list else { return };
         let changed = list.touched.as_deref().unwrap_or_else(|why| {
-            self.tells("What it changes cannot be told", why);
+            self.tells("Unable to identify mod changes", why);
             &[]
         });
         if !opens && let Some(own) = self.outside.borrow_mut().as_mut() {
@@ -514,7 +515,7 @@ impl State {
             self.outside.borrow().as_ref().is_some_and(|own| own.which == which && !own.is_read);
         let game = self.folder_of(which).filter(|_| is_new);
         let Some(game) = game else { return false };
-        self.tells("It cannot be opened", why);
+        self.tells("Unable to open mod preview", why);
         self.puts_back(which, &game);
         true
     }
@@ -572,7 +573,7 @@ impl State {
             return self.say("Choose a file or folder in Mods and external files first.".into());
         };
         let kept = Arc::clone(&self.style.borrow());
-        self.starts("compare with the style of the game", "", None, move |works| {
+        self.starts("Analyze mod style", "", None, move |works| {
             works.cannot_stop();
             let mut lines =
                 crate::modded::style(&shelf.game, &from, super::caches::folder().as_deref())?;
@@ -592,7 +593,7 @@ impl State {
         let is_alone = self.outside.borrow().as_ref().is_some_and(|own| own.is_alone);
         let which = self.outside.borrow().as_ref().map(|own| own.which);
         let shelf = which.and_then(|which| self.shelf_of(which));
-        self.starts("files from outside the game", "", None, move |_| {
+        self.starts("Mod preview", "", None, move |_| {
             let mut lines = nowhere(brings, &own, &said);
             if is_alone && !own.nowhere.is_empty() {
                 lines.extend([String::new(), AROUND.into()]);
@@ -613,11 +614,11 @@ impl State {
                 )
             });
             if !objects.is_empty() {
-                lines.extend([String::new(), "The entries of the game that it changes:".into()]);
+                lines.extend([String::new(), "Modified game entries:".into()]);
                 lines.extend(objects.into_iter().map(|own| format!("  {own}")));
             }
             if !changed.is_empty() {
-                lines.extend([String::new(), "What it changes in the game's lists:".into()]);
+                lines.extend([String::new(), "Modified game lists:".into()]);
                 lines.extend(changed.into_iter().map(|own| format!("  {own}")));
             }
             Ok(End { lines, has_problems, ..End::default() })
@@ -743,10 +744,10 @@ mod tests {
         };
         let said = summed("Rain: 0 files", &[one("Phase 0")], false, 0);
         assert!(said.starts_with("Rain: 0 files · ") && said.contains("Phase 0"), "{said}");
-        assert!(!said.contains("it changes 1 entry"), "{said}");
+        assert!(!said.contains("1 modified game entry"), "{said}");
         let trees = [one("Birch"), one("Oak")];
-        assert_eq!(summed("Trees", &trees, true, 0), "Trees · it changes 2 entries of the game");
-        assert_eq!(summed("Pack", &[], true, 3), "Pack · 3 objects in it");
+        assert_eq!(summed("Trees", &trees, true, 0), "Trees · 2 modified game entries");
+        assert_eq!(summed("Pack", &[], true, 3), "Pack · 3 assets");
     }
 
     /// ANNO_MODS: mods of Anno 117 that only change settings, with a `;` between them.
@@ -784,8 +785,8 @@ mod tests {
     #[test]
     fn the_card_says_what_is_nowhere() {
         let mut own = Reached { own: 109, games: 139, nowhere: vec!["data/a.psd".into(); 7] };
-        let told = "From outside the game: 171 files. They name 109 of these, 139 of the game's, ";
-        assert_eq!(line(171, &own), format!("{told}7 found nowhere"));
+        let told = "Mod preview · 171 files · References: 109 mod, 139 game, ";
+        assert_eq!(line(171, &own), format!("{told}7 missing"));
         let said = ["Winery: 109 files".to_owned()];
         assert_eq!(nowhere(171, &own, &said)[1], said[0]);
         assert_eq!(
@@ -793,8 +794,8 @@ mod tests {
             7
         );
         own.nowhere.clear();
-        assert_eq!(line(171, &own), format!("{told}0 found nowhere"));
-        assert!(nowhere(171, &own, &said).last().unwrap().starts_with("Every file"));
+        assert_eq!(line(171, &own), format!("{told}0 missing"));
+        assert!(nowhere(171, &own, &said).last().unwrap().starts_with("All referenced files"));
         assert_eq!(nowhere(0, &Reached::default(), &said), said);
     }
 }

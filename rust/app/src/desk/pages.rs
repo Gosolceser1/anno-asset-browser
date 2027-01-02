@@ -38,34 +38,29 @@ type Tool = (&'static str, &'static str, &'static str, Task);
 /// A button that is only there with "More tools".
 type More = (&'static str, Task);
 const CHECKS: [Tool; 4] = [
-    ("The game's own files", "Complete and readable? Nothing is extracted.", "Check", Task::Game),
+    ("Game files", "Check archive completeness and readability.", "Verify", Task::Game),
     (
-        "Files that patches replaced",
-        "A report with images of before and after.",
+        "Patch changes",
+        "Save an HTML report with before and after images.",
         "Report…",
         Task::Patched,
     ),
-    ("An extracted folder", "Is it the same as the installed game?", "Check…", Task::Folder),
-    (
-        "Two extracted folders",
-        "What is new, changed or gone between them?",
-        "Compare…",
-        Task::Folders,
-    ),
+    ("Extracted files", "Compare a folder with the installed game.", "Verify…", Task::Folder),
+    ("Extracted folders", "Find added, changed and removed files.", "Compare…", Task::Folders),
 ];
 const REPAIRS: [Tool; 2] = [
-    ("Test the app", "Its programs, the game's files, 3D view and sound.", "Test", Task::Program),
-    ("Write a report", "Saves what is needed to find the fault.", "Write", Task::Report),
+    ("App diagnostics", "Check tools, game paths, graphics and sound.", "Run", Task::Program),
+    ("Diagnostic report", "Save app details, settings and recent activity.", "Save", Task::Report),
 ];
 const MORE_CHECKS: [More; 4] = [
     ("Check for missing Blender files…", Task::Named),
-    ("Audit descriptor chains", Task::Budget),
+    ("Audit archive descriptors", Task::Budget),
     ("Write checksums…", Task::WritesSums),
     ("Verify checksums…", Task::VerifiesSums),
 ];
 const MORE_REPAIRS: [More; 5] = [
     ("Open debug log", Task::Opens(Log::Everything)),
-    ("Open last object trace", Task::Opens(Log::LastObject)),
+    ("Open last asset log", Task::Opens(Log::LastObject)),
     ("Open reports folder", Task::ReportsFolder),
     ("Open cache folder", Task::CacheFolder),
     ("Clear caches", Task::ClearsCaches),
@@ -89,7 +84,7 @@ impl Tools {
     /// What the button for *own* does; None: nothing now.
     fn does(&self, own: Task) -> Option<Does> {
         match own {
-            // "If something goes wrong" is there during a job too: then one wants to see the log.
+            // "Diagnostics" is there during a job too: then one wants to see the log.
             own if own.is_free() => look(own),
             _ if self.is_busy => None,
             own => look(own),
@@ -168,7 +163,7 @@ impl Page<'_> {
                 let right = left + letters.wide(CLEAR, Font::Usual) + 20;
                 let place = Rect { left, top: up, right, bottom: up + letters.high };
                 let clear = Part::new(place, Kind::Button, CLEAR, Some(Does::ClearRecent));
-                self.parts.push(clear.hinted("Empty this list; favorites stay"));
+                self.parts.push(clear.hinted("Clear history and keep favorites"));
             }
             top += line + 4;
             let mut left = left;
@@ -372,17 +367,17 @@ impl Page<'_> {
         let unless_busy = |own| if now.is_busy { None } else { look(own) };
         line.put(Kind::Accent, "Set up add-on", unless_busy(Task::SetsUpAddon));
         line.left += 6;
-        line.put(Kind::Button, "Look again", look(Task::LooksAgain));
+        line.put(Kind::Button, "Rescan tools", look(Task::LooksAgain));
         line.end(Kind::Button, "Launch Blender", unless_busy(Task::LaunchesBlender));
         let more = |own: &'static [More]| if has_more { own } else { &[] };
-        // As in the Python window it is the last line inside "Check files".
-        let text = "Also read sample files when checking the game files";
+        // As in the Python window it is the last line inside "File verification".
+        let text = "Read sample files during verification";
         let samples = has_more.then(|| (text, now.tries_files, look(Task::Samples)));
         let checks = more(&MORE_CHECKS);
-        let end = self.tools_card(right, "Check files", &CHECKS, checks, now, samples);
+        let end = self.tools_card(right, "File verification", &CHECKS, checks, now, samples);
         let below = Rect { top: end + 12, ..right };
         let repairs = more(&MORE_REPAIRS);
-        self.tools_card(below, "If something goes wrong", &REPAIRS, repairs, now, None);
+        self.tools_card(below, "Diagnostics", &REPAIRS, repairs, now, None);
         if !has_more {
             return Vec::new();
         }
@@ -393,8 +388,7 @@ impl Page<'_> {
         let (letters, theme) = (self.letters, self.theme);
         let step = letters.high + 8;
         let high = self.head_of_card() + 27 + 4 * step;
-        let card =
-            self.card(Rect { bottom: whole.top + high, ..whole }, "Look inside the archives");
+        let card = self.card(Rect { bottom: whole.top + high, ..whole }, "Archives");
         let mut place = Self::inside(card);
         let mut line = self.line(place.left, place.right, place.top);
         let unless_busy = |own| if now.is_busy { None } else { Some(Does::Extract(own)) };
@@ -408,19 +402,19 @@ impl Page<'_> {
             line.left += 5;
         }
         place.top += step + 6;
-        let aside = letters.wide("Show layers of", Font::Usual) + 8;
+        let aside = letters.wide("File layers", Font::Usual) + 8;
         let mut fields = Vec::new();
         for (field, name, buttons) in [
             (
                 Field::FindFile,
                 "Find a file",
                 &[
-                    ("Show in Assets", Task::InAssets),
-                    ("In patches", Task::InPatches),
+                    ("Find in Assets", Task::InAssets),
+                    ("Find patch changes", Task::InPatches),
                     ("Find", Task::File),
                 ][..],
             ),
-            (Field::Layers, "Show layers of", &[("Show", Task::Layers)][..]),
+            (Field::Layers, "File layers", &[("Show", Task::Layers)][..]),
         ] {
             let own = Rect { bottom: place.top + letters.high, ..place };
             self.label(own, Font::Usual, theme.soft, name);

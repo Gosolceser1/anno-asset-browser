@@ -206,7 +206,7 @@ impl Extract {
         let alpha = format!("alpha {}", PAGE_ALPHAS[self.page_alpha.get()].0);
         let converts = format.is_some();
         let names = [
-            (self.is_on(TRIAL), "trial run, saves nothing"),
+            (self.is_on(TRIAL), "preview only, no files saved"),
             (self.existing.get() == 1, "keeps existing files"),
             (self.existing.get() == 2, "replaces only older files"),
             (converts, textures.as_str()),
@@ -1369,7 +1369,7 @@ mod tests {
         own.switches[VERIFIES].set(true);
         assert_eq!(own.changed(), "Set: keeps existing files · verifies files");
         own.switches[TRIAL].set(true);
-        assert_eq!(own.changed(), "Set: trial run, saves nothing · keeps existing files");
+        assert_eq!(own.changed(), "Set: preview only, no files saved · keeps existing files");
         own.switches[TRIAL].set(false);
         own.converts.set(2);
         own.page_alpha.set(1);

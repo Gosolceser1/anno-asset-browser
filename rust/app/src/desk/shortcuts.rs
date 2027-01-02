@@ -17,27 +17,28 @@ const GROUPS: [Group; 5] = [
     (
         "App",
         &[
-            ("Ctrl+K", "Search objects and commands"),
-            ("?", "This list"),
-            ("Ctrl+O", "Choose the game folder"),
+            ("Ctrl+K", "Search assets and commands"),
+            ("?", "Keyboard shortcuts"),
+            ("Ctrl+O", "Choose game folder"),
             ("Alt+F", "Menu"),
-            ("Alt+R  V  H", "Menus: jobs, appearance, help"),
-            ("F1", "User manual"),
-            ("F3  Shift+F3", "Next or previous find"),
-            ("Tab", "To the next control"),
+            ("Alt+R  Alt+V", "Extraction and verification, appearance"),
+            ("Alt+H", "Help when no model is visible"),
+            ("F1", "Open user manual"),
+            ("F3  Shift+F3", "Next or previous match"),
+            ("Tab", "Focus next control"),
             ("Ctrl+Q", "Quit"),
         ],
     ),
     (
-        "Extract and check",
+        "Extraction and verification",
         &[
             ("F5", "Extract all files"),
             ("F6", "Preview extraction (no files saved)"),
             ("F7", "Verify game files"),
             ("F8", "Save patch report"),
-            ("F9", "Folder sizes"),
+            ("F9", "View folder sizes"),
             ("Esc", "Stop the running job"),
-            ("Esc", "Skip the show that plays"),
+            ("Esc", "Skip current show"),
         ],
     ),
     (
@@ -64,7 +65,7 @@ const GROUPS: [Group; 5] = [
             ("5", "Perspective on or off"),
             (".", "Zoom to the selected part"),
             ("H", "Hide the selected part"),
-            ("Alt+H", "Show all parts"),
+            ("Alt+H", "Show all parts of the visible model"),
             ("/", "Show only the selected part"),
             ("N", "Parts and materials"),
             ("E", "Exploded view"),
@@ -82,17 +83,17 @@ const GROUPS: [Group; 5] = [
         ],
     ),
     (
-        "Objects",
+        "Assets",
         &[
             ("Ctrl+F", "Search the asset list"),
-            ("Enter", "In the search: open the first one"),
+            ("Enter", "Open the first search result"),
             ("Ctrl+B", "Show or hide the asset list"),
-            ("→  ←", "In the list: open or close a group"),
-            ("Ctrl/Shift+click", "In the list: choose several"),
+            ("→  ←", "Expand or collapse an asset group"),
+            ("Ctrl/Shift+click", "Select multiple assets"),
             ("←  →  Backspace", "In images: before, after, back to all"),
-            ("Ctrl+D", "Add to favorites, or remove"),
-            ("I", "Info about the object, or close it"),
-            ("Alt+←  Alt+→", "Previous or next object"),
+            ("Ctrl+D", "Add or remove a favorite"),
+            ("I", "Show or hide asset details"),
+            ("Alt+←  Alt+→", "Previous or next asset"),
             ("Ctrl+Z", "Undo the last change to a scene"),
             ("R  V  C  M", "Build on one ground: turn, next look, copy, move"),
         ],
@@ -441,9 +442,9 @@ mod tests {
 
     #[test]
     fn a_search_finds_a_key_or_what_it_does() {
-        assert!(fits("ctrl k", "App", "Ctrl+K", "Search objects and commands"));
+        assert!(fits("ctrl k", "App", "Ctrl+K", "Search assets and commands"));
         assert!(fits("GRID", "3D view: more", "G", "Ground grid on or off"));
         assert!(!fits("grid ctrl", "3D view: more", "G", "Ground grid on or off"));
-        assert!(fits(" ", "App", "?", "This list"));
+        assert!(fits(" ", "App", "?", "Keyboard shortcuts"));
     }
 }

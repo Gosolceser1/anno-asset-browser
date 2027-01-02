@@ -150,8 +150,10 @@ fn lay_out(now: Now) -> Line {
 
 fn surprise(now: Now) -> Line {
     let is_on = now.wishes.surprises;
-    turns("Random show on open", "", is_on, Sees::Surprise)
+    turns("Play a random show when opening an asset", "", is_on, Sees::Surprise)
 }
+
+pub(super) const EXTRACTION: &str = "Extraction and verification";
 
 /// The pages of the project that Help opens in the browser.
 pub const MANUAL: &str =
@@ -165,7 +167,7 @@ pub fn main(now: Now) -> Vec<Line> {
     let themes =
         themes.map(|own| Line::choice(own.1.title, now.theme == own.0, Does::Theme(own.0)));
     vec![
-        Line::new("Search objects and commands…", "Ctrl+K", Does::Find),
+        Line::new("Search assets and commands…", "Ctrl+K", Does::Find),
         Line::Rule,
         act("Open output folder", "", Act::OpenFolder),
         act("Choose output folder…", "", Act::Browse),
@@ -173,24 +175,20 @@ pub fn main(now: Now) -> Vec<Line> {
         inside(
             "Mods and external files",
             vec![
-                Line::new("Open file (.cfg or .zip)…", "", Does::Outside(outside::Act::File)),
+                Line::new("Open model or mod…", "", Does::Outside(outside::Act::File)),
                 Line::new("Open mod folder…", "", Does::Outside(outside::Act::Folder)),
                 Line::Rule,
                 only(
                     now.is_modded,
                     Line::new(
-                        "Show beside game buildings",
+                        "Preview with similar buildings",
                         "",
                         Does::Outside(outside::Act::Beside),
                     ),
                 ),
                 only(
                     now.is_outside,
-                    Line::new(
-                        "Compare style with base game",
-                        "",
-                        Does::Outside(outside::Act::Style),
-                    ),
+                    Line::new("Analyze mod style", "", Does::Outside(outside::Act::Style)),
                 ),
                 only(
                     now.has_style,
@@ -204,7 +202,7 @@ pub fn main(now: Now) -> Vec<Line> {
         ),
         Line::Rule,
         inside(
-            "Extract and check",
+            EXTRACTION,
             vec![
                 act("Extract all files", "F5", Act::Everything),
                 act("Extract files changed by patches", "", Act::Changed),
@@ -217,9 +215,9 @@ pub fn main(now: Now) -> Vec<Line> {
                 act("Save patch report…", "F8", Act::Looks(Task::Patched)),
                 act("Check model in Blender", "", Act::Looks(Task::Blender(Gives::Checks))),
                 Line::Rule,
-                act("Folder sizes", "F9", Act::FolderSizes),
-                act("Archive load order", "", Act::Looks(Task::Order)),
-                act("Extraction profile sizes", "", Act::ProfileSizes),
+                act("View folder sizes", "F9", Act::FolderSizes),
+                act("View archive load order", "", Act::Looks(Task::Order)),
+                act("View profile sizes", "", Act::ProfileSizes),
                 act("Audit archive descriptors", "", Act::Looks(Task::Budget)),
             ],
         ),
@@ -243,33 +241,33 @@ pub fn main(now: Now) -> Vec<Line> {
                 Line::Rule,
                 surprise(now),
                 Line::Rule,
-                Line::new("Reset window position", "", Does::ResetWindow),
+                Line::new("Reset window size and position", "", Does::ResetWindow),
             ],
         ),
         inside(
             "Logs",
             vec![
-                act("Extraction and check log", "", Act::Details),
+                act("View extraction and verification log", "", Act::Details),
                 act("Copy last command", "", Act::CopiesLast),
                 Line::Rule,
-                Line::new("Warnings and errors", "", Does::Opens(Log::Problems)),
-                Line::new("Debug log", "", Does::Opens(Log::Everything)),
-                Line::new("Last object log", "", Does::Opens(Log::LastObject)),
-                Line::new("Open object logs folder", "", Does::Opens(Log::Objects)),
+                Line::new("Open warnings and errors log", "", Does::Opens(Log::Problems)),
+                Line::new("Open debug log", "", Does::Opens(Log::Everything)),
+                Line::new("Open last asset log", "", Does::Opens(Log::LastObject)),
+                Line::new("Open asset logs folder", "", Does::Opens(Log::Objects)),
             ],
         ),
         inside(
             "Help",
             vec![
-                Line::new("User manual", "F1", Does::Web(MANUAL)),
+                Line::new("Open user manual", "F1", Does::Web(MANUAL)),
                 Line::new("Keyboard shortcuts", "?", Does::Keys),
                 Line::Rule,
-                act("Run diagnostics", "", Act::Looks(Task::Program)),
+                act("Run app diagnostics", "", Act::Looks(Task::Program)),
                 act("Save diagnostic report", "", Act::Looks(Task::Report)),
                 Line::new("Report a problem", "", Does::Web(PROBLEM)),
                 Line::Rule,
                 Line::new("What's new", "", Does::Changes),
-                Line::new("Check for updates…", "", Does::CheckForUpdates),
+                Line::new("Check for updates", "", Does::CheckForUpdates),
                 Line::new("View releases on GitHub", "", Does::Web(VERSIONS)),
                 Line::new("About", "", Does::About),
             ],
@@ -683,7 +681,7 @@ mod tests {
         assert!(help.windows(3).any(|items| matches!(items,
             [Line::Does { does: Does::Changes, .. },
              Line::Does { text, does: Does::CheckForUpdates, .. },
-             Line::Does { does: Does::Web(VERSIONS), .. }] if text == "Check for updates…"
+             Line::Does { does: Does::Web(VERSIONS), .. }] if text == "Check for updates"
         )));
     }
 

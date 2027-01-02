@@ -1,4 +1,4 @@
-//! "Run diagnostics" and "Save diagnostic report" (system_health_check and report of app/debug_tools.py):
+//! App diagnostics and reports (system_health_check and report of app/debug_tools.py):
 //! how the parts of the program stand, and a file with all that is needed to find a fault.
 use std::fmt::Write;
 
@@ -150,7 +150,11 @@ impl State {
         }
         let installs = self.installs.borrow();
         if installs.is_empty() {
-            rows.push(row("Games", Status::Bad, "No games found. Go to ☰ > Games and tools."));
+            rows.push(row(
+                "Games",
+                Status::Bad,
+                "No games found. Use Games and tools > Choose game folder…",
+            ));
         }
         for (which, folder) in installs.iter() {
             let folder = folder.display();
@@ -195,13 +199,13 @@ impl State {
         let rows = self.health();
         let sum = summary(&rows);
         journal::notes(&format!("test of the app: {sum}"));
-        let mut told = vec![format!("\n=== Test of the app: {sum} ===")];
+        let mut told = vec![format!("\n=== App diagnostics: {sum} ===")];
         told.extend(lines(&rows));
-        told.push("The archives themselves: Tools > The game's own files > Check".into());
+        told.push("To verify archives, use Tools > Game files > Verify.".into());
         self.extract.shows_files.set(false);
         self.entries.adds(Field::Messages, &told.join("\n"));
         self.page.set(Page::Output);
-        self.say(format!("Test of the app: {sum}"));
+        self.say(format!("App diagnostics: {sum}"));
         self.lay_out();
     }
 
