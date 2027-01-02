@@ -65,8 +65,8 @@ pub struct Picture {
 pub enum Found {
     /// The pictures that it names, in their order.
     Names(Vec<String>),
-    /// One of them.
-    One(Picture),
+    Thumbnail(Picture),
+    Whole(Picture),
 }
 
 /// What is to be read.
@@ -80,7 +80,7 @@ pub enum What {
 }
 
 /// The game, whose pictures they are (`Images::of`), and which.
-pub type Asked = (Arc<Shelf>, String, What);
+pub type Asked<S = Shelf> = (Arc<S>, String, What);
 
 fn role_of(file: &str) -> &'static str {
     let name = file.rsplit('/').next().unwrap_or(file).to_lowercase();
@@ -178,13 +178,44 @@ fn picture(game: &Game, file: &str, most: u32) -> Picture {
     Picture { file: file.into(), size, pixels, why, from: from(game, file) }
 }
 
+/// An enlargement takes priority over the next thumbnail but leaves the rest of the grid
+/// available for Esc. Another grid or mounted source replaces the current one.
+fn read_grid<S>(
+    asked: &Receiver<Asked<S>>,
+    shelf: &Arc<S>,
+    cfg: &str,
+    files: Vec<String>,
+    mut load: impl FnMut(&str, u32) -> Picture,
+    mut report: impl FnMut(Found),
+) -> Option<Asked<S>> {
+    for file in files {
+        report(Found::Thumbnail(load(&file, LARGEST)));
+        loop {
+            let mut large = None;
+            for next in asked.try_iter() {
+                match next {
+                    (other, of, What::Alone(path)) if of == cfg && Arc::ptr_eq(shelf, &other) => {
+                        large = Some(path);
+                    }
+                    // Leave any requests following a new grid in the queue. Opening a
+                    // standalone file sends Files and Alone together.
+                    other => return Some(other),
+                }
+            }
+            let Some(path) = large else { break };
+            report(Found::Whole(load(&path, WHOLE)));
+        }
+    }
+    None
+}
+
 /// Reads what is asked for until the window is gone. Only the last object that was asked for
 /// counts, so it looks for another one after each picture.
 pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
     let mut next = asked.recv().ok();
     while let Some((shelf, cfg, what)) = next.take() {
         if let What::Alone(file) = what {
-            reporter.pictures(&shelf, &cfg, Found::One(picture(&shelf.game, &file, WHOLE)));
+            reporter.pictures(&shelf, &cfg, Found::Whole(picture(&shelf.game, &file, WHOLE)));
         } else {
             let files = match what {
                 What::Files(files) => {
@@ -196,13 +227,14 @@ pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
                 }),
             };
             reporter.pictures(&shelf, &cfg, Found::Names(files.clone()));
-            for file in files {
-                reporter.pictures(&shelf, &cfg, Found::One(picture(&shelf.game, &file, LARGEST)));
-                next = asked.try_iter().last();
-                if next.is_some() {
-                    break;
-                }
-            }
+            next = read_grid(
+                asked,
+                &shelf,
+                &cfg,
+                files,
+                |file, size| picture(&shelf.game, file, size),
+                |found| reporter.pictures(&shelf, &cfg, found),
+            );
         }
         next = next.or_else(|| asked.recv().ok());
     }
@@ -402,7 +434,7 @@ impl Images {
     }
 
     /// The only one of the list: large at once.
-    pub fn opens_only(&self, shelf: Arc<Shelf>, file: String, asks: &Sender<Asked>) {
+    pub fn opens_only<S>(&self, shelf: Arc<S>, file: String, asks: &Sender<Asked<S>>) {
         self.cards.replace(Some(vec![Card::new(file)]));
         self.opens(0, shelf, asks);
     }
@@ -441,9 +473,9 @@ impl Images {
         let size = size.map(|own| own as u32);
         let (pixels, why) = (Some(pixels), String::new());
         let picture = Picture { file: name.clone(), size, pixels, why, from };
+        self.zoom.loaded(picture.pixels.as_ref());
         self.whole.replace(Some(Card { picture: Some(picture), ..Card::new(name) }));
         self.still.set(true);
-        self.zoom.another();
         true
     }
 
@@ -464,7 +496,7 @@ impl Images {
             Found::Names(files) => {
                 self.cards.replace(Some(files.into_iter().map(Card::new).collect()));
             }
-            Found::One(own) => {
+            Found::Whole(own) => {
                 let mut whole = self.whole.borrow_mut();
                 let mut next = self.next.borrow_mut();
                 if whole.is_some() && *next == own.file {
@@ -473,10 +505,11 @@ impl Images {
                 if let Some(whole) = whole.as_mut()
                     && whole.file == own.file
                 {
+                    self.zoom.loaded(own.pixels.as_ref());
                     whole.picture = Some(own);
-                    self.zoom.another();
-                    return;
                 }
+            }
+            Found::Thumbnail(own) => {
                 let mut cards = self.cards.borrow_mut();
                 let card = cards.iter_mut().flatten().find(|card| card.file == own.file);
                 if let Some(card) = card {
@@ -522,7 +555,7 @@ impl Images {
     }
 
     /// Show that one alone.
-    pub fn opens(&self, number: usize, shelf: Arc<Shelf>, asks: &Sender<Asked>) {
+    pub fn opens<S>(&self, number: usize, shelf: Arc<S>, asks: &Sender<Asked<S>>) {
         let Some(file) =
             self.cards.borrow().iter().flatten().nth(number).map(|own| own.file.clone())
         else {
@@ -862,6 +895,155 @@ impl Images {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sample(file: &str, size: u32) -> Picture {
+        Picture {
+            file: file.into(),
+            size: [size; 2],
+            pixels: None,
+            why: String::new(),
+            from: String::new(),
+        }
+    }
+
+    #[test]
+    fn enlargements_preempt_then_resume_the_same_grid_but_never_a_replacement() {
+        for game in [Which::Anno1800, Which::Anno117] {
+            let shelf = Arc::new(game);
+            let files = || vec!["a.dds".into(), "b.dds".into(), "c.dds".into()];
+            let (asks, asked) = std::sync::mpsc::channel();
+            let mut results = Vec::new();
+            let enqueue = |mount: &Arc<Which>, cfg: &str, what| {
+                assert!(asks.send((mount.clone(), cfg.into(), what)).is_ok())
+            };
+            enqueue(&shelf, "a.cfg", What::Alone("a.dds".into()));
+            enqueue(&shelf, "a.cfg", What::Alone("b.dds".into()));
+            let next = read_grid(&asked, &shelf, "a.cfg", files(), sample, |found| {
+                let (file, size) = match found {
+                    Found::Thumbnail(p) => (p.file, p.size[0]),
+                    Found::Whole(p) => (p.file, p.size[0]),
+                    Found::Names(_) => unreachable!(),
+                };
+                results.push((file, size));
+            });
+            assert!(next.is_none());
+            assert_eq!(
+                results,
+                [
+                    ("a.dds".into(), LARGEST),
+                    ("b.dds".into(), WHOLE),
+                    ("b.dds".into(), LARGEST),
+                    ("c.dds".into(), LARGEST)
+                ]
+            );
+            for (mount, cfg, what) in [
+                (shelf.clone(), "b.cfg", What::Alone("b.dds".into())),
+                (Arc::new(game), "a.cfg", What::Alone("b.dds".into())),
+                (shelf.clone(), "a.cfg", What::OfObject),
+            ] {
+                enqueue(&mount, cfg, what);
+                let mut completed = 0;
+                let next = read_grid(&asked, &shelf, "a.cfg", files(), sample, |_| completed += 1)
+                    .unwrap();
+                assert_eq!(completed, 1);
+                assert!(Arc::ptr_eq(&next.0, &mount));
+                assert_eq!(next.1, cfg);
+            }
+            let list = "the list: one.dds";
+            enqueue(&shelf, list, What::Files(vec!["one.dds".into()]));
+            enqueue(&shelf, list, What::Alone("one.dds".into()));
+            let next = read_grid(&asked, &shelf, "a.cfg", files(), sample, |_| {}).unwrap();
+            let What::Files(one) = next.2 else { panic!("lost standalone grid") };
+            let mut replies = Vec::new();
+            assert!(
+                read_grid(&asked, &shelf, list, one, sample, |reply| replies.push(reply)).is_none()
+            );
+            assert!(matches!(&replies[..], [Found::Thumbnail(_), Found::Whole(_)]));
+        }
+    }
+
+    #[test]
+    fn a_fresh_grid_or_standalone_picture_starts_on_all_channels() {
+        for game in [Which::Anno1800, Which::Anno117] {
+            let images = Images::default();
+            let shelf = Arc::new(game);
+            let (asks, asked) = std::sync::mpsc::channel();
+            images.begins(game, "object.cfg", String::new());
+            images.hears("object.cfg", Found::Names(vec!["color.dds".into()]));
+            images.opens(0, shelf.clone(), &asks);
+            images.zoom.does(zoom::Act::Channel(Some(3)));
+            // Reopening Images from 3D leaves the previous large picture first.
+            assert!(images.leaves());
+            images.opens(0, shelf.clone(), &asks);
+            assert_eq!(images.zoom.channel(), None);
+            images.zoom.does(zoom::Act::Channel(Some(3)));
+            images.begins(game, "the list: map.dds", title(1, 1));
+            images.opens_only(shelf, "map.dds".into(), &asks);
+            assert_eq!(images.zoom.channel(), None);
+            assert!(
+                matches!(asked.try_iter().last().unwrap().2,What::Alone(path) if path=="map.dds")
+            );
+        }
+    }
+
+    #[test]
+    fn alpha_cannot_turn_an_opaque_neighbor_or_render_white() {
+        for game in [Which::Anno1800, Which::Anno117] {
+            let images = Images::default();
+            images.begins(game, "a.cfg", String::new());
+            images.whole.replace(Some(Card::new("a.dds".into())));
+            images.alone.set(Some(0));
+            let receive = |file: &str, alpha: u8| {
+                let color = [19, 32, 86, alpha];
+                let pixels = Pixels { across: 1, down: 1, own: vec![color] };
+                images.hears(
+                    "a.cfg",
+                    Found::Whole(Picture { pixels: Some(pixels), ..sample(file, 1) }),
+                );
+            };
+            receive("a.dds", 128);
+            images.zoom.does(zoom::Act::Channel(Some(3)));
+            images.next.replace("b.dds".into());
+            receive("b.dds", 90);
+            assert_eq!(images.copied().unwrap().0, [[90, 90, 90, 255]]);
+            images.next.replace("c.dds".into());
+            receive("late.dds", 255);
+            assert_eq!(images.zoom.channel(), Some(3));
+            receive("c.dds", 255);
+            assert_eq!(images.copied().unwrap().0, [[19, 32, 86, 255]]);
+            assert_eq!(images.zoom.channel(), None);
+            images.zoom.does(zoom::Act::Channel(Some(1)));
+            images.next.replace("d.dds".into());
+            receive("d.dds", 255);
+            assert_eq!(images.copied().unwrap().0, [[32, 32, 32, 255]]);
+            images.next.replace("e.dds".into());
+            receive("e.dds", 25);
+            images.zoom.does(zoom::Act::Channel(Some(3)));
+            let bytes = anno_files::png::packed(&[16, 8, 4, 255], 1, 4).unwrap();
+            assert!(images.decode_still(game, "a.cfg", Path::new("render.png"), &bytes));
+            assert_eq!(images.zoom.channel(), None);
+            assert_eq!(images.copied().unwrap().0, [[16, 8, 4, 255]]);
+        }
+    }
+
+    #[test]
+    fn a_thumbnail_arriving_after_enlargement_stays_in_the_grid_for_escape() {
+        for game in [Which::Anno1800, Which::Anno117] {
+            let images = Images::default();
+            images.begins(game, "a.cfg", String::new());
+            images.hears("a.cfg", Found::Names(vec!["a.dds".into(), "b.dds".into()]));
+            images.alone.set(Some(0));
+            images.whole.replace(Some(Card::new("a.dds".into())));
+            images.hears("a.cfg", Found::Thumbnail(sample("a.dds", LARGEST)));
+            assert!(images.whole.borrow().as_ref().unwrap().picture.is_none());
+            assert!(images.leaves());
+            images.hears("a.cfg", Found::Whole(sample("a.dds", WHOLE)));
+            let cards = images.cards.borrow();
+            let first = &cards.as_ref().unwrap()[0];
+            assert!(first.picture.is_some(), "Esc returned to a blank card in {game:?}");
+            assert_eq!(first.picture.as_ref().unwrap().size, [LARGEST; 2]);
+        }
+    }
 
     #[test]
     fn switching_from_a_still_to_thumbnails_drops_its_tab_and_back_target() {

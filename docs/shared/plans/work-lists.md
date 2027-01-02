@@ -93,6 +93,37 @@ the intermediate revisions local. This preserves the existing remote history.
 Before a later push, check the entire outgoing range again. Never push the
 private intermediate revisions, including through a tag.
 
+**GitHub.** Main and Checks verified the single commit `8a727230`, with
+the same tree as local `38d4053f`. Main checked the remote, fast-forwarded
+only `origin/main` from `48e07cae` and verified the new tip. No tag,
+release, installation or history rewrite. The local branch still includes
+the private revisions. Future publications must keep those commits local.
+
+**Files and window checks.** Main and Checks (Codex desktop, GPT-6 family,
+effort unknown, user label Astra Extra High), 2027-01-02. Checks approved
+all five changes before integration. The two live tours below used the
+unpacked development build from `a49e1edf`.
+
+| Work | Verified | Still open |
+|---|---|---|
+| F52, `54c37591` | Files reported 593 tests passed and 236 ignored. The extra reference comparison passed on both games. Main repeated the [ZIP and window checks](../fixes/assets-and-packages.md#archives-extraction-and-package-building) with Azure in Anno 117. | Measure graphics, language and catalogue work inside `Shelf::made` and record the first visible frame. |
+| W4, `2cdcf35c` and `1c8cf7af` | Both games returned to the [gallery and model](../fixes/app-and-tools.md#returning-from-a-texture-to-the-model). Both restored the right assets with Back and Forward. | Reproduce delayed image replies in a live window. |
+| W4, `d0c6939e` and `b399b242` | Shows compared controls 41–80 by source and corrected the unavailable alpha channel. Shows reported 335 desk tests passed and 34 ignored. | The Python comparison, actual Windows clipboard transfer and Blender render remain open. |
+
+**Reflection check.** Drawing, Checks and Main (Codex desktop, GPT-6
+family, effort unknown, user label Astra Extra High), 2027-01-02.
+Checks approved D24 `90f58e25` before integration. The [reflection
+comparison](../fixes/rendering-and-materials.md#reflections-without-a-previous-frame-in-anno-117)
+records the 102 calls, the final image differences and remaining driver
+messages. A live resize and verification against the game are still open.
+Drawing passed ten focused tests and both 400-object comparisons.
+
+**Integration.** Main ran the locked offline workspace check and app
+suite before the shader merge. All 733 active tests passed. The 157
+ignored tests remain outside that result. Main then built the combined
+preview from `968ccb2a` with the updated changelog and verified all
+82 files after unpacking. No install, tag, release or island sweep.
+
 #### Lighting, exploded view and show effects, January 2
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02. The user

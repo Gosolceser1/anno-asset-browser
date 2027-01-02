@@ -1012,6 +1012,69 @@ Read side by side, nothing clicked. File counts are those that the installed gam
 - One that cannot be read: Python "No preview" and the reason; Rust "No picture of x could be read." without a reason. DIFFERS.
 - Mip levels are not shown in either. Copying one with alpha: see "3D view: the small windows".
 
+**W4 controls 41–80, Images and exit navigation, 2027-01-02**
+
+Shows (Codex desktop, Astra, Extra High), delegated by Main. Compared source at
+`1c8cf7af` after the first 40 controls ending at the Extract button. These rows
+qualify the 2026-12-27 summaries for pictures and stills. Each verdict compares
+the named code paths only. Close means the stated behavior agrees in source.
+Neither UI ran for this comparison. Live checks and pixel comparisons remain open.
+
+Python under `app/` uses B for `anno_asset_browser.py`, P for `picture_grid.py`
+and I for `image_view.py`. Rust under `rust/app/src/desk/` uses M for `mod.rs`,
+G for `images.rs`, Z for `zoom.rs` and R for `ring.rs`. Numbers denote source lines.
+
+| W4 | Control | Source comparison | Verdict and remaining check |
+|---|---|---|---|
+| 41 | Images for a CFG | B6065 opens the bundle gallery. M4602 and M2415 request the active CFG through G follows. | Close. Cold read timing open. |
+| 42 | Order by surface | B1715 and G sorted put color first within a surface. Python uses formatted names, Rust strips suffixes. | Partial. Compare twins. |
+| 43 | Show kind menu | B6705 and G choice require more than eight images and at least two roles for an object. | Close. Check narrow bar. |
+| 44 | All images | P22–32 and G shown, label fall back to All if the saved role is absent. | Close. Switch assets live. |
+| 45 | Filter by map type | B6722 updates the role and clears the prior card. G chooses leaves the enlargement and resets scroll. | Close. Check retained focus. |
+| 46 | Tab into cards | P49–62 makes the first card a tab stop. R goes_on treats all cards as one stop and remembers the last. | Close. Reverse Tab live. |
+| 47 | Left on grid | P35 and G moved subtract one, clamping at the first item. | Close. Check row wrap. |
+| 48 | Right on grid | P35 and G moved advance one, stopping on the final item. | Close. Check filtered list. |
+| 49 | Up on grid | P35 and G moved subtract the column count when possible. | Close. Check resize. |
+| 50 | Down on grid | P35 and G moved take the last card if the next row is too short. | Close. Check partial row. |
+| 51 | Home on grid | P35 and G moved target the first card of the current row. | Close. Check after scrolling. |
+| 52 | End on grid | P35 and G moved cap the row end at the last item. | Close. Check after filtering. |
+| 53 | Enter on card | P60 and M5404 open the focused item. Rust uses Does::Image directly. | Close. Check clipped cards. |
+| 54 | Space on card | P61 and M5404 open the card before normal playback shortcuts. | Close. Check paused 3D state. |
+| 55 | Open large texture | B6752–6782 passes the exact path without LOD substitution. G opens requests the card file at WHOLE. | Close. Test duplicate names. |
+| 56 | Previous image button | I63–69 uses B6741. G lay_foot and lay_alone wrap to the last visible card. | Close. Check filtered first. |
+| 57 | Next image button | I63–69 and G lay_alone wrap to the first visible card. | Close. Check filtered last. |
+| 58 | Left and Right enlarged | I68 binds the canvas. M1387 calls G beside for a visible image outside text entry. | Close. Check rapid repeats. |
+| 59 | Position indicator | B6741 and G lay_alone count from one in filtered order and omit neighbors for a singleton. | Close. Pending reads open. |
+| 60 | Find in asset list | B6773 calls _find_in_list. G lay_alone and M4708 use the current whole path unless opened from a part. | Partial. Check missing rows. |
+| 61 | Fit | I18 and I136, Z fitted and Act::Fit use the smaller dimension ratio with a 4× ceiling. | Close. Resize live. |
+| 62 | 1:1 | I151 and Z Act::One use source width divided by decoded width and zoom around the center. | Close. Verify reduced files. |
+| 63 | Zoom in | I157 uses 1.25 per positive event. Z turns_wheel raises 1.25 to the notch count. | Differs. High-resolution wheel open. |
+| 64 | Zoom out | I132 and Z zooms floor magnification at the lesser of Fit and 1. Both cap zoom at 32×. | Close. Check tiny images. |
+| 65 | Pan | I167–174 and Z takes, drags store cursor offset. I31 and Z kept center small images and clamp large ones. | Close. Lost capture open. |
+| 66 | Double-click image | I102 and M5715 issue Fit on the large picture. | Close. Test after a drag. |
+| 67 | All channels | I113 and Z seen combine colors with the background unless alpha holds data. B1363 and G is_data classify by role. | Close. Pixel equality open. |
+| 68 | R, G, B | I113 extracts the selected band. Z CHANNELS and seen select indices 0, 1, 2 and repeat each value as gray. | Close. Compare each band. |
+| 69 | Alpha button | I38 and Z channels offer A only if some alpha differs from 255. | Close. Decoding differences open. |
+| 70 | Channel after navigation | B14860 creates I104 on All. G hears calls Z another, which keeps the previous channel even when A disappears. | Differs. Test opaque target and copy. |
+| 71 | Copy image | I128 and Z copied preserve alpha for ordinary All, flatten data maps and copy a single channel as opaque gray. | Close. Clipboard untested. |
+| 72 | Dimensions and zoom | I206–207 and Z stands show source dimensions and scale percent by decoded width divided by source width. | Close. Check rounded values. |
+| 73 | Esc from large image | I89 dismisses a tooltip before B6497. M1227 and M1366 also prioritize hints, then route to grid, table or model. | Partial. Full screen takes priority in Rust. |
+| 74 | Backspace from large image | I94 shares the Esc callback. M1366 requires an enlarged item and bypasses the Esc-only hint check. | Differs. Test with hint visible. |
+| 75 | Focus after return | B14771 centers the prior card if present. M1381 and G sees scroll just enough to reveal it. | Differs. Check off-screen rows. |
+| 76 | Esc from gallery | Python global anno_rda_gui.py escape handles hints, full screen or Stop. R consumes_escape lets image focus pass Esc to M1366 for 3D. | Differs. Replay second Esc. |
+| 77 | Alt+Left and Alt+Right over pictures | I69 and P62 let Alt pass to B3071. M1283 routes to Trails::goes in trail.rs before plain arrows. | Close. Check source replacement. |
+| 78 | Blender render button | B5837 gates Still picture on render mode and tools. bars.rs:238–251 and M2334 offer a cached render for this asset. | Differs. Availability without cache open. |
+| 79 | Inspect Blender render | B15152 fits a label. M1898 and G decode_still use the large image viewer with channels and zoom. | Differs. No Blender or color check. |
+| 80 | Return to 3D | B5878 switches to orbit. bars.rs:241 and M4681 dismiss the overlay with Does::Model. Active 3D instead resets the camera. | Differs. Check pose and playback. |
+
+**Later Rust checks for rows 55, 58, 70 and 76.** Main (Codex desktop,
+GPT-6 family, effort unknown, user label Astra Extra High), 2027-01-02.
+Opening a texture, stepping right and pressing Esc twice returned to 3D
+in both games. The earlier build stayed in the gallery after the second
+Esc. In row 70, `b399b242` now restores All when A is unavailable and
+retains channels that are still available. See [image navigation tests](../fixes/app-and-tools.md#returning-from-a-texture-to-the-model).
+These checks do not complete the two comparisons with Python.
+
 **A sound** (`sound_view.py`; `desk/listen.rs`)
 - Play and Pause, the line to click and drag in, position and length, from the start again after the end, "German · Mono · 48 kHz · Vorbis", "No sound output",
   full volume, no loop and no volume control: SAME.

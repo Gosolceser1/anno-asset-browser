@@ -12,6 +12,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Decals and ground materials](#decals-and-ground-materials)
 - [Alpha tests](#alpha-tests)
 - [Glow](#glow)
+- [Reflections without a previous frame in Anno 117](#reflections-without-a-previous-frame-in-anno-117)
 - [Lighting](#lighting)
 - [Engine-proven texture sampling, LOD and camera rules (supersedes the earlier bicubic attempt) (2026-12-19)](#engine-proven-texture-sampling-lod-and-camera-rules-supersedes-the-earlier-bicubic-attempt-2026-12-19)
 - [engine.ini + shader sharpness fixes (real viewer mismatches) (2026-12-19)](#engineini--shader-sharpness-fixes-real-viewer-mismatches-2026-12-19)
@@ -217,6 +218,48 @@ Also open, inside an entry:
   - Read: one place only. The per-frame sequence update sub_141cbf5d0 sets node flag byte +0x48 bit 0x2 while a started sequence's config has DisableEffects, and the node's effect clock (+0x40) stops advancing while that bit is set.
   - Used: the model instance build ZDG::vfunc11 (0x141caa610) takes EffectsEnabled = ~(flags >> 1) & 1 and packs it into the instance word that the shader reads as bit 16. This confirms the glow gate above.
   - Not found: any code that stops particles because of DisableEffects. Byte-pattern scans for a [+0x10]->[+0x10]->byte[+0x28] read and for flag bit 0x2 tests found no other reader. Three byte reads of +0x48 are still unchecked (0x141d82016, 0x141de5a17, 0x141edaffd). FIXED (user: "Yes, keep them on"): particle_playback no longer turns particles off under DisableEffects. The "No sequence (effects on)" pick and cfg_text.NO_SEQUENCE are removed. 117 shared ceremonial_ground under Neutral Idle 100691457: all 54 own particles run (before: off). Tests: test_particle_effects updated; test_no_sequence_pick removed. Full suite 1,156 OK. Not checked by eye in the app.
+
+## Reflections without a previous frame in Anno 117
+
+Drawing, Checks and Main (Codex desktop, GPT-6 family, effort unknown,
+user label Astra Extra High), 2027-01-02. Viewer fix `90f58e25`.
+
+The Anno 117 preview needs the previous camera and two matching target
+sizes before it can compare reflections over time. In `rust/render/src/mirror.rs`,
+the viewer already checks these conditions and sends `u_has_before` to the
+shader. The final brightness comparison in `mirror_117_time.frag` still
+read an unbound texture. It now skips that comparison when history is
+unavailable. The current color and the check for invalid numbers still
+run. The variance output stays at its initial zero.
+
+**What changed at 3840 × 2400.** Drawing compared both shader outputs
+on identical inputs for Azure's first building. In a temporary probe, the
+first call marked 150,433 pixels as changed without a previous frame.
+The guard cleared those flags and preserved the color. On all 101 calls
+with valid history, both outputs matched. The final shader places the
+guard after the color write and invalid-number check. Main compared its
+last frame with the probe and all 9,216,000 pixels matched.
+
+The next frame uses the earlier flags when choosing reflection rays.
+That makes a full run a different test from feeding two shaders identical
+inputs. Main compared the final images with the earlier viewer.
+
+| Model | Pixels changed | More than 12 levels | Largest difference out of 255 | Driver messages |
+|---|---:|---:|---:|---:|
+| Anno 117 Azure building with `--moves` | 119,843 | 58 | 31 | 18 |
+| Anno 117 wheat | 64 | 1 | 17 | 15 |
+| Anno 1800 Heavy 04 | 0 | 0 | 0 | 19 |
+
+Main repeated the Azure run with `--steps --moves` in the combined
+unpacked preview. Its frame matched Drawing's final output in all
+9,216,000 pixels.
+
+All three finished without an OpenGL error. On Azure, twelve messages
+concerned texture state, three concerned buffers, two concerned framebuffers
+and one concerned shader recompilation. The guard leaves these messages
+visible. Drawing used a larger test thread stack for debug builds after an
+overflow. Resizing a live window, island scenes and visual agreement with
+the game remain unverified.
 
 ## Lighting
 

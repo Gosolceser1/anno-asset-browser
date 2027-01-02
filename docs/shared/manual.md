@@ -127,8 +127,13 @@ zoom. Choose *View* → *Reset camera* (`F`) to return to the starting view.
 - *Back* (`Alt+←`) and *Forward* (`Alt+→`) follow your viewing history.
   You can also find them in *Asset* when the toolbar is narrow. Opening
   a different asset after going back clears the old forward history.
-- In *Images*, press `Backspace` to return from a texture to the gallery.
-  From the model's gallery, press `Esc` to return to *3D*.
+- In a model's *Images* gallery, open a texture and use `←` or `→` to
+  browse the other textures. Press `Esc` or `Backspace` to return to
+  the gallery. Thumbnails continue loading. Press `Esc` in the gallery
+  to return to *3D*.
+- Select *R*, *G* or *B* to inspect a color channel. *A* shows opacity
+  when the texture has transparency. If the next texture is fully opaque,
+  the viewer switches from *A* to *All* before you view or copy it.
 - After *Asset* → *Render still in Blender*, use *3D* and *Blender render*
   to switch views. Select *3D* again to reset the camera.
   *Thumbnails* opens the image gallery. You can

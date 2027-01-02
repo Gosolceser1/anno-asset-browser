@@ -19,9 +19,9 @@ Changes under **Not released yet** are available in development builds.
   to give that step up to five minutes. Later steps keep their usual limit.
 
 ### Faster
-- Opening a large ZIP now checks both games against the same list of references.
-  The browser reuses the archive handle while reading files and picks a preview
-  in the background. It still verifies each file it reads.
+- Mod previews check references faster in large ZIPs. The browser reuses the
+  open archive while scanning and still checks each file against the selected
+  game and the active mods.
 
 ### Changed
 - **Lighting** shows which profiles use game or studio lighting. Press **R**
@@ -45,6 +45,14 @@ Changes under **Not released yet** are available in development builds.
   text sizes. The new option labels keep your existing extraction settings.
 
 ### Fixed
+- Anno 117 reflections skip the comparison with the previous frame when
+  the viewer has no usable frame yet.
+- If you select **A** and then open an opaque texture, **Images** returns
+  to **All**. The preview and copied image keep their colors.
+- Open a texture while **Images** is still loading and press **Esc** to
+  return. The remaining thumbnails now finish loading. A late full-size
+  image can no longer replace a thumbnail. Press **Esc** again to return
+  to **3D** without an extra keypress to clear focus.
 - Lighting diagnostics now show the correct value beside each label. Both
   games explain when **Lighting → Anti-aliasing** overrides the selected
   quality level. In Anno 117, TAA also requires game lighting.

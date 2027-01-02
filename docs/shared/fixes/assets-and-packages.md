@@ -1506,6 +1506,43 @@ dependency is a separate issue from reading the ZIP. Checks ran the viewer's
 files under `data` and 22 XML change lists. It reported 664 unresolved references
 and the missing required mod. These results describe this setup only.
 
+**Checking ZIP references in a mod preview.** Files (Codex desktop, Astra
+Extra High), Checks and Main (Codex desktop, GPT-6 family, effort unknown,
+user label Astra Extra High), 2027-01-02. In `54c37591` the browser opens
+the ZIP once per mod for the reference scan. It still resolves each name
+against the active files first. An override from another folder, archive
+or patch takes precedence. The scan builds the extra CFG tree for decal
+details only when the file can contain a `HasDetails` tag.
+
+Files compared the full results with the previous reader, including the
+sorted list of 638 unresolved paths in Azure 1.1.0 for Anno 117. The two
+readers agreed on 10,816 mod paths and 14,609 game paths. Files also
+tested a folder overriding a ZIP in both games. Checks reviewed the
+tests and results. The older count of 664 above comes from an earlier
+run. The comparison here holds the input and game constant. It does
+not establish why the historical count differs or whether each missing
+path is required. Replacing the archive during a scan remains untested.
+
+Main opened the same ZIP from the Anno 1800 window in both development
+builds. The browser selected Anno 117 in both runs. With a second rendering
+job active, the background reference check took 8.573 seconds before and
+3.798 seconds after. The window requested the first model earlier in both
+runs, at 11.074 and 10.833 seconds respectively. These timings describe one
+pair of runs. They do not measure when the first frame appeared.
+
+The command-line check waits for the report before sending the model
+to the renderer. In two isolated runs on the same ZIP, the scan took
+7.054 seconds before and 2.881 seconds after. Total time to handoff fell
+from 14.809 to 9.979 seconds. Other stages also varied. The final frames
+matched in all 9,216,000 pixels at 3840 × 2400. Both logs recorded 18
+driver messages and no OpenGL error. No island was loaded.
+
+The **Mod only** list had 25,219 assets and 90,411 files in each run.
+Searching for `tavern_01.cfg` gave six assets and thirteen files. Switching
+to **Game and mod** gave eleven assets and twenty files. Returning to
+**Mod only** restored the six and thirteen. The archive entry count,
+visible rows and unique references measure different things.
+
 **Empty crowd files in Azure's Anno 117 ZIP.** Main (Codex desktop, GPT-6.3
 Astra, Extra High), Files and Checks (Codex desktop, Astra, Extra High),
 2027-01-02. Files and Checks independently counted 30,949 BFG files.

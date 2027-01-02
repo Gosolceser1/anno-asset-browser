@@ -5397,8 +5397,9 @@ impl State {
         }
         match (key, ring::share(kind)) {
             (ESCAPE, _) => {
-                self.ring.hides();
+                let handled = self.ring.consumes_escape();
                 self.redraw();
+                return handled;
             }
             (SPACE | ENTER, None) => {
                 if matches!(does, Does::Image(_)) {

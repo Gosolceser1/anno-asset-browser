@@ -30,6 +30,13 @@ impl Ring {
         self.0.take().is_some()
     }
 
+    /// Esc from an enlarged image returns focus to its card. The next Esc must
+    /// clear that focus and continue to the gallery's usual Back action.
+    pub fn consumes_escape(&self) -> bool {
+        let image = matches!(self.0.get(), Some((_, Does::Image(_))));
+        self.hides() && !image
+    }
+
     pub fn stands_at(&self, does: Does) {
         self.0.set(Some((usize::MAX, does)));
     }
@@ -145,6 +152,22 @@ mod tests {
         assert_eq!([goes(false), goes(true)], [Some(3), Some(2)]);
         ring.hides();
         assert_eq!([goes(false), goes(false)], [Some(0), Some(1)]);
+    }
+
+    #[test]
+    fn escape_from_the_returned_image_card_also_reaches_gallery_navigation() {
+        let ring = Ring::default();
+        let cards =
+            [0, 1].map(|at| Part::new(Rect::default(), Kind::Card, "", Some(Does::Image(at))));
+        // Open the first image, go right, then Esc restores the second card.
+        ring.stands_at(Does::Image(1));
+        assert_eq!(ring.part(&cards), Some(1));
+        assert!(!ring.consumes_escape());
+        assert_eq!(ring.part(&cards), None);
+        // The Images toolbar button is a normal tab stop.
+        ring.stands_at(Does::Images);
+        assert!(ring.consumes_escape());
+        assert!(!ring.consumes_escape());
     }
 
     #[test]

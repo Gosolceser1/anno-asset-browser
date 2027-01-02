@@ -9,6 +9,8 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Open issues](#open-issues)
 - [Viewer controls and display](#viewer-controls-and-display)
 - [Asset list, search and previews](#asset-list-search-and-previews)
+- [Returning from a texture to the model](#returning-from-a-texture-to-the-model)
+- [Selecting a row while the preview loads](#selecting-a-row-while-the-preview-loads)
 - [Scenes with several assets](#scenes-with-several-assets)
 - [Logs and the debug report](#logs-and-the-debug-report)
 - [Refactoring, launchers and names](#refactoring-launchers-and-names)
@@ -517,6 +519,51 @@ User: "we need to polish our UI", clean, user friendly, easy to use.
   - No game found: the start screen says so and offers to choose the folder; so does every action that needs a game.
   - The menu uses the names of the Extract and Tools tabs, in groups. Right-click: extracting first, scene commands in their own submenu.
   - The scene's status line gives assets and triangles; the viewer's limits only from 80 % on.
+
+## Returning from a texture to the model
+
+Main, Shows and Checks (Codex desktop, GPT-6 family, effort unknown,
+user label Astra Extra High), 2027-01-02.
+
+Two separate problems affected the **Images** gallery in both games.
+
+- Opening a texture while thumbnails were loading stopped the rest of
+  the queue. A late reply could also fill the wrong view. Shows reproduced
+  a blank card in a test. In `2cdcf35c` the worker resumes the same grid
+  after an enlargement and distinguishes the two image sizes. Switching
+  sources replaces the grid. Opening a standalone file still delivers
+  the grid request and its full-size request in order.
+- The first **Esc** returns keyboard focus to the card. The next **Esc**
+  used to clear that focus without leaving the gallery. Main reproduced
+  this on Heavy Weapons Factory in Anno 1800 and Replica Sphinx Shrine
+  in Anno 117. In `1c8cf7af` the card releases focus and passes the key
+  to the existing gallery command. Toolbar buttons retain their usual
+  focus behavior.
+
+Main replayed both cases in the unpacked preview. The right arrow opened
+the normal map after the color map. The first **Esc** restored all eight
+cards in Anno 1800 and all eleven in Anno 117. Each gallery matched its
+earlier fully loaded view in all 1,307,404 window pixels. After the second
+**Esc**, both models showed **3D**. Both had stayed on **Images** before.
+Back and Forward still returned to the expected asset in each game.
+The blank-card timing case was reproduced in the test only. No island
+or Blender run was involved.
+
+**An opaque texture could appear white.** In the same review, Shows
+found that switching images kept the alpha channel active after the
+**A** control disappeared. The copy test returned white for a pixel
+whose RGB values were 19, 32 and 86. In `b399b242` a new full image
+or still clears an unavailable alpha selection on arrival. A thumbnail
+or a late reply for another file cannot change the current selection.
+Checks reviewed tests for both games, including the copied pixel data.
+The Windows clipboard and a live Blender render remain untested.
+
+Main stepped through the same 19 textures in the unpacked browser.
+In Anno 1800 all eight textures kept **A** selected. In Anno 117,
+the fifth and eleventh textures have no **A** button. Previously neither
+had a selected channel. Both now switch to **All**. Selecting **A** again
+on the sixth texture carried the choice through the tenth. Both galleries
+returned to **3D** after two presses of **Esc**.
 
 ## Selecting a row while the preview loads
 

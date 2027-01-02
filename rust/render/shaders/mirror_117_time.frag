@@ -69,6 +69,8 @@ void main() {
     vec4 mixed = mix(own, kept, weight);
     if (any(isnan(mixed))) discard;
     o_color = mixed;
+    // The first reflection and a resized target have no previous color to compare.
+    if (u_has_before == 0) return;
     float before = light_of(fetched(u_before, texel).rgb), now = light_of(mixed.rgb);
     o_varies = vec4(abs(before - now) / max(before, now) > @VARIES@ ? 1.0 : 0.0);
 }

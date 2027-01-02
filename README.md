@@ -33,9 +33,10 @@ You need Windows 10 or 11, current graphics drivers and at least one supported g
 
 The [v0.0.20 manual](https://github.com/Gosolceser1/anno-asset-browser/blob/v0.0.20/docs/shared/manual.md)
 covers that release. The [source manual](docs/shared/manual.md) also covers preview features
-such as ZIP64 mod loading, asset history and the Noria controls.
+such as faster ZIP64 mod previews, texture navigation, asset history and the Noria controls.
 See [tested features and known limits](docs/README.md#what-works-and-what-still-needs-checking)
-for differences between the viewer and the games.
+for differences between the viewer and the games, including
+[how the viewer handles reflections in Anno 117](docs/shared/fixes/rendering-and-materials.md#reflections-without-a-previous-frame-in-anno-117).
 
 [Request a feature](https://github.com/Gosolceser1/anno-asset-browser/issues/new?template=wish.yml) ·
 [Build from source](tools/dev/README.md#build-the-browser) ·

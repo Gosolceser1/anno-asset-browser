@@ -265,10 +265,27 @@ impl Game {
         Some(Live { archive, entry: &archive.entries[entry] })
     }
 
+    fn effective(&self, name: &str) -> Result<Live<'_>, String> {
+        self.live(&name.to_lowercase()).ok_or_else(|| format!("the game has no {name}"))
+    }
+
     /// The bytes of a file, whatever the case of its name.
     pub fn bytes(&self, name: &str) -> Result<Vec<u8>, String> {
-        let own =
-            self.live(&name.to_lowercase()).ok_or_else(|| format!("the game has no {name}"))?;
+        archive::bytes(&self.effective(name)?)
+    }
+
+    /// Use the same winning entry as bytes(), even when another mod overrides this name.
+    pub(crate) fn bytes_in(
+        &self,
+        name: &str,
+        batch: &mut crate::disk::Batch,
+    ) -> Result<Vec<u8>, String> {
+        let own = self.effective(name)?;
+        if let Ok(index) = usize::try_from(own.entry.offset)
+            && let Some(archive::Loose::File(path)) = own.archive.loose.get(index)
+        {
+            return batch.read(path);
+        }
         archive::bytes(&own)
     }
 

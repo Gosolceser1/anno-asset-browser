@@ -709,27 +709,40 @@ pub struct Reached {
     pub nowhere: Vec<String>,
 }
 
+// Shaders::details_of requires a HasDetails child. As in cfg::name_of, allow a
+// leading m_ and any ASCII case. A false positive just runs the full parser.
+fn could_grow(text: &str) -> bool {
+    text.split('<').skip(1).any(|tag| {
+        let tag = tag.strip_prefix("m_").unwrap_or(tag);
+        tag.as_bytes()
+            .get(.."hasdetails".len())
+            .is_some_and(|name| name.eq_ignore_ascii_case(b"hasdetails"))
+    })
+}
+
 /// For the mods of *game*, each file that they name counted once.
 pub fn reached(game: &Game) -> Reached {
     let mut found = Reached::default();
     let mut known = HashSet::new();
-    let texts = game.mods().iter().flat_map(|own| &own.files);
-    for file in texts.filter(|own| TEXTS.iter().any(|end| ends(&own.path, end))) {
-        let Ok(bytes) = game.bytes(&file.name) else { continue };
-        let text = String::from_utf8_lossy(&bytes);
-        let grown = if ends(&file.path, "cfg") {
-            game.shaders().details_of(&file.name, &Node::read(&text))
-        } else {
-            Vec::new()
-        };
-        for path in named(&text).map(|own| resolved(&file.name, own)).chain(grown) {
-            if !known.insert(path.clone()) {
-                continue;
-            }
-            match game.pick(&path) {
-                Some(own) if game.is_modded(&own) => found.own += 1,
-                Some(_) => found.games += 1,
-                None => found.nowhere.push(path),
+    for item in game.mods() {
+        let mut batch = disk::Batch::new(&item.folder);
+        for file in item.files.iter().filter(|own| TEXTS.iter().any(|end| ends(&own.path, end))) {
+            let Ok(bytes) = game.bytes_in(&file.name, &mut batch) else { continue };
+            let text = String::from_utf8_lossy(&bytes);
+            let grown = if ends(&file.path, "cfg") && could_grow(&text) {
+                game.shaders().details_of(&file.name, &Node::read(&text))
+            } else {
+                Vec::new()
+            };
+            for path in named(&text).map(|own| resolved(&file.name, own)).chain(grown) {
+                if !known.insert(path.clone()) {
+                    continue;
+                }
+                match game.pick(&path) {
+                    Some(own) if game.is_modded(&own) => found.own += 1,
+                    Some(_) => found.games += 1,
+                    None => found.nowhere.push(path),
+                }
             }
         }
     }
@@ -995,6 +1008,92 @@ mod tests {
             assert!(found <= named);
         }
         assert_eq!(wholes(prepared.mods()), prepared.wholes());
+    }
+
+    #[test]
+    fn detail_tags_allow_case_and_member_prefix() {
+        for tag in ["HasDetails", "m_HASdetails", "hasdetails [Detail]"] {
+            let text = format!("<{tag}>1</>");
+            assert!(!Node::read(&text).value("hasdetails").is_empty());
+            assert!(could_grow(&text));
+        }
+        assert!(!could_grow("<File>data/HasDetails.cfg</File>"));
+    }
+
+    // Keep the original scan as a reference for installed packages, including
+    // unconditional tree parsing, fresh reads and any higher-priority overlays.
+    fn unbatched(game: &Game) -> Reached {
+        let mut found = Reached::default();
+        let mut known = HashSet::new();
+        let texts = game.mods().iter().flat_map(|own| &own.files);
+        for file in texts.filter(|own| TEXTS.iter().any(|end| ends(&own.path, end))) {
+            let Ok(bytes) = game.bytes(&file.name) else { continue };
+            let text = String::from_utf8_lossy(&bytes);
+            let grown = if ends(&file.path, "cfg") {
+                game.shaders().details_of(&file.name, &Node::read(&text))
+            } else {
+                Vec::new()
+            };
+            for path in named(&text).map(|own| resolved(&file.name, own)).chain(grown) {
+                if !known.insert(path.clone()) {
+                    continue;
+                }
+                match game.pick(&path) {
+                    Some(own) if game.is_modded(&own) => found.own += 1,
+                    Some(_) => found.games += 1,
+                    None => found.nowhere.push(path),
+                }
+            }
+        }
+        found.nowhere.sort();
+        found
+    }
+
+    #[test]
+    #[ignore = "ANNO_GAMES, optional ANNO_ZIP for a 117 package"]
+    fn reached_matches_individual_reads() {
+        let place = Place::new("references");
+        let zip = place.0.join("base.zip");
+        fs::write(
+            &zip,
+            disk::tests::packed(&[
+                ("data/f52.cfg", b"<File>data/overridden.cfg</File>", 0),
+                ("data/f52.prp", b"<File>data/f52.cfg</File><File>data/z_f52.cfg</File>", 0),
+            ]),
+        )
+        .unwrap();
+        place.has("later/data/f52.cfg", "<File>data/z_f52.cfg</File><File>data/a_f52.cfg</File>");
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';').map(Path::new) {
+            let game = Game::open_with(folder, &[zip.clone(), place.0.join("later")]).unwrap();
+            let found = reached(&game);
+            assert_eq!(found, unbatched(&game));
+            assert_eq!(found.nowhere, ["data/a_f52.cfg", "data/z_f52.cfg"]);
+            assert_eq!(found.own, 1);
+            if game.which == crate::game::Which::Anno117
+                && let Some(package) = std::env::var_os("ANNO_ZIP")
+            {
+                drop(game);
+                let game = Game::open_with(folder, &[package.into()]).unwrap();
+                let mut expected = None;
+                for scan in [reached, unbatched, reached] {
+                    let start = std::time::Instant::now();
+                    let actual = scan(&game);
+                    println!(
+                        "scan {:?} own={} game={} missing={}",
+                        start.elapsed(),
+                        actual.own,
+                        actual.games,
+                        actual.nowhere.len()
+                    );
+                    if let Some(previous) = &expected {
+                        assert_eq!(&actual, previous);
+                    } else {
+                        assert!(actual.own > 0);
+                        expected = Some(actual);
+                    }
+                }
+            }
+        }
     }
 
     #[test]

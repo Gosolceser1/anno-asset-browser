@@ -107,10 +107,13 @@ fn seen(own: [u8; 4], channel: Option<usize>, is_solid: bool, back: [u8; 3]) -> 
     [mixed(2), mixed(1), mixed(0), 255]
 }
 
+fn has_alpha(own: &Pixels) -> bool {
+    own.own.iter().any(|own| own[ALPHA] != 255)
+}
+
 /// The choices for a picture: alpha only when it says something.
 pub fn channels(own: &Pixels) -> &'static [(&'static str, Option<usize>)] {
-    let has_alpha = own.own.iter().any(|own| own[ALPHA] != 255);
-    &CHANNELS[..if has_alpha { CHANNELS.len() } else { ALPHA + 1 }]
+    &CHANNELS[..if has_alpha(own) { CHANNELS.len() } else { ALPHA + 1 }]
 }
 
 impl Zoom {
@@ -125,6 +128,15 @@ impl Zoom {
     pub fn another(&self) {
         self.held.take();
         self.sheet.take();
+    }
+
+    /// Opaque pictures have no A button. Reset on arrival so even a copy
+    /// before the next layout uses All. Other channel choices remain valid.
+    pub fn loaded(&self, pixels: Option<&Pixels>) {
+        self.another();
+        if self.channel.get() == Some(ALPHA) && pixels.is_some_and(|own| !has_alpha(own)) {
+            self.channel.take();
+        }
     }
 
     pub fn channel(&self) -> Option<usize> {
