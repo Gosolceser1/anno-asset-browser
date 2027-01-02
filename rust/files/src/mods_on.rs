@@ -156,13 +156,80 @@ fn disabled(program: &Program, root: &Path) -> Result<Vec<String>, String> {
     })
 }
 
-/// The mods of one folder, each with why it is off; *off* tells it for a `ModID`.
-fn of(root: &Path, off: impl Fn(&str) -> Option<String>) -> Result<Vec<Installed>, String> {
+/// ANNO117-07-EXECUTABLE.md, local ZIP gate. The scan passes a zero context to
+/// the constructor. After the .zip comparison it always clears AL. Both callers
+/// skip this candidate. Verify these gates before excluding a ZIP by game rule.
+fn loose_zip_117(program: &Program) -> Result<(), String> {
+    let code = concat!(
+        "48 8d 15 ?? ?? ?? ?? 48 8b c8 e8 ?? ?? ?? ?? 90 40 f6 c7 04 74 0a ",
+        "48 8d 4d ef e8 ?? ?? ?? ?? 90 49 8b cf e8 ?? ?? ?? ?? 90 ",
+        "48 8b 4d 7f e8 ?? ?? ?? ?? 32 c0 eb 3c"
+    );
+    let extension = text(program, 0x1_4044_bec2, code)?;
+    if extension != ".zip"
+        || program
+            .located(
+                0x1_4040_5d1d,
+                concat!(
+                    "c5 f9 ef c0 c5 f8 11 84 24 40 01 00 00 48 89 9c 24 50 01 00 00 ",
+                    "48 c7 84 24 58 01 00 00 0f 00 00 00 c6 84 24 40 01 00 00 00 ",
+                    "c5 fa 7f 84 24 18 01 00 00 48 8d 84 24 40 01 00 00 ",
+                    "48 89 44 24 20 4c 8d 8c 24 18 01 00 00"
+                ),
+            )
+            .is_none()
+        || program
+            .located(
+                0x1_4044_be91,
+                concat!(
+                    "48 39 43 60 75 61 49 8b ce e8 ?? ?? ?? ?? 84 c0 75 55 ",
+                    "49 8b ce e8 ?? ?? ?? ?? 84 c0 74 23"
+                ),
+            )
+            .is_none()
+        || program.located(0x1_4040_5d80, "e8 ab 5e 04 00 84 c0 0f 84 b3 03 00 00").is_none()
+        || program.located(0x1_4044_c50c, "e8 1f f7 ff ff 84 c0 0f 84 7d 03 00 00").is_none()
+    {
+        return Err("NOT FOUND: Anno 117 local ZIP discovery rule".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn local(
+    root: &Path,
+    which: Which,
+    program: &Program,
+    problems: &mut Vec<String>,
+) -> Result<Vec<Mod>, String> {
+    if which == Which::Anno1800 {
+        return mods::players(root);
+    }
+    let mut gate = None;
+    mods::players_if(root, &mut |file| {
+        let why = match gate.get_or_insert_with(|| loose_zip_117(program)) {
+            Ok(()) => {
+                "Anno 117 requires an unpacked mod folder. Open the ZIP separately to preview it"
+            }
+            Err(why) => why.as_str(),
+        };
+        problems.push(format!("{} skipped. {why}", file.display()));
+        false
+    })
+}
+
+/// The mods of one folder, each with why it is off.
+fn of(
+    root: &Path,
+    which: Which,
+    program: &Program,
+    problems: &mut Vec<String>,
+    off: impl Fn(&str) -> Option<String>,
+) -> Result<Vec<Installed>, String> {
     if !root.is_dir() {
         return Ok(Vec::new());
     }
     let mut found: Vec<Installed> = Vec::new();
-    for own in mods::players(root)? {
+    for own in local(root, which, program, problems)? {
         // They come by path, so the outermost one is there before those in it.
         let around = found.iter().find(|around| own.folder.starts_with(&around.own.folder));
         let off = match around {
@@ -191,7 +258,9 @@ pub fn every(folder: &Path) -> Result<(Vec<Installed>, Vec<String>), String> {
                     Vec::new()
                 });
                 let off = "switched off in the player's list";
-                found.extend(of(root, |id| list.iter().any(|own| own == id).then(|| off.into()))?);
+                found.extend(of(root, which, &program, &mut problems, |id| {
+                    list.iter().any(|own| own == id).then(|| off.into())
+                })?);
             }
         }
         Which::Anno117 => {
@@ -208,11 +277,15 @@ pub fn every(folder: &Path) -> Result<(Vec<Installed>, Vec<String>), String> {
             };
             let code = "41 b8 09 00 00 00 48 8d 15 ?? ?? ?? ?? 48 8d 4d 97 e8";
             match text(&program, 0x1_4046_5735, code) {
-                Ok(own) => found.extend(of(&folder.join(own), |id| off(id, true))?),
+                Ok(own) => {
+                    found.extend(of(&folder.join(own), which, &program, &mut problems, |id| {
+                        off(id, true)
+                    })?)
+                }
                 Err(why) => problems.push(why),
             }
             for root in std::iter::once(&place).chain(&theirs) {
-                found.extend(of(root, |id| off(id, false))?);
+                found.extend(of(root, which, &program, &mut problems, |id| off(id, false))?);
             }
         }
     }

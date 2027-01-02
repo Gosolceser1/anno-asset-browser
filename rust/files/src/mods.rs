@@ -229,10 +229,19 @@ impl Mod {
 /// The mods in the player's own *folder* of mods, by path. A link in it is the player's doing, and
 /// followed; one in a mod is not (`unfollowed`).
 pub fn players(folder: &Path) -> Result<Vec<Mod>, String> {
+    players_if(folder, &mut |_| true)
+}
+
+/// The installed scan checks each ZIP candidate, including children of a collection.
+/// Opening an archive explicitly in the viewer keeps its own rules.
+pub(crate) fn players_if(
+    folder: &Path,
+    include_zip: &mut dyn FnMut(&Path) -> bool,
+) -> Result<Vec<Mod>, String> {
     let mut refused = Vec::new();
     let mut found = Vec::new();
     for own in sorted(folder)?.iter().filter(|own| disk::is_dir(own) && !is_off(own)) {
-        found.extend(inside(own, own, &mut refused)?);
+        found.extend(inside(own, own, &mut refused, include_zip)?);
         if let Some(own) = found.last_mut() {
             own.problems.append(&mut refused);
         }
@@ -249,7 +258,15 @@ fn is_off(own: &Path) -> bool {
 /// The mods in *folder*, itself or below it, by path: each folder that says of itself that it is one,
 /// or that has a `data`. One can hold others. Nothing is looked at that is not in *root*; the links
 /// that were met are told in *refused*.
-fn inside(folder: &Path, root: &Path, refused: &mut Vec<String>) -> Result<Vec<Mod>, String> {
+fn inside(
+    folder: &Path,
+    root: &Path,
+    refused: &mut Vec<String>,
+    include_zip: &mut dyn FnMut(&Path) -> bool,
+) -> Result<Vec<Mod>, String> {
+    if disk::is_zip(folder) && !include_zip(folder) {
+        return Ok(Vec::new());
+    }
     let mut all = sorted(folder)?;
     all.retain(|own| match unfollowed(root, own) {
         Some(why) => {
@@ -270,7 +287,7 @@ fn inside(folder: &Path, root: &Path, refused: &mut Vec<String>) -> Result<Vec<M
     let is_around = found.is_empty();
     for below in all.iter().filter(|own| disk::is_dir(own) && Some(*own) != data) {
         if !(is_around && is_off(below)) {
-            found.extend(inside(below, root, refused)?);
+            found.extend(inside(below, root, refused, include_zip)?);
         }
     }
     Ok(found)
@@ -284,7 +301,20 @@ pub fn place(folder: &Path) -> PathBuf {
 /// The mods that the player installed in the game in *folder*. None there: the list is empty.
 pub fn installed(folder: &Path) -> Result<Vec<Mod>, String> {
     let own = place(folder);
-    if disk::is_dir(&own) { players(&own) } else { Ok(Vec::new()) }
+    if !disk::is_dir(&own) {
+        return Ok(Vec::new());
+    }
+    if let Some(which @ crate::game::Which::Anno117) = crate::which::which(folder) {
+        let program = crate::program::Program::open(&crate::game::exe_of(folder, which))?;
+        let mut problems = Vec::new();
+        let found = crate::mods_on::local(&own, which, &program, &mut problems)?;
+        for why in problems {
+            eprintln!("{why}");
+        }
+        Ok(found)
+    } else {
+        players(&own)
+    }
 }
 
 /// The nearest folder `data` around a *file*, and what the file is called in the game when that is the
@@ -615,7 +645,7 @@ pub fn read(wanted: &[PathBuf]) -> Result<Vec<Mod>, String> {
     for own in wanted {
         if disk::is_dir(own) {
             let mut refused = Vec::new();
-            let mut all = inside(own, own, &mut refused)?;
+            let mut all = inside(own, own, &mut refused, &mut |_| true)?;
             if all.is_empty() {
                 all.extend(placed(&texts_in(own, true), own)?);
                 // The links in it are known already.
@@ -725,6 +755,64 @@ mod tests {
         let own = Json::read(&without_remarks(text)).unwrap();
         assert_eq!(own.get("a").and_then(Json::text), Some(r#"http://x " // y"#));
         assert_eq!(own.get("b").and_then(Json::number), Some(1.0));
+    }
+
+    #[test]
+    fn a_local_archive_filter_does_not_open_rejected_packages() {
+        let place = Place::new("deny-zip");
+        place.has("parent/data/real.cfg", "real");
+        place.has("top.zip", "invalid ZIP");
+        place.has("parent/nested.ZIP", "invalid ZIP");
+        let mut denied = Vec::new();
+        let found = players_if(&place.0, &mut |path| {
+            denied.push(path.to_path_buf());
+            false
+        })
+        .unwrap();
+        assert_eq!(denied, [place.0.join("parent/nested.ZIP"), place.0.join("top.zip")]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].folder, place.0.join("parent"));
+        assert!(found[0].problems.is_empty());
+        assert!(read(&[place.0.join("top.zip")]).is_err());
+    }
+
+    #[test]
+    #[ignore = "ANNO_GAMES with both installed programs, only fixture mods in scratch"]
+    fn installed_zip_candidates_and_explicit_previews() {
+        use crate::game::{Which, exe_of};
+        let place = Place::new("local-zip");
+        place.has("parent/data/real.cfg", "real");
+        let top = place.0.join("top.zip");
+        let nested = place.0.join("parent/nested.ZIP");
+        for path in [&top, &nested] {
+            fs::write(path, disk::tests::packed(&[("data/one.cfg", b"one", 0)])).unwrap();
+        }
+        let mut seen = Vec::new();
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';').map(Path::new) {
+            let which = crate::which::which(folder).unwrap();
+            let program = crate::program::Program::open(&exe_of(folder, which)).unwrap();
+            let mut problems = Vec::new();
+            let found = crate::mods_on::local(&place.0, which, &program, &mut problems).unwrap();
+            let folders: Vec<_> = found.iter().map(|own| own.folder.clone()).collect();
+            let parent = place.0.join("parent");
+            match which {
+                Which::Anno117 => {
+                    assert_eq!(folders, std::slice::from_ref(&parent));
+                    assert_eq!(problems.len(), 2);
+                    assert!(problems.iter().all(|why| why.contains("unpacked")), "{problems:?}");
+                    // A plain parent path has lost the source of the request. Passing it
+                    // through the explicit reader can still bring its nested ZIP back.
+                    assert_eq!(read(&folders).unwrap().len(), 2);
+                }
+                Which::Anno1800 => {
+                    assert_eq!(folders, [parent, nested.clone(), top.clone()]);
+                    assert!(problems.is_empty());
+                }
+            }
+            assert_eq!(read(&[top.clone(), nested.clone()]).unwrap().len(), 2);
+            seen.push(which);
+        }
+        assert!(seen.contains(&Which::Anno117) && seen.contains(&Which::Anno1800));
     }
 
     #[test]
