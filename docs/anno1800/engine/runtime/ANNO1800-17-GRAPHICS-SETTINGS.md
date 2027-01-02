@@ -566,7 +566,7 @@ graphics + 2 interface toggles), in menu order:
 | 14 | View Distance | `OptionCombobox` | `[Options ViewDistance]` | Low … Ultra High (5) | yes | `QualityLevelN` record (§3.8) |
 | 15 | Terrain Quality | `OptionCombobox` | `[Options Terrain]` | Low · Medium · High | yes | terrain budgets (§3.6) |
 | 16 | Fix Sun Position | `OptionToggle` | `[Options FixSunPosition]` | — | | `LightBoundToCamera` (§5.2) |
-| 17 | Crowds | `OptionCombobox` | `[Options Feedback]` | Low … Ultra High (5) | | `FeedbackQualityLevel` (§5.3) |
+| 17 | Crowds (source), Feedback Quality (installed English) | `OptionCombobox` | `[Options Feedback]` | Low … Ultra High (5) | | `FeedbackQualityLevel` (§5.3, confirmation below) |
 | 18 | No Italics | toggle (hidden) | `[Options RomanLettersOnlyEnabled]` | — | | UI |
 | 19 | Only Use Sans-Serif Fonts | toggle | `[Options SansSerifOnlyEnabled]` | — | | UI |
 
@@ -977,6 +977,42 @@ string when both the setting byte and the layer's own byte (and the device flag 
 
 ### 3.7 Option 10 — Object, `+0x74`, max 4
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Current instructions,
+six controlled helper calls and installed data confirm the five rows below, the
+change flag, the ordinary level floor and the integer expression through its
+conversion at `0x141da107a`. No claim here about the later GPU allocation.
+
+- Main assets.xml 2416155–2416175 binds [Options Object] to 10228, **Object Quality**
+  in installed English. Five options Low through Ultra High, IsRestartRequired 1.
+  `quality/rules_1800.rs::settings` uses the name and cap tables found via
+  `49 8B BC F5` at `0x140a70605` and `41 0F B6 94 B5` at `0x140a706c1`.
+  Index 10 points from `0x145f046f0` to “Object” and its maximum is 4. The applier
+  computes min(input +0x34 field, 4) at `0x141c358d0–0x141c358d8`, writes +0x74
+  at `0x141c3598b` and calls the thunk below at `0x141c35995`.
+- Reproduce with `1800 run 0x14f8da980 rcx=@a a+0x74=1:i32` for levels 0..4.
+  All five zero-initialized cases raised bit 0x800 at +0x1b0. Rerunning level 1
+  with `a+0x80=1:i32 a+0x88=60:i32 a+0x8c=2.5:f32` left the flag clear.
+  Compare the two old and new 8-byte regions at `0x14f8daa65–0x14f8daa80`.
+- ViewDistance supplies the thresholds. Find LODDistances and LOD%d at
+  `0x141c72252` and `0x141c72283`. The five floats at row +0x30..+0x40
+  are squared into +0x44..+0x54 at `0x141c7241f–0x141c72469`. In the
+  object picker, a nonnegative settings +0x84 bypasses the ordinary search
+  (`0x141cc2015`). Otherwise start with 5, take the first i from 0..4 with
+  threshold²[i] > object distance² at +0x68 (`0x141cc2021–0x141cc204a`),
+  then take max(i, +0x80) as below. Later tests can still select 5. For
+  example, if the level is below 5 and settings +0xb8 exceeds object +0x6c,
+  `0x141cc20ce–0x141cc20db` selects 5. At `0x141cc20df–0x141cc20e6` the result
+  replaces the low three bits of +0x44.
+- **Rust gap.** `quality::Reach::now` and `app/src/simpler.rs::Rules::level_by`
+  currently use ViewDistance alone and search for a finer available mesh. At
+  ViewDistance High both installed data19.rda EngineSettings XML files have
+  LOD0 = 20. At distance 10 the ordinary search gives 0. With all meshes,
+  no override or later rejection, Object Low requires 2, Medium 1, High and
+  above 0. Rust needs a separately validated, game-specific Object result
+  before mesh availability selection. Verify the remaining fade, override
+  and missing-mesh paths before implementing. The prop buffer count formula
+  below does not give a CPU visibility threshold. No renderer or island run.
+
 Body `0x14f8da980` (thunk `0x141c35a80`), reads `+0x74` at `0x14f8da98b`.
 
 | field | t0 | t1 | t2 | t3 | t4 | written at |
@@ -1043,6 +1079,50 @@ draw count. Other consumers: `+0x88` as `R9D` to `0x141efffd0`
 ViewDistance record** (`+0x98/+0xb8/+0xbc`, §C17).
 
 ### 3.8 Option 11 — ViewDistance, `+0x78`, max 4
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800, installed files and
+instructions. PROVEN for the ordinary distance ladder. WRONG in the earlier paragraph below
+where the range ends at `+0xe0`. The fifth squared threshold is at `+0xe4`.
+
+1. The installed `data33.rda` main assets.xml at line 2416203 names `[Options ViewDistance]`.
+   English headline 10230 is View Distance, infotip 501613, restart flag 1. Text IDs
+   10174, 10175, 10176, 10212, 10213 label the rows below in order. The indexed name and
+   maximum reads at `0x140a70605` and `0x140a706c1` use tables `0x145f046a0` and
+   `0x1451e3780`. Entry 11 points to `ViewDistance` and has maximum 4. The applier takes
+   signed min(input +0x38 value, 4) at `0x141c358dc–df`, writes settings +0x78 at
+   `0x141c3598f` and calls the thunk below at `0x141c3599a`.
+2. Find the two `data/config/engine/enginesettings/` filenames together. At
+   `0x141c3f835–846` the loader picks extended.xml if `cl & 2` is nonzero, otherwise
+   default.xml. Both ship in `data19.rda`. For the five LOD distances in each row only
+   LOD4 differs between these files.
+
+| View Distance | LOD0 | LOD1 | LOD2 | LOD3 | default LOD4 | extended LOD4 |
+|---|---:|---:|---:|---:|---:|---:|
+| Low | 0 | 0 | 40 | 110 | 375 | 450 |
+| Medium | 0 | 20 | 40 | 130 | 425 | 525 |
+| High | 20 | 40 | 70 | 150 | 450 | 650 |
+| Very High | 20 | 50 | 90 | 180 | 525 | 800 |
+| Ultra High | 30 | 60 | 100 | 200 | 600 | 1000 |
+
+3. Find `LODDistances` and `LOD%d` at `0x141c72252` and `0x141c72283`. The reader squares
+   the five floats at row +0x30…+0x40 into +0x44…+0x54 at `0x141c7241f–469`. The thunk
+   `0x141c35b60` jumps to `0x14f8db090`. Its unsigned bound check at `0x14f8db123`
+   excludes negative levels too. For a valid level it copies 88 bytes from
+   `begin + 88 * level` into settings +0x90 at `0x14f8db125–165`. The vector endpoints
+   are +0x198 and +0x1a0. The comparison at `0x14f8db179` sets bit 0x2000 at +0x1b0
+   on change. An invalid index leaves the active row intact.
+4. With the signed override at +0x84 negative, `0x141cc2015–2057` uses the first
+   `i` in 0…4 with `settings[+0xd4 + 4*i] > object[+0x68]` (both squared distances),
+   else 5, then takes the maximum with Object's floor at +0x80 (§3.7). At High and a
+   squared distance of 450², the strict comparison gives 5 for default and 4 for extended
+   before the floor and later adjustments. These are requests, not final mesh IDs.
+
+Viewer gap. `rust/app/src/simpler.rs` uses the strict test through `Reach::of` and
+`Reach::now` in `rust/files/src/quality/mod.rs`. This route reads DEFAULT and falls back
+to the last row on a missing level. It needs the active file selection, retained valid
+row and Object floor to reproduce the branch. UNKNOWN here are the upstream flag writer,
+UI Apply, later size and fade adjustments and the final rendered result. The earlier
+prop and terrain references below remain leads outside this check.
 
 Body `0x14f8db090` (thunk `0x141c35b60`): copies element `tier` of the 0x58-byte `<QualityLevelN>`
 array at `+0x198` into `+0x90 … +0xe7`; if `tier >= count` nothing is copied. Full listing and call
@@ -1880,6 +1960,10 @@ preset table's base is a runtime object (not the singleton), so the singleton fi
 Consumer **NOT FOUND** (scan: the name table as bytes, the `0x140a70580` decompile, the 13 slot writes;
 not a whole-image search for the runtime object) — §O6.
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. The read into
++0xd0 is correct. The old unknown consumer is now identified. See “Feedback Quality
+and unit counts” below, including the correction to C12.
+
 **`Upscaling`** (`0x140a707df lea r14, "Upscaling"`, a separate row) remaps the FSR byte (slot 12, preset
 record `+0x0c`). Two readings of the same jump table disagree (§C12, §O3):
 
@@ -2200,7 +2284,7 @@ level and prints that.
 | Object Quality | not implemented | — | no LOD floor / object integer; applying `ObjectViewDistance` to props is correct for ViewDistance, wrong for Object |
 | Post-Processing | not implemented | — | tone map, dither, gamma, bloom, eye adaptation, LUT run unconditionally; no filmic branch, no stencil darkening, no six-way gate |
 | FidelityFX SR | not implemented | — | `cUpscaleMipBias` stays 0 — matches the game only at mode 0 (every shipped preset has 0) |
-| Feedback (Crowds) | not implemented | — | reword to "stored by the engine, effect not found" |
+| Feedback (Crowds) | formerly not implemented | — | “stored by the engine, effect not found” is obsolete. See Feedback Quality and unit counts. |
 
 `Window/Win32Window.Menus.cs` keeps `NotImplementedGraphics` as the list of render paths not modelled; the
 option keys are the right names; the missing pieces are passes/permutations (SMAA, SSR, shader defines,
@@ -2487,10 +2571,10 @@ Old § = the part numbering of the 2026-11-27 merge (see §0); new § = this doc
 |---|---|---|---|
 | O1 | 13 preset bytes → 13 `settings+0x4c` dwords (widening) | UNKNOWN | `0x140a70580` writes bytes into a runtime preset table (`[base + 0x40 + i*0x18]` → 13 bytes); the applier writes the slots only from its caller's 0x40-byte block (`0x141c35950`-`0x141c35992`); `FUN_141c356d0` re-applies `settings+0x40`; no instruction copying preset bytes into the slots was located; also §O15 target 3 |
 | O2 | AA / VSync appliers | **answered 2026-12-26** for AA (§3.9.3); `+0xe0` of `CDevice3D12` is an empty function (0x14004ee00): `Present` asks the setting itself (§3.9.6) | |
-| O3 | Feedback/Upscaling remap at `0x140a7085f…0x140a7088f` (C12) | OPEN | two readings disagree; re-decode the jump table `0x140a708dc` |
+| O3 | Feedback/Upscaling remap at `0x140a7085f…0x140a7088f` (C12) | resolved for these reads | Upscaling alone uses this table. See Feedback Quality and unit counts. |
 | O4 | Gamma: slider range; which branch (`[RSI+0x388]`) the post pass runs at a non-default gamma | OPEN / range NOT FOUND | no clamp in `SetGamma`; formula settled (C8); live read at gamma ≠ 1 needed |
 | O5 | FSR: `renderer+0x328` multiplier, CAS sharpness, consumer `0x141e854b0` calls (`+0x28/+0x30/+0x38`, `CMP EDI,0x1a`/`0x28`); modes 1/2/5; 5 choices vs max 5 | NOT FOUND / OPEN | §3.9.5 |
-| O6 | `FeedbackQualityLevel` consumer (`+0xd0`) | NOT FOUND | §5.3 |
+| O6 | `FeedbackQualityLevel` consumer (`+0xd0`) | found | §5.3 and Feedback Quality and unit counts |
 | O7 | SMAA `+0x64` consumer | NOT FOUND (unchanged) | whole-`settings` field scan; the 2026-11-12 audit did not re-run it |
 | O8 | Shadow `+0x108/+0x10c/+0x110/+0x114/+0x11c/+0x120` readers inside `CShadowManager` | NOT FOUND | only consumer `0x141e9ea00`; the block travels to the render thread |
 | O9 | Polarity of `0x14004f950` (add vs remove define) | **answered 2026-12-26** (§3.4): byte non-zero = define present (added when absent), 0 = define removed if present; `0x14004f950` is a string copy only | instructions of `0x141e78ef0`, `0x141eb0050`, `0x141e88980`, `0x141e99930` |
@@ -2532,3 +2616,87 @@ named in §0. Items not carried in the body, on purpose:
 | PostEffects flag bytes `+0x184…+0x189` | missing (viewer) | §6.5 item 4 | VW |
 | Screen-size cull with engine 540.0 | missing (viewer deviation) | §C9 | VW |
 | Gamma live read (branch, range) | missing | §O4 | DS |
+
+## Feedback Quality and unit counts
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800 only.
+This corrects C12, O3 and O6. The setting changes feedback unit budgets and
+farm staffing. The viewer models part of the staffing calculation.
+
+**Menu and settings.** The PC OptionCombobox in installed main assets.xml
+2416257–2416281 binds [Options Feedback] to headline 20596. The asset source
+at 393830 says Crowds. Installed texts_english.xml 145182 says **Feedback Quality**.
+The five text GUIDs 10174, 10175, 10176, 10212, 10213 mean Low, Medium, High,
+Very High, Ultra High. The viewer reads this via options_menu.rs and catalogue::shown.
+Find SetFeedback at `0x1417dd595` with callback at `0x1417dd582`. Its integer
+route at `0x1417e3477` calls the setter which constructs “Feedback” at
+`0x1417f90fd–0x1417f9109`. The intervening UI transaction through Apply remains
+UNKNOWN. Independent preset and runtime evidence follows.
+
+- Preset initialization in `0x140a6ee10` stores six dwords 0, 1, 2, 3, 4, 2
+  at +0xd0 through +0xe4. Find stores `C7 87` at `0x140a6eead` through
+  `0x140a6f120`. A customized sixth preset can differ. Find FeedbackQualityLevel
+  at `0x140a7070d`, lookup at `0x140a7074e`, integer read at `0x140a70770`
+  and store at `0x140a7077b` into cfg + 0xd0 + 4 × preset index.
+- WRONG in the second C12 reading. `0x140a707df` loads “Upscaling” and
+  `0x140a7084f` reads its integer. Value 255 or a nonzero slot 12 leaves that
+  slot alone. Otherwise the switch at `0x140a70871` uses six relative addresses
+  at `0x140a708dc`, mapping 0..5 to 0,1,1,2,2,5. Out of range gives zero.
+  The stores at `0x140a7087d–0x140a7088f` affect byte +0xc, not the crowd level.
+  No viewer change here.
+
+**From XML to runtime.** FeedbackParametersGlobal 2002022, main assets.xml
+697075–697131, provides the five UnitCountFactor values in order. The vector
+reader enters UnitCountFactorByQualitySetting at `0x142213074–0x14221307e`.
+Its begin/end are +0x3b8/+0x3c0. UnitCountFactor at `0x14221348d` reads a
+float into end minus four via `0x142213497`. The setup call at `0x1408f6be8`
+copies that range into the unit manager's +0x624c0/+0x624c8, four bytes per
+entry (`0x140ee81be`, `0x140ee8250–0x140ee8287`). The getter `0x140ee4340`
+loads cfg from [0x1462bc270], p = dword[cfg+0x3c], level = signed dword
+[cfg+0xd0+4p] (`4C 63 84 82 D0 00 00 00` at `0x140ee435f`).
+Factor F = vector[level]. If [0x1462d5c40] equals 0 or 8, level < 0 or
+level >= (end−begin)/4, `0x140ee438d` returns 1.0. This is independent of
+ViewDistance.
+
+**Group limits.** The MemoryLimitsConfig reader at `0x142213541` uses five
+records at +0x3d0 + 24 × index, see `0x142213568–0x14221356c` and count at
+`0x14221361b`. The call at `0x1422135df` reads Limit first at `0x142212187`.
+UseMemoryLimits is 1 in this asset, read into +0x448 at `0x14221367d–0x142213691`
+and copied to manager +0x624d8 at `0x1408f6bff–0x1408f6c07`.
+The caller at `0x1408f53d8` runs the group calculation. A zero owner+0xf0
+byte exits at `0x1408f5aff`. Otherwise the manager at owner+0x38 must exist,
+its +0x624d8 and owner+0xa0 bytes must be nonzero, or the stored limits are
+zero. Find those tests at `0x1408f5b0c–0x1408f5b1e` and zero at `0x1408f5ca3`.
+For each group enabled this way, `0x1408f5c2f` reads the limit, `0x1408f5c5c`
+reads the same preset field, and `0x1408f5c94–0x1408f5ca5` stores
+roundf(float(limit) × F). Example computed limits in units follow the
+FeedbackMemoryLimits dataset order. NoLimit lacks an explicit limit in this
+asset and is omitted here. These are budgets, not guaranteed visible counts.
+
+| Level | F | Tourists | Productions | Inhabitants | Vehicles |
+|---|---:|---:|---:|---:|---:|
+| Low | 0.3 | 12 | 600 | 825 | 225 |
+| Medium | 0.6 | 24 | 1200 | 1650 | 450 |
+| High | 1 | 40 | 2000 | 2750 | 750 |
+| Very High | 1.2 | 48 | 2400 | 3300 | 900 |
+| Ultra High | 1.5 | 60 | 3000 | 4125 | 1125 |
+
+**Farm staffing.** `0x140beeb39` calls the getter. Per 0x30-byte row,
+n = dword[row+8]. If byte[row+0x29] is nonzero, add n unchanged. Otherwise
+add roundf(float(n) × F). Find `80 7B 29 00` at `0x140beeb83`, branch at
+`0x140beeb8a`, multiply and round at `0x140beeb93–0x140beeb97` and cumulative
+target at +0xc0 at `0x140beeba6`. The common rounding helper `0x14499c6a4`
+returned 1, 2, 5 for 0.5, 1.5, 4.5 via anno_research run. The scan at
+`0x140bef6c0–0x140bef6df` chooses the first row with fewer than n current
+entries. A raised total alone does not raise the row capacity.
+
+**Rust and gaps.** quality/rules_1800.rs::presets reads the six stores,
+quality/mod.rs and app/src/graphics.rs carry STREET_LIFE. FieldHands::factor
+reads the asset table. app/src/field_workers.rs::who_comes applies rounding
+and capacity but has no +0x29 exception. Identify which rows carry that flag
+before changing it. No corresponding five-group budget calculation found in
+the Rust consumers. Do not transfer it to every actor. Other direct getter
+calls at `0x1408fa4db`, `0x140bf9874`, `0x140bf9bfe`, `0x1418884db` and
+`0x14188988a` remain to trace downstream. Find them via callers of the getter.
+The diagnostic call at `0x1408f91ea` precedes “QualityLevel - Unit Count Factor:”.
+No viewer, live game, island, timing or visual comparison.

@@ -247,6 +247,110 @@ variant and effort are unknown. All four used their active Codex worktrees.
   With a distant pair added, Files measured 0 before and 12 after.
   Main did not repeat the executable trace. Device playback, moving
   groups, large crowds and Anno 117 mixing remain unverified.
+- [>] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  Shows' `be0932cb` after `c23efe85` covered an identical reload.
+  Main merged both in `00a093c8`. The 23 passing tests include both games,
+  pending clicks across a switch, stale replies and undo. Ten installed
+  tests were skipped. A live switch during the timer remains unverified.
+- [>] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01, matched
+  the Hospital screenshot to the attack airship in the viewer log at
+  22:50:16. Drawing owns the separate model's sky and material inputs.
+  Compare the same attack and camera before and after, using the show's
+  time rather than the object's clock. Hold the release for that check.
+  The earlier binary from `3ff63dcb` lacks both this work and the switch fix.
+- [>] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01, resumed
+  the same direct session after context shortening. The runtime identifies
+  GPT-6. The exact variant and effort remain unknown beyond the user label.
+  Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved Drawing's
+  `308d6130`. Main merged it in `be7c2342`. The 1800 attack airship, guns
+  and debris now receive the scene's surface and sky inputs. Both games'
+  400-object comparisons found zero changes. They do not measure lighting.
+  Main checked the workspace logs on that revision. All targets compiled,
+  1,978 tests passed, 442 were ignored, and none failed. Checks' R1 comparison
+  with v0.0.20 found 45 formatting differences, down from 52. Seven unique
+  Clippy locations remain. Two new unsafe blocks have safety comments.
+- [x] Files and Checks (Codex desktop, Astra, Extra High), 2027-01-01,
+  traced and reviewed [Aarhant's voice lines](../fixes/sound.md#anno-1800-portrait-speech-and-aarhant).
+  Main merged `fdb9eb1b` in `26878483`. Main checked the Chapter 1 example,
+  the 20-second animation, all 96 file matches and the offline mix log.
+  All 24 English samples produced signal. Files and Checks verified the
+  remaining scene and text associations. No device or expression test.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  Files' wider search `674c996b`, merged in `70ab83c1`. Main compared all
+  1,020 filenames in the local Aarhant report with the XML events and
+  installed archive listings. There are 255 named recordings per language.
+  Files and Checks verified 254 subtitle links in four languages and the
+  JSON name table. The recording ending in 15518 has no verified text.
+  The portrait subset above is part of this count.
+- [w] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01. The
+  release build of the app at `be7c2342` plus the updated change log took
+  6m 19s. The 82-file Windows archive unpacked in an empty directory and
+  reported v0.0.21. The original and unpacked viewer SHA-256 both read
+  `648B1756170F59208924B7FF7D7CC0D6161C6BA579C9C67A9DC5E34388699798`.
+  Superseded by the Ground change below. No installation or tag. The
+  earlier package and the tours are in Main scratch
+  `data/release/v0.0.21/final`, `data/rel21-ui` and `logs/v21-visual.log`.
+  Compare the Hospital attack at seven seconds on both builds. Drawing
+  checks the installed models and camera paths. Shows checks both window
+  workflows and placement times. Checks runs 98 openings and Main runs
+  28, six picture cases and the panel tours including the voice search.
+  Check the archive contents and review the results before publishing.
+- [x] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+  The scheduled continuation resumed the user's direct session at 23:19
+  Central. Runtime GPT-6, exact variant and effort unknown, user label
+  as above. Files and Checks (Codex desktop, Astra, Extra High), 2027-01-01,
+  verified the two readers in `ec9b3776`, merged as `623b3728`. Main checked
+  the [portrait defaults](../fixes/sound.md#which-aarhant-lines-have-an-authored-angry-talking-expression),
+  all 254 AudioText moods and the CFG sequence IDs. The local recording
+  list can filter the presets. Nine of the 24 direct pairs are negative.
+  The game pairs English file `2067936477.wem` with line 4116. Main did
+  not retrace the readers. Expression overrides and timing remain open.
+- [w] Shows and Checks (Codex desktop, Astra, Extra High), 2027-01-01,
+  found a race when switching Ground during a new Anno 1800 chain request.
+  Main verified that `refreshes_shore` consults the previous scene while
+  the worker and the renderer read Ground separately. Preserve the latest
+  pending chain, reject stale replies, and test both directions, both games
+  and saved layouts. Manual shore placement and the actual coast grid are
+  separate questions. Checks approved `4c304672`, merged as `95615f5f`.
+  Main checked both 400-object comparisons and the request guards. Shows
+  ran 24 CPU tests, with 9 installed tests skipped. No island trial yet.
+  The viewer closed and Main reproduced the near-black Hospital airship
+  in v0.0.20 at 307 degrees. Compare the 127 and 307 degree views at
+  seven seconds into the show on the rebuilt candidate.
+
+#### Graphics menus in both games
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01. The user asked
+to continue through both menus. Shows read the installed menus and Checks
+reviewed all 55 rows. Main compared the options with `desk/graphics.rs`,
+`graphics.rs`, `people/mod.rs`, `field_hands.rs` and `simpler.rs`. The counts
+below cover the menu definition, including conditional controls. An enabled
+control does not establish engine parity. Follow each setting from its game
+file through the runtime consumer and check actual output in each game.
+
+- [>] Files owns Anno 1800. Of 17 controls, 9 are selectable. Checks
+  approved [Feedback Quality](../../anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md#feedback-quality-and-unit-counts)
+  in `fb2f564e`, Object Quality in `cc5323db` and View Distance in `40143264`.
+  Continue through Texture, Shadow, Terrain, Lighting, Shader, Water, Post-Processing,
+  Anti-Aliasing, FSR, Fix Sun Position, Gamma, Window Mode, V-Sync and
+  Graphics Quality. Keep the farm row flag, population budgets, missing
+  mesh choice and restart path open.
+- [>] Drawing owns Anno 117. The 11 Display and 24 Graphics controls
+  include 7 selectable controls. Exclude the three headings. Checks approved
+  [Crowds](../../anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md#crowds-in-anno-117)
+  in `d589f61b`. Continue through Object, Terrain, Water, Raytracing, the
+  five selectable detail controls, Graphics Quality, all six upscaling
+  controls, four frame generation controls, three latency controls and
+  Display. Track actor selection, group limits and final visibility separately.
+- [>] Shows owns the two window menus. Correct the explanations for
+  read-only rows and check preset changes and reset when only Feedback
+  changes. Exercise both games. Leave unsupported controls read-only.
+- [>] Checks reviews each hand-in against its own game. Files, Drawing,
+  Shows and Checks (Codex desktop, Astra, Extra High), 2027-01-01, used
+  separate worktrees. Main reviewed the Rust paths and reports. The
+  executable evidence above was read by the owners and Checks. Main did
+  not repeat the disassembly. Checks sampled the third caller in 117 and
+  left the two retired addresses to Drawing.
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.

@@ -222,6 +222,8 @@ struct Pulled {
 /// What the window is told.
 #[derive(Clone, Debug)]
 pub struct Shown {
+    pub(super) which: Which,
+    pub(super) generation: u32,
     pub stands: Vec<Stand>,
     /// The streets and the trees.
     pub floor: Floor,
@@ -257,6 +259,7 @@ pub struct Held {
 
 pub struct Town {
     which: Which,
+    pub(super) generation: u32,
     placement: Placement,
     /// Where the middle of the picture lies on the map, so that the first building is on its tiles.
     off: [f64; 2],
@@ -339,6 +342,7 @@ impl Town {
         let off = scene::offset(&there, &placement);
         Self {
             which,
+            generation: 0,
             placement,
             off,
             all,
@@ -1410,7 +1414,20 @@ impl Town {
             self.streets.joins(self.off),
         );
         let clicked = self.asks.take();
-        Some(Shown { stands, floor, is_pulled, says, held, wants, picks, is_dropped, clicked })
+        let (which, generation) = (self.which, self.generation);
+        Some(Shown {
+            which,
+            generation,
+            stands,
+            floor,
+            is_pulled,
+            says,
+            held,
+            wants,
+            picks,
+            is_dropped,
+            clicked,
+        })
     }
 
     /// What is said of a frame or a group. "": nothing.

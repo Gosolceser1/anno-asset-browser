@@ -605,6 +605,9 @@ sets door/ship flags and returns the entry index / parsed ms. Other readers: `0x
 `0x141fa95d0(rng, min, max)` (uniform float draw) -> stored at `[arg1+0x70]` (interaction duration).
 
 **(d) UnitCountFactorByQualitySetting, MemoryLimitsConfig, UseMemoryLimits, limits (all in the unit manager).**
+- Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. WRONG in the historical line below:
+  the index at `0x1408f5c5c` reads FeedbackQualityLevel from +0xd0 + 4 × current preset,
+  not ViewDistance. See ANNO1800-17-GRAPHICS-SETTINGS.md, “Feedback Quality and unit counts”.
 - `+0x3b8` vector copied to `+0x624c0`; read by `0x1408f5ae0` (roundf(limit × factor[ViewDistance]) per group, builds
   the `0x1e0`-byte records in manager vector `+0xd8..+0xe8`), and by `0x140ee4340` (returned to
   `0x141888370`/`0x1418897d0`; data-loading-speed §16 values 0.3/0.6/1/1.2/1.5).

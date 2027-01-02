@@ -65,6 +65,14 @@ game, in the game's own groups and with its in-game names.
 - *Filters* narrows the list by folder, file type and archive. There too: *Hide low-detail copies*, *Sections* (the groups of
   the game), *File paths* (paths instead of names), *Thumbnails* (small
   pictures of the first 24 images in the list) and *Clear filters*. The box *All asset files* chooses one kind of file.
+- **Listen to a voice line.** In *All assets*, change *All asset files* to
+  *Everything (\*)*. Search for the recording's name or its numbered `.wem`
+  file. Select the recording and click *Play*. With the search field out
+  of focus, `Space` also toggles playback. In Anno 1800, search for
+  `01AARHA_` to browse Aarhant's recordings across languages. Try
+  `2068136402.wem` for a neutral line from Chapter 1 or `2067936477.wem`
+  for a line marked negative. That mood maps to `Portrait_angry_talk`.
+  Selecting the animation alone does not start a recording.
 - `Ctrl+K`, or *☰* → *Find anything…*, finds any object or command from anywhere.
 - Favorites (`Ctrl+D`) and the objects you looked at last are on the start screen, each with a picture, and at the top of `Ctrl+K`.
 
@@ -163,8 +171,18 @@ makes it faster and has the games' own speeds. Pause holds the day, and so does 
 *Background blur*, and switches *The object's own lamps*, *The game's own light* and
 *Light stays in place when the view turns*. *Reset* puts them back.
 
-**Graphics settings.** *Light* → *Graphics settings…* is laid out like the game's own menu and starts with what the game's
-`engine.ini` says; that file is only read. A change is seen at once. A grey option says why our pictures do not use it.
+**Graphics settings.** Open *Light* → *Graphics settings…*. The browser reads the game's
+`engine.ini` and saves your changes separately for each game. *As in the game* restores
+the game's quality levels. V-Sync is a separate viewer setting.
+
+Both games let you change Graphics Quality, Anti-Aliasing, Texture Quality, Lighting Quality,
+Shadow Quality and View Distance. Anno 1800 also lets you change Water Quality and Shader Quality.
+The other rows are read-only. Some Anno 117 rows appear only for a particular graphics option.
+
+*Feedback Quality* in Anno 1800 and *Crowds* in Anno 117 are read-only rows with five levels.
+Changing the overall Graphics Quality preset can still change that level. The browser uses it
+when loading farm workers in both games and some street actors in Anno 117. A higher level
+does not guarantee more people on screen.
 
 **Take it apart.** *View* → *Exploded view* (`E`): a building goes up by its floors, ships and carts open outward. The slider
 sets how far, the box *Layers* the direction. Click a piece for its files: model, material, shader, textures. Double-click a part

@@ -48,6 +48,15 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
+- In Anno 1800, switching Ground while a chain loads keeps the latest
+  chain and its chosen ground. An older result can no longer replace a
+  newer scene or appear after you switch games.
+- In Anno 1800 shows, the attacking airship, guns and rubble now receive
+  the scene's sky lighting and surface settings. The airship over the
+  Hospital could appear almost black.
+- Switching games or reloading a mod clears the previous placement rules.
+  Delayed clicks stay with the scene you were editing. Undo and loading a
+  saved layout cancel outdated clicks.
 - If a preview fails to load, selecting the building again retries it.
 - In Anno 1800, nearby copies of the same building can play their own
   ambient loops even when other copies are grouped farther away.

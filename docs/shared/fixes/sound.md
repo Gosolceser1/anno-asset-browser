@@ -5825,3 +5825,119 @@ This describes only that branch. `rules_1800.rs::playing` uses the work sequence
 alone as the viewer's approximation. The scene lacks the verified runtime component
 flags. No forced productivity, substituted sequence or volume change. No live
 game audio, speaker, island or Anno 117 playback comparison.
+
+## Anno 1800 portrait speech and Aarhant
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Data and offline
+viewer decoder only. Aarhant has recorded dialogue. His angry talking animation does
+not itself specify which recording to play.
+
+**Portrait.** In the installed data33.rda main assets.xml, profile 31 names portrait
+1000130 (151676–151690). Its variation at 628575–628583 points to
+`data/graphics/portraits/narrative/advisor_02/advisor_02.cfg`. The other occurrence
+of this path at 740436 is in GlobalPreloads. Sequence name `portrait_angry_talk`
+maps to 10021 at 740819. The installed data8.rda CFG lines 221–234 give a looping
+20,000 ms track, Type 0, ModelID 0, AnimationID 7. No Type 3 sound cue in that
+sequence. The viewer's `files/src/sequence.rs::elements` collects sound GUIDs
+from Type 3 and `sound/src/cues.rs::of_sequence` schedules those cues.
+`app/src/desk/sounds.rs` builds a set from the objects and their play state.
+Selecting that portrait and sequence supplies no movie line through this path.
+The existing 1800 language and bank readers can resolve speech by event.
+
+**One verified example.** Movie_Chapter1_FirstFuneral (Video 600170) gives right
+portrait 1000130 and Audio 254663 together in VideoSubtitle/AudioScenes at TimeCode
+7000 (assets.xml 2342211–2342224). AudioText 254663 has LineID 4875 and AudioAsset
+274567 (2571255–2571269). The localized strings are keyed by 254663 in
+`data/config/gui/texts_english.xml` 218045–218046 and `texts_german.xml`
+218089–218090. Audio 274567 has WwiseID 4255298018 (1689226–1689257).
+In `data/sound/generatedsoundbanks/windows/soundbanksinfo.xml`, the en_us
+event at 1090373–1090375 references streamed file 2068136402. Its declared
+duration is 25.922979 seconds. The corresponding installed paths under that
+Windows folder are en_us/2068136402.wem, de_de/2066887224.wem,
+fr_fr/2066760456.wem and ru_ru/2068005897.wem.
+
+**Scope and reproduction.** Stream the extracted main assets.xml. Of 31 left/right
+portrait occurrences for 1000130, 24 have an immediately following Audio element
+on that same side. Those yield 24 distinct AudioText GUIDs, LineIDs, AudioAssets and
+Wwise events. For each event take the per-language ReferencedStreamedFiles entry.
+Use `anno_research 1800 files <maindata> <id>.wem ...` separately for each
+language and check full paths. All 96 files were present, 24 each in en_us, de_de,
+fr_fr and ru_ru. English and German text files both contained all 24 GUIDs.
+This is a lower bound. It excludes other dialogue systems and opposite-side cues.
+
+For an offline check, set ANNO_GAMES to the installed 1800 folder and ANNO_SOUNDS
+to `274567:2068136402` or the English AudioAsset:media pairs separated by pipes.
+Run `cargo test -p anno_sound how_far_a_show_is_heard -- --ignored --nocapture`.
+The existing test filters by media ID. It rendered three seconds in memory at
+each distance. All 24 English pairs gave nonzero output. At 15 m, the reported
+peaks ranged from -16 to -10 dB after compensation for the test gain. The example
+gave -13 dB. No device playback or audio export. Full durations, the other
+languages' decoded samples and the game's choice of expression for a line were
+not checked.
+
+**Wider name search.** Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+In Anno 1800 the installed soundbanksinfo.json StreamedFiles table has 255 distinct
+ShortNames containing `01AARHA_`, including all 24 direct portrait matches. Each
+has four different language-specific media IDs. All 1,020 names, languages and IDs
+matched the corresponding event's streamed file in soundbanksinfo.xml and all
+1,020 paths existed in the four language archives. In the viewer, include WEM
+files and search for `01AARHA_`. The code path is `sound/src/names.rs::Names::of`
+(numeric WEM filename to ShortName), `app/src/shelf.rs::sound_name` and
+`desk/leads.rs::answers` (lowercase query match). Filters and other text matches
+can change the displayed count. No UI run for this check.
+
+All 255 event names and Wwise IDs matched Audio assets in main assets.xml.
+For 254, an AudioText referenced the audio GUID and its LineID matched the numeric
+suffix. All 254 AudioText GUIDs had text in the English, German, French and Russian
+GUI tables. The remaining Audio asset 274536 (1687847–1687878), event 2427006764,
+suffix 15518, has recordings but no corresponding AudioText link found in that file.
+GUID 15518 belongs to an unrelated Text asset at 5077530. The suffix alone cannot
+supply a subtitle. These wider matches establish name and file relationships only.
+Only the earlier 24-line subset was tested for nonzero English samples.
+
+### Which Aarhant lines have an authored angry talking expression?
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Of the 24 direct
+portrait/AudioText pairs above, nine explicitly say `Mood = Negative`. The installed
+default portrait table associates this mood with `portrait_angry_talk` (10021).
+This establishes a data association from a selected line to a talking pose. It
+does not choose one recording when the user selects that pose.
+
+| AudioText mood | Direct pairs | Other name matches with text | Portrait/TalkSequences | ID |
+|---|---:|---:|---|---:|
+| Negative | 9 | 70 | portrait_angry_talk | 10021 |
+| Neutral (Mood absent) | 10 | 88 | portrait_neutral_talk | 10001 |
+| Positve (game spelling) | 5 | 72 | portrait_friendly_talk | 10011 |
+
+The nine AudioText GUIDs are 253932, 267151, 267468, 267142, 267143, 266946,
+266947, 266948 and 267006. For example, Video 600170 pairs the right portrait
+1000130 with 253932 at main assets.xml 2342293–2342296. That line gives
+AudioAsset 274569, Movie, Negative and DialogSequence 5 at 2571313–2571318.
+Its event 2571282053 references English media 2067936477. In contrast, 254663
+from the same video omits Mood. The 230 other name matches have no confirmed
+pose from this check. The unlinked event ending in 15518 is excluded.
+
+**Data proof.** Installed properties-toolone.xml 42280 and 49610–49615 use
+SpeechAudioMood for AudioText/Mood and the Portrait/TalkSequences array key.
+datasets.xml 10962–10977 defines Positve, Neutral and Negative as 0, 1 and 2.
+In properties.xml 9507–9511 Mood defaults to Neutral. The default portrait
+entries at 11119–11129 are for talking specifically. IdleSequences and
+TalkIdleSequences are separate. No TalkSequences override was found in main
+assets.xml or templates.xml. Global sequence IDs at 740815–740819 match the
+three SequenceIDs in advisor_02.cfg at 138, 180 and 222.
+
+**Reader proof, currently unused by the viewer.** Find the AudioText reader
+by `Mood` at `0x142071f68`. The call at `0x142071f73` reads the string,
+`0x142071fcf` indexes the three-name table at `0x1452c3440`, and
+`0x142072064` stores a word at AudioText+0x1c before the distinct DialogSequence
+read. Find the portrait reader by `TalkSequences` at `0x142334ec4`.
+`0x142334f3d` uses the same name table. For i = 0, 1, 2, the word at
+Portrait + 0x1c + 2 × i starts from the inherited slot when present
+(`0x142334f18–0x142334f2d`). The named entry's Sequence reader gets that
+destination at `0x142334f60–0x142334f67`. The loop tests i < 3 at
+`0x142334fb5`. The two +0x1c offsets belong to different types.
+
+**UNKNOWN.** When the video player actually displays a live portrait, which
+mood it passes on each side, whether it overrides the table and how it times
+talk versus idle remain unverified. No new playback test. The viewer's Sound
+menu still has no movie dialogue selection from an animation alone.

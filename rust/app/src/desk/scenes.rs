@@ -73,6 +73,7 @@ struct Before {
 #[derive(Default)]
 pub struct Scenes {
     now: RefCell<Option<Scene>>,
+    revision: Cell<u64>,
     /// What was there before each change, and what that change was.
     before: RefCell<Vec<Before>>,
     /// What the .ifo files say that were read for it: one of Anno 117 has 102 MB.
@@ -88,13 +89,65 @@ pub struct Scenes {
 }
 
 /// A chain that is being laid out.
-struct Waits {
+struct Waits<T = Shelf> {
     /// Of the question.
     number: u32,
+    shelf: std::sync::Weak<T>,
+    revision: u64,
+    land: bool,
     /// Its last building, and what helps there.
     chain: (i64, Added),
     /// It is that of a file, where these stand and lie.
     loaded: Option<(Vec<Stand>, Floor)>,
+}
+
+impl<T> Waits<T> {
+    fn current(&self, number: u32, shelf: &Arc<T>, revision: u64) -> bool {
+        self.number == number
+            && self.revision == revision
+            && self.shelf.ptr_eq(&Arc::downgrade(shelf))
+    }
+
+    fn accepts(&self, number: u32, shelf: &Arc<T>, scenes: &Scenes, land: bool) -> bool {
+        number == scenes.asked.get()
+            && self.current(number, shelf, scenes.revision())
+            && (self.loaded.is_some() || self.land == land)
+    }
+}
+
+impl Scenes {
+    fn next_question(&self) -> u32 {
+        self.waits.take();
+        let number = self.asked.get().wrapping_add(1);
+        self.asked.set(number);
+        number
+    }
+
+    fn shore_request<T>(
+        &self,
+        waiting: Option<&Waits<T>>,
+        which: Which,
+        shelf: &Arc<T>,
+        land: bool,
+        showing_scene: bool,
+    ) -> Option<(i64, Added)> {
+        if which != Which::Anno1800 {
+            return None;
+        }
+        // Never regenerate the old scene over a newer chain request or a file load.
+        if let Some(w) = waiting.filter(|w| w.number == self.asked.get()) {
+            return (w.loaded.is_none()
+                && w.land != land
+                && w.current(self.asked.get(), shelf, self.revision()))
+            .then_some(w.chain);
+        }
+        // The layout belongs to this scene as soon as it is accepted, even
+        // before the first frame has been drawn.
+        if !showing_scene || !self.carts().is_some_and(|c| c.automatic) {
+            return None;
+        }
+        self.chain().filter(|c| c.shore)?.asked
+    }
 }
 
 /// The carts of a chain, and the ride of the camera with them.
@@ -149,6 +202,20 @@ pub(super) fn short(which: Which) -> &'static str {
 }
 
 impl Scenes {
+    /// An undo can restore exactly the previous layout. It still supersedes pending clicks.
+    fn replace(&self, scene: Option<Scene>) {
+        self.now.replace(scene);
+        self.supersedes_clicks();
+    }
+
+    fn supersedes_clicks(&self) {
+        self.revision.set(self.revision.get().wrapping_add(1));
+    }
+
+    pub(super) fn revision(&self) -> u64 {
+        self.revision.get()
+    }
+
     pub(super) fn area(&self) -> Option<bool> {
         self.chain.borrow().as_ref()?.area
     }
@@ -280,6 +347,10 @@ impl Scenes {
             && what == LOADS
             && (self.chain.borrow().is_some() || self.carts.borrow().is_some());
         if is_same && lay == laid && !replaces_chain {
+            // An explicit reload wins over a pending click, but adds no empty undo step.
+            if what == LOADS {
+                self.supersedes_clicks();
+            }
             return;
         }
         let mut before = self.before.borrow_mut();
@@ -288,7 +359,7 @@ impl Scenes {
         before.push(Before { what: what.into(), scene: (which, old, lay, was), chain, carts });
         let extra = before.len().saturating_sub(STEPS);
         before.drain(..extra);
-        self.now.replace((!all.is_empty()).then_some((which, all, laid, fresh)));
+        self.replace((!all.is_empty()).then_some((which, all, laid, fresh)));
         if !is_same || roads_changed || replaces_chain {
             self.ends_chain();
         } else if which == Which::Anno1800
@@ -484,12 +555,19 @@ impl State {
         }
     }
 
-    /// The same for what is built on it; *what* names the step to undo.
-    pub(super) fn changes_scene(&self, all: Vec<Stand>, laid: Floor, what: &str) {
+    pub(super) fn records_build(&self, all: Vec<Stand>, laid: Floor, what: &str) {
         let Some(which) = self.which.get() else { return };
-        let is_same = self.stands() == all && self.floor() == laid;
         let now = self.scene_time();
         self.scenes.edits(which, all, laid, what, Some(now));
+    }
+
+    /// The same for what is built on it; *what* names the step to undo.
+    pub(super) fn changes_scene(&self, all: Vec<Stand>, laid: Floor, what: &str) {
+        if self.which.get().is_none() {
+            return;
+        }
+        let is_same = self.stands() == all && self.floor() == laid;
+        self.records_build(all, laid, what);
         if is_same {
             return self.lay_out(); // nothing of the picture is another one
         }
@@ -608,9 +686,7 @@ impl State {
     /// What was asked for before may not take the place of what is opened now. The number of the next
     /// question.
     pub(super) fn asks_no_more(&self) -> u32 {
-        let number = self.scenes.asked.get().wrapping_add(1);
-        self.scenes.asked.set(number);
-        number
+        self.scenes.next_question()
     }
 
     /// The whole chain *guid* becomes the scene, with as many of each building as it needs.
@@ -624,22 +700,29 @@ impl State {
 
     /// Only an untouched automatic chain can change layout with its ground.
     pub(super) fn refreshes_shore(&self) -> bool {
-        if self.which.get() != Some(Which::Anno1800)
-            || !self.is_scene()
-            || !self.object.borrow().as_ref().is_some_and(|o| o.is_shown)
-            || self.building.is_on()
-            || !self.scenes.carts().is_some_and(|c| c.automatic)
-        {
-            return false;
-        }
-        let Some(chain) = self.scenes.chain().filter(|c| c.shore).and_then(|c| c.asked) else {
-            return false;
-        };
         let Some(shelf) = self.shelf() else { return false };
-        let all = self.chains.borrow();
-        let known = all.iter().find(|own| own.0 == shelf.which()).and_then(|own| own.1.as_ref());
-        let Some(Ok(chains)) = known else { return false };
-        self.lays_chain(shelf, Some(chains.clone()), chain, None);
+        let showing_scene = !self.building.is_on()
+            && self
+                .object
+                .borrow()
+                .as_ref()
+                .is_some_and(|o| o.which == shelf.which() && o.file == SCENE);
+        let chain = self.scenes.shore_request(
+            self.scenes.waits.borrow().as_ref(),
+            shelf.which(),
+            &shelf,
+            super::HAS_LAND.load(std::sync::atomic::Ordering::Relaxed),
+            showing_scene,
+        );
+        let Some(chain) = chain else { return false };
+        let chains = self
+            .chains
+            .borrow()
+            .iter()
+            .find(|own| own.0 == shelf.which())
+            .and_then(|own| own.1.as_ref()?.as_ref().ok())
+            .cloned();
+        self.lays_chain(shelf, chains, chain, None);
         true
     }
 
@@ -654,10 +737,20 @@ impl State {
         self.say("Working out where the buildings of the chain stand…".into());
         let (number, reporter) = (self.asks_no_more(), self.reporter.clone());
         let saved = loaded.as_ref().map(|(stands, _)| stands.clone());
-        self.scenes.waits.replace(Some(Waits { number, chain, loaded }));
+        let land = super::HAS_LAND.load(std::sync::atomic::Ordering::Relaxed);
+        self.scenes.waits.replace(Some(Waits {
+            number,
+            shelf: Arc::downgrade(&shelf),
+            revision: self.scenes.revision(),
+            land,
+            chain,
+            loaded,
+        }));
         std::thread::spawn(move || {
             match chains.map_or_else(|| Chains::read(&shelf.game).map(Arc::new), Ok) {
-                Ok(chains) => super::chain::stands((shelf, chains), chain, saved, number, reporter),
+                Ok(chains) => {
+                    super::chain::stands((shelf, chains), chain, saved, number, land, reporter)
+                }
                 Err(why) => {
                     reporter.tell(News::ChainStands((number, shelf, String::new(), Err(why))));
                 }
@@ -710,6 +803,14 @@ impl State {
             return; // something else was opened meanwhile
         }
         let asked = self.scenes.waits.take().filter(|own| own.number == number);
+        if let Some(wait) = asked.as_ref().filter(|_| shelf.which() == Which::Anno1800) {
+            let Some(current) = self.shelf() else { return };
+            let land = super::HAS_LAND.load(std::sync::atomic::Ordering::Relaxed);
+            if !Arc::ptr_eq(&current, &shelf) || !wait.accepts(number, &current, &self.scenes, land)
+            {
+                return;
+            }
+        }
         let chain = asked.as_ref().map(|own| own.chain);
         if let Some((chain, all)) = asked.and_then(|own| Some((own.chain, own.loaded?))) {
             return self.hears_loaded_chain(&shelf, (chain, all), (name, read));
@@ -743,7 +844,7 @@ impl State {
         if is_empty {
             self.ends_building();
         }
-        self.scenes.now.replace((!is_empty).then_some((which, all, laid, fresh)));
+        self.scenes.replace((!is_empty).then_some((which, all, laid, fresh)));
         // A street-only edit can end an automatic chain too.
         self.scenes.chain.replace(chain);
         self.scenes.carts.replace(carts);
@@ -861,6 +962,113 @@ impl State {
 mod tests {
     use super::*;
 
+    fn pending(shelf: &Arc<()>, land: bool) -> Waits<()> {
+        Waits {
+            number: 1,
+            shelf: Arc::downgrade(shelf),
+            land,
+            revision: 0,
+            chain: (500506, Added { module: true, power: true, fertilizer: false }),
+            loaded: None,
+        }
+    }
+
+    #[test]
+    fn a_ground_switch_renews_the_pending_chain_in_either_reply_order() {
+        let game = Which::Anno1800;
+        let shelf = Arc::new(());
+        for land in [false, true] {
+            for order in [[1, 2], [2, 1]] {
+                let scenes = Scenes::default();
+                let old = pending(&shelf, !land);
+                scenes.asked.set(old.number);
+                let renew = || scenes.shore_request(Some(&old), game, &shelf, land, true);
+                // No scene yet, then a different chain on screen.
+                assert_eq!(
+                    scenes.shore_request(Some(&old), game, &shelf, land, false),
+                    Some(old.chain)
+                );
+                let first = (500017, Added::default());
+                let mut chain = Chain::of("A".into(), &[crate::chain_scene::NEEDS_SHORE.into()]);
+                chain.asked = Some(first);
+                scenes.chain.replace(Some(chain));
+                let carts = Carts { automatic: true, goes: Vec::new(), tour: None };
+                scenes.carts.replace(Some(Arc::new(carts)));
+                assert_eq!(renew(), Some(old.chain));
+                assert!(!old.accepts(1, &shelf, &scenes, land));
+                let new = Waits { number: 2, chain: renew().unwrap(), land, ..old };
+                scenes.asked.set(new.number);
+                let accepted: Vec<_> = order
+                    .into_iter()
+                    .filter(|&number| new.accepts(number, &shelf, &scenes, land))
+                    .collect();
+                assert_eq!(accepted, [2]);
+                assert!(!new.accepts(2, &Arc::new(()), &scenes, land));
+                // Once accepted, a scene is eligible even before its first frame.
+                let refresh = |shown| scenes.shore_request::<()>(None, game, &shelf, land, shown);
+                assert_eq!(refresh(true), Some(first));
+                assert_eq!(refresh(false), None); // Build or a single object
+                scenes.ends_chain();
+                assert_eq!(refresh(true), None);
+            }
+        }
+    }
+
+    #[test]
+    fn ground_does_not_replace_a_saved_chain_another_shelf_or_a_newer_edit() {
+        let scenes = Scenes::default();
+        let shelf = Arc::new(());
+        let mut wait = pending(&shelf, true);
+        scenes.asked.set(wait.number);
+        let game = Which::Anno1800;
+        let renew = |w: &Waits<()>, which, shelf: &Arc<()>| {
+            scenes.shore_request(Some(w), which, shelf, false, true)
+        };
+        assert_eq!(renew(&wait, Which::Anno117, &shelf), None);
+        assert_eq!(renew(&wait, game, &Arc::new(())), None);
+        wait.loaded = Some((vec![Stand::default()], Floor::default()));
+        assert_eq!(renew(&wait, game, &shelf), None);
+        assert!(wait.accepts(1, &shelf, &scenes, false));
+        wait.loaded = None;
+        scenes.takes(game, vec![Stand::default()], "Move");
+        assert_eq!(renew(&wait, game, &shelf), None);
+        assert!(!wait.accepts(1, &shelf, &scenes, true));
+    }
+
+    #[test]
+    fn a_switch_back_to_the_cached_shelf_cannot_revive_a_previous_request() {
+        let shelf = Arc::new(());
+        for loaded in [false, true] {
+            let scenes = Scenes::default();
+            let mut wait = pending(&shelf, true);
+            wait.loaded = loaded.then(|| (vec![Stand::default()], Floor::default()));
+            wait.number = scenes.next_question();
+            assert!(wait.accepts(wait.number, &shelf, &scenes, true));
+            scenes.next_question(); // 1800 to 117
+            scenes.next_question(); // back to 1800
+            assert!(!wait.accepts(wait.number, &shelf, &scenes, true));
+            assert_eq!(
+                scenes.shore_request(Some(&wait), Which::Anno1800, &shelf, false, false),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn a_saved_layout_ignores_ground_but_not_a_reloaded_shelf_or_undo_to_empty() {
+        let scenes = Scenes::default();
+        let shelf = Arc::new(());
+        let mut wait = pending(&shelf, true);
+        scenes.takes(Which::Anno1800, vec![Stand::default()], "Build");
+        wait.loaded = Some((vec![Stand::default()], Floor::default()));
+        wait.number = scenes.next_question();
+        wait.revision = scenes.revision();
+        assert!(wait.accepts(wait.number, &shelf, &scenes, false));
+        assert!(!wait.accepts(wait.number, &Arc::new(()), &scenes, true));
+        scenes.replace(None);
+        assert!(!wait.accepts(wait.number, &shelf, &scenes, true));
+    }
+
     #[test]
     fn a_chain_can_show_its_woods_without_changing_the_field_view() {
         use super::super::farms::With;
@@ -877,6 +1085,46 @@ mod tests {
             assert_eq!(scenes.with(current), With::Area);
             scenes.ends_chain();
             assert_eq!(scenes.with(current), current);
+        }
+    }
+
+    #[test]
+    fn only_an_explicit_reload_retires_clicks_on_an_unchanged_scene() {
+        for game in [Which::Anno1800, Which::Anno117] {
+            let scenes = Scenes::default();
+            let stands = vec![Stand { cfg: "house.cfg".into(), ..Stand::default() }];
+            let floor = (Laid::from([([2, 2], 7)]), Planted::new(), None);
+            scenes.takes_all(game, stands.clone(), floor.clone(), LOADS);
+            let current = scenes.revision();
+            scenes.edits(game, stands.clone(), floor.clone(), "Build", Some(1.));
+            assert_eq!(scenes.revision(), current);
+            scenes.takes_all(game, stands.clone(), floor.clone(), LOADS);
+            assert_ne!(scenes.revision(), current);
+            assert_eq!(scenes.before.borrow().len(), 1);
+            assert_eq!(scenes.stands(game), stands);
+            assert_eq!(scenes.floor(game), floor);
+        }
+    }
+
+    #[test]
+    fn load_and_undo_retire_the_old_build_ground_even_if_the_stands_return() {
+        for game in [Which::Anno1800, Which::Anno117] {
+            let scenes = Scenes::default();
+            let placed = Stand { cfg: "house.cfg".into(), ..Stand::default() };
+            let floor = (Laid::from([([2, 2], 7)]), Planted::new(), None);
+            scenes.edits(game, vec![placed.clone()], floor.clone(), "Build", Some(1.));
+            let built = scenes.revision();
+            let loaded = Stand { cfg: "market.cfg".into(), ..Stand::default() };
+            scenes.takes_all(game, vec![loaded.clone()], Floor::default(), LOADS);
+            assert_eq!(scenes.stands(game), [loaded]);
+            let after = scenes.revision();
+            assert_ne!(built, after);
+            let before = scenes.before.borrow_mut().pop().unwrap();
+            scenes.replace(Some(before.scene));
+            assert_ne!(scenes.revision(), built);
+            assert_ne!(scenes.revision(), after);
+            assert_eq!(scenes.stands(game), [placed]);
+            assert_eq!(scenes.floor(game), floor);
         }
     }
 
