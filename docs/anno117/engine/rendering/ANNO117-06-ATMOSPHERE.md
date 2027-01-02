@@ -1068,3 +1068,61 @@ in rust/files/src/phases.rs. They determine when ash reaches each strength.
 **UNKNOWN** here are the second identifier's selection rules, ordering relative
 to the fraction evaluation, the actual duration used on each run, final curve
 interpolation and live drawing. No viewer run.
+
+### D317 second identifier for an Anno 117 fade
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-02. The
+selection below resolves the identifier question above. It is conditional on
+the region, current phase and manager flag. It does not identify a live pair.
+
+1. **Installed inputs.** Asset 144830 in config.rda assets.xml lines
+   1556330–1556356 has one ConfigPerRegion item, Roman, VolcanoAsset 144835.
+   Its Phases list in file order is 145352 Inactive, 144831 Prelude,
+   144837 Eruption, 145212 Winter, 145213 Bloom. Only Prelude and Eruption
+   explicitly set PhaseGUIDAfterAbortion, both to Inactive (1555255, 1555396).
+   Find the region list by ConfigPerRegion at `0x142bca548`. Its reader
+   `0x142bca500` calls `0x142bc8310` on the new 0xb0-byte item at
+   `0x142bca948–a955`. Region goes to the first word (`0x142bc83b9`),
+   VolcanoAsset to +4 (`0x142bc83d3–83e3`). The ordinary Phases append at
+   `0x142bc8718–8763` advances the end by four and reads Phase to end − 4
+   (`4D 8B 44 24 18 49 83 E8 04`). The item holds start/end at +0x10/+0x18.
+
+2. **Region.** The query at `0x142d2fca7` calls `0x142d2df30`. Find
+   `BA BE 35 02 00 48 8B 01 FF 50 18` at `0x142d2df3d` for the lookup of
+   144830, then property getter `0x142a2cfd0` (ordinal 1054, `B8 1E 04 00 00`).
+   `0x142d2df5d–df66` obtains a word from `0x140b93ba0` (GetRegionGUID path,
+   result field +0x10 at `0x140b93be5`) and a flag from `0x142d35520`.
+   For initialized global G, take P = q[G − 8 + 0x298]. The flag is false
+   for null P or zero q[P + 0xe0]. Otherwise the index is
+   `(q[P + 0xd0] − 1) & q[P + 0xd8]`. Read the indexed pointer from the
+   pointer array at P +0xc8. Test its target's dword +8 against 3728, 3729,
+   87356 or 87355 (`0x142d35546–558f`, find `81 F9 90 0E 00 00`).
+   The meaning of those four IDs is UNKNOWN. The scan at
+   `0x142d2df6b–dfad` takes the first entry whose word matches the query or
+   whose word equals 1 while the flag is set. It rejects that entry when
+   VolcanoAsset is zero. It does not make a second pass for an exact match.
+
+3. **Next ID.** The fade builder reads current ID from manager +0xc0
+   (`0x142d33776`), resolves it and calls `0x142d2fc90` at `0x142d337a8`
+   (`E8 E3 C4 FF FF 85 C0`). Missing region record or empty phase list
+   returns zero. For a nonempty list, find the **first** match for current
+   (`0x142d2fcc4–fcdd`). With N = (end − start) / 4, take its index +1
+   when less than N and index 0 on a miss or wrap (`0x142d2fce1–fd08`).
+   With manager byte +0x128 clear (`40 38 B5 28 01 00 00` at
+   `0x142d2fd12`), return that candidate. Thus for the installed Roman
+   order Eruption leads to Winter, Winter to Bloom and Bloom to Inactive.
+
+   When set, `0x142d2fd22–fd44` resolves the **candidate**, gets its phase
+   via `0x142a2ce90` and uses phase +0x20c if nonzero, otherwise the
+   candidate. The tag PhaseGUIDAfterAbortion leads to this field through
+   `0x142bd0c37–0c5e` (`4D 8D 85 0C 02 00 00`). For current Prelude this
+   looks up Eruption's override and gives Inactive. A missing candidate
+   property is not a proven fallback. The builder skips the lookup of a
+   zero result at `0x142d337ad–37af`.
+
+**Viewer MISSING.** `rust/files/src/phases.rs` only collects VolcanoAsset
+from that balancing record. Preserve region list order and all GUIDs before
+sequence filtering. The flag writer, exact session activation, transition
+timing relative to evaluation, curve interpolation and drawing remain UNKNOWN.
+Static proof only. An offline call stopped at the uninitialized asset service
+in `0x142d2df42`, before its virtual lookup.
