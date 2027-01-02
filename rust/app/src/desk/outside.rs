@@ -9,7 +9,7 @@ use std::thread;
 use anno_files::disk;
 use anno_files::game::{Game, Which};
 use anno_files::mods::{self, Reached};
-use anno_files::touched::{self, Touched};
+use anno_files::touched::Touched;
 
 use super::job::End;
 use super::{News, Page, State, is, status};
@@ -18,15 +18,15 @@ use crate::shelf::Shelf;
 use crate::wishes::Sees;
 use crate::{Told, modded};
 
-const FILE: &str = "Open a file from outside the game";
-const FOLDER: &str = "Open a folder from outside the game";
+const FILE: &str = "Open file (.cfg or .zip)";
+const FOLDER: &str = "Open mod folder";
 /// What "A file…" offers.
 const KINDS: [(&str, &str); 3] =
     [("Object or packed mod", "*.cfg;*.zip"), ("Object", "*.cfg"), ("Packed mod", "*.zip")];
 /// For a .cfg that was opened alone, some of whose files are nowhere.
 const CLICKS: &str = "Double-click a line to see its building, with colours where they show it";
 const AROUND: &str = "Only what lies beside the .cfg was looked for. If its files are elsewhere in the \
-                      mod, open the folder around it: ☰ > Open from outside the game > A folder…";
+                      mod, open the folder around it via ☰ > Mods and external files > Open mod folder…";
 /// The line of the card, and the start of what is said below.
 pub const FROM: &str = "From outside the game";
 
@@ -35,6 +35,8 @@ pub const FROM: &str = "From outside the game";
 pub enum Act {
     File,
     Folder,
+    /// Include the game in the asset list without changing which files are mounted.
+    IncludeGame(bool),
     /// The object on show between those of the game that are nearest to it.
     Beside,
     /// How what the mod brings compares with the game's own buildings.
@@ -69,6 +71,20 @@ pub(super) fn source(own: Option<&Outside>, which: Option<Which>) -> Option<(Str
     let path = own.from.display().to_string();
     let name = own.from.file_name().unwrap_or(own.from.as_os_str()).to_string_lossy();
     Some((format!("Source · {name}"), path))
+}
+
+/// A CLI preview can request a set of overlays without going through the file dialog.
+pub(super) fn mounted(shelf: &Shelf) -> Option<(String, String)> {
+    shelf.mod_list.as_ref()?;
+    let mods = shelf.game.mods();
+    let title = match mods {
+        [] => "No matching mods".to_string(),
+        [one] => one.title(),
+        many => format!("{} mods", many.len()),
+    };
+    let path =
+        mods.iter().map(|own| own.folder.display().to_string()).collect::<Vec<_>>().join("\n");
+    Some((format!("Source · {title}"), path))
 }
 
 /// "From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere".
@@ -174,12 +190,11 @@ pub(super) struct Opening {
     opens: Option<String>,
     has_area: bool,
     many: usize,
-    found: Result<Vec<Touched>, String>,
 }
 
 impl Preview {
     /// Called on the shelf reader. Resolve against the ordered, patched game that will be shown.
-    pub(super) fn read(self, game: &Game) -> Opening {
+    pub(super) fn read(self, game: &Game, touched: &[Touched]) -> Opening {
         let (first, many) = match self.packed.filter(|own| own.matches(game.mods())) {
             Some(own) => (own.first, own.many),
             None => {
@@ -187,15 +202,12 @@ impl Preview {
                 (all.first().cloned(), all.len())
             }
         };
-        let found =
-            if self.opens.is_none() || many == 0 { touched::touched(game) } else { Ok(Vec::new()) };
         let (opens, has_area) = match self.opens {
             Some(name) => (Some(name), false),
-            None => modded::selected(game, found.as_deref().unwrap_or_default(), || first)
+            None => modded::selected(game, touched, || first)
                 .map_or((None, false), |(name, area)| (Some(name), area)),
         };
-        let found = if opens.is_some() && many > 0 { Ok(Vec::new()) } else { found };
-        Opening { opens, has_area, many, found }
+        Opening { opens, has_area, many }
     }
 }
 
@@ -316,6 +328,11 @@ impl State {
 
     pub(super) fn does_outside(&self, own: Act) {
         match own {
+            Act::IncludeGame(yes) => {
+                self.include_game.set(yes);
+                self.is_built.set(false);
+                return self.lists();
+            }
             Act::Beside => return self.asks_beside(),
             Act::Style => return self.compares_style(),
             Act::Copies => return self.copies(&self.style_report()),
@@ -401,6 +418,7 @@ impl State {
     /// Whether something lies over that game.
     pub(super) fn has_outside(&self, which: Option<Which>) -> bool {
         self.outside.borrow().as_ref().is_some_and(|own| Some(own.which) == which)
+            || which.and_then(|game| self.shelf_of(game)).is_some_and(|s| s.mod_list.is_some())
     }
 
     /// What the program itself wishes to see, for a while.
@@ -433,7 +451,7 @@ impl State {
 
     /// The game was read with it: open what was chosen.
     pub(super) fn opens_outside(&self, shelf: &Arc<Shelf>, opening: Opening) {
-        let Opening { opens, has_area, many, found } = opening;
+        let Opening { opens, has_area, many } = opening;
         let which = shelf.which();
         let said = {
             let mut outside = self.outside.borrow_mut();
@@ -466,13 +484,14 @@ impl State {
             return self.say(summed(&said, &[], true, many));
         }
         let opens = opens.is_some();
-        let changed = found.unwrap_or_else(|why| {
-            self.tells("What it changes cannot be told", &why);
-            Vec::new()
+        let Some(list) = &shelf.mod_list else { return };
+        let changed = list.touched.as_deref().unwrap_or_else(|why| {
+            self.tells("What it changes cannot be told", why);
+            &[]
         });
         if !opens && let Some(own) = self.outside.borrow_mut().as_mut() {
             // The messages have a bar of their own, so that it stands in them, too.
-            own.said.insert(0, status::sentence(&modded::settings(&changed)));
+            own.said.insert(0, status::sentence(&modded::settings(changed)));
         }
         if !opens || !changed.is_empty() {
             // The shelf reader sends its dependency counts after the shelf. Waiting here would
@@ -486,7 +505,7 @@ impl State {
         if opens {
             self.page.set(Page::Assets); // what one wants to see is the object
         }
-        self.say(summed(&said, &changed, opens, many));
+        self.say(summed(&said, changed, opens, many));
     }
 
     /// The game could not be read with it; whether that was the reason. Then it goes.
@@ -542,10 +561,15 @@ impl State {
 
     /// Compare each object of the mod with the game's own buildings, as a job: some seconds each.
     pub(super) fn compares_style(&self) {
-        let own = self.outside.borrow().as_ref().map(|own| (own.which, own.from.clone()));
+        let own = self
+            .outside
+            .borrow()
+            .as_ref()
+            .filter(|own| Some(own.which) == self.which.get())
+            .map(|own| (own.which, own.from.clone()));
         let own = own.and_then(|(which, from)| Some((self.shelf_of(which)?, from)));
         let Some((shelf, from)) = own else {
-            return self.say("Open something from outside the game first".into());
+            return self.say("Choose a file or folder in Mods and external files first.".into());
         };
         let kept = Arc::clone(&self.style.borrow());
         self.starts("compare with the style of the game", "", None, move |works| {
@@ -582,8 +606,11 @@ impl State {
             let is_bad = |own: &String| own.starts_with("PROBLEM") || own.starts_with("NOT DONE");
             let has_problems = is_broken || !own.nowhere.is_empty() || changed.iter().any(is_bad);
             let objects = shelf.as_ref().map_or_else(Vec::new, |own| {
-                let all = anno_files::touched::touched(&own.game).unwrap_or_default();
-                crate::modded::objects(&all, Some(&own.catalogue))
+                let Some(list) = &own.mod_list else { return Vec::new() };
+                crate::modded::objects(
+                    list.touched.as_deref().unwrap_or_default(),
+                    Some(&own.catalogue),
+                )
             });
             if !objects.is_empty() {
                 lines.extend([String::new(), "The entries of the game that it changes:".into()]);
@@ -663,11 +690,17 @@ mod tests {
         let shelf = Shelf::read_told(&folder, &|_, _| ()).unwrap();
         println!("Shelf {:?}", start.elapsed());
         mods::wants(&folder, Vec::new());
-        let Opening { opens, many, .. } = own.preview.read(&shelf.game);
+        let list = crate::shelf::ModList::read(&shelf.game);
+        let Opening { opens, many, .. } =
+            own.preview.read(&shelf.game, list.touched.as_ref().unwrap());
         let first = opens.expect("no model selected");
         println!("Ready {:?}, {many} objects, {first}", start.elapsed());
         assert!(shelf.game.has(&first));
         assert!(shelf.game.is_modded(&first));
+        let limits = super::super::filters::Filters::default().limits();
+        let rows = super::super::leads::all_in(&shelf, "", &limits, &list.scope);
+        assert!(rows.iter().any(|row| row.files.contains(&first)));
+        println!("Mod only: {} rows", rows.len());
     }
 
     #[test]

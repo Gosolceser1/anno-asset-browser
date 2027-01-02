@@ -34,7 +34,7 @@ use crate::areas;
 use crate::card_facts::CardFacts;
 use crate::cast;
 use crate::daylight::Day;
-use crate::desk::leads::{Lead, Limits};
+use crate::desk::leads::{Lead, Limits, Scope};
 use crate::desk::owner::Owners;
 use crate::explosions::Files;
 use crate::field_workers;
@@ -71,6 +71,24 @@ pub struct Beside {
     pub land: Option<Coming>,
 }
 
+/// Only the window needs this view. The full game remains available for model resolution.
+pub struct ModList {
+    pub scope: Scope,
+    pub touched: Result<Vec<anno_files::touched::Touched>, String>,
+    pub ready: OnceLock<(Limits, Arc<Vec<Lead>>)>,
+}
+
+impl ModList {
+    pub fn read(game: &Game) -> Self {
+        let touched = anno_files::touched::touched(game);
+        if let Err(why) = &touched {
+            say(&format!("Cannot list changed assets: {why}"));
+        }
+        let scope = Scope::read(game, touched.as_deref().unwrap_or_default());
+        Self { scope, touched, ready: OnceLock::new() }
+    }
+}
+
 /// A game that is open, and all that is in it.
 pub struct Shelf {
     pub game: Arc<Game>,
@@ -85,6 +103,7 @@ pub struct Shelf {
     named: OnceLock<Named>,
     /// The list without a search, and its limits, once that has been made.
     pub whole: OnceLock<(Limits, Arc<Vec<Lead>>)>,
+    pub mod_list: Option<ModList>,
     /// What the makers called the sound files, once one of them is asked for.
     sounds: OnceLock<Names>,
     thrown: OnceLock<Thrown>,
@@ -179,6 +198,7 @@ impl Shelf {
             owners,
             named,
             whole,
+            mod_list: None,
             sounds,
             thrown,
             modules,
