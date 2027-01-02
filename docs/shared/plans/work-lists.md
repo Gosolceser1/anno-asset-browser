@@ -95,7 +95,28 @@ exact runtime variant and effort unknown. Earlier assignments stay open.
   [terrain sampling](../../anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md#moderate-terrain-repetition-confirmed-2027-01-01).
   Main reproduced the change from 196 to 180 trees on the same scene.
 - [>] Fresh planting `5ce14fa8` returned by Checks. Moving a new hut lost
-  its age. Prove the first planting sequence before merging a growing scene.
+  its age. Shows corrected it in `849449f5`. Checks (Codex desktop, Astra,
+  Extra High), 2027-01-01, approved `e132fd2f` as a Build preview. Verify the
+  complete schedule against the installed data and check a saved scene in 3D.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  `96f6edef` for [playback recovery](../fixes/sound.md#playback-in-the-window)
+  and `11e650ee` for selecting another island in the same region. The selector
+  needs separate verification in the window. The user confirmed hearing
+  v0.0.20 again. A separate four-asset limit still muted individual objects.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  the fifth sound source `cf0a37a0` and the radius and island controls in
+  `2f7a17dd`. The installed CPU checks cover a nine-tile work radius and
+  switching between two islands in each game. Window checks remain open.
+- [>] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01, resumed
+  the same four helpers on the Old World chain reports. Test Light Bulbs
+  (500017), Advanced Weapons (500029) and Electricity (500506) against
+  the installed assets. Keep the requested shore local to each coastal
+  building. Check the full mountain slot from island data to the mine.
+  Files traces the island, slot, resources and companion objects. Shows
+  checks placement, rotation, transport paths and the missing railway.
+  Drawing checks ground, water, cliff geometry and materials. Checks
+  reviews each change separately. Main compares the scenes in 4K.
+  See [the preview cases](../fixes/ground-water-and-placement.md#coastal-buildings-and-mountain-slots).
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.

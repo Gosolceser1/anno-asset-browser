@@ -40,6 +40,33 @@ Inside a section, entries are in the order they were written; a later one can co
 - [The noise of a place, Anno 117: read, not built](#the-noise-of-a-place-anno-117-read-not-built-2027-01-01)
 - [What people murmur at a place, and the speech of Anno 1800 (2026-12-31)](#what-people-murmur-at-a-place-and-the-speech-of-anno-1800-2026-12-31)
 
+## Playback in the window
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+The user reported silence on both buildings and build clicks. In v0.0.20
+the running viewer and its Windows output both reported full volume and
+no mute. All 100 readings of the viewer's session meter in a four-second
+check were nonzero. The user later confirmed hearing the viewer again.
+The original loss of sound remains unexplained. No device setting changed.
+
+Files (Codex desktop, Astra, Extra High), 2027-01-01, tested the Anno 1800
+Weapons chain with power at 120 seconds. The ambient and cue peaks were
+5151 and 10686 for the chain and 9519 and 8752 for the factory alone.
+These are mixer samples. The new playback log records pause and mute
+conditions, first signal submission and output failures. Turning Play
+sounds off and on retries a failed output.
+
+There is also a reproducible omission. The v0.0.20 window reported the
+Oil Power Plant silent in Electricity and the Heavy Weapons Factory silent
+in Advanced Weapons because each came after four other assets. This limit
+cannot explain silence from a single building.
+
+Files (Codex desktop, Astra, Extra High), 2027-01-01, removed the limit in
+`cf0a37a0`. The installed bank test compared the plant alone, four preceding
+assets and the combined set. The fifth asset now adds
+`wwe_sfx_bld_electricity_01_lp`. Grouping nearby sounds is unchanged.
+This check measures event membership. It does not measure speaker output.
+
 ## Open issues
 
 The Rust program:

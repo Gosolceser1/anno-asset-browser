@@ -4,6 +4,75 @@ Terrain height, ground sheets and cut-outs, water materials, object placement on
 
 Inside a section, entries are in the order they were written; a later one can correct an earlier one.
 
+## Coastal buildings and mountain slots
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+These are Anno 1800 v0.0.20 preview cases. Each row describes a scene
+opened in the Old World build menu and matched to the viewer log.
+
+| Chain | Observed | What to check |
+|---|---|---|
+| Light Bulbs 500017 | Five objects and 27 street tiles. The Sand Mine conveyors lead down an exposed bank into empty space. The Coal Mine has a flat backdrop. | Water reaches the conveyors, the yard stays accessible and the Coal Mine has its own matching slot. |
+| Advanced Weapons 500029 | Thirteen objects and 67 street tiles. Saltpetre Works, iron and coal mines share ground with a pig farm. | Keep the water at the works. Check both mines. The pig pens also use the fence system and must stay dry. |
+| Electricity 500506 | Nine objects, 57 street tiles and two quay footprints. Railway was skipped for lack of a building file. | Separate the Oil Store and Small Oil Harbour from inland ground. Trace the railway and its train separately from cart traffic. |
+
+The viewer's `on_ground::with_all_between` fills between land plots and
+streets. A building omitted from the list of land plots can still be inside
+that polygon. The island terrain sample alone cannot identify which part
+of the building should face water.
+
+The mine needs a separate check. `whole_building::Spots` lists matching
+spots and a possible second object. `desk::whole` reports those names.
+`desk::town` describes the slot requirement during placement. In
+`parts.rs` the Anno 1800 slot branch keeps the height authored in the file
+and applies the carrying ground's height once. None of these checks
+demonstrates that the island slope or the companion object reached the frame.
+
+For the full package, verify the island record and its resource type, the
+eligible occupied and empty variants, the building and work area transforms,
+the connecting path, terrain, cutouts, props and materials. Check the
+entrance and road from both sides after rotation. Compare a standalone
+object, a saved scene and the production chain. Keep river and oil slots
+as controls and verify Anno 117 separately. These checks remain open.
+
+### Which chains need a slot
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+I checked both installed games with `whole_building` and `slots` tests,
+then enumerated `Chains::all` with the default `Chains::whole` settings.
+For each distinct chain and building pair in stages and support stages,
+I followed `stands_on.second` back through `Spots::stands`. The last column
+counts chains naming the building, including chains outside the Old World.
+
+| Anno 1800 building | Requested type and candidate slot IDs | Second object and its requested type | Chains |
+|---|---|---|---:|
+| Coal Mine 1010304 | Coal 1010500 | 1010542 WorkAreaCave | 15 |
+| Iron Mine 1010305 | Iron 1010501 | 1010543 WorkAreaMountain | 14 |
+| Zinc Mine 1010307 | Tin 1010503 | 1010545 WorkAreaMountain | 8 |
+| Copper Mine 1010308 | Copper 1010504 | 1010546 WorkAreaMountain | 10 |
+| Limestone Quarry 1010309 | Cement 1010505 | 1010547 WorkAreaCave | 1 |
+| Gold Mine 101311 | GoldOre 1010507, 116038 | 1010549 WorkAreaMountain | 2 |
+| Bauxite Mine 1308 | Bauxite 1372 | 1309 WorkAreaMountain | 3 |
+| Helium Extractor 1353 | SAGas 1375 | 1354 WorkAreaMountain | 1 |
+| Iron Mine 1388 | DLC12Ore1 1386 | 1389 WorkAreaMountain | 4 |
+| Mineral Mine 1390 | DLC12Ore2 1387 | 1391 WorkAreaMountain | 2 |
+| Clay Pit 100416, 101267 | Clay 101061 | 100418 WorkAreaCave | 1, 2 |
+| Water Pump 114544 | River 129024, 117741, 129382 | 120271 WorkAreaMountain | 1 |
+| Clay Collector 117743 | River 129024, 117741, 129382 | 120274 WorkAreaMountain | 4 |
+| Paper Mill 117744 | River 129024, 117741, 129382 | 120273 WorkAreaMountain | 1 |
+
+Coal and iron together occur in 19 distinct chains. The six River rows
+across chains also request a WorkAreaMountain. Deciding terrain from that
+second tag alone would put cliffs beside river buildings. The first slot,
+actual island group and region still matter. A candidate list cannot select
+the partner by itself. This count excludes module slots such as oil pumps.
+
+In Anno 1800 the check found 69 pairs in 39 of 115 chains, covering 15
+building IDs. In Anno 117 the separate control found 61 pairs in 53 of
+129 chains, covering 21 IDs. All 130 pairs resolved a first building CFG
+and a readable IFO. The check does not measure rendered parts or prove
+that the scene resolved the second object.
+
 ## Road through a work area
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.

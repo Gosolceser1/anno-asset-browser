@@ -10,11 +10,21 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+### Added
+- With terrain visible, choose View > Use another island's ground to try a
+  different island in the same region. Turn it off to return to the first.
+
 ### Changed
+- In Anno 1800 Build mode, a newly placed woodcutter now starts with clear
+  ground. Trees appear as time passes. Saving the scene keeps their age.
 - When an Anno 117 production chain cannot find a matching field boundary,
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
+- The Anno 1800 work grid follows the building in your hand as you move it.
+- Buildings after the fourth can contribute their own sounds to a scene.
+- If sound output fails, the viewer reports the failure. Turn Play sounds
+  off and back on to retry without reopening the scene.
 - In scenes with buildings, Plant trees now sends the trees to the 3D view.
   They stay in the scene when you change viewing options.
 - With work areas enabled, ground now extends under the work tiles. The grass
@@ -27,6 +37,10 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   The viewer used to miss two filenames inherited from the base pasture.
 
 ### Known problems
+- The planting preview covers 30 minutes. The workers' planting animations
+  are missing.
+- The Anno 1800 mine preview lacks the separate gallery and the curved
+  track up to it. Coastal buildings can still have dry ground under their piers.
 - In Anno 117, 26 default production chains use 13 farms whose fields the
   automatic preview still omits. You can draw the fields on the individual
   farms in build mode. Chain previews do not use these personal layouts.
