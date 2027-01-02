@@ -1,38 +1,64 @@
 //! The automatic layout paints one kind of road. Search its final tiles from
 //! plot to plot before making the carts. A dock's unloading offset, the park
 //! position and the viewer's preference for fewer bends are not street costs.
-use super::{BUILDS, Chains, Game, Ground, Markers, Stand, Tiles, Trip, Which};
-use std::collections::{BTreeMap, VecDeque};
+use super::{Chains, Game, Stand, Tiles, Trip, Which};
+use anno_files::footprints::Ground;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 type Point = [i64; 2];
+type Plot = BTreeSet<Point>;
 const STEP: i64 = 4; // viewer scene coordinates are quarters
 fn centre(p: Point) -> [f64; 2] {
     p.map(|n| n as f64 / STEP as f64)
 }
 
-fn next_to(p: Point, g: Ground) -> bool {
-    let [x, z] = centre(p);
-    let along = |v: f64, [a, b]: [f64; 2]| v >= a.floor() && v < b.ceil();
-    let touches = |v: f64, [a, b]: [f64; 2]| v == a.floor() - 0.5 || v == b.ceil() + 0.5;
-    along(x, g.x) && touches(z, g.z) || along(z, g.z) && touches(x, g.x)
+fn plot(stand: &Stand, game: &Game) -> Option<Plot> {
+    let ground = Ground::read(&stand.cfg, game)?;
+    if !ground.is_exact || !stand.turn.is_finite() || !stand.x.is_finite() || !stand.z.is_finite() {
+        return None;
+    }
+    // Same transform as Ground::of in the scene, same rounding as streets::tiles.
+    // Farm layouts may retain tiny fractions from a saved quarter turn.
+    let (sin, cos) = stand.turn.to_radians().sin_cos();
+    let tiles: Plot = ground
+        .tiles
+        .iter()
+        .map(|&[x, z]| {
+            let at = [stand.x - x * cos + z * sin, stand.z + x * sin + z * cos];
+            at.map(|v| (v * STEP as f64).round() as i64)
+        })
+        .collect();
+    let aligned = tiles.iter().flatten().all(|n| n.rem_euclid(STEP) == STEP / 2);
+    (aligned && tiles.len() == ground.tiles.len()).then_some(tiles)
+}
+
+fn neighbours([x, z]: Point) -> [Point; 4] {
+    [[x - STEP, z], [x + STEP, z], [x, z - STEP], [x, z + STEP]]
+}
+
+fn contact(p: Point, plot: &Plot) -> Option<Point> {
+    if plot.contains(&p) {
+        return None;
+    }
+    neighbours(p).into_iter().find(|q| plot.contains(q))
 }
 
 /// Equal entered costs on the viewer's single street type. All starting
 /// squares cost zero. This is not the island planner for mixed surfaces.
-fn shortest(roads: &Tiles, from: Ground, to: Ground) -> Option<Vec<Point>> {
+fn shortest(roads: &Tiles, from: &Plot, to: &Plot) -> Option<Vec<Point>> {
     let mut seen = BTreeMap::new();
     let mut queue = VecDeque::new();
-    for &p in roads.keys().filter(|&&p| next_to(p, from)) {
+    for &p in roads.keys().filter(|&&p| contact(p, from).is_some()) {
         seen.insert(p, None);
         queue.push_back(p);
     }
-    while let Some(p @ [x, z]) = queue.pop_front() {
-        if next_to(p, to) {
+    while let Some(p) = queue.pop_front() {
+        if contact(p, to).is_some() {
             let mut path: Vec<_> = std::iter::successors(Some(p), |prev| seen[prev]).collect();
             path.reverse();
             return Some(path);
         }
-        for q in [[x - STEP, z], [x + STEP, z], [x, z - STEP], [x, z + STEP]] {
+        for q in neighbours(p) {
             if roads.contains_key(&q) && !seen.contains_key(&q) {
                 seen.insert(q, Some(p));
                 queue.push_back(q);
@@ -44,7 +70,7 @@ fn shortest(roads: &Tiles, from: Ground, to: Ground) -> Option<Vec<Point>> {
 
 fn way_within(
     roads: &Tiles,
-    plots: [Ground; 2],
+    plots: [&Plot; 2],
     way: &mut Vec<[f64; 2]>,
     limit: u32,
     cost: u32,
@@ -68,14 +94,18 @@ fn way_within(
         .map(|pair| pair[0][0].abs_diff(pair[1][0]) + pair[0][1].abs_diff(pair[1][1]))
         .sum::<u64>()
         / STEP as u64;
-    if old.first().is_some_and(|&p| next_to(p, from))
-        && old.last().is_some_and(|&p| next_to(p, to))
+    if old.first().and_then(|&p| contact(p, from)).is_some()
+        && old.last().and_then(|&p| contact(p, to)).is_some()
         && (limit == 0 || distance * u64::from(cost) <= u64::from(limit))
     {
         return Ok(());
     }
-    // Only the animation uses the parking point. Keep corners of the actual road.
-    way.truncate(1);
+    // Viewer animation: start on the shared edge. Keeping the old gate can
+    // send a cart right through its building to a road on the opposite side.
+    let inside = contact(path[0], from).ok_or("no loading edge")?;
+    let face = [0, 1].map(|i| (inside[i] + path[0][i]) / 2);
+    way.clear();
+    way.push(centre(face));
     way.push(centre(path[0]));
     for triple in path.windows(3) {
         if triple[0][0] != triple[2][0] && triple[0][1] != triple[2][1] {
@@ -110,7 +140,7 @@ pub(super) fn check(
             objects.push(next);
             next += one.len();
             let stand = one.first()?;
-            Ground::of(&Markers::read(&stand.cfg, game), Some(BUILDS), stand)
+            plot(stand, game)
         })
         .collect();
     for trip in trips.iter_mut() {
@@ -118,12 +148,19 @@ pub(super) fn check(
         let ways = std::mem::take(&mut trip.ways);
         let targets = std::mem::take(&mut trip.to);
         for (mut way, to) in ways.into_iter().zip(targets) {
-            let check = match (bounds, plots[trip.from], plots[to]) {
+            let check = match (bounds, &plots[trip.from], &plots[to]) {
                 (Some((limit, cost)), Some(a), Some(b)) => {
                     way_within(tiles, [a, b], &mut way, limit, cost)
                 }
                 _ => Err("UNKNOWN producer reach, street cost or plot".to_string()),
             };
+            // A single cart returns to its loading point before the next leg.
+            let check = check.and_then(|()| {
+                if trip.ways.first().is_some_and(|prev| prev.first() != way.first()) {
+                    return Err("preview trips need different loading points".to_string());
+                }
+                Ok(())
+            });
             match check {
                 Ok(()) => {
                     trip.ways.push(way);
@@ -145,14 +182,14 @@ mod tests {
 
     #[test]
     fn the_first_tile_is_free_and_the_limit_is_inclusive() {
-        let left = Ground { x: [0., 1.], z: [0., 1.] };
-        let right = Ground { x: [5., 6.], ..left };
+        let left = &Plot::from([[2, 2]]);
+        let right = &Plot::from([[22, 2]]);
         let roads: Tiles = (1..5).map(|i| ([i * STEP + 2, 2], 1)).collect();
         let mut way = vec![[0.5, 0.5], [1.5, 0.5], [1.5, 1.5], [4.5, 1.5], [4.5, 0.5]];
         assert!(way_within(&roads, [left, right], &mut way, 35, 12).is_err());
         // A long detour is replaced by the shorter route on the laid roads.
         way_within(&roads, [left, right], &mut way, 36, 12).unwrap();
-        assert_eq!(way, [[0.5, 0.5], [1.5, 0.5], [4.5, 0.5]]);
+        assert_eq!(way, [[1., 0.5], [1.5, 0.5], [4.5, 0.5]]);
         assert!(way_within(&roads, [left, right], &mut way, 24, 8).is_ok());
         assert!(way_within(&roads, [left, right], &mut way, 0, 12).is_ok());
         let mut broken = roads;
@@ -161,9 +198,22 @@ mod tests {
     }
 
     #[test]
+    fn loading_edge_follows_the_chosen_road_and_respects_notches() {
+        let plot = Plot::from([[2, 2], [2, 6], [2, 10], [6, 2], [10, 2]]);
+        assert_eq!(contact([14, 10], &plot), None);
+        assert_eq!(contact([6, 10], &plot), Some([2, 10]));
+        assert_eq!(contact([2, 6], &plot), None);
+        let dest = Plot::from([[14, 10]]);
+        let roads = Tiles::from([([6, 10], 1), ([10, 10], 1)]);
+        let mut way = vec![[0., 2.5], [-0.5, 2.5], [2.5, 2.5]];
+        way_within(&roads, [&plot, &dest], &mut way, 12, 12).unwrap();
+        assert_eq!(way, [[1., 2.5], [1.5, 2.5], [2.5, 2.5]]);
+    }
+
+    #[test]
     fn a_shared_road_tile_costs_nothing_but_a_corner_is_not_an_entrance() {
-        let left = Ground { x: [0., 1.], z: [0., 1.] };
-        let right = Ground { x: [2., 3.], ..left };
+        let left = &Plot::from([[2, 2]]);
+        let right = &Plot::from([[10, 2]]);
         assert!(shortest(&Tiles::from([([6, 6], 1)]), left, right).is_none());
         assert_eq!(shortest(&Tiles::from([([6, 2], 1)]), left, right), Some(vec![[6, 2]]));
     }

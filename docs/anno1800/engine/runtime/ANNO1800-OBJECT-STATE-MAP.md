@@ -4988,15 +4988,16 @@ building has stock, workers, power, a free ramp or permission to trade.
    plot to any side of the destination, excluding corner contacts. The
    full rectangle ring uses floor/ceil as in `0x141fadd20..45` (E8 23 D2
    C5 02 then E8 AB E4 9E 02), after the full-shape test at `0x141fad860`
-   (80 7B 2C 00). The viewer takes the bounding rectangle of BuildBlocker.
+   (80 7B 2C 00). The initial viewer check took the bounding rectangle
+   of BuildBlocker. See the contact correction below.
    It keeps a valid original way, otherwise tries the shortest laid street.
    An excessive cost, missing link or missing data is shown in Info.
-   This does not replace an island path planner. Irregular mask cells, extra
+   This does not replace an island path planner. Inexact masks, extra
    linked slot rings, alternate suppliers, mixed roads, terrain, preexisting
    cache entries and order scheduling remain outside this preview.
    Anno 117 and train routing do not use this filter.
 
-**Installed CPU check, 2027-01-01.** On the automatic chain path
+**Initial installed CPU check, 2027-01-01.** On the automatic chain path
 `Chains::whole_with` → `chain_scene::with_streets`, count stands including
 modules, the final road tiles, and the animated carts (`goes`). Excluded
 pairs and carts count different things. A single cart can visit multiple
@@ -5035,6 +5036,43 @@ of the two brass smelteries 1010282 has zero. That prevents four incoming
 and two outgoing trips. The earlier route builder takes the nearest
 street even when it does not touch the building. The reach check reports
 this gap without adding streets or moving the buildings.
+
+**Contact correction, shows (Codex desktop, Astra, Extra High), 2027-01-01.**
+At 067ebf48, instrumenting the reroute branch in those 13 CPU cases
+found 6 reroutes out of 106 supplier/receiver pairs, all in Toys.
+In both settings the supplier GUIDs were 1010331, 101270 and 135134.
+Every reroute retained a parking point inside the original rectangle.
+For 1010331 the first road centre moved from (8.5, −21.5) to
+(11.5, −21.5), leaving the segment from (8.384312, −23.0312121)
+inside the building for part of its length. Iron and coal mines in the
+same test set have 34 BuildBlocker cells inside a 40-cell rectangle.
+
+The preview now checks side contact with the actual tiles returned by
+`footprints::Ground` for exact masks, transformed like the scene and
+rounded to the same quarter units as the painted street. This avoids
+expanding a saved near-integer edge to an extra row via floor or ceil.
+Inexact or misaligned masks give UNKNOWN. A redirected preview starts
+at the midpoint of the edge between its first road cell and a touching
+source cell. The old gate is removed. A cart cannot jump between two
+different loading points on successive trips. The viewer reports the
+omitted leg if it cannot share a start. This is a viewer animation
+choice. The original game's gate selection remains UNKNOWN.
+
+Repeating the 13 layouts leaves **4 reroutes of 106 pairs**, all in
+Toys (1010331 and 135134 with bonuses both off and on). All four first
+segments run half a tile from the shared edge to the adjacent street
+centre. The probe asserted that the source mask contains the inside cell
+and excludes the road cell. No differing loading points or unknown masks
+were reported. This checks the planned way before lane offset and vehicle
+animation, with zero islands and no rendering.
+
+**Correction to the initial table.** Both Toys settings now show 8 carts,
+5 pairs over cost and 1 disconnected pair. The first corn supplier had
+an upper edge at z = −1.9999999185. Rounding outward used −1 and falsely
+accepted z = −0.5 as adjacent. Its real plot needs 408 against 387.
+The other corn supplier needs 696 instead of 660. Other cart counts are
+unchanged. Over-limit costs for Violins are 696 and 636. Typewriters
+costs are 744, 756 and 624 with bonuses off, 828 and 852 with them on.
 
 
 Read 2026-12-30 in the installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800`, `short`/`code`/`bytes`/`callers`/`about`) and shipped data via `about` of the tags. **Anno 1800 only; nothing here is taken from Anno 117.** Evidence labels: PROVEN unless marked. Scratch: `C:/Users/vadim/AppData/Local/Temp/opencode/ds/data/job227d/` (short dumps).
