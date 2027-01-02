@@ -83,7 +83,7 @@ impl Programs {
     /// How the add-on stands, and in which colour.
     pub fn addon(&self, theme: &Theme) -> (String, u32) {
         if self.places[0].is_none() {
-            return ("Launch Blender to open the download page.".into(), theme.warns);
+            return ("Choose “Launch Blender” for download options.".into(), theme.warns);
         }
         let version = self.places[0].as_deref().and_then(version).unwrap_or_default();
         let own = match self.addon {
@@ -484,7 +484,7 @@ mod tests {
         assert_eq!(own.lacks().as_deref(), Some("texconv"));
         own.places[2] = Some("texconv.exe".into());
         assert_eq!(own.lacks(), None);
-        assert_eq!(own.addon(&THEMES[0]).0, "Launch Blender to open the download page.");
+        assert_eq!(own.addon(&THEMES[0]).0, "Choose “Launch Blender” for download options.");
         own.places[0] = Some(r"C:\Blender Foundation\Blender 5.3\blender.exe".into());
         assert_eq!(own.addon(&THEMES[0]).0, "Add-on checked at Blender startup");
         own.addon = Some(Addon::Current);

@@ -232,12 +232,15 @@ impl State {
         let all = lines.len();
         lines.truncate(LACKS);
         if all > LACKS {
-            lines.push(format!("… {} more lines: More > Debug report", thousands(all - LACKS)));
+            lines.push(format!(
+                "… {} more lines: Asset > Inspect > Asset diagnostics",
+                thousands(all - LACKS)
+            ));
         }
         if works.is_stopped() {
             let seconds = LONGEST.as_secs();
             lines.push(format!(
-                "… not all of it: it took more than {seconds} s (More > Debug report)"
+                "… analysis exceeded {seconds} s (Asset > Inspect > Asset diagnostics)"
             ));
         }
         lines
