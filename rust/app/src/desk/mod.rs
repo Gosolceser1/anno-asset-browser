@@ -684,6 +684,10 @@ pub struct Desk {
 /// settings name counts all the same.
 const NO_GAMES: &str = "--no-games";
 
+fn random_shows(kept: &Kept) -> bool {
+    kept.get(SURPRISE) == Some("on")
+}
+
 /// Where the games are: first what the user chose, then what the launchers say. The first one of
 /// each game is the one that is read.
 fn installed(kept: &Kept) -> Vec<(Which, PathBuf)> {
@@ -882,9 +886,7 @@ impl Desk {
         let mut wishes = Wishes::default();
         let look = LOOKS.iter().find(|own| Some(own.0) == kept.get(GRID));
         let is_marked = kept.get(PLOT) != Some("off");
-        // A test looks at the object itself, unless its settings say otherwise.
-        let is_test = std::env::args().any(|own| own == "--test" || own == "--tour");
-        let surprises = kept.get(SURPRISE).map_or(!is_test, |own| own == "on");
+        let surprises = random_shows(&kept);
         let has_land = kept.get(LAND) != Some("off");
         HAS_LAND.store(has_land, Relaxed);
         let choices = [Sees::Plot(is_marked), Sees::Land(has_land), Sees::Surprise(surprises)];
@@ -5658,4 +5660,19 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         _ => return unsafe { DefWindowProcW(window, kind, word, long) },
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn random_shows_require_a_saved_opt_in_for_every_launch_mode() {
+        let mut kept = Kept::default();
+        assert!(!random_shows(&kept));
+        for (choice, expected) in [("on", true), ("off", false), ("unknown", false)] {
+            kept.set(SURPRISE, choice).unwrap();
+            assert_eq!(random_shows(&kept), expected);
+        }
+    }
 }
