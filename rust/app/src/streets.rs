@@ -19,11 +19,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use anno_files::catalogue::sources;
 use anno_files::cfg::{Node, Place};
 use anno_files::game::{Game, Which};
+use anno_files::markers::Markers;
 use anno_files::material::{self, Material};
 use anno_files::mounts::Mount;
 use anno_files::quay_1800::streets as streets_1800;
 use anno_files::rdm::{self, Mesh};
-use anno_files::scene::Joins;
+use anno_files::scene::{Joins, Stand};
 use anno_files::street_bend::Bend;
 use anno_files::streets_117::{self, Link};
 
@@ -41,9 +42,113 @@ pub fn joins_of(tiles: &Tiles) -> Joins {
     tiles.keys().flat_map(beside).filter(|own| tiles.contains_key(&own[1])).collect()
 }
 
+/// Scene rail decals include the connection under the building. They never become
+/// painted streets in the scene file. See ground-water-and-placement.md.
+pub struct Tracks {
+    pub tiles: Tiles,
+    pub joins: Joins,
+}
+
+/// World space in the game has positive map coordinates. Recover the tile there
+/// before mirroring X. A negative scene coordinate must round down, not toward zero.
+fn rail_tile(first: [i64; 2], stand: &Stand, position: [f64; 3]) -> [i64; 2] {
+    let mut place = stand.place();
+    place.then(Place { position, ..Place::default() });
+    let [x, _, z] = place.position;
+    let delta = |v: f64| (v + 0.5).floor() as i64 * TILE;
+    let [a, b] = first;
+    [a - delta(x + a as f64 / 4.0), b + delta(z - b as f64 / 4.0)]
+}
+
+impl Tracks {
+    /// Only a real rail edge at the named exit can connect an internal segment.
+    /// Keep parallel tracks separate, including tracks beside the inside of the plot.
+    fn connect(
+        &mut self,
+        base: [i64; 2],
+        exit: [i64; 2],
+        rail: i64,
+        outside: &BTreeSet<[i64; 2]>,
+    ) -> bool {
+        let axis = match (base[0] == exit[0], base[1] == exit[1]) {
+            (true, false) => 1,
+            (false, true) => 0,
+            _ => return false,
+        };
+        if !outside.contains(&exit) {
+            return false;
+        }
+        let step = if exit[axis] < base[axis] { TILE } else { -TILE };
+        let mut here = exit;
+        let mut route = Vec::new();
+        while here != base {
+            let mut next = here;
+            next[axis] += step;
+            if self.tiles.get(&next).is_some_and(|own| *own != rail) {
+                return false;
+            }
+            route.push([here, next]);
+            here = next;
+        }
+        for pair in route {
+            self.tiles.insert(pair[1], rail);
+            self.joins.insert(pair);
+        }
+        true
+    }
+}
+
+pub fn tracks(
+    own: &streets_1800::Streets,
+    stands: &[Stand],
+    tiles: &Tiles,
+    joins: Option<&Joins>,
+    game: &Game,
+) -> Option<Tracks> {
+    if game.which != Which::Anno1800 || !tiles.values().any(|&guid| own.is_rail(guid)) {
+        return None;
+    }
+    let first = *tiles.keys().next()?;
+    let mut found =
+        Tracks { tiles: tiles.clone(), joins: joins.cloned().unwrap_or_else(|| joins_of(tiles)) };
+    let Some((base, names)) = &own.sockets else {
+        crate::window::say("NOT FOUND: the building rail dummy names");
+        return Some(found);
+    };
+    let track = |key: &[i64; 2]| tiles.get(key).is_some_and(|&guid| own.is_rail(guid));
+    let adjacent = |[a, b]: &[[i64; 2]; 2]| {
+        matches!((a[0].abs_diff(b[0]), a[1].abs_diff(b[1])),
+            (0, n) | (n, 0) if n == TILE as u64)
+    };
+    found.joins.retain(|pair| adjacent(pair) && pair.iter().all(track));
+    let outside = found.joins.iter().flatten().copied().collect();
+    for stand in stands {
+        let markers = Markers::read(&stand.cfg, game);
+        let at = |name: &str| {
+            let mark = markers.boxes.iter().find(|m| m.kind == "Dummy" && m.name == name)?;
+            if !mark.place.iter().all(|v| v.is_finite()) {
+                return None;
+            }
+            Some(rail_tile(first, stand, mark.place))
+        };
+        let Some(anchor) = at(base) else { continue };
+        for name in names {
+            let Some(exit) = at(name) else { break };
+            let Some(&guid) = tiles.get(&exit).filter(|&&guid| own.is_rail(guid)) else {
+                continue;
+            };
+            if !own.plain_rail(guid).is_some_and(|rail| found.connect(anchor, exit, rail, &outside))
+            {
+                crate::window::say(&format!("NOT DRAWN: {} {name} rail link", stand.cfg));
+            }
+        }
+    }
+    Some(found)
+}
+
 /// All streets of a game.
 pub enum Streets {
-    Anno1800(streets_1800::Streets),
+    Anno1800(Box<streets_1800::Streets>),
     Anno117(streets_117::Streets),
 }
 
@@ -188,7 +293,9 @@ impl Streets {
     pub fn read(game: &Game) -> Result<Self, String> {
         let text = game.bytes(sources(game.which).assets).map_err(|why| why.to_string())?;
         let own = match game.which {
-            Which::Anno1800 => streets_1800::Streets::read(&text, game).map(Self::Anno1800),
+            Which::Anno1800 => {
+                streets_1800::Streets::read(&text, game).map(Box::new).map(Self::Anno1800)
+            }
             Which::Anno117 => streets_117::Streets::read(&text, game).map(Self::Anno117),
         };
         own.ok_or_else(|| "the streets of the game".into())
@@ -314,6 +421,76 @@ fn flat(way: streets_1800::Way, off: [f64; 2], game: &Game) -> Laid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rail_exits_turn_on_the_same_shifted_grid_as_the_streets() {
+        let first = [-21, 17];
+        for (turn, expected) in [(0., [0, 12]), (90., [12, 0]), (180., [0, -12]), (270., [-12, 0])]
+        {
+            let stand = Stand { x: -1.25, z: -0.75, turn, ..Stand::default() };
+            let [x, z] = rail_tile(first, &stand, [0., 0., 3.]);
+            assert_eq!([x + 5, z + 3], expected);
+        }
+    }
+
+    #[test]
+    fn a_side_track_and_a_removed_exit_do_not_create_a_rail_link() {
+        let exit = [2, 14];
+        let next = [2, 18];
+        let base = [2, 2];
+        let tiles: Tiles = [(exit, 1), (next, 1), ([6, 6], 1), ([6, 10], 1)].into();
+        let joins: Joins = [[[6, 6], [6, 10]]].into();
+        let mut own = Tracks { tiles: tiles.clone(), joins: joins.clone() };
+        assert!(!own.connect(base, exit, 1, &BTreeSet::new()));
+        assert!(!own.connect(base, [6, 10], 1, &[[6, 10]].into()));
+        assert_eq!(own.tiles, tiles);
+        own.joins.insert([exit, next]);
+        assert!(own.connect(base, exit, 1, &[exit, next].into()));
+        assert_eq!(own.joins.len(), 5);
+        assert_eq!(own.tiles.len(), 7);
+        assert!(own.joins.contains(&[[2, 6], base]));
+        assert!(own.joins.iter().all(|[a, b]| a[0] == b[0]));
+    }
+
+    #[test]
+    #[ignore = "needs installed Anno 1800"]
+    fn the_harbour_and_refinery_extend_only_a_connected_rail() {
+        use anno_files::whole_chain::Chains;
+        let game = Game::open(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
+        let Streets::Anno1800(own) = Streets::read(&game).unwrap() else { panic!() };
+        let chains = Chains::read(&game).unwrap();
+        let chain = chains.whole(500506).unwrap();
+        let stand = |guid| {
+            let stage = chain.stages.iter().find(|s| s.building.guid == guid).unwrap();
+            Stand { cfg: stage.look.unwrap().into(), ..Stand::default() }
+        };
+        for (guid, from, next, inner) in [
+            (101331, [0, 12], [0, 16], 3),
+            (101331, [0, -12], [0, -16], 3),
+            (100780, [0, -12], [0, -16], 3),
+            (100783, [10, 0], [14, 0], 4),
+            (100784, [10, 0], [14, 0], 0),
+        ] {
+            for turn in [0., 90., 180., 270.] {
+                let mut site = stand(guid);
+                site.turn = turn;
+                let rotated = |[x, z]: [i64; 2]| {
+                    let (s, c) = turn.to_radians().sin_cos();
+                    let (x, z) = (x as f64, z as f64);
+                    [(x * c + z * s).round() as i64, (z * c - x * s).round() as i64]
+                };
+                let tiles: Tiles = [from, next].map(|t| (rotated(t), 1010136)).into();
+                let run =
+                    |sites: &[Stand], joins| tracks(&own, sites, &tiles, joins, &game).unwrap();
+                let laid = run(std::slice::from_ref(&site), None);
+                assert_eq!(laid.tiles.len(), 2 + inner, "{guid} {turn}");
+                assert_eq!(laid.joins.len(), 1 + inner);
+                let none = Joins::new();
+                assert_eq!(run(&[site], Some(&none)).tiles, tiles);
+                assert_eq!(run(&[], None).tiles, tiles);
+            }
+        }
+    }
 
     /// A tile turned by quarters is the unturned one turned against the clock from above, x to the right and z up.
     #[test]

@@ -358,7 +358,8 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             for (at, age) in own.ages {
                 starts[at] = Some(-age);
             }
-            shelf.edited_scene(&own.stands, (&own.streets, &own.trees), &starts, &[], picks)
+            let floor = (&own.streets, &own.trees, own.joins.as_ref());
+            shelf.edited_scene(&own.stands, floor, &starts, &[], picks)
         }
         _ => Ok(stand_in::model()),
     }
