@@ -1144,6 +1144,38 @@ the LOD ladder `+0xc0…+0xe0`; the slot itself is read at `0x141da0fe5` (Object
 
 #### 3.9.1 Texture → which `_N.dds` is loaded
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01, Anno 1800.
+Installed main assets.xml in data33.rda gives `[Options Texture]`, headline 10221
+(Texture Quality), infotip 501606, restart 1. Entries 10174/10175/10176 are Low/Medium/High.
+
+1. PROVEN. The applier at `0x141c3587f–88b` takes signed min(input dword at +0x1c, 2)
+   and copies it at `0x141c35968–96b` to +0x5c. Confirmed the three stores below.
+   Negative input reaching this switch skips all stores. The change flag depends on
+   the old and new first size differing.
+2. Address precision for the earlier text and C7. `0x141ebc2df` tests flag 0x40 at
+   settings +0x1b0 and skips this update when clear. The actual load of +0x180
+   and write to manager +0x48 are `0x141ebc2ff–305` (`8B 88 80 01 00 00 41 89 4E 48`).
+   The calls at `0x141ebc3cb/3dd` and `0x141ec0f99/fb0` choose between the same two
+   functions. Confirmed the gates below at `0x141ebc390–3b3` and `0x141ec0f5f–f82`.
+3. WRONG to identify `0x141ec1810` below as the start of the settings route.
+   The two route entries are `0x141ec1750` and `0x141ec1830`. Both test the byte
+   mask below at `0x141ec177b` and `0x141ec1877`. Confirmed the downward search
+   for the first nonzero byte at asset +0x38 + index, with indices limited to 0…4.
+   Find the filename formatter from `%ls_%u.dds` at `0x141ec1297`.
+   The pseudocode below covers the first selection only. The settings route also
+   initializes a second candidate to 2 at `0x141ec1891`. Each failed first probe
+   copies its decremented index to that candidate at `0x141ec18b4–b9`. After a
+   successful first selection the second loop at `0x141ec1920–941` reuses the first
+   path on equal indices or can format another available size at `0x141ec19ae`.
+   For example, if High finds both 0 and 2 immediately, these are distinct paths.
+   UNKNOWN here which path is resident for a given frame, and the mask's origin.
+
+Viewer. `rust/files/src/coarser.rs` reads the three immediate values. Both
+`rust/app/src/early_pictures.rs` and `shipped.rs` apply that first search to
+`_0.dds` names. They retain the original name if no other candidate exists.
+The reader also returns 0 if the executable read fails. The engine gates, second
+path and residency changes are missing from this selection. No visual parity claim.
+
 ```
 141c359bc  MOV EDX,dword ptr [RBX + 0x5c]        ; the Texture tier (0..2)
 141c359bf  MOV EAX,dword ptr [RBX + 0x180]       ; old value, for the change test
