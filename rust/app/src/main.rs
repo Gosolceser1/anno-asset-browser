@@ -47,8 +47,8 @@ mod clock;
 mod cloth;
 mod cloud;
 mod cloudy;
-mod collider;
 mod collapsing;
+mod collider;
 mod colors;
 mod cuts;
 mod daylight;
@@ -150,9 +150,9 @@ mod slicing;
 mod slow_sounds;
 mod small;
 mod smoke;
+mod smolders;
 #[cfg(test)]
 mod smooth;
-mod smolders;
 mod sounding;
 mod speed;
 mod splashes;
@@ -189,7 +189,6 @@ mod window;
 mod wishes;
 mod woodcutters;
 
-use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::mpsc;
@@ -310,15 +309,16 @@ pub fn stays(what: &str) -> bool {
 }
 
 /// What is to be seen.
-fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
-    let mut words = told("--model");
-    match (words.next(), words.next()) {
-        (Some(folder), Some(name)) => {
-            let name = modded::laid(Path::new(&folder), name)?;
+fn chosen(
+    known: &mut Option<shelf::Shelf>,
+    request: Option<&(PathBuf, String)>,
+) -> Result<model::Model, String> {
+    match request {
+        Some((folder, name)) => {
             let shelf = match known {
                 Some(own) => own,
                 None => {
-                    let own = known.insert(shelf::Shelf::read(Path::new(&folder))?);
+                    let own = known.insert(shelf::Shelf::read(folder)?);
                     modded::tells(&own.game);
                     own
                 }
@@ -343,16 +343,16 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             }
             // With what was built for it.
             if std::env::args().any(|own| own == "--fields") {
-                return fields::opened(shelf, &name, picks);
+                return fields::opened(shelf, name, picks);
             }
             // With the ground that it works on; a scene brings its trees by itself.
             if area && !name.ends_with(scene::SUFFIX) {
-                return areas::opened(shelf, &name, picks);
+                return areas::opened(shelf, name, picks);
             }
             if !name.ends_with(scene::SUFFIX) {
-                return shelf.model(&name, picks);
+                return shelf.model(name, picks);
             }
-            let text = std::fs::read_to_string(&name).map_err(|why| format!("{name}: {why}"))?;
+            let text = std::fs::read_to_string(name).map_err(|why| format!("{name}: {why}"))?;
             let own = scene::Kept::read(&text)?;
             let mut starts = vec![None; own.stands.len()];
             for (at, age) in own.ages {
@@ -361,7 +361,7 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             let floor = (&own.streets, &own.trees, own.joins.as_ref());
             shelf.edited_scene(&own.stands, floor, &starts, &[], picks)
         }
-        _ => Ok(stand_in::model()),
+        None => Ok(stand_in::model()),
     }
 }
 
@@ -370,7 +370,7 @@ fn run(checks: bool) -> Result<String, String> {
     let (tell, told) = mpsc::channel();
     // The desk is the window with the list beside the picture; a check has none.
     let test = if checks { None } else { test_place::Place::wanted() };
-    modded::asks_early();
+    let request = modded::asks_early();
     let desk = if checks { None } else { Some(desk::Desk::open(tell.clone())?) };
     let window = Window::open(tell, desk.as_ref().map(desk::Desk::window))?;
     let place = window.place();
@@ -386,15 +386,16 @@ fn run(checks: bool) -> Result<String, String> {
         .spawn(move || {
             // The window goes when this thread ends, however it ends.
             let _closes = window::Closes(place);
+            let request = request?;
             let mut shelf = None;
             if checks {
                 return check::check(place, || {
-                    let mut own = chosen(&mut shelf)?;
+                    let mut own = chosen(&mut shelf, request.as_ref())?;
                     style_view::told(shelf.as_ref(), &mut own)?;
                     Ok(own)
                 });
             }
-            let model = chosen(&mut shelf)?;
+            let model = chosen(&mut shelf, request.as_ref())?;
             drop(shelf); // the window reads its own
             let says = |what| reporter.iter().for_each(|own| own.says(String::clone(&what)));
             let measured = |own: [String; 2]| {
