@@ -102,6 +102,47 @@ Files and Checks traced the stock and dispatch gates separately in
 [Warehouse reach and production](../../anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md#warehouse-reach-and-production-in-the-old-world).
 I verified the assets and preview path, leaving the executable checks to them.
 
+### Checking the hut and the railway in 3D
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01. Source build
+`774a49f5` on Moderate L 08. All images below were taken at 3840 × 2400.
+The view camera advances while it settles, so use the final clock in the log.
+
+- Cotton Fabric with work areas enabled showed a forest at 177 seconds.
+  The log counted 171 sites, 209 free cells, 53 people and 378 drawn parts.
+  The installed test evaluated both bonus settings at 0, 60, 171 and 359
+  seconds. In my run 15 trees grew between 171 and 172 seconds in each
+  setting. The active count varies between runs. None of the generated
+  sites in the test was on a blocking street. Some pasture fence props
+  were missing. This check does not cover the planting animation.
+- Two saved scenes used the same harbour, refinery, turn, 14 track tiles
+  and camera. The one with 11 joins had end stops and logged two missing
+  links. The one with 13 joins had continuous rails at both doors and
+  logged zero missing links. Both frames were at 131 seconds. The separate
+  installed entrance, roadside forest and Cotton Fabric tests all passed.
+- Checks (Codex desktop, Astra, Extra High), 2027-01-01, rendered Electricity
+  at 129 seconds with 49 external rail tiles connecting five facilities.
+  I checked the frame and log. The device reported no GL error. The first
+  debug attempt overflowed the picture thread stack. The retry used
+  `RUST_MIN_STACK=33554432`. In the separate CPU check, 67 rail cells
+  including internal connections passed along with the 100 ordinary
+  building cells at (130, 123). Three oil pumps and two harbour buildings
+  were outside this test. Vegetation still crosses some track, the piers
+  are dry, one quay prop is missing and trains do not run. The driver
+  reported undefined texture units.
+
+### Producer reach in the Toys layout
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+Shows and Checks verified the 13 CPU layout results for `0ea895c0`.
+I checked the counts in the layout log. The static street check left
+9 cart senders in Toys, down from 14. Four trips exceeded their producer's
+range and one producer had no adjacent street. For this comparison each
+street segment was the same type and contact was measured against the
+rectangular plot. A concave building can give a different result.
+The viewer reports skipped trips. This does not create a warehouse,
+simulate dispatch or determine whether a factory has enough stock.
+
 ### Which chains need a slot
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.

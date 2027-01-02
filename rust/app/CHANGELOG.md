@@ -19,6 +19,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   that could not be read.
 
 ### Changed
+- In automatic Anno 1800 layouts, a cart needs a road within its producer's
+  reach. The viewer tries a shorter connection and reports missing trips
+  in Info. This check uses rectangular plots and one road type.
 - In Anno 1800 Build mode, a newly placed woodcutter now starts with clear
   ground. Trees appear as time passes. Saving the scene keeps their age.
 - Anno 1800 production chains with working woods open with the trees

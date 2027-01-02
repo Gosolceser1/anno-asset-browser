@@ -148,6 +148,16 @@ exact runtime variant and effort unknown. Earlier assignments stay open.
   Drawing checks the combined Electricity layout and three more chains.
   Files checks authored mountain and cave partners. Shows checks
   producer reach in Toys. Verify the combined output in the viewer.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved the
+  authored work area lookup `000052fb`. Main independently found 57 matches
+  among 60 coal and iron requests on two islands. Live ore assignment,
+  occupancy and drawing the slot together with its terrain remain open.
+- [>] Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01, and
+  Checks (Codex desktop, Astra, Extra High), 2027-01-01, checked the
+  [hut and railway in 3D](../fixes/ground-water-and-placement.md#checking-the-hut-and-the-railway-in-3d).
+  Checks approved `0ea895c0` for uniform roads with rectangular plots.
+  Shows checks shortened routes. Files checks sparse construction grids
+  and Drawing checks the large Toys layout on its own region's islands.
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.
