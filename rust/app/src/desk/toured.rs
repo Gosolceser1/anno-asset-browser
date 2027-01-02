@@ -412,6 +412,8 @@ const VIEWER_NAMES: &[(&str, &str)] = &[
     ("Load…", "Load scene…"),
     ("Clear", "Clear scene"),
     ("Still picture", "Blender render"),
+    ("Live 3D", "3D"),
+    ("Live 3D", "3D (effects)"),
     ("More ▾", "Asset ▾"),
     ("Light ▾", "Lighting ▾"),
     ("Show ▾", "Shows ▾"),
@@ -1152,6 +1154,9 @@ mod tests {
             }
         }
         assert!(!button_match("Assets", "Show in Assets"));
+        assert!(button_match("3D", "Live 3D"));
+        assert!(button_match("3D (effects)", "Live 3D"));
+        assert!(!button_match("Blender render", "Live 3D"));
         assert!(button_match("Find in Assets", "Show in Assets"));
         assert!(button_match("Find patch changes", "In patches"));
         assert!(!button_match("Asset list", "Asset"));
