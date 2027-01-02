@@ -51,13 +51,31 @@ pub struct Tracks {
 
 /// World space in the game has positive map coordinates. Recover the tile there
 /// before mirroring X. A negative scene coordinate must round down, not toward zero.
-fn rail_tile(first: [i64; 2], stand: &Stand, position: [f64; 3]) -> [i64; 2] {
+fn rail_tile(first: [i64; 2], stand: &Stand, position: [f64; 3]) -> Option<[i64; 2]> {
     let mut place = stand.place();
     place.then(Place { position, ..Place::default() });
     let [x, _, z] = place.position;
-    let delta = |v: f64| (v + 0.5).floor() as i64 * TILE;
+    // The street reader indexes tiles with i32. Avoid saturating float casts.
+    let delta = |v: f64| {
+        let n = (v + 0.5).floor();
+        (f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&n).then(|| n as i64 * TILE)
+    };
     let [a, b] = first;
-    [a - delta(x + a as f64 / 4.0), b + delta(z - b as f64 / 4.0)]
+    Some([a.checked_sub(delta(x + a as f64 / 4.0)?)?, b.checked_add(delta(z - b as f64 / 4.0)?)?])
+}
+
+/// Bound the inner segment to the actual plot before allocating any tiles.
+fn rail_bounds(first: [i64; 2], stand: &Stand, markers: &Markers) -> Option<[[i64; 2]; 2]> {
+    let mut points = markers.of_kind(anno_files::markers::BUILDS).flatten();
+    let tile = |&[x, z]: &[f64; 2]| rail_tile(first, stand, [x, 0., z]);
+    let mut bounds = [tile(points.next()?)?; 2];
+    for p in points {
+        for (axis, n) in tile(p)?.into_iter().enumerate() {
+            bounds[0][axis] = bounds[0][axis].min(n);
+            bounds[1][axis] = bounds[1][axis].max(n);
+        }
+    }
+    Some(bounds)
 }
 
 impl Tracks {
@@ -69,19 +87,27 @@ impl Tracks {
         exit: [i64; 2],
         rail: i64,
         outside: &BTreeSet<[i64; 2]>,
+        [low, high]: [[i64; 2]; 2],
     ) -> bool {
         let axis = match (base[0] == exit[0], base[1] == exit[1]) {
             (true, false) => 1,
             (false, true) => 0,
             _ => return false,
         };
-        if !outside.contains(&exit) {
+        let distance = base[axis].abs_diff(exit[axis]);
+        let in_plot = |point: [i64; 2]| (0..2).all(|i| (low[i]..=high[i]).contains(&point[i]));
+        if !outside.contains(&exit) || !distance.is_multiple_of(TILE as u64) || !in_plot(base) {
             return false;
         }
         let step = if exit[axis] < base[axis] { TILE } else { -TILE };
+        let mut inside = exit;
+        inside[axis] += step;
+        if !in_plot(inside) {
+            return false;
+        }
         let mut here = exit;
         let mut route = Vec::new();
-        while here != base {
+        for _ in 0..distance / TILE as u64 {
             let mut next = here;
             next[axis] += step;
             if self.tiles.get(&next).is_some_and(|own| *own != rail) {
@@ -129,15 +155,25 @@ pub fn tracks(
             if !mark.place.iter().all(|v| v.is_finite()) {
                 return None;
             }
-            Some(rail_tile(first, stand, mark.place))
+            let tile = rail_tile(first, stand, mark.place);
+            if tile.is_none() {
+                crate::window::say(&format!("NOT DRAWN: {} invalid rail marker {name}", stand.cfg));
+            }
+            tile
         };
         let Some(anchor) = at(base) else { continue };
+        let Some(bounds) = rail_bounds(first, stand, &markers) else {
+            crate::window::say(&format!("NOT FOUND: {} rail plot bounds", stand.cfg));
+            continue;
+        };
         for name in names {
             let Some(exit) = at(name) else { break };
             let Some(&guid) = tiles.get(&exit).filter(|&&guid| own.is_rail(guid)) else {
                 continue;
             };
-            if !own.plain_rail(guid).is_some_and(|rail| found.connect(anchor, exit, rail, &outside))
+            if !own
+                .plain_rail(guid)
+                .is_some_and(|rail| found.connect(anchor, exit, rail, &outside, bounds))
             {
                 crate::window::say(&format!("NOT DRAWN: {} {name} rail link", stand.cfg));
             }
@@ -428,7 +464,7 @@ mod tests {
         for (turn, expected) in [(0., [0, 12]), (90., [12, 0]), (180., [0, -12]), (270., [-12, 0])]
         {
             let stand = Stand { x: -1.25, z: -0.75, turn, ..Stand::default() };
-            let [x, z] = rail_tile(first, &stand, [0., 0., 3.]);
+            let [x, z] = rail_tile(first, &stand, [0., 0., 3.]).unwrap();
             assert_eq!([x + 5, z + 3], expected);
         }
     }
@@ -441,15 +477,37 @@ mod tests {
         let tiles: Tiles = [(exit, 1), (next, 1), ([6, 6], 1), ([6, 10], 1)].into();
         let joins: Joins = [[[6, 6], [6, 10]]].into();
         let mut own = Tracks { tiles: tiles.clone(), joins: joins.clone() };
-        assert!(!own.connect(base, exit, 1, &BTreeSet::new()));
-        assert!(!own.connect(base, [6, 10], 1, &[[6, 10]].into()));
+        let bounds = [base, [6, 10]];
+        assert!(!own.connect(base, exit, 1, &BTreeSet::new(), bounds));
+        assert!(!own.connect(base, [6, 10], 1, &[[6, 10]].into(), bounds));
         assert_eq!(own.tiles, tiles);
         own.joins.insert([exit, next]);
-        assert!(own.connect(base, exit, 1, &[exit, next].into()));
+        assert!(own.connect(base, exit, 1, &[exit, next].into(), bounds));
         assert_eq!(own.joins.len(), 5);
         assert_eq!(own.tiles.len(), 7);
         assert!(own.joins.contains(&[[2, 6], base]));
         assert!(own.joins.iter().all(|[a, b]| a[0] == b[0]));
+    }
+
+    #[test]
+    fn invalid_rail_markers_never_add_a_partial_track() {
+        let stand = Stand::default();
+        for n in [1e30, -1e30, f64::NAN, f64::INFINITY] {
+            assert_eq!(rail_tile([0, 0], &stand, [n, 0., 0.]), None);
+        }
+        let bounds = [[-12, -12], [12, 12]];
+        let tiles = Tiles::from([([0, 4], 7)]);
+        let mut own = Tracks { tiles: tiles.clone(), joins: Joins::new() };
+        for (base, exit) in [
+            ([0, 0], [0, 5]),
+            ([0, 0], [0, 4_000_000_000]),
+            ([0, 4_000_000_000], [0, 0]),
+            ([0, 0], [0, 12]),
+        ] {
+            assert!(!own.connect(base, exit, 1, &[exit].into(), bounds));
+            assert_eq!(own.tiles, tiles);
+            assert!(own.joins.is_empty());
+        }
     }
 
     #[test]
