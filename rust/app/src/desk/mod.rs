@@ -463,6 +463,41 @@ impl<T> ModelRequests<T> {
     }
 }
 
+/// A Blender preview belongs to one mounted source. The job number is
+/// checked in hears_job before a result reaches this cache.
+struct Still<T> {
+    request: Option<(Weak<T>, String)>,
+    ready: Option<(Weak<T>, String, PathBuf)>,
+}
+
+impl<T> Default for Still<T> {
+    fn default() -> Self {
+        Self { request: None, ready: None }
+    }
+}
+
+impl<T> Still<T> {
+    fn request(&mut self, shelf: &Arc<T>, file: &str) {
+        // A failed retry must not hide the last completed render.
+        self.request = Some((Arc::downgrade(shelf), file.into()));
+    }
+
+    fn finish(&mut self, shelf: &Arc<T>, file: &str, picture: PathBuf) -> bool {
+        let same = |(source, path): &mut (Weak<T>, String)| {
+            source.ptr_eq(&Arc::downgrade(shelf)) && path.eq_ignore_ascii_case(file)
+        };
+        let Some((source, file)) = self.request.take_if(same) else { return false };
+        self.ready = Some((source, file, picture));
+        true
+    }
+
+    fn for_asset(&self, shelf: &Arc<T>, file: &str) -> Option<&PathBuf> {
+        let (source, path, picture) = self.ready.as_ref()?;
+        (source.ptr_eq(&Arc::downgrade(shelf)) && path.eq_ignore_ascii_case(file))
+            .then_some(picture)
+    }
+}
+
 struct PreparedModel {
     model: Box<crate::model::Model>,
     plays: Plays,
@@ -564,7 +599,7 @@ struct State {
     /// The pictures of the object are to be seen, and not its model.
     has_images: Cell<bool>,
     /// The picture that Blender made: of which object, and its file; and whether it is on show.
-    still: RefCell<Option<(String, PathBuf)>>,
+    still: RefCell<Still<Shelf>>,
     sees_still: Cell<bool>,
     /// The camera is so far away that nothing of the object is drawn.
     is_gone: Cell<bool>,
@@ -1799,18 +1834,19 @@ impl State {
 
     /// Blender has made a *picture* of the object *file*: it is shown when that is still open.
     fn gets_still(&self, file: String, picture: PathBuf) {
-        let is_open = |own: &Object| own.file.eq_ignore_ascii_case(&file);
-        let is_open = self.object.borrow().as_ref().is_some_and(is_open);
-        self.still.replace(Some((file, picture)));
-        if is_open {
+        let Some(shelf) = self.shelf() else { return };
+        if self.still.borrow_mut().finish(&shelf, &file, picture) {
             self.shows_still();
         }
     }
 
     fn shows_still(&self) {
-        let known = self.still.borrow().clone();
-        let which = self.object.borrow().as_ref().map(|own| (own.which, own.file.clone()));
-        let (Some((_, picture)), Some((which, file))) = (known, which) else { return };
+        let Some(shelf) = self.shelf() else { return };
+        let Some(file) = self.object.borrow().as_ref().map(|own| own.file.clone()) else { return };
+        let Some(picture) = self.still.borrow().for_asset(&shelf, &file).cloned() else {
+            return;
+        };
+        let which = shelf.which();
         if !self.images.shows_still(which, &file, &picture) {
             return self.say(format!("The image cannot be read: {}", picture.display()));
         }
@@ -2240,9 +2276,10 @@ impl State {
         let mut bottom = high;
         if let Some(own) = object {
             let shelf = self.shelf_of(own.which);
-            let icon = shelf.and_then(|shelf| self.icons.give(&shelf, &own.lead.icon, bars::ICON));
+            let icon =
+                shelf.as_ref().and_then(|shelf| self.icons.give(shelf, &own.lead.icon, bars::ICON));
             let still = self.still.borrow();
-            let still = still.as_ref().filter(|known| known.0.eq_ignore_ascii_case(&own.file));
+            let still = shelf.as_ref().and_then(|source| still.for_asset(source, &own.file));
             let still = still.map(|_| self.sees_still.get() && self.sees_pictures());
             let sees_still = still == Some(true);
             let has_images = self.sees_pictures() && !sees_still;
@@ -2875,6 +2912,7 @@ impl State {
         self.has_images.set(false);
         self.has_thumbs.set(false);
         self.sees_still.set(false);
+        self.still.take();
         self.about.forgets();
         self.images.forgets();
         self.texts.forgets();
@@ -6011,6 +6049,67 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blender_stills_belong_to_one_asset_on_one_mounted_shelf() {
+        for (which, other) in [(Which::Anno117, Which::Anno1800), (Which::Anno1800, Which::Anno117)]
+        {
+            let (source, replacement, switched) =
+                (Arc::new(which), Arc::new(which), Arc::new(other));
+            let mut still = Still::default();
+            still.request(&source, "a.cfg");
+            assert!(still.for_asset(&source, "a.cfg").is_none());
+            assert!(!still.finish(&replacement, "a.cfg", "mod.png".into()));
+            assert!(!still.finish(&switched, "a.cfg", "other.png".into()));
+            assert!(!still.finish(&source, "b.cfg", "b.png".into()));
+            assert!(still.finish(&source, "A.cfg", "a.png".into()));
+            assert!(!still.finish(&source, "a.cfg", "duplicate.png".into()));
+            assert!(still.for_asset(&source, "b.cfg").is_none());
+            assert!(still.for_asset(&replacement, "a.cfg").is_none());
+            assert!(still.for_asset(&switched, "a.cfg").is_none());
+            assert_eq!(still.for_asset(&source, "a.cfg"), Some(&PathBuf::from("a.png")));
+            assert_eq!(Arc::strong_count(&source), 1);
+        }
+    }
+
+    #[test]
+    fn closing_and_rendering_the_same_path_again_rejects_the_previous_job() {
+        for which in [Which::Anno117, Which::Anno1800] {
+            let shelf = Arc::new(which);
+            let (news, replies) = mpsc::channel();
+            let jobs = Jobs::default();
+            let begin = || {
+                jobs.starts("render", None, Reporter { news: news.clone(), desk: 0 }, |_| {
+                    Ok(job::End::default())
+                });
+                let News::Job(Word::Ended(number, _)) = replies.recv().unwrap() else { panic!() };
+                number
+            };
+            let mut still = Still::default();
+            still.request(&shelf, "a.cfg");
+            let first = begin();
+            std::mem::take(&mut still);
+            assert!(!still.finish(&shelf, "a.cfg", "old.png".into()));
+            jobs.ends_now();
+            still.request(&shelf, "a.cfg");
+            let second = begin();
+            assert!(!jobs.is_now(first));
+            assert!(jobs.is_now(second));
+            assert!(still.finish(&shelf, "a.cfg", "new.png".into()));
+            jobs.ended(&Ok(job::End::default()));
+            still.request(&shelf, "a.cfg");
+            let failed = begin();
+            assert!(jobs.is_now(failed));
+            jobs.ended(&Err("render failed".into()));
+            assert!(!jobs.runs());
+            assert_eq!(still.for_asset(&shelf, "a.cfg"), Some(&PathBuf::from("new.png")));
+            still.request(&shelf, "a.cfg");
+            let retry = begin();
+            assert!(jobs.is_now(retry));
+            assert!(still.finish(&shelf, "a.cfg", "retry.png".into()));
+            jobs.ends_now();
+        }
+    }
 
     #[test]
     fn a_late_model_cannot_replace_the_selection_after_close_or_back() {
