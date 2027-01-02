@@ -946,13 +946,13 @@ impl Model {
             };
             self.over_time = needs.map_err(why).ok();
         }
-        self.rules = SurfaceRules::read(game);
+        let (rules, water, covers) = game.surfaces();
+        self.rules = rules;
         for own in &self.rules.missing {
             crate::journal::tells(&format!("NOT FOUND: {own}"));
         }
         let told = |why| crate::journal::tells(&format!("NOT FOUND, no water is drawn: {why}"));
-        self.water_shader = WaterShader::read(game).map_err(told).ok();
-        let covers = SurfaceShader::read(game);
+        self.water_shader = water.map_err(told).ok();
         for own in &covers.missing {
             crate::journal::tells(&format!("NOT FOUND, what needs it does nothing: {own}"));
         }

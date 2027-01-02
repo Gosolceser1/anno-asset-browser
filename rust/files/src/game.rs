@@ -21,8 +21,11 @@ use crate::rdp;
 use crate::ruins::{self, Ruin};
 use crate::shaders::Shaders;
 use crate::slots::Slots;
+use crate::surface_rules::SurfaceRules;
+use crate::surface_shader::SurfaceShader;
 use crate::turning::Rules;
 use crate::variants::Variants;
+use crate::water_shader::WaterShader;
 
 /// The program of the game in *folder*.
 pub(crate) fn exe_of(folder: &Path, which: Which) -> PathBuf {
@@ -59,6 +62,7 @@ pub struct Game {
     /// For each file, in lower case, the archive and the entry that the game sees.
     files: HashMap<String, (usize, usize)>,
     shaders: OnceLock<Shaders>,
+    surfaces: OnceLock<(SurfaceRules, WaterShader, SurfaceShader)>,
     unsaid: OnceLock<Unsaid>,
     unsaid_of_lamps: OnceLock<Option<lamps::Unsaid>>,
     variants: OnceLock<Variants>,
@@ -88,6 +92,7 @@ impl Game {
         self.archives = order.iter().filter_map(|&at| own.get_mut(at)?.take()).collect();
         self.archives.extend(own.into_iter().flatten());
         self.files = archive::table(&self.archives);
+        self.surfaces.take();
         self.picked = Mutex::default();
     }
 
@@ -179,6 +184,7 @@ impl Game {
             undone,
             files,
             shaders: OnceLock::new(),
+            surfaces: OnceLock::new(),
             unsaid: OnceLock::new(),
             unsaid_of_lamps: OnceLock::new(),
             variants: OnceLock::new(),
@@ -411,6 +417,26 @@ impl Game {
         self.shaders.get_or_init(|| Shaders::read(self))
     }
 
+    /// A model in hand uses the same shipped shader constants as the scene behind it.
+    /// Retry incomplete reads. Mods can change on disk while the game is open.
+    pub fn surfaces(&self) -> (SurfaceRules, Result<WaterShader, String>, SurfaceShader) {
+        if let Some((rules, water, covers)) = self.surfaces.get() {
+            return (rules.clone(), Ok(water.clone()), covers.clone());
+        }
+        let rules = SurfaceRules::read(self);
+        let water = WaterShader::read(self);
+        let covers = SurfaceShader::read(self);
+        if self.wanted.is_empty()
+            && rules.missing.is_empty()
+            && covers.missing.is_empty()
+            && let Ok(water) = &water
+        {
+            // Another thread may have finished first. Both use the same archives.
+            let _ = self.surfaces.set((rules.clone(), water.clone(), covers.clone()));
+        }
+        (rules, water, covers)
+    }
+
     /// The shipped file for a path that a .cfg names (`cfg::resolved`): the files name what the artists worked on,
     /// so `wall_diff.psd` is `wall_diff_0.dds`. None where only a guess by a like name would be left.
     pub fn pick(&self, target: &str) -> Option<String> {
@@ -478,6 +504,42 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "needs the installed games in ANNO_GAMES"]
+    fn placed_surfaces_follow_the_open_archives() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let mut game = Game::open(folder.as_ref()).unwrap();
+            let read = || {
+                (SurfaceRules::read(&game), WaterShader::read(&game), SurfaceShader::read(&game))
+            };
+            let expected = read();
+            assert_eq!(game.surfaces(), expected);
+            assert!(game.surfaces.get().is_some());
+            let start = std::time::Instant::now();
+            for _ in 0..10 {
+                assert_eq!(read(), expected);
+            }
+            let before = start.elapsed();
+            let start = std::time::Instant::now();
+            for _ in 0..10 {
+                assert_eq!(game.surfaces(), expected);
+            }
+            eprintln!("{:?} ten surface reads {before:?} vs {:?}", game.which, start.elapsed());
+            game.rearrange(&[]);
+            assert!(game.surfaces.get().is_none());
+            game.wanted.push(folder.into());
+            assert_eq!(game.surfaces(), expected);
+            assert!(game.surfaces.get().is_none());
+            game.wanted.clear();
+            let files = std::mem::take(&mut game.files);
+            assert!(game.surfaces().1.is_err());
+            assert!(game.surfaces.get().is_none());
+            game.files = files;
+            assert_eq!(game.surfaces(), expected);
+            assert!(game.surfaces.get().is_some());
+        }
+    }
 
     #[test]
     #[ignore = "needs the games"]
