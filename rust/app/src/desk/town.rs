@@ -332,7 +332,7 @@ impl Town {
         which: Which,
         (placement, starts): (Placement, Starts),
         all: Vec<(Stand, Option<Arc<Piece>>)>,
-        (laid, trees): &Floor,
+        (laid, trees, joins): &Floor,
     ) -> Self {
         let all: Vec<_> = all.into_iter().map(|(own, piece)| Standing { own, piece }).collect();
         let there: Vec<_> = all.iter().map(|own| (&own.own, own.piece.as_deref())).collect();
@@ -342,7 +342,7 @@ impl Town {
             placement,
             off,
             all,
-            streets: Streets::new(laid, off),
+            streets: Streets::new(laid, off).with_joins(joins.as_ref(), off),
             trees: Trees::new(trees, off),
             cues: Vec::new(),
             is_put_back: false,
@@ -620,12 +620,7 @@ impl Town {
         gone.into_iter().rev().for_each(|at| self.goes_from(at));
         self.is_put_back = own.moves;
         self.carried.puts(downs); // the picture sets each down, with its weight and its sound
-        if own.moves {
-            self.streets.leaves(own.streets.iter().map(|own| &own.0));
-        }
-        for (tile, street) in own.tiles.iter().zip(&own.streets) {
-            tile.iter().for_each(|tile| self.streets.puts(*tile, street.1));
-        }
+        self.streets.group(&own.streets, &own.tiles, own.moves);
         self.is_grid_new = true;
         if own.moves {
             self.is_dropped = true; // the hand is empty, as after one (`lays`)
@@ -1409,7 +1404,11 @@ impl Town {
         if !is_pulled && !self.trees.is_empty() {
             self.trees.leaves(&self.blocked());
         }
-        let floor = (self.streets.laid(self.off), self.trees.planted(self.off));
+        let floor = (
+            self.streets.laid(self.off),
+            self.trees.planted(self.off),
+            self.streets.joins(self.off),
+        );
         let clicked = self.asks.take();
         Some(Shown { stands, floor, is_pulled, says, held, wants, picks, is_dropped, clicked })
     }

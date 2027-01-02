@@ -780,7 +780,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
                 shelf
                     .edited_scene(
                         &stands,
-                        (&floor.0, &floor.1, None),
+                        (&floor.0, &floor.1, floor.2.as_ref()),
                         &fresh,
                         goes,
                         Picks { area: with == farms::With::Area, ..picks },
