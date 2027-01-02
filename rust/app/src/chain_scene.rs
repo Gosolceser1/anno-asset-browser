@@ -543,27 +543,55 @@ pub fn with_streets(
     guid: i64,
     added: Added,
 ) -> Result<(Whole, Tiles), String> {
+    for_scene(shelf, chains, guid, added, None)
+}
+
+/// Preserve the trip reconstruction of older files saved before warehouses.
+pub fn for_scene(
+    shelf: &Shelf,
+    chains: &Chains,
+    guid: i64,
+    added: Added,
+    saved: Option<usize>,
+) -> Result<(Whole, Tiles), String> {
     let missing = || format!("NOT FOUND: a chain {guid} in the build menu");
     let chain = chains.whole_with(guid, added).ok_or_else(missing)?;
     let (mut kinds, mut said) = kinds(shelf, &chain)?;
     let Laid { places, mut trips, stops, lost, free, roads } = laid(shelf, &chain, &mut kinds);
-    said.extend(told_of_land(shelf, &free));
     // A chain that several regions have stands in the first of them.
     let region = chains.regions(guid).first().map_or("", |own| own.id.as_str());
     let mut streets = streets::tiles(&shelf.game, region, &roads).unwrap_or_else(|why| {
         said.push(why);
         Tiles::new()
     });
+    let count = places.iter().flatten().map(Vec::len).sum::<usize>();
+    let add_stores = shelf.which() == Which::Anno1800 && saved != Some(count);
+    let mut free = free;
+    let before = streets.len();
+    if add_stores
+        && let Some(updated) =
+            reach::storage::join(shelf, chains, &chain, &kinds, &places, &mut streets)
+    {
+        free = updated;
+        said.push(format!("Extra street tiles for work-area access: {}", streets.len() - before));
+    }
+    said.extend(told_of_land(shelf, &free));
     reach::check(&shelf.game, chains, &places, &streets, &mut trips, &mut said);
     let long = |own: &Vec<[f64; 2]>| own.windows(2).map(|own| far(own[0], own[1])).sum::<f64>();
     let most = trips.iter().flat_map(|own| &own.ways).map(long).fold(0.0, f64::max);
     let Carts { goes, said: told, ride: tour } =
         chain_carts::of(&shelf.game, chains, region, &trips, &stops);
     said.push(format!("the longest way of a cart is {most:.0} tiles"));
-    said.push(format!("{} tiles of street", roads.len()));
+    let street_count = roads.len() + (streets.len() - before);
+    said.push(format!("{street_count} tiles of street"));
     said.extend(told.into_iter().chain(lost));
     railway::lay(shelf, &chain, &kinds, &places, &mut streets, &mut said);
-    let stands: Vec<Stand> = places.into_iter().flatten().flatten().collect();
+    let stores = if add_stores {
+        reach::storage::place(shelf, chains, (&chain, region), &kinds, &places, &streets, &mut said)
+    } else {
+        Vec::new()
+    };
+    let stands: Vec<Stand> = places.into_iter().flatten().flatten().chain(stores).collect();
     if stands.is_empty() {
         return Err(format!("nothing of the chain {} can be drawn", chain.own.name));
     }

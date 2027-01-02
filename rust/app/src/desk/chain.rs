@@ -104,12 +104,13 @@ pub fn reads(shelf: Arc<Shelf>, reporter: Reporter) {
 pub fn stands(
     (shelf, chains): (Arc<Shelf>, Arc<Chains>),
     (guid, added): (i64, Added),
+    saved: Option<usize>,
     number: u32,
     reporter: Reporter,
 ) {
     std::thread::spawn(move || {
         let begins = std::time::Instant::now();
-        let own = chain_scene::with_streets(&shelf, &chains, guid, added);
+        let own = chain_scene::for_scene(&shelf, &chains, guid, added, saved);
         crate::journal::tells(&format!("chain {guid}: laid out in {:.0?}", begins.elapsed()));
         match &own {
             Ok((own, _)) => own.said.iter().for_each(|own| crate::journal::tells(own)),

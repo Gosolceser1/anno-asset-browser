@@ -107,6 +107,7 @@ pub(super) struct Carts {
 /// A chain of the build menu that is the scene, as long as nothing of it is changed.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Chain {
+    storage: Option<String>,
     /// Scene-only switch. Keep the user's single-object field selection intact.
     area: Option<bool>,
     name: String,
@@ -131,7 +132,9 @@ impl Chain {
             }
         }
         let guess = said.iter().find_map(|own| own.strip_prefix(GUESSED)).map(str::to_owned);
-        Self { name, lacks: all, guess, asked: None, area: None }
+        let storage =
+            said.iter().find_map(|s| s.strip_prefix("Warehouse access: ").map(String::from));
+        Self { name, lacks: all, guess, asked: None, area: None, storage }
     }
 }
 
@@ -331,6 +334,9 @@ fn once(all: impl Iterator<Item = Link>) -> Vec<Link> {
 pub(super) fn about(shelf: &Shelf, stands: &[Stand], chain: Option<&Chain>) -> Facts {
     let one = |own: &Stand| Link { name: leads::of(shelf, &own.cfg).name, cfg: own.cfg.clone() };
     let mut lines = vec![facts::Line { label: "Holds", text: objects(stands.len()), copies: None }];
+    if let Some(text) = chain.and_then(|c| c.storage.clone()) {
+        lines.push(facts::Line { label: "Warehouses", text, copies: None });
+    }
     let lacks = chain.into_iter().flat_map(|own| &own.lacks);
     lines.extend(lacks.map(|own| facts::Line {
         label: "Not shown",
@@ -597,10 +603,11 @@ impl State {
     ) {
         self.say("Working out where the buildings of the chain stand…".into());
         let (number, reporter) = (self.asks_no_more(), self.reporter.clone());
+        let saved = loaded.as_ref().map(|(stands, _)| stands.len());
         self.scenes.waits.replace(Some(Waits { number, chain, loaded }));
         std::thread::spawn(move || {
             match chains.map_or_else(|| Chains::read(&shelf.game).map(Arc::new), Ok) {
-                Ok(chains) => super::chain::stands((shelf, chains), chain, number, reporter),
+                Ok(chains) => super::chain::stands((shelf, chains), chain, saved, number, reporter),
                 Err(why) => {
                     reporter.tell(News::ChainStands((number, shelf, String::new(), Err(why))));
                 }

@@ -5,6 +5,8 @@ use super::{Chains, Game, Stand, Tiles, Trip, Which};
 use anno_files::footprints::Ground;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+pub(super) mod storage;
+
 type Point = [i64; 2];
 type Plot = BTreeSet<Point>;
 const STEP: i64 = 4; // viewer scene coordinates are quarters
