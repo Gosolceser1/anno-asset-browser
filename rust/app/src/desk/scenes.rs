@@ -153,6 +153,10 @@ impl Scenes {
     /// An undo can restore exactly the previous layout. It still supersedes pending clicks.
     fn replace(&self, scene: Option<Scene>) {
         self.now.replace(scene);
+        self.supersedes_clicks();
+    }
+
+    fn supersedes_clicks(&self) {
         self.revision.set(self.revision.get().wrapping_add(1));
     }
 
@@ -291,6 +295,10 @@ impl Scenes {
             && what == LOADS
             && (self.chain.borrow().is_some() || self.carts.borrow().is_some());
         if is_same && lay == laid && !replaces_chain {
+            // An explicit reload wins over a pending click, but adds no empty undo step.
+            if what == LOADS {
+                self.supersedes_clicks();
+            }
             return;
         }
         let mut before = self.before.borrow_mut();
@@ -895,6 +903,24 @@ mod tests {
             assert_eq!(scenes.with(current), With::Area);
             scenes.ends_chain();
             assert_eq!(scenes.with(current), current);
+        }
+    }
+
+    #[test]
+    fn only_an_explicit_reload_retires_clicks_on_an_unchanged_scene() {
+        for game in [Which::Anno1800, Which::Anno117] {
+            let scenes = Scenes::default();
+            let stands = vec![Stand { cfg: "house.cfg".into(), ..Stand::default() }];
+            let floor = (Laid::from([([2, 2], 7)]), Planted::new(), None);
+            scenes.takes_all(game, stands.clone(), floor.clone(), LOADS);
+            let current = scenes.revision();
+            scenes.edits(game, stands.clone(), floor.clone(), "Build", Some(1.));
+            assert_eq!(scenes.revision(), current);
+            scenes.takes_all(game, stands.clone(), floor.clone(), LOADS);
+            assert_ne!(scenes.revision(), current);
+            assert_eq!(scenes.before.borrow().len(), 1);
+            assert_eq!(scenes.stands(game), stands);
+            assert_eq!(scenes.floor(game), floor);
         }
     }
 
