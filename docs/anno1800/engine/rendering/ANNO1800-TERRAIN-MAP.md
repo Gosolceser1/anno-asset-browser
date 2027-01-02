@@ -4601,3 +4601,59 @@ returned an empty material ground label on 32 M03 hull cells (five on
 streets) and one M05 hull cell (off streets). These labels are distinct
 from the literal None. Their cause and visible effect remain UNKNOWN.
 No GPU test, coastal placement or slot checks are implied.
+
+### Where the two mine galleries meet a saved deposit
+
+Confirmed 2027-01-01, drawing (Codex desktop, Astra, Extra High).
+Installed Anno 1800 CPU test land::tests::installed_gallery_paths_and_terrain
+uses ANNO_1800. The two diagnostic groups are Moderate L08 New Group 1
+(deposit 9242547244765282306) and L11 MS01 (9238008744233664533).
+Neither indicates an ore roll or permission to occupy a deposit.
+
+For each matching WorkAreas::candidate, take the gallery's IFO dummy
+mining_mountain and the random deposit's mining_ground. In island metres
+the predicted point is P + R(q) d. P is that object's saved Position,
+q its normalized Mesh/Orientation quaternion and d the object's own
+unmirrored local dummy. R(q) d = d + 2 w (v × d) + 2 v × (v × d)
+for q = (v,w). To express both ends and the terrain locally, subtract
+the deposit Position once from each result. The curve's stored p values
+already use island coordinates. No second rotation is applied to them.
+
+| Local dummy in metres | X | Y | Z |
+|---|---:|---:|---:|
+| Deposit 1000029 and all three Coal 1010304 looks | 0.5 | 0 | 0 |
+| Iron 1010305 | 0.547051 | 0.06324143 | 0.02491695 |
+| Coal gallery 1010542 | 1.295553 | 1.535034 | −0.3575808 |
+| Iron gallery 1010543 | −0.6158457 | 0.1837871 | 0 |
+
+L08 yielded 17 caves and 16 mountains, L11 twelve of each. All 57 first
+knots matched the gallery dummy within 0.000014834 m in Euclidean distance.
+All last knots matched the deposit dummy within 0.000000163 m. At these
+same poses, the Iron building's own dummy misses the last knot by about
+0.082669 m on every mountain. The diagnostic compares at the precision
+of stored f32 coordinates, with no runtime snapping threshold.
+
+| Site | Saved position in metres | Direction in radians | Page surface Y | Knots |
+|---|---|---:|---:|---:|
+| L08 deposit | 171.5, 3.966010, 209.5 | 4.712389 | 3.964100 | — |
+| L08 cave | 171.72704, 4.278767, 203.84875 | 4.826541 | 4.609311 | 5 |
+| L08 mountain | 174.89113, 9.408319, 198.50883 | 1.924502 | 8.876644 | 6 |
+| L11 deposit | 124.5, 5.671875, 183.5 | absent, identity quaternion | 5.560938 | — |
+| L11 cave | 129.09154, 5.957274, 184.12126 | absent, identity quaternion | 5.977066 | 5 |
+| L11 mountain | 132.5787, 10.214851, 188.61221 | 3.644385 | 9.695397 | 8 |
+
+Level 2, 32 m diagnostic crops. L08 [160,192] on page 1x1 gave 3955
+triangles. L11 [112,176] across 0x1 and 1x1 gave 6074. For each projected
+point p, the weight at corner A is cross(B−p,C−p) divided by the sum
+of all three cyclic cross products in XZ. Interpolate Y with those
+weights for nondegenerate triangles with all three weights nonnegative.
+Each origin and knot had both surface and material coverage. The table
+shows why projecting the curve or either object onto this terrain would
+change the authored relationship. Runtime LOD remains unknown.
+
+The separate companion model and its cutouts load in the L08 test above.
+UNKNOWN for an occupied site are ore and variation selection, how the
+engine changes the saved curve or object pose when Iron replaces the
+deposit, which partner is active, and the visible rail sweep, terrain
+cuts and vegetation clearance. The viewer does not add the two hidden
+markers, terrain patch or a straight connecting rail to an occupied mine.
