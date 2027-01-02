@@ -2315,6 +2315,35 @@ Facts carried over from the Old docs migration extracts. Labels and src citation
 - Root must exist and be a directory (`0x1400b0310`, stat kind `3`), else skipped.
 - Directory entries are filtered: names whose first char is `'-'` or `'.'` are skipped (`0x1400a57fa`: `66 83 eb 2d 66 83 fb 01 0f 86 ...` — **PROVEN**; this is the manual `-mod` disable).
 - A child is a mod package if it is a directory (`0x1400b02b0` stat kind 3) **or** a regular file whose extension is `.zip` (`0x1400bdb10` kind 2 + `0x1400bd9e0`/`0x1400b3820`; archive object `CSortedZipArchive` `0x145051620`). So **mods may be folders or `.zip`; zip is supported for 1800** — **PROVEN**.
+  **Local ZIP gate confirmed 2027-01-02, Files (Codex desktop, Astra, Extra High).**
+  The installed Anno 1800 executable (430,808,600 bytes, SHA-256 prefix
+  `C323FD6BE31BEF2C`) matches the research copy. Both mod folders and direct ZIP
+  candidates have an acceptance route. This concerns the local search only.
+  1. `0x1403bfdd9` calls the `Load mods` scan. At `0x1400a5885` it calls the
+     constructor above, skips a false result at `0x1400a588c` and reaches the
+     collection scanner at `0x1400a590a` on the accepted route. The nested call
+     at `0x1400b6c49` checks the same result at `0x1400b6c50` before calling
+     the `modinfo.json` reader at `0x1400b6c5d`.
+  2. The ordinary status result at `0x1400b03b1–bd` is
+     `2 + ((attributes >> 4) & 1)`. Directory kind 3 at `0x1400b02e7`
+     leads to the success path at `0x1400b5b1f`. For regular kind 2 at
+     `0x1400bdb47`, the constructor compares the extension to `.zip`
+     at `0x1400b5b51`. Refind by the unique
+     `E8 CA DC FF FF 84 C0 74 04 B3 01`, which saves true in BL on a match.
+     A false result exits through `0x1400b5b7a`.
+  3. The second status check at `0x1400b5bb4` reaches the archive constructor
+     on kind 2. Refind by `CSortedZipArchive` at `0x1400b5edf`.
+     `0x1400b5fd2` calls the opener, which calls the `cannot open zip file`
+     routine at `0x1400cdc66`. `test al,al` and `sete bl` at `0x1400b5fd7–d9`
+     set BL on failure. Zero BL at `0x1400b6074` leads to success
+     (`B0 01` at `0x1400b6333`). Failure reaches `Failed to open zip archive: {}`
+     at `0x1400b619b`.
+
+  `rust/files/src/mods_on.rs` and `mods.rs` can therefore keep considering
+  local archives for Anno 1800. `disk.rs` supplies the viewer's own reader.
+  UNKNOWN whether the local game opener supports ZIP64, individual packing
+  variants or any particular downloaded archive. Subscription installation
+  and live mounting were outside this check.
 - A folder that is a collection/nested container is descended by `0x1400b6440`; nested mods get parent pointer `+0x1f0` and inherit numeric id `+0x1c8`. If it has no nested mods, the folder itself is parsed by `0x1400b7960` (modinfo.json optional for 1800; ModID falls back to base name `+0x08`).
 - `0x1403b3a00` path (mod.io flag 0) is read and its returned path is a single folder; exact internal layout of that mod.io storage is **UNKNOWN** (not traced).
 
