@@ -1080,6 +1080,50 @@ ViewDistance record** (`+0x98/+0xb8/+0xbc`, §C17).
 
 ### 3.8 Option 11 — ViewDistance, `+0x78`, max 4
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800, installed files and
+instructions. PROVEN for the ordinary distance ladder. WRONG in the earlier paragraph below
+where the range ends at `+0xe0`. The fifth squared threshold is at `+0xe4`.
+
+1. The installed `data33.rda` main assets.xml at line 2416203 names `[Options ViewDistance]`.
+   English headline 10230 is View Distance, infotip 501613, restart flag 1. Text IDs
+   10174, 10175, 10176, 10212, 10213 label the rows below in order. The indexed name and
+   maximum reads at `0x140a70605` and `0x140a706c1` use tables `0x145f046a0` and
+   `0x1451e3780`. Entry 11 points to `ViewDistance` and has maximum 4. The applier takes
+   signed min(input +0x38 value, 4) at `0x141c358dc–df`, writes settings +0x78 at
+   `0x141c3598f` and calls the thunk below at `0x141c3599a`.
+2. Find the two `data/config/engine/enginesettings/` filenames together. At
+   `0x141c3f835–846` the loader picks extended.xml if `cl & 2` is nonzero, otherwise
+   default.xml. Both ship in `data19.rda`. For the five LOD distances in each row only
+   LOD4 differs between these files.
+
+| View Distance | LOD0 | LOD1 | LOD2 | LOD3 | default LOD4 | extended LOD4 |
+|---|---:|---:|---:|---:|---:|---:|
+| Low | 0 | 0 | 40 | 110 | 375 | 450 |
+| Medium | 0 | 20 | 40 | 130 | 425 | 525 |
+| High | 20 | 40 | 70 | 150 | 450 | 650 |
+| Very High | 20 | 50 | 90 | 180 | 525 | 800 |
+| Ultra High | 30 | 60 | 100 | 200 | 600 | 1000 |
+
+3. Find `LODDistances` and `LOD%d` at `0x141c72252` and `0x141c72283`. The reader squares
+   the five floats at row +0x30…+0x40 into +0x44…+0x54 at `0x141c7241f–469`. The thunk
+   `0x141c35b60` jumps to `0x14f8db090`. Its unsigned bound check at `0x14f8db123`
+   excludes negative levels too. For a valid level it copies 88 bytes from
+   `begin + 88 * level` into settings +0x90 at `0x14f8db125–165`. The vector endpoints
+   are +0x198 and +0x1a0. The comparison at `0x14f8db179` sets bit 0x2000 at +0x1b0
+   on change. An invalid index leaves the active row intact.
+4. With the signed override at +0x84 negative, `0x141cc2015–2057` uses the first
+   `i` in 0…4 with `settings[+0xd4 + 4*i] > object[+0x68]` (both squared distances),
+   else 5, then takes the maximum with Object's floor at +0x80 (§3.7). At High and a
+   squared distance of 450², the strict comparison gives 5 for default and 4 for extended
+   before the floor and later adjustments. These are requests, not final mesh IDs.
+
+Viewer gap. `rust/app/src/simpler.rs` uses the strict test through `Reach::of` and
+`Reach::now` in `rust/files/src/quality/mod.rs`. This route reads DEFAULT and falls back
+to the last row on a missing level. It needs the active file selection, retained valid
+row and Object floor to reproduce the branch. UNKNOWN here are the upstream flag writer,
+UI Apply, later size and fade adjustments and the final rendered result. The earlier
+prop and terrain references below remain leads outside this check.
+
 Body `0x14f8db090` (thunk `0x141c35b60`): copies element `tier` of the 0x58-byte `<QualityLevelN>`
 array at `+0x198` into `+0x90 … +0xe7`; if `tier >= count` nothing is copied. Full listing and call
 sites in §4.3–§4.4; change bit `0x2000` (`0x14f8db182`). Consumers of the record: `+0x98`/`+0xbc`/`+0xb8`
