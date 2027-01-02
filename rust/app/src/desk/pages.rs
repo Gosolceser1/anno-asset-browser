@@ -427,7 +427,7 @@ impl Page<'_> {
             button_rows(room, measure.width(preset, "Presets:") + 6, now.usual.map(button));
         // Keep room to type a filename. Move the secondary searches together.
         let search_width = search.iter().map(|(name, _)| button(name) + 5).sum::<i32>();
-        let split = aside + measure.letters(12) + search_width > room;
+        let split = aside + measure.letters(12, 0) + search_width > room;
         let secondary = button_rows(room, 0, [button(search[0].0), button(search[1].0)]);
         let search_rows = if split { 1 + secondary[1] } else { 0 };
         let extra = rows[3] + presets[2] + search_rows;
