@@ -25,6 +25,7 @@ const LITTLE: f64 = 0.01;
 const SIDES: [[isize; 2]; 4] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 /// The tiles between what is built, and one row around all of it: there streets can be laid.
+#[derive(Clone)]
 pub struct Streets {
     /// The corner of the first tile, and how many tiles there are along x and z.
     low: [f64; 2],
