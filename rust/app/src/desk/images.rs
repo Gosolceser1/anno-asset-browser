@@ -184,7 +184,7 @@ pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
     let mut next = asked.recv().ok();
     while let Some((shelf, cfg, what)) = next.take() {
         if let What::Alone(file) = what {
-            reporter.pictures(&cfg, Found::One(picture(&shelf.game, &file, WHOLE)));
+            reporter.pictures(&shelf, &cfg, Found::One(picture(&shelf.game, &file, WHOLE)));
         } else {
             let files = match what {
                 What::Files(files) => {
@@ -195,9 +195,9 @@ pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
                     Vec::new()
                 }),
             };
-            reporter.pictures(&cfg, Found::Names(files.clone()));
+            reporter.pictures(&shelf, &cfg, Found::Names(files.clone()));
             for file in files {
-                reporter.pictures(&cfg, Found::One(picture(&shelf.game, &file, LARGEST)));
+                reporter.pictures(&shelf, &cfg, Found::One(picture(&shelf.game, &file, LARGEST)));
                 next = asked.try_iter().last();
                 if next.is_some() {
                     break;
@@ -362,6 +362,16 @@ impl Card {
 }
 
 impl Images {
+    /// Leaving a shelf invalidates the cache even for identical asset paths.
+    pub fn forgets(&self) {
+        self.leaves();
+        self.of.take();
+        self.which.take();
+        self.title.take();
+        self.cards.take();
+        self.down.set(0);
+    }
+
     /// Ask for the pictures of *cfg*, unless they are these.
     pub fn follows(&self, shelf: Arc<Shelf>, cfg: &str, asks: &Sender<Asked>) {
         if *self.of.borrow() == cfg || *self.of_part.borrow() == cfg {
@@ -840,6 +850,24 @@ impl Images {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn returning_to_the_same_image_path_starts_fresh_after_a_shelf_change() {
+        let images = Images::default();
+        for game in [Which::Anno117, Which::Anno1800] {
+            images.begins(game, "a.cfg", String::new());
+            images.hears("a.cfg", Found::Names(vec!["a.dds".into()]));
+            images.alone.set(Some(0));
+            images.forgets();
+            images.hears("a.cfg", Found::Names(vec!["stale.dds".into()]));
+            assert!(images.of.borrow().is_empty());
+            assert!(images.cards.borrow().is_none());
+            assert_eq!(images.alone(), None);
+            images.begins(game, "a.cfg", String::new());
+            images.hears("a.cfg", Found::Names(vec!["new.dds".into()]));
+            assert_eq!(images.files(), ["new.dds"]);
+        }
+    }
 
     #[test]
     fn keys_go_from_card_to_card() {

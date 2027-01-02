@@ -113,7 +113,7 @@ use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread;
 use std::time::Instant;
 
@@ -336,11 +336,11 @@ enum News {
     Says(String),
     LatestVersion(Result<String, String>),
     /// What is done of the object that is read, and how far along that is, 0 to 1.
-    Step(String, f64),
+    Step(Weak<()>, String, f64),
     /// That file is in the picture now, and whether something of it moves; or why it is not.
-    Shown(String, Box<Result<(Plays, bool), String>>),
+    Shown(Weak<()>, String, Result<Box<PreparedModel>, String>),
     /// What the game says of that file.
-    Facts(String, Box<about::Told>),
+    Facts(Arc<Shelf>, String, Box<about::Told>),
     /// Whether the game ships it with its fields and modules.
     Farm(String, farms::Known, farms::Ground),
     /// The rules by which the modules of that building lie.
@@ -363,9 +363,9 @@ enum News {
     /// How the pictures come.
     Timed(Timed),
     /// Pictures that this file names.
-    Images(String, Box<images::Found>),
+    Images(Arc<Shelf>, String, Box<images::Found>),
     /// That text of that file.
-    Text(String, texts::What, Box<texts::Read>),
+    Text(Arc<Shelf>, String, texts::What, Box<texts::Read>),
     /// A picture was read.
     Redraws,
     /// What it says of it.
@@ -414,12 +414,12 @@ impl Reporter {
         self.tell(News::Picked(own));
     }
 
-    fn pictures(&self, cfg: &str, found: images::Found) {
-        self.tell(News::Images(cfg.into(), Box::new(found)));
+    fn pictures(&self, shelf: &Arc<Shelf>, cfg: &str, found: images::Found) {
+        self.tell(News::Images(shelf.clone(), cfg.into(), Box::new(found)));
     }
 
-    fn reads_text(&self, file: String, what: texts::What, own: texts::Read) {
-        self.tell(News::Text(file, what, Box::new(own)));
+    fn reads_text(&self, shelf: Arc<Shelf>, file: String, what: texts::What, own: texts::Read) {
+        self.tell(News::Text(shelf, file, what, Box::new(own)));
     }
 
     fn redraws(&self) {
@@ -437,6 +437,37 @@ impl Reporter {
     fn works(&self, own: Word) {
         self.tell(News::Job(own));
     }
+}
+
+/// The window alone owns the latest model request. A queued result cannot
+/// outlive its selection, even when the same file is opened again.
+struct ModelRequests<T> {
+    sender: Sender<(Weak<()>, T)>,
+    active: RefCell<Option<Arc<()>>>,
+}
+
+impl<T> ModelRequests<T> {
+    fn new(sender: Sender<(Weak<()>, T)>) -> Self {
+        Self { sender, active: RefCell::default() }
+    }
+
+    fn send(&self, wanted: T) -> bool {
+        let id = Arc::new(());
+        let request = Arc::downgrade(&id);
+        self.active.replace(Some(id));
+        self.sender.send((request, wanted)).is_ok()
+    }
+
+    fn cancel(&self) {
+        self.active.take();
+    }
+}
+
+struct PreparedModel {
+    model: Box<crate::model::Model>,
+    plays: Plays,
+    moves: bool,
+    streets: Option<streets::Laid>,
 }
 
 /// A model that is to be read.
@@ -498,7 +529,7 @@ struct Places {
 struct State {
     window: Cell<Pointer>,
     tell: Sender<Told>,
-    wants: Sender<Wanted>,
+    wants: ModelRequests<Wanted>,
     asks_facts: Sender<Asked>,
     asks_farm: Sender<farms::Asked>,
     /// The object that was asked about, and the answer.
@@ -753,14 +784,18 @@ pub(crate) fn is(which: Which) -> &'static str {
 }
 
 /// Reads one model after the other. Of all that were wanted meanwhile only the last one counts.
-fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
+fn reads(wanted: &Receiver<(Weak<()>, Wanted)>, reporter: &Reporter) {
     let mut turn = 0;
-    while let Ok(first) = wanted.recv() {
+    while let Ok((mut request, first)) = wanted.recv() {
         let mut is_same = first.picks.is_some();
         let mut own = first;
-        for next in wanted.try_iter() {
+        for (id, next) in wanted.try_iter() {
+            request = id;
             is_same &= next.picks.is_some(); // not when one between them is left out
             own = next;
+        }
+        if request.strong_count() == 0 {
+            continue;
         }
         let Wanted {
             shelf,
@@ -782,7 +817,11 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
         let picks = Picks { on_ground: HAS_LAND.load(Relaxed), ..picks };
         turn += 1;
         let says = reporter.clone();
-        steps::begins(turn, Box::new(move |own, share| says.tell(News::Step(own, share))));
+        let id = request.clone();
+        steps::begins(
+            turn,
+            Box::new(move |own, share| says.tell(News::Step(id.clone(), own, share))),
+        );
         let read = match file == SCENE {
             true => {
                 let goes = carts.as_ref().map_or(&[][..], |own| &own.goes);
@@ -811,16 +850,14 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
         steps::ends();
         let read = read.map(|mut model| {
             (model.plays.is_same, model.plays.is_wider) = (is_same, is_wider);
-            let plays = (model.plays.clone(), model.has_motion());
-            // When nobody listens any more the program is about to end.
-            let _ = tell.send(Told::Shows(Box::new(model)));
-            if file == SCENE {
-                let drawn = in_hand::Plots::Town(town::Order::Drawn(floor.0));
-                let _ = tell.send(Told::Plots(drawn));
-            }
-            plays
+            Box::new(PreparedModel {
+                plays: model.plays.clone(),
+                moves: model.has_motion(),
+                model: Box::new(model),
+                streets: (file == SCENE).then_some(floor.0),
+            })
         });
-        reporter.tell(News::Shown(file, Box::new(read)));
+        reporter.tell(News::Shown(request, file, read));
     }
 }
 
@@ -863,8 +900,8 @@ impl Desk {
         let (says, news) = mpsc::channel();
         let (wants, wanted) = mpsc::channel();
         let reporter = Reporter { news: says, desk: window as isize };
-        let (to, by) = (tell.clone(), reporter.clone());
-        thread::spawn(move || reads(&wanted, &to, &by));
+        let by = reporter.clone();
+        thread::spawn(move || reads(&wanted, &by));
         let (asks_facts, asked) = mpsc::channel();
         let by = reporter.clone();
         thread::spawn(move || about::reads(&asked, &by));
@@ -932,7 +969,7 @@ impl Desk {
         let state = Box::new(State {
             window: Cell::new(window),
             tell,
-            wants,
+            wants: ModelRequests::new(wants),
             asks_facts,
             asks_farm,
             farm: RefCell::default(),
@@ -2797,14 +2834,37 @@ impl State {
         self.opens(which);
     }
 
+    fn leave_asset(&self) {
+        self.wants.cancel();
+        self.asks_no_more();
+        self.ends_area("");
+        self.leaves_plot();
+        let window = self.window.get();
+        for timer in [VISITED, LOOKED, TIME] {
+            KillTimer(window, timer);
+        }
+        self.object.take();
+        self.step.take();
+        self.plays.take();
+        self.from_table.take();
+        self.has_text.set(None);
+        self.has_images.set(false);
+        self.has_thumbs.set(false);
+        self.sees_still.set(false);
+        self.about.forgets();
+        self.images.forgets();
+        self.texts.forgets();
+        self.listen.closes();
+        self.sounds.shows(None);
+    }
+
     /// Nothing that was read of that game counts any more.
     fn forgets_game(&self, which: Which) {
         let preview = self.outside.borrow().as_ref().is_some_and(|own| own.which == which);
         self.trails.borrow_mut().change_source(which, preview);
         if self.which.get() == Some(which) {
             self.leaves_building();
-            KillTimer(self.window.get(), VISITED);
-            self.object.take();
+            self.leave_asset();
         }
         self.shelves.borrow_mut().retain(|own| own.which() != which);
         self.built.borrow_mut().retain(|own| own.0 != which);
@@ -2834,18 +2894,13 @@ impl State {
         }
         if self.which.get() != Some(which) {
             self.include_game.set(false);
-            KillTimer(self.window.get(), VISITED);
             self.outside_request.next();
-            self.asks_no_more(); // A switch back can reuse exactly the same shelf.
             self.leaves_building();
+            self.leave_asset();
         }
         let before = self.which.replace(Some(which));
         if before != Some(which) {
             self.extract_follows(before, which);
-            let is_other = self.object.borrow().as_ref().is_some_and(|own| own.which != which);
-            if is_other {
-                self.object.replace(None);
-            }
         }
         self.keeps(GAME, is(which));
         self.has_thumbs.set(false);
@@ -3221,6 +3276,11 @@ impl State {
             self.list.sees_chosen(&place, self.letters.borrow().line);
         }
         self.ends_area(&file);
+        self.wants.cancel();
+        self.step.take();
+        self.has_images.set(false);
+        self.has_thumbs.set(false);
+        self.sees_still.set(false);
         let which = shelf.which();
         if lead.section == leads::OTHERS {
             lead.name = leads::called(&shelf, &file);
@@ -3265,7 +3325,8 @@ impl State {
             return self.lay_out();
         }
         self.has_text.set(None);
-        let is_shown = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
+        let is_shown =
+            self.object.borrow().as_ref().is_some_and(|own| own.is_shown && own.file == file);
         self.has_thumbs.set(false);
         self.has_images.set(false);
         self.say(format!("Opening {}…", lead.name));
@@ -3301,7 +3362,14 @@ impl State {
             match news {
                 News::Says(what) => self.say(what),
                 News::LatestVersion(result) => self.shows_update(result),
-                News::Facts(file, told) => {
+                News::Facts(shelf, _, _)
+                | News::Images(shelf, _, _)
+                | News::Text(shelf, _, _, _)
+                    if !self.shelf().is_some_and(|active| Arc::ptr_eq(&shelf, &active)) =>
+                {
+                    continue;
+                }
+                News::Facts(_, file, told) => {
                     self.about.hears(&file, *told);
                     self.lay_out();
                 }
@@ -3321,11 +3389,11 @@ impl State {
                 News::BuildMenu(shelf, own) => self.hears_menu(&shelf, own),
                 News::Chains(shelf, own) => self.hears_chains(&shelf, own),
                 News::ChainStands(own) => self.hears_chain(own),
-                News::Images(file, found) => {
+                News::Images(_, file, found) => {
                     self.images.hears(&file, *found);
                     self.lay_out();
                 }
-                News::Text(file, what, own) => {
+                News::Text(_, file, what, own) => {
                     self.entries.set(Field::InText, "");
                     self.texts.hears(file, what, *own, (self.theme(), &self.letters.borrow()));
                     self.lay_out();
@@ -3340,17 +3408,31 @@ impl State {
                     self.listen.hears(&file, own);
                     self.lay_out();
                 }
-                News::Step(own, share) => {
+                News::Step(request, _, _) | News::Shown(request, _, _)
+                    if request.strong_count() == 0 =>
+                {
+                    continue;
+                }
+                News::Step(_, own, share) => {
                     self.step.replace(Some((own, share)));
                     if self.object.borrow().as_ref().is_some_and(|own| !own.is_shown) {
                         self.lay_out();
                     }
                 }
-                News::Shown(file, read) => {
-                    let read = *read;
+                News::Shown(_, file, read) => {
+                    if !self.object.borrow().as_ref().is_some_and(|own| own.file == file) {
+                        continue;
+                    }
                     self.step.take();
                     let mut has_lost = false;
-                    let read = read.map(|(mut plays, moves)| {
+                    let read = read.map(|prepared| {
+                        let PreparedModel { model, mut plays, moves, streets } = *prepared;
+                        // Validate the selection before either the renderer or the UI sees it.
+                        let _ = self.tell.send(Told::Shows(model));
+                        if let Some(laid) = streets {
+                            let drawn = in_hand::Plots::Town(town::Order::Drawn(laid));
+                            let _ = self.tell.send(Told::Plots(drawn));
+                        }
                         self.moves.set(moves);
                         has_lost = !plays.is_same && plays.lost > 0;
                         // While the slider is pulled the hand knows better.
@@ -5847,6 +5929,23 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_late_model_cannot_replace_the_selection_after_close_or_back() {
+        let (sender, pending) = mpsc::channel();
+        let requests = ModelRequests::new(sender);
+        for game in [Which::Anno117, Which::Anno1800] {
+            for file in ["a.cfg", "b.cfg", "a.cfg"] {
+                assert!(requests.send((game, file)));
+            }
+            let [(a, _), (b, _), (back, _)] = [(); 3].map(|_| pending.recv().unwrap());
+            assert_eq!(a.strong_count(), 0);
+            assert_eq!(b.strong_count(), 0);
+            assert_eq!(back.strong_count(), 1);
+            requests.cancel();
+            assert_eq!(back.strong_count(), 0);
+        }
+    }
 
     #[test]
     fn long_sources_leave_the_return_button_clear_at_the_narrowest_width() {
