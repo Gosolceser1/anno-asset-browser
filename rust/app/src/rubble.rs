@@ -109,6 +109,7 @@ impl Source {
 
 #[derive(Clone, Default)]
 pub struct Rubble {
+    pub surface: Option<Arc<anno_files::surface_shader::SurfaceShader>>,
     /// As those of a `Figure`; all hangs on bone 0.
     pub numbers: Vec<f32>,
     pub first_like: Vec<u32>,
@@ -181,6 +182,7 @@ impl Rubble {
 
     /// The single things of the *figure*, as it stands there.
     fn takes(&mut self, source: &Source, figure: Figure) {
+        self.surface.clone_from(&figure.surface);
         let mut bones = Vec::new();
         figure.pose(0.0, &mut bones);
         let whole = figure.stands(&crate::figure::UNMOVED);

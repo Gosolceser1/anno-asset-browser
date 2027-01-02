@@ -203,11 +203,11 @@ impl Scene {
         self.lays_grid(&projection, &view, true)?;
         mark(&mut self.trace, "guns");
         if let Some(guns) = self.battery.now() {
-            let lit = self.model.lit(&projection, &view);
+            let lit = self.model.lit_beside(&projection, &view);
             guns.draw((&lit, self.model.sun_shadow().as_ref()), &view)?;
         }
         if let Some(airship) = self.battery.airship() {
-            let lit = self.model.lit(&projection, &view);
+            let lit = self.model.lit_beside(&projection, &view);
             airship.draw((&lit, self.model.sun_shadow().as_ref()), &view)?;
         }
         if let Some(volcano) = self.battery.volcano() {
@@ -225,11 +225,11 @@ impl Scene {
             self.battery.volcano().iter().for_each(|own| own.throws(&mut self.flights));
             let wet = self.stuff.as_ref().is_some_and(|own| own.splashes.is_some());
             self.battery.now().iter().for_each(|own| own.throws(&mut self.flights, wet));
-            let lit = self.model.lit(&projection, &view);
+            let lit = self.model.lit_beside(&projection, &view);
             self.flights.draw((&lit, self.model.sun_shadow().as_ref()), &view)?;
         }
         if self.wishes.dust {
-            let settings = self.model.lit(&projection, &view);
+            let settings = self.model.lit_beside(&projection, &view);
             mark(&mut self.trace, "rubble");
             let sun = self.model.sun_shadow();
             self.debris.draw((&settings, sun.as_ref()))?;

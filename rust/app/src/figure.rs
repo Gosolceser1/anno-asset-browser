@@ -25,6 +25,7 @@ use anno_files::rdm;
 use anno_files::sequence::{Play, Sequence, Sequences};
 use anno_files::skeleton::{Bound, Layer, Rule, Skeleton};
 use anno_files::surface_rules::SurfaceRules;
+use anno_files::surface_shader::SurfaceShader;
 use anno_files::turning::{self, Rules, Turn, View};
 use anno_render::looks;
 use anno_render::matrix::{Matrix, Point, back, moved, times, unit};
@@ -374,6 +375,8 @@ pub struct Figure {
     pub owner: Option<[f64; 3]>,
     /// How relief is looked for, when something of it has any.
     pub rules: SurfaceRules,
+    /// Numbers for a separate Anno 1800 renderer, outside the main model's shader.
+    pub surface: Option<Arc<SurfaceShader>>,
     pub bones: usize,
     /// Where those of an audience are that are drawn many times.
     pub places: Vec<places::Place>,
@@ -433,6 +436,7 @@ pub struct Figure {
 /// The files of a game that several figures share.
 pub struct Reads<'a> {
     pub game: &'a Game,
+    surface: Option<Arc<SurfaceShader>>,
     /// How many numbers a model can get (`model_number`).
     numbers: Option<u32>,
     animations: Animations,
@@ -464,6 +468,7 @@ impl<'a> Reads<'a> {
         let fades = HashMap::new();
         Ok(Self {
             game,
+            surface: None,
             numbers,
             animations,
             roots,
@@ -821,6 +826,11 @@ impl Figure {
         });
         let logos = own.looks.iter().filter_map(|own| Some(&own.logo.as_ref()?.picture));
         let layers = own.looks.iter().flat_map(|own| own.layers.pictures()).chain(logos);
+        if game.which == Which::Anno1800 {
+            let surface = reads.surface.get_or_insert_with(|| Arc::new(game.surfaces().2));
+            own.left_out.extend(surface.missing.iter().map(|why| format!("NOT FOUND: {why}")));
+            own.surface = Some(surface.clone());
+        }
         if own.looks.iter().any(|own| own.layers.relief.is_some()) {
             own.rules = SurfaceRules::read(game);
             let told = own.rules.missing.iter().map(|own| format!("NOT FOUND: {own}"));
@@ -2080,6 +2090,36 @@ mod tests {
     use super::*;
 
     const THEATRE: &str = "data/base/graphics/roman/buildings/public/theatre/theatre_01.cfg";
+
+    #[test]
+    #[ignore = "reads both installed games from ANNO_GAMES"]
+    fn show_figures_carry_their_1800_surface_numbers() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let mut checked = Vec::new();
+        for folder in games.split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let mut reads = Reads::new(&game).unwrap();
+            let read = |reads: &mut Reads, cfg| Figure::read(reads, cfg, &[], None).unwrap();
+            match game.which {
+                Which::Anno117 => assert!(read(&mut reads, THEATRE).surface.is_none()),
+                Which::Anno1800 => {
+                    let ship = read(&mut reads, crate::airship::SHIP);
+                    let bomb = read(&mut reads, crate::airship::BOMB);
+                    let surface = ship.surface.unwrap();
+                    assert!(Arc::ptr_eq(&surface, &bomb.surface.unwrap()));
+                    assert_eq!(*surface, SurfaceShader::read(&game));
+                    assert!(surface.missing.is_empty());
+                    for field in ["PLAIN_R", "PLAIN_G", "PLAIN_B", "STORED", "FACING_LEAST"] {
+                        let value = surface.number(field).unwrap();
+                        eprintln!("{field} = {value}");
+                        assert!(value > 0.0);
+                    }
+                }
+            }
+            checked.push(game.which);
+        }
+        assert!(checked.contains(&Which::Anno117) && checked.contains(&Which::Anno1800));
+    }
 
     fn member(number: usize, host: Option<usize>) -> Member {
         let hangs = |host| Hangs { host, joint: 0, scale: [1.0; 3], inner: UNMOVED };
