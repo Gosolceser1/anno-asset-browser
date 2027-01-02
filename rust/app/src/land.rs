@@ -712,6 +712,12 @@ impl Pieces {
             let begins = std::time::Instant::now();
             self.lands.get((region.to_owned(), other, wide.to_bits()), || {
                 let own = Land::selected(game, region, wide, &is_of, usize::from(other));
+                let gaps = own.as_ref().ok().and_then(|land| land.tint_errors.as_ref());
+                if let Some((count, first)) = gaps {
+                    crate::journal::tells(&format!(
+                        "NOT FOUND: {count} terrain tint pages for {region}, first {first}"
+                    ));
+                }
                 let island = own.as_ref().map_or_else(String::as_str, |own| &own.island);
                 let took = begins.elapsed().as_millis();
                 crate::journal::tells(&format!(

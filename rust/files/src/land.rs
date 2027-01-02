@@ -80,6 +80,8 @@ pub struct Land {
     near: Vec<u32>,
     pub paints: Vec<Paint>,
     pub pages: Vec<Page>,
+    /// Missing or unreadable pages, with the first error for the scene log.
+    pub tint_errors: Option<(usize, String)>,
     pub page_wide: f64,
     /// VegetationPropSetName of the island: the set of prop_sets.xml from which it has its small plants.
     pub plants: Option<String>,
@@ -93,6 +95,55 @@ pub(crate) fn number(nodes: &[Entry], name: &str) -> Option<usize> {
 
 pub(crate) fn words(bytes: &[u8]) -> Vec<u32> {
     bytes.as_chunks::<4>().0.iter().map(|own| u32::from_le_bytes(*own)).collect()
+}
+
+fn dimensions(own: &[Entry]) -> Result<(usize, usize, usize), String> {
+    let of = |name: &str| number(own, name).ok_or_else(|| format!("invalid {name}"));
+    let side = of("MaterialMapWidth")?;
+    let block = of("MaterialIDBlockSize")?;
+    if !side.is_multiple_of(block) {
+        return Err("MaterialIDBlockSize does not divide MaterialMapWidth".into());
+    }
+    side.checked_mul(side)
+        .and_then(|count| count.checked_mul(size_of::<u32>()))
+        .ok_or("material map size overflow")?;
+    Ok((side, block, of("TintPageSize")?))
+}
+
+type TintPages = (Vec<Page>, Option<(usize, String)>);
+
+fn tints(
+    start: [f64; 2],
+    wide: f64,
+    page_wide: f64,
+    size: f64,
+    mut read: impl FnMut(usize, usize) -> Result<Vec<u8>, String>,
+) -> Result<TintPages, String> {
+    let count = (size / page_wide).ceil();
+    if !count.is_finite() || count < 1.0 || count >= usize::MAX as f64 {
+        return Err("invalid tint page count".into());
+    }
+    let last = count as usize - 1;
+    let ends = start.map(|lo| {
+        let index = |at: f64| ((at / page_wide) as usize).min(last);
+        index(lo)..=index(lo + wide)
+    });
+    let [across, down] = ends.clone().map(|range| range.count());
+    across.checked_mul(down).ok_or("tint page range overflow")?;
+    let mut pages = Vec::new();
+    let mut missing = None;
+    for z in ends[1].clone() {
+        for x in ends[0].clone() {
+            match read(x, z) {
+                Ok(file) => {
+                    let at = [x, z].map(|n| n as f64 * page_wide);
+                    pages.push(Page { at, file });
+                }
+                Err(why) => missing.get_or_insert((0, why)).0 += 1,
+            }
+        }
+    }
+    Ok((pages, missing))
 }
 
 /// The islands of a *region*, in the order of assets.xml.
@@ -275,7 +326,7 @@ impl Land {
         }
         let (folder, file) = island.rsplit_once('/').ok_or_else(|| lacks("the folder"))?;
         let beside = format!("{folder}/_gamedata/{}", file.trim_end_matches(".a7m"));
-        let (side, block) = (of("MaterialMapWidth")?, of("MaterialIDBlockSize")?);
+        let (side, block, page) = dimensions(own).map_err(|why| format!("{why} of {island}"))?;
         let map = |own_name: &str, file: &str, side: usize| {
             let own = match game.which {
                 Which::Anno1800 => words(filedb::bytes(own, own_name).ok_or_else(|| lacks(own_name))?),
@@ -284,23 +335,18 @@ impl Land {
                     words(game.bytes(&name)?.get(HEADER..).ok_or_else(|| lacks(file))?)
                 }
             };
-            (own.len() == side * side).then_some(own).ok_or_else(|| lacks(&format!("the size of {own_name}")))
+            (own.len() == side * side)
+                .then_some(own)
+                .ok_or_else(|| lacks(&format!("the size of {own_name}")))
         };
         let set = set_of(game, own).ok_or_else(|| lacks("MaterialSetFileName"))?;
-        let page_wide = of("TintPageSize")? as f64 * unit;
+        let page_wide = page as f64 * unit;
         let numbers = map("MaterialIDs2", "matid", side / block)?;
         let shares = map("MaterialAlphas2", "matalpha", side)?;
-        let ends = start.map(|own| [(own / page_wide) as usize, ((own + wide) / page_wide) as usize]);
-        let mut places = Vec::new();
-        for z in ends[1][0]..=ends[1][1] {
-            places.extend((ends[0][0]..=ends[0][1]).map(|x| [x, z]));
-        }
-        // A page that is not there colours nothing.
-        let page = |&[x, z]: &[usize; 2]| {
-            let file = game.bytes(&format!("{beside}/tintmaps/0/{x}x{z}.dds")).ok()?;
-            Some(Page { at: [x, z].map(|own| own as f64 * page_wide), file })
-        };
-        let pages = places.iter().filter_map(page).collect();
+        let (pages, tint_errors) = tints(start, wide, page_wide, size, |x, z| {
+            let name = format!("{beside}/tintmaps/0/{x}x{z}.dds");
+            game.bytes(&name).map_err(|why| format!("{name} ({why})"))
+        })?;
         let mut own = Self {
             start,
             wide,
@@ -312,6 +358,7 @@ impl Land {
             near: Vec::new(),
             paints: paints(game, &set)?,
             pages,
+            tint_errors,
             page_wide,
             plants: plants_of(game, &island),
             island,
@@ -436,6 +483,9 @@ fn land_file(game: &Game, island: &str) -> Result<Vec<u8>, String> {
 pub(crate) fn metres(own: &[Entry]) -> Option<(f64, f64)> {
     let unit: [u8; 4] = filedb::bytes(own, "UnitScale")?.try_into().ok()?;
     let unit = f64::from(f32::from_le_bytes(unit));
+    if !unit.is_finite() || unit <= 0.0 {
+        return None;
+    }
     let wide = number(own, "GridWidth")?;
     Some((wide as f64 * unit, unit))
 }
@@ -452,6 +502,33 @@ fn seen_of(game: &Game, bytes: &[u8]) -> Result<Seen, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn malformed_ground_dimensions_are_rejected() {
+        let read = |values: [usize; 3]| {
+            let raw = values.map(usize::to_le_bytes);
+            let names = ["MaterialMapWidth", "MaterialIDBlockSize", "TintPageSize"];
+            let fields = std::array::from_fn::<_, 3, _>(|i| Entry {
+                name: names[i].into(),
+                held: filedb::Held::Bytes(&raw[i]),
+            });
+            dimensions(&fields)
+        };
+        assert_eq!(read([8, 2, 4]), Ok((8, 2, 4)));
+        for invalid in [[8, 0, 4], [8, 2, 0], [8, 3, 4], [0, 1, 1], [usize::MAX, 1, 1]] {
+            assert!(read(invalid).is_err());
+        }
+    }
+
+    #[test]
+    fn sparse_tints_report_gaps_without_reading_past_the_map() {
+        let read = |x, z| if x == z { Ok(vec![1]) } else { Err(format!("{x}x{z}")) };
+        let (pages, errors) = tints([0.; 2], 8., 4., 8., read).unwrap();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages[1].at, [4., 4.]);
+        assert_eq!(errors, Some((2, "1x0".to_owned())));
+        assert!(tints([0.; 2], 8., 0., 8., |_, _| unreachable!()).is_err());
+    }
 
     #[test]
     #[ignore = "reads two installed Anno 1800 islands and checks the Anno 117 guard"]

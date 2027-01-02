@@ -5612,6 +5612,79 @@ Viewer facts checked read-only today:
 
 ## Job 234 — Anno 1800: the loading wait's divisor and the train's timing (2026-12-30; installed Anno1800.exe, subagent 234; static only; old Job 227/175 leads re-read)
 
+### Manual oil rail connections and dispatch
+
+files (Codex desktop, Astra, Extra High), confirmed 2027-01-01 in the installed
+1800 game. **WRONG if interpreted as an unconditional departure** below. The latest
+resend deadline can admit planning early. Even the first train needs a positive
+transport decision. Completing a rail line alone cannot produce that decision.
+
+Reproduce with `both about TrainStation`, `MaxTrainCount`, `railroadbase01`, `PathLayer`,
+then `1800 asset 100783 101331 100780 120056 1010566`. Check the installed archive
+entries with `anno_files::assets::entries` by GUID and `1800 files` on the three IFOs.
+Use `1800 short` followed by `1800 code` at each function below. All of these
+instructions concern the missing simulation behind the chain, unused by the current
+`rust/app/src/chain_scene.rs` → `chain_carts::of` static trips.
+
+1. **Source and stops.** The installed small oil harbour 100783 stores product
+   1010566 via list 120056. TrainStation/MaxTrainCount is 3. The upgrades
+   101403, 101404 and 119259 have 4, 5 and 7. The MaxTrainCount reader at
+   `0x1421155c6..0x1421155cd` targets +0x10. The refinery 101331 outputs oil and
+   the power plant 100780 takes it. Oil's Product/PathLayer is Railway, index 5.
+   Find PathLayer at `0x142338721` and the word write to +0x2a at `0x14233883e`.
+   These are configuration values, not current inventory or available trains.
+2. **Endpoints.** In the installed Old World files harbor_14_01.ifo has railroad01
+   and railroadbase01. heavy_10.ifo and electricity_01.ifo also have railroad02.
+   Re-find `0x1410f1ca2` by railroadbase01. On successful lookup at `0x1410f1cd9`
+   it sets byte +0xe1 at `0x1410f1ceb`. The capability check `0x1410f1d30`
+   requires object +0x58 bit 0, that byte and a nonempty +0xb0..+0xb8 route,
+   then tests product path layer 5 or the station component 795 on its station
+   branch. Anchors are `80 BD E1 00 00 00 00` and `66 83 78 2A 05`.
+3. **Station update.** Search the consecutive calls to the following two functions.
+   At `0x140cd5069..0x140cd507a` object +0x58 bit 0 gates waypoint travel calculation
+   before dispatch. `0x140dd5db0` retries up to ten unresolved waypoints per call.
+   `0x140dd5ea1` calls the rail path query. Empty results store zero at waypoint
+   +0x10, otherwise the qword at path end −0x18 is stored there at `0x140dd5ebc`.
+   The dispatch routine `0x140dd54d0` rejects an empty +0x20..+0x28 list,
+   missing logistics queue, positive queued count, or any zero travel time
+   (`0x140dd5502/5534/5584/55a4`, stride 24). A single working leg is insufficient.
+   Component 347 can veto via bits 2,1,6,8,5 (first four in the integer table
+   at `0x14550e9f0` referenced by `0x140dd55cd`, final one at `0x140dd55da`,
+   set-bit branch `0x140dd5611`). Station transporter lookup at `0x140dd562c`
+   calls the mode-2 path `0x140dd4311..0x140dd431a`. This asks component
+   778 for its slot 6 at `0x1410e4684..0x1410e469c`. Null exits at `0x140dd5640`.
+4. **Clock.** Let L, R, E be LastTrainSend, LatestTrainResend and m_EarliestTrain
+   at station +0x50, +0x58 and +0x60 in milliseconds. The same strings in
+   `0x140dd4160` locate the save defaults R = 600000 and E = 120000. The load
+   capacity default is 80 at +0x68. At `0x140dd56f3..0x140dd5717` planning
+   is allowed when L = 0, now > L + R, or now ≥ L + E. The R branch is strict.
+   These are serializer defaults and an eligibility check. See the earlier
+   timing work below for adaptive updates, not revalidated in full here.
+5. **Actual request.** The planner call at `0x140dd578e` enters `0x140dd4680`.
+   For valid waypoints it calls the factory lookup and visits FactoryBase inputs
+   (+0x10..+0x18) then outputs (+0x28..+0x30) through callback slot 2 at
+   `0x140dd4776` and `0x140dd47d2`. Re-find its table via `0x140dd5753`,
+   table +0x10 at `0x1451251e8`, thunk `0x140e02b8a` to `0x140dd5ba0`.
+   The callback requires product +0x2a = 5 and a valid stop with state checks.
+   At `0x140dd5cda` it queries a signed amount A. Find the helper `0x140d4a7a0`
+   by its output field +0x168 and input collection +0x148. A is the output
+   query result (`0x140d4a80a`), the negated input query result
+   (`0x140d4a858..0x140d4a861`), or zero if neither matches.
+   A > 0 sets the plan flag at `0x140dd5ceb`. A = 0 skips. A < 0 also needs
+   a positive station result B from the logistics interface at
+   `0x140dd5d27..0x140dd5d35` (component 778, +0x18 interface slot 11).
+   Thus any eligible product satisfying A > 0 or (A < 0 and B > 0) suffices
+   for this flag. `0x140dd5866` branches on it to write L = now at
+   `0x140dd58ab`. Absence of this flag cannot send a train by timeout alone.
+
+**Still missing in this viewer path.** `whole_chain.rs` lists goods and rates but
+does not maintain stock for intermediate stops. Manual rail topology, station
+registration, valid paths and travel costs, idle transporter pool, pause/queue
+state, forecast supply and demand, station availability, load changes, clock,
+actual order submission and moving train state all need an integrated consumer.
+The signed-amount helpers and downstream order handling have not been reproduced
+end to end here. No live dispatch test or Anno 117 transfer is claimed.
+
 
 **Read again by `checks`, 2026-12-31: confirmed in what a cart or train of ours needs.** The wait: whole(`LoadingTime` * +0x20 of the building * 1000 / divisor), the same with `UnloadingTime` and +0x24, the
 longer of the two (0x1410feab6, 0x1410fead7, 0x1410feaf8); the divisor is the cheat's number, 1 from the start (0x14030d784). For a train the same without a divisor (0x1410feb30). Sending, 0x140dd54d0:
