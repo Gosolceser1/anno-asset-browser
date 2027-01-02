@@ -474,7 +474,7 @@ impl State {
             before: None,
             starts: None,
             stands,
-            streets: self.laid(),
+            floor: self.floor(),
             carts: self.scenes.carts(),
             is_wider,
             with: super::farms::With::of(&self.now.get().wishes),
@@ -711,6 +711,27 @@ mod tests {
         assert_eq!((own.before.borrow().len(), own.floor(game)), (2, floor.clone()));
         own.takes(game, [stands.clone(), stands].concat(), "Add to scene");
         assert_eq!((own.floor(game), own.floor(Which::Anno1800)), (floor, Floor::default()));
+    }
+
+    #[test]
+    fn painting_and_building_a_road_preserve_the_other_trees_and_the_undo_step() {
+        use super::super::{streets::Streets, trees::Trees};
+
+        for game in [Which::Anno1800, Which::Anno117] {
+            let scenes = Scenes::default();
+            let stands = vec![Stand { cfg: "house.cfg".into(), ..Stand::default() }];
+            let planted = Planted::from([([6, 2], 8), ([10, 2], 9)]);
+            let before = (Laid::new(), planted.clone());
+            scenes.takes_all(game, stands.clone(), before.clone(), "Plant");
+            let off = [0.0; 2];
+            let road = Laid::from([([6, 2], 7)]);
+            let streets = Streets::new(&road, off);
+            let mut trees = Trees::new(&scenes.floor(game).1, off);
+            trees.leaves(&streets.there().collect());
+            scenes.takes_all(game, stands, (streets.laid(off), trees.planted(off)), "Street");
+            assert_eq!(scenes.floor(game), (road, Planted::from([([10, 2], 9)])));
+            assert_eq!(scenes.before.borrow().last().unwrap().scene.2, before);
+        }
     }
 
     #[test]

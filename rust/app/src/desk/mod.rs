@@ -450,8 +450,8 @@ struct Wanted {
     starts: Option<i64>,
     /// The objects of a scene, whose file is SCENE.
     stands: Vec<Stand>,
-    /// The streets between them.
-    streets: streets::Laid,
+    /// Streets and painted trees from the same edit as the stands.
+    floor: scenes::Floor,
     /// What drives between them, if they are a chain.
     carts: Option<Arc<scenes::Carts>>,
     /// Something came to that scene.
@@ -751,7 +751,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             is_same &= next.picks.is_some(); // not when one between them is left out
             own = next;
         }
-        let Wanted { shelf, file, picks, before, starts, stands, streets, carts, is_wider, with } =
+        let Wanted { shelf, file, picks, before, starts, stands, floor, carts, is_wider, with } =
             own;
         let picks = picks.unwrap_or_else(|| {
             let before = before.unwrap_or_default();
@@ -765,9 +765,9 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             true => {
                 let goes = carts.as_ref().map_or(&[][..], |own| &own.goes);
                 shelf
-                    .scene_on(
+                    .scene_with_trees(
                         &stands,
-                        &streets,
+                        (&floor.0, &floor.1),
                         goes,
                         Picks { area: with == farms::With::Area, ..picks },
                     )
@@ -788,7 +788,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             // When nobody listens any more the program is about to end.
             let _ = tell.send(Told::Shows(Box::new(model)));
             if file == SCENE {
-                let drawn = in_hand::Plots::Town(town::Order::Drawn(streets));
+                let drawn = in_hand::Plots::Town(town::Order::Drawn(floor.0));
                 let _ = tell.send(Told::Plots(drawn));
             }
             plays
@@ -3093,7 +3093,7 @@ impl State {
             before,
             starts: self.starts.take(),
             stands: Vec::new(),
-            streets: streets::Laid::new(),
+            floor: scenes::Floor::default(),
             carts: None,
             is_wider: false,
             with: farms::With::of(&self.now.get().wishes),
@@ -3551,7 +3551,7 @@ impl State {
             let (file, picks) = (own.file, Some(picks));
             let stands = self.plays.borrow().stands.to_vec();
             let carts = self.scenes.carts().filter(|_| file == SCENE);
-            let streets = if file == SCENE { self.laid() } else { streets::Laid::new() };
+            let floor = if file == SCENE { self.floor() } else { scenes::Floor::default() };
             let _ = self.wants.send(Wanted {
                 shelf,
                 file,
@@ -3559,7 +3559,7 @@ impl State {
                 before: None,
                 starts: None,
                 stands,
-                streets,
+                floor,
                 carts,
                 is_wider,
                 with: farms::With::of(&self.now.get().wishes),
