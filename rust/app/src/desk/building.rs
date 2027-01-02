@@ -396,7 +396,16 @@ pub enum Read {
     Trees(Woods, usize),
 }
 
-pub type Answer = (u32, Arc<Shelf>, Arc<Book>, Read);
+pub struct Answer {
+    what: usize,
+    number: u32,
+    shelf: Arc<Shelf>,
+    read: Result<(Read, Arc<Book>), String>,
+}
+
+fn same_source<T>(source: &std::sync::Weak<T>, shelf: &Arc<T>) -> bool {
+    source.ptr_eq(&Arc::downgrade(shelf))
+}
 
 pub(super) struct HandModel {
     cfg: String,
@@ -499,7 +508,11 @@ impl HandReads {
 pub struct Building {
     /// The game in which it is on.
     on: Cell<Option<Which>>,
-    book: RefCell<Option<(Which, Arc<Book>)>>,
+    book: RefCell<Option<(std::sync::Weak<Shelf>, Arc<Book>)>>,
+    /// Completed clicks that the desk received but has not committed to the scene yet.
+    pending: Cell<bool>,
+    /// The scene these clicks edit. A load or undo can replace it before the timer fires.
+    revision: Cell<u64>,
     /// The numbers of the last questions, for a building and for the ground.
     asked: [Cell<u32>; 3],
     /// Read, but the picture of the scene is not there yet.
@@ -525,6 +538,25 @@ pub struct Building {
 }
 
 impl Building {
+    fn accepts(&self, which: Which, what: usize, number: u32) -> bool {
+        self.on.get() == Some(which) && self.asked[what].get() == number
+    }
+
+    fn invalidate(&self) {
+        self.on.set(None);
+        self.pending.set(false);
+        for asked in &self.asked {
+            asked.set(asked.get().wrapping_add(1));
+        }
+    }
+
+    fn take_clicks(&self, which: Option<Which>, revision: u64) -> bool {
+        self.pending.replace(false)
+            && self.is_on()
+            && self.on.get() == which
+            && self.revision.get() == revision
+    }
+
     pub fn is_on(&self) -> bool {
         self.on.get().is_some()
     }
@@ -724,6 +756,8 @@ impl State {
     pub(super) fn asks_ground(&self) {
         let (Some(shelf), all) = (self.shelf(), self.stands()) else { return };
         let laid = self.floor();
+        self.building.revision.set(self.scenes.revision());
+        self.building.pending.set(false);
         self.building.laid.replace(laid.clone());
         self.building.is_there.set(false);
         self.building.waits.take();
@@ -743,30 +777,26 @@ impl State {
         asked.set(asked.get().wrapping_add(1));
         let (number, reporter) = (asked.get(), self.reporter.clone());
         let known = self.building.book.borrow().clone();
-        let known = known.filter(|own| own.0 == shelf.which()).map(|own| own.1);
+        let known = known.filter(|own| same_source(&own.0, &shelf)).map(|own| own.1);
         std::thread::spawn(move || {
             let book = known.map_or_else(|| Book::read(&shelf).map(Arc::new), Ok);
             let read = book.and_then(|book| Ok((read(&shelf, &book)?, book)));
-            let read = read.map(|(own, book)| (number, shelf, book, own));
-            reporter.tell(News::Building(Box::new(read)));
+            reporter.tell(News::Building(Box::new(Answer { what, number, shelf, read })));
         });
     }
 
-    pub(super) fn hears_building(&self, read: Result<Answer, String>) {
+    pub(super) fn hears_building(&self, Answer { what, number, shelf, read }: Answer) {
         let own = &self.building;
-        let (number, shelf, book, read) = match read {
+        if !own.accepts(shelf.which(), what, number)
+            || !self.shelf().is_some_and(|now| Arc::ptr_eq(&now, &shelf))
+        {
+            return;
+        }
+        let (read, book) = match read {
             Ok(own) => own,
             Err(why) => return self.say(why),
         };
-        own.book.replace(Some((shelf.which(), book)));
-        let what = match read {
-            Read::Ground(_) => 1,
-            Read::Output(_) => 2,
-            _ => 0,
-        };
-        if own.on.get() != Some(shelf.which()) || own.asked[what].get() != number {
-            return; // another one was asked for, or it is over
-        }
+        own.book.replace(Some((Arc::downgrade(&shelf), book)));
         match read {
             Read::Street(hold) => {
                 self.say(if hold.kinds.by_steps { NOTCHES.into() } else { String::new() });
@@ -814,7 +844,8 @@ impl State {
                 own.output.replace(counted);
                 self.lay_out();
             }
-            Read::Ground(town) => {
+            Read::Ground(mut town) => {
+                town.generation = number;
                 own.waits.replace(Some(town));
                 self.lays_ground();
             }
@@ -854,6 +885,12 @@ impl State {
             return;
         }
         own.is_coming.set(false);
+        if own.revision.get() != self.scenes.revision() {
+            return self.asks_ground();
+        }
+        if own.pending.get() {
+            return;
+        }
         let is_other = *own.stands.borrow() != self.stands() || *own.laid.borrow() != self.floor();
         if is_other || is_new && own.is_there.get() {
             return self.asks_ground(); // undone, loaded or arranged meanwhile
@@ -863,9 +900,19 @@ impl State {
 
     /// The mode is over; what was built stays, as the scene.
     pub(super) fn ends_building(&self) {
+        self.closes_building(false);
+    }
+
+    /// Save the old game's last clicks before changing the shelf, without reopening its scene.
+    pub(super) fn leaves_building(&self) {
+        self.closes_building(true);
+        self.building.book.take();
+    }
+
+    fn closes_building(&self, switching: bool) {
         if self.building.is_on() {
-            self.pauses_building(true);
-            self.building.on.set(None);
+            self.pauses_building(switching);
+            self.building.invalidate();
             self.forget_hand();
             self.building.is_there.set(false);
             self.building.is_coming.set(false);
@@ -884,7 +931,10 @@ impl State {
 
     pub(super) fn hears_town(&self, own: Shown) {
         let its = &self.building;
-        if !its.is_there.get() {
+        if !its.is_there.get()
+            || its.revision.get() != self.scenes.revision()
+            || !its.accepts(own.which, 1, own.generation)
+        {
             return;
         }
         if own.is_dropped {
@@ -914,6 +964,7 @@ impl State {
         if !own.is_pulled && is_other {
             its.stands.replace(own.stands);
             its.laid.replace(own.floor);
+            its.pending.set(true);
             rings(self.window.get(), PAUSE, PAUSE_MS);
             self.counts_output();
         }
@@ -992,9 +1043,9 @@ impl State {
     }
 
     /// The clicks paused, or it ends: the scene is made anew with what was built.
-    pub(super) fn pauses_building(&self, is_over: bool) {
-        // Not zero: that timer ran.
-        if KillTimer(self.window.get(), PAUSE) == 0 {
+    pub(super) fn pauses_building(&self, switching: bool) {
+        KillTimer(self.window.get(), PAUSE);
+        if !self.building.take_clicks(self.which.get(), self.scenes.revision()) {
             return;
         }
         let all = self.building.stands.borrow().clone();
@@ -1007,11 +1058,12 @@ impl State {
             std::cmp::Ordering::Equal => "Move",
             _ => "Build",
         };
-        // The game may have been changed since.
-        if is_over && self.which.get() != self.building.on.get() {
-            return;
+        if switching {
+            self.records_build(all, laid, what);
+        } else {
+            self.changes_scene(all, laid, what);
+            self.building.revision.set(self.scenes.revision());
         }
-        self.changes_scene(all, laid, what);
     }
 }
 
@@ -1020,6 +1072,46 @@ mod tests {
     use super::super::list::Chosen;
     use super::*;
     use crate::desk::acts::Act;
+
+    #[test]
+    fn a_switch_flushes_completed_clicks_once_and_rejects_late_replies() {
+        for (from, to) in [(Which::Anno1800, Which::Anno117), (Which::Anno117, Which::Anno1800)] {
+            let build = Building::default();
+            build.on.set(Some(from));
+            let ground = build.asked[1].get();
+            assert!(build.accepts(from, 1, ground));
+            build.pending.set(true);
+            assert!(build.take_clicks(Some(from), 0));
+            build.invalidate();
+            assert!(!build.take_clicks(Some(to), 0));
+            build.on.set(Some(to));
+            assert!(!build.accepts(from, 1, ground));
+            build.pending.set(true);
+            assert!(!build.take_clicks(Some(from), 0));
+            build.invalidate();
+            build.on.set(Some(from));
+            for kind in 0..3 {
+                assert!(!build.accepts(from, kind, 0));
+                assert!(build.accepts(from, kind, build.asked[kind].get()));
+            }
+            build.pending.set(true);
+            assert!(!build.take_clicks(Some(from), 1));
+            build.revision.set(1);
+            build.pending.set(true);
+            assert!(build.take_clicks(Some(from), 1));
+            assert!(!build.take_clicks(Some(from), 1));
+        }
+    }
+
+    #[test]
+    fn a_reloaded_game_has_a_different_source_even_when_the_game_is_the_same() {
+        for which in [Which::Anno1800, Which::Anno117] {
+            let shelf = Arc::new(which);
+            let cached = Arc::downgrade(&shelf);
+            assert!(same_source(&cached, &shelf.clone()));
+            assert!(!same_source(&cached, &Arc::new(which)));
+        }
+    }
 
     #[test]
     fn only_the_latest_waiting_preview_runs_after_the_current_read() {
