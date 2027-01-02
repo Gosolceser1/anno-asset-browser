@@ -1010,6 +1010,108 @@ fn of_the_island(
 mod tests {
     use super::*;
 
+    fn surface(tris: &[anno_files::land::mesh::Triangle], [x, _, z]: [f64; 3]) -> Vec<f64> {
+        let mut heights = Vec::new();
+        for tri in tris {
+            let [a, b, c] = tri.corners.map(|v| v.position);
+            let cross =
+                |p: [f64; 3], q: [f64; 3]| (p[0] - x) * (q[2] - z) - (p[2] - z) * (q[0] - x);
+            let weights = [cross(b, c), cross(c, a), cross(a, b)];
+            let sum = weights.iter().sum::<f64>();
+            if sum != 0. && weights.iter().all(|w| w / sum >= 0.) {
+                let y = (weights[0] * a[1] + weights[1] * b[1] + weights[2] * c[1]) / sum;
+                heights.push(y);
+            }
+        }
+        heights
+    }
+
+    /// Compare authored control points, without assigning ore or snapping a live building.
+    #[test]
+    #[ignore = "reads two installed islands: ANNO_1800"]
+    fn installed_gallery_paths_and_terrain() {
+        use anno_files::island_slots_1800::{self, Site, WorkAreas};
+        use anno_files::{cfg, land::mesh, markers::Markers, modules};
+
+        let game = Game::open(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
+        let work = WorkAreas::read(&game).unwrap();
+        let dummy = |guid, key: &str| {
+            let looks = modules::pieces(&game, guid).unwrap();
+            let mut positions = looks[0].files.iter().map(|name| {
+                let marks = Markers::read(name, &game);
+                marks.boxes.iter().find(|b| b.name == key).unwrap().place
+            });
+            let at = positions.next().unwrap();
+            assert!(positions.all(|other| other == at));
+            at
+        };
+        let world = |site: &Site, local| {
+            let rotation = cfg::unit(site.orientation.unwrap().map(f64::from));
+            let delta = cfg::rotated(rotation, local);
+            [0, 1, 2].map(|i| f64::from(site.position[i]) + delta[i])
+        };
+        let gap = |a: [f64; 3], b: [f32; 3]| {
+            (0..3).map(|i| (a[i] - f64::from(b[i])).powi(2)).sum::<f64>().sqrt()
+        };
+        let ground = dummy(1000029, "mining_ground");
+        let pairs = [(1010304, 1010542), (1010305, 1010543)].map(|(building, gallery)| {
+            (building, dummy(building, "mining_ground"), dummy(gallery, "mining_mountain"))
+        });
+        for (name, group, start, pages, counts) in [
+            ("moderate_l_08", "New Group 1", [160., 192.], &[1][..], [17, 16]),
+            ("moderate_l_11", "MS01", [112., 176.], &[0, 1][..], [12, 12]),
+        ] {
+            let island = format!("data/sessions/islands/pool/moderate/{name}/{name}.a7m");
+            let map = island_slots_1800::read(&game, &island).unwrap();
+            let group = map.groups.iter().find(|g| g.name == group.as_bytes()).unwrap();
+            let mut tris = Vec::new();
+            for &x in pages {
+                let page = mesh::Page::read_1800(&game, &island, 2, [x, 1]).unwrap();
+                tris.extend(page.crop(start, start.map(|v| v + 32.)).unwrap());
+            }
+            let land = Land::island_1800(&game, &island, start, 32.).unwrap();
+            for ((building, mine, gallery), expected) in pairs.into_iter().zip(counts) {
+                let mut count = 0;
+                let mut selected = 0;
+                let mut worst = [0.0_f64; 3];
+                for dep in map.sites.iter().filter(|s| s.guid == 1000029) {
+                    let Some(site) = work.candidate(&map, dep.id, building).unwrap() else {
+                        continue;
+                    };
+                    let curve = &site.path.as_ref().unwrap().curve;
+                    let end = curve.last().unwrap().p;
+                    let errors = [
+                        gap(world(site, gallery), curve[0].p),
+                        gap(world(dep, ground), end),
+                        gap(world(dep, mine), end),
+                    ];
+                    worst = [0, 1, 2].map(|i| worst[i].max(errors[i]));
+                    // Compare at the precision of saved single-precision island coordinates.
+                    let scale = dep.position.into_iter().chain(site.position).fold(0., f32::max);
+                    let precision = f64::from(f32::EPSILON) * f64::from(scale);
+                    assert!(errors[0] <= precision && errors[1] <= precision);
+                    assert_eq!(errors[2] <= precision, mine == ground);
+                    count += 1;
+                    if !group.ids.contains(&dep.id) {
+                        continue;
+                    }
+                    selected += 1;
+                    println!("{name} {building} {} triangles, {} knots", tris.len(), curve.len());
+                    for p in
+                        [dep.position, site.position].into_iter().chain(curve.iter().map(|k| k.p))
+                    {
+                        let at = p.map(f64::from);
+                        let heights = surface(&tris, at);
+                        assert!(!heights.is_empty() && land.may_be([at[0], at[2]]) != 0);
+                        println!("{p:?} surface {heights:?}");
+                    }
+                }
+                assert_eq!((count, selected), (expected, 1));
+                println!("{name} {building} {count} max gallery, deposit, building {worst:?}");
+            }
+        }
+    }
+
     /// Test an explicit crop and node, independent of the level a live session selects.
     /// Marker models are inspected separately, never inserted as occupied buildings.
     #[test]
@@ -1067,19 +1169,7 @@ mod tests {
             // A rigid coordinate frame only. No inferred scale or variation for the hidden markers.
             assert!(site.scale.is_none());
             let frame = Place { position: offset, rotation, ..Place::default() };
-            let [x, _, z] = site.position.map(f64::from);
-            let mut heights = Vec::new();
-            for tri in &tris {
-                let [a, b, c] = tri.corners.map(|v| v.position);
-                let cross =
-                    |p: [f64; 3], q: [f64; 3]| (p[0] - x) * (q[2] - z) - (p[2] - z) * (q[0] - x);
-                let weights = [cross(b, c), cross(c, a), cross(a, b)];
-                let sum = weights.iter().sum::<f64>();
-                if sum != 0. && weights.iter().all(|w| w / sum >= 0.) {
-                    let y = (weights[0] * a[1] + weights[1] * b[1] + weights[2] * c[1]) / sum;
-                    heights.push(y);
-                }
-            }
+            let heights = surface(&tris, site.position.map(f64::from));
             assert!(!heights.is_empty());
             println!("{} local {offset:?}, page surface y {heights:?}", site.guid);
             let assets = modules::pieces(&game, site.guid).unwrap();
