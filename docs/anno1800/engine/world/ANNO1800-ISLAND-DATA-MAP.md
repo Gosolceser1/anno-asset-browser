@@ -1487,6 +1487,56 @@ Merged from the docs-migration extracts (`work/engine/docs-migration/extract/bat
 - PropGrid reader 0x141efe575 map probe then *(ushort*)(node+0x30)=tag id; 0x141efea94 null skip; 0x141efeb6d SUB/SAR 5 (0x20-byte element count) — PROVEN — src: Old docs/anno1800/archive/superseded-2026-11-27/readers/READER-GAMEDATA.md:384
 - TemplateElement write tag at 0x141175da5 LEA "TemplateElement" (0x145150ec8) / 0x141175daf CALL 0x140098f20 — PROVEN — src: Old docs/anno1800/archive/superseded-2026-11-27/readers/READER-GAMEDATA.md:205
 
+## Ordinary building footprints on Moderate islands, Anno 1800
+
+files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. **PROVEN**
+for the area test in the installed executable and two dense island files.
+`rust/files/src/build_area_1800.rs` supplies the area part of the automatic
+preview check. The material score in `land_place.rs` chooses scenery and
+cannot establish construction permission. Rock colour and slope are not
+inputs to the area test.
+
+1. Read `gamedata.data` in the selected a7m, then
+   `GameSessionManager/AreaIDs`. Find the loader by `1800 text AreaIDs`.
+   At `0x14088f452..476` the session manager passes +0x50. Inside that,
+   `0x140afc752..772` passes +0xa8 to the AreaIDs reader at `0x140b53720`.
+   It calls the SparseEnabled reader at `0x140b5374c`. Its dense route
+   `0x140b6c58e..5c0` loads the rectangle and calls `0x140b5b410` to
+   place the little-endian 16-bit values into pages. Dense `val` index is
+   `z * x_dimension + x`, one word per metre tile. Each page contains
+   either a single default or an array indexed by
+   `16 * (z % 16) + x % 16`. The sparse branch at `0x140b6c569` calls
+   a different reader. Neither sample used it. Unsupported layouts, missing
+   fields, duplicate fields and wrong lengths give errors.
+2. In the placement checks, `0x140b1cdd3` calls the area test
+   `0x140b1d970`. It uses the rotated footprint at object-info +0x90
+   (mask transform call at `0x140b1dfbb`). For the rectangle loop,
+   `0x140b1e0e0..163` reads the session's map at +0xf8, page table +0x108.
+   Outside gives zero. Page index is `(z / 16) * pages_per_row + x / 16`
+   with integer division. At `0x140b1e1cd` (`66 85 C9 74 AE F6 C1`),
+   the first ID must be nonzero, have `(id & 63) != 0` and be unsigned
+   >= 8192. The loop reloads the bound at `0x140b1e249` after `FF C3 BA`.
+   Both operands are read from the program. Subsequent IDs must equal
+   the **entire** selected ID (`0x140b1e17b`, `66 3B C8`), not just the
+   low bits. `Areas::same` needs the actual occupied tiles in island space.
+   The game then requires an area object (`0x140b1e29c..a8`), with further
+   conditions including ownership. The reader does not simulate that state.
+3. Independent count in the installed `moderate_l_08` and `moderate_l_11`
+   a7m packages, confirmed by `installed_area_maps`. Numbers are tiles,
+   before terrain, river, object or street checks.
+
+| Map | Side | ID 0 | ID 1 | ID 8193 | Passing in [96,160) × [93,157) |
+|---|---:|---:|---:|---:|---:|
+| moderate_l_08 | 320 | 42,999 | 25,331 | 34,070 | 2,757 |
+| moderate_l_11 | 384 | 89,234 | 23,868 | 34,354 | 3,899 |
+
+The 128 m square starting at [64,61] on l_08 includes 3,453 ID 1 cells,
+3,450 of which exceed MinimumStreetHeight. Thus height alone would admit
+thousands of cells that fail the area test. No universal mountain material
+or slope cutoff follows. **UNKNOWN** for other layouts, post-load session
+remapping, and road tool exceptions. Do not treat this as validation of a
+coastal, mine-slot or harbour placement.
+
 ## Mountain mines in two Moderate island packages, Anno 1800
 
 files (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
