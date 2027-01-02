@@ -291,6 +291,8 @@ A model that you or another modder made opens with the game's own files behind i
   index exceeds its memory budget, open an unpacked folder instead.
 - Previewing a ZIP does not install the mod. For **Anno 117**, extract downloaded
   mods into a supported mods folder and check their required dependencies.
+  The installed list skips loose ZIPs, including archives inside another mod.
+  The same applies when loading installed mods by name or with `--mods all`.
   See [Anno 117 installation instructions](https://www.anno-union.com/modding-in-anno-117-pax-romana/).
   **Anno 1800** also has an in-game browser for subscriptions. Its local loader
   can open ZIP candidates separately. See the [Anno 1800 mod FAQ](https://www.anno-union.com/modding-in-anno-1800-faq/).

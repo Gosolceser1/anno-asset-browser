@@ -14,6 +14,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Open a single-volume ZIP64 mod directly, including packs with more than
   65,535 entries. The browser reads files on demand and checks their CRCs.
   Split archives and individual files over 1 GiB are unsupported.
+- Anno 117 installed-mod lists and dependency checks skip loose ZIPs, including
+  archives in collections. Select a ZIP explicitly to preview it. Anno 1800
+  still considers local ZIPs when scanning for installed mods.
 - Anno 117 mod patches can now read paired material names in base CFG files.
   The Egyptian mud decal and both Mausoleum examples reach the requested
   change. An unmatched selector still reports that it found nothing.
