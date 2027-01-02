@@ -337,7 +337,7 @@ Viewer status MISSING as a selectable 117 Object control in `app/src/desk/graphi
 Before wiring it, resolve both multipliers, refresh cached land and effect allocations
 and verify particle targets. No mixed-game extrapolation or visual equivalence claimed.
 
-### Lighting — input `+0x5c`; written by `0x14a1e7bf0`
+### Lighting — input `+0x5c`; written by `0x14a1e7bf0` (protected part)
 
 The two tables are the same function and the same call: the first is the numeric/SSAO record, the second the
 switches. A dash means that branch does not write the field; the constructor `0x1422a7d10` values are given in
@@ -398,6 +398,42 @@ for the mode 2 correction and mip limits within a file.
 - Lower levels do not write every field: in particular `+0x144` is only written by level 3, and `+0x19c`, `+0x1c8`,
   `+0x1cc`, `+0x1d0`, `+0x1d8`, `+0x200` are left alone by level 0. Whether another step resets them when the
   player lowers a level was not traced.
+
+**Lighting recheck, Drawing (Codex desktop, Astra, Extra High), 2027-01-02.**
+Confirmed the numeric level writes above. **WRONG** to treat every switch
+in the second table as a write or to call AA 0 off. The latter is the
+single-sample path with temporal AA in the viewer. The table describes the
+branch before overrides with initially clear switch bytes.
+
+1. In the protected part, `0x14a1e3d70–3d73` copies input +0x1c to +0x5c
+   (`8B 47 1C 89 43 5C`). The protected part Lighting writer above tests
+   zero, then subtracts one and branches for the other three levels at
+   `0x14a1e7c44–7ca2` (protected part, `45 85 C0 0F 84 F5 00 00 00`).
+   The constructor zeroes bytes +0x140 through +0x145 at `0x1422a7ed3–7edd`
+   and sets +0x19c to 2 at `0x1422a7fa4` (`C7 87 9C 01 00 00 00 00 00 40`).
+   Levels 0 and 1 write a word at +0x140 and a byte at +0x143, leaving
+   +0x142 untouched. Levels 2 and 3 write all four bytes. Only 3 writes
+   +0x144. Levels 0 and 1 leave +0x19c and +0x200 untouched.
+2. `0x14a1e7d88–7dc1` (protected part, find `83 79 6C 00 75 0C`)
+   sets +0x148 to 1 when +0x6c is zero, otherwise clears +0x145. If
+   +0x1f0 is nonzero, clear +0x1ec and +0x1ee and, only if +0x1f3
+   is also nonzero, clear +0x1fc. The shader setup reads +0x141, +0x1fc
+   and +0x144 at `0x142583849`, `0x1425838f9` and `0x142583b95`
+   (byte loads from the settings pointer in `0x142583590`). Macro
+   output and permutations were not independently checked here.
+3. The size consumer `0x1425f555e–5587` (find `45 8B 81 D4 01 00 00`)
+   uses integer `(dimension − 1 + n) / n`, then `(result + 3) >> 2`,
+   with n from +0x1d4. Offline runs of the Lighting writer with +0x6c
+   set to 2 gave +0x148 = 1/2/4/4, +0x198 = 0/1/1/1 and n = unchanged/2/2/1.
+4. **Viewer.** Seven tests in `anno_files` modules `occlusion`,
+   `smooth_shine`, `mirror_rules` and `lamp_shadow_117` passed, including
+   installed inputs. The two cross-game level tests exercised all four
+   117 levels. Rust selected radius 2/2/4/4, mirrors and local shadows
+   at levels 2 and 3, positive probe strength only at 3 and one shine sample
+   at AA 0. These independently selected rows do not verify preservation
+   of previous settings across changes. No GPU, history or ray-tracing
+   equivalence was tested. No viewer implementation of the +0x142/+0x144
+   state transitions was established.
 
 ### Anti-Aliasing — input `+0x6c` (PROVEN, 2026-12-26)
 
