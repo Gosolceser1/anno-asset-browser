@@ -452,6 +452,8 @@ struct Wanted {
     stands: Vec<Stand>,
     /// Streets and painted trees from the same edit as the stands.
     floor: scenes::Floor,
+    /// Which sites the user placed on bare ground in Build.
+    fresh: Vec<bool>,
     /// What drives between them, if they are a chain.
     carts: Option<Arc<scenes::Carts>>,
     /// Something came to that scene.
@@ -751,8 +753,19 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             is_same &= next.picks.is_some(); // not when one between them is left out
             own = next;
         }
-        let Wanted { shelf, file, picks, before, starts, stands, floor, carts, is_wider, with } =
-            own;
+        let Wanted {
+            shelf,
+            file,
+            picks,
+            before,
+            starts,
+            stands,
+            floor,
+            fresh,
+            carts,
+            is_wider,
+            with,
+        } = own;
         let picks = picks.unwrap_or_else(|| {
             let before = before.unwrap_or_default();
             Picks { sequence: starts.or(before.sequence), ..before }
@@ -765,9 +778,10 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             true => {
                 let goes = carts.as_ref().map_or(&[][..], |own| &own.goes);
                 shelf
-                    .scene_with_trees(
+                    .edited_scene(
                         &stands,
                         (&floor.0, &floor.1),
+                        &fresh,
                         goes,
                         Picks { area: with == farms::With::Area, ..picks },
                     )
@@ -3094,6 +3108,7 @@ impl State {
             starts: self.starts.take(),
             stands: Vec::new(),
             floor: scenes::Floor::default(),
+            fresh: Vec::new(),
             carts: None,
             is_wider: false,
             with: farms::With::of(&self.now.get().wishes),
@@ -3549,9 +3564,11 @@ impl State {
             let whose = (is(own.which), own.file.to_lowercase());
             self.picked_for.borrow_mut().insert(whose, kept);
             let (file, picks) = (own.file, Some(picks));
-            let stands = self.plays.borrow().stands.to_vec();
+            let stands =
+                if file == SCENE { self.stands() } else { self.plays.borrow().stands.to_vec() };
             let carts = self.scenes.carts().filter(|_| file == SCENE);
             let floor = if file == SCENE { self.floor() } else { scenes::Floor::default() };
+            let fresh = self.scenes.fresh(shelf.which());
             let _ = self.wants.send(Wanted {
                 shelf,
                 file,
@@ -3560,6 +3577,7 @@ impl State {
                 starts: None,
                 stands,
                 floor,
+                fresh,
                 carts,
                 is_wider,
                 with: farms::With::of(&self.now.get().wishes),

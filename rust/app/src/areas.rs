@@ -369,6 +369,7 @@ pub fn in_scene(
     shelf: &Shelf,
     all: &mut [(Stand, Opening)],
     streets: &Tiles,
+    fresh: &[bool],
     goes: &[(Actor, Place)],
 ) -> Vec<(Actor, Place)> {
     let game = &shelf.game;
@@ -383,7 +384,22 @@ pub fn in_scene(
     if !has_any(shelf, &there_are) {
         return Vec::new();
     }
-    let one = |(at, stand)| Fells::of(game, areas, at, stand);
+    let one = |(at, stand)| {
+        let own = Fells::of(game, areas, at, stand)?;
+        // The established show starts before time zero. It cannot supply a new site's trees.
+        if game.which == Which::Anno1800
+            && fresh.get(at) == Some(&true)
+            && own.area.plants == Some(true)
+        {
+            tells(&format!(
+                "NOT DRAWN: first planting and woodcutters at new {} ({}), \
+                 worker dispatch time unknown",
+                own.area.name, own.area.guid
+            ));
+            return None;
+        }
+        Some(own)
+    };
     let fells: Vec<Fells> = there_are.iter().enumerate().filter_map(one).collect();
     let on_street = laid_on(game.which, streets, |guid| match shelf.streets()? {
         Streets::Anno1800(own) => own.blocks_work_area(guid),
@@ -644,7 +660,7 @@ mod tests {
                 let there_are = [stand(40.0, -30.0, 90.0), stand(48.0, -30.0, 0.0)];
                 let none = |own: &Stand| (own.clone(), Opening::default());
                 let mut all: Vec<_> = there_are.iter().map(none).collect();
-                let goes = in_scene(&shelf, &mut all, &Tiles::new(), &[]);
+                let goes = in_scene(&shelf, &mut all, &Tiles::new(), &[], &[]);
                 let mut trees: Vec<[f64; 2]> = Vec::new();
                 for (stand, opening) in &all {
                     // One tile has many in turn: a tree, its stump and the next one.
@@ -698,7 +714,7 @@ mod tests {
                 longest = longest.max(from.elapsed().as_secs_f64() * 1000.0);
                 let none = |own: &Stand| (own.clone(), Opening::default());
                 let mut all: Vec<_> = whole.stands.iter().map(none).collect();
-                in_scene(&shelf, &mut all, &streets, &whole.goes);
+                in_scene(&shelf, &mut all, &streets, &[], &whole.goes);
                 let trees = all.iter().flat_map(|(stand, own)| {
                     let at = |mount: &Mount| {
                         let [x, _, z] = mount.place.position;
@@ -739,7 +755,7 @@ mod tests {
         let stand = Stand { cfg: hut.files[0].clone(), ..Stand::default() };
         let positions = |streets: &Tiles| {
             let mut all = [(stand.clone(), Opening::default())];
-            in_scene(&shelf, &mut all, streets, &[]);
+            in_scene(&shelf, &mut all, streets, &[], &[]);
             let position = |own: &Mount| {
                 let [x, _, z] = own.place.position;
                 there(&stand, [x, z]).map(f64::to_bits)
@@ -753,6 +769,9 @@ mod tests {
         assert_eq!((bare.len(), beside.len()), (196, 180));
         assert!(beside.is_subset(&bare));
         assert_eq!(positions(&Tiles::new()), bare);
+        let mut new = [(stand, Opening::default())];
+        let actors = in_scene(&shelf, &mut new, &Tiles::new(), &[true], &[]);
+        assert!(new[0].1.mounts.is_empty() && actors.is_empty());
     }
 
     #[test]
