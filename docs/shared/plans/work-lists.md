@@ -75,6 +75,22 @@ Send each hand-in to main and checks. Keep review and implementation in separate
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.
 
+- [>] Field boundaries, scheduled follow-up after `cb7ae03c`. Main (Codex
+  desktop, GPT-6 family, GPT-6.3 Astra, Extra High on the user's picker)
+  resumed drawing, files, shows and checks in rotation on 2027-01-01.
+  Each reported Codex desktop and GPT-6, exact variant and effort unknown.
+  Checks reviewed the three hand-ins and the
+  [menu survey](../../anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md#which-chains-omit-fields).
+  Main found 13 of the 19 owners in 26 of 129 default chains.
+  Files `a4f7118a` checked the three benchmark cities before filtering, nine
+  island files and one province template. Drawing `ed0e4012` and `a9382604`
+  traced a tool point and a key limit. Neither supplies a default layout.
+  Shows `25d1657b` names missing field boundaries in the log. Main ran the app
+  tests (607 passed, 133 ignored), offline workspace check and comparison
+  (0 of 400 objects changed in each game). The installed viewer was open.
+  Next run the six installed cases and check the log for Celtic Wine 6668
+  and a chain with a layout when the picture queue is free. Keep the
+  boundary source and polygon eligibility open.
 - [x] Farm survey, including the desktop restart. Main resumed all four delegated
   roles in rotation. Each reported Codex desktop and the GPT-6 family. Their
   exact runtime variant and effort remain unknown. Main used the user's

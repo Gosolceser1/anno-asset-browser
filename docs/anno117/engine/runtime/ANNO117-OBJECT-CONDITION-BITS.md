@@ -1027,6 +1027,34 @@ field stands. A drag reached 100 tiles. No default polygon is established
 by the limit. The five other owners without a layout use individual modules.
 The 21 with layouts and five without folders must stay separate in a regression.
 
+#### Which chains omit fields
+
+**Confirmed 2027-01-01 by main (Codex desktop,
+GPT-6.3 Astra, Extra High).** The 19 above count farm assets tested directly.
+The installed build menu reaches 13 of them in 26 different default chains.
+That includes Wine in the Celtic menu (6668, grapes 23723) and Bread in the
+Egyptian menu (152859, wheat 152143). The six riverbank farms 155404 through
+155409 occur in none of the default stages or supporting buildings checked.
+
+| Menu | Chains with a missing field boundary | Chain numbers |
+| --- | ---: | --- |
+| Roman | 2 | 157133, 157134 |
+| Celtic | 4 | 6580, 6668, 157139, 157140 |
+| Egyptian | 20 | 152771, 152783, 152857, 152858, 152859, 152861, 152863, 152864, 152865, 152897, 152898, 152902, 152904, 152905, 152906, 152947, 152949, 152951, 153995, 157124 |
+
+To repeat, read `Chains::all` and call `Chains::whole` once per distinct
+chain number. Across 129 chains this gave 458 stages including supporting
+buildings. As in `chain_scene::kinds`, check that the stage's CFG exists.
+Match the building GUID in `Owners` and take the first non-added module in
+each `by_limit` group. All 97 resulting rows across 81 chains had one
+matching owner for their CFG. In 58 rows `Layouts::of` returned an arrangement.
+Of the remaining rows, 13 used individual modules and 26 had a folder with
+no matching layout. Each of those 26 was a production stage in a different
+chain. This checks the inputs to `furnished`. It does not measure rendered
+frames, optional production boosts or other versions of the menu.
+
+#### What the polygon tool needs to fill a gap
+
 **AutoFill check, confirmed 2027-01-01 by main and drawing (Codex desktop,
 Astra, Extra High).** All 53 explicit AutoFillEnabled entries in the installed
 asset export belong to PolygonObject. No asset sets AutoFillMaxArea. Neither
