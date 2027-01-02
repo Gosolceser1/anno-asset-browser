@@ -5,8 +5,9 @@ use std::sync::Arc;
 
 use anno_files::catalogue::{Query, Thing};
 use anno_files::extract::is_like;
-use anno_files::game::Which;
+use anno_files::game::{Game, Which};
 use anno_files::names::{self, Words};
+use anno_files::touched::Touched;
 
 use super::find::{Entry, Runs};
 use super::listen::is_sound;
@@ -406,8 +407,70 @@ pub fn kinds(shelf: &Shelf) -> Vec<usize> {
     (0..KINDS.len()).filter(|&own| is_there(KINDS[own].1)).collect()
 }
 
+/// The mounted files and the existing models that changed assets use. Keep the
+/// latter keyed by GUID: an unrelated asset can borrow the same model.
+pub struct Scope {
+    files: HashSet<String>,
+    changed: HashMap<i64, HashSet<String>>,
+}
+
+impl Scope {
+    pub fn read(game: &Game, touched: &[Touched]) -> Self {
+        let files = game
+            .archives()
+            .iter()
+            .filter(|own| !own.loose.is_empty())
+            .flat_map(|own| &own.entries)
+            .filter(|own| game.is_modded(&own.name))
+            .map(|own| own.name.clone())
+            .collect();
+        let mut changed = HashMap::<i64, HashSet<String>>::new();
+        for own in touched {
+            changed.entry(own.guid).or_default().extend(own.files.iter().cloned());
+        }
+        Self { files, changed }
+    }
+
+    /// The catalogue merges assets with the same name. Only take the looks
+    /// supplied by mods or named by the changed GUIDs in this particular row.
+    pub fn lead(&self, own: &Thing) -> Option<Lead> {
+        let mut changed = HashMap::new();
+        for id in &own.guids {
+            if let Some(paths) = self.changed.get(id) {
+                for path in paths {
+                    changed.entry(path.as_str()).or_insert(*id);
+                }
+            }
+        }
+        let files: Vec<_> = own
+            .files
+            .iter()
+            .filter(|file| self.files.contains(*file) || changed.contains_key(file.as_str()))
+            .cloned()
+            .collect();
+        let guid = changed.get(files.first()?.as_str()).or(own.guids.first()).copied();
+        Some(Lead {
+            name: own.name.clone(),
+            section: own.group.clone(),
+            icon: own.icon.clone(),
+            looks: files.len(),
+            files,
+            guid,
+            ..Lead::default()
+        })
+    }
+}
+
+pub fn all_in(shelf: &Shelf, asked: &str, limits: &Limits, scope: &Scope) -> Vec<Lead> {
+    listed(shelf, asked, limits, Some(scope))
+}
+
 /// What answers to the search within the *limits*, the best first.
 pub fn all(shelf: &Shelf, asked: &str, limits: &Limits) -> Vec<Lead> {
+    listed(shelf, asked, limits, None)
+}
+
+fn listed(shelf: &Shelf, asked: &str, limits: &Limits, scope: Option<&Scope>) -> Vec<Lead> {
     let Limits { endings, folder, archive, hides_low } = limits;
     let game = &shelf.game;
     let archives: HashSet<&str> =
@@ -418,8 +481,15 @@ pub fn all(shelf: &Shelf, asked: &str, limits: &Limits) -> Vec<Lead> {
     let mut found = Vec::new();
     if is_of(".cfg", endings) {
         let own = shelf.catalogue.search(asked);
-        let things = own.things.into_iter().filter_map(of_thing);
-        let others = own.others.into_iter().map(of_file);
+        let things = own.things.into_iter().filter_map(|item| match scope {
+            Some(scope) => scope.lead(item),
+            None => of_thing(item),
+        });
+        let others = own
+            .others
+            .into_iter()
+            .filter(|path| scope.is_none_or(|scope| scope.files.contains(*path)))
+            .map(of_file);
         if own.is_other_better {
             found.extend(others.chain(things));
         } else {
@@ -443,14 +513,25 @@ pub fn all(shelf: &Shelf, asked: &str, limits: &Limits) -> Vec<Lead> {
             && (query.as_ref().is_none_or(|query| query.has(own) || is_called(query, own))
                 || named.has(own, &words))
     };
-    let mut plain: Vec<&str> = shelf.game.names().filter(is_plain).collect();
+    let mut plain: Vec<&str> = match scope {
+        Some(scope) => scope.files.iter().map(String::as_str).filter(is_plain).collect(),
+        None => shelf.game.names().filter(is_plain).collect(),
+    };
     plain.sort_unstable();
     in_folder(grouped(found, &plain, shelf.which(), &|own| shelf.whose(own)), folder)
 }
 
 /// The objects that the data of the game names, for the box of Ctrl+K.
 pub fn named(shelf: &Shelf) -> Vec<Entry> {
-    let own = shelf.catalogue.things.iter().filter_map(of_thing).map(|own| {
+    entries(shelf, of_thing)
+}
+
+pub fn named_in(shelf: &Shelf, scope: &Scope) -> Vec<Entry> {
+    entries(shelf, |own| scope.lead(own))
+}
+
+fn entries(shelf: &Shelf, lead: impl Fn(&Thing) -> Option<Lead>) -> Vec<Entry> {
+    let own = shelf.catalogue.things.iter().filter_map(lead).map(|own| {
         let Lead { name, section, mut files, icon, .. } = own;
         let runs = Runs::Opens(files.swap_remove(0));
         Entry { name, place: section.replace('_', " "), key: "", runs, icon }
@@ -474,6 +555,57 @@ mod tests {
     use super::*;
 
     const NOBODY: Whose<'static> = &|_| None;
+
+    #[test]
+    #[ignore = "reads both installed games in ANNO_GAMES"]
+    fn mod_scope_keeps_only_affected_looks_and_loose_files() {
+        let mut games = Vec::new();
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            games.push(shelf.which());
+            let item = shelf
+                .catalogue
+                .things
+                .iter()
+                .find(|own| own.guids.len() > 1 && own.files.len() > 1)
+                .unwrap();
+            let guid = item.guids[1];
+            let path = item.files[1].clone();
+            let touch = Touched {
+                guid,
+                files: vec![path.clone()],
+                name: item.name.clone(),
+                template: String::new(),
+                is_new: false,
+                whose: String::new(),
+            };
+            let mut scope = Scope::read(&shelf.game, &[]);
+            let limits = Limits {
+                endings: Vec::new(),
+                folder: String::new(),
+                archive: String::new(),
+                hides_low: false,
+            };
+            assert!(all_in(&shelf, "", &limits, &scope).is_empty());
+            scope = Scope::read(&shelf.game, &[touch]);
+            let lead = scope.lead(item).unwrap();
+            assert_eq!(lead.guid, Some(guid));
+            assert_eq!(lead.files, std::slice::from_ref(&path));
+            assert_eq!(lead.looks, 1);
+            let mut other = item.clone();
+            other.guids.retain(|id| *id != guid);
+            assert!(scope.lead(&other).is_none());
+            let loose = &shelf.catalogue.others[0];
+            let texture = shelf.game.names().find(|name| name.ends_with(".dds")).unwrap();
+            scope.files.extend([loose.clone(), texture.into(), item.files[0].clone()]);
+            let rows = all_in(&shelf, "", &limits, &scope);
+            let seen: HashSet<_> = rows.iter().flat_map(|own| &own.files).cloned().collect();
+            assert_eq!(seen, scope.files.union(&[path].into()).cloned().collect());
+            assert!(!named_in(&shelf, &scope).is_empty());
+            println!("{:?} {} GUID {guid}, {} rows", shelf.which(), item.name, rows.len());
+        }
+        assert!(games.contains(&Which::Anno1800) && games.contains(&Which::Anno117));
+    }
 
     #[test]
     #[ignore = "needs the games: ANNO_GAMES"]
