@@ -160,6 +160,7 @@ fn summed(said: &str, changed: &[Touched], opens: bool, many: usize) -> String {
 /// An explicit CFG wins over the package's first object.
 #[derive(Clone, Debug)]
 pub(super) struct Preview {
+    pub(super) steps: crate::opening_times::ModSteps,
     opens: Option<String>,
     packed: Option<Packed>,
 }
@@ -188,9 +189,10 @@ impl Packed {
 }
 
 pub(super) struct Opening {
-    opens: Option<String>,
+    steps: crate::opening_times::ModSteps,
+    pub(super) opens: Option<String>,
     has_area: bool,
-    many: usize,
+    pub(super) many: usize,
 }
 
 impl Preview {
@@ -208,7 +210,7 @@ impl Preview {
             None => modded::selected(game, touched, || first)
                 .map_or((None, false), |(name, area)| (Some(name), area)),
         };
-        Opening { opens, has_area, many }
+        Opening { opens, has_area, many, steps: self.steps }
     }
 }
 
@@ -273,24 +275,36 @@ fn chosen(
     from: PathBuf,
     is_file: bool,
 ) -> Result<Chosen, String> {
+    let mut steps = crate::opening_times::ModSteps::start("match");
     let (with, opens) = if is_file {
-        let (with, name) = mods::opened(&from)?;
+        let (with, name) = mods::opened(&from).inspect_err(|_| steps.failed("prepare"))?;
         (with, Some(name))
     } else {
         (from.clone(), None)
     };
     let before = disk::is_zip(&with).then(|| stamp(&with)).flatten();
-    let prepared = mods::Prepared::read(&with)?;
+    let prepared = mods::Prepared::read(&with).inspect_err(|_| steps.failed("prepare"))?;
+    steps.mark("prepare", || format!("mods={}", prepared.mods().len()));
     let mut counts = Vec::new();
-    for (_, folder, shelf) in games {
-        counts.push(match shelf {
-            Some(own) => speaks(&own.game, &prepared),
+    for (which, folder, shelf) in games {
+        let score = match shelf {
+            Some(own) => Some(speaks(&own.game, &prepared)),
             // A game that cannot be read says nothing of it.
-            None => Game::open(folder).map_or([0, 0], |own| speaks(&own, &prepared)),
+            None => Game::open(folder).ok().map(|own| speaks(&own, &prepared)),
+        };
+        let [named, hits] = score.unwrap_or_default();
+        steps.game(*which);
+        steps.mark("compare", || {
+            format!("ok={} named={named} hits={hits} cached={}", score.is_some(), shelf.is_some())
         });
+        counts.push([named, hits]);
     }
-    let (which, folder, _) = games.get(belongs(&counts)).ok_or("no game was found on this PC")?;
+    let (which, folder, _) = games
+        .get(belongs(&counts))
+        .ok_or("no game was found on this PC")
+        .inspect_err(|_| steps.failed("compare"))?;
     let (which, folder) = (*which, folder.clone());
+    steps.game(which);
     let packed = match (before, prepared.mods()) {
         (Some(stamp), [one]) => {
             let names = prepared.wholes();
@@ -308,7 +322,7 @@ fn chosen(
         which,
         is_alone: is_file && with == from,
         from,
-        preview: Preview { opens, packed },
+        preview: Preview { opens, packed, steps },
         is_read: false,
         said: Vec::new(),
         brings: 0,
@@ -452,7 +466,8 @@ impl State {
 
     /// The game was read with it: open what was chosen.
     pub(super) fn opens_outside(&self, shelf: &Arc<Shelf>, opening: Opening) {
-        let Opening { opens, has_area, many } = opening;
+        let Opening { opens, has_area, many, steps } = opening;
+        let mut steps = steps.worker("ui");
         let which = shelf.which();
         let said = {
             let mut outside = self.outside.borrow_mut();
@@ -481,6 +496,7 @@ impl State {
             self.page.set(Page::Assets);
             self.puts(file, false);
         }
+        steps.mark("handoff", || format!("model={} whole={many}", opens.is_some()));
         if !asks {
             return self.say(summed(&said, &[], true, many));
         }
@@ -688,10 +704,11 @@ mod tests {
         println!("Selection {:?}", start.elapsed());
         assert_eq!(which, Which::Anno117);
         mods::wants(&folder, vec![with]);
-        let shelf = Shelf::read_told(&folder, &|_, _| ()).unwrap();
+        let mut steps = own.preview.steps.worker("shelf");
+        let shelf = Shelf::read_told(&folder, &|_, _| (), true, &mut steps).unwrap();
         println!("Shelf {:?}", start.elapsed());
         mods::wants(&folder, Vec::new());
-        let list = crate::shelf::ModList::read(&shelf.game);
+        let list = crate::shelf::ModList::read(&shelf.game, &mut steps);
         let Opening { opens, many, .. } =
             own.preview.read(&shelf.game, list.touched.as_ref().unwrap());
         let first = opens.expect("no model selected");
@@ -713,7 +730,11 @@ mod tests {
                 let own = Outside {
                     which,
                     from,
-                    preview: Preview { opens: Some("data/another.cfg".into()), packed: None },
+                    preview: Preview {
+                        opens: Some("data/another.cfg".into()),
+                        packed: None,
+                        steps: Default::default(),
+                    },
                     is_alone: false,
                     is_read: true,
                     said: Vec::new(),

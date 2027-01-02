@@ -5,6 +5,7 @@ mod copy;
 mod distances;
 mod kept;
 mod leaks;
+mod mod_times;
 mod picture;
 mod sheet;
 mod tags;
@@ -15,6 +16,11 @@ use std::process::ExitCode;
 const USAGE: &str = "\
     anno_bench --help | -h
     anno_bench --version
+    anno_bench mod-times <log> [second-log]
+        rank viewer --steps mod stages and compare matching peaks, in milliseconds
+        use the same mods and cache conditions. Include the shelf list and, with
+        mounted mods, references even if these finish after the UI handoff
+        exit 1 for incomplete requests or no comparable stages, 2 for invalid input
 
 Pictures are .tga files as the program writes them with --check, or .png files.
 
@@ -105,6 +111,7 @@ fn run(mut words: impl Iterator<Item = String>) -> Result<bool, String> {
     let mut asked = |known: &[&str]| Asked::of(words.by_ref(), known);
     match command.as_str() {
         "compare" => compare::run(&asked(&["--out"])?),
+        "mod-times" => mod_times::run(&asked(&[])?),
         "sheet" => sheet::run(&asked(&["--wide"])?),
         "distances" => distances::run(&asked(&["--switch", "--at", "--dots", "--more"])?),
         "leaks" => leaks::run(&asked(&[

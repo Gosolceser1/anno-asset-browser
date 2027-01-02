@@ -49,31 +49,47 @@ fn installed(word: &str, all: Vec<Installed>) -> Result<Vec<mods::Request>, Stri
 
 /// Ask for the mods that this program was started with, before the *game* is opened. What *name* is
 /// called there: a .cfg on the disk comes with its mod, or alone with what lies beside it.
+#[cfg(test)]
 pub fn laid(game: &Path, name: String) -> Result<String, String> {
+    laid_with_steps(game, name, &mut Default::default())
+}
+
+fn laid_with_steps(
+    game: &Path,
+    name: String,
+    steps: &mut crate::opening_times::ModSteps,
+) -> Result<String, String> {
     asks_whose();
     let mut words = crate::told(MODS).take_while(|own| !own.starts_with("--")).peekable();
     let requested = words.peek().is_some();
-    let mut wanted = Vec::new();
-    for word in words {
-        wanted.extend(meant(game, &word)?);
-    }
     let file = Path::new(&name);
     let is_loose = file.is_absolute() && !name.ends_with(anno_files::scene::SUFFIX);
+    if requested || is_loose {
+        *steps = crate::opening_times::ModSteps::start("cli");
+    }
+    let mut wanted = Vec::new();
+    for word in words {
+        wanted.extend(meant(game, &word).inspect_err(|_| steps.failed("early"))?);
+    }
+    steps.mark("early", || format!("requests={} external={is_loose}", wanted.len()));
     let called = if is_loose {
         let is_mod = anno_files::disk::is_dir(file);
         let (with, called) = match is_mod.then(|| opens(game, file)).flatten() {
             Some(own) => (file.to_path_buf(), own),
-            None => mods::opened(file).map_err(|why| {
-                let brings = is_mod.then(|| mods::read(&[file.into()]).ok()).flatten();
-                let has = brings.iter().flatten().any(|own| !own.changes.is_empty());
-                if has { only_settings(game, file) } else { why }
-            })?,
+            None => mods::opened(file)
+                .map_err(|why| {
+                    let brings = is_mod.then(|| mods::read(&[file.into()]).ok()).flatten();
+                    let has = brings.iter().flatten().any(|own| !own.changes.is_empty());
+                    if has { only_settings(game, file) } else { why }
+                })
+                .inspect_err(|_| steps.failed("lookup"))?,
         };
         wanted.push(mods::Request::Preview(with));
         called
     } else {
         name
     };
+    steps.mark("lookup", || format!("requests={}", wanted.len()));
     if requested || !wanted.is_empty() {
         mods::select(game, wanted);
     }
@@ -200,7 +216,7 @@ pub fn objects(all: &[Touched], names: Option<&Catalogue>) -> Vec<String> {
 }
 
 /// Say what lies over the *game*, and where the files are that it names.
-pub fn tells(game: &Game) {
+pub fn tells(game: &Game, steps: &mut crate::opening_times::ModSteps) {
     if game.mods().is_empty() {
         return;
     }
@@ -211,16 +227,21 @@ pub fn tells(game: &Game) {
         own.problems.iter().for_each(|own| say(&format!("PROBLEM: {own}")));
     }
     changed(game).iter().for_each(|own| say(own));
-    match touched::touched(game) {
+    let touched = touched::touched(game);
+    let count = touched.as_ref().map_or(0, Vec::len);
+    let ok = touched.is_ok();
+    match touched {
         Ok(all) => objects(&all, None).iter().for_each(|own| say(own)),
         Err(why) => say(&format!("PROBLEM: {why}")),
     }
+    steps.mark("report", || format!("ok={ok} mods={} touched={count}", game.mods().len()));
     let found = mods::reached(game);
     let (own, games, nowhere) = (found.own, found.games, found.nowhere.len());
     say(&format!(
         "named by the mods: {own} files of theirs, {games} of the game, {nowhere} nowhere"
     ));
     found.nowhere.iter().for_each(|own| say(&format!("NOT FOUND: {own}")));
+    steps.mark("references", || format!("own={own} game_files={games} absent={nowhere}"));
 }
 
 /// What the lists of changes of the mods do to each file of the *game*, and what they could not.
@@ -274,12 +295,14 @@ fn asks_whose() {
 
 /// The desk opens the game independently, so select its mods before starting either thread.
 /// The picture thread uses that same choice for every --steps repeat and reports any error.
-pub fn asks_early() -> Result<Option<(PathBuf, String)>, String> {
+pub fn asks_early(
+    steps: &mut crate::opening_times::ModSteps,
+) -> Result<Option<(PathBuf, String)>, String> {
     asks_whose();
     let mut words = crate::told("--model");
     let (Some(game), Some(name)) = (words.next(), words.next()) else { return Ok(None) };
     let folder = PathBuf::from(game);
-    let name = laid(&folder, name)?;
+    let name = laid_with_steps(&folder, name, steps)?;
     Ok(Some((folder, name)))
 }
 

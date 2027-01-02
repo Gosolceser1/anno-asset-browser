@@ -10,6 +10,105 @@ use anno_render::program::{Spent, spent};
 
 use crate::system::Pointer;
 
+/// One request clock shared across workers. A worker reports its own intervals only.
+/// These lines never include the user's input path or game folder.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct ModSteps(Option<ModClock>);
+
+#[derive(Clone, Copy, Debug)]
+struct ModClock {
+    id: u32,
+    start: Instant,
+    since: Instant,
+    worker: &'static str,
+    game: Option<anno_files::game::Which>,
+}
+
+impl ModSteps {
+    pub fn start(worker: &'static str) -> Self {
+        Self::enabled(worker, std::env::args().any(|arg| arg == "--steps"))
+    }
+
+    fn enabled(worker: &'static str, yes: bool) -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(1);
+        Self(yes.then(|| {
+            let start = Instant::now();
+            ModClock { id: NEXT.fetch_add(1, Relaxed), start, since: start, worker, game: None }
+        }))
+    }
+
+    pub fn worker(mut self, worker: &'static str) -> Self {
+        if let Some(clock) = self.0.as_mut() {
+            clock.worker = worker;
+            clock.since = Instant::now();
+        }
+        self
+    }
+
+    pub fn game(&mut self, which: anno_files::game::Which) {
+        if let Some(clock) = self.0.as_mut() {
+            clock.game = Some(which);
+        }
+    }
+
+    fn line(&mut self, stage: &'static str, counts: impl FnOnce() -> String) -> Option<String> {
+        use anno_files::game::Which;
+        let clock = self.0.as_mut()?;
+        let now = Instant::now();
+        let ms = now.duration_since(clock.since).as_secs_f64() * 1000.0;
+        let elapsed = now.duration_since(clock.start).as_secs_f64() * 1000.0;
+        clock.since = now;
+        let game = match clock.game {
+            None => "",
+            Some(Which::Anno117) => " game=117",
+            Some(Which::Anno1800) => " game=1800",
+        };
+        Some(format!(
+            "MOD_STEPS id={} worker={} stage={stage} ms={ms:.3} elapsed_ms={elapsed:.3}{game} {}",
+            clock.id,
+            clock.worker,
+            counts()
+        ))
+    }
+
+    pub fn failed(&mut self, stage: &'static str) {
+        self.mark(stage, || "ok=false".into());
+    }
+
+    pub fn mark(&mut self, stage: &'static str, counts: impl FnOnce() -> String) {
+        if let Some(line) = self.line(stage, counts) {
+            crate::window::say(&line);
+            if let Some(clock) = self.0.as_mut() {
+                clock.since = Instant::now();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod mod_steps_tests {
+    use super::ModSteps;
+    use anno_files::game::Which;
+
+    #[test]
+    fn tracing_is_lazy_and_each_worker_keeps_the_request_and_game() {
+        let mut off = ModSteps::enabled("match", false);
+        assert!(off.line("prepare", || panic!("unexpected count")).is_none());
+        for game in [Which::Anno117, Which::Anno1800] {
+            let mut trace = ModSteps::enabled("match", true);
+            let first = trace.line("prepare", || "mods=1".into()).unwrap();
+            trace.game(game);
+            let mut shelf = trace.worker("shelf");
+            let next = shelf.line("changes", || "touched=2".into()).unwrap();
+            assert_eq!(first.split_whitespace().nth(1), next.split_whitespace().nth(1));
+            assert!(next.contains(" worker=shelf stage=changes ms="));
+            assert!(next.contains(" elapsed_ms="));
+            let expected = if game == Which::Anno117 { "117" } else { "1800" };
+            assert!(next.ends_with(&format!(" game={expected} touched=2")));
+        }
+    }
+}
+
 const SHADERS: &str = "shaders";
 /// The steps that only people and what else moves on joints need.
 const PEOPLE: [&str; 5] = [
