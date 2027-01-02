@@ -580,3 +580,123 @@ program's own settings; the game's file is never written. Each reader asks `anno
    Still open: the `CEngineSettings` constructor/layout and the ocean consumer named in 4.
 3. Teach the viewer's parser the 117 key names (`FadeDistanceMultiplier`, `LODBias`, `LODAreas`,
    `LODMinDistances`) — a code change for after this note is reviewed, not part of the note job.
+
+## Crowds in Anno 117
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+PROVEN below by the installed executable and `117 asset 2002022 --only FeedbackParametersGlobal`.
+The actor test, population factor and memory limits are separate CPU paths. None is a shader knob.
+
+| Level | Preset | Actor threshold (f32, rounded here) | Unit count factor |
+|---|---|---:|---:|
+| 0 | Low | 0.2 | 0.3 |
+| 1 | Medium | 0.6 | 0.6 |
+| 2 | High | 1 | 1 |
+| 3 | VeryHigh | 1 | 1.2 |
+| 4 | UltraHigh | 1 | 1.5 |
+
+1. **Selection.** Find `QualitySetting` in the reader at `0x143212c80`. The name pointers at
+   `0x145445520` loaded at `0x143212eb7` give the five names above then Custom. The matching index
+   goes to `settings+0x44` at `0x143212f93`. The call at `0x143212fda` enters the Custom reader.
+   Find `FeedbackQualityLevel` at `0x143213c1c`. The integer branch at `0x143213cb3–cb5`
+   (`8B 08 89 8D EC 00 00 00`) copies the dword into `settings+0xec` separately from the other
+   byte levels. The same name at `0x1432a5edf` pairs with record+0x18 at `0x1432a5ef3`.
+   Both consumers below load S from `[0x1472e6638]` and read
+   `L = i32[S + 0x60 + 28 * i32[S+0x44]]`. Custom is index 5.
+2. **Preset construction.** In the protected part, `0x14ecbea40` zeroes EDI and copies the
+   incoming R8 byte into R9B. If zero it writes initial index 2 at `0x14ecbeabb` (protected part).
+   If nonzero it skips writing Custom at `0x14ecbead5` (protected part). Find the switch by
+   `41 83 F8 05 0F 84` then the six RVA entries at `0x143212a24`. In the protected part,
+   the stores at `0x14ecbeb0e/0x14ecbeb2a/0x14ecbeb97/0x14ecbeb5d/0x14ecbeb7a/0x14ecbeb97` in case order set the trailing dword to
+   0, 1, 2, 3, 4, 2. The last value initializes Custom before overrides. The cursor there
+   starts two bytes into each record and advances 0x1c. Used by `files/src/quality/rules_117.rs`
+   for presets, with Custom input handled in `quality/mod.rs`.
+3. **Individual actors.** Find `48 63 42 44 48 6B C8 1C 48 63 44 11 60` at `0x143c2d4b4`
+   in `0x143c2d470`. With `[0x14746ec58]` equal to 0 or 8, or L outside 0 through 2
+   (unsigned comparison), the index is 2. Otherwise use L. Loads at `0x143c2d4cc/0x143c2d4d8/0x143c2d50e`
+   supply 0.200000003, 0.600000024 and 1. The indexed read is at `0x143c2d52a`.
+   For `byte[actor+0xa4] & 5 != 0` this test is bypassed (`41 F6 84 24 A4 00 00 00 05`
+   at `0x143c2d6e2`). Otherwise take the unsigned result of the call at `0x143c2d6f5`,
+   shift right 8, convert to f32, multiply by 2⁻²⁴ (load at `0x143c2d553`) and add zero.
+   Only a result strictly above the threshold skips the actor (`0x143c2d70f–713`, JA).
+   Rust `files/src/people/mod.rs` applies the threshold after CreateChance and count,
+   excluding main and always-visible actors. UNKNOWN exact correspondence of random streams.
+4. **Population table.** Installed Feedback Parameters Global 2002022 supplies the five
+   `UnitCountFactorByQualitySetting` items in order, overriding an empty default. Relocate
+   the reader by that name at `0x14290a238` and `UnitCountFactor` at `0x14290a621`.
+   The vector starts at +0x3f0. Each item is read into end (+0x3f8) minus four at
+   `0x14290a636–649`. The asset lookup (`BA 66 8C 1E 00` at `0x142cfd361`) feeds
+   the copy at `0x142cfd406`. In the protected part, `0x150cd4854–4864` clears
+   the destination, `0x150cd487c–48f7` copies four-byte entries in order and
+   `0x150cd4913–4923` appends them to the runtime vector at +0x6408. Find by
+   `49 8D 8D 08 64 00 00`. The getter `0x143c48e40` (find its display caller below)
+   returns 1 for the same 0/8 sentinel, L < 0 or L >= (end at +0x6410 minus start at
+   +0x6408) / 4. Otherwise `0x143c48e8a` returns f32[start + 4×L], called F below.
+   Rust `files/src/field_hands.rs` uses the data and fallback. In
+   `app/src/field_workers.rs::who_comes`, Anno 117 cycles the expanded list to
+   `trunc(f32(sum of counts) × F)` entries. This is a consumer of the factor in Rust,
+   not proof that every engine caller is a farm.
+5. **Memory limits.** `MemoryLimitsConfig` at `0x14290a6c9` leads to eight records
+   at +0x408 with 20-byte stride (`0x14290a70f–72d`, count at `0x14290a7b1`).
+   `0x14290a7a6` calls the reader whose first field is `Limit` at `0x142908e38–58`.
+   `UseMemoryLimits` at `0x14290a86b–880` selects +0x4a8, copied to runtime +0x6420
+   at `0x142cfd429–430`. The installed value is 1. The named limits are NoLimit −1
+   (template), Tourists 40, Productions 1500, ProductionsNonScaling 100, Inhabitants
+   3000, Vehicles 750, Farmfields 750 and Event 1000. In the protected part, one
+   **inline** consumer at `0x14d598890` (find `80 B8 20 64 00 00 00`) requires
+   manager+0x330 nonzero. Its limit gate requires a pointer at manager+0x50, that
+   object's +0x6420 byte and manager+0xb0 byte nonzero. In the protected part,
+   `0x14d5989e9–0x14d598b14` iterates eight rows of 2002022, producing successive dwords
+   starting at output+8. Gate off writes zero. Gate on repeats the F lookup inline
+   and multiplies each signed limit by F in f32. At `0x14d598ad8–0x14d598b06` (protected
+   part), take absolute magnitude, round to nearest even, add 1 if magnitude minus
+   rounded equals +0.5, restore sign and truncate to integer. Thus half ties here
+   go away from zero. This stage does not special-case −1. UNKNOWN subsequent
+   treatment of negative limits and gating in a running session. No viewer limit
+   implementation established here.
+
+### Eight direct callers of the population getter
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+Re-find with `117 callers 0x143c48e40` and the display text below. These are the direct
+call sites reported by that query and verified with `code`. No direct integration
+of these addresses in Rust. Counts below are engine operands, not measured screen counts.
+
+1. `0x143c36276` after virtual +0xa8 succeeds. Replace R15D with
+   `trunc(f32(R15D) × F)` at `0x143c3627f–288`. Otherwise skip this scaling.
+2. `0x143c401c4` converts F to double and formats it with `%.1f` beside
+   `QualityLevel - Unit Count Factor:`. This is diagnostic output.
+3. `0x143d41458` selects F if virtual +0xa8 succeeds, else 1. Call the result D.
+   `0x143d41551–558` passes D to virtual +0xc8. In the nonempty branch,
+   `0x143d416a7–0x143d41733` takes n = trunc(f32(qword at +0x70) / D), asks a helper
+   with −n and n, then writes RBX + trunc((f32(qword at +0x60) / D) × k + 300
+   + f32(helper result)) at +0x18. k is 1 when the byte at stack+0x20 equals
+   R14D and 2 otherwise. The alternative branch increments +0x10 and, upon
+   reaching +0x78, uses RBX + trunc(f32(qword at +0x68) / D). Time unit UNKNOWN.
+4. `0x143d422da–2e6` passes F directly as the second argument to virtual +0xc8.
+   Concrete targets and all their downstream owners remain UNKNOWN.
+5. `0x143d55991` with a manager and N ≥ 10 uses F, otherwise 1. N is the result
+   of the call at `0x143d5597b`. At `0x143d5599a–9f6` add
+   `trunc(((f32(entries) × f32(N)) × (1 − f32 at +0x4c)) × selected factor)`
+   to R14D. Entries are the span from +0x18 to +0x20 divided by 24.
+6. `0x143d55d7f` applies the same manager and N ≥ 10 test after `0x143d55d6a`.
+   For a matching row, `0x143d55e6b–eac` returns whether f32(N) × selected factor
+   exceeds f32((end at +0x10 minus start at +8) / 8). No row returns true.
+7. `0x143e1ca4c` supplies F when a manager exists. `0x143e1ca55–a61` stores
+   trunc(300 × selected factor) at +0xb4. Adjacent +0xb8 gets unscaled 300.
+8. `0x14d5a1fb8–0x14d5a1fe6` (protected part) passes F or a fallback 1 through a stack
+   record at +0x40. Final record consumer UNKNOWN.
+
+### Viewer implications
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+`files/src/options_menu.rs` maps Feedback to FeedbackQualityLevel. `app/src/graphics.rs`
+already has a street_life path for level lookup, Custom writes and viewer persistence.
+`app/src/desk/graphics.rs` omits Feedback from DOES and from the set of actions
+that refresh the view. This explains the disabled row independently of Ultra High.
+A viewer change needs to propagate the chosen level before rebuilding people and field
+workers, including existing scenes, and invalidate allocations that used the previous
+level. Check all five choices with fixed inputs, transitions back to a preset, actual
+group permissions, memory limits and changes in both directions. Merely increasing
+a shader density would miss these CPU effects. UNKNOWN complete virtual dispatch,
+all other inlined uses, population renewal and visible parity. No UI or runtime change.
