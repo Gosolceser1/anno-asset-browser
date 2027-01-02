@@ -4225,3 +4225,96 @@ deepseek (DeepSeek V4.1 Flash, Max), 2027-01-01; helper parade read 2027-01-01 (
 - Parade config `0x142235680` (508 B; callers `0x142237800` at `0x1422384e9`, `0x142239600` at `0x142239da2`): `"ParadeTrainClass"` → int (table `0x1452ee830`), `"MemoryLimitGroup"` → string → 5-entry table `0x1450e8b78` written `w[arg1+4]`; `0x142239600` FeedbackSessionDescription copies ParadeTrainConfig into description `+0x2a8` (`0x142239d72..d87`; block 8 B = class GUID + memory-limit group); `ParadeTrainConfig` carries only FeedbackUnitClass GUID 141900 ("Default Parades" → UnitAsset 141899) no distance field; `about 141899` (TrafficFeedbackUnit assets.xml L685931), 141900 L689019, 2001096 FeedbackBalancingModerate `ParadeTrainClass 141900` L691845; `TrailerStyleToCfgs` 13 cfg entries no distance float. TrafficFeedbackUnit reader `0x142114700`: TrailerType/TrailerCount/middle+end variation lists/Stiffness only. Vtable class `0x14510de38` (12 slots; ctor `0x140c0a510`, alloc `0x140f01070`).
 - Conclusion: `clamp(UnitScaleFactor*UnscaledDistance,0,10)` → spring offsets `+0x20/+0x30/+0x28` is proven only for TrainStatic(1)/Coach(0) follower path; TrainDynamic=2 (both train 2001174 and Parade 141899 per lead) is rejected by `0x140c0ab40`. Where ParadeTrain wagon spacing comes from still NOT FOUND; next: runtime record builder to confirm `+0x520` TrailerType, TrainDynamic actor path (other vtable/class or actor movement slot when `b[unit+0x58]==5`), read `0x140c0ae58`/`0x140c0ad28..`.
 - 101409 RailsNonblockingDeko: not investigated further; prior state stands (only coast-palette GUID use `0x140c6811e`/`0x140c67c60`; Street block re-read: `earth_street_03.cfg`, InternalID 8, HidePropsAfterBuilding 1, HidePropsWhileBuilding 1, IsLogicRoad 0, IsRenderedExternally 1, no IsRailway, no DecalMapping; Constructable empty, Locked DefaultLockedState 0). Per-tile placer / Deadend flag writer NOT FOUND.
+
+### Coal mine, terrain and neighbouring slot models in Moderate_l_08 [partly]
+
+Drawing (Codex desktop, Astra, Extra High user label), confirmed 2027-01-01.
+This is a rendering input check for the Old World Light Bulbs scene, chain 500017.
+Files located the example. I independently read the installed A7M and CFGs.
+No live island drawing or resource substitution is claimed.
+
+**1. Saved scene and elevation.** In the installed
+`data/sessions/islands/pool/moderate/moderate_l_08/moderate_l_08.a7m`,
+read `gamedata.data/GameSessionManager/AreaManagerData/*/Data` as another
+FileDB. Its `AreaObjectManager/GameObject/objects` records with ObjectFolderID 3
+carry the following Position values in metres. The last column evaluates the
+height formula below at the displayed x,z in `rd3d.data/Terrain/CoarseHeightMap`.
+
+| GUID | role | x | saved y | z | sampled y |
+|---|---|---:|---:|---:|---:|
+| 1000029 | random mining slot | 171.5 | 3.96601 | 209.5 | 3.96484 |
+| 100419 | cave | 171.72704 | 4.2787666 | 203.84875 | 4.62240 |
+| 1000253 | mountain | 174.89113 | 9.4083185 | 198.50883 | 8.81419 |
+
+Shared folder membership alone does not prove the runtime association or
+which records survive construction. Saved y differs from the sampled surface,
+particularly for the cave and mountain. The coarse map is 641 by 641, 821762
+bytes. `gamedata.data/GameSessionManager/TerrainManager/HeightMap/HeightMap`
+also contains 821762 bytes but they differ. Applying the same math to this
+second byte array gives 1.98438, 2.31253 and 4.40712 respectively. Its actual
+scaling and the complete runtime upload into the height reader remain UNKNOWN
+in this check. Do not equate either value to a required object translation.
+
+**2. Height query.** Confirmed the synchronous branch of section 9 in today's
+1800 executable. Find the uneven-transform handler at `0x141cca700` by
+`E8 A3 27 10 00 EB 03 0F 57 C0 F3 0F 11 43 04` within it. For the eligible
+transform that falls through to the synchronous query, it writes the returned
+height to the object's y at +4 or writes zero if the terrain service is missing.
+The call at `0x141cca7e8` enters `0x141dccf90`, which tests the plane flag
+(`80 B9 A0 00 00 00 00`). For the island case it calls the island lookup
+(`E8 D7 FA FF FF`), applies the island's two affine rows (+5c/+60/+64 and
++68/+6c/+70) to x,z and tail-jumps via `E9 80 B7 00 00` to `0x141dd87c0`.
+This last function reads the local height. Find it by `83 B9 78 02 00 00 00`
+and its scale load `F3 0F 10 15 45 4B 73 03`. Neither query is applied to
+these islands by the current Rust scene renderer.
+
+For nonnegative local x,z in metres, set X = 2x and Z = 2z, i = floor(X),
+j = floor(Z), u = X - i and v = Z - j. The additions in the instructions
+double the coordinates. Clamp each sample index to [0,width−1] and
+[0,height−1] using +270 and +274. At the buffer pointer +280 take
+H(a,b) = signed16[b × width + a] × 0.00390625 metres, using the scale loaded
+from `0x14550d480` in that sampler. The four products are added in this order.
+
+```
+y = H(i,j+1) × ((1−u) × v) + H(i,j) × ((1−u) × (1−v))
+  + H(i+1,j) × ((1−v) × u) + H(i+1,j+1) × (v × u)
+```
+
+**3. Mesh and material inventory.** Installed CFGs via modules::pieces,
+parts::whole at variant zero with default play and deterministic test random
+return 1, then rdm::read on model meshes. Counts are part and material entries
+before visibility and draw filtering. The last column counts parts changing y
+when only Wish.ground goes from 0 to 1 metre.
+
+| GUID | CFG stem | parts | materials | cuts_ground | changed y |
+|---|---|---:|---:|---:|---:|
+| 1010304 and 1000029 | mining_01_middle | 48 | 49 | 0 | 42 |
+| same | mining_01_left | 52 | 53 | 0 | 46 |
+| same | mining_01_right | 51 | 52 | 0 | 45 |
+| 1010500 | mining_blocker_moderate_01 | 28 | 28 | 0 | 25 |
+| 1010542 and 100419 | mining_01_slot_01 | 42 | 42 | 2 | 2 |
+| 1000253 | mining_02_slot_01 | 23 | 27 | 1 | 0 |
+
+In `mining_01_slot_01/rdm`, `mining_slot_01_volume_cutout_lod0.rdm` has
+784 triangles using model_volume_cutout.fx at local y = 0, and
+`mining_slot_01_ground_cutout_lod0.rdm` has 41 triangles using model_cutout.fx
+at y = −0.01. The mountain's `mining_02/rdm/mining_02_slot_cutout_01_lod0.rdm`
+has two triangles using model_cutout.fx. Mesh triangle counts do not establish
+the final projected hole or visibility. No cutout belongs to the three mine
+looks in this probe. Loading the mine alone omits the separate cuts.
+
+**4. Viewer gaps.** The slot list in files/src/slots.rs enables a special
+height branch in files/src/parts.rs. It keeps authored heights and adds a
+single ground offset unless an ancestor already carries it. The second model
+listed in desk/whole.rs does not place it in a mine scene. In app/src/model.rs
+the cuts collected from loaded parts go to holes::left_of on the flat regional
+square. The flat square has no relief. land.rs paints its material, tint
+and cover from an independently selected dry patch. The local island grass
+reader found 15 plants of three kinds on a diagnostic 32 m square starting at
+[160,192] on this island, before scene clearance. The island also has 21945
+PropGrid instances and 68 filename entries across its entire rd3d.data.
+This sample does not define a mountain boundary or an instruction to place
+every prop. A slot-aware renderer still needs the actual runtime associations,
+mesh and material pages at the correct coordinates and resolution, elevation
+with the saved transforms, visibility and replacement rules, volume and terrain
+cuts, grass and prop clearance, and comparison of the assembled draw.

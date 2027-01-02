@@ -3056,6 +3056,41 @@ Merged from `work/engine/docs-migration/extract/` (34 batches). Every line is a 
 
 #### Water facts in audits
 - water_ocean.fx:443-449 ocean output; :1047 camera-centred patch (unbounded); `cMtxOceanWorld` :86, height offset not recovered (y=0 INFERRED); textures foam01.psd / noise_tex_3_16.png / noise01.png / noise_3d.dds (water_ocean.fx:117-120); `cWaterQuality`, `cGridLen`, `cDisplacementScale` UNKNOWN — [PROVEN shader lines; values UNKNOWN] — src: Old docs/anno1800/ANNO1800-25-VIEWER-LITERALS-AUDIT.md:777,841,850,852,1354
+
+**Ocean patch base height confirmed 2027-01-01 by drawing (Codex desktop,
+Astra, Extra High user label).** This updates only the zero-height question
+above. The installed `data/shaders/include/constants_water.fxh` lines 44–47
+place cMtxOceanLocal and cMtxOceanWorld first in cbOceanFFTPerCall. The
+1800 patch writer at `0x141d1aa10` constructs the pair. Find its local y
+store `0x141d1ad69` by `0F 11 87 98 00 00 00` and world y store
+`0x141d1ae82` by `0F 11 87 D8 00 00 00`. The local row at +98 is
+(0,0,0,0), with its second component cleared by `C7 44 24 48 00 00 00 00`.
+The world row at +d8 is (0,1,0,0), with the translation cleared by
+`C7 44 24 50 00 00 00 00`. The other rows at +c8 and +e8 carry the two
+horizontal patch offsets. The installed `data/shaders/fx/water_ocean.fx`
+vsWaterFFT lines 85–86 start at (input.x,0,input.y,1) and apply local then
+world. Thus y is zero in session space before displacement.
+
+Lines 145–175 then use D = lerp((0,perlin,0),FFT displacement,blendFactor).
+Sample terrain height H in metres at positionWS + D. The shader computes
+s = lerp(1,clamp(0.25 + (positionWS.y − H) × 0.5,0,1),WaterInfos.b),
+adds D × s² in local space, then in the enabled physical-wave branch adds
+0.35 × AbsPow(ComputePhysicalWaves(...).x,0.8) to local y. This is not a
+constant visible water height. The same shader reads the session water
+information and flow at lines 91–92. A coast footprint supplies neither.
+
+**Viewer MISSING.** The Rust renderer selects model_water.fx for water
+materials on models. It does not implement this ocean writer or shader.
+In an installed CFG probe using modules::pieces and parts::whole at variant
+zero with default play, the sand mine 1010560 has zero water materials in
+31 entries. Small oil harbour 100783 and oil store 100784 have zero in 97
+and 25 entries respectively. Saltpetre works 1010310 has one in 19 entries.
+This material belongs to that particular model. Its presence says nothing
+about the extent of sea under the other buildings. In app/src/on_ground.rs
+the scene joins remaining land tiles after rejecting nonland plots, so a
+rejected plot can still fall inside filled terrain. The ocean displacement,
+water coverage and clipping, depth and reflection inputs, and translation
+from saved island space to the flat chain preview remain unresolved.
 - UnderwaterHeightMap = `…underwater_heightmap_quarter_0.dds` named by `data/config/engine/underwater/underwater.xml` (1,788 B); PostEffectsFile `config/engine/posteffects/post/default.pfx` — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/ANNO1800-25-VIEWER-LITERALS-AUDIT.md:1352-1353
 - model_water.fx defaults cFlowNormalIntensity 1.0, cWaterDistortion 0.5, cWaterDepthFade 0.05 — [PROVEN (shipped shader)] — src: Old docs/anno1800/ANNO1800-25-VIEWER-LITERALS-AUDIT.md:98-99,171
 - River spline: RenderFlags default 3 and RenderOrder default 0 at +0x24 (`FUN_140da6080` / `FUN_14105e000`); knot Width absent -> 0 unreported — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/ANNO1800-25-VIEWER-LITERALS-AUDIT.md:87,102,166
