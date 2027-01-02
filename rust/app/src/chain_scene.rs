@@ -585,6 +585,7 @@ pub fn with_carts(
 pub fn opened(shelf: &Shelf, guid: i64, picks: Picks) -> Result<Model, String> {
     let (own, laid) = with_streets(shelf, &Chains::read(&shelf.game)?, guid, Added::default())?;
     own.said.iter().for_each(|own| crate::journal::tells(own));
+    let picks = Picks { chain_ground: true, ..picks };
     let mut model = shelf.scene_on(&own.stands, &laid, &own.goes, picks)?;
     model.tour = own.tour;
     Ok(model)

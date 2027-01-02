@@ -99,6 +99,7 @@ pub struct Shelf {
     lands: land::Pieces,
     /// Where buildings may stand, once one is opened on its ground.
     sites: OnceLock<Result<footprints::Rules, String>>,
+    spots: OnceLock<Result<anno_files::whole_building::Spots, String>>,
     kit: OnceLock<Kit>,
     /// What says how buildings may stand.
     standing: OnceLock<Result<(footprints::Rules, Placement), String>>,
@@ -186,6 +187,7 @@ impl Shelf {
             field_hands: OnceLock::new(),
             lands: Default::default(),
             sites: OnceLock::new(),
+            spots: OnceLock::new(),
             kit: OnceLock::new(),
             standing: OnceLock::new(),
             woodcutters: OnceLock::new(),
@@ -530,7 +532,7 @@ impl Shelf {
             let land = picks.on_ground.then(|| {
                 let (gives, comes) = std::sync::mpsc::channel();
                 own.spawn(move || {
-                    on_ground::paints_scene(self, stands, (streets, grown), picks.area, gives)
+                    on_ground::paints_scene(self, stands, (streets, grown), picks, gives)
                 });
                 comes
             });
@@ -691,6 +693,12 @@ impl Shelf {
     /// The same for the sounds, which go by it.
     fn region(&self, file: &str) -> Option<String> {
         self.placed(file).map(|own| own.0.to_owned())
+    }
+
+    pub(crate) fn needs_slot(&self, file: &str) -> Result<bool, String> {
+        let spots = self.spots.get_or_init(|| anno_files::whole_building::Spots::read(&self.game));
+        let spots = spots.as_ref().map_err(Clone::clone)?;
+        Ok(self.guids(file).iter().any(|guid| spots.stands.contains_key(guid)))
     }
 
     /// The assets that show this *file*.

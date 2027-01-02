@@ -42,6 +42,8 @@ use anno_render::unpacked::{Pixels, as_file};
 
 use crate::nothing::own_box;
 
+mod chain;
+
 /// View menu preference for this session. Each ground takes one snapshot for all its caches.
 static OTHER_ISLAND: AtomicBool = AtomicBool::new(false);
 
@@ -75,11 +77,13 @@ const ROUNDS: usize = 3;
 
 /// What the ground is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Whose {
+pub enum Whose<'a> {
     /// One building and what belongs to it.
     Own,
     /// All that stand in a scene: the ground under them stays the same while more are built.
     Scene,
+    /// An automatic Anno 1800 preview, with each ordinary footprint in scene tiles.
+    Chain(&'a [Vec<[i32; 2]>]),
 }
 
 /// How wide the piece of a region is that is kept for single buildings, and that for a scene, in metres. A scene that
@@ -621,6 +625,8 @@ impl Piece {
 /// What was made last: the same ground is there at once when it is wanted again.
 #[derive(Default)]
 pub struct Pieces {
+    areas: Kept<String, anno_files::build_area_1800::Areas>,
+    moved: Kept<(String, [u64; 2], u64), Piece>,
     /// By their regions, and how wide they were asked for. Err: no island there has so much, which is not looked for
     /// again either.
     lands: Kept<(String, bool, u64), Result<Land, String>, REGIONS>,
@@ -664,6 +670,14 @@ impl<K: PartialEq, T, const MANY: usize> Kept<K, T, MANY> {
             making
         };
         making.get_or_init(|| make().map(Arc::new)).clone()
+    }
+}
+
+fn report_tint_gaps(region: &str, own: &Result<Land, String>) {
+    if let Some((count, first)) = own.as_ref().ok().and_then(|land| land.tint_errors.as_ref()) {
+        crate::journal::tells(&format!(
+            "NOT FOUND: {count} terrain tint pages for {region}, first {first}"
+        ));
     }
 }
 
@@ -712,12 +726,7 @@ impl Pieces {
             let begins = std::time::Instant::now();
             self.lands.get((region.to_owned(), other, wide.to_bits()), || {
                 let own = Land::selected(game, region, wide, &is_of, usize::from(other));
-                let gaps = own.as_ref().ok().and_then(|land| land.tint_errors.as_ref());
-                if let Some((count, first)) = gaps {
-                    crate::journal::tells(&format!(
-                        "NOT FOUND: {count} terrain tint pages for {region}, first {first}"
-                    ));
-                }
+                report_tint_gaps(region, &own);
                 let island = own.as_ref().map_or_else(String::as_str, |own| &own.island);
                 let took = begins.elapsed().as_millis();
                 crate::journal::tells(&format!(
@@ -777,10 +786,24 @@ fn laid_for(
         while 2.0 * far > whole {
             whole *= 2.0;
         }
+        if let Whose::Chain(plots) = whose {
+            let source = pieces.land(game, (region, other), whole, &is_of)?;
+            let land = Result::as_ref(&source)?;
+            let square = Square { start, wide };
+            if let Some(at) = chain::translated(game, pieces, land, square, plots)? {
+                let key = (land.island.clone(), at.map(f64::to_bits), wide.to_bits());
+                let piece = pieces.moved.get(key, || {
+                    let moved = Arc::new(Land::island_1800(game, &land.island, at, wide));
+                    report_tint_gaps(region, &moved);
+                    Piece::of(game, (region, &moved), wide, None)
+                })?;
+                return piece.cut(game, &inside, wide, [0.0; 2]);
+            }
+        }
         let from = start.map(|own| own + whole / 2.0);
         pieces.piece(game, (region, other), whole, &is_of)?.cut(game, &inside, wide, from)
     };
-    if whose == Whose::Scene {
+    if whose != Whose::Own {
         return of_kept(OF_SCENE);
     }
     let bits = |own: &Tile| {

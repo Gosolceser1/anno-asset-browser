@@ -51,6 +51,8 @@ pub struct Picks {
     pub on_ground: bool,
     /// Of a scene: with the trees that its buildings work on (`areas::in_scene`).
     pub area: bool,
+    /// A newly arranged production chain, separate from saved and edited scenes.
+    pub chain_ground: bool,
 }
 
 impl Picks {

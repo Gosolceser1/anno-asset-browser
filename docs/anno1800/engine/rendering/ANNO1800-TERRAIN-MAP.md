@@ -4467,3 +4467,56 @@ histograms match the reported runs. ID 1 and GroundType None differ in
 all three chains. The viewer flattens the surface regardless of this
 height range. A footprint area check alone cannot verify slot, coast or
 water placement.
+
+### Moving the automatic chain preview onto ordinary island land
+
+Drawing (Codex desktop, Astra, Extra High), 2027-01-01. The measurement
+above used commit 6c20db10. The installed CPU test now includes automatic
+work areas and checks the actual translated crop.
+
+1. In the 1800 viewer, the build menu marks a newly arranged production
+   chain separately from a loaded scene or comparison. The CLI chain uses
+   the same ground path. The viewer keeps the arrangement fixed. Only the
+   island coordinates used to sample the flat ground can change.
+2. See the Anno 1800 island data map for the static checks in
+   build_area_1800::Areas::land. In on_ground.rs, project the BuildBlocker
+   tile centres with each stand's pose. Floor the game-space coordinates
+   per axis to get the containing cells. Take each street centre from the
+   laid grid as (-x/4,z/4) before flooring. A street cell alone must pass
+   the same static land checks. A building or module must also have one
+   full area ID across its footprint. The viewer checks the land option
+   only for a site that also permits beach. Slot and non-land sites are
+   reported separately. Work areas and the soft rim affect the crop size
+   but add no construction cells.
+3. Viewer choice in land/chain.rs. Keep the old cache centre if it passes.
+   Otherwise, for each integer centre (x,z) where the actual padded square
+   fits the island, test each translated footprint. Minimize squared
+   distance to the old centre, then z and x in increasing order. Cache the
+   new material, tint and plant source by island, crop origin and width.
+   No supported translation leaves the ordinary grid visible and reports
+   the number of blocked footprints at the original centre.
+4. This is a preview, not game construction approval. Unknown runtime
+   blockers, the coast bit, separate street tool rules, mine slots,
+   water-facing ground and elevation of the displayed plane remain outside
+   these checks. Open areas between buildings can still contain hillside
+   material. No colour or slope filter is imposed.
+
+Installed CPU test, all three bonuses, automatic work areas enabled.
+On Moderate_l_08 each selected ordinary cell passed the static reader and
+every checked footprint kept one full ID. The street total is included
+in the ordinary cell count. The blocked column counts original footprints
+including single street cells, not all cells of those footprints.
+
+| Chain | Ordinary cells | Blocked before | New island centre | Cut metres | ID 8193 in hull | Hull GroundType None |
+|---|---:|---:|---|---:|---:|---:|
+| Violins | 625 | 199 | [122,104] | 77 | 2286/2286 | 75 |
+| Typewriters | 773 | 120 | [128,99] | 87 | 3111/3111 | 97 |
+| Cotton Fabric | 94 | 0 | [155,95] unchanged | 31 | 335/335 | 16 |
+
+For both large chains all 168 corn cells, all streets and all 48 tiles of
+multifactory_01_colony_02 have ID 8193. The factory samples now have
+GroundType Bushes throughout. Their raw session heights span 447..550
+and 417..524 respectively. The hull counts include more work tiles than
+the baseline above. Two mine sites for Violins, four for Typewriters
+and one coastal site on each were excluded from the ordinary checks.
+This test verifies CPU baking and sample locations only.

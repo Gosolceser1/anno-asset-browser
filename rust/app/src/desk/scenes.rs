@@ -99,6 +99,7 @@ struct Waits {
 
 /// The carts of a chain, and the ride of the camera with them.
 pub(super) struct Carts {
+    pub automatic: bool,
     pub goes: Vec<(Actor, Place)>,
     pub tour: Option<Ride>,
 }
@@ -629,7 +630,7 @@ impl State {
                 let area = crate::areas::chain_area(shelf, &own.stands);
                 let its = Chain { asked: Some(chain), area, ..Chain::of(name, &own.said) };
                 self.scenes.chain.replace(Some(its));
-                let carts = Carts { goes: own.goes, tour: own.tour };
+                let carts = Carts { automatic: false, goes: own.goes, tour: own.tour };
                 self.scenes.carts.replace(Some(Arc::new(carts)));
             }
             Err(why) => {
@@ -665,7 +666,7 @@ impl State {
         self.scenes.takes_all(shelf.which(), stands, (streets, Planted::new(), None), &what);
         let its = Chain { asked: chain, area, ..Chain::of(name, &said) };
         self.scenes.chain.replace(Some(its));
-        self.scenes.carts.replace(Some(Arc::new(Carts { goes, tour })));
+        self.scenes.carts.replace(Some(Arc::new(Carts { automatic: is_chain, goes, tour })));
         self.shows_scene(true);
     }
 
