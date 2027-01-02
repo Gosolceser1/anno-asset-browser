@@ -1928,6 +1928,76 @@ Triangle counts were 119,788 for wheat and 98,430 for potato. Without those
 calls, as in the numeric show test, the counts were 119,866 and 106,375.
 This comparison does not separate casting from model variation or test pixels.
 
+### The same building in build mode and a production chain
+
+**Viewer discrepancy confirmed by shows (Codex desktop, Astra, Extra High),
+2027-01-01.** On the first building cfg of each owner with a main module,
+compare `chain_scene::furnished` with the existing ignored placement test
+`desk::plot::tests::each_game_lays_and_refuses_by_its_own_rules`. These are
+the inputs to scene creation. No rendered output or game placement policy
+is inferred from the counts.
+
+* The Modules preview in `desk/farms.rs` opens the building alone if the
+  game supplies no matching layout. Direct `--fields` reports NOT FOUND.
+  A layout counts as a match even when another owner shares the same cfg.
+* In build mode, `Site::read` and `Kind::read` treat a module with a folder
+  as a drawable field. The test drags from beside the house, checking that
+  the house stays clear, the field connects, and another tile is refused at
+  the limit. `plot::laid_for` feeds a user-drawn grid to `Farm::of_drawn`.
+  It takes separately placed objects from their variation and local position.
+* In a chain, a shipped arrangement takes priority. Without one, `furnished`
+  tries the first non-added module of each kind. It needs an individual
+  file with a building outline and a count. The count is the positive
+  full-productivity requirement if smaller than the limit or if no limit
+  exists, otherwise the limit. The positions come from the viewer's block
+  packing. The filter `module.folder.is_none()` excludes drawn fields before
+  that placement. The resulting generic NOT DRAWN message does not say which
+  input failed.
+
+**Anno 117.** The probe called `furnished` with each owner's GUID and its
+first cfg before `Site::read`. All 45 owners with a main module and a file
+passed the build-mode test. Of the 24 without a matching layout, 19 returned
+the house alone. Their manual trials each dragged a 20×20 rectangle from
+the tile beside the house. All reached their asset limit. Counting one
+successful drag per owner gives 2,010 tiles. The five others used individual
+modules. The chain placed 3, 5, 3, 5 and 5 for 152012, 152107, 152256, 152257
+and 152259 respectively.
+
+| Anno 117 owner | Field | Manual tiles / limit | Chain modules |
+| --- | --- | ---: | ---: |
+| 23723 | Roman Celtic grapes | 100 / 100 | 0 |
+| 2799 | Celtic barley | 120 / 120 | 0 |
+| 151993 | Egyptian barley | 120 / 120 | 0 |
+| 152142 | Egyptian flax | 120 / 120 | 0 |
+| 151994 | Egyptian sesame | 100 / 100 | 0 |
+| 151997 | Egyptian riverbank reed | 100 / 100 | 0 |
+| 155404 | Egyptian riverbank barley | 80 / 80 | 0 |
+| 155405 | Egyptian riverbank flax | 80 / 80 | 0 |
+| 155406 | Egyptian riverbank sesame | 70 / 70 | 0 |
+| 152141 | Greco Roman grapes | 100 / 100 | 0 |
+| 152143 | Greco Roman wheat | 140 / 140 | 0 |
+| 152144 | Greco Roman hemp | 80 / 80 | 0 |
+| 152151 | Greco Roman oats | 80 / 80 | 0 |
+| 152152 | Greco Roman lavender | 180 / 180 | 0 |
+| 152153 | Greco Roman olives | 160 / 160 | 0 |
+| 152145 | Greco Roman pomegranate | 160 / 160 | 0 |
+| 155409 | Greco Roman riverbank oats | 60 / 60 | 0 |
+| 155408 | Greco Roman riverbank hemp | 60 / 60 | 0 |
+| 155407 | Greco Roman riverbank wheat | 100 / 100 | 0 |
+
+The manual count is the occupied quarter count divided by four. The chain
+count is the number of extra stands. A single stand can cover several tiles.
+This test did not convert these 19 manual grids to geometry, test heights or
+terrain, verify riverbank access, or show that every owner occurs in a chain.
+No automatic layout has been established from these trials.
+
+**Anno 1800 controls.** Without a matching layout, the chain produced 144
+grain fields for 1010262, four pastures for 1010263 and 96 hop fields for
+1010264. The manual test tried each kind separately in a 41×41 scan at
+quarter-tile offsets, starting at turn zero. Its main module counts agreed
+in these three cases. This compares counts only. Tile positions, turns,
+appearances and productivity can differ.
+
 ## S323 · Anno 117 figure visibility during a sequence
 
 **PROVEN, confirmed 2027-01-01 by shows (Codex desktop, Astra, Extra High).**
