@@ -224,6 +224,111 @@ float `+0x178 = 0.25`.
     functions `0x143701aa0`, `0x143731d40`, `0x143da0c30`, `0x143e654e0` have no name in the exe and were not followed
     up.
 
+### Object Quality in the installed Anno 117 build
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+PROVEN for the following operands and branches. The Object table above matches all five
+renderer cases. The last two output fields affect separate passes. The percentage is
+an input to a threshold, not the fraction guaranteed to survive.
+
+1. **Selection and change notification.** See [Crowds](#crowds-in-anno-117) for
+   the preset reader. Record byte 7 is Object. The stores from `0x14ecbeb03`
+   through `0x14ecbeb8a` (protected part, switch in the Crowds section) give 0, 1, 2, 3, 4,
+   then 2 for initial Custom. The renderer update calls the jump at `0x1422a9320`
+   from `0x1422bb216` (`E8 05 E1 FE FF`). In the protected part,
+   `0x14a1e3cab–3cb3` compares incoming +0x34 to live +0x74 and ORs 0x400 into
+   live +0x250 if different. At `0x14a1e3d94–3d9d` (protected part), input
+   dwords +0x34/+0x38 become live +0x74/+0x78. At `0x14a1e3e18` (protected part)
+   the call enters the writer above. Its branch at `0x1422aa42b–4d9` sets
+   +0xbc, +0xc0 and +0xc4. The last case also handles inputs outside 0–3.
+   At `0x1422aa4fe–514` any changed result, including an unordered float
+   comparison, can set 0x400 again. **Correction to the overview** (Drawing,
+   Codex desktop, Astra, Extra High, 2027-01-01). When reached and R12B bit 0
+   is set (`41 F6 C4 01` at `0x1422bb2b3`), two loops visit 49 manager slots
+   each. The calls at `0x1422bb2eb/0x1422bb30f` use virtual +0xa8 then +0xb0
+   on non-null managers and OR the returns into EBX. This does not establish
+   that the changed mask is passed as an argument to either slot.
+2. **Scattered props.** Find `0F AF 88 BC 00 00 00` at `0x142458389`.
+   With A the page, M the pointer at A+0x10 and P the live +0xbc value,
+   `T = u32(u32[M+0x20] × P) / 100` with unsigned integer division. Both
+   `0x14245846e` and `0x142458611` pass T as argument 4 to `0x14245b610`.
+   There `0x14245b639–647` tests `(1 << kind) & 0x33c` with kind at prop+0x38.
+   A clear test keeps the prop. Kinds 4 and 5 can be kept before thinning.
+   The bit grid at A+0x210 and A+0x517 switch at `0x14245b661–710` matter.
+   On the hash branch use X,Z truncated from the floats at position +0,+8.
+   The wrapping unsigned 32-bit operations at `0x14245b723–854`, with XOR
+   written ^ and logical right shifts, reduce to
+
+   ```
+   repeat 4 times in order
+       X += (Z*16 - 0x5cbece94) ^ ((Z >> 5) - 0x37fec15c) ^ (Z - 0x61c88647)
+       Z += (X*16 - 0x526f8883) ^ ((X >> 5) + 0x7e95761e) ^ (X - 0x61c88647)
+   ```
+
+   At `0x14245b857–875`, reject if T = 0 or (Z mod 101) > T. A return of 1
+   skips the build branch. One installed `117 run 0x14245b610` check with
+   `rcx=@a rdx=@b r8=@c r9=0,70,100 b+0=1:f32 b+8=2:f32 c+0x38=2:i32`
+   returned 1, 0, 0. This is separate from the following grid. No direct
+   viewer application verified for T.
+3. **Generated props.** Find `GenerateDynamicProps` at `0x1425c70b9`.
+   The call at `0x14245edcd` passes the layer as argument 7, skipping a
+   nonpositive radius or empty entry span at `0x14245ed90–da2`. The three
+   layers advance by 0x30 to 0x90 at `0x14245efdf–fed`. At
+   `0x1425c72de–7345` the multiplier V starts at 1 and becomes f32[M+0x24]
+   when the pointer M at argument 3 +0x10 exists. With C the live +0xc0,
+   the f32 calculations and writes through `0x1425c7470` are
+
+   ```
+   radius = (C × layer.Radius) × V                  output +0x2dc
+   dx = radius + radius                            output +0x2e8
+   dz = ((sqrt(3) × 0.5) × dx) × 0.75             output +0x2ec
+   count = ceil((rectMax − rectMin) / (dx,dz)) + 1 output +0x2e0, per axis
+   limits = (ThresholdMin, ThresholdMax) / 255     output +0x2f0, +0x2f4
+   ```
+
+   The installed `data/base/config/engine/prop_sets.xml` lines 1319–1381
+   give ls_heartlands_01 Large, Medium and Small (radius, min, max) as
+   (1,100,255), (0.5,50,150), (0.5,0,255). The installed
+   `data/shaders/fx/prop_generate.fx` lines 283–337 guard thread indices
+   by count. For each nonnegative axis take u = rectMin / spacing and
+   start = uint(u) − 1 only for positive exact integers, otherwise uint(u).
+   With row = startZ + threadZ, x = startX × dx + radius + (row odd ? radius : 0)
+   + threadX × dx and z = startZ × dz + radius + threadZ × dz. Then
+   x += (Rand(x,z) − 0.5) × radius, z += (Rand(z,updated x) − 0.5) × radius.
+   Reject points outside [rectMin, rectMax). Radius also enters terrain slope
+   sampling (lines 383–386). In `files/src/small_plants.rs`, OF_117 reads only
+   the highest case at `0x1422aa455` (`BA 64 00 00 00 C7 83 C0 00 00 00`).
+   Layer reach lacks V. The points loop expands a range on both sides in f64.
+   `app/src/land.rs` calls that path, so matching type names alone cannot
+   enable Object Quality. UNKNOWN source and lifetime of M+0x20/+0x24.
+4. **Particle targets.** Find `RT_PARTICLE_DEPTH` at `0x1425a5555`. In
+   `0x1425a54cb–5518` both descriptor factors start at 1 and change to 0.5
+   when +0xc4 is set. The second pair at `0x1425a5605–60d` also receives 0.5
+   on this path. At `0x1425a46aa–6d2` the selector becomes 9 plus bit 6
+   of the byte at RBX+0xc when the flag is set or R13D = 6, otherwise 7
+   plus that bit. Additional tests at `0x1426341c1` and `0x14263452a` skip
+   branches when clear (find the live pointer then `80 B8 C4 00 00 00 00`
+   or `44 0F B6 A0 C4 00 00 00`). UNKNOWN final target dimensions, formats
+   and complete pass dispatch. No viewer binding demonstrated.
+5. **Effect counts.** The old `0x143c27560` falls inside a different routine.
+   Find the current reader by `42 0F B6 4C 02 4F` at `0x143c2acd9`.
+   The five floats and scaling above are confirmed at `0x143c2acae–acc4`
+   and `0x143c2afb4–affa` for valid levels. **Correction** (Drawing, Codex
+   desktop, Astra, Extra High, 2027-01-01). With entry word +0x18 equal
+   to 1, `0x143c2adf2–df7` skips straight to the second call with the
+   original count. Otherwise the first call at `0x143c2b017` gets the
+   scaled count (even zero matches can request one if the drawn count is
+   positive). The check at `0x143c2b6e1` compares progress with that count.
+   Subtract the returned number, then `0x143c2b01e–023` **skips** the
+   second call for word zero. Only a nonzero word can forward a remainder to
+   `0x143c2b03f`. Its callee tests for zero at `0x143c2b7be–7c8`. UNKNOWN
+   remaining placement branches, emitted identities and out-of-range index 5.
+   No Rust consumer of this separate level demonstrated.
+
+Viewer status MISSING as a selectable 117 Object control in `app/src/desk/graphics.rs`.
+Before wiring it, resolve both multipliers, refresh cached land and effect allocations
+and verify particle targets. No mixed-game extrapolation or visual equivalence claimed.
+
 ### Lighting — input `+0x5c`; written by `0x14a1e7bf0`
 
 The two tables are the same function and the same call: the first is the numeric/SSAO record, the second the
