@@ -777,6 +777,9 @@ Each helper compares the block it owns against a stack copy and ORs **its own** 
 first read); the consumer `0x141ebc2d8` reads `+0x180` after testing `0x40`, so the bit is recorded as
 **shared**, which producer a consumer means is not established.
 
+WRONG, Files (Codex desktop, Astra, Extra High), 2027-01-01. The Lighting producer
+above sets 0x4000. High to Very High isolates it in §3.4. Texture uses 0x40 (§3.9.1).
+
 ### 3.3 Option 0 — Water, `+0x4c`, max 2
 
 Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800 data33.rda
@@ -855,6 +858,29 @@ re-established by a live read. **Filled 2026-12-26 (installed exe, PROVEN where 
 
 ### 3.4 Option 1 — Lighting, `+0x50`, max 3 — the SSAO preset
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Installed Anno 1800
+data33.rda main assets.xml `[Options Lighting]`, English 10223 Lighting Quality,
+infotip 501608, restart 1. Four levels from Low to Very High.
+
+1. Reproduce a High starting record with `1800 run 0x14f8db900 rcx=@a
+   a+0x50=0,1,2,3:i32 a+0xe8=257:i16 a+0xea=1:i8 a+0x124=1:i8 a+0x154=8:i32
+   a+0x158=4:i32 a+0x15c=4:i32 a+0x160=1:i8 a+0x194=1:i16 a+0x1b0=0:i32`.
+   The four resulting change masks are 0x4014, 0x4014, 0 and 0x4000. Confirmed
+   the table. The comparison at `0x14f8dba45–a57` covers +0xe8…ea (bit 4).
+   The block starting at +0x124 includes its enable byte. High to Low preserves
+   the counts but changes that byte to zero at `0x14f8dba2e`, setting bit 0x10.
+2. Find `SSAO_THREAD_GROUPS_X` via the flag test at `0x141da3e00` and call at
+   `0x141da3e0e`. Confirmed the parameter bindings below at `0x141da3fc0–4070`.
+   The separate word comparison at `0x14f8dba7c–a91` drives 0x4000. The handler
+   at `0x141e88d50` tests that bit. At `0x141e88d9d–daf` it computes
+   `disableGI = byte[+0x195] == 0` and `disableLSAO = byte[+0x194] == 0`.
+   The names `DISABLE_GLOBAL_ILLUMINATION` and `DISABLE_LSAO_SAMPLING` occur
+   beside those byte tests at `0x141e889ac–b3` and `0x141e88b60–6b`.
+3. `rust/files/src/occlusion_1800.rs` selects Medium counts for both lower tiers
+   and disables SSAO at Low. High and Very High share SSAO counts. This selection
+   alone cannot reproduce retained Low state or the separate GI transition.
+   Final shader variants, GI contribution and live changes are UNKNOWN here.
+
 Body `0x14f8db900` (thunk `0x141c35c60`), reads `+0x50` at `0x14f8db933`. Owned block `+0x124 … +0x163`
 (0x40-byte `memcmp` at `0x14f8dba6c`) plus `+0xe8`/`+0xea`, `+0x154…+0x160`, `+0x194`.
 
@@ -872,6 +898,10 @@ Body `0x14f8db900` (thunk `0x141c35c60`), reads `+0x50` at `0x14f8db933`. Owned 
 **Tier 0 does not write `+0x154 … +0x160`** (CONFIRMED): they keep the previous tier's values and the
 `0x10` compare reports "unchanged" — engine behaviour a faithful viewer must reproduce or print.
 `+0x194` is one `ushort` holding two byte gates (`0x0001` at t2, `0x0101` at t3), not a boolean.
+
+WRONG, Files (Codex desktop, Astra, Extra High), 2027-01-01, for the earlier
+“unchanged” claim. The 64-byte comparison includes the on/off byte. See the
+High to Low test above.
 
 Parameter names (consumer `0x141da3df6`, flag `0x10`):
 
@@ -919,6 +949,41 @@ was not followed in the same pass. Flags: `0x4` (`0x14f8dba57`), `0x10`
 `0x141da64ea`, `0x141ebc2ed` (not decoded). The Lighting helper also stores into `.text1` (§O14).
 
 ### 3.5 Option 2 — Shadow, `+0x54`, max 4
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800 data33.rda
+main assets.xml `[Options Shadow]`, English headline 10224 Shadow Quality, infotip
+501609, restart 1. Low, Medium, High, Very High and Ultra High.
+
+1. Confirmed all five rows by columns in the table below with the current code and
+   `1800 run 0x14f8dcd00 rcx=@a a+0x54=0,1,2,3,4:i32 a+0x104=-1:i16 a+0x108=-1:i32
+   a+0x10c=-1:i32 a+0x110=-1:i32 a+0x114=-1:i32 a+0x118=-1:i16 a+0x11c=-1:f32
+   a+0x120=-1:i32 a+0x1b0=0:i32`. All set bit 8 against the sentinel record.
+2. WRONG below and in C6/O8 to restrict map dimensions to constructor stores.
+   The constructor installs the primary table `0x145207138` at `0x141e9da88–8f`
+   and publishes the manager at `0x141e9dbb9`. Its temporary 2048² stores start at
+   `0x141e9dbc4/ce`. Slot 15 at `0x1452071b0` points to `0x141e9e9c0`, jumping to
+   `0x14f9b28a0`. Find this leaf with `global 0x1462bc5e8 0x104` and verify the two
+   MOVUPS pairs at `0x14f9b28a7–be`. They copy 16 bytes each from settings +0x104
+   and +0x114 into manager +0x1e0 and +0x1f0. Thus width, height, mode, step and
+   limit reach +0x1e4, +0x1e8, +0x1ec, +0x1f8 and +0x1fc respectively.
+3. Slot 17 at `0x1452071c0` points to `0x141e9e9f0`. Confirmed the bit 8 test
+   and rebuild below. Find `RT_SHADOW_DEPTH`. The reader at `0x141ea05ed–615`
+   tests +0x1e0 and passes +0x1e4 and +0x1e8 to the target descriptor.
+4. For the ordinary enabled route, `0x141e9e43d` loads mode. Mode 6 selects
+   builder index 4 at `0x141e9e4fb–500`. `0x141e9e4a1` calls the dispatcher
+   which uses +0x204 and table `0x141ea0cb8` to call `0x141ea5510` at
+   `0x141ea088c`. For finite inputs at `0x141ea5655–6af`, let h be the larger
+   of camera +0x34 and the normalized directional component in xmm2 (zero when
+   normalization fails). Compute `t = clamp((h+1)/1.29999995,0,1)`, then
+   `n = clamp(ceil(pow(t,2)/step),1,limit)`. Checked the two calls with
+   `run 0x1443fe4c0 xmm0=0.5,0.75 xmm1=2` yielding 0.25 and 0.5625, and
+   `run 0x14499c1dc xmm0=1.25,1.75` yielding 2 and 2. At `0x141ea56b3–6cf`
+   a nonzero dword at `0x1462da268` replaces n, then a nonzero renderer byte at
+   +0xb8 forces the limit. Thus +0x120 is a cap in this path, not a fixed count.
+
+Viewer. `rust/files/src/shadow_parts.rs` reads mode, edges, step and limits.
+This confirms the data link in `data-loading-speed.md` item 10. The exact scheduling
+of slots 15 and 17, target allocation success and rendered result remain UNKNOWN.
 
 Body `0x14f8dcd00` (thunk `0x141c35eb0`), reads `+0x54` at `0x14f8dcd53`.
 
@@ -1563,7 +1628,7 @@ Plain immediates (no key): Object `+0x8c` 3.0/2.5/1.8/1.4/1.0 (`0x40400000`, `0x
 |---|---|---|---|
 | Water | `+0xec…+0x103` | patch grid, planar reflection, SSR gate | §3.3 |
 | Lighting | `+0xe8`, `+0x124…+0x163`, `+0x194` | SSAO params + three defines | §3.4 |
-| Shadow | `+0x104…+0x123` | rebuild `0x141e9ea00`; field readers NOT FOUND | §3.5 |
+| Shadow | `+0x104…+0x123` | rebuild `0x141e9ea00`; field readers NOT FOUND | §3.5  **WRONG, Files (Codex desktop, Astra, Extra High), 2027-01-01. See §3.5 for the verified slot 15 copy and field consumers.** |
 | Terrain | `+0x164…+0x17f` | budgets, LOD bias, gates | §3.6 |
 | Texture | `+0x180` | `_N.dds` start level | §3.9.1 (the 2026-11-07 "Texture `+0x5c` NOT FOUND" is superseded, §C7) |
 | Object | `+0x80…+0x8f` | LOD floor, object integer | §3.7 |
@@ -2636,7 +2701,7 @@ Old § = the part numbering of the 2026-11-27 merge (see §0); new § = this doc
 | C3 | `RenderEngine.DeviceType` code default `"DX12"` (old §8, `RD3D-CONFIG-KEYS.md`) | ctor stores **`"DX11"`**; `"DX12"` is the user's ini value (§5.2, §5.5) | `0x140a6d39a mov r8d,4`, `0x140a6d3a0 lea rdx,[rip+0x46307c1]` → `0x14509db68` bytes `44 58 31 31 00` | 11-07 → 11-08 |
 | C4 | `default.xml` is "view distance and LOD only" (old §8) | 13 leaf keys per level (8 scalars + `LOD0..4`), 65 numbers (§5.4) | tag vocabulary extracted from both files | 11-07 → 11-08 |
 | C5 | GetGamma/SetGamma `0x14515ff14`/`0x14515ff24` (old §10.2 item 1) and the first registry table +0x384 | `GetGamma` `0x14515fb90`, `SetGamma` `0x14515fba0` (§1.2) | PE section-table VA arithmetic + capstone pass; `0x1417dcd0a`/`0x1417dcd3b` | 11-07 |
-| C6 | Shadow tier "changes neither partition count nor map size"; `settings+0x54` has no reader (old §11.4) | both stand for **`CShadowManager`** (`+0x1e4/+0x1e8` 2048², `+0x1ec`), but the Shadow helper `0x14f8dcd00` reads `+0x54` at `0x14f8dcd53` and writes `+0x104…+0x123` (edges 2048…5120 at `+0x108/+0x10c`, count 2…4 at `+0x120`), consumed by `0x141e9ea00` → rebuild (§3.5). That the edges/count *reach* the shadow map is INFERRED | instruction lines in §3.5 | 11-07 → 11-08/11-12 |
+| C6 | Shadow tier "changes neither partition count nor map size"; `settings+0x54` has no reader (old §11.4) | both stand for **`CShadowManager`** (`+0x1e4/+0x1e8` 2048², `+0x1ec`), but the Shadow helper `0x14f8dcd00` reads `+0x54` at `0x14f8dcd53` and writes `+0x104…+0x123` (edges 2048…5120 at `+0x108/+0x10c`, count 2…4 at `+0x120`), consumed by `0x141e9ea00` → rebuild (§3.5). That the edges/count *reach* the shadow map is INFERRED | instruction lines in §3.5 | 11-07 → 11-08/11-12  **WRONG, Files (Codex desktop, Astra, Extra High), 2027-01-01. See §3.5 for the verified slot 15 copy and field consumers.** |
 | C7 | Texture `+0x5c`: no reader near a settings load, NOT FOUND (old §11.7) | `ApplyAndClamp` reads `[RBX+0x5c]` at `0x141c359bc` → `+0x180 = 2 − tier`, consumed by `FUN_141ec1830` / `0x141ebc2df` (§3.9.1) | `141c359bc MOV EDX,[RBX+0x5c]` | 11-07 → 11-07/08 |
 | C8 | Gamma: `device+0x34` = menu Gamma is a hypothesis; `cGammaAdjust = 2.2/((g−1)+2.2)` or 1.0 (old §3.9) vs `cGammaAdjust` / `cInvGammaAdjusted` = `1/g` (old §11.1) | **chain stands** (`SetGamma` → opcode `0x12` → handler `0x141c46880` writes `[0x1462bc5e0]+0x34`, so `+0x34` is the menu value). **Formula settled (reconciled 2026-11-27):** `inv = 1/(g − 1 + 2.2)` → `cInvGammaAdjusted` `+0x19c`, `cGammaAdjust = inv·2.2` `+0x1a0`, both 1 in the `[RSI+0x388]` RT branch — the instruction-level result of `ANNO1800-14-LIGHTING-ATMOSPHERE-POST.md` §2.4 / its §C rows 9–12, which agrees with old §3.9's listing; old §11.1's `1/g` is superseded (indistinguishable only at `g = 1`). Still OPEN: slider range and the branch at a non-default in-game gamma (§3.10, §O4) | `0x141e6835a`–`0x141e6838f` (`SUBSS 1.0`, `ADDSS 2.2`, `DIVSS`, `MULSS XMM9`, XMM9 = 2.2 from `141e680f7`) | 11-07 / 11-08 / 11-11 (doc 14) |
 | C9 | `DAT_14550ded8` (540.0) has zero references; the viewer substitutes `height/2` and this is correct (old §3.5.2) | five references (`0x141c90fbe`, `0x141d147d2`, `0x141caa81d`, `0x141cbce18`, `0x141cbf86a`); the engine uses a **fixed 540.0**, so the viewer's half-height is a deviation (§6.3, §3.11) | disp32 scan incl. SSE `0F` opcodes | 11-08 → 11-12 |
@@ -2668,7 +2733,7 @@ Old § = the part numbering of the 2026-11-27 merge (see §0); new § = this doc
 | O5 | FSR: `renderer+0x328` multiplier, CAS sharpness, consumer `0x141e854b0` calls (`+0x28/+0x30/+0x38`, `CMP EDI,0x1a`/`0x28`); modes 1/2/5; 5 choices vs max 5 | NOT FOUND / OPEN | §3.9.5 |
 | O6 | `FeedbackQualityLevel` consumer (`+0xd0`) | found | §5.3 and Feedback Quality and unit counts |
 | O7 | SMAA `+0x64` consumer | NOT FOUND (unchanged) | whole-`settings` field scan; the 2026-11-12 audit did not re-run it |
-| O8 | Shadow `+0x108/+0x10c/+0x110/+0x114/+0x11c/+0x120` readers inside `CShadowManager` | NOT FOUND | only consumer `0x141e9ea00`; the block travels to the render thread |
+| O8 | Shadow `+0x108/+0x10c/+0x110/+0x114/+0x11c/+0x120` readers inside `CShadowManager` | NOT FOUND | only consumer `0x141e9ea00`; the block travels to the render thread  **WRONG, Files (Codex desktop, Astra, Extra High), 2027-01-01. See §3.5 for the verified slot 15 copy and field consumers.** |
 | O9 | Polarity of `0x14004f950` (add vs remove define) | **answered 2026-12-26** (§3.4): byte non-zero = define present (added when absent), 0 = define removed if present; `0x14004f950` is a string copy only | instructions of `0x141e78ef0`, `0x141eb0050`, `0x141e88980`, `0x141e99930` |
 | O10 | `+0x174/+0x178`, `+0xe8/+0xea`, `+0xec/+0xf4/+0xf8/+0xf0` meanings; Object integer past `0x141da107a` | **mostly answered 2026-12-26:** `+0x174..+0x179` named (§3.6, BUMP/NORMAL/PARALLAX/SELF_SHADOWING/CAVITY_MAP and the `0x141eb74d0` switch); `+0xea` polarity (§3.4); `+0xec/+0xed/+0xf4/+0xf5/+0xf0` (§3.3); Object integer sizes the prop culler's GPU buffers (§3.7). Left UNKNOWN: what `+0xe8`/`+0xe9` change, the role of `+0xf8`, the manager behind `+0x179` | consumers read (§3.3, §3.4, §3.6, §3.7) |
 | O11 | presets 2..5 arms of `FUN_140a6ee10`; `ClusterViewDistance` struct gaps; XML absent-section init; present-but-wrong-type keys; ini write direction caller | OPEN | §5.1, §5.3, §5.4 |

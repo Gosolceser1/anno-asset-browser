@@ -1195,3 +1195,34 @@ The general patch tree rejected decorated material closing tags in the two Mauso
 at lines 1588 and 1887. The CFG-specific reader accepted both. A projection of model names
 and links showed that changing only a patch destination can leave an obsolete FileName
 selector or unresolved payload behind. Full handling of that CFG dialect remains UNKNOWN.
+
+## Anno 117 CFG patch target, parser failure and selector results
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Rechecked the
+Egypt mud decal example from the historical modloader notes as a lead only.
+The installed archive lookup with `anno_research 117 files <maindata>
+egypt_decal_mud_edge_01_a.cfg` returns one 2,647-byte file in
+`dlc03_graphics_01.rda`. Its name is
+`data/dlc03/graphics/egypt/environment/props/decals/egypt_mud_decal_01/egypt_decal_mud_edge_01_a.cfg`.
+SHA-256 `dd9f39c25fd20e94fc991c0047d5657ad60998218125f0f409b3aedf15869ac6`.
+
+Five isolated `anno_files::game::Game::open_with` cases each used one scratch mod
+with one remove operation in the corresponding `.cfg.xml`. No installed mods,
+player documents, game writes or game launch. Results are for the Rust viewer.
+
+| Base | Remove path | Observed result |
+|---|---|---|
+| Nonexistent control filename | `/Config/SimplygonFlags` | No overlay. `undone()` reported no target. The real CFG stayed byte-identical. |
+| Shipped | `/DeepseekProbeNotPresent` | One overlay. Line 29 parse error. |
+| Shipped | `/Config/SimplygonFlags` | Same parse error before selection. |
+| Scratch control | `/DeepseekProbeNotPresent` | One overlay. 0 made and one “nothing is at” problem. |
+| Scratch control | `/Config/SimplygonFlags` | One overlay. 1 made and no problems. Only the selected element disappeared after ignoring line layout. |
+
+`rust/files/src/patch/changed.rs::target` strips the last extension. `archive`
+checks the resulting base before `Changed::makes` parses it. On line 29
+`patch/tree.rs::adds` ends the opening name at the space after `Common`, but
+compares the complete closing name `Common [TerrainDecal]`. Thus the target exists,
+yet neither selector reaches `patch/ops.rs`. The scratch control changed just that
+pair of names to `Common`. Both controls produced `unmet = 0` because that counts
+conditions. Compare problems and made counts for selectors. Output line breaks
+changed even for the miss. No byte-preservation or game-runtime claim.
