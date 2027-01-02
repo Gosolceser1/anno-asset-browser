@@ -20,34 +20,42 @@ const MODS: &str = "--mods";
 const ALL: &str = "all";
 
 /// The folders that *word* means: a folder on the disk, or a mod that is installed in *game*.
-fn meant(game: &Path, word: &str) -> Result<PathBuf, String> {
+fn meant(game: &Path, word: &str) -> Result<Vec<mods::Request>, String> {
     let own = PathBuf::from(word);
     if own.is_absolute() {
-        return Ok(own);
+        return Ok(vec![mods::Request::Preview(own)]);
     }
-    let (all, _) = mods_on::every(game)?;
+    let (all, problems) = mods_on::every(game)?;
+    for why in problems {
+        say(&why);
+    }
+    installed(word, all)
+}
+
+fn installed(word: &str, all: Vec<Installed>) -> Result<Vec<mods::Request>, String> {
+    if word == ALL {
+        return Ok(mods_on::enabled(all).into_iter().map(mods::Request::Installed).collect());
+    }
     let is_it = |Installed { own, .. }: &&Installed| {
         let folder = own.folder.file_name().map(|own| own.to_string_lossy());
         let known = [own.id.as_deref(), own.name.as_deref(), folder.as_deref()];
         known.into_iter().flatten().any(|own| own.eq_ignore_ascii_case(word))
     };
-    let found = all.iter().find(is_it).map(|own| own.own.folder.clone());
-    found.ok_or_else(|| format!("{MODS} {word}: the game has no such mod installed"))
+    let found = all.iter().find(is_it).map(|own| mods::Request::Installed(own.own.folder.clone()));
+    found
+        .map(|one| vec![one])
+        .ok_or_else(|| format!("{MODS} {word}: the game has no such mod installed"))
 }
 
 /// Ask for the mods that this program was started with, before the *game* is opened. What *name* is
 /// called there: a .cfg on the disk comes with its mod, or alone with what lies beside it.
 pub fn laid(game: &Path, name: String) -> Result<String, String> {
     asks_whose();
-    let words = crate::told(MODS).take_while(|own| !own.starts_with("--"));
+    let mut words = crate::told(MODS).take_while(|own| !own.starts_with("--")).peekable();
+    let requested = words.peek().is_some();
     let mut wanted = Vec::new();
     for word in words {
-        if word == ALL {
-            // What the player has off in the game stays off here, too.
-            wanted.extend(mods_on::on(game)?);
-        } else {
-            wanted.push(meant(game, &word)?);
-        }
+        wanted.extend(meant(game, &word)?);
     }
     let file = Path::new(&name);
     let is_loose = file.is_absolute() && !name.ends_with(anno_files::scene::SUFFIX);
@@ -61,13 +69,13 @@ pub fn laid(game: &Path, name: String) -> Result<String, String> {
                 if has { only_settings(game, file) } else { why }
             })?,
         };
-        wanted.push(with);
+        wanted.push(mods::Request::Preview(with));
         called
     } else {
         name
     };
-    if !wanted.is_empty() {
-        mods::wants(game, wanted);
+    if requested || !wanted.is_empty() {
+        mods::select(game, wanted);
     }
     Ok(called)
 }
@@ -375,6 +383,35 @@ pub fn lines(game: &Game) -> Result<Vec<String>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn installed_words_and_absolute_paths_keep_their_origin() {
+        let root = std::env::temp_dir().join("mod-selection");
+        let example = || {
+            let own = mods::Mod {
+                folder: root.clone(),
+                id: Some("fixture-id".into()),
+                name: Some("Fixture name".into()),
+                ..Default::default()
+            };
+            vec![Installed { own, off: None }]
+        };
+        for word in [ALL, "fixture-id", "Fixture name", "mod-selection"] {
+            assert_eq!(
+                installed(word, example()).unwrap(),
+                [mods::Request::Installed(root.clone())]
+            );
+        }
+        let mut off = example();
+        off[0].off = Some("disabled".into());
+        assert!(installed(ALL, off).unwrap().is_empty());
+        for path in [root.clone(), root.join("child.zip")] {
+            assert_eq!(
+                meant(&root, path.to_str().unwrap()).unwrap(),
+                [mods::Request::Preview(path)]
+            );
+        }
+    }
 
     #[test]
     fn a_mod_of_settings_says_what_it_changes() {
