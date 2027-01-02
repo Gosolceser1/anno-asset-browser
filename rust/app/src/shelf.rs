@@ -504,7 +504,9 @@ impl Shelf {
             let grown = &grown;
             let land = picks.on_ground.then(|| {
                 let (gives, comes) = std::sync::mpsc::channel();
-                own.spawn(move || on_ground::paints_scene(self, stands, (streets, grown), gives));
+                own.spawn(move || {
+                    on_ground::paints_scene(self, stands, (streets, grown), picks.area, gives)
+                });
                 comes
             });
             Model::of_scene(&self.game, &all, &goes, picks, land, self.lays(stands, streets, grown))
@@ -640,7 +642,7 @@ impl Shelf {
     }
 
     /// The region that *file* is shown in, and why there.
-    fn placed(&self, file: &str) -> Option<(&str, Why)> {
+    pub(crate) fn placed(&self, file: &str) -> Option<(&str, Why)> {
         self.regions.as_ref()?.choose(&self.guids(file), file)
     }
 
