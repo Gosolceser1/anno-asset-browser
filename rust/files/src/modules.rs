@@ -179,7 +179,7 @@ fn module(assets: &mut Assets, guid: i64, says: &Says, game: &Game) -> Module {
     let kind = own.as_ref().map(|own| own.value(KIND).trim().to_lowercase());
     let building = says.building.of(assets, &line);
     let built = Built::of(game.which, building.as_ref(), own.as_ref(), &says.lists, guid);
-    let looks = assets.looks(&line).into_iter().next().unwrap_or_default();
+    let looks = assets.module_looks(&line, game.which);
     let named = looks.iter().filter(|own| !own.is_empty()).cloned();
     let (mut files, mut lost): (Vec<_>, Vec<_>) = named.partition(|own| game.has(own));
     let path = |own: &Node| {
