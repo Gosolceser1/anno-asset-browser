@@ -6,7 +6,7 @@
 //! what is left of its way is its speed. That is position based dynamics with many small steps
 //! (Müller and others, "Detailed Rigid Body Simulation with Extended Position Based Dynamics",
 //! 2020), all bodies at the same time. Bonds hold the chunks of a wall together until they are
-//! bent or torn. Nothing bounces: what is heavy does not.
+//! bent or torn. Detached ground strikes can rebound (rigid_bodies.glsl).
 //!
 //! Lengths are shares of the scene's size, so a large building behaves like a small one.
 use crate::shape::{STILL, Way};
@@ -19,10 +19,61 @@ pub const KEYS: usize = 20; // places a second of what still stands
 pub const EACH: usize = 8; // numbers of one body in a key: its place, a 0 and its turn
 const GROUP: usize = 32; // bodies of one work group
 const NEVER: f64 = 1e6; // seconds
-const STATE: usize = 64; // bytes of a State there
+const STATE: usize = 80; // bytes of a State including the current contact
 const KEPT: usize = 32; // and of a body in a picture of the film
 /// The buffer that has the film in the end.
 pub const FILM: usize = 4;
+
+/// The solver appends a packed contact per body and picture after the original film.
+/// Pose-only films still work. No second readback, and no change to the pose format.
+pub struct Recording {
+    data: Vec<f32>,
+    poses: usize,
+    bodies: usize,
+}
+
+impl Recording {
+    pub fn new(job: &Job, data: Vec<f32>) -> Option<Self> {
+        let poses = job.film_numbers();
+        (data.len() == poses || data.len() == job.recorded_numbers()).then_some(Self {
+            data,
+            poses,
+            bodies: job.bodies.len(),
+        })
+    }
+
+    pub fn poses(&self) -> &[f32] {
+        &self.data[..self.poses]
+    }
+
+    pub fn into_poses(mut self) -> Vec<f32> {
+        self.data.truncate(self.poses);
+        self.data.shrink_to_fit();
+        self.data
+    }
+
+    /// Point in solver coordinates and outward unit normal. The layout is packed_normal
+    /// in rigid_bodies.glsl. Only decode the landings retained by the show.
+    pub fn contact(&self, frame: usize, body: usize) -> Option<(Way, Way)> {
+        if body >= self.bodies {
+            return None;
+        }
+        let index = frame.checked_mul(self.bodies)?.checked_add(body)?;
+        let &[x, y, z, code] = self.data[self.poses..].as_chunks::<4>().0.get(index)?;
+        if ![x, y, z].into_iter().all(f32::is_finite)
+            || !(1.0..=16_777_216.0).contains(&code)
+            || code.fract() != 0.0
+        {
+            return None;
+        }
+        let packed = code as u32 - 1;
+        let normal = [0, 8, 16].map(|bits| f64::from((packed >> bits) & 255_u32) - 127.0);
+        let length = crate::shape::length(normal);
+        // Each of three components was rounded by at most half a unit.
+        ((length - 127.0).abs() < 1.0)
+            .then(|| ([x, y, z].map(f64::from), normal.map(|own| own / length)))
+    }
+}
 
 /// The whole compute program.
 pub fn program() -> String {
@@ -163,6 +214,10 @@ impl Job {
         KEPT / 4 * self.pictures() * self.bodies.len()
     }
 
+    pub fn recorded_numbers(&self) -> usize {
+        self.film_numbers() + 4 * self.pictures() * self.bodies.len()
+    }
+
     /// The buffers in the order of their bindings.
     pub fn buffers(&self) -> [Buffer; 7] {
         let (many, mut bodies) = (self.bodies.len(), Vec::new());
@@ -171,7 +226,7 @@ impl Job {
         }
         let keys = self.keys.iter().flat_map(|value| value.to_ne_bytes()).collect();
         let state = || Buffer::Bytes(STATE * many);
-        let film = Buffer::Bytes(KEPT * self.pictures() * many);
+        let film = Buffer::Bytes(4 * self.recorded_numbers());
         let allowed = Buffer::Bytes(4 * many * many);
         [Buffer::Has(bodies), state(), state(), Buffer::Has(keys), film, allowed, state()]
     }
@@ -198,8 +253,33 @@ mod tests {
         let job = Job::first_use();
         let [bodies, state, .., film, allowed, _] = job.buffers();
         assert!(matches!(bodies, Buffer::Has(own) if own.len() == 128));
-        assert_eq!((state, allowed), (Buffer::Bytes(64), Buffer::Bytes(4)));
-        assert_eq!((film, job.keys_of_each()), (Buffer::Bytes(64), 2));
+        assert_eq!((state, allowed), (Buffer::Bytes(80), Buffer::Bytes(4)));
+        assert_eq!((film, job.keys_of_each()), (Buffer::Bytes(96), 2));
+    }
+
+    #[test]
+    fn contacts_are_optional_checked_and_separate_from_poses() {
+        let job = Job::first_use();
+        let poses = vec![0.0; job.film_numbers()];
+        let old = Recording::new(&job, poses.clone()).unwrap();
+        assert_eq!(old.contact(0, 0), None);
+        let mut data = poses.clone();
+        data.extend([
+            1.0,
+            2.0,
+            3.0,
+            0.0,
+            4.0,
+            5.0,
+            6.0,
+            1.0 + 127.0 + 254.0 * 256.0 + 127.0 * 65536.0,
+        ]);
+        let record = Recording::new(&job, data).unwrap();
+        assert_eq!(record.contact(0, 0), None);
+        assert_eq!(record.contact(1, 0), Some(([4.0, 5.0, 6.0], [0.0, 1.0, 0.0])));
+        assert_eq!(record.contact(0, 1), None);
+        assert_eq!(record.contact(usize::MAX, 0), None);
+        assert_eq!(record.into_poses(), poses);
     }
 
     #[test]

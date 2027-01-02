@@ -210,7 +210,8 @@ pub enum Event {
         x: i32,
         y: i32,
     },
-    Release(Button),
+    /// Record delivery before the picture thread can stall on drawing or picking.
+    Release(Button, std::time::Instant),
     Move {
         x: i32,
         y: i32,

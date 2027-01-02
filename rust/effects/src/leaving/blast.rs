@@ -66,7 +66,15 @@ impl Blast {
             Some(crate::scene::Strike { hard, place: Some(place), way }) => {
                 let wide = 0.5 * STRUCK * scene.size; // it breaks where the shot goes in
                 let (half, way) = ([wide, wide], Some(*way));
-                Landing { at: starts, hard: *hard, place: *place, half, dusty: 1.0, way }
+                Landing {
+                    contact: None,
+                    at: starts,
+                    hard: *hard,
+                    place: *place,
+                    half,
+                    dusty: 1.0,
+                    way,
+                }
             }
             _ => landing(&block, starts, BANG * weight, scene.ground, 1.0),
         };

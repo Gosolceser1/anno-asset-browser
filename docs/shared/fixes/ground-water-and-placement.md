@@ -1472,7 +1472,7 @@ All reads 2026-12-30 in installed `Anno1800.exe` (`anno_research 1800 short/byte
 
 ### Job 230B — Anno 1800: ItemContainer/SocketScopeRadiusOverlapCategory (subagent 230B)
 
-Scratch: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job230b\` (only `answer.md` kept).
+Scratch: `%TEMP%\opencode\ds\data\job230b\` (only `answer.md` kept).
 Sources: installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800 about/short/code/bytes/callers/refs`) and shipped XML (via `about`). No game frame, no repo file edited.
 
 ## Summary
@@ -2441,7 +2441,7 @@ UNKNOWN: 5 (tile count vs piece count filler for graph tools; already-same-tile 
 
 ### Job 240C — Anno 117 street upgrade and 1800 contrast (subagent 240C)
 
-Scratch: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job240c\` (extracted `assets.xml` here; exe dumps in this folder). Read-only static read; no repo file edited; no game/viewer run. Anno 117 rule: nothing at/above `0x1478ed000` cited; those targets are marked **protected/UNKNOWN** (call sites only).
+Scratch: `%TEMP%\opencode\ds\data\job240c\` (extracted `assets.xml` here; exe dumps in this folder). Read-only static read; no repo file edited; no game/viewer run. Anno 117 rule: nothing at/above `0x1478ed000` cited; those targets are marked **protected/UNKNOWN** (call sites only).
 
 ## Front summary (PROVEN unless marked)
 

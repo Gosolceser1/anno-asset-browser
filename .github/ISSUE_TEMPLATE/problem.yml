@@ -1,13 +1,13 @@
-name: Something is wrong
-description: An object looks wrong, a show misbehaves, the program halts or closes
+name: Report a problem
+description: Report a rendering issue, unexpected behavior, freeze or crash.
 labels: [problem]
 body:
   - type: input
     id: version
     attributes:
       label: Version of Anno Asset Browser
-      description: It stands in the title bar and under Help > What's new.
-      placeholder: v0.0.15
+      description: Copy the version from the title bar. Include the build or commit if you know it.
+      placeholder: v0.0.20
     validations:
       required: true
   - type: dropdown
@@ -20,24 +20,26 @@ body:
   - type: input
     id: object
     attributes:
-      label: Object
-      description: Its name, its number (GUID) or its file, as the info card shows it.
+      label: Asset or mod
+      description: Give the name, GUID or relative file path. For a mod, include its version.
       placeholder: "Theatre, data/base/graphics/roman/buildings/public/theatre/theatre_01.cfg"
   - type: textarea
     id: seen
     attributes:
-      label: What you did and what you saw
-      description: A picture helps most. For a show, name the show and about which second.
+      label: Steps to reproduce and actual result
+      description: List the steps in order. For a show, include its name and the time when the issue appears.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
       label: What you expected
-      description: If the game shows it differently, a picture from the game is the best proof.
+      description: Describe the expected result. A comparison screenshot can help.
   - type: textarea
     id: report
     attributes:
-      label: Debug report
-      description: Tools > Debug report of the object, pasted or attached. It names the files, what is missing and your graphics card.
+      label: Diagnostics
+      description: |
+        In v0.0.20, look for Debug report. In the preview, use Asset → Inspect → Asset diagnostics.
+        Remove personal paths, account identifiers and private mod details from reports and screenshots before sharing.
       render: text

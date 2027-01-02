@@ -1919,7 +1919,7 @@ slots outside `FUN_141c72190`.
 
 ### 4.3 The copy function `0x14f8db090` — CONFIRMED
 
-Exe for this section: `C:\Users\vadim\Desktop\anno-editor-trunk\tools\Anno1800.exe` (430,808,600 B),
+Exe for this section: `%USERPROFILE%\Desktop\anno-editor-trunk\tools\Anno1800.exe` (430,808,600 B),
 project `ghproj_tier` (imported without analysis; listings by `fn_inspect.py --entry`, which recovers and
 disassembles from a real entry inside one transient transaction), 2026-11-13. Boundary from
 `python -I tools\annore\pe_unwind.py …\Anno1800.exe 0x14f8db090`:
@@ -2420,7 +2420,7 @@ accessor) are the squared slots of §4.1 (the XML alone does not establish the s
 ### 5.5 The live `engine.ini` (user state, not shipped)
 
 `%USERPROFILE%\OneDrive\Documents\Anno 1800\config\engine.ini` (4,699 B, 2026-11-07;
-`C:\Users\vadim\OneDrive\Documents\Anno 1800\config\engine.ini` re-read 2026-11-12):
+`%USERPROFILE%\OneDrive\Documents\Anno 1800\config\engine.ini` re-read 2026-11-12):
 
 ```json
 "RenderEngine": {
@@ -2858,7 +2858,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\annore\ghidra.ps1 --pr
   py-query tools\annore\fn_inspect.py --calls 141c34cd0 141c35170 141c35770
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\annore\ghidra.ps1 --project ghproj_tier --game 1800 refs 141c35b60
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\annore\ghidra.ps1 --project ghproj_tier --game 1800 hex 1526a9f20 32
-python -I tools\annore\pe_unwind.py C:\Users\vadim\Desktop\anno-editor-trunk\tools\Anno1800.exe 0x14f8db090
+python -I tools\annore\pe_unwind.py %USERPROFILE%\Desktop\anno-editor-trunk\tools\Anno1800.exe 0x14f8db090
 ```
 
 Settings audit (2026-11-12; re-disassembled there: `0x141c35770`, `0x141c358fb`, `0x141c42600`, the

@@ -42,6 +42,10 @@ impl Rig {
 pub struct Shot {
     pub begins: Rig,
     pub ends: Rig,
+    /// A directed shot starts after its own lead, arcs towards this control point and holds.
+    pub arc: Option<Rig>,
+    /// Additional seconds to hold the last pose after the action has settled.
+    pub hold: f64,
     /// How much one feels that somebody holds it, 0 to 1.
     pub sways: f64,
     /// It stands straight before the side of the model that is nearest.
@@ -52,6 +56,9 @@ pub struct Shot {
     pub through: bool,
     /// It stands beside a gun far away and flies behind its first shell (shell_ride.rs).
     pub rides: bool,
+    /// The background is already part of this ride. Enter it directly instead of
+    /// circling the stage and turning our back on the action first.
+    pub opening_ride: bool,
     /// It goes with the carts of a production chain (chain_ride.rs).
     pub tours: bool,
     /// It flies into a building that is open from above (inside.rs).
@@ -68,6 +75,17 @@ pub struct Shot {
 const LOOKS_IN: Rig = rig(0.0, -0.75, 0.35, -0.6, 0.0);
 
 impl Shot {
+    /// Sample exactly the same path for framing and playback.
+    pub fn at(&self, share: f64) -> Rig {
+        match self.arc {
+            Some(_) if share == 1.0 => self.ends,
+            Some(via) => {
+                self.begins.toward(&via, share).toward(&via.toward(&self.ends, share), share)
+            }
+            None => self.begins.toward(&self.ends, share),
+        }
+    }
+
     /// As it films a model whose front is at the yaw *faces*.
     pub fn facing(mut self, faces: f64) -> Self {
         if self.square {
@@ -91,6 +109,18 @@ impl Shot {
         if self.inside {
             return self;
         }
+        if let Some(via) = &mut self.arc {
+            if breaks {
+                // See the intact floor before the first release, with room for the blast.
+                self.begins.low = LOOKS_IN.low;
+                self.sees_floor[0] = true;
+                return self;
+            }
+            // Look over an open rim at the crest of the sweep. At halfway a quadratic
+            // curve weights the control twice as much as either endpoint.
+            via.low = -2.0 - 0.5 * (self.begins.low + self.ends.low);
+            return self;
+        }
         // A flight behind a shot begins far away: then one looks into the ruin.
         let begins = breaks && !self.rides;
         let end = if begins { &mut self.begins } else { &mut self.ends };
@@ -108,11 +138,14 @@ const fn shot(begins: Rig, ends: Rig) -> Shot {
     Shot {
         begins,
         ends,
+        arc: None,
+        hold: 0.0,
         sways: 0.0,
         square: false,
         seconds: 15.0,
         through: false,
         rides: false,
+        opening_ride: false,
         tours: false,
         inside: false,
         comes: 2.0,
@@ -161,7 +194,17 @@ pub const EFFECTS: [(&str, Shot); 33] = [
         "Wave from one end to the other",
         shot(rig(-0.3, 0.6, 0.0, 0.0, 0.0), rig(0.3, 0.7, 0.08, 0.0, 0.0)),
     ),
-    ("Whirlwind", shot(rig(0.4, 0.7, -0.05, 0.0, 0.0), rig(-0.3, 0.85, 0.08, 0.0, 0.0))),
+    // Leave room above the incoming pieces, rise with the spiral and settle low at a corner.
+    (
+        "Whirlwind",
+        Shot {
+            arc: Some(rig(0.50, -1.0, -0.50, 0.32, 0.0)),
+            hold: 1.3,
+            comes: 1.6,
+            early: 0.0,
+            ..shot(rig(-0.36, 0.95, -0.46, 0.24, -0.05), rig(0.72, 0.90, 0.0, 0.0, 0.0))
+        },
+    ),
     (
         "Orbit, docking one by one",
         shot(rig(-0.35, 0.4, -0.05, 0.0, 0.0), rig(0.35, 0.6, 0.08, 0.0, 0.0)),
@@ -190,7 +233,12 @@ pub const EFFECTS: [(&str, Shot); 33] = [
     ),
     (
         "Blown up",
-        Shot { sways: 0.5, ..shot(rig(0.0, 0.9, -0.06, 0.0, 0.0), rig(0.0, 0.3, 0.0, -0.2, 0.0)) },
+        // Hold the axis through the blast. Pull back first, then let the dust settle in frame.
+        Shot {
+            early: 0.0,
+            arc: Some(rig(0.0, 0.48, -0.72, 0.15, 0.0)),
+            ..shot(rig(0.0, 0.80, -0.08, 0.0, 0.0), rig(0.0, 0.22, -0.44, -0.10, 0.0))
+        },
     ),
     (
         "Blown up in slow motion",
@@ -229,6 +277,7 @@ pub const EFFECTS: [(&str, Shot); 33] = [
     (
         "Under an erupting volcano",
         Shot {
+            opening_ride: true,
             sways: 0.4,
             rides: true,
             comes: 4.0,
@@ -251,9 +300,11 @@ pub const EFFECTS: [(&str, Shot); 33] = [
     ),
     (
         "Collapsing into a heap",
+        // Follow the falling silhouette down and round the corner. Stay clear of the walls.
         Shot {
-            sways: 0.3,
-            ..shot(rig(0.0, 0.95, -0.04, 0.0, 0.0), rig(0.0, 0.3, 0.0, -0.25, 0.0))
+            early: 0.0,
+            arc: Some(rig(0.04, 0.38, -0.25, -0.34, 0.0)),
+            ..shot(rig(-0.22, 0.14, -0.08, 0.0, 0.0), rig(0.34, 0.64, -0.11, -0.53, 0.0))
         },
     ),
     (

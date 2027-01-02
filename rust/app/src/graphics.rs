@@ -81,7 +81,7 @@ impl Graphics {
         let levels = levels.chain([now.levels.street_life as usize]);
         let all = self.keys().map(String::from).zip(levels).collect();
         takes(self.which, all);
-        say(&format!("Graphics settings of the game: {}", self.told(now)));
+        say(&format!("Selected graphics levels before viewer overrides: {}", self.told(now)));
     }
 
     fn place(&self, option: &str) -> Option<usize> {

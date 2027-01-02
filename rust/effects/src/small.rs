@@ -162,6 +162,7 @@ mod tests {
     #[test]
     fn only_a_hard_hit_throws_up_the_ground_and_not_twice_at_one_place() {
         let hit = |hard| Landing {
+            contact: None,
             at: 0.0,
             hard,
             place: [1.0, 0.0, 2.0],

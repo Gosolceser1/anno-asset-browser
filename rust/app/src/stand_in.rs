@@ -69,6 +69,8 @@ pub fn model() -> Model {
         plays: Plays::default(),
         numbers,
         first_like: (0..count).collect(),
+        records: Vec::new(),
+        record_names: Vec::new(),
         holes: Vec::new(),
         hole_numbers: Vec::new(),
         fillings: Vec::new(),

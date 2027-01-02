@@ -24,8 +24,23 @@ use super::{HOME, HOME_KEY, Scene, first_look};
 
 /// The buttons of the mouse, as GetAsyncKeyState knows them.
 const BUTTONS: [i32; 3] = [1, 2, 4];
-const NEAR: i32 = 2; // pixels: a second click so near is a double click
+const NEAR: u32 = 2; // pixels: a second click so near is a double click
 const PUSH_IT: &str = "Shift+drag pushes a piece aside · Esc puts this one back";
+
+// Both times are from the window. A slow pick must neither split a double click
+// nor turn two single clicks that waited in the queue into a double click.
+fn click_number(
+    last: Option<(Instant, [i32; 2], u32)>,
+    at: [i32; 2],
+    when: Instant,
+    limit: u32,
+) -> u32 {
+    let near = |own: [i32; 2]| (0..2).all(|axis| own[axis].abs_diff(at[axis]) <= NEAR);
+    let prior = last.filter(|&(then, own, _)| {
+        near(own) && when.duration_since(then).as_millis() <= u128::from(limit)
+    });
+    prior.map_or(1, |own| own.2 + 1)
+}
 
 impl Scene {
     /// Do what the user wants; whether the picture is another one then.
@@ -46,14 +61,15 @@ impl Scene {
             self.says = Some("Press F to bring the object back");
             changed = true;
         }
-        if let Some((button, x, y)) = self.camera.clicked.take()
+        if let Event::Release(_, when) = event
+            && let Some((button, x, y)) = self.camera.clicked.take()
             && button != Button::Middle
         {
             let at = [x, y];
             if self.lays(button, at) {
                 return true;
             }
-            if button == Button::Right || !self.is_taken(at) {
+            if button == Button::Right || !self.is_taken(at, when) {
                 self.clicks(button, at);
             }
             changed = true;
@@ -64,27 +80,19 @@ impl Scene {
     /// Whether a click with the left button there does something else than choose a part: that
     /// on a name, that which places the hole, and the second of a double click (`_release` and
     /// `_press_more` in app/mesh_viewer.py).
-    fn is_taken(&mut self, at: [i32; 2]) -> bool {
-        if self.clicks_name(at) {
+    fn is_taken(&mut self, at: [i32; 2], when: Instant) -> bool {
+        if self.clicks_name(at, when) {
+            self.clicked = None;
             return true;
         }
-        let number = self.counts(at);
+        self.named = None;
+        let number = click_number(self.clicked, at, when, double_click());
+        self.clicked = Some((when, at, number));
         // The third and all after it would close and open again what the second one opened.
         let is_open = self.opening.listed().is_some() && self.show.is_none();
         number > 2 && is_open
             || self.places_hole(at, number == 2)
             || number == 2 && self.opens_alone(at)
-    }
-
-    /// The how manieth click of a quick series at one place that one is.
-    fn counts(&mut self, at: [i32; 2]) -> u32 {
-        let is_near = |own: [i32; 2]| (0..2).all(|axis| (own[axis] - at[axis]).abs() <= NEAR);
-        let last = self.clicked.take().filter(|&(then, own, _)| {
-            is_near(own) && then.elapsed().as_millis() <= u128::from(double_click())
-        });
-        let number = last.map_or(1, |own| own.2 + 1);
-        self.clicked = Some((Instant::now(), at, number));
-        number
     }
 
     /// Whether the click says where the hole is, instead of choosing a part. *is_second*: of a
@@ -307,7 +315,7 @@ impl Scene {
                 let way = hand.goes([x, y], (&projection, &view), self.camera.size[1]);
                 self.opening.pulls(&hand.pieces, way);
             }
-            Event::Release(Button::Left) => {
+            Event::Release(Button::Left, _) => {
                 if let Some(speed) = hand.throws() {
                     self.opening.pushes(&hand.pieces, speed);
                 }
@@ -325,7 +333,7 @@ impl Scene {
         }
         if let Some(plot) = self.laying.as_mut().filter(|own| own.is_laying()) {
             match event {
-                Event::Release(Button::Left) => plot.lays_on(false),
+                Event::Release(Button::Left, _) => plot.lays_on(false),
                 Event::Move { x, y } => return (self.goes_over_plot([x, y]), None),
                 _ => return (false, None),
             }
@@ -339,7 +347,7 @@ impl Scene {
                 }
                 (true, None)
             }
-            Event::Release(Button::Left) => match self.pulling.take() {
+            Event::Release(Button::Left, _) => match self.pulling.take() {
                 Some(own) => (true, own.ended().map(|way| (own.stand, way))),
                 None => (false, None),
             },
@@ -469,5 +477,27 @@ impl Scene {
         let [wide, high] = self.camera.size;
         slice_tool::around_middle()
             .find_map(|[x, y]| self.place_at([(wide * x) as i32, (high * y) as i32]))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn queued_releases_preserve_the_click_interval_and_target() {
+        let at = [1056, 275];
+        let first = Instant::now() - Duration::from_secs(2);
+        let pair = |place, gap, n| {
+            click_number(Some((first, at, n)), place, first + Duration::from_millis(gap), 500)
+        };
+        assert_eq!(click_number(None, at, first, 500), 1);
+        assert_eq!(pair(at, 15, 1), 2);
+        assert_eq!(pair([1058, 273], 500, 1), 2);
+        assert_eq!(pair(at, 501, 1), 1);
+        assert_eq!(pair([1059, 275], 15, 1), 1);
+        assert_eq!(pair([1056, 272], 15, 1), 1);
+        assert_eq!(pair(at, 15, 2), 3);
     }
 }

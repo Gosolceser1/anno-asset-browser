@@ -75,6 +75,7 @@ pub struct Game {
     ruin_dims: OnceLock<Result<f64, String>>,
     placed: OnceLock<Result<Placed, String>>,
     healthy: OnceLock<Result<Healthy, String>>,
+    condition_ids: OnceLock<Vec<crate::cfg::Node>>,
     logo: OnceLock<Result<String, String>>,
     marks: OnceLock<Result<MarkColors, String>>,
     effects: OnceLock<Result<rdp::Units, String>>,
@@ -197,6 +198,7 @@ impl Game {
             ruin_dims: OnceLock::new(),
             placed: OnceLock::new(),
             healthy: OnceLock::new(),
+            condition_ids: OnceLock::new(),
             logo: OnceLock::new(),
             marks: OnceLock::new(),
             effects: OnceLock::new(),
@@ -395,6 +397,28 @@ impl Game {
     /// Anno 117: which bit a building has up while it is whole. Err: NOT FOUND.
     pub(crate) fn healthy(&self) -> Result<&Healthy, &str> {
         self.healthy.get_or_init(|| health_117::read(self)).as_ref().map_err(|why| &why[..])
+    }
+
+    /// The same installed IDs used for health and the optional condition preview.
+    /// Keep only the small tables, not the asset files. Failed reads can be retried.
+    pub(crate) fn condition_ids_117(&self) -> Result<&[crate::cfg::Node], String> {
+        if self.which != Which::Anno117 {
+            return Ok(&[]);
+        }
+        if self.condition_ids.get().is_none() {
+            let _ = self.condition_ids.set(placed::numbers_of(self)?);
+        }
+        Ok(self.condition_ids.get().map_or(&[], Vec::as_slice))
+    }
+
+    /// Resolve an Anno 117 RenderConditionIDs name in this game's mounted data.
+    pub fn condition_117(&self, name: &str) -> Result<u32, String> {
+        self.condition_ids_117()?
+            .iter()
+            .rev()
+            .find(|node| node.child(name).is_some())
+            .and_then(|node| placed::bit(node, name))
+            .ok_or_else(|| format!("NOT FOUND: render condition {name}"))
     }
 
     /// How the parts with `Part::turns` move. Err: NOT FOUND, they stand still.

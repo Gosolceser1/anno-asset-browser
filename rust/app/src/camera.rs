@@ -27,7 +27,9 @@ const CLOSER: f64 = 1.12; // times as large for each notch of the wheel,
 const AWAY: f64 = 0.89; // and the other way
 pub const DISTANCE: f64 = 3.1; // radii of the model from it at a zoom of 1,
 const CLOSEST: f64 = 0.02; // and at least
-const ACROSS: f64 = 2.6; // radii of the model across a picture without perspective
+pub(crate) const ACROSS: f64 = 2.6; // radii of the model across a picture without perspective
+pub(crate) const NEAR_SHARE: f64 = 0.02;
+pub(crate) const MIN_NEAR: f64 = 0.01;
 const SLOP: i32 = 4; // pixels that a click may move before it is a drag
 const STEP: f64 = PI / 12.0; // of the keys of the number pad
 const NARROWS: f64 = 0.4; // seconds in which most of the way back to the angle of a view is made
@@ -186,7 +188,7 @@ impl Camera {
                 (self.drag, self.dragging) = (Some((button, x, y)), false);
                 false
             }
-            Event::Release(button) => {
+            Event::Release(button, _) => {
                 self.lost = self.dragging && button != Button::Left && self.is_out_of_view();
                 self.clicked = self.drag.take().filter(|_| !self.dragging);
                 false
@@ -314,7 +316,7 @@ impl Camera {
         let [wide, high] = self.size.map(|side| side.max(1.0));
         let distance = self.distance(self.zoom);
         let half = (0.5 * self.field).tan();
-        let near = (distance * 0.02).max(0.01);
+        let near = (distance * NEAR_SHARE).max(MIN_NEAR);
         let far = distance * 4.0 + self.radius * 4.0 + BEYOND;
         let mut projection = [0.0; 16];
         projection[0] = high / (half * wide);
@@ -463,12 +465,28 @@ mod tests {
     }
 
     #[test]
+    fn a_release_finishes_one_press_and_a_drag_is_not_a_click() {
+        let mut camera = camera();
+        let press = Event::Press { button: Button::Left, x: 30, y: 45 };
+        let up = Event::Release(Button::Left, std::time::Instant::now());
+        camera.takes(press);
+        camera.takes(up);
+        assert_eq!(camera.clicked.take(), Some((Button::Left, 30, 45)));
+        camera.takes(up);
+        assert_eq!(camera.clicked, None);
+        camera.takes(press);
+        camera.takes(Event::Move { x: 140, y: 110 });
+        camera.takes(up);
+        assert_eq!(camera.clicked, None);
+    }
+
+    #[test]
     fn a_model_pulled_out_of_the_picture_is_lost() {
         let mut camera = camera();
         let mut pulls = |x| {
             camera.takes(Event::Press { button: Button::Right, x: 0, y: 0 });
             camera.takes(Event::Move { x, y: 0 });
-            camera.takes(Event::Release(Button::Right));
+            camera.takes(Event::Release(Button::Right, std::time::Instant::now()));
             camera.lost
         };
         assert!(!pulls(200));
@@ -486,7 +504,7 @@ mod tests {
         camera.takes(Event::Press { button: Button::Right, x: 10, y: 10 });
         assert!(camera.takes(Event::Move { x: 35, y: 3 }));
         near(&camera, 425.0, 293.0);
-        camera.takes(Event::Release(Button::Right));
+        camera.takes(Event::Release(Button::Right, std::time::Instant::now()));
         assert!(!camera.takes(Event::Move { x: 0, y: 0 }));
     }
 

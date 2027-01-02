@@ -400,8 +400,8 @@ impl State {
 
     /// What the user picked for it in the view: state, sequence, ship, detail level and ground.
     pub(super) fn picks_on_show(&self) -> Picks {
-        // `model` is `on_show`; the ground of the region is no part of the object.
-        Picks { model: None, on_ground: false, ..self.plays.borrow().picks }
+        // Keep temporary water connections and regional ground in the viewer.
+        Picks { model: None, on_ground: false, preview: 0, ..self.plays.borrow().picks }
     }
 
     pub(super) fn exports_object(&self) {

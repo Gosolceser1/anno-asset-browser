@@ -24,6 +24,8 @@ pub struct Putting<'a> {
     pub looks: &'a [Material],
     pub numbers: Vec<f32>,
     pub first_like: Vec<u32>,
+    pub records: Vec<Range<u32>>,
+    pub record_names: Vec<String>,
     pub blocks: Vec<Block>,
     pub colors: Vec<f32>,
     pub swaying: Swaying,
@@ -42,6 +44,8 @@ impl<'a> Putting<'a> {
             looks,
             numbers: Vec::new(),
             first_like: Vec::new(),
+            records: Vec::new(),
+            record_names: Vec::new(),
             blocks: Vec::new(),
             colors: Vec::new(),
             swaying: Swaying::default(),
@@ -73,7 +77,8 @@ impl<'a> Putting<'a> {
         for mesh in &own.meshes {
             let corner = self.numbers.len() / EACH;
             let asks = deep || mesh.groups.iter().any(goes);
-            let stood = if asks { self.stood(mesh, &follows, matrix, (stands, which)) } else { Vec::new() };
+            let stood =
+                if asks { self.stood(mesh, &follows, matrix, (stands, which)) } else { Vec::new() };
             self.add_mesh((mesh, &stood), matrix, mirrored, look);
             self.sways(mesh, matrix, (worn, corner), mirrored);
         }
@@ -252,6 +257,7 @@ impl<'a> Putting<'a> {
         }));
         (self.low, self.high) = (low, high);
         self.map_places(mesh, before, &material);
+        let start = self.first_like.len() as u32 / 3;
         for group in &mesh.groups {
             let Some(material) = material(group.material as usize) else { continue };
             let begins = self.first_like.len() as u32;
@@ -277,6 +283,11 @@ impl<'a> Putting<'a> {
                 copies: None,
                 middle: std::array::from_fn(|axis| 0.5 * (low[axis] + high[axis])),
             });
+        }
+        let end = self.first_like.len() as u32 / 3;
+        if start < end {
+            self.records.push(start..end);
+            self.record_names.push(mesh.name.clone());
         }
     }
 }

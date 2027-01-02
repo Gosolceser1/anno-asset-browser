@@ -1482,7 +1482,7 @@ impl State {
     }
 
     fn shows_grid_again(&self) {
-        let _ = self.tell.send(Told::Sees(Sees::Grid(self.now.get().wishes.grid)));
+        self.send_grid();
     }
 
     pub(super) fn hears_plot(&self, own: Shown) {

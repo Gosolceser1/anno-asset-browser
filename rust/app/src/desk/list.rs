@@ -14,6 +14,36 @@ use crate::system::*;
 const ICON: i32 = 16;
 const ICONS: i32 = ICON + 6; // the column that they stand in
 
+/// Keep the original pointer position even if opening an asset moves the rows underneath it.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(super) enum Pull {
+    #[default]
+    Idle,
+    Pressed {
+        y: i32,
+        tolerance: u32,
+    },
+    Dragging,
+}
+
+impl Pull {
+    pub fn moved(self, y: i32, held: bool) -> Self {
+        if !held {
+            return Self::Idle;
+        }
+        match self {
+            Self::Pressed { y: start, tolerance } if y.abs_diff(start) > tolerance => {
+                Self::Dragging
+            }
+            _ => self,
+        }
+    }
+
+    pub fn scrolls(self, captured: bool, held: bool) -> bool {
+        self == Self::Dragging && captured && held
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Row {
     /// The first of its leads.
@@ -959,6 +989,80 @@ mod tests {
         let files = (0..files).map(|at| format!("{name}_{at}.cfg")).collect();
         let (name, section) = (name.into(), section.into());
         Lead { name, section, files, ..Lead::default() }
+    }
+
+    #[test]
+    fn a_click_at_a_group_boundary_is_not_a_range_after_the_list_moves() {
+        let own = List::default();
+        let group = |name, n| lead(name, "Common files", n);
+        own.takes(
+            Arc::new(vec![
+                group("Topaz Mosaic", 28),
+                group("Verdant Winds Mosaic", 22),
+                group("Wet Mud", 21),
+            ]),
+            true,
+        );
+        let y = 3 * 26;
+        let click = || own.press(y, &PLACE, 25, false).unwrap();
+        let moved = Rect { top: 52, ..PLACE };
+        // Before the guard a stationary pointer after a layout shift selected all three.
+        click();
+        assert!(own.drags(y, &moved, 25));
+        assert_eq!(own.picked().len(), 71);
+        click();
+        let press = Pull::Pressed { y, tolerance: 4 };
+        for (at, place) in [(y - 1, &PLACE), (y, &moved)] {
+            if press.moved(at, true) == Pull::Dragging {
+                own.drags(at, place, 25);
+            }
+            assert_eq!(own.picked().len(), 21);
+        }
+        assert_eq!(press.moved(26, true), Pull::Dragging);
+        assert!(own.drags(26, &PLACE, 25));
+        assert_eq!(own.picked().len(), 71);
+        click();
+        own.adds(52, &PLACE, 25, false);
+        assert_eq!(own.picked().len(), 43);
+        click();
+        own.adds(26, &PLACE, 25, true);
+        assert_eq!(own.picked().len(), 71);
+    }
+
+    #[test]
+    fn pressing_below_a_heading_does_not_select_the_whole_section_on_jitter() {
+        let own = List::default();
+        own.takes(
+            Arc::new(vec![
+                lead("Wet Mud", "Ground", 21),
+                lead("Noria", "Infrastructure Building", 2),
+                lead("Bridge", "Infrastructure Building", 3),
+            ]),
+            true,
+        );
+        let y = 3 * 26;
+        own.press(y, &PLACE, 25, false).unwrap();
+        let pull = Pull::Pressed { y, tolerance: 4 };
+        assert_eq!(pull.moved(y - 1, true), pull);
+        assert_eq!(own.picked().len(), 2);
+        assert_eq!(pull.moved(26, true), Pull::Dragging);
+        assert!(own.drags(26, &PLACE, 25));
+        assert_eq!(own.picked().len(), 26);
+    }
+
+    #[test]
+    fn queued_scroll_ticks_require_a_captured_drag_with_the_button_still_down() {
+        let press = Pull::Pressed { y: 80, tolerance: 4 };
+        assert!(!press.scrolls(true, true));
+        let drag = press.moved(10, true);
+        assert!(drag.scrolls(true, true));
+        assert!(!drag.scrolls(false, true));
+        assert!(!drag.scrolls(true, false));
+        assert_eq!(drag.moved(80, true), Pull::Dragging);
+        let released = drag.moved(10, false);
+        assert_eq!(released, Pull::Idle);
+        assert!(!released.scrolls(true, true));
+        assert_eq!(released.moved(80, true), Pull::Idle);
     }
 
     #[test]

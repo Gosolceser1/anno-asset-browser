@@ -653,6 +653,25 @@ mod tests {
         println!("VOLCANO {own:?}: opened in {opened:.2} s, its numbers {:.3} s", known - opened);
         let files = Files::read(folder).unwrap();
         let took = began.elapsed().as_secs_f64() - known;
+        let points = corners(&files.mountain, 0.0);
+        assert!(!points.is_empty());
+        let mut low = [f64::INFINITY; 3];
+        let mut high = [f64::NEG_INFINITY; 3];
+        let mut below = 0;
+        for point in &points {
+            let at = anno_render::matrix::moved(&files.stands, *point);
+            for axis in 0..3 {
+                low[axis] = low[axis].min(at[axis]);
+                high[axis] = high[axis].max(at[axis]);
+            }
+            below += usize::from(at[1] <= 0.0);
+        }
+        println!(
+            "VOLCANO non-blended corners at t=0 relative to foot before stage scaling: \
+             {low:?} .. {high:?}, {below}/{} at or below foot, crater height {}",
+            points.len(),
+            files.crater[1]
+        );
         let sizes = |own: &Figure| {
             let pictures: usize = own.pictures.values().map(Vec::len).sum();
             (own.numbers.len(), pictures as f64 / 1e6)

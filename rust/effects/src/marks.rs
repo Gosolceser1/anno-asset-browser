@@ -198,6 +198,7 @@ mod tests {
     fn marks_open_once_and_what_went_away_stays_away() {
         let block = Block { low: [-5.0, 0.0, -5.0], high: [5.0, 8.0, 5.0] };
         let hit = Landing {
+            contact: None,
             at: 0.0,
             hard: 1.0,
             place: [0.0; 3],

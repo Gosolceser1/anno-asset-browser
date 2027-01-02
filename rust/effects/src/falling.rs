@@ -11,9 +11,19 @@ const TOWARDS: f64 = 0.02; // of its diagonal: so much counts to which side it f
 const FIELDS: usize = 24; // a heap is measured in so many squares each way
 const HOLDS: f64 = 0.25; // the share of the ground under a piece that is as high as it lies
 
+/// Strongest measured contact for a recorded body. The normal points away from the obstacle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Contact {
+    pub point: Way,
+    pub normal: Way,
+    pub floor: f64,
+    pub body: usize,
+}
+
 /// Something hits what is under it: see falling.Landing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Landing {
+    pub contact: Option<Contact>,
     pub at: f64,
     pub hard: f64,
     pub place: Way,
@@ -26,7 +36,7 @@ pub struct Landing {
 pub fn landing(block: &Block, at: f64, hard: f64, ground: f64, dusty: f64) -> Landing {
     let ([x, _, z], [wide, _, deep]) = (block.middle(), block.halves(UNTURNED));
     let place = [x, block.low[1].max(ground), z];
-    Landing { at, hard, place, half: [wide, deep], dusty, way: None }
+    Landing { contact: None, at, hard, place, half: [wide, deep], dusty, way: None }
 }
 
 /// (the turn, how high its middle is over what it lies on) of what is in *block* at rest: on its

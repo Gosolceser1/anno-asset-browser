@@ -387,3 +387,73 @@ count 4) — the 4 names of §2. No shipped MODEL name has `_lod0.` followed by 
 - Behaviour after `InitLOD 0x1426218b0` fails on non-null RDM bytes (it logs and sets `+0x94` bit 31
   while `+0x18` was already written): runtime effect not traced; **UNKNOWN**.
 - 1800 was not part of this job (117 only).
+
+
+## Explode survey — Ben Baalion and three other narrative portraits
+
+Files (Codex desktop, Astra Extra High), confirmed 2027-01-02. PROVEN for
+the installed Anno 117 geometry and the raw join operation. No change to
+the viewer. The following counts describe different ways to group the same
+triangles, before animation, material visibility or final Explode grouping.
+
+**Source.** `anno_research 117 copy` matched assets.xml. Asset 144147,
+Advisor Character (Ben Baalion) Campaign Act 2 Portrait, points to
+`data/base/graphics/portrait/narrative/advisor_ben_baalion/advisor_ben_baalion_sick_01.cfg`.
+Use `117 files <maindata> advisor_ben_baalion_01.cfg advisor_ben_baalion_sick_01.cfg /rdm/advisor_ben_baalion_01`.
+Sick (24,622 bytes, graphics_portrait.rda) and normal (27,804 bytes,
+zz_patchfiles_300.rda) both reference the same FBX stem, with five named
+materials. In the rdm subfolder the unsuffixed advisor_ben_baalion_01.rdm
+is 756,348 bytes. It and _lod1 through _lod4 come from graphics_portrait.rda.
+
+**Method.** Read each RDM with rust/files/src/rdm.rs read(data, true).
+Assert ordered contiguous Group.first/count ranges cover each index buffer.
+For each mesh join triangles transitively by a shared vertex index (IV),
+unordered edge of indices (IE), shared decoded XYZ (PV), or unordered edge
+of XYZ pairs (PE). Positions use exact f32 bits with both zeros treated
+alike. No tolerance, normal, UV or bone matching. J counts distinct joints
+with any nonzero decoded weight in that mesh. Joint sets overlap. The table
+uses mesh names without the shared _benbaalion_001 suffix.
+
+| LOD0 mesh | Verts | Triangles | Material slot × triangles | J | IV | IE | PV | PE |
+|---|---:|---:|---|---:|---:|---:|---:|---:|
+| cloth_08 | 4888 | 7591 | 0 × 7591 | 8 | 15 | 82 | 1 | 1 |
+| body_05 | 1579 | 2876 | 0 × 2876 | 9 | 2 | 6 | 2 | 2 |
+| eyelashes_01 | 174 | 216 | 1 × 216 | 9 | 4 | 4 | 4 | 4 |
+| gumteeth_03 | 3988 | 5844 | 2 × 5844 | 23 | 46 | 100 | 1 | 1 |
+| tongue_04 | 450 | 762 | 2 × 762 | 5 | 2 | 2 | 1 | 1 |
+| leather_07 | 1173 | 1748 | 0 × 1748 | 2 | 10 | 10 | 2 | 2 |
+| head_01 | 4734 | 8182 | 2 × 600, 3 × 7582 | 50 | 9 | 115 | 1 | 1 |
+| eyes_02 | 846 | 1536 | 4 × 1536 | 6 | 4 | 4 | 2 | 2 |
+| All 8 | 17832 | 28755 | 9 ranges, 5 slots | 68 of 75 | 92 | 323 | 14 | 14 |
+
+The sick CFG lists cloth, eyelashes, gumteeth, head and eyes in slots 0–4.
+Its MaterialLODInfos gives 0,1,2,3,4 for levels 0–3 and 0,2,3,4 for level 4.
+Raw IE alone creates 129 single-triangle components at LOD0. Repeated
+positions at index boundaries can fragment an apparently continuous surface.
+Material slots combine cloth, body and leather and also divide the head.
+
+**Cross-mesh control.** Pass all raw mesh records together in order to
+rust/crowd/src/joined.rs find(meshes, None), with cumulative first triangle
+offsets and separate XYZ arrays. This is the primitive used in
+cutting/split.rs bits. Its global equal-position map joins gumteeth and
+head into a single 14,026-triangle component. Remaining sizes in mesh order
+are cloth 7591, body 1452 + 1424, lashes 56 + 52 + 56 + 52, tongue 762,
+leather 874 + 874 and eyes 768 + 768. This yields 13 groups. The viewer
+can supply different runs and applies additional size and grouping rules.
+
+| RDM | Meshes | Ranges | Triangles | IV | IE | PV | PE | Cross-mesh find |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ben LOD1 | 8 | 10 | 13998 | 112 | 501 | 14 | 14 | 13 |
+| Ben LOD2 | 8 | 10 | 10387 | 120 | 519 | 14 | 14 | 13 |
+| Ben LOD3 | 8 | 10 | 5736 | 179 | 569 | 12 | 12 | 11 |
+| Ben LOD4 | 7 | 9 | 2708 | 191 | 484 | 10 | 10 | 10 |
+| emperor_calidus_01 | 11 | 12 | 100732 | 2006 | 3214 | 1101 | 1103 | 1096 |
+| pirate_voada_01 | 32 | 34 | 87866 | 1949 | 3013 | 1449 | 1452 | 1442 |
+| player_marcia_01 | 8 | 8 | 67096 | 623 | 2094 | 367 | 368 | 362 |
+
+The three comparison files are unsuffixed RDMs from graphics_portrait.rda,
+found by /rdm/ plus the indicated stem and .rdm. For inspection, preserving
+the mesh record and offering a separate connectivity breakdown would keep
+the authored separation visible. Connectivity alone does not identify
+meaningful detachable parts. UNKNOWN here are visible counts in a particular
+pose, movable assembly semantics and final interactive slider results.

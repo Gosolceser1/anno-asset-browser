@@ -284,6 +284,12 @@ pub fn with_mounts(cfg: &str, mounts: &[Mount], wish: &Wish, game: &Game) -> Par
 
 /// The parts of the file *cfg* and of all that is on it.
 pub fn whole(cfg: &str, around: &Around, wish: &Wish, game: &Game) -> Parts {
+    preview_117(cfg, around, wish, game, 0)
+}
+
+/// An explicit visibility preview belongs to the selected root, not to the separate
+/// mounted assets or people. A zero selection keeps the ordinary playback path.
+pub fn preview_117(cfg: &str, around: &Around, wish: &Wish, game: &Game, preview: u32) -> Parts {
     let own = game.placed();
     let bits = own.unwrap_or_default();
     let wish_raised = wish.play.placed;
@@ -294,6 +300,9 @@ pub fn whole(cfg: &str, around: &Around, wish: &Wish, game: &Game) -> Parts {
     };
     let wish = &Wish { play, ..*wish };
     let mut walk = Walk::new(cfg, around, wish, wish_raised, game);
+    if game.which == Which::Anno117 {
+        walk.preview = preview;
+    }
     walk.start(cfg);
     // A shot that hits is only its explosion: the sequence that was asked for starts it and hides
     // the ball.
@@ -545,6 +554,7 @@ struct Walk<'a> {
     props: HashMap<String, Rc<Vec<PropMesh>>>,
     /// The bits that are raised everywhere, because nothing would be there without them.
     fallback: u32,
+    preview: u32,
     shows_all: bool,
     /// The sequence that the object hands to its files.
     handed: Option<i64>,
@@ -735,6 +745,7 @@ impl<'a> Walk<'a> {
             files: HashMap::new(),
             props: HashMap::new(),
             fallback: 0,
+            preview: 0,
             shows_all: false,
             handed: None,
             is_guess: false,
@@ -770,6 +781,7 @@ impl Walk<'_> {
             place,
             ground,
             whole: whole(main),
+            state: (self.preview != 0).then(|| State::steady(self.preview)),
             shows_all,
             is_ruin,
             flags,
@@ -1918,6 +1930,69 @@ const RELIEF: &str = "no colour, only relief that the game paints into the groun
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Isolate the Noria's authored visibility choices from the ungated spray.
+    /// Supplying a bit here tests the reader, not the game's placement decision.
+    #[test]
+    #[ignore = "needs Anno 117 with Roman Egypt in ANNO_GAMES"]
+    fn noria_channels_and_wheel_wait_for_separate_conditions() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let game = games
+            .split(';')
+            .map(|path| Game::open(path.as_ref()).unwrap())
+            .find(|game| game.which == Which::Anno117)
+            .unwrap();
+        let cfg = concat!(
+            "data/dlc03/graphics/roman_egypt/infrastructure/aqueducts/",
+            "water_source/water_source.cfg"
+        );
+        let loaded = game.loaded_cfg(cfg);
+        let root = Node::read(&String::from_utf8_lossy(&game.bytes(cfg).unwrap()));
+        let sequence = root.entries("sequences", "SEQUENCE").next().unwrap();
+        let sequence = Some(sequence.value("sequenceid").parse().unwrap());
+        let load = |placed| {
+            let play = Play { placed, sequence, ..Play::default() };
+            let wish = Wish { play, variant: 0, ground: 0.0, random: &|| 0 };
+            whole(cfg, &Around::default(), &wish, &game)
+        };
+        let gated = |entry: &&Node| entry.need() != 0;
+        let wheels: Vec<_> = root.entries("models", "MODEL").filter(gated).collect();
+        let channels: Vec<_> = root.entries("files", "FILE").filter(gated).collect();
+        assert_eq!((wheels.len(), channels.len()), (2, 3));
+        let base = load(0);
+        assert_eq!((base.all.len(), base.hidden), (1, 5));
+        // The shared CFG also contains effects merged from the surrounding props.
+        let streams: Vec<_> = root.entries("particles", "PARTICLE").map(emitter::named).collect();
+        let spray = |parts: &Parts| {
+            parts
+                .effects
+                .iter()
+                .filter(|effect| effect.cfg == loaded && streams.contains(&effect.file))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let root_effects = spray(&base);
+        assert_eq!(root_effects.len(), 6);
+        for effect in &root_effects {
+            assert!(effect.gates.is_empty() && effect.hung.is_empty());
+            let bytes = game.bytes(&effect.file).unwrap();
+            let rdp = crate::rdp::Rdp::read(&bytes, game.effect_units().unwrap()).unwrap();
+            assert!(!rdp.ticks.is_empty());
+        }
+        for wheel in &wheels {
+            for channel in &channels {
+                let bits = wheel.need() | channel.need();
+                let parts = load(bits);
+                assert!(parts.missing.is_empty());
+                assert_eq!((parts.all.len(), parts.hidden), (3, 3));
+                assert_eq!(spray(&parts), root_effects);
+                let child = game.loaded_cfg(channel.value("filename"));
+                assert!(parts.all.iter().any(|part| part.cfg == child));
+                assert!(parts.all.iter().any(|part| part.cfg == loaded && !part.turns.is_empty()));
+                eprintln!("Noria {bits:#x} shows a wheel and {}", channel.value("name"));
+            }
+        }
+    }
 
     #[test]
     fn bfg_lookup_is_optional_and_only_for_117() {

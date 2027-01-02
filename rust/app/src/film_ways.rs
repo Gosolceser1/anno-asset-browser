@@ -13,8 +13,7 @@
 use std::collections::HashMap;
 
 use anno_effects::film_camera::Eye;
-use anno_effects::first_sign::DUSTY;
-use anno_effects::shape::{Block, Pose, Way};
+use anno_effects::shape::{Block, Pose, Way, shorter};
 use anno_effects::shots::ALONE;
 
 use crate::camera::{Camera, Matrix, times};
@@ -58,8 +57,6 @@ struct Ways {
     /// Where the pieces were in the first picture, and the second at which one was elsewhere.
     rest: Vec<Pose>,
     moved: Option<f64>,
-    /// The second at which its first sign shook the building.
-    sign: Option<f64>,
     /// What still went on when the check gave up.
     left: String,
     /// Pictures in which it stands in the box of a part, and the first second of them.
@@ -253,11 +250,7 @@ impl Ways {
         if self.began.is_none() && scene.show.as_ref().is_some_and(|show| show.gone(now) > 0.0) {
             self.began = Some(now);
         }
-        let sign = scene.show.as_ref().and_then(|show| show.sign(now)).map_or(0.0, |own| own.1);
-        if self.sign.is_none() && sign >= DUSTY {
-            self.sign = Some(now);
-        }
-        if self.moved.is_none() && self.shown && sign <= 0.0 {
+        if self.moved.is_none() && self.shown {
             let poses = scene.poses();
             if self.rest.len() != poses.len() {
                 self.rest = poses.to_vec();
@@ -302,14 +295,13 @@ impl Ways {
             (true, None) => ", its show never began".to_string(),
             (true, Some(at)) => format!(", its show began at {at:.2} s"),
         };
-        let sign = self.sign.map_or(String::new(), |at| format!(", its first sign at {at:.2} s"));
         let moved = match (self.shown, self.moved) {
             (false, _) => String::new(),
             (true, None) => ", no piece moved".to_string(),
             (true, Some(at)) => format!(", the first piece moved at {at:.2} s"),
         };
         format!(
-            "{name}: {} pictures{sign}{began}{moved}{ended}; largest step {:.3} sizes at {:.2} s, largest \
+            "{name}: {} pictures{began}{moved}{ended}; largest step {:.3} sizes at {:.2} s, largest \
              turn {:.1} degrees at {:.2} s, {leaps}; through a wall of the whole model: {}; middle \
              outside the picture: {}; fewest parts in it: {} of {parts} at {:.2} s; in the box of \
              a part: {}{way}{settles}; {}",
@@ -354,7 +346,7 @@ impl Stray {
         let pan = (0..2).map(|k| (eye.pan[k] - home.pan[k]).abs()).sum::<f64>();
         let middle = (0..3).map(|k| (eye.center[k] - home.center[k]).abs()).sum::<f64>() / size;
         Self([
-            ("yaw", (eye.yaw - home.yaw).abs()),
+            ("yaw", shorter(eye.yaw - home.yaw).abs()),
             ("pitch", (eye.pitch - home.pitch).abs()),
             ("zoom", (eye.zoom - home.zoom).abs()),
             ("pan", pan),
@@ -469,6 +461,93 @@ mod tests {
 
     use super::*;
 
+    /// Exercise the actual viewer clock, including its camera wait, without running the game.
+    #[test]
+    #[ignore = "needs both installed games and a private graphics context. Run alone"]
+    fn the_approach_is_steady_even_after_an_interrupted_earthquake() {
+        use crate::card::Card;
+        use crate::shelf::Shelf;
+        use crate::window::{Closes, Window};
+        use crate::wishes::Sees;
+        use anno_files::game::Which;
+
+        let (tell, _told) = std::sync::mpsc::channel();
+        let window = Window::open(tell, None).unwrap();
+        let _closes = Closes(window.place());
+        let card = Card::new(window.place()).unwrap();
+        let mut checked = [false; 2];
+        let mut failures = 0;
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let file = match shelf.game.which {
+                Which::Anno1800 => {
+                    checked[0] = true;
+                    "data/graphics/buildings/production/heavy_04/heavy_04.cfg"
+                }
+                Which::Anno117 => {
+                    checked[1] = true;
+                    "data/base/graphics/roman_celtic/buildings/production/food/bread/food_bakery.cfg"
+                }
+            };
+            let model = shelf.model(file, Default::default()).unwrap();
+            let mut scene = Scene::new(&card, model, None).unwrap();
+            scene.camera.takes(crate::Event::Size { wide: 3840, high: 2400 });
+            scene.step(0.).unwrap();
+            let mut now = 0.;
+            let quake = "Shaken down by an earthquake";
+            for (name, film, dust) in [
+                ("Blown up", true, true),
+                (quake, false, true),
+                (quake, true, true),
+                ("Blown up", true, true),
+                (quake, false, false),
+            ] {
+                scene.takes_wish(Sees::Filmed(film)).unwrap();
+                scene.takes_wish(Sees::Dust(dust)).unwrap();
+                assert!(scene.plays(name, now));
+                scene.collides();
+                let mut shakes = Vec::new();
+                let mut sways = 0;
+                let mut rest = Vec::new();
+                let mut frames = 0;
+                for tick in 0..60 {
+                    scene.step(now).unwrap();
+                    scene.waits_for_way();
+                    let gone = scene.show.as_ref().unwrap().gone(now);
+                    now += 1. / 60.;
+                    if film && gone > 0. {
+                        break;
+                    }
+                    frames += 1;
+                    if scene.gives_way() {
+                        shakes.push(tick);
+                    }
+                    if tick == 0 {
+                        rest = scene.poses().to_vec();
+                    }
+                    if scene.poses().iter().zip(&rest).any(|(a, b)| a.way != b.way) {
+                        sways += 1;
+                    }
+                }
+                println!(
+                    "OPEN {:?} {name} film={film} dust={dust} frames={frames} camera={} first={:?} pieces={sways}",
+                    shelf.game.which,
+                    shakes.len(),
+                    shakes.first()
+                );
+                if film {
+                    if frames < 2 || !shakes.is_empty() || sways != 0 {
+                        failures += 1;
+                    }
+                } else if dust == shakes.is_empty() {
+                    failures += 1;
+                }
+            }
+        }
+        assert_eq!(checked, [true, true]);
+        assert_eq!(failures, 0);
+    }
+
     #[test]
     fn a_point_before_the_camera_is_in_the_picture_and_one_behind_it_is_not() {
         let camera = Camera::new([0.0; 3], 1.0);
@@ -529,6 +608,19 @@ mod tests {
             "a short way, a wide wall"
         );
         assert!(!tiny.crossed([4.9999999, 9.0, 9.0], [5.0000001, 9.0, 9.0]), "and beside it");
+    }
+
+    #[test]
+    fn whole_turns_return_home_but_do_not_hide_a_remaining_yaw_or_pan() {
+        let home = Camera::new([0.0; 3], 1.0).eye();
+        for turns in [-2.0, -1.0, 1.0, 2.0] {
+            let mut view = home;
+            view.yaw += turns * std::f64::consts::TAU;
+            assert_eq!(Stray::new(&view, &home, 2.0).told(), "home again");
+            view.yaw -= 0.001;
+            view.pan[0] += 1.0;
+            assert_eq!(Stray::new(&view, &home, 2.0).told(), "NOT home: yaw 0.0010, pan 1.0000");
+        }
     }
 
     #[test]

@@ -14,7 +14,6 @@ use anno_effects::eruption::Seen;
 use anno_effects::eruption_ride;
 use anno_effects::falling::{Landing, landing};
 use anno_effects::film_camera::{FilmCamera, Plays};
-use anno_effects::first_sign;
 use anno_effects::groups::{Group, Site};
 use anno_effects::inside::Room;
 use anno_effects::manner::Manner;
@@ -288,9 +287,6 @@ pub struct Show {
     began: Option<f64>,
     /// What comes from far away until then, and the second up to which it has come.
     coming: Option<(Nearing, f64)>,
-    /// When the user started it, and the seconds from the last picture until it begins.
-    asked: Option<f64>,
-    left: f64,
 }
 
 /// How many of them put a building together.
@@ -315,11 +311,16 @@ pub fn names_of(which: Option<Which>) -> impl Iterator<Item = &'static str> {
     first.chain(apart::STYLES.iter().map(|own| own.name)).filter(is_there)
 }
 
-/// The yaw from which the show with that *name* is filmed, on the whole, when the *front* of the
-/// model is at that one.
+/// The yaw used to plan the pieces' movement when filming. Directed shots keep the
+/// original axes, independently of the camera curve or the side nearest the viewer.
 pub fn side_of(name: &str, front: f64) -> Option<f64> {
     let shot = EFFECTS.iter().find(|own| own.0 == name)?.1;
-    Some(front + shot.facing(front).side())
+    let side = match name {
+        "Whirlwind" => 0.5 * (0.4 - 0.3),
+        "Blown up" | "Collapsing into a heap" => 0.0,
+        _ => shot.facing(front).side(),
+    };
+    Some(front + side)
 }
 
 impl Show {
@@ -346,7 +347,11 @@ impl Show {
         };
         let site = site_of(&plan);
         // Cloth comes down as it is: it has no stone inside.
-        let spared = &pieces.bodies | &pieces.soft;
+        let spared = if pieces.portrait {
+            (0..pieces.blocks.len()).collect()
+        } else {
+            &pieces.bodies | &pieces.soft
+        };
         let whole = Whole {
             blocks: &pieces.blocks,
             triangles: pieces.split.piece_of.len(),
@@ -383,7 +388,8 @@ impl Show {
                     Ok(chunk.map_or(Some(whole), of))
                 };
                 let is_somebody = |own: &Thing| pieces.crowd.contains(&own.number);
-                let things = pieces.things().map(|own| {
+                // A portrait detail follows its record even when they are far apart.
+                let things = pieces.things().filter(|_| !pieces.portrait).map(|own| {
                     let block = if is_somebody(&own) { one_person(&own.block) } else { own.block };
                     Thing { block, ..own }
                 });
@@ -450,8 +456,6 @@ impl Show {
             stood: None,
             began: None,
             coming: None,
-            asked: None,
-            left: 0.0,
         })
     }
 
@@ -461,7 +465,7 @@ impl Show {
     }
 
     /// That is the film of it.
-    pub fn filmed_falls(&mut self, film: Vec<f32>) {
+    pub fn filmed_falls(&mut self, film: anno_effects::rigid_bodies::Recording) {
         if let (Plan::Apart(own), Some(falls)) = (&mut self.plan, self.falls.take()) {
             self.ruins.filmed(own, falls.collisions, film, falls.bodies);
             self.moments.adds(thuds(landed(&self.plan)));
@@ -632,35 +636,23 @@ impl Show {
         if self.began.is_some() {
             return;
         }
-        self.asked.get_or_insert(now);
-        let films = camera.begins_in().unwrap_or(0.0);
         // A mountain is there already.
         let until = camera.begins_in().filter(|_| !self.erupts());
         if let (None, Some(until), Some(_)) = (self.coming, until, self.first_shot()) {
             self.coming = Some((Nearing::new(until), now));
         }
-        // No effect begins before the camera has gone round the model (`shows_round` in
-        // app/film_camera.py): what is put together stands there whole until then, and what is
-        // taken apart also waits until the camera is where its shot begins.
+        // Keep the model whole during an introductory orbit or directed lead.
         let is_there = match self.plan {
-            Plan::Together(_) => !camera.shows_round(),
+            Plan::Together(_) => !camera.introducing(),
             Plan::Apart(_) => camera.there(),
         };
         let left = self.coming.as_mut().map_or(0.0, |(own, last)| {
             own.step(until, now - std::mem::replace(last, now));
             own.left()
         });
-        self.left = films.max(left);
         if is_there && left <= 0.0 {
             self.began = Some(now + left);
         }
-    }
-
-    /// While it waits: the seconds since the user started it, and how hard its first sign shakes
-    /// the building (`first_sign`). None: it has begun, or nobody has started it.
-    pub fn sign(&self, now: f64) -> Option<(f64, f64)> {
-        let since = now - self.asked.filter(|_| self.began.is_none())?;
-        Some((since, first_sign::strength(since, self.left)))
     }
 
     pub fn begin(&mut self, now: f64) {
@@ -673,10 +665,7 @@ impl Show {
         match &self.plan {
             Plan::Together(own) => Lights::GoOn { seconds, calm: own.calm },
             Plan::Apart(own) => {
-                let breaks = || own.times.clock.shown(own.cut_from);
-                let sign = self.sign(now).map(|own| (own.0, first_sign::breaks()));
-                let (seconds, breaks) = sign.unwrap_or_else(|| (seconds, breaks()));
-                Lights::Flicker { seconds, breaks }
+                Lights::Flicker { seconds, breaks: own.times.clock.shown(own.cut_from) }
             }
         }
     }

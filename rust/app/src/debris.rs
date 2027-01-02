@@ -8,8 +8,9 @@ use std::thread;
 use std::time::Instant;
 
 use anno_effects::chips::{self, Chip, FLOOR, Feel, PIECE, STONES, Site, TIMBER, Wall};
+use anno_effects::falling::Contact;
 use anno_effects::shape::{Block, Pose, Way};
-use anno_effects::shards;
+use anno_effects::shards::{self, Pane};
 use anno_files::game::Which;
 use anno_render::fetched::Rounds;
 use anno_render::looks::{Looks, Shared};
@@ -112,11 +113,13 @@ impl Walls {
 }
 
 /// Something that lands, or will.
+#[derive(Clone)]
 pub struct Throw {
     pub pieces: Vec<usize>,
     pub block: Block,
     /// How far it is from its place.
     pub under: Way,
+    pub contact: Option<Contact>,
     /// How many bits fly: 1 is a whole floor.
     pub share: f64,
     /// They are the rubble of a building that is taken apart.
@@ -264,6 +267,20 @@ pub struct Debris {
     ready: Option<Ready>,
     /// No picture was drawn yet: the first one has enough to do.
     is_new: bool,
+    contacts: Contacts,
+    clock: f64,
+    home: f64,
+}
+
+/// Inputs of one step or pane burst, retained only while the rubble loads.
+struct Pending {
+    at: f64,
+    thrown: Vec<Throw>,
+    panes: Vec<Pane>,
+}
+
+struct Contacts {
+    pending: Vec<Pending>,
     walls: Walls,
     panes: Panes,
     /// The pieces whose panes are gone in this show.
@@ -271,8 +288,6 @@ pub struct Debris {
     feel: &'static Feel,
     diagonal: f64,
     chips: Vec<Chip>,
-    clock: f64,
-    home: f64,
     chance: u64,
 }
 
@@ -303,15 +318,18 @@ impl Debris {
             work: None,
             ready: None,
             is_new: true,
-            walls,
-            panes,
-            burst: BTreeSet::new(),
-            feel: if which == Some(Which::Anno117) { &STONES } else { &TIMBER },
-            diagonal,
-            chips: Vec::new(),
+            contacts: Contacts {
+                pending: Vec::new(),
+                walls,
+                panes,
+                burst: BTreeSet::new(),
+                feel: if which == Some(Which::Anno117) { &STONES } else { &TIMBER },
+                diagonal,
+                chips: Vec::new(),
+                chance: 0x9E37_79B9_7F4A_7C15,
+            },
             clock: 0.0,
             home: 0.0,
-            chance: 0x9E37_79B9_7F4A_7C15,
         }
     }
 
@@ -322,11 +340,18 @@ impl Debris {
         }
         let came = self.coming.as_ref().and_then(|coming| match waits {
             true => Some(coming.recv().unwrap_or_else(|_| Err("reading failed".into()))),
-            false => coming.try_recv().ok(),
+            false => match coming.try_recv() {
+                Ok(read) => Some(read),
+                Err(mpsc::TryRecvError::Empty) => None,
+                Err(mpsc::TryRecvError::Disconnected) => Some(Err("reading failed".into())),
+            },
         });
         if let Some(came) = came {
             self.coming = None;
             self.read = came.map_err(fails).ok();
+            if self.read.is_none() {
+                self.begin_show();
+            }
         }
         if self.work.is_none() {
             let Some(own) = self.read.clone() else { return };
@@ -347,6 +372,9 @@ impl Debris {
                 println!("debris: its longest turns, ms: {}", turns::longest(6).join("; "));
             }
             self.ready = done.map_err(fails).ok();
+            if self.ready.is_none() {
+                self.begin_show();
+            }
         }
     }
 
@@ -358,6 +386,13 @@ impl Debris {
     /// Its scene goes: what is not there yet does not come any more.
     pub fn gives_up(&mut self) {
         (self.work, self.read, self.coming) = (None, None, None);
+        self.begin_show();
+    }
+
+    /// A new show can replace the previous one without going through ends().
+    pub fn begin_show(&mut self) {
+        self.contacts.pending.clear();
+        self.contacts.burst.clear();
     }
 
     /// Go on by *seconds*, in which that was thrown; the share *home* of the way home is over.
@@ -365,8 +400,56 @@ impl Debris {
         self.comes(false);
         self.clock += seconds;
         self.home = home;
-        chips::left(&mut self.chips, self.clock);
-        let Some(ready) = &self.ready else { return };
+        self.contact(thrown, Vec::new());
+    }
+
+    /// Keep pane positions from the frame of impact, even if the wall has since moved.
+    pub fn bursts(&mut self, pieces: &[usize], poses: &[Pose]) {
+        if self.ready.is_none() && self.coming.is_none() && self.read.is_none() {
+            return;
+        }
+        let fresh: Vec<_> =
+            pieces.iter().copied().filter(|&i| self.contacts.burst.insert(i)).collect();
+        let panes = self.contacts.panes.at(&fresh, poses);
+        if !panes.is_empty() {
+            self.contact(&[], panes);
+        }
+    }
+
+    fn contact(&mut self, thrown: &[Throw], panes: Vec<Pane>) {
+        if let Some(ready) = &self.ready {
+            self.contacts.play((&ready.kinds, &ready.offs), self.clock, thrown, &panes);
+        } else if (self.coming.is_some() || self.read.is_some())
+            && (!thrown.is_empty() || !panes.is_empty())
+        {
+            self.contacts.pending.push(Pending { at: self.clock, thrown: thrown.to_vec(), panes });
+        }
+    }
+}
+
+impl Contacts {
+    fn play(
+        &mut self,
+        kinds: (&[chips::Kind], &[Off]),
+        now: f64,
+        thrown: &[Throw],
+        panes: &[Pane],
+    ) {
+        // Replay in order so chance, expiry and the simultaneous chip limit match a warm load.
+        for own in std::mem::take(&mut self.pending) {
+            self.apply(kinds, own.at, &own.thrown, &own.panes);
+        }
+        self.apply(kinds, now, thrown, panes);
+    }
+
+    fn apply(
+        &mut self,
+        (kinds, offs): (&[chips::Kind], &[Off]),
+        at: f64,
+        thrown: &[Throw],
+        panes: &[Pane],
+    ) {
+        chips::left(&mut self.chips, at);
         let own = &mut self.chance;
         let mut chance = || {
             *own ^= *own << 13;
@@ -375,55 +458,48 @@ impl Debris {
             (*own >> 11) as f64 / (1_u64 << 53) as f64
         };
         for own in thrown {
-            let fits = |kind: usize| self.walls.breaks(ready.offs[kind], &own.pieces);
-            let numbers = chips::fitting(&ready.kinds, fits);
+            let fits = |kind: usize| self.walls.breaks(offs[kind], &own.pieces);
+            let numbers = chips::fitting(kinds, fits);
             let walls = self.walls.seam(&own.pieces, &own.block);
             let site = Site {
                 height: own.block.low[1],
                 under: own.under,
+                contact: own.contact,
                 diagonal: self.diagonal,
-                starts: self.clock + own.ahead.unwrap_or(0.0),
+                starts: at + own.ahead.unwrap_or(0.0),
             };
             let floor = if own.ahead.is_some() { (FLOOR / 2.0).floor() } else { FLOOR };
             let count = chips::many(PIECE, floor, own.share);
             let feel = (self.feel, own.stays);
-            let kinds = (&ready.kinds[..], &numbers[..]);
-            let found = chips::thrown(&walls, kinds, count, site, feel, &mut chance);
+            let found = chips::thrown(&walls, (kinds, &numbers), count, site, feel, &mut chance);
             self.chips.extend(match own.ahead {
                 Some(_) => chips::coming(found),
-                None => chips::one_by_one(found, &ready.kinds, &mut chance),
+                None => chips::one_by_one(found, kinds, &mut chance),
             });
         }
-        chips::left(&mut self.chips, self.clock);
+        if !panes.is_empty() {
+            let glass: Vec<_> = (0..offs.len()).filter(|&i| offs[i] == Off::Glass).collect();
+            let when = (self.diagonal, at);
+            self.chips.extend(shards::thrown(
+                panes,
+                self.panes.each,
+                (kinds, &glass),
+                when,
+                &mut chance,
+            ));
+        }
+        chips::left(&mut self.chips, at);
     }
+}
 
-    /// The panes in those *pieces* burst, where the *poses* have them now. After `step`.
-    pub fn bursts(&mut self, pieces: &[usize], poses: &[Pose]) {
-        let Some(ready) = &self.ready else { return };
-        let fresh: Vec<usize> =
-            pieces.iter().copied().filter(|&own| self.burst.insert(own)).collect();
-        let panes = self.panes.at(&fresh, poses);
-        let glass: Vec<usize> =
-            (0..ready.offs.len()).filter(|&own| ready.offs[own] == Off::Glass).collect();
-        let own = &mut self.chance;
-        let mut chance = || {
-            *own ^= *own << 13;
-            *own ^= *own >> 7;
-            *own ^= *own << 17;
-            (*own >> 11) as f64 / (1_u64 << 53) as f64
-        };
-        let (kinds, when) = ((&ready.kinds[..], &glass[..]), (self.diagonal, self.clock));
-        self.chips.extend(shards::thrown(&panes, self.panes.each, kinds, when, &mut chance));
-        chips::left(&mut self.chips, self.clock);
-    }
-
+impl Debris {
     /// The show is over: what lies there vanishes, or it is home already.
     pub fn ends(&mut self) {
         if self.home >= GOES {
-            self.chips.clear();
+            self.contacts.chips.clear();
         }
-        chips::released(&mut self.chips, self.clock);
-        self.burst.clear();
+        chips::released(&mut self.contacts.chips, self.clock);
+        self.begin_show();
         self.home = 0.0;
     }
 
@@ -449,7 +525,7 @@ impl Debris {
     }
 
     pub fn is_seen(&self) -> bool {
-        !self.chips.is_empty()
+        !self.contacts.chips.is_empty()
     }
 
     /// Put them where they are in this picture, before the shadows are drawn. What casts them, and
@@ -457,25 +533,25 @@ impl Debris {
     pub fn poses(&mut self) -> Option<(&mut Renderer, bool)> {
         let ready = self.ready.as_mut()?;
         // Once more after the last one: its shadow has to go.
-        if self.chips.is_empty() && ready.bones.is_empty() {
+        if self.contacts.chips.is_empty() && ready.bones.is_empty() {
             return None;
         }
         let mut bones = vec![[0.0_f32; 16]; ready.kinds.len() * MOST];
         let mut taken = vec![0; ready.kinds.len()];
-        for own in &self.chips {
+        for own in &self.contacts.chips {
             if taken[own.kind] == MOST {
                 continue; // there is no bone left for it
             }
             let place = own.kind * MOST + taken[own.kind];
             taken[own.kind] += 1;
-            let stands = own.bit.stands(self.clock, self.diagonal, self.home);
+            let stands = own.bit.stands(self.clock, self.contacts.diagonal, self.home);
             bones[place] = stands.map(|own| own as f32);
         }
         let moved = ready.bones != bones;
         if moved {
             ready.renderer.pose(&bones);
         }
-        ready.bones = if self.chips.is_empty() { Vec::new() } else { bones };
+        ready.bones = if self.contacts.chips.is_empty() { Vec::new() } else { bones };
         Some((&mut ready.renderer, moved))
     }
 
@@ -484,7 +560,7 @@ impl Debris {
         let Some(ready) = &mut self.ready else { return Ok(()) };
         ready.pictures = ready.pictures.saturating_add(1);
         // The first time also without any: bones of nothing but zeros show nothing.
-        if self.chips.is_empty() {
+        if self.contacts.chips.is_empty() {
             if ready.pictures != BITS {
                 return Ok(());
             }
@@ -493,5 +569,141 @@ impl Debris {
         ready.renderer.under(sun);
         ready.renderer.draw_solid(&Frame { settings, scrolled: 0.0 })?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scene(game: Which) -> Debris {
+        let wall = [[2.0, 0.0, -1.0], [2.0, 0.0, 1.0], [2.0, 4.0, 0.0]];
+        let walls = Walls {
+            walls: vec![vec![wall]],
+            counts: vec![HashMap::new()],
+            names: Vec::new(),
+            is_ship: false,
+        };
+        let pane = Pane { place: [2.0, 3.0, 0.0], out: [1.0, 0.0, 0.0] };
+        let panes = Panes { of: vec![vec![pane]], each: 1 };
+        Debris::new(None, Some(game), (walls, panes, OwnBits::default()), 10.0)
+    }
+
+    fn hit(ahead: Option<f64>) -> Throw {
+        Throw {
+            pieces: vec![0],
+            block: Block { low: [-2.0, 0.0, -1.0], high: [2.0, 4.0, 1.0] },
+            under: [0.5, 0.0, 0.0],
+            contact: None,
+            share: 1.0,
+            stays: false,
+            ahead,
+        }
+    }
+
+    #[test]
+    fn different_bodies_of_one_group_replay_once_at_their_own_contacts() {
+        let kinds = [chips::Kind { long: 1.0, middle: [0.0; 3], is_tile: false }];
+        let loaded = (&kinds[..], &[Off::All][..]);
+        for game in [Which::Anno117, Which::Anno1800] {
+            let mut late = scene(game);
+            let (_reading, receiver) = mpsc::channel();
+            late.coming = Some(receiver);
+            let mut warm = scene(game).contacts;
+            let points = [[-3.0, 0.0, 1.5], [4.0, -1.0, -3.0]];
+            for (body, point) in points.into_iter().enumerate() {
+                let contact = Contact { point, normal: [0.0, 1.0, 0.0], body, floor: -1.0 };
+                let one = [Throw { contact: Some(contact), stays: true, ..hit(None) }];
+                late.step(0.125, &one, 0.0);
+                warm.play(loaded, late.clock, &one, &[]);
+            }
+            for now in [0.5, 1.0] {
+                late.contacts.play(loaded, now, &[], &[]);
+                assert_eq!(warm.chance, late.contacts.chance);
+                assert_eq!(late.contacts.chips.len(), warm.chips.len());
+                let count = chips::many(PIECE, FLOOR, 1.0);
+                assert_eq!(warm.chips.len(), count * points.len());
+                for (n, chip) in late.contacts.chips.iter().enumerate() {
+                    assert_eq!(chip.bit.place, points[n / count]);
+                    let expected = warm.chips[n].bit.stands(now, warm.diagonal, 0.0);
+                    assert_eq!(chip.bit.stands(now, late.contacts.diagonal, 0.0), expected);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn delayed_rubble_and_glass_match_a_warm_load_in_both_games() {
+        let kinds = [chips::Kind { long: 1.0, middle: [0.0; 3], is_tile: false }; 2];
+        let loaded = (&kinds[..], &[Off::All, Off::Glass][..]);
+        for game in [Which::Anno117, Which::Anno1800] {
+            let mut late = scene(game);
+            let (reading, receiver) = mpsc::channel();
+            late.coming = Some(receiver);
+            let mut warm = scene(game).contacts;
+            let pane = Pane { place: [2.0, 2.0, 0.5], out: [1.0, 0.0, 0.0] };
+            late.step(0.25, &[hit(Some(0.25))], 0.0);
+            late.bursts(&[0], &[Pose::new([0.0, -1.0, 0.5], 0.0, 0.0)]);
+            warm.play(loaded, 0.25, &[hit(Some(0.25))], &[]);
+            warm.play(loaded, 0.25, &[], &[pane]);
+            late.step(0.125, &[hit(None)], 0.0);
+            late.bursts(&[0], &[]);
+            warm.play(loaded, 0.375, &[hit(None)], &[]);
+            assert_eq!(late.contacts.pending.len(), 3);
+            drop(reading);
+            for now in [0.4, 0.5, 100.0] {
+                late.contacts.play(loaded, now, &[], &[]);
+                warm.play(loaded, now, &[], &[]);
+                assert!(late.contacts.pending.is_empty());
+                assert_eq!(warm.chance, late.contacts.chance);
+                let poses = |c: &Contacts| {
+                    c.chips
+                        .iter()
+                        .map(|x| (x.kind, x.bit.starts, x.bit.stands(now, c.diagonal, 0.0)))
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(poses(&warm), poses(&late.contacts));
+                if now == 0.4 {
+                    assert!(warm.chips.iter().any(|x| x.kind == 1));
+                    assert!(warm.chips.iter().any(|x| x.bit.back != 0.0));
+                } else {
+                    assert!(warm.chips.iter().all(|x| x.bit.back == 0.0));
+                }
+            }
+            // The pane stays on the ground until the show ends.
+            assert_eq!(late.contacts.chips.len(), 1);
+            assert_eq!(late.contacts.chips[0].kind, 1);
+            late.clock = 100.0;
+            late.ends();
+            late.contacts.play(loaded, 200.0, &[], &[]);
+            assert!(late.contacts.chips.is_empty());
+        }
+    }
+
+    #[test]
+    fn pending_contacts_cannot_cross_show_or_load_boundaries() {
+        for game in [Which::Anno117, Which::Anno1800] {
+            for reset in [Debris::begin_show, Debris::ends, Debris::gives_up] {
+                let mut own = scene(game);
+                let (_reading, receiver) = mpsc::channel();
+                own.coming = Some(receiver);
+                own.step(0.25, &[hit(None)], 0.0);
+                own.bursts(&[0], &[]);
+                assert_eq!(own.contacts.pending.len(), 2);
+                reset(&mut own);
+                assert!(own.contacts.pending.is_empty());
+                assert!(own.contacts.burst.is_empty());
+                own.bursts(&[0], &[]);
+                assert_eq!(own.contacts.pending.len(), usize::from(own.coming.is_some()));
+            }
+            let mut own = scene(game);
+            let (reading, receiver) = mpsc::channel();
+            own.coming = Some(receiver);
+            own.step(0.25, &[hit(None)], 0.0);
+            drop(reading);
+            own.step(0.25, &[hit(None)], 0.0);
+            assert!(own.coming.is_none());
+            assert!(own.contacts.pending.is_empty());
+        }
     }
 }

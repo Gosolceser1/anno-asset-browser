@@ -179,6 +179,12 @@ impl Living {
         let (walkers, laid, walker_of, worn) = Default::default();
         let camera_at = Point::default();
         let first_triangle = begins as u32 / 3;
+        model.record_names.append(&mut figure.record_names);
+        model.records.extend(
+            std::mem::take(&mut figure.records)
+                .into_iter()
+                .map(|record| first_triangle + record.start..first_triangle + record.end),
+        );
         let all_stay = false;
         let mut own = Self {
             figure,

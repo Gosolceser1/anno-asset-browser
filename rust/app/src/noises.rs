@@ -157,7 +157,15 @@ mod tests {
     }
 
     fn landing(at: f64, hard: f64) -> Landing {
-        Landing { at, hard, place: [at, 0.0, 0.0], half: [1.0; 2], dusty: 1.0, way: None }
+        Landing {
+            contact: None,
+            at,
+            hard,
+            place: [at, 0.0, 0.0],
+            half: [1.0; 2],
+            dusty: 1.0,
+            way: None,
+        }
     }
 
     #[test]

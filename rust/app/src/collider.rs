@@ -4,7 +4,7 @@
 use std::ffi::{CStr, c_char, c_void};
 use std::ptr::null;
 
-use anno_effects::rigid_bodies::{FILM, Job, program};
+use anno_effects::rigid_bodies::{FILM, Job, Recording, program};
 
 use crate::card::{Card, address, functions};
 use crate::system::Pointer;
@@ -107,13 +107,13 @@ impl Collider {
     }
 
     /// Some more of it; the numbers of the film once it is there.
-    pub fn go_on(&mut self) -> Option<Vec<f32>> {
+    pub fn go_on(&mut self) -> Option<Recording> {
         self.some(PICTURES);
         self.read(0)
     }
 
     /// All the rest of it now: the card is waited for.
-    pub fn finish(&mut self) -> Option<Vec<f32>> {
+    pub fn finish(&mut self) -> Option<Recording> {
         self.some(usize::MAX);
         while self.works() {
             if let Some(film) = self.read(LONGEST) {
@@ -174,24 +174,25 @@ impl Collider {
     }
 
     /// The film, when the card is done within so many nanoseconds.
-    fn read(&mut self, waits: u64) -> Option<Vec<f32>> {
+    fn read(&mut self, waits: u64) -> Option<Recording> {
         let (gl, bake) = (&self.gl, self.bake.as_ref()?);
         let fence = bake.fence?;
         // SAFETY: as in `begin`; the fence was made in `some` and is taken away only by `stop`.
         if !SIGNALED.contains(&unsafe { (gl.glClientWaitSync)(fence, FLUSH, waits) }) {
             return None;
         }
-        let mut film = vec![0.0_f32; bake.job.film_numbers()];
+        let mut film = vec![0.0_f32; bake.job.recorded_numbers()];
         // SAFETY: as in `begin`; `film` has as many bytes as are asked for, and the buffer was made
-        // with that many (`Job::film_numbers`).
+        // with that many (`Job::recorded_numbers`).
         unsafe {
             (gl.glBindBuffer)(STORAGE, bake.buffers[FILM]);
             let bytes = size_of_val(film.as_slice()) as isize;
             (gl.glGetBufferSubData)(STORAGE, 0, bytes, film.as_mut_ptr().cast());
             (gl.glBindBuffer)(STORAGE, 0);
         }
+        let recording = Recording::new(&bake.job, film);
         self.stop();
-        Some(film)
+        recording
     }
 
     /// Work on nothing any more.
@@ -210,7 +211,7 @@ impl Collider {
 
 #[cfg(test)]
 mod tests {
-    use anno_effects::rigid_bodies::{Body, EACH, KEYS};
+    use anno_effects::rigid_bodies::{Body, EACH, FRAMES, KEYS};
 
     use super::*;
     use crate::window::{Closes, Window};
@@ -226,9 +227,174 @@ mod tests {
         let job = Job { bodies, keys, ground: 0.0, pull: 0.95, seconds: seconds + 3.0, holds };
         let mut own = Collider::new(card).unwrap();
         own.begin(job);
-        let film = own.finish().unwrap();
+        let film = own.finish().unwrap().into_poses();
         let picture = (seconds * anno_effects::rigid_bodies::FRAMES as f64) as usize;
         (0..many).map(|body| film[EACH * (picture * many + body) + 1]).collect()
+    }
+
+    /// A flat drop, a corner strike and a stone already at rest on the solver's contact plane.
+    #[test]
+    #[ignore = "needs a graphics card"]
+    fn impacts_rebound_lose_energy_and_settle() {
+        let (tell, _told) = std::sync::mpsc::channel();
+        let window = Window::open(tell, None).unwrap();
+        let _closes = Closes(window.place());
+        let card = Card::new(window.place()).unwrap();
+        let mut collider = Collider::new(&card).unwrap();
+        let mut job = Job::first_use();
+        job.seconds = 5.0;
+        job.holds = [0.045, 0.1, 0.3, 0.5];
+        let first = job.bodies[0].clone();
+        job.bodies = vec![first; 3];
+        let key = [
+            [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+            [2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.2_f32.sin(), 0.2_f32.cos()],
+            [-2.0, 0.096, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+        ];
+        job.keys = key.as_flattened().repeat(2);
+        collider.begin(job);
+        let recording = collider.finish().unwrap();
+        let data = recording.poses();
+        let poses = |body: usize| {
+            data.as_chunks::<{ EACH * 3 }>().0.iter().map(move |row| &row[EACH * body..][..EACH])
+        };
+        let floor = 0.096;
+        let heights: Vec<_> = poses(0).map(|row| row[1] - floor).collect();
+        let contact = heights.iter().position(|&high| high < 0.002).unwrap();
+        let (point, normal) = recording.contact(contact, 0).unwrap();
+        assert_eq!(normal, [0.0, 1.0, 0.0]);
+        assert_eq!(point[1], 0.0);
+        assert!(point[0].abs() > 0.09 && point[2].abs() > 0.09);
+        assert_eq!(recording.contact(contact - 1, 0), None);
+        let peak =
+            |from: usize, to: usize| heights[from..to].iter().copied().fold(0.0_f32, f32::max);
+        let after = peak(contact + 2, heights.len());
+        let settled = peak(heights.len() - FRAMES, heights.len());
+        let tip = poses(1).map(|row| row[6].abs()).fold(1.0_f32, f32::min);
+        let idle = poses(2).map(|row| (row[1] - floor).abs()).fold(0.0_f32, f32::max);
+        println!("IMPACT frame={contact} rise={after} residual={settled} tilt={tip} rest={idle}");
+        assert!(heights.iter().all(|high| *high >= -1e-5));
+        // One gravity drop with the viewer's 0.2 restitution retains at most 4%
+        // of its normal energy, allowing one recorded step of integration error.
+        assert!((after / heights[0] - 0.04).abs() < 0.005);
+        let apex = heights.iter().position(|&high| high == after).unwrap();
+        let next = (apex..heights.len()).find(|&i| heights[i] < 0.001).unwrap();
+        assert!(peak(next + 1, heights.len()) < after * 0.10);
+        let cube = anno_effects::shape::Block { low: [-0.096; 3], high: [0.096; 3] };
+        for row in poses(1) {
+            let q = [4, 5, 6, 7].map(|axis| f64::from(row[axis]));
+            assert!(f64::from(row[1]) + 1e-5 >= cube.halves(q)[1]);
+        }
+        assert!(idle < 1e-5 && settled < 1e-5 && tip < 0.1);
+
+        // A free block moving into the side of an unreleased block, away from the ground.
+        let mut job = Job::first_use();
+        job.pull = 0.0;
+        job.seconds = 1.0;
+        let mut wall = job.bodies[0].clone();
+        wall.free = None;
+        job.bodies[0].speed[0] = 0.5;
+        job.bodies.push(wall);
+        let key =
+            [[-0.3, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]];
+        job.keys = key.as_flattened().repeat(2);
+        collider.begin(job);
+        let recording = collider.finish().unwrap();
+        let (point, normal) = (0..FRAMES).find_map(|i| recording.contact(i, 0)).unwrap();
+        assert_eq!(normal, [-1.0, 0.0, 0.0]);
+        assert!((point[0] + floor as f64).abs() < 0.005 && point[1] > 0.9);
+        assert!((0..FRAMES).all(|i| recording.contact(i, 1).is_none()));
+    }
+
+    #[test]
+    #[ignore = "needs a graphics card and both installed games in ANNO_GAMES"]
+    fn installed_buildings_strike_ground_and_stop() {
+        use crate::{pieces::Pieces, plays::Picks, shelf::Shelf, show::Show};
+        use anno_effects::{apart::Weapons, manner::Manner, stone};
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let (old, new) = games.split_once(';').unwrap();
+        let (tell, _told) = std::sync::mpsc::channel();
+        let window = Window::open(tell, None).unwrap();
+        let _closes = Closes(window.place());
+        let card = Card::new(window.place()).unwrap();
+        let mut collider = Collider::new(&card).unwrap();
+        let heavy = "data/graphics/buildings/production/heavy_04/heavy_04.cfg";
+        let theatre = "data/base/graphics/roman/buildings/public/theatre/theatre_01.cfg";
+        for (folder, file, manner, stone) in [
+            (old, heavy, Manner::of_1800(Vec::new(), None), stone::OF_1800),
+            (new, theatre, Manner::of_117(Vec::new()), stone::OF_117),
+        ] {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let mut model = shelf.model(file, Picks::default()).unwrap();
+            let pieces = Pieces::new(&mut model).unwrap();
+            for name in ["Blown up", "Collapsing into a heap"] {
+                let mut show =
+                    Show::new(name, &pieces, [0.0, 1.0], &manner, &stone, Weapons::default())
+                        .unwrap();
+                let job = show.job().unwrap();
+                let many = job.bodies.len();
+                let free: Vec<_> = (0..many).filter(|&i| job.bodies[i].free.is_some()).collect();
+                let expected = job.film_numbers();
+                let extra = (job.recorded_numbers() - expected) * 4;
+                let start = std::time::Instant::now();
+                collider.begin(job);
+                let recording = collider.finish().unwrap();
+                let elapsed = start.elapsed();
+                let data = recording.poses();
+                assert_eq!(data.len(), expected);
+                assert!(data.iter().all(|n| n.is_finite()));
+                let frames = data.len() / (EACH * many);
+                let pose = |frame, body| &data[(frame * many + body) * EACH..][..EACH];
+                let mut hits = 0;
+                let mut drift = 0.0_f32;
+                let mut residuals = Vec::new();
+                let mut up = 0.0_f32;
+                for &body in &free {
+                    for frame in 1..frames - 1 {
+                        let now = pose(frame, body);
+                        if now[3] > 0.1 {
+                            hits += 1;
+                            up = up.max((pose(frame + 1, body)[1] - now[1]) * FRAMES as f32);
+                        }
+                    }
+                    let step = (0..3)
+                        .map(|axis| {
+                            (pose(frames - 1, body)[axis] - pose(frames - 2, body)[axis]).abs()
+                        })
+                        .fold(0.0_f32, f32::max);
+                    drift = drift.max(step);
+                    if step >= 0.001 {
+                        residuals.push((body, step, pose(frames - 1, body)[1]));
+                    }
+                }
+                println!(
+                    "IMPACT {file} {name}: {many} bodies, {frames} frames, {hits} impulses, \
+                     max upward speed {up:.5}, final step {drift:.6}, {:?}",
+                    elapsed
+                );
+                show.filmed_falls(recording);
+                let events: Vec<_> = (0..show.groups().len())
+                    .flat_map(|id| show.landings(id, 0.0, show.seconds()))
+                    .collect();
+                let contacts: Vec<_> = events.iter().filter_map(|hit| hit.contact).collect();
+                let floor = contacts
+                    .iter()
+                    .filter(|c| c.normal == [0.0, 1.0, 0.0] && c.point[1] == c.floor)
+                    .count();
+                println!(
+                    "IMPACT contacts {}/{} ({floor} on ground), {extra} extra bytes",
+                    contacts.len(),
+                    events.len()
+                );
+                assert!(!contacts.is_empty());
+                for c in contacts {
+                    assert!(c.body < many && c.point.into_iter().all(f64::is_finite));
+                    assert!((c.normal.into_iter().map(|x| x * x).sum::<f64>() - 1.0).abs() < 1e-6);
+                }
+                println!("RESIDUAL body, step, height: {residuals:?}");
+                assert!(hits > 0);
+            }
+        }
     }
 
     /// Needs a graphics card. The gable of `theatre_01` of Anno 117 stayed in the air: its four

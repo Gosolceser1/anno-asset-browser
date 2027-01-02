@@ -191,6 +191,8 @@ pub struct Apart {
     under_all: f64,
     /// The second of the show at which the first piece goes.
     pub cut_from: f64,
+    /// First release in camera seconds for directed damage shots. Convert only once.
+    release: Option<f64>,
     /// When the pieces lie still, and when the dust has settled, in real seconds.
     still: f64,
     pub calm: f64,
@@ -343,6 +345,10 @@ impl Apart {
         let clock =
             Clock::new(&pace::apart(name, &flight.ways, &hits), pace::longer(whole.diagonal()));
         let still = clock.shown(ends);
+        let release = match style.name {
+            "Blown up" | "Collapsing into a heap" => begins.map(|at| clock.shown(at)),
+            _ => None,
+        };
         let calm = still + if falls { RESTS } else { 0.0 };
         let returns = still + if falls { RESTS } else { empty };
         let back = (RUNS_BACK * returns).clamp(BACK[0], BACK[1]);
@@ -359,6 +365,7 @@ impl Apart {
             fire,
             under_all: whole.low[1] - UNDER * scene.size,
             cut_from: begins.unwrap_or(0.0),
+            release,
             still,
             calm,
             shuts,
@@ -614,6 +621,23 @@ impl Apart {
 
     /// The share of the show that is over, for a camera that goes along with it.
     pub fn told(&self, seconds: f64) -> f64 {
+        if let Some(release) = self.release {
+            if seconds <= release {
+                return 0.0;
+            }
+            // Follow the settling dust and hold on the damage for the last third of the rest.
+            let end = self.calm - (self.calm - self.still) / 3.0;
+            if seconds >= end {
+                return 1.0;
+            }
+            let share = (seconds - release) / (end - release);
+            // Open up faster for the blast. Track a collapse through its full descent.
+            return if self.style.kind == Kind::Blast {
+                share + 0.5 * share * (1.0 - share).powi(2)
+            } else {
+                share
+            };
+        }
         self.times.clock.told(seconds, self.still, self.hangs)
     }
 }
@@ -682,6 +706,39 @@ mod tests {
             size: None,
             toward: [0.0, 1.0],
             points: &[],
+        });
+    }
+
+    #[test]
+    fn the_damage_shots_begin_on_the_first_piece_and_hold_until_reversal() {
+        all(|model| {
+            for name in ["Blown up", "Collapsing into a heap", pace::SLOWLY, pace::AROUND] {
+                let mut show = Apart::new(name, model, &PLAIN, Weapons::default(), None).unwrap();
+                let first =
+                    show.flight.ways.iter().map(|way| way.core().starts).reduce(f64::min).unwrap();
+                let at = show.times.clock.shown(first);
+                assert!(at > 0.0 && at < show.still);
+                if matches!(name, pace::SLOWLY | pace::AROUND) {
+                    for time in [0.0, at, show.still] {
+                        assert_eq!(
+                            show.told(time),
+                            show.times.clock.told(time, show.still, show.hangs)
+                        );
+                    }
+                    continue;
+                }
+                for _ in 0..2 {
+                    assert_eq!(show.told(at / 2.0), 0.0);
+                    assert_eq!(show.told(at), 0.0);
+                    let held = show.calm - (show.calm - show.still) / 3.0;
+                    let midway = show.told((at + held) / 2.0);
+                    let expected = if name == "Blown up" { 0.5625 } else { 0.5 };
+                    assert!((midway - expected).abs() < 1e-9);
+                    assert_eq!(show.told(held), 1.0);
+                    assert_eq!(show.told(show.times.returns), 1.0);
+                    show.lies_until(show.times.returns + 2.0);
+                }
+            }
         });
     }
 

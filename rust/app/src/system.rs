@@ -176,6 +176,8 @@ unsafe extern "system" {
     pub safe fn GetDoubleClickTime() -> u32;
     pub safe fn SetFocus(window: Pointer) -> Pointer;
     pub safe fn GetDpiForWindow(window: Pointer) -> u32;
+    // SAFETY: WinUser.h declares two integer arguments and returns an int. No pointers.
+    pub safe fn GetSystemMetricsForDpi(index: i32, dpi: u32) -> i32;
     pub fn InvalidateRect(window: Pointer, rect: *const Rect, clears: i32) -> i32;
     pub fn GetWindowTextW(window: Pointer, text: *mut u16, most: i32) -> i32;
     pub fn FillRect(device: Pointer, rect: *const Rect, brush: Pointer) -> i32;

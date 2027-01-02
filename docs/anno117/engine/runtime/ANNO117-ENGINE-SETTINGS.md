@@ -214,6 +214,41 @@ The increment comes before the clamp. Confirmed on the current Anno 117 build.
    passed, including installed level rows and the other-game guard. No
    GPU visibility or override parity claim.
 
+**Which object qualifies for the last part.** Confirmed 2027-01-02 by Drawing
+(Codex desktop, GPT-6, effort unknown, user label Astra Extra High). The earlier
+“zeroed at `0x142626d06`” is imprecise. That instruction copies the zero as
+described in point 3. The kind test needs a specific node in a chain.
+
+- In the model copy builder, `0x142626e3d–e4e` starts the flag at zero and skips
+  classification when settings byte +0x188 is clear. Otherwise the pointer at
+  [rbp+0x57] starts the walk. At `0x142626e52–e74` stop when the virtual call
+  at slot +8 returns 9, or a second call returns 0. Otherwise follow the node's
+  pointer at +8 and repeat for a non-null link. No safe null fallback is
+  established. Find `FF 50 08 83 F8 09 74 16` and `48 8B 5B 08 48 85 DB 75 DC`.
+- At `0x142626e76–eb1`, K is the dword at that node +0x38
+  (`8B 43 38 83 F8 06 74 09 83 F8 04`). For nonzero settings bytes denoted
+  by B, the flag is `B188 && (B18a || (B189 && (K == 4 || K == 6)))`.
+  Both kinds require B189 on the selective branch. The copy loop stores
+  the flag at `0x142626f5c` (`44 89 45 9B`). Installed `shaders.rda`,
+  `data/shaders/fx/model_culler.fx:203–205`, confirms the skip above.
+  A set flag passes this particular test only. Other culling tests still apply.
+- **Viewer gap.** Graphics → Shadow Quality → High (`Shadow` index 2, English
+  labels from Shows' installed menu survey, row 20). `desk/graphics.rs` reloads
+  this option. `daylight.rs` reads `Cut`, but `files/src/shadow_parts.rs` keeps
+  only bytes +0x188 and +0x18a in `Last`. With game lighting, `shown.rs` calls
+  `Renderer::cast_parts`. At this level `split.rs::is_drawn` prevents
+  `sun_parts.rs::draw` from submitting **any** casters for part 1 of 2 or
+  part 2 of 3 (zero based). A single part still draws. Studio lighting uses
+  `Renderer::cast` and bypasses this decision. Changing Lighting quality
+  does not supply the missing kind.
+- Six CPU tests passed in `anno_files` (`shadow_parts`, `plant_shadows_117`,
+  including installed levels in both games). Anno 117 level 2 returned map
+  edge 3072, maximum 3, whole last part true and takes-all false. **UNKNOWN**
+  how to resolve that node for each viewer draw, including mounted objects,
+  or whether the earlier tree/rock names cover every instance. No file-name
+  or material classification follows from the walk. Per-caster submission,
+  the complete upload path and a visible GPU difference remain unverified.
+
 - `+0x194 = 1` from level 1 up is the switch of the screen-space/contact shadows (the earlier note's "every
   Shadow level but the lowest").
 - Level-4 evidence: `0x14a1ebb64 mov r8d,1400h` (5120), `0x14a1ebb6a` writes float `43FA0000h` (500) to
@@ -1037,3 +1072,76 @@ level. Check all five choices with fixed inputs, transitions back to a preset, a
 group permissions, memory limits and changes in both directions. Merely increasing
 a shader density would miss these CPU effects. UNKNOWN complete virtual dispatch,
 all other inlined uses, population renewal and visible parity. No UI or runtime change.
+
+## Anno 117 mouse shortcuts and camera commands
+
+Drawing (Codex desktop, user label Astra Extra High, runtime GPT-6 family, effort
+unknown), confirmed 2027-01-02. PROVEN for shipped defaults, reader instructions
+and command polling only. All executable locations below are unused by the viewer.
+Recheck with `anno_research 117 copy` against installed assets and datasets, then
+`short` and `code` at the named text references. No conclusions for Anno 1800.
+
+1. **Session shortcut data.** In assets.xml, ShortcutConfig 2001271 lists
+   Left, Middle and Right under InvalidMouseButtonBindings (1486164) and
+   MouseInput under DefaultMouseAssetName. All eight MouseButtonType elements
+   occur as four alternative bindings in both schemes.
+
+| Mouse alternative | Command | Modern / Legacy key | assets.xml mouse lines |
+|---|---|---|---|
+| Shift + X2 | Copy, Target:ToggleTargetMode(2001043) | C / C | 1484588, 1484595 |
+| Shift + X1 | Demolish, Target:ToggleTargetMode(2001044) | X / D | 1484704, 1484711 |
+| X1 | Scripts:StartBuild(8541) | R / S | 1484792, 1484798 |
+| X2 | Scripts:StartBuild(3087) | H / H | 1484843, 1484849 |
+
+2. **Button mask.** datasets.xml:8252 gives MouseButtonType 2486 in order
+   Left 0, Middle 1, Right 2, X1 3, X2 4. Find the input reader at
+   `0x142825460` via the successive KeyType and MouseButtonType references.
+   On the latter's present branch it clears destination +0x10 at `0x142825591`
+   and splits on semicolons. At `0x142825873` it calls the token resolver,
+   skips result −1 and checks unsigned range below 5. For accepted ordinal n,
+   `0x14282588c–0x1428258a6` does
+   `dword[dest+0x10+4*(n>>5)] |= 1u32 << (n & 31)`.
+   Thus ordinals 3 and 4 give masks 8 and 16. Resolver registration and the
+   invalid-binding list's enforcement in remapping remain UNKNOWN.
+3. **Gesture display data.** MouseAction 2487 (datasets.xml:4145) gives Click 0,
+   DragFrame 1 and Pan 2. MouseActionConfig 68647 (assets.xml:1486239–1486305)
+   supplies Icon and Key for each of those actions on Left, Middle and Right,
+   then MouseMove and WheelScroll. Find `0x142719f80` via Action, MouseMove
+   and WheelScroll together. It calls the same entry reader `0x1427190a0`
+   (Icon text reference) at `0x14271a291` with the MouseMove destination
+   +0x100 and `0x14271a342` with WheelScroll +0x110. This display matrix
+   does not select the active gesture. Installed texts_english.xml instructs
+   players to rotate a pending object with middle mouse (−6917227552003701259)
+   and scroll construction categories with the wheel over that menu
+   (−6902235070362036184). These are contextual instructions only.
+4. **Camera command consumer.** ShortcutConfig (1484267–1484402, 1486066)
+   gives the defaults below. Locate `0x143158b60` by the eleven command
+   strings from `camera.panUp()` to `camera.panSkipDrag()`. The poll clears
+   the output at `0x143158b82–0x143158b94` before its gates. On the command
+   path it queries `0x142e3c500` with the command name and context at
+   input +0x744. Each term below is one if that query returns nonzero in AL,
+   zero otherwise. Opposing active commands cancel. These are signed steps
+   per poll in [−1,1], with a separate final byte.
+
+| Output relative to argument 2 | Formula | Modern / Legacy | Writes in command order |
+|---|---|---|---|
+| +4 | panDown − panUp | W,S and Up,Down / Up,Down | `0x143158c7a`, `0x143158cb1` |
+| +0 | panRight − panLeft | A,D and Left,Right / Left,Right | `0x143158ce8`, `0x143158d1e` |
+| +0xc | rotateRight − rotateLeft | Q,E / Z,X | `0x143158d54`, `0x143158d8b` |
+| +0x10 | rotateDown − rotateUp | no explicit keys in these rows | `0x143158dc2`, `0x143158df9` |
+| +8 | zoomOut − zoomIn | Plus,Minus / PageUp,PageDown | `0x143158e30`, `0x143158e67` |
+| +0x14 | panSkipDrag result byte | Space / Space (CameraMaxSpeed) | `0x143158e9a` |
+
+   One direct consumer at `0x143c74490` calls that poll into stack +0x40
+   and immediately loads the two pan integers (find the call followed by
+   `8B 4C 24 40 8B 44 24 44`). CameraDragSensitivity, CameraScrollSensitivity
+   and CameraKeyboardSensitivity each have AccountSettingFloat.ValueFloat 1
+   (assets.xml:1483499 onward). Their scale, direction and interaction with
+   raw deltas and these commands are UNKNOWN.
+
+**Viewer gap.** rust/app/src/camera.rs owns left-drag orbit, other drag pan
+and exponential zoom by wheel notches. picture/mouse.rs handles placement
+and clicks separately. Before changing those paths, trace raw press, release,
+capture, double click, drag threshold and wheel routing by active mode, the
+selected profile and remaps, and conversion into camera motion. No live event,
+camera-speed equivalence or viewer behavior change is claimed.

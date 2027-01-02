@@ -141,7 +141,15 @@ mod tests {
     use super::*;
 
     fn hit(at: f64, x: f64, hard: f64) -> Landing {
-        Landing { at, hard, place: [x, 0.0, 0.0], half: [1.0; 2], dusty: 1.0, way: None }
+        Landing {
+            contact: None,
+            at,
+            hard,
+            place: [x, 0.0, 0.0],
+            half: [1.0; 2],
+            dusty: 1.0,
+            way: None,
+        }
     }
 
     #[test]

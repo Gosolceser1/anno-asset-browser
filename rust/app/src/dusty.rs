@@ -5,10 +5,9 @@ use std::f64::consts::TAU;
 use anno_effects::billows::{self, Course};
 use anno_effects::chips::COMES;
 use anno_effects::drawn::{Drawn, Draws};
-use anno_effects::dust::{Body, Dust, Falls, Floor, Moment, Scenery};
+use anno_effects::dust::{Body, Dust, Moment, Scenery};
 use anno_effects::dust::{around, bodies, clear_view};
 use anno_effects::film_camera::Plays;
-use anno_effects::first_sign;
 use anno_effects::marks;
 use anno_effects::raised::Like;
 use anno_effects::shape::{Pose, Way, minus};
@@ -277,10 +276,6 @@ pub struct Raises {
     /// The share of the way home that is over.
     home: f64,
     chance: u64,
-    /// The seconds of its first sign that are over, and how hard that shook the building then.
-    signed: (f64, f64),
-    /// Where dust comes out then, with the number of the body.
-    cracks: Vec<(usize, Way)>,
     /// What was thrown off since the last picture.
     pub throws: Vec<Throw>,
     /// What comes up out of the water; None: it stands on the ground.
@@ -316,13 +311,6 @@ impl Raises {
         let (dust, throws) = (Dust::default(), Vec::new());
         let wet = stuff.splashes.as_ref().map(|_| Wet::default());
         let (twister, drawn) = (Vec::new(), show.draws());
-        let on = |own: &Body| -> Vec<Way> {
-            own.pieces.iter().filter_map(|&at| pieces.points.get(at)).flatten().copied().collect()
-        };
-        let points: Vec<Vec<Way>> = scenery.bodies.iter().map(on).collect();
-        let boxes = scenery.bodies.iter().map(|own| &own.block);
-        let boxes = boxes.zip(points.iter().map(Vec::as_slice));
-        let cracks = first_sign::cracks(boxes, &scenery.whole, scenery.ground);
         Some(Self {
             tints,
             dust,
@@ -333,8 +321,6 @@ impl Raises {
             lies: None,
             home: 0.0,
             chance,
-            signed: (0.0, 0.0),
-            cracks,
             throws,
             wet,
             twister,
@@ -396,29 +382,6 @@ impl Raises {
         seconds
     }
 
-    /// The dust of the show's first sign, *since* seconds after the click, which shakes the
-    /// building so *hard*: out of its doors, windows and cracks, once.
-    pub fn signs(&mut self, since: f64, hard: f64) {
-        let (before, was) = std::mem::replace(&mut self.signed, (since, hard));
-        if self.wet.is_some() {
-            return; // on the water nothing raises dust
-        }
-        let still = vec![[0.0; 3]; self.scenery.blocks.len()];
-        let faded = vec![0.0; still.len()];
-        let now = Moment { ways: &still, faded: &faded, hits: &[], home: 0.0 };
-        let shakes = was < first_sign::DUSTY && hard >= first_sign::DUSTY;
-        let of = |&(body, point): &(usize, Way)| {
-            let block = &self.scenery.bodies[body].block;
-            let [x, _, z] = block.middle();
-            let under = minus(point, [x, block.low[1], z]);
-            Floor { body, falls: Falls::Trembles, under }
-        };
-        let cracks = self.cracks.iter().filter(|_| shakes);
-        let floors: Vec<Floor> = cracks.map(of).collect();
-        let seconds = (since - before).max(0.0);
-        self.dust.opens(&self.scenery, &now, &floors, seconds, &mut dice(&mut self.chance));
-    }
-
     /// What breaks off where something lands, and before it does while a building is put together.
     fn thrown(&self, show: &Show, before: f64, flown: f64) -> Vec<Throw> {
         let Scenery { bodies, apart, .. } = &self.scenery;
@@ -430,6 +393,7 @@ impl Raises {
                 pieces: pieces.clone(),
                 block: *block,
                 under: minus(hit.place, [x, block.low[1], z]),
+                contact: if *apart { hit.contact } else { None },
                 share: hit.dusty * hit.hard,
                 stays: *apart,
                 ahead: None,
@@ -445,6 +409,7 @@ impl Raises {
                     pieces: bodies[body].pieces.clone(),
                     block: bodies[body].block,
                     under: [0.0; 3],
+                    contact: None,
                     share: hit.dusty * hit.hard,
                     stays: false,
                     ahead: Some(COMES * show.runs(flown)),

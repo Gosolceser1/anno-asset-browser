@@ -146,7 +146,7 @@ pub(crate) fn read(game: &Game) -> Result<Healthy, String> {
     let node = |own: &Entry| {
         Node::read(&String::from_utf8_lossy(&text[own.start as usize..own.end as usize]))
     };
-    let numbers = placed::numbers_of(game)?;
+    let numbers = game.condition_ids_117()?;
     let listed = listed(&entries);
     let nodes: HashMap<i64, Node> = listed.iter().map(|own| (own.0.guid, node(own.0))).collect();
     let mut found = Healthy::new();

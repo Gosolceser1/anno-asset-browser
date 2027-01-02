@@ -280,7 +280,7 @@ fn parts(scene: &mut Scene) -> Result<(), String> {
             let at = |own: &str| own.parse().map_err(|_| format!("--parts {word}: no place"));
             let (x, y, button) = (at(x)?, at(y)?, Button::Left);
             scene.takes(Event::Press { button, x, y });
-            scene.takes(Event::Release(button));
+            scene.takes(Event::Release(button, Instant::now()));
         } else {
             scene.does(match word.as_str() {
                 "zoom" => Part::Zoom,

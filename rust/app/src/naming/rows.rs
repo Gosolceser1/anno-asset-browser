@@ -132,7 +132,8 @@ impl Rows<'_> {
     fn row(&self, key: Place) -> Row {
         let (text, triangles) = if let Some(thing) = key.thing {
             let part = self.plan.pieces_of((key.part, None));
-            let title = (self.material_of)(thing).map(|own| self.called.title_on(own, &part));
+            let title = (self.material_of)(thing)
+                .map(|own| self.called.title_on(own, &part, thing, self.split));
             let own = thing.checked_sub(self.split.boxes.len());
             let own = own.and_then(|own| self.split.things.get(own));
             (title.unwrap_or_default(), own.map_or(0, |own| triangles(self.split, own).len()))

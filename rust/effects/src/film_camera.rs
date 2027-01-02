@@ -3,7 +3,7 @@
 //! else moves the camera: app/film_camera.py.
 //!
 //! A look of the viewer, not something the games do.
-use std::f64::consts::{PI, TAU};
+use std::f64::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
@@ -250,10 +250,13 @@ impl FilmCamera {
         doing.is_some_and(|doing| doing.shot.through && doing.ways.is_none())
     }
 
-    /// Whether it goes around the model first, or into it: no effect begins before that is over
-    /// (`shows_round` in app/film_camera.py).
-    pub fn shows_round(&self) -> bool {
-        self.films.as_ref().is_some_and(|films| !films.next.is_empty())
+    /// Keep the assembled model visible through an orbit, indoor pass or directed lead.
+    pub fn introducing(&self) -> bool {
+        self.films.as_ref().is_some_and(|films| {
+            !films.next.is_empty()
+                || (films.doing.as_ref().is_some_and(|doing| doing.shot.arc.is_some())
+                    && !self.there())
+        })
     }
 
     /// The show that it films is over. A shot that never saw it fly would wait for it for ever:
@@ -296,7 +299,11 @@ impl FilmCamera {
             Some(films)
         });
         let home = kept.as_ref().map_or([eye.yaw, eye.pitch, eye.zoom], |films| films.home);
-        let faces = home[0] + front.map_or(0.0, |front| shorter(front - home[0]));
+        let mut faces = home[0] + front.map_or(0.0, |front| shorter(front - home[0]));
+        if shot.arc.is_some() {
+            // Stage the reveal on the side nearest the viewer, even when looking at the back.
+            faces += FRAC_PI_2 * ((home[0] - faces) / FRAC_PI_2).round_ties_even();
+        }
         let mut shot = shot.facing(faces);
         let open = stage.room.is_some();
         shot.inside &= open;
@@ -309,7 +316,7 @@ impl FilmCamera {
         films.alone = alone.then_some(0.0);
         if shot.inside {
             films.goes_round(eye, vec![shot]);
-        } else if around {
+        } else if around && shot.arc.is_none() && !shot.opening_ride {
             films.goes_round(eye, if open { vec![INTO, shot] } else { vec![shot] });
         } else {
             films.begin(eye, shot);
@@ -626,8 +633,10 @@ impl Films {
             self.adds_through(eye, doing, way, looks, share)
         } else {
             let heeds = doing.subject.map(|point| (point, heeds(doing.share)));
-            let mut rig = shot.begins.toward(&shot.ends, share);
-            rig.around += doing.drifted();
+            let mut rig = shot.at(share);
+            if shot.arc.is_none() {
+                rig.around += doing.drifted();
+            }
             self.adds_of(eye, shot, doing.away, rig, heeds)
         };
         Some(self.leaving().toward(&adds, soft(self.gone / doing.comes)))
@@ -682,6 +691,11 @@ impl Films {
         };
         if over {
             doing.stood += seconds;
+            if doing.shot.arc.is_some() {
+                // Damage already includes its rest in the action clock.
+                doing.share = 1.0;
+                return doing.stood < doing.shot.hold;
+            }
             doing.drifts += if flight.is_some() { 0.0 } else { seconds };
         }
         // With a flight that lies still it has already stood there.
@@ -939,6 +953,139 @@ mod tests {
             held: false,
             framed: true,
             touched: 0,
+        }
+    }
+
+    fn box_stage() -> Stage {
+        let block = Block { low: [-2.0, 0.0, -2.0], high: [2.0, 3.0, 2.0] };
+        Stage {
+            block,
+            ground: 0.0,
+            blocks: vec![block],
+            room: None,
+            whole: None,
+            gun: None,
+            begins: None,
+        }
+    }
+
+    fn effect(name: &str) -> Shot {
+        EFFECTS.iter().find(|entry| entry.0 == name).unwrap().1
+    }
+
+    #[test]
+    fn the_volcano_enters_the_same_ride_on_first_play_and_replay_and_yields_to_input() {
+        let mut stage = box_stage();
+        stage.begins = Some([[3.0, 2.0, 8.0], [0.0, 1.0, 0.0]]);
+        let run = |around| {
+            let (mut camera, mut view) = (FilmCamera::default(), eye());
+            let how = Playing { alone: false, front: Some(view.yaw), around };
+            let shot = effect("Under an erupting volcano");
+            camera.play(&mut view, shot, stage.clone(), how, 0.0);
+            assert!(camera.films.as_ref().unwrap().next.is_empty());
+            assert!(!camera.there());
+            let mut path = Vec::new();
+            for tick in 0..=60 {
+                camera.step(&mut view, None, tick as f64 / 60.0);
+                path.push((view.yaw, view.pitch, view.zoom, view.center));
+            }
+            view.held = true;
+            assert!(!camera.step(&mut view, None, 1.1));
+            path
+        };
+        assert_eq!(run(true), run(false));
+        for name in ["Bombed from an airship", "Shelled from far away"] {
+            let (mut camera, mut view) = (FilmCamera::default(), eye());
+            let how = Playing { alone: false, front: Some(view.yaw), around: true };
+            camera.play(&mut view, effect(name), stage.clone(), how, 0.0);
+            assert!(!camera.films.as_ref().unwrap().next.is_empty());
+        }
+    }
+
+    #[test]
+    fn whirlwind_rises_then_holds_the_reveal_on_first_play_and_replay() {
+        let shot = effect("Whirlwind");
+        let room = shot.looks_in(false);
+        assert_eq!(shot.at(0.0), room.at(0.0));
+        assert_eq!(shot.at(1.0), room.at(1.0));
+        assert!((room.at(0.5).low + 1.0).abs() < 1e-9);
+        let action = Lasts(8.0);
+        let run = |around, side| {
+            let (mut camera, mut view) = (FilmCamera::default(), eye());
+            let home = view;
+            let how = Playing { alone: false, front: Some(home.yaw + side), around };
+            camera.play(&mut view, shot, box_stage(), how, 0.0);
+            let mut began = None;
+            let mut poses = Vec::new();
+            for frame in 0..960 {
+                let now = f64::from(frame) / 60.0;
+                if !camera.introducing() {
+                    began.get_or_insert(frame);
+                }
+                let seconds = f64::from(frame - began.unwrap_or(frame)) / 60.0;
+                camera.step(&mut view, Some((&action, seconds)), now);
+                view.away = home.away / view.zoom;
+                poses.push([view.yaw, view.pitch, view.zoom]);
+            }
+            let start = began.unwrap() as usize;
+            assert!(start > 0 && start < 180);
+            assert_eq!(poses[0], [home.yaw, home.pitch, home.zoom]);
+            assert!((poses[1][0] - home.yaw).abs() < 0.001);
+            let (low, high, end) = (poses[start], poses[start + 240], poses[start + 480]);
+            assert!(low[0] < high[0] && high[0] < end[0]);
+            assert!(low[1] < high[1] && high[1] > end[1] && low[2] < end[2]);
+            assert_eq!(poses[start + 540], end);
+            assert_eq!(poses.last(), poses.first());
+            assert!(!camera.plays());
+            poses
+        };
+        assert_eq!(run(true, 0.0), run(false, 0.0));
+        assert_eq!(run(true, PI), run(false, PI));
+    }
+
+    #[test]
+    fn damage_shots_settle_before_release_and_frame_the_fall_differently() {
+        for name in ["Blown up", "Collapsing into a heap"] {
+            let shot = effect(name);
+            let (mut camera, mut view) = (FilmCamera::default(), eye());
+            let home = view;
+            let how = Playing { alone: false, front: Some(home.yaw + PI), around: true };
+            camera.play(&mut view, shot, box_stage(), how, 0.0);
+            assert_eq!(shot.sways, 0.0);
+            assert!(camera.begins_in().unwrap() < 3.0);
+            let mut poses = Vec::new();
+            let action = Lasts(4.0);
+            for frame in 0..720 {
+                let now = f64::from(frame) / 60.0;
+                let seconds = (now - 4.0).max(0.0);
+                camera.step(&mut view, Some((&action, seconds)), now);
+                view.away = home.away / view.zoom;
+                poses.push([view.yaw, view.pitch, view.zoom]);
+            }
+            let (held, moving) = (poses[240], poses[360]);
+            assert_eq!(held, poses[200]);
+            if name == "Blown up" {
+                assert_eq!(held[0], moving[0]);
+                assert!(moving[2] < held[2]);
+            } else {
+                assert!(moving[0] > held[0] && moving[1] < held[1]);
+            }
+            assert_eq!(poses.last(), poses.first());
+        }
+    }
+
+    #[test]
+    fn a_directed_lead_can_be_interrupted_and_other_spins_still_orbit() {
+        for name in ["Whirlwind", "Orbit, docking one by one", "Carried off by a whirlwind"] {
+            let (mut camera, mut view) = (FilmCamera::default(), eye());
+            assert!(!camera.introducing());
+            let how = Playing { alone: false, front: None, around: true };
+            camera.play(&mut view, effect(name), box_stage(), how, 0.0);
+            assert_eq!(camera.films.as_ref().unwrap().next.is_empty(), name == "Whirlwind");
+            assert!(camera.introducing());
+            view.held = true;
+            assert!(!camera.step(&mut view, None, 0.1));
+            assert!(!camera.introducing());
         }
     }
 

@@ -362,6 +362,9 @@ pub struct Figure {
     /// MORE of each corner; empty: none hangs on more than four bones.
     pub more: Vec<f32>,
     pub first_like: Vec<u32>,
+    /// Triangle ranges in figure space, shifted when joined to a static model.
+    pub records: Vec<Range<u32>>,
+    pub record_names: Vec<String>,
     pub blocks: Vec<Block>,
     pub looks: Vec<Material>,
     /// Which of them only simpler meshes have, and those of the finest mesh of the same part.
@@ -1586,6 +1589,7 @@ impl Figure {
                     self.numbers[own..own + 2].copy_from_slice(&[u, v]);
                 });
             }
+            let start = self.first_like.len() as u32 / 3;
             for group in &mesh.groups {
                 let slot = group.material as usize;
                 // The games leave out the part of a MODEL that has no material.
@@ -1610,6 +1614,11 @@ impl Figure {
                     copies: None,
                     middle: [0.0; 3],
                 });
+            }
+            let end = self.first_like.len() as u32 / 3;
+            if start < end {
+                self.records.push(start..end);
+                self.record_names.push(mesh.name.clone());
             }
         }
     }

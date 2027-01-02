@@ -1981,6 +1981,12 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 >   (`0x140b34059`, `0x140b340b9`..`0x140b34152`); the fourth number is always 1.
 > - NOT read again: the way from the pointer to the ground, the tools of (b), the lists of the pointers.
 
+> **Job 172 corrections, shows (Codex desktop, Astra, Extra High), 2027-01-02.**
+> WRONG in (b) and (c) below. A nonzero filter result skips the listener. The place
+> router takes a tool state byte as argument five, not the event pointer. Right
+> cancellation on down versus up depends on mode. See the confirmed
+> [mouse dispatch and tool branches](ANNO1800-INPUT-MAP.md#mouse-dispatch-camera-and-placement-tool-in-anno-1800).
+
 ### (a) Mouse pointers and who sets each
 
 - **Setter `0x140ad5c90(uiManager, cursorGuid, slot)`:** stores `cursorGuid` in `i[ui+8+slot*4]` (bytes `0x140ad5c9b 89 54 81 08 33 d2 83 7c 91 08 00 75 0c ff c2 83 fa 07 7c f2 ba ff ff ff`), walks slots 0..6, takes the **lowest non-zero** slot as winner (`min {s in 0..6 : ui.slot[s]!=0}`, else `-1`), and only when the winner changed calls `0x141d0d5a0` (*SetCursorForClient*), writing window `0x1462d7758` fields `+0x80`, `+0x180`, `+0x184`. **Finds again:** the `+0x80` slot array, the 7-iteration loop (`83 fa 07`) and the call to `0x141d0d5a0`. The 7 slots match shipped dataset **MouseCursorMode** (id 312): 0 CameraSequence, 1 GUISpecial, 2 GUI, 3 CameraControl, 4 Game, 5 CameraMode, 6 Gamepad.
@@ -1998,6 +2004,8 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 | `0x14277adf0` | 3 | `501927` CoopPingActive | co-op ping mode |
 
 - **Build / tool cursors:** `0x140b2e770` (ghost tick preview) stores `2001203 CursorBuild`, `2001204 CursorBuildActive`, `2001205 CursorBuildDisabled` at `0x140b2ed3f` (`81 c1 33 89 1e 00` = add ecx,0x1E8933 = 2001203) and `0x140b2eda3`; `0x140b376e0` / `0x140b3d260` do the same for the other tool case (360-byte tool, case 1). End of ghost tick commits via `0x140ad4bc0(v,1)`. **Finds again:** the GUID immediates next to `call 0x140ad5c90`.
+- WRONG as a total, Files (Codex desktop, Astra Extra High), 2027-01-02. See F tools below.
+  32 of 34 Target assets have a nonzero MouseCursorTarget in the main export.
 - **Target ⇄ cursor map in shipped data (11 Target assets carry cursor fields):** `T/D/M/MD/P/PD` = CursorTarget/CursorDisable/CursorMode/CursorModeDisable/CursorPosition/CursorPositionDisable:
 ```
 2001000 Walk         T=2001038 D=2001202 M=2001038 MD=-       P=501558  PD=2001202 S=24699
@@ -3996,7 +4004,7 @@ flags.
 ### (a) Table format and templates (227A, raw verified)
 
 
-Date 2026-12-30; Anno 1800 installed exe only (`C:\Program Files (x86)\Steam\steamapps\common\Anno 1800\Bin\Win64\Anno1800.exe`); no Anno 117 value or rule used; no repo file edited; scratch `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job227a\`. All exe facts below were read today with `anno_research.exe 1800` (`short`, `code`, `bytes`, `callers`, `about`, `files`); PROVEN unless marked.
+Date 2026-12-30; Anno 1800 installed exe only (`C:\Program Files (x86)\Steam\steamapps\common\Anno 1800\Bin\Win64\Anno1800.exe`); no Anno 117 value or rule used; no repo file edited; scratch `%TEMP%\opencode\ds\data\job227a\`. All exe facts below were read today with `anno_research.exe 1800` (`short`, `code`, `bytes`, `callers`, `about`, `files`); PROVEN unless marked.
 
 #### 1. Summary (the answer in ten lines)
 
@@ -4266,7 +4274,7 @@ Lookup formula:
 
 
 Date: 2026-12-30. Game: Anno 1800 only, installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800`), shipped `maindata`.
-Scratch: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job227b` (extracted files under `varfiles/`, `streetfiles/`, `quayfiles/`, `xml/`; code/short dumps and `calc_cs.ps1`).
+Scratch: `%TEMP%\opencode\ds\data\job227b` (extracted files under `varfiles/`, `streetfiles/`, `quayfiles/`, `xml/`; code/short dumps and `calc_cs.ps1`).
 
 #### Summary (letter b, direct)
 
@@ -4456,7 +4464,7 @@ For each map tile `(x,z)`:
 Scope: Wanted (c) only. Anno 1800 installed exe (`Anno1800.exe`) read today with
 `tools/dev/anno_research.exe 1800 short/code/bytes/about/text/files/callers`; shipped files extracted
 from `C:\Program Files (x86)\Steam\steamapps\common\Anno 1800\maindata` to scratch. No Binary Ninja,
-no code changes, no 117 values. Scratch: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job227c\`.
+no code changes, no 117 values. Scratch: `%TEMP%\opencode\ds\data\job227c\`.
 
 #### Summary (short answer)
 
@@ -5181,7 +5189,7 @@ none on land, with no warehouse or train in either case. No UI or actual
 game island was tested by this probe.
 
 
-Read 2026-12-30 in the installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800`, `short`/`code`/`bytes`/`callers`/`about`) and shipped data via `about` of the tags. **Anno 1800 only; nothing here is taken from Anno 117.** Evidence labels: PROVEN unless marked. Scratch: `C:/Users/vadim/AppData/Local/Temp/opencode/ds/data/job227d/` (short dumps).
+Read 2026-12-30 in the installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800`, `short`/`code`/`bytes`/`callers`/`about`) and shipped data via `about` of the tags. **Anno 1800 only; nothing here is taken from Anno 117.** Evidence labels: PROVEN unless marked. Scratch: `%TEMP%/opencode/ds/data/job227d/` (short dumps).
 
 #### Summary (letters of Wanted (d))
 
@@ -6083,7 +6091,7 @@ the first train at once (+0x50 is 0); later not before +0x60 ms after the last (
 Date 2026-12-30. Game: Anno 1800 only, installed `Anno1800.exe` read with
 `anno_research.exe 1800` (`short`/`code`/`bytes`/`about`/`refs`/`callers`/`class`/`pattern`).
 Shipped values quoted from notes/`about` are marked where they were not re-read.
-Scratch: `C:/Users/vadim/AppData/Local/Temp/opencode/ds/data/job234/`. No repo file edited.
+Scratch: `%TEMP%/opencode/ds/data/job234/`. No repo file edited.
 Labels: **PROVEN** = read today in `short`/`code`/`bytes`/`class`; **INFERRED** = lead/derived, not traced to the end; **UNKNOWN** = stopped point named.
 
 ## Summary
@@ -6801,3 +6809,105 @@ The byte sequences below locate the cited operations inside their tag or caller 
    add quarter steps to the held direction. That comparison assumes an
    already quarter-aligned input. Non-aligned input and rounding at exact
    boundaries remain unverified. No rendered frame or island tested.
+
+
+### F tools — Anno 1800 target inventory and construction commands
+
+Files (Codex desktop, Astra Extra High), confirmed 2027-01-02. PROVEN for the installed
+main export only. `anno_research 1800 copy` matched assets, templates, properties and
+datasets XML against `data/config/export/main/asset/`. Stream Template=Target from
+assets.xml, join each GUID via `1800 asset`. Scenario exports excluded. The order
+below is asset order, independent of the action table. Columns are GUID, Standard
+name (abbreviated for long names), effective ActionID, MouseCursorTarget and
+MouseCursorDisable. Zero is the resolved default when the field is omitted.
+
+```
+2001000 Walk                 WALK             2001038 2001202
+2001041 Select               SELECT           2001034 2001202
+2001042 MoveBuilding         MOVE             2001035 2001208
+2001043 Pipette              PIPETTE          2001037 2001207
+2001044 Delete               DELETE           2001036 2001206
+2001775 Upgrade              UPGRADE          2001777 2001778
+2001085 HideCursor           NOACTION         2001059 2001059
+2001294 Collect              COLLECT          2001385 2001207
+501679  CannotCollect        CANNOT_COLLECT   2001207 0
+2001296 Attack               ATTACK           2001298 2001299
+2001303 CollectOnClick       COLLECT_ON_CLICK 2001035 2001208
+2001352 Follow               FOLLOW           2001383 2001370
+2001781 Interact             INTERACT         2001385 0
+2001244 SetRallyPoint        SET_RALLY_POINT  501558  2001299
+2001744 SpecialAction        ITEM             0       0
+2001747 MilitaryItemsWater   ITEM             2001297 0
+2001893 DraggableDrag        ITEM             2001029 2001207
+2001894 DraggableDrop        DRAG             2001879 2001207
+140561  StartPatrol          START_PATROL     501851  501850
+140562  AddPatrol            ADD_PATROL       501851  501850
+500659  UseItemInArea        ITEM             2001297 2001202
+2001748 SpecialActionRepair  ITEM             2001867 2001207
+501232  HealIncident         HEAL_INCIDENT    2001298 2001207
+501575  Torpedo              ITEM             2001298 0
+501735  Guard                FOLLOW           501629  501628
+501863  CoopPing             COOP_PING        501927  501926
+502193  Downgrade            DOWNGRADE        502195  502196
+412     UpgradeFloor         UPGRADE_FLOOR    502405  502406
+470     DowngradeFloor       DOWNGRADE_FLOOR  502195  502196
+24507   Skin                 SKIN             24509   24510
+1014    BombardementBase     BOMBARDEMENT     2001297 2001299
+4195    Customize            NOACTION         24509   24510
+7735    BrushMode            BRUSH_MODE       0       0
+11465   Stamp                PIPETTE          20642   20643
+```
+
+ActionID dataset 296, all 39 XML IDs in file order. The reader indexes names.
+For example MOVE has XML ID 5 and lookup slot 6.
+
+```
+0 NOACTION  1 WALK  2 SELECT  3 DELETE  26 CHANNEL  4 PIPETTE  5 MOVE
+6 COLLECT  7 ATTACK  8 COLLECT_ON_CLICK  9 DROP  10 FOLLOW  11 NUKE
+12 REPAIR  13 SUPPORT  14 SHIELD  15 UPGRADE  16 INTERACT  17 STUN
+18 PUSH  19 DRAG  20 SELECT_OR_MOVE  21 ITEM  22 SET_RALLY_POINT
+23 START_PATROL  24 ADD_PATROL  27 BUFF_OTHER  30 HEAL_INCIDENT
+31 KAMIKAZE  32 CANNOT_COLLECT  33 PLACE_MINE  35 SONARPING  36 COOP_PING
+37 DOWNGRADE  39 UPGRADE_FLOOR  40 DOWNGRADE_FLOOR  43 SKIN  44 BOMBARDEMENT
+45 BRUSH_MODE
+```
+
+1. Find the ActionID reader by the same function also naming MouseCursorTarget.
+   At `0x1420f1d94` it loads the ActionID tag, at `0x1420f1e13` loads the name
+   pointer from image base + 0x52c1360 + 8 × index. `bytes 0x1452c1360 64`
+   and the pointed strings give slots 0–7 NOACTION, WALK, SELECT, DELETE,
+   CHANNEL, PIPETTE, MOVE, COLLECT. `0x1420f1e9a..eb0` increments, bounds
+   at 39, recovers prior word on exhausted search and stores the word at +0x10.
+   `0x1420f224c..2273` passes +0xf0 and +0xf4 for the two cursor GUIDs above.
+2. GlobalGUIBalancing 2001271 calls game.startMouseMode for M 2001042,
+   C 2001043, D 2001044, E 24507 and O 11465. Re-find by startMouseMode.
+   `0x1415ed64c..66b` registers `0x1415f7c40`. This binding checks manager
+   availability then sends positive signed GUIDs to `0x140277f10`, otherwise
+   to `0x140277ce0`. After preceding gates the former compares GUID with
+   manager+0xbc at `0x140277f83`. Equal branches to the same stop path.
+   The continuing path at `0x140277fd0..fd8` calls `0x1402779a0(manager,GUID,1)`.
+   Re-find comparison by `39 9F BC 00 00 00 75 12`. Separate GUIDs sharing
+   PIPETTE can therefore be distinguished at the toggle.
+3. Same config, game.startBuild on S 1000178 dirt, Shift+S 1010035 stone,
+   W 1010371 warehouse, H 1010343 residence. G startBuildModule, V
+   toggleBlueprintMode, Comma/Decimal changeRotation(+1/−1), Shift+V
+   changeVariation(1). Selection.DestructSelected and UpgradeSelected(False/True)
+   are separate commands. BuildModeFeature 142880 sets MultiMove Enable=1,
+   DestroyInvalidMoves=1, MaxRectSize=120.
+4. ConstructionMode dataset 302 in order Default 0, Street 1, Move 2,
+   Railway 4, Tree 5 (XML IDs). Factory `0x140872c80`, re-find by
+   `41 8B D5 45 85 ED 0F 84`, dispatches compact cases 0..4. Calls at
+   `0x140872f3e/efa/dcf/d00` construct cases 0/1/3/4 respectively. Case 2
+   goes to `0x140872e02`. The unsigned upper check at `0x140872fa1` is 4.
+   This verifies the branch count, not the nested move decisions.
+5. Cursor asset ImageFilename and `files` under data/graphics/ui/cursors/
+   confirm 2001203 build_possible.png and animated/ files 2001204 build.ani,
+   2001035 grab_active.ani, 2001037 picker.ani, 2001036 distruct.ani,
+   2001208 and 2001205 disabled.ani in data8.rda. 20642 stamp.ani is in data27.rda.
+
+Viewer boundary: rust/app/src/desk/build_menu.rs groups catalogue entries by
+What, including buildings and helpers. This inventory informs selection and Build
+controls. No executable call or key map installed here. UNKNOWN for this pass:
+availability of each action, bindings overridden by profiles, cursor priority,
+other cursor slots, toolbar icons, command completion and runtime placement.
+The asset itself labels Draggable Drop as no longer used.

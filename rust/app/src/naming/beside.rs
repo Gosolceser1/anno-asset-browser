@@ -125,6 +125,7 @@ impl Beside {
     ) -> Self {
         let object = Object::new(&model.path, "", &[]);
         let mut called = Called::new(&model.looks, &model.files, surface, object);
+        called.index_meshes(model, &pieces.split);
         let path = model.path.replace('\\', "/").to_lowercase();
         // What is no building has no ground under it.
         called.on_land = !path.contains("/graphics/") || path.contains("/buildings/");
@@ -216,7 +217,9 @@ impl Beside {
         if let Some(thing) = thing {
             let material = self.material_of(opened.split, thing);
             let pieces = opened.plan.pieces_of((key.0, None));
-            return material.map(|own| self.called.title_on(own, &pieces)).unwrap_or_default();
+            return material
+                .map(|own| self.called.title_on(own, &pieces, thing, opened.split))
+                .unwrap_or_default();
         }
         let called = &self.called;
         let title = || called.title(opened.split, opened.plan, key);
@@ -237,6 +240,13 @@ impl Beside {
         self.goes_along(plan);
         self.hears();
         let own = opened.alone.now?;
+        if own.thing.is_none()
+            && let Some(piece) = own.piece
+        {
+            return Some(
+                self.called.title_of_piece(piece, &opened.plan.pieces_of((own.part, own.unit))),
+            );
+        }
         Some(self.title(opened, (own.part, own.unit), own.thing))
     }
 
@@ -386,7 +396,12 @@ impl Beside {
             let Some(own) = material.or_else(|| self.material_of(opened.split, thing)) else {
                 continue;
             };
-            let text = self.called.title_on(own, &opened.plan.pieces_of((part, None)));
+            let text = self.called.title_on(
+                own,
+                &opened.plan.pieces_of((part, None)),
+                thing,
+                opened.split,
+            );
             let Some(tags) = self.tags.as_ref().filter(|_| !text.is_empty()) else { continue };
             let place = |point| {
                 let [x, y, _, w] = moved(seen, point);
@@ -489,5 +504,71 @@ impl Beside {
         self.now
             .iter()
             .map(|&(item, place)| (self.items[item].0, self.items[item].1.as_str(), place))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    #[ignore = "needs both installed games in ANNO_GAMES"]
+    fn portrait_mesh_names_in_tree() {
+        let mut seen = [false; 2];
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = crate::shelf::Shelf::read(folder.as_ref()).unwrap();
+            let file = match shelf.game.which {
+                Which::Anno1800 => {
+                    seen[0] = true;
+                    "data/graphics/portraits/narrative/advisor_01/advisor_01.cfg"
+                }
+                Which::Anno117 => {
+                    seen[1] = true;
+                    concat!(
+                        "data/base/graphics/portrait/narrative/advisor_ben_baalion/",
+                        "advisor_ben_baalion_sick_01.cfg"
+                    )
+                }
+            };
+            let mut model = shelf.model(file, Default::default()).unwrap();
+            let pieces = Pieces::new(&mut model).unwrap();
+            assert_eq!(model.records.len(), model.record_names.len());
+            let mut beside = Beside::new(&model, &pieces, covers(&model, &pieces));
+            let plan = Rc::new(Plan::new(
+                &pieces.split,
+                anno_crowd::opening::spread::Direction::Outward,
+                [1., 0., 0.],
+            ));
+            let rows = beside.rows(&pieces.split, &plan);
+            let motion = anno_crowd::motion::Motion::closed(&pieces.split);
+            let alone = anno_crowd::motion::alone::Alone::default();
+            let opened =
+                Opened { split: &pieces.split, plan: &plan, motion: &motion, alone: &alone };
+            let mut unique = HashSet::new();
+            for row in &rows {
+                println!("{file} {:?} {}", row.key, row.text);
+                assert!(unique.insert(&row.text));
+                let card = beside.piece(&opened, &plan, None, Some(row.key)).unwrap();
+                assert_eq!(card.title, row.text);
+                if shelf.game.which == Which::Anno117 {
+                    let raw = &model.record_names[row.key.part];
+                    assert!(
+                        card.measures
+                            .iter()
+                            .any(|fact| fact.label == "Mesh" && fact.copies == *raw)
+                    );
+                }
+                if row.key.thing.is_some() {
+                    assert!(row.text.starts_with("Detail "));
+                }
+            }
+            if shelf.game.which == Which::Anno117 {
+                assert_eq!(rows.len(), 14);
+                assert!(rows.iter().any(|row| row.text == "Head 01"));
+                for (at, raw) in model.record_names.iter().enumerate() {
+                    assert_eq!(beside.called.mesh(&[at]), Some(raw.as_str()));
+                }
+            }
+        }
+        assert_eq!(seen, [true, true]);
     }
 }

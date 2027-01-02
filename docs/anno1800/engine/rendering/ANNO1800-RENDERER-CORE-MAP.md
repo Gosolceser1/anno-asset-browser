@@ -1249,7 +1249,7 @@ Ctor `0x140723de0` clears `+0x40/+0x48/+0x50/+0x58/+0x60/+0x78` and sets `f[+0x8
 - → `0x140068c00` returns 0) → render jobs go to `jobObj+0x28` (§C-13). Contexts per pass: §5.3. — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/ANNO1800-16-RENDERER-CORE.md:904
 
 ## 4.E1 Evidence — EndFrame and `0x141c56340` (source `anno1800/archive/testings/AGENT-ENDFRAME.md`)
-- Project: `C:\Users\vadim\AppData\Local\Temp\opencode\annore\ghproj_session` / `Anno1800.exe` — [LEAD (old doc, unconfirmed; tooling path)] — src: Old docs/anno1800/ANNO1800-16-RENDERER-CORE.md:911
+- Project: `%TEMP%\opencode\annore\ghproj_session` / `Anno1800.exe` — [LEAD (old doc, unconfirmed; tooling path)] — src: Old docs/anno1800/ANNO1800-16-RENDERER-CORE.md:911
 
 ## 4.E1 Evidence — EndFrame and `0x141c56340` (source `anno1800/archive/testings/AGENT-ENDFRAME.md`) / 1. What 0x141c56340 actually is
 - (`FUN_141c56340(param_1);` immediately before `FUN_141c412f0();`). — [INFERRED] — src: Old docs/anno1800/ANNO1800-16-RENDERER-CORE.md:912

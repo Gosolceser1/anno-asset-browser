@@ -88,6 +88,21 @@ impl Breaks {
         let when = |piece| show.breaks(piece).map(When::from);
         let mut own = Self::new(whole, stone, |piece| show.site.uncut.contains(&piece), when);
         own.pieces.iter_mut().for_each(|own| own.cracks = show.cracks(own.piece));
+        // Take the same poses as the viewer uses, including the parents of attached pieces.
+        // Sample once while preparing the show, never from the preceding playback frame.
+        let mut poses = Vec::new();
+        for (number, piece) in own.pieces.iter().enumerate() {
+            let Some(lands) = piece.when.lands else { continue };
+            let dt = lands.at.min(1.0 / crate::rigid_bodies::FRAMES as f64);
+            if dt <= 0.0 {
+                continue;
+            }
+            let [before, hit] = [lands.at - dt, lands.at].map(|at| {
+                show.flight.at(at, 0.0, &mut poses);
+                crate::ruins::row(&poses[piece.piece])
+            });
+            own.shards.release(number, before, hit, dt, stone.rubs);
+        }
         own
     }
 

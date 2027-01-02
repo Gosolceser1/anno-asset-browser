@@ -27,6 +27,10 @@ const HIDDEN: &str = "Hidden. Alt+H brings everything back.";
 /// A click this soon after one on a name belongs to that one.
 const DOUBLE: Duration = Duration::from_millis(500);
 
+fn repeats_label(last: Option<(Instant, Key)>, key: Key, when: Instant) -> bool {
+    last.is_some_and(|(then, previous)| key == previous && when.duration_since(then) < DOUBLE)
+}
+
 /// What was open alone and what was clicked, for the next view of the same object.
 #[derive(Clone, Default)]
 pub(super) struct Same {
@@ -61,11 +65,10 @@ impl Scene {
 
     /// Whether the click was on the name of a part, which is then open alone. The second one of a
     /// double click would go back out of what the first one opened.
-    pub(super) fn clicks_name(&mut self, at: [i32; 2]) -> bool {
+    pub(super) fn clicks_name(&mut self, at: [i32; 2], when: Instant) -> bool {
         let Some(key) = self.names.at(at) else { return false };
-        let is_second = self.named.is_some_and(|then| then.elapsed() < DOUBLE);
-        if !is_second {
-            self.named = Some(Instant::now());
+        if !repeats_label(self.named, key, when) {
+            self.named = Some((when, key));
             self.hint = self.opens(Opens::Named(key));
             self.choice.clicks(None);
             self.told = Some(self.choice.told(None));
@@ -367,7 +370,14 @@ impl Scene {
             Opens::To(amount) => amount != 0.0,
             Opens::View(is_on) => is_on,
             Opens::Toward(_) => true,
-            Opens::Floors(more) => more > 0,
+            Opens::Floors(more) => {
+                if let Some(reason) =
+                    self.opening.floor_block(&self.pieces.split, self.camera.yaw, more)
+                {
+                    return Some(reason.into());
+                }
+                more > 0
+            }
             Opens::Turntable(_) | Opens::Together | Opens::Back => false,
             Opens::Alone(_) | Opens::Named(_) | Opens::Place(_) => false,
             Opens::Hides(..) | Opens::Unhides => false,
@@ -404,5 +414,23 @@ impl Scene {
         let (opened, plan) = self.opening.named(&self.pieces.split)?;
         let name = self.names.alone(&opened, plan).unwrap_or_default();
         said.map(|own| if name.is_empty() { own } else { format!("{own}: {name}") })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn label_repeats_require_the_same_part_and_unit_within_the_interval() {
+        let key = (6, Some(1));
+        let start = Instant::now();
+        let last = Some((start, key));
+        let next = start + Duration::from_millis(20);
+        assert!(!repeats_label(None, key, next));
+        assert!(repeats_label(last, key, next));
+        assert!(!repeats_label(last, key, start + DOUBLE));
+        assert!(!repeats_label(last, (6, Some(2)), next));
+        assert!(!repeats_label(last, (7, Some(1)), next));
     }
 }

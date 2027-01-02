@@ -23,7 +23,7 @@ use anno_files::mesh_levels::LEVELS;
 use anno_files::mirror_rules::{self, MirrorRules};
 use anno_files::model_number;
 use anno_files::mounts::Mount;
-use anno_files::parts::{Around, Kind, Part, Parts, Wish, together, walkers, whole};
+use anno_files::parts::{Around, Kind, Part, Parts, Wish, preview_117, together, walkers};
 use anno_files::people::Actor;
 use anno_files::probes::Standing;
 use anno_files::rdm::{self, Mesh};
@@ -113,6 +113,10 @@ pub struct Model {
     /// What the user can let it play.
     pub plays: Plays,
     pub first_like: Vec<u32>,
+    /// One range of drawn triangles per nonempty mesh record, across all its
+    /// materials. Geometry indices and draw blocks retain their original order.
+    pub records: Vec<Range<u32>>,
+    pub record_names: Vec<String>,
     pub blocks: Vec<Block>,
     /// What of the triangles the object file places together; none: all of them.
     pub runs: Vec<Run>,
@@ -292,7 +296,8 @@ fn gathered(name: &str, opening: &Opening, place: Place, game: &Game) -> Parts {
         state: opening.picks.state,
         place,
     };
-    whole(ruin.as_ref().map_or(name, |own| &own.file), &around, &wish, game)
+    let preview = if ruin.is_none() { opening.picks.preview } else { 0 };
+    preview_117(ruin.as_ref().map_or(name, |own| &own.file), &around, &wish, game, preview)
 }
 
 /// Those who *go* between the objects of a scene, each on its own way.
@@ -658,6 +663,8 @@ impl Model {
             living: None,
             plays: Plays::default(),
             first_like: Vec::new(),
+            records: Vec::new(),
+            record_names: Vec::new(),
             holes: Vec::new(),
             hole_numbers: Vec::new(),
             fillings: Vec::new(),
@@ -1622,6 +1629,8 @@ impl Model {
             looks: &self.looks,
             numbers: std::mem::take(&mut self.numbers),
             first_like: std::mem::take(&mut self.first_like),
+            records: std::mem::take(&mut self.records),
+            record_names: std::mem::take(&mut self.record_names),
             blocks: std::mem::take(&mut self.blocks),
             colors: std::mem::take(&mut self.colors),
             swaying: std::mem::take(&mut self.swaying),
@@ -1633,6 +1642,8 @@ impl Model {
         };
         let found = puts(&mut own);
         (self.numbers, self.first_like, self.blocks) = (own.numbers, own.first_like, own.blocks);
+        self.records = own.records;
+        self.record_names = own.record_names;
         (self.colors, self.swaying, self.tinted) = (own.colors, own.swaying, own.tinted);
         (self.low, self.high, self.depth) = (own.low, own.high, own.depth);
         own.told.iter().for_each(|own| crate::journal::tells(own));
@@ -1892,6 +1903,61 @@ pub fn flat_square() -> rdm::Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mesh_records_keep_drawn_material_groups_together() {
+        let mut mesh = flat_square().meshes.remove(0);
+        mesh.groups = vec![
+            rdm::Group { material: 0, first: 0, count: 3 },
+            rdm::Group { material: 1, first: 3, count: 3 },
+        ];
+        let looks = [Material::default(), Material::default()];
+        let mut into = Putting::of(&looks);
+        into.add_mesh((&mesh, &[]), &UNMOVED, false, Some);
+        into.add_mesh((&mesh, &[]), &UNMOVED, false, |_| None);
+        into.add_mesh((&mesh, &[]), &UNMOVED, false, |slot| (slot == 1).then_some(slot));
+        assert_eq!(into.records, [0..2, 2..3]);
+        assert_eq!(into.first_like, [0, 2, 1, 0, 3, 2, 8, 11, 10]);
+        let blocks: Vec<_> = into.blocks.iter().map(|block| block.corners.clone()).collect();
+        assert_eq!(blocks, [0..3, 3..6, 6..9]);
+    }
+
+    #[test]
+    #[ignore = "needs both installed games in ANNO_GAMES"]
+    fn mesh_records_cover_the_drawn_triangles_in_order() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = crate::shelf::Shelf::read(folder.as_ref()).unwrap();
+            let name = match shelf.game.which {
+                Which::Anno1800 => "data/graphics/buildings/production/heavy_04/heavy_04.cfg",
+                Which::Anno117 => concat!(
+                    "data/base/graphics/portrait/narrative/advisor_ben_baalion/",
+                    "advisor_ben_baalion_sick_01.cfg"
+                ),
+            };
+            let model = shelf.model(name, Default::default()).unwrap();
+            let mut end = 0;
+            for record in &model.records {
+                assert_eq!(record.start, end);
+                assert!(!record.is_empty());
+                end = record.end;
+            }
+            assert_eq!(3 * end as usize, model.first_like.len());
+            let blocks = model.blocks.iter().filter(|block| !block.corners.is_empty()).count();
+            eprintln!("{name}: {} records, {blocks} groups, {end} triangles", model.records.len());
+            if shelf.game.which == Which::Anno117 {
+                assert!(model.living.is_some());
+                let file = concat!(
+                    "data/base/graphics/portrait/narrative/advisor_ben_baalion/rdm/",
+                    "advisor_ben_baalion_01.rdm"
+                );
+                let source = rdm::read(&shelf.game.bytes(file).unwrap(), true).unwrap();
+                let actual: Vec<_> = model.records.iter().map(|range| range.len()).collect();
+                let expected: Vec<_> = source.meshes.iter().map(|m| m.indices.len() / 3).collect();
+                assert_eq!(actual, expected);
+                assert!(blocks > actual.len());
+            }
+        }
+    }
 
     /// A list of materials that was made for one part alone is gone after it; the next one lies at the same address.
     #[test]

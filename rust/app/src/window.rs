@@ -136,14 +136,15 @@ fn halves(long: isize) -> (i32, i32) {
 fn event_of(window: Pointer, kind: u32, word: usize, long: isize) -> Option<Event> {
     let (x, y) = halves(long);
     let press = |button| Some(Event::Press { button, x, y });
+    let release = |button| Some(Event::Release(button, std::time::Instant::now()));
     match kind {
         SIZE => Some(Event::Size { wide: x.max(1), high: y.max(1) }),
         LEFT_DOWN => press(Button::Left),
         MIDDLE_DOWN => press(Button::Middle),
         RIGHT_DOWN => press(Button::Right),
-        LEFT_UP => Some(Event::Release(Button::Left)),
-        MIDDLE_UP => Some(Event::Release(Button::Middle)),
-        RIGHT_UP => Some(Event::Release(Button::Right)),
+        LEFT_UP => release(Button::Left),
+        MIDDLE_UP => release(Button::Middle),
+        RIGHT_UP => release(Button::Right),
         MOUSE_MOVE => Some(Event::Move { x, y }),
         MOUSE_LEFT => Some(Event::Leaves),
         WHEEL => {

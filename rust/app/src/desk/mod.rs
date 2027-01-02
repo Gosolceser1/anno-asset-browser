@@ -143,7 +143,7 @@ use crate::nothing;
 use crate::opening::{Opened, Opens};
 use crate::pace::VSync;
 use crate::picture::{HOME, HOME_KEY, TOO_FAR, Timed};
-use crate::plays::{Choice, Picks, Plays, model_title, models_of};
+use crate::plays::{Choice, Picks, Plays, PreviewGroup, model_title, models_of};
 use crate::project::{Project, is_saved};
 use crate::saved;
 use crate::shelf::Shelf;
@@ -218,6 +218,11 @@ const SAYS: usize = 81;
 const VISITED: usize = 82;
 const PULLS: usize = 87; // a pull past the edge of the list goes on
 const PULLS_MS: u32 = 50;
+// WinUser.h, the vertical drag tolerance and the messages ending a mouse capture.
+const SM_CYDRAG: i32 = 69;
+const WM_CANCELMODE: u32 = 0x001F;
+const WM_CAPTURECHANGED: u32 = 0x0215;
+const VK_LBUTTON: i32 = 0x01;
 const SETTLED: usize = 83; // the user has stopped typing what to search for
 const SETTLES_AFTER_MS: u32 = 350;
 /// An object was seen so long that its picture is kept for the start page.
@@ -541,6 +546,35 @@ struct Object {
     why: String,
 }
 
+fn preview_groups<'a>(own: Option<&Object>, plays: &'a Plays) -> &'a [PreviewGroup] {
+    let supported = |own: &Object| {
+        own.which == Which::Anno117
+            && own.is_shown
+            && own.file != SCENE
+            && own.file.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("cfg"))
+    };
+    if !plays.picks.is_ruin && own.is_some_and(supported) { &plays.preview } else { &[] }
+}
+
+fn preview_choice(
+    groups: &[PreviewGroup],
+    pick: Option<(usize, u32)>,
+    current: u32,
+) -> Option<u32> {
+    if groups.is_empty() {
+        return None;
+    }
+    let Some((index, bit)) = pick else { return Some(0) };
+    let group = groups.get(index)?;
+    (bit == 0 || group.choices.iter().any(|(value, _)| bit == *value))
+        .then(|| group.select(current, bit))
+}
+
+/// A temporary model or water connection ends on leaving the asset, including Back and Forward.
+fn remembered(picks: Picks) -> Picks {
+    Picks { model: None, before: None, preview: 0, ..picks }
+}
+
 /// Where the parts are that are no `Part`.
 #[derive(Clone, Copy, Default)]
 struct Places {
@@ -623,7 +657,7 @@ struct State {
     /// A lone model and the .cfg that it belongs to.
     owner: RefCell<Option<(String, String)>>,
     /// The button went down in the list: more rows are chosen by pulling.
-    pulls_list: Cell<bool>,
+    pulls_list: Cell<list::Pull>,
     /// What a search without an answer may have meant.
     meant: RefCell<Vec<Marked>>,
     /// The last search had none, and nothing was opened since.
@@ -650,8 +684,6 @@ struct State {
     search: Cell<Pointer>,
     fields: Cell<[Pointer; 3]>,
     filters: Filters,
-    /// The ground grid that was on last.
-    last_grid: Cell<Option<Look>>,
     picture: Cell<Pointer>,
     letters: RefCell<Letters>,
     field: Cell<Pointer>,
@@ -965,9 +997,14 @@ impl Desk {
         let choices = [Sees::Plot(is_marked), Sees::Land(has_land), Sees::Surprise(surprises)];
         for own in look.map(|own| Sees::Grid(own.1)).into_iter().chain(choices) {
             wishes.take(own);
-            let _ = tell.send(Told::Sees(own));
+            let shown = match own {
+                Sees::Grid(look) => Sees::Grid(menus::grid_for(None, look)),
+                other => other,
+            };
+            let _ = tell.send(Told::Sees(shown));
         }
         let now = menus::Now {
+            last_grid: wishes.grid.or(Some(Look::Game)),
             theme,
             // Until the user chooses it follows "Make text bigger" of Windows.
             is_larger: kept.get(LARGER).map_or_else(has_larger_text, |own| own == "on"),
@@ -1041,7 +1078,7 @@ impl Desk {
             starts: Cell::default(),
             clip_on: RefCell::default(),
             owner: RefCell::default(),
-            pulls_list: Cell::new(false),
+            pulls_list: Cell::default(),
             meant: RefCell::default(),
             is_empty: Cell::new(false),
             texts: Texts::default(),
@@ -1063,7 +1100,6 @@ impl Desk {
             search: Cell::new(null_mut()),
             fields: Cell::new([null_mut(); 3]),
             filters: Filters::default(),
-            last_grid: Cell::new(now.wishes.grid.or(Some(Look::Game))),
             picture: Cell::new(null_mut()),
             letters: RefCell::new(Letters::new(dpi, now.is_larger)),
             field: Cell::new(null_mut()),
@@ -1555,6 +1591,27 @@ impl State {
         }
     }
 
+    fn visible_grid(
+        which: Option<Which>,
+        requested: Option<Look>,
+        building: bool,
+        laying: bool,
+    ) -> Option<Look> {
+        if building || laying { None } else { menus::grid_for(which, requested) }
+    }
+
+    /// Hide the ordinary grid while the placement tool draws its own.
+    fn send_grid(&self) {
+        let requested = self.now.get().wishes.grid;
+        let grid = Self::visible_grid(
+            self.game_shown(),
+            requested,
+            self.building.is_on(),
+            self.laying.is_on(),
+        );
+        let _ = self.tell.send(Told::Sees(Sees::Grid(grid)));
+    }
+
     /// What a key changes in how the model is seen.
     fn seen_by(&self, key: usize) -> Option<Sees> {
         let own = self.now.get().wishes;
@@ -1581,7 +1638,7 @@ impl State {
             b'W' => Sees::Wireframe(!own.wireframe),
             b'O' => Sees::Signs(!own.signs),
             b'G' if own.grid.is_some() => Sees::Grid(None),
-            b'G' => Sees::Grid(self.last_grid.get()),
+            b'G' => Sees::Grid(self.now.get().last_grid),
             _ => return None,
         })
     }
@@ -2889,6 +2946,7 @@ impl State {
     }
 
     fn leave_asset(&self) {
+        self.stop_list_pull();
         self.wants.cancel();
         self.asks_no_more();
         self.ends_area("");
@@ -2962,6 +3020,7 @@ impl State {
         }
         let before = self.which.replace(Some(which));
         if before != Some(which) {
+            self.send_grid();
             self.extract_follows(before, which);
         }
         self.keeps(GAME, is(which));
@@ -3509,6 +3568,9 @@ impl State {
                     let read = read.map(|prepared| {
                         let PreparedModel { model, mut plays, moves, streets } = *prepared;
                         // Validate the selection before either the renderer or the UI sees it.
+                        if self.now.get().wishes.grid == Some(Look::Slanted) {
+                            self.send_grid();
+                        }
                         let _ = self.tell.send(Told::Shows(model));
                         if let Some(laid) = streets {
                             let drawn = in_hand::Plots::Town(town::Order::Drawn(laid));
@@ -3924,8 +3986,7 @@ impl State {
         let Some(own) = object.filter(|own| own.is_shown) else { return };
         if let Some(shelf) = self.shelf_of(own.which) {
             // The thread that reads them is there as long as this window.
-            // One model is for this look at it alone.
-            let kept = Picks { model: None, before: None, ..picks };
+            let kept = remembered(picks);
             let whose = (is(own.which), own.file.to_lowercase());
             self.picked_for.borrow_mut().insert(whose, kept);
             let (file, picks) = (own.file, Some(picks));
@@ -4819,9 +4880,13 @@ impl State {
                     clock::begins(self.game_shown(), &now.wishes);
                 }
                 now.wishes.take(own);
+                now.last_grid = now.wishes.grid.or(now.last_grid);
                 self.now.set(now);
-                self.last_grid.set(now.wishes.grid.or(self.last_grid.get()));
-                tells(Told::Sees(own));
+                if matches!(own, Sees::Grid(_)) {
+                    self.send_grid();
+                } else {
+                    tells(Told::Sees(own));
+                }
                 match own {
                     Sees::Grid(look) => {
                         let name = LOOKS.iter().find(|own| own.1 == look);
@@ -4920,10 +4985,21 @@ impl State {
             Does::Shows => self.asks(does, &menus::shows(now)),
             Does::Show(name) => tells(Told::Plays(name)),
             Does::Shot(number) => tells(Told::Films(number)),
-            Does::LookMenu => {
-                let now = self.view_of(now);
-                let picked = self.picked.borrow().clone();
-                self.asks(does, &menus::view(now, self.level_lines(), &picked, self.has_lines()));
+            Does::LookMenu => self.asks(does, &self.view_lines(now)),
+            Does::NoriaPreview(pick) => {
+                let picks = {
+                    let mut plays = self.plays.borrow_mut();
+                    let groups = preview_groups(self.object.borrow().as_ref(), &plays);
+                    let current = plays.picks.preview;
+                    let Some(next) = preview_choice(groups, pick, current) else { return };
+                    if next == current {
+                        return;
+                    }
+                    // A second choice can arrive before the first reload finishes.
+                    plays.picks.preview = next;
+                    plays.picks
+                };
+                self.picks(picks);
             }
             Does::LightMenu => self.asks(does, &menus::light(now, self.plays.borrow().at_night)),
             Does::SoundMenu => self.asks(does, &self.sounds.lines()),
@@ -5498,6 +5574,21 @@ impl State {
         now
     }
 
+    fn view_lines(&self, now: menus::Now) -> Vec<Line> {
+        let mut lines = menus::view(
+            self.view_of(now),
+            self.level_lines(),
+            &self.picked.borrow(),
+            self.has_lines(),
+        );
+        let plays = self.plays.borrow();
+        let groups = preview_groups(self.object.borrow().as_ref(), &plays);
+        if let Some(preview) = menus::noria_preview(groups, plays.picks.preview) {
+            lines.extend([Line::Rule, preview]);
+        }
+        lines
+    }
+
     /// Ctrl+K: any object of the game and any command of the menus.
     /// The menus as they are now, with what they are called.
     fn menus(&self) -> Vec<(&'static str, Vec<Line>)> {
@@ -5506,9 +5597,7 @@ impl State {
         if self.object.borrow().is_some() {
             all.push(("Shows", menus::shows(now)));
             all.push(("Lighting", menus::light(now, self.plays.borrow().at_night)));
-            let (levels, has_lines) = (self.level_lines(), self.has_lines());
-            let view = menus::view(self.view_of(now), levels, &self.picked.borrow(), has_lines);
-            all.push(("View", view));
+            all.push(("View", self.view_lines(now)));
             let (saves, rare) = (self.picture_lines(), self.sounds.rare());
             let more = menus::more(now, saves, self.model_lines(), rare);
             all.push(("Asset", more));
@@ -5552,6 +5641,7 @@ impl State {
     }
 
     fn presses(&self, x: i32, y: i32, is_twice: bool) {
+        self.stop_list_pull();
         self.hides_hint();
         self.pressed.take(); // one that was let go in another window
         self.is_walking.set(false);
@@ -5583,9 +5673,11 @@ impl State {
                 // pull from here would choose what nobody meant.
                 return self.lay_out();
             }
-            self.pulls_list.set(true);
-            SetCapture(self.window.get());
-            rings(self.window.get(), PULLS, PULLS_MS);
+            let window = self.window.get();
+            let tolerance =
+                GetSystemMetricsForDpi(SM_CYDRAG, GetDpiForWindow(window)).unsigned_abs();
+            self.pulls_list.set(list::Pull::Pressed { y, tolerance });
+            SetCapture(window);
             if self.is_on_show(chosen.as_ref()) {
                 return self.lay_out(); // it would only be read again
             }
@@ -5683,11 +5775,18 @@ impl State {
             && self.plays.borrow().picks.model.is_none()
     }
 
-    fn releases(&self, x: i32, y: i32) {
-        if self.pulls_list.take() {
-            KillTimer(self.window.get(), PULLS);
-            ReleaseCapture();
+    fn stop_list_pull(&self) {
+        if self.pulls_list.take() != list::Pull::Idle {
+            let window = self.window.get();
+            KillTimer(window, PULLS);
+            if GetCapture() == window {
+                ReleaseCapture();
+            }
         }
+    }
+
+    fn releases(&self, x: i32, y: i32) {
+        self.stop_list_pull();
         let is_let_go = self.images.zoom().is_let_go() || self.texts.table.is_let_go();
         if self.held.take().is_some() || is_let_go {
             ReleaseCapture();
@@ -5859,13 +5958,27 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             let lines = menus::text(state.texts.link().as_deref(), has_marked);
             state.asks_at(&lines, Under { x, y, above: y, least: 0 });
         }
-        MOUSE_MOVE if state.pulls_list.get() => {
+        WM_CAPTURECHANGED | WM_CANCELMODE if state.pulls_list.get() != list::Pull::Idle => {
+            state.stop_list_pull();
+            // SAFETY: Windows still handles cancellation of menus and other native controls.
+            return unsafe { DefWindowProcW(window, kind, word, long) };
+        }
+        MOUSE_MOVE if state.pulls_list.get() != list::Pull::Idle => {
+            let pull = state.pulls_list.get();
+            match pull.moved(y, word & 1 != 0) {
+                list::Pull::Idle => {
+                    state.stop_list_pull();
+                    return 0;
+                }
+                list::Pull::Pressed { .. } => return 0,
+                list::Pull::Dragging if pull != list::Pull::Dragging => {
+                    state.pulls_list.set(list::Pull::Dragging);
+                    rings(window, PULLS, PULLS_MS);
+                }
+                list::Pull::Dragging => {}
+            }
             let (list, line) = (state.places.get().list, state.letters.borrow().line);
-            if word & 1 == 0 {
-                state.releases(-1, -1); // it was let go elsewhere
-            } else if (list.top..list.bottom).contains(&y)
-                && state.list.drags(y, &inner(list, 1), line)
-            {
+            if (list.top..list.bottom).contains(&y) && state.list.drags(y, &inner(list, 1), line) {
                 state.lay_out();
             }
         }
@@ -5959,11 +6072,19 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         }
         TIMER if word == HINT => state.shows_hint(),
         TIMER if word == PULLS => {
+            // KillTimer does not remove a tick already in the message queue.
+            let pull = state.pulls_list.get();
+            if !pull.scrolls(GetCapture() == window, GetKeyState(VK_LBUTTON) < 0) {
+                if pull == list::Pull::Dragging {
+                    state.stop_list_pull();
+                }
+                return 0;
+            }
             let (list, line) = (state.places.get().list, state.letters.borrow().line);
             let mut at = Point::default();
-            GetCursorPos(&mut at);
-            ScreenToClient(window, &mut at);
-            if !(list.top..list.bottom).contains(&at.y)
+            if GetCursorPos(&mut at) != 0
+                && ScreenToClient(window, &mut at) != 0
+                && !(list.top..list.bottom).contains(&at.y)
                 && state.list.drags(at.y, &inner(list, 1), line)
             {
                 state.lay_out();
@@ -6042,6 +6163,82 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn placement_keeps_its_own_grid_until_both_tools_leave() {
+        for game in [Which::Anno117, Which::Anno1800] {
+            let visible =
+                |build, lay| State::visible_grid(Some(game), Some(Look::Slanted), build, lay);
+            assert_eq!(visible(true, false), None);
+            assert_eq!(visible(false, true), None);
+            assert_eq!(visible(true, true), None);
+            let grid = if game == Which::Anno117 { Look::Slanted } else { Look::Game };
+            assert_eq!(visible(false, false), Some(grid));
+        }
+    }
+
+    #[test]
+    fn noria_preview_is_local_to_the_shown_117_asset() {
+        let mut own = Object {
+            which: Which::Anno117,
+            lead: Lead::default(),
+            file: "test.CFG".into(),
+            is_shown: true,
+            why: String::new(),
+        };
+        let mut plays = Plays::default();
+        assert!(preview_groups(Some(&own), &plays).is_empty());
+        // Disjoint synthetic masks. The viewer receives the real options from the model.
+        plays.preview = vec![
+            PreviewGroup {
+                name: "Wheel motion".into(),
+                choices: vec![(1, "Positive rotation".into()), (2, "Negative rotation".into())],
+            },
+            PreviewGroup {
+                name: "Channel".into(),
+                choices: vec![(4, "Left".into()), (8, "Right".into())],
+            },
+        ];
+        let groups = preview_groups(Some(&own), &plays);
+        let choose = |index, bit, mask| preview_choice(groups, Some((index, bit)), mask);
+        let wheel = choose(0, 1, 0).unwrap();
+        let both = choose(1, 4, wheel).unwrap();
+        assert_eq!(both, 5);
+        let Some(Line::Inside(title, lines)) = menus::noria_preview(groups, both) else {
+            panic!("expected a preview menu");
+        };
+        assert_eq!(title, "Noria preview");
+        let marked: Vec<_> = lines
+            .iter()
+            .filter_map(|line| match line {
+                Line::Does { text, mark, .. } if !mark.is_empty() => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(marked, ["Wheel motion: Positive rotation", "Channel: Left"]);
+        assert!(matches!(lines.last(), Some(Line::Does { does: Does::NoriaPreview(None), .. })));
+        assert_eq!(choose(0, 2, both), Some(6));
+        assert_eq!(choose(1, 0, both), Some(1));
+        assert_eq!(choose(1, 1, both), None);
+        assert_eq!(choose(2, 2, both), None);
+        assert_eq!(preview_choice(groups, None, both), Some(0));
+        let saved = remembered(Picks { preview: both, level: Some(1), ..Picks::default() });
+        assert_eq!((saved.preview, saved.level), (0, Some(1)));
+        assert!(preview_groups(None, &plays).is_empty());
+        plays.picks.is_ruin = true;
+        assert!(preview_groups(Some(&own), &plays).is_empty());
+        plays.picks.is_ruin = false;
+        own.file = SCENE.into();
+        assert!(preview_groups(Some(&own), &plays).is_empty());
+        own.file = "test.cfg".into();
+        own.is_shown = false;
+        assert!(preview_groups(Some(&own), &plays).is_empty());
+        own.is_shown = true;
+        own.which = Which::Anno1800;
+        let other = preview_groups(Some(&own), &plays);
+        assert!(menus::noria_preview(other, both).is_none());
+        assert_eq!(preview_choice(other, Some((0, 1)), both), None);
+    }
 
     #[test]
     fn blender_stills_belong_to_one_asset_on_one_mounted_shelf() {

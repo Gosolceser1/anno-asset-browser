@@ -1,20 +1,37 @@
-# Developer tools
+# Build and test Anno Asset Browser
 
-None of these is part of the program for the user. Run them from the project root. The `.exe` files
-are built from `rust/`; of Python only `anno1800_radius_uncap.py` is left.
+For the Windows application, use the [release download](https://github.com/Gosolceser1/anno-asset-browser/releases/latest).
+The tools below are optional. They support archive inspection, performance measurements and visual tests.
+
+## Build the browser
+
+Use PowerShell from the repository root on Windows with a working Rust toolchain.
+Development builds were checked with Rust 1.101.0. Cargo uses the local workspace and cache in offline mode.
+
+```powershell
+$env:CARGO_TARGET_DIR = "$env:TEMP\anno-rust"
+cargo build --manifest-path rust/Cargo.toml --release --locked --offline -j 4 -p anno_app --bin anno_asset_browser
+& "$env:CARGO_TARGET_DIR\release\anno_asset_browser.exe" --version
+```
+
+Run the same executable without `--version` to open the browser. See the
+[manual](../../docs/shared/manual.md#for-developers) for the crate layout and the
+[migration checklist](../../docs/shared/plans/python-to-rust.md) for remaining comparisons.
 
 ## Download
 
-The programs themselves are not in the repository (a built program would stay in its history for good); they come with
-every release, as one zip: **[anno-dev-tools.zip](https://github.com/Gosolceser1/anno-asset-browser/releases/latest/download/anno-dev-tools.zip)**.
-Unpack it into your copy of the project, so that the programs lie in `tools/dev`; `DOWNLOAD.txt` in it says which commit they
-were built from. Or build them yourself (Rust 1.101, nothing is downloaded):
+Extract [anno-dev-tools.zip](https://github.com/Gosolceser1/anno-asset-browser/releases/latest/download/anno-dev-tools.zip)
+into the checkout so that the executables are in `tools/dev`. Check the source commit in
+`DOWNLOAD.txt` before using examples from a newer checkout.
+
+To build the research, comparison, screen and film tools locally, start at the repository root.
 
 ```powershell
-cd rust
+Push-Location rust
 $env:CARGO_TARGET_DIR = "$env:TEMP\anno-rust"
-cargo build --release --offline -p anno_research -p anno_bench -p anno_screen
-cargo build --release --offline -p anno_export --bin anno_film
+cargo build --release --locked --offline -j 4 -p anno_research -p anno_bench -p anno_screen
+cargo build --release --locked --offline -j 4 -p anno_export --bin anno_film
+Pop-Location
 ```
 
 In the zip: `anno_research.exe`, `anno_bench.exe`, `anno_film.exe`, `anno_screen.exe`, `quietly.exe`, `keep_working.exe` and this
@@ -24,8 +41,7 @@ job C17; build them from `rust/binja` and `rust/binja-host`); `anno_radius.exe` 
 never tried there). `anno_research.exe` looks for the games where Steam installs them by default; `--exe <file>` names
 another place.
 
-Each download reflects its release tag. Check its `DOWNLOAD.txt` before using examples
-from a newer checkout. All six tools in the zip accept `--help`, `-h` and `--version`
+All six tools in the ZIP accept `--help`, `-h` and `--version`
 as standalone queries. The version is the tool's Rust package version. Use the
 commit in `DOWNLOAD.txt` to identify the source. The viewer runs without the
 legacy `keep_working` hook.
@@ -173,6 +189,26 @@ with a base game asset, open a large mod and choose *Close mod preview* while
 it is loading. Wait past the usual loading time. The selected game, asset
 and page should still match the ones you started with. Repeat after the
 mod finishes loading to test restoration of the previous selection.
+
+### Testing a slow export
+
+A window tour normally waits up to 120 seconds for an action to finish.
+For a large model, put `timeout 300` on its own line immediately before
+the export. Queue any `answer` or `stop` instructions first. This example
+assumes you have opened a model and supplied the output path.
+
+```text
+answer Close
+timeout 300
+do Export GLB… @ all
+tells
+```
+
+The timeout accepts 1 to 3,600 whole seconds and applies to the next
+action only. It lets the tour continue as soon as the export finishes.
+A `wait` after the export adds a delay to the following step. It cannot
+extend the export deadline. Verify the file and check the export report
+for parts or effects the browser skipped.
 
 ### Checking command arguments and incomplete runs
 

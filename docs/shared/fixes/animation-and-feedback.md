@@ -480,7 +480,7 @@ Now it goes along: `Lamp::turns` and `Emitter::turns` (`rust/files`), applied in
 **Checked in the exe by the people chat (2026-12-27).** Difference 1 of section 6 is right for Anno 117 (`0x1404ef200` to `0x1404ef23b`: a piece is added in both cases) and written in `rust/files/src/people/movement.rs`; Anno 1800 adds nothing there (`0x141c18a33` jumps over it), so it is for 117 only. **Difference 2 is WRONG, do not build it:** the planner brings each heading into 0 to 2 pi before it compares (`0x1404ec62d` to `0x1404ec641`), and so does the end yaw (`0x144571303` on), so both are the same number and no extra turn arises; the comparison of short angles in our code gives the same. Only the 1 ms of difference 1 follows for walking in 117; speeds, corners and turns stay as they are. Still open: the arc itself (protected code; ours is that of 1800, INFERRED).
 
 Job line 112 (old manager plan): *Feedback movement planner for Anno 117: speeds, corners and turns come from 117's own movement values and planner; verify a walk against a separate calculation from the disassembly.* Read in the installed `Anno117.exe`
-(`390,386,168 B`, SHA-256 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`, identical to `tools/Anno117.exe`; same build as §12 of `feedback-actors-timing.md`). Every address below was found in that build. The code at and above `0x1478ed000` is protected and was NOT inspected; the two calls that go there are recorded as UNKNOWN below. Scratch scripts and extracted `.fc`/XML data are in `C:\Users\vadim\AppData\Local\Temp\opencode\ds\job37\plan112_117\` (outside the project); nothing in the project, tools or game data was changed.
+(`390,386,168 B`, SHA-256 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`, identical to `tools/Anno117.exe`; same build as §12 of `feedback-actors-timing.md`). Every address below was found in that build. The code at and above `0x1478ed000` is protected and was NOT inspected; the two calls that go there are recorded as UNKNOWN below. Scratch scripts and extracted `.fc`/XML data are in `%TEMP%\opencode\ds\job37\plan112_117\` (outside the project); nothing in the project, tools or game data was changed.
 
 ### Corrections to older 117 movement notes (PROVEN)
 
@@ -4292,7 +4292,7 @@ Walk speed factor in `0x143d618a0`: default `0.25`; if TrafficFeedbackUnit prope
 
 ### Scratch / cleanup
 
-Working files were under `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job216b\` (`fc/`, `wild/`, `xml/`, `configs_all.tsv`, `detail.txt`, scripts); large extracts (`fc/`, `wild/`, `xml/`) are deleted before finishing; this file (`answer.md`) is kept.
+Working files were under `%TEMP%\opencode\ds\data\job216b\` (`fc/`, `wild/`, `xml/`, `configs_all.tsv`, `detail.txt`, scripts); large extracts (`fc/`, `wild/`, `xml/`) are deleted before finishing; this file (`answer.md`) is kept.
 
 ### Job 216 — parent own piece: whether workers and animals know of each other (2026-12-30; both games, shipped data + today's exe below 117 boundary; PROVEN unless marked)
 
@@ -5901,14 +5901,14 @@ ANIMATION_TRANSFORM wobble number for cart/wheels: axis degrees (0.003491,0.0052
 - I did not run a live game/TTD; no radius field or wheel-radius consumer was found in `about`/`text "wheel"`/code searches — "exe reads no wheel radius" is supported by the code chain (rotation comes solely from keyframed RDM tracks) and by text search, not by a complete data-flow census of every exe instruction (UNKNOWN if some unrelated wheel asset uses a radius; none reachable from cart vtable).
 - Shipped wheel mesh radius **0.1044** world (0.16065 local; corrected 2026-12-30 refute A30) relies on UnitScaleFactor 0.5 scaling drawn size (`street_units.rs:4-7`, `0x140c0b39c`), which I read in short but did not trace every scale multiplication to the draw matrix; the exact world radius is INFERRED ±1.3×0.5.
 - The `0x141c8c220` formula numbers: I read short lines and constants; wobble signs/axis normalization checked in short, not by running the function.
-- Scratch files: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job231b\rdm_dump.py`, `rdm_angles.py`, `rdm_bounds.py`, `cfg_dump.py`, extracted cfgs/cfgs/rdms under `data\`.
+- Scratch files: `%TEMP%\opencode\ds\data\job231b\rdm_dump.py`, `rdm_angles.py`, `rdm_bounds.py`, `cfg_dump.py`, extracted cfgs/cfgs/rdms under `data\`.
 
 ### (d) Anno 117: the same three in its own exe (231C)
 
 
 Boundary: only `Anno117.exe` code below `0x1478ed000` was read and is cited. Every target at or above
 `0x1478ed000` is named as **protected — body NOT read / UNKNOWN**; no fact here rests on its bytes.
-Scratch: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job231c` (includes extracted 117 cart cfgs).
+Scratch: `%TEMP%\opencode\ds\data\job231c` (includes extracted 117 cart cfgs).
 Leads re-read today (2026-12-30) in the installed `Anno117.exe` unless marked otherwise.
 
 #### Short answer (letter by letter)

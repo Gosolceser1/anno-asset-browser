@@ -132,7 +132,6 @@ impl Scene {
         if let Some(show) = self.show.as_ref().filter(|_| self.opening.is_home()) {
             let gone = show.gone(now);
             (rumbles, apart) = (show.rumbles(gone), show.is_apart());
-            rumbles = show.sign(now).map_or(rumbles, |(_, hard)| hard.max(rumbles));
             // One thing goes on at a time, and an airship is louder than that.
             if rumbles > 0.0 && show.airship(show.nears(now)).is_none() {
                 let place = self.pieces.whole().middle();

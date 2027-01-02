@@ -22,9 +22,12 @@
 //!     key [ctrl+][alt+][shift+]<name>
 //!     sign <number>                 a click on the sign before the thing in that row of the list
 //!     pull <row> <row>              from the one to the other with the button down
+//!     jitter <row>                  press at its top, move up one pixel and release
 //!     wheel <picture or list> <notches>   turns the wheel there; tells the first row of the list
 //!     answer <button or path>       what the next question gets
 //!     wait <seconds>                before the next step
+//!     timeout <seconds>             allow 1..3600 whole seconds for the next step only
+//!                                   (default 120; put after any answer or stop steps)
 //!     stop <seconds>                presses Stop so long after the next job has begun
 //!     tells                         all that is to be seen
 //!     picture <name>                saves the picture
@@ -56,6 +59,7 @@ pub const TOUR: usize = 86; // the number of its timer
 const TICK_MS: u32 = 50;
 const QUIET: u32 = 5; // so many of them without news: the step is done
 const MOST: Duration = Duration::from_secs(120);
+const LONGEST: u64 = 3600;
 const MOST_LINES: usize = 40;
 const KEYS: [(&str, usize); 22] = [
     ("esc", 0x1B),
@@ -110,6 +114,8 @@ pub struct Toured {
     quiet: Cell<u32>,
     rests: Cell<u32>,
     begun: Cell<Option<Instant>>,
+    timeout: Cell<Option<Duration>>,
+    next_timeout: Cell<Option<Duration>>,
     before: RefCell<Stand>,
     menu: RefCell<Vec<(String, Does)>>,
     skipped: RefCell<BTreeSet<String>>,
@@ -118,6 +124,25 @@ pub struct Toured {
     /// "stop": so long after the next job began Stop is pressed, and since when that job runs.
     stops_after: Cell<Option<Duration>>,
     job_since: Cell<Option<Instant>>,
+}
+
+impl Toured {
+    fn allow_next(&self, value: &str) -> bool {
+        let seconds = value.parse::<u64>().ok().filter(|n| (1..=LONGEST).contains(n));
+        self.next_timeout.set(seconds.map(Duration::from_secs));
+        seconds.is_some()
+    }
+
+    fn begin_step(&self) {
+        self.timeout.set(self.next_timeout.take());
+        self.begun.set(None);
+    }
+
+    fn overdue(&self, elapsed: Duration) -> bool {
+        // A "wait" may take its own time on top; its ticks come late when the computer is busy.
+        let rest = Duration::from_millis(u64::from(self.rests.get()) * 2 * u64::from(TICK_MS));
+        elapsed > self.timeout.get().unwrap_or(MOST) + rest
+    }
 }
 
 fn kind(own: Kind) -> &'static str {
@@ -348,11 +373,16 @@ const VIEWER_NAMES: &[(&str, &str)] = &[
     ("Take apart", "Destruction"),
     ("Camera", "Camera moves"),
     ("Film camera in the effects", "Use cinematic camera for shows"),
-    ("In-game look", "Game materials"),
-    ("Game day", "Daylight"),
+    ("In-game look", "Lighting profile A"),
+    ("Game materials", "Lighting profile A"),
+    ("Plain materials", "Lighting profile B"),
+    ("Game day", "Day"),
+    ("Daylight", "Day"),
     ("Game dawn", "Dawn"),
     ("Game dusk", "Dusk"),
-    ("Game night", "Nighttime"),
+    ("Game night", "Night"),
+    ("Nighttime", "Night"),
+    ("Light settings…", "Lighting settings…"),
     ("Fix Sun Position", "Lock sun position"),
     ("With electricity (Anno 1800)", "Electricity (Anno 1800)"),
     ("Edge smoothing", "Anti-aliasing"),
@@ -457,6 +487,10 @@ const VIEWER_NAMES: &[(&str, &str)] = &[
 ];
 
 fn earlier(text: &str) -> impl Iterator<Item = &'static str> + '_ {
+    let text = match text.split_once(": ") {
+        Some((name @ ("Lighting profile A" | "Lighting profile B"), _)) => name,
+        _ => text,
+    };
     MENU_NAMES
         .iter()
         .chain(PAGE_NAMES)
@@ -467,6 +501,16 @@ fn earlier(text: &str) -> impl Iterator<Item = &'static str> + '_ {
 
 /// Preserve the variable part (asset name, variant number, etc.) on recorded tours.
 fn previous_label(text: &str) -> Option<String> {
+    if let Some((title, _)) = text.split_once(": ")
+        && matches!(title, "Lighting profile A" | "Lighting profile B")
+    {
+        return Some(title.to_string());
+    }
+    if let Some(("Switch to day" | "Switch to night", detail)) = text.split_once(" (")
+        && let Some(count) = detail.strip_suffix(" night-only lights and effects)")
+    {
+        return Some(format!("Night: {count} more fires and lamps"));
+    }
     if text.ends_with(" (V)") {
         if let Some(rest) = text.strip_prefix("Variant ") {
             return Some(format!("Look {rest}"));
@@ -540,9 +584,7 @@ impl State {
         let own = &self.toured;
         let began = own.begun.get().unwrap_or_else(Instant::now);
         own.begun.set(Some(began));
-        // A "wait" may take its own time on top; its ticks come late when the computer is busy.
-        let rest = Duration::from_millis(u64::from(own.rests.get()) * 2 * u64::from(TICK_MS));
-        let is_late = began.elapsed() > MOST + rest;
+        let is_late = own.overdue(began.elapsed());
         if let (Some(after), true) = (own.stops_after.get(), self.jobs.runs()) {
             let since = own.job_since.get().unwrap_or_else(Instant::now);
             own.job_since.set(Some(since));
@@ -573,7 +615,8 @@ impl State {
             } else {
                 what.join(", ")
             };
-            fails(&format!("it still works after {} s: {what}", MOST.as_secs()));
+            let seconds = own.timeout.get().unwrap_or(MOST).as_secs();
+            fails(&format!("it still works after {seconds} s: {what}"));
         } else if self.sees_model() && !own.is_asked.replace(true) {
             let _ = std::fs::remove_file(small());
             let _ = self.tell.send(Told::Keeps(small())); // gone only when all closes
@@ -583,7 +626,7 @@ impl State {
         own.is_asked.set(false);
         own.rests.set(0);
         own.quiet.set(0);
-        own.begun.set(None);
+        own.begin_step();
         let Some(step) = tour::next() else {
             KillTimer(self.window.get(), TOUR);
             tells(&format!("The tour is over, {} steps went wrong", tour::wrong()));
@@ -820,7 +863,8 @@ impl State {
                     mouse_says(to, LEFT_DOWN, 1 | held, place);
                     mouse_says(to, LEFT_UP, held, place);
                     if how == Some("twice") {
-                        mouse_says(to, DOUBLE_CLICK, 1, place);
+                        // The viewport counts consecutive releases itself (no CS_DBLCLKS).
+                        mouse_says(to, LEFT_DOWN, 1, place);
                         mouse_says(to, LEFT_UP, 0, place);
                     }
                 }
@@ -971,16 +1015,23 @@ impl State {
                 unsafe { SetKeyboardState(&all) };
                 posts(to, message, code, 0);
             }
-            "sign" | "pull" => {
+            "sign" | "pull" | "jitter" => {
                 let (from, to) = rest.split_once(' ').unwrap_or((rest, rest));
                 let (list, line) = (self.places.get().list, self.letters.borrow().line);
                 let number = |own: &str| own.parse::<i32>().unwrap_or(1).max(1) - 1;
                 let height = |own: &str| list.top + 1 + number(own) * (line + 1) + line / 2;
                 let x = if word == "sign" { list.left + 27 } else { (list.left + list.right) / 2 };
-                let to = height(to);
-                self.presses(x, height(from), false);
+                let (from, to) = if word == "jitter" {
+                    let edge = height(from) - line / 2;
+                    (edge, edge - 1)
+                } else {
+                    (height(from), height(to))
+                };
+                self.presses(x, from, false);
                 let place = |y: i32| (y as isize) << 16 | x as isize;
-                mouse_says(window, MOUSE_MOVE, 1, place(to - 1));
+                if word != "jitter" {
+                    mouse_says(window, MOUSE_MOVE, 1, place(to - 1));
+                }
                 mouse_says(window, MOUSE_MOVE, 1, place(to));
                 self.releases(x, to);
                 tells(&format!("  chosen: {}", self.list.picked().join(", ")));
@@ -1055,6 +1106,11 @@ impl State {
                 tells(&format!("  inside it is {} x {}", own.right, own.bottom));
             }
             "answer" => tour::answers(rest),
+            "timeout" => {
+                if !self.toured.allow_next(rest) {
+                    fails(&format!("timeout requires whole seconds from 1 to {LONGEST}"));
+                }
+            }
             "stop" => {
                 let seconds = rest.parse::<f64>().unwrap_or(1.0);
                 self.toured.stops_after.set(Some(Duration::from_secs_f64(seconds)));
@@ -1126,6 +1182,38 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_export_gets_one_longer_step_without_extending_later_stalls() {
+        let tour = Toured::default();
+        let tavern = Duration::from_millis(134_558);
+        assert!(tour.allow_next("300"));
+        assert!(tour.overdue(tavern));
+        tour.begin_step();
+        assert!(!tour.overdue(tavern));
+        assert!(!tour.overdue(Duration::from_secs(300)));
+        assert!(tour.overdue(Duration::from_secs(301)));
+        tour.begin_step();
+        assert!(tour.overdue(tavern));
+        assert!(!tour.overdue(MOST));
+    }
+
+    #[test]
+    fn invalid_timeouts_leave_the_next_step_at_default_and_wait_and_stop_are_independent() {
+        let tour = Toured::default();
+        for bad in ["", "0", "-2", "1.5", "inf", "NaN", "3601", "18446744073709551616"] {
+            assert!(!tour.allow_next(bad));
+            tour.begin_step();
+            assert_eq!(tour.timeout.get(), None);
+        }
+        tour.stops_after.set(Some(Duration::from_secs(4)));
+        assert!(tour.allow_next("3600"));
+        tour.begin_step();
+        tour.rests.set(20);
+        assert!(!tour.overdue(Duration::from_secs(3602)));
+        assert!(tour.overdue(Duration::from_secs(3603)));
+        assert_eq!(tour.stops_after.get(), Some(Duration::from_secs(4)));
+    }
 
     #[test]
     fn keys_have_names() {

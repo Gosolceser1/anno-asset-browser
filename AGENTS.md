@@ -331,7 +331,7 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
     builds, numbers and installs the versions, and keeps this order. The `checks` helper reads every branch before it is merged (what
     the diff does, section 2, both games) and measures; it changes no file of the others.
   - **The tools are not in a worktree** (the games' programs and what is built from our sources stay outside the repository): call
-    them with the main folder's full path, `C:/Users/vadim/Desktop/anno-rda-extract/tools/dev/anno_research.exe`,
+    them with the main folder's full path, `<main checkout>/tools/dev/anno_research.exe`,
     `.../tools/dev/quietly.exe`, `.../tools/dev/bn.exe`; they find the rest by themselves. Where this file writes `tools/dev/...`, a
     helper writes that full path.
   - **Never idle.** A helper goes through its jobs in order without asking. A waiting build or picture runs in the background, and
@@ -371,7 +371,7 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   - its scratch folder in Temp, **at most 15 GB**, with four folders and nothing loose beside them: `target` (the ONE build cache),
     `pictures` (deleted when looked at; what proves something stays as one small PNG, never `.tga`), `logs` (a run overwrites its log),
     `data` (code dumps, unpacked game files, the program's own cache for runs without a window; gone when the question is answered);
-  - `C:/Users/vadim/.claude/projects/C--Users-vadim-Desktop-anno-rda-extract/chats/<mail name>/` for what must not be lost and is no
+  - `%USERPROFILE%/.claude/projects/<project-key>/chats/<mail name>/` for what must not be lost and is no
     source: `tools` (scripts), `tours`, `notes`. The main chat, which installs, has `backups` there too (the programs installed before).
   **Our tests keep out of the user's store of built shaders** (found 2026-12-29: the graphics driver's store was full, and every
   picture of ours pushed the user's shaders out, so his program built them anew at the next opening). What draws through `quietly`

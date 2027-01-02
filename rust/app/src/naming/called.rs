@@ -74,11 +74,121 @@ impl Object {
 /// The names in one model.
 pub struct Called {
     said: Vec<Said>,
+    meshes: Vec<MeshLabel>,
+    piece_count: usize,
     pub surface: Surface,
     pub object: Object,
     pub people: Option<Arc<People>>,
     /// Whether a flat part under it is its ground.
     pub on_land: bool,
+}
+
+#[derive(Default)]
+struct MeshLabel {
+    raw: String,
+    title: String,
+}
+
+// Keep identifiers (including numeric suffixes) intact. Never infer anatomy from
+// texture, material, position or the order of disconnected components.
+fn readable_mesh(raw: &str) -> String {
+    let name = raw.replace('_', " ").split_whitespace().collect::<Vec<_>>().join(" ");
+    let descriptive = name.split_whitespace().any(|word| {
+        let stem =
+            word.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.').to_ascii_lowercase();
+        stem.chars().any(char::is_alphabetic)
+            && !words::fits_anything(&stem)
+            && !matches!(
+                stem.as_str(),
+                "mesh"
+                    | "object"
+                    | "poly"
+                    | "model"
+                    | "shape"
+                    | "default"
+                    | "geometry"
+                    | "lod"
+                    | "unnamed"
+            )
+    });
+    if !descriptive {
+        return String::new();
+    }
+    let mut chars = name.chars();
+    chars.next().map(|first| first.to_uppercase().to_string() + chars.as_str()).unwrap_or_default()
+}
+
+fn labels(
+    names: &[String],
+    records: &[std::ops::Range<u32>],
+    pieces: &[u32],
+    count: usize,
+    portrait: bool,
+) -> Vec<MeshLabel> {
+    if records.len() != names.len() {
+        return vec![];
+    }
+    // Hide a shared textual model suffix only when every portrait record still
+    // has its own descriptive stem. The card retains the complete source name.
+    let suffix = names
+        .first()
+        .filter(|_| portrait && names.len() > 1)
+        .and_then(|first| {
+            first.match_indices('_').map(|(i, _)| &first[i..]).find(|suffix| {
+                suffix.chars().any(char::is_alphabetic)
+                    && names.iter().all(|name| {
+                        name.strip_suffix(*suffix)
+                            .is_some_and(|stem| !readable_mesh(stem).is_empty())
+                    })
+            })
+        })
+        .unwrap_or("");
+    let mut titles: Vec<_> = (0..count).map(|_| MeshLabel::default()).collect();
+    let mut owners = vec![None; count];
+    let mut end = 0;
+    for (at, record) in records.iter().enumerate() {
+        if record.start != end || record.is_empty() {
+            return vec![];
+        }
+        end = record.end;
+        let Some(ids) = pieces.get(record.start as usize..end as usize) else { return vec![] };
+        let full = ids.iter().all(|id| *id == ids[0]);
+        for &id in ids {
+            let Some(owner) = owners.get_mut(id as usize) else { return vec![] };
+            if *owner == Some(at) {
+                continue;
+            }
+            let mixed = owner.replace(at).is_some();
+            let label = &mut titles[id as usize];
+            if mixed {
+                *label = MeshLabel::default();
+                continue;
+            }
+            label.raw = names[at].clone();
+            let name = readable_mesh(label.raw.strip_suffix(suffix).unwrap_or(&label.raw));
+            if full && !name.is_empty() {
+                label.title = short(&name);
+            } else if portrait {
+                label.title = format!("Part {}", id + 1);
+                if !name.is_empty() {
+                    label.title += &format!(" · {}", short(&name));
+                }
+            }
+        }
+    }
+    if end as usize != pieces.len() {
+        return vec![];
+    }
+    let mut counts = std::collections::HashMap::new();
+    for label in &titles {
+        *counts.entry(label.title.clone()).or_insert(0usize) += 1;
+    }
+    for (i, label) in titles.iter_mut().enumerate() {
+        if !label.title.is_empty() && counts[&label.title] > 1 {
+            label.title.push_str(&format!(" · {}", i + 1));
+        }
+    }
+    titles
 }
 
 fn stem(path: &str) -> String {
@@ -179,7 +289,40 @@ impl Called {
         let none = String::new();
         let path = |at: usize| files.get(at).unwrap_or(&none);
         let said = looks.iter().enumerate().map(|(at, own)| said(own, path(at))).collect();
-        Self { said, surface, object, people: None, on_land: true }
+        Self {
+            said,
+            surface,
+            object,
+            people: None,
+            on_land: true,
+            meshes: Vec::new(),
+            piece_count: 0,
+        }
+    }
+
+    /// Build once per opened model. A piece may span several records, and one
+    /// record can split into multiple pieces. Only a unique source can name it.
+    pub fn index_meshes(&mut self, model: &crate::model::Model, split: &Split) {
+        self.piece_count = split.boxes.len();
+        self.meshes = labels(
+            &model.record_names,
+            &model.records,
+            &split.piece_of,
+            self.piece_count,
+            model.plays.portrait,
+        );
+    }
+
+    pub fn mesh(&self, pieces: &[usize]) -> Option<&str> {
+        let [piece] = pieces else { return None };
+        let raw = &self.meshes.get(*piece)?.raw;
+        (!raw.is_empty()).then_some(raw.as_str())
+    }
+
+    pub fn mesh_title(&self, pieces: &[usize]) -> Option<&str> {
+        let [piece] = pieces else { return None };
+        let name = &self.meshes.get(*piece)?.title;
+        (!name.is_empty()).then_some(name.as_str())
     }
 
     fn most_by<'a>(&'a self, pieces: &[usize], name: impl Fn(&'a Said) -> &'a str) -> &'a str {
@@ -343,6 +486,11 @@ impl Called {
     pub fn title(&self, split: &Split, plan: &Plan, key: Key) -> String {
         let pieces = plan.pieces_of(key);
         let (part, unit) = key;
+        if !(unit.is_some() && plan.is_by_floor())
+            && let Some(title) = self.mesh_title(&pieces)
+        {
+            return title.to_owned();
+        }
         let Some(unit) = unit else {
             let file = self.file_of(&pieces);
             let title = self.said_by_file(file);
@@ -381,7 +529,19 @@ impl Called {
 
     /// What a small thing of *material* on *pieces* is called: a man, a tree or a barrel after
     /// its own file, a bit of them after what it is made of.
-    pub fn title_on(&self, material: usize, pieces: &[usize]) -> String {
+    pub fn title_on(
+        &self,
+        material: usize,
+        pieces: &[usize],
+        number: usize,
+        split: &Split,
+    ) -> String {
+        if let Some(index) = number.checked_sub(self.piece_count)
+            && let Some(thing) = split.things.get(index)
+            && let Some(title) = self.mesh_title(&[thing.piece])
+        {
+            return format!("Detail {} · {title}", index + 1);
+        }
         let own = &self.said[material];
         let file = self.file_of(pieces);
         if !own.file.is_empty() && own.file != file {
@@ -393,6 +553,9 @@ impl Called {
     /// What one *piece* of the floor or part *pieces* is called: after its own file or its
     /// material.
     pub fn title_of_piece(&self, piece: usize, pieces: &[usize]) -> String {
+        if let Some(title) = self.mesh_title(&[piece]) {
+            return title.to_owned();
+        }
         let file = self.file_of(&[piece]);
         if file != self.file_of(pieces) {
             return self.title_of_file(file);
@@ -481,6 +644,41 @@ impl Called {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mesh_names_follow_only_proven_records() {
+        let names = ["head_01_actor_001", "eyes_02", "eyes_02", "Mesh.005", ""].map(String::from);
+        let ranges = [0..2, 2..3, 3..4, 4..5, 5..6];
+        let ids = [0, 0, 1, 2, 3, 4];
+        let own = labels(&names, &ranges, &ids, 5, true);
+        assert_eq!(own[0].raw, names[0]);
+        assert_eq!(own[0].title, "Head 01 actor 001");
+        let distinct = labels(
+            &["eyes_02_actor_001".into(), "head_01_actor_001".into()],
+            &[0..1, 1..2],
+            &[0, 1],
+            2,
+            true,
+        );
+        assert_eq!(distinct[1].title, "Head 01");
+        assert_eq!(distinct[1].raw, "head_01_actor_001");
+        assert_eq!(own[1].title, "Eyes 02 · 2");
+        assert_eq!(own[2].title, "Eyes 02 · 3");
+        assert_eq!(own[3].title, "Part 4");
+        assert_eq!(own[4].title, "Part 5");
+        assert!(labels(&names, &ranges, &ids, 5, false)[3].title.is_empty());
+        assert!(labels(&names, &ranges, &ids[..5], 5, true).is_empty());
+        assert!(labels(&names, &ranges[..4], &ids, 5, true).is_empty());
+    }
+
+    #[test]
+    fn partial_mesh_is_a_section_and_mixed_sources_do_not_get_a_false_name() {
+        let names = ["wheel_04", "axle"].map(String::from);
+        let own = labels(&names, &[0..3, 3..4], &[0, 1, 2, 2], 3, true);
+        assert_eq!(own[0].title, "Part 1 · Wheel 04");
+        assert_eq!(own[1].title, "Part 2 · Wheel 04");
+        assert!(own[2].title.is_empty() && own[2].raw.is_empty());
+    }
 
     #[test]
     fn a_name_is_without_its_shader_and_its_number() {

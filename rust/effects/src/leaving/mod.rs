@@ -115,7 +115,7 @@ impl Core {
         let [x, _, z] = plus(self.block.middle(), way);
         let [wide, _, deep] = self.block.halves(turn);
         let (hard, place) = (hard * self.weight, [x, self.scene.ground, z]);
-        Landing { at, hard, place, half: [wide, deep], dusty, way: None }
+        Landing { contact: None, at, hard, place, half: [wide, deep], dusty, way: None }
     }
 
     /// 0 to 1: how much it goes with the ground, on which it stands or lies.

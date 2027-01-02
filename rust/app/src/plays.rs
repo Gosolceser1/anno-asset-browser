@@ -31,6 +31,8 @@ use crate::window::say;
 /// What the user picked for the object on show; None: as the game has it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Picks {
+    /// Visibility conditions explicitly selected for this preview.
+    pub preview: u32,
     pub sequence: Option<i64>,
     /// A number for `People::state_name`.
     pub state: Option<i64>,
@@ -108,8 +110,80 @@ pub struct Timing {
     pub is_looped: bool,
 }
 
+/// Alternatives for inspecting the same object. The viewer does not choose a
+/// connector cell or a wheel direction for an object outside a game session.
+#[derive(Clone, Debug)]
+pub struct PreviewGroup {
+    pub name: String,
+    pub choices: Vec<(u32, String)>,
+}
+
+impl PreviewGroup {
+    pub fn select(&self, previous: u32, bit: u32) -> u32 {
+        let mask = self.choices.iter().fold(0, |mask, item| mask | item.0);
+        let selected = self.choices.iter().find(|item| item.0 == bit);
+        (previous & !mask) | selected.map_or(0, |item| item.0)
+    }
+
+    /// Only expose conditions which the root actually uses. See the two
+    /// Noria writers in ANNO117-OBJECT-CONDITION-BITS.md. Check the rotation
+    /// recorded in the model itself, since a mod can change it.
+    pub fn noria(
+        game: &Game,
+        cfg: &str,
+        template: Option<&str>,
+        root: &Node,
+    ) -> Result<Vec<Self>, String> {
+        if game.which != Which::Anno117 || template != Some("AqueductProducer") {
+            return Ok(Vec::new());
+        }
+        let markers = Markers::read(cfg, game);
+        let has = |name: &str| markers.boxes.iter().any(|marker| marker.name == name);
+        if !has("aqueduct_connector") || !has("waterwheel") {
+            return Ok(Vec::new());
+        }
+        let mut wheel = Vec::new();
+        for id in ["common07", "common08"] {
+            let bit = game.condition_117(id)?;
+            let speed = root
+                .entries("models", "MODEL")
+                .find(|entry| entry.need() == bit)
+                .and_then(|entry| entry.child("transformer"))
+                .and_then(|steps| {
+                    steps.children.iter().find(|step| step.is_type("ANIMATION_TRANSFORM"))
+                })
+                .and_then(|step| step.number("rotationspeed"));
+            if let Some(speed) = speed.filter(|s| s.is_finite() && *s != 0.0) {
+                let name = if speed > 0.0 { "Positive rotation" } else { "Negative rotation" };
+                wheel.push((bit, name.to_owned()));
+            }
+        }
+        let mut channel = Vec::new();
+        for (id, name) in [("common11", "Left"), ("common10", "Middle"), ("common09", "Right")] {
+            let bit = game.condition_117(id)?;
+            if root.entries("files", "FILE").any(|entry| entry.need() == bit) {
+                channel.push((bit, name.to_owned()));
+            }
+        }
+        let mut mask = 0;
+        for &(bit, _) in wheel.iter().chain(&channel) {
+            if bit & mask != 0 {
+                return Err(format!("Ambiguous render conditions for {cfg}"));
+            }
+            mask |= bit;
+        }
+        Ok([("Wheel motion", wheel), ("Channel", channel)]
+            .into_iter()
+            .filter(|(_, choices)| !choices.is_empty())
+            .map(|(name, choices)| Self { name: name.into(), choices })
+            .collect())
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Plays {
+    pub portrait: bool,
+    pub preview: Vec<PreviewGroup>,
     /// Manual scene connectivity, recomputed on the scene reader thread.
     pub rails: Option<String>,
     /// Empty: there is nothing to choose between.
@@ -181,7 +255,12 @@ impl Plays {
         reads: &mut Reads,
     ) -> Self {
         let picks = Picks { before: None, ..opening.picks }; // the next choice begins anew
-        let mut own = Self { picks, ..Self::default() };
+        let mut own = Self {
+            picks,
+            portrait: opening.portrait,
+            preview: opening.preview.clone(),
+            ..Self::default()
+        };
         let (movers, any) = files(cfg, found, moves);
         let timed = with_mounted(movers, found, |_| true);
         let has_people = !found.people.is_empty();
@@ -773,6 +852,101 @@ mod tests {
     use anno_files::parts::Timed;
 
     use super::*;
+
+    #[test]
+    fn noria_preview_changes_only_one_group() {
+        let channel = PreviewGroup {
+            name: "Channel".into(),
+            choices: vec![(1, "Left".into()), (2, "Middle".into()), (4, "Right".into())],
+        };
+        assert_eq!(channel.select(8, 1), 9);
+        assert_eq!(channel.select(9, 2), 10);
+        assert_eq!(channel.select(10, 0), 8);
+        assert_eq!(channel.select(10, 3), 8);
+        assert_eq!(channel.select(10, 16), 8);
+    }
+
+    #[test]
+    #[ignore = "installed games in ANNO_GAMES, optionally an Azure ZIP in ANNO_NORIA_MOD"]
+    fn noria_preview_uses_only_the_selected_objects_authored_groups() {
+        use anno_files::catalogue::Catalogue;
+        use anno_files::parts::{Around, Wish, preview_117};
+
+        let base = concat!(
+            "data/dlc03/graphics/roman_egypt/infrastructure/aqueducts/",
+            "water_source/water_source.cfg"
+        );
+        let mut checked = false;
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            if game.which == Which::Anno1800 {
+                let none =
+                    PreviewGroup::noria(&game, base, Some("AqueductProducer"), &Node::default());
+                assert!(none.unwrap().is_empty());
+                assert!(game.condition_117("common07").is_err());
+                continue;
+            }
+            let check = |game: &Game, cfg: &str| {
+                let catalogue = Catalogue::read(game).unwrap();
+                let read = |preview| {
+                    crate::cast::picked(
+                        cfg,
+                        game,
+                        &catalogue,
+                        Picks { preview, ..Picks::default() },
+                    )
+                };
+                let usual = read(0);
+                let [wheel, channel] = &usual.preview[..] else {
+                    panic!("{} {:?}", cfg, usual.preview)
+                };
+                assert_eq!((wheel.choices.len(), channel.choices.len()), (2, 3));
+                let load = |bits| {
+                    let opening = read(bits);
+                    let play = Play { sequence: opening.starts, ..Play::default() };
+                    let wish = Wish { play, variant: 0, ground: 0.0, random: &|| 0 };
+                    preview_117(cfg, &Around::default(), &wish, game, opening.picks.preview)
+                };
+                let original = load(0);
+                let bytes = game.bytes(&game.loaded_cfg(cfg)).unwrap();
+                let root = Node::read(&String::from_utf8_lossy(&bytes));
+                let child = |bit| {
+                    let file =
+                        root.entries("files", "FILE").find(|item| item.need() == bit).unwrap();
+                    game.loaded_cfg(file.value("filename"))
+                };
+                for &(second, _) in &channel.choices {
+                    let parts = load(second);
+                    let expected = child(second);
+                    assert!(parts.all.iter().any(|part| part.cfg == expected));
+                    assert_eq!(parts.hidden, 4);
+                }
+                for &(first, _) in &wheel.choices {
+                    let alone = load(first);
+                    assert_eq!(alone.hidden, 4);
+                    assert!(alone.all.iter().any(|part| !part.turns.is_empty()));
+                    for &(second, _) in &channel.choices {
+                        let parts = load(first | second);
+                        let expected = child(second);
+                        assert!(parts.all.iter().any(|part| part.cfg == expected));
+                        assert!(parts.missing.is_empty());
+                        assert_eq!(parts.hidden, 3);
+                        assert!(parts.all.iter().any(|part| !part.turns.is_empty()));
+                    }
+                }
+                assert_eq!(load(0).hidden, original.hidden);
+                assert_eq!(read(u32::MAX).picks.preview, 0);
+                eprintln!("{cfg} {:?}, {} hidden at reset", usual.preview, original.hidden);
+            };
+            check(&game, base);
+            if let Some(path) = std::env::var_os("ANNO_NORIA_MOD") {
+                let game = Game::open_with(folder.as_ref(), &[path.into()]).unwrap();
+                check(&game, "data/azure_ornaments/modgraphics/v1135/noria_floodplain_1cell.cfg");
+            }
+            checked = true;
+        }
+        assert!(checked);
+    }
 
     #[test]
     fn models_that_share_a_mesh_say_what_they_are() {

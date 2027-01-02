@@ -284,6 +284,9 @@ Entries of the .cfg that wait for each state; one can wait for several.
   `GlobalBalancing` +0xDC: Irrigated `0x14373fea0` (at `0x14374031d`, property 0x193 of an object), Common09 to Common11 `0x143668c20`,
   the four effects `0x143380820`, Common07 and Common08 `0x142c929b0`, NoInhabitants `0x143c96fa0`, `0x143ca4c20`, `0x143cb6d80`,
   `0x143d67630`; by number from data `0x142dc6720`, `0x143700ce0`, `0x143709b10`.
+  **Common07–11 writers confirmed 2027-01-02, Drawing (Codex desktop, user label
+  Astra Extra High, runtime GPT-6 family, effort unknown).** See Noria below for
+  both calculations and missing inputs. Other entries in this list not rechecked.
 - NOT FOUND: who raises `SkyDay` (no reader of +0x11C among the users of `GlobalBalancing`), and what makes a tile of an
   irrigation channel `Irrigated`.
 - **Ground decal bits are only cleared (installed exe, 2026-12-26; checked in the exe by Claude).** `0x14375ccd0` at `0x14375d25a` reads
@@ -3798,6 +3801,153 @@ Route candidates (shared 0x143541690): straight/length weights from MeshGraphSty
 - `assets.xml` (53,140 assets): 90 MeshGraphStyle elements — kinds MilitaryWall 31, Street 22, Hedge 17, Canal 4, AqueductConnector 3, AqueductDistributor 2 + 1 WithIrrigationSource, AqueductProducerSlot 2 + AqueductProducer 1; templates `ConstructionMode`: Aqueduct 1 (`AqueductConnector`), Hedge 1, Canal 3 (`Canal`, `Canal-Copy`, unused `Sewer`), Street 1, Polygon 2; MilitaryWall/MilitaryGate templates MGT Wall, Hedge MGT Hedge, Canal and unused Sewer MGT Canal, Street default Street.
 - Aqueduct: `AqueductConnector` 3 assets `149792,19723,29525` (+ BaseAssetGUID MaxGround `149793,81354,82038`), folders `aqueduct_minground`/`aqueduct_maxground`, each with base + skin `152965` `cdlc02` folder; `AqueductSegment` blocks on 6 assets: min 2.8/4.3, max 5/6, diff 2, source-connection 4/5, slope 2.5/0, arch 2.5/1.25; 149792→dist 149794/src 149791, 19723→19753/19691, 29525→29526/29524. `TileSetCfgFolder` cfgs: minground 7 (`02,05,10,14,20,28_straight`, `42_diagonal_not_in_use`), maxground 9 (same straights + `90deg_corner_pillar_01`, `column_cover_01`), plus `.rdm` for diagonal 14/28/42 (no base `.cfg` for diagonal 14/28); no `*_building_connector.cfg` in aqueduct folders. **[Job 267, 2026-12-31: confirmed minground 7/maxground 9 (+skin 152965 copies); minground 42 = `*_diagonal_not_in_use.cfg`, maxground 42 = `*_straight_not_in_use.cfg`; 90deg_corner_pillar_01/column_cover_01/42_not_in_use do not match 26-suffix loader (gates via AqueductConfig NodeAssetConfig, spawner NOT FOUND); slot 1 Aqueduct strongly inferred (loader mask allows only suffix 0 `_straight.cfg`, row+0xf=1 y-height key, water flag); see Job 267 in ground-water-and-placement.md.]**
 - Aqueduct connectors/feature: `.ifo` dummies `aqueduct_connector` in `water_distribution_tower_basin.ifo` line 57 and `water_source.ifo`; asset 20837 AqueductConfig NodeAssetConfig cfgs as above; AqueductProducer 149791 (`Aqueduct Egyptian Basin`) has `WaterVolumeSupply 100`, `SpawnConnectorTowerOnMaxHeight 1`, `SetWaterWheelRenderConditions 1`, `TileConnector.UseRenderConditionsToHandleConnectorOffsets 1`, model `data/dlc03/graphics/roman_egypt/infrastructure/aqueducts/water_source/water_source.cfg` with `water_wheel_01`/`water_wheel_01_parts`; icon `icon_3d_noria_waterwheel.png`; AqueductFeature template `EnableHeightNumbers 1`; `ShowBuildProblemsInWorld` lists 8 problems (above).
+
+#### Noria, visibility before particle rendering
+
+Drawing (Codex desktop, user label Astra Extra High, runtime GPT-6 family,
+effort unknown), confirmed 2027-01-02. The AqueductProducer 149791 fields and
+model path in the preceding entry agree with installed assets.xml:1712224–1712328.
+No recheck of the other objects in that entry. The following executable readers
+are unused by the viewer. Find them again by their respective Boolean tag strings.
+
+1. **PROVEN settings.** Only 149791 sets SetWaterWheelRenderConditions in
+   installed assets.xml. In the AqueductProducer reader `0x142a62080`, the
+   reference at `0x142a6213a` leads to the +0x1c destination at `0x142a6214a`
+   and Boolean read at `0x142a6215e`. Three assets including 149791 set
+   UseRenderConditionsToHandleConnectorOffsets. TileConnector reader
+   `0x14287a210` names that field at `0x14287a546`, addresses +0x28 at
+   `0x14287a559` and calls the Boolean reader at `0x14287a567`. Neither
+   Boolean by itself specifies which side or which wheel motion to display.
+2. **PROVEN asset structure.** In the data-side water_source.cfg above, both
+   water_wheel_01 MODEL entries have VISIBILITY_TRANSFORM masks, respectively
+   2048 and 4096. Three independently gated FILEs water_source_main_left,
+   _middle and _right require 32768, 16384 and 8192. Each child contains a
+   nori_building and a noria_water model in the matching variant. The socket
+   and six root PARTICLE entries have no such gate. The wheel stands at
+   (3.5027668, 2.5609195, 0). Stream 04 starts at (3.3222456, 5.325965,
+   −0.0540905), with local Y between −0.03333 and 0.08334 in the decoded RDP
+   ticks. It is a root effect with no joint attachment. Raising and lowering
+   all effects to the visible socket would discard the authored positions.
+3. **PROVEN viewer split.** Run `cargo test -p anno_files noria_channels --
+   --ignored --nocapture` with Anno 117 and Roman Egypt in ANNO_GAMES.
+   The test reads the sequence and masks from the CFG. With sequence 100691457
+   and zero placed bits, parts::whole loads the shared root, returns one merged
+   part and hides five entries. Supplying each wheel mask OR each channel mask
+   gives three parts and three hidden entries in all six controls. The expected
+   channel and a turning wheel appear. The six source emitters compare equal
+   across the seven runs and all have readable nonempty RDP ticks. Shared
+   geometry includes merged prop effects, so match by original particle file
+   as well as loaded CFG. These combinations are diagnostic inputs only.
+4. **Separate mod control.** A scratch Rust Game::open_with probe mounted
+   the Azure ZIP and requested data/azure_ornaments/modgraphics/v1135/
+   noria_floodplain_1cell.cfg with the same sequence. Zero bits gave 14 parts,
+   five hidden, 30 effects and zero missing. Each single mask added one part.
+   Pairing the middle bit with each wheel separately gave 16 parts, three
+   hidden, 30 effects and zero missing. The mod uses an unmerged root. Main
+   independently reported equal source CFG hashes and both flags enabled in
+   the mod asset. Those two comparisons were not repeated by Drawing.
+
+**MISSING / UNKNOWN.** The first reproduced failure is missing selection
+before parts.rs tests visibility. The socket is already visible, so a fallback
+for objects with no visible parts cannot resolve the two other groups.
+The placement writer that selects the wheel and connector bits, connection
+offsets and detached object's initial state remain open. No frame capture
+or active placement state was read. These CPU tests cannot identify a valid
+default pair, establish GPU water shading, or justify a particle offset.
+
+#### Noria, what raises the five conditions
+
+Drawing (Codex desktop, user label Astra Extra High, runtime GPT-6 family,
+effort unknown), confirmed 2027-01-02. PROVEN static writer paths in Anno 117.
+The viewer does not run either writer. All masks below come from installed
+properties.xml:3405–3409 RenderConditionIDs Common07 through Common11 = 12
+through 16. The asset override at assets.xml:177439 changes only two other
+entries. The writers use `1 << ((id - 1) & 31)` with IDs read through
+`[0x14746f618]` at offsets +0x108, +0x10c, +0x110, +0x114 and +0x118,
+respectively. Re-find the global by these five loads across the two functions
+below. Both request component 403 (`BA 93 01 00 00`, virtual slot 2) and
+change its +0x14 mask, retaining unrelated bits.
+
+The angle calculations below use single-precision radians. Define unit(v)
+as v times the reciprocal of its Euclidean length if positive, else (0,0).
+For an angle a, take fmod(a, 6.28318548), add 6.28318548 if negative,
+and map an added result equal to the period back to zero. Call this wrap(a).
+A(v) = wrap(atan2(v.z, v.x)). Delta(a,b) = wrap(a − b), then subtract
+6.28318548 if the result is at least 3.14159274. Confirmed the atan2
+argument order by running `0x140526cd0` (the two-argument call before
+fmodf in both paths) with xmm0=1, xmm1=0, result 1.5707964.
+
+1. **Wheel.** Search for `waterwheel` at `0x142c92a9f`. Its enclosing
+   `0x142c929b0` is called at `0x142c92567` for event numbers 0, 4, 7
+   (jump table at `0x142c925ac`). The lookup at `0x142c92a1b` calls
+   `0x1429f6890`, which loads property 357 at `0x1429f68a3`. The
+   AqueductProducer registration at `0x143adc81b–0x143adc836` pairs that
+   number with the literal name. The writer requires the property's +0x1c
+   byte, a non-null result from the lookup at `0x142c92a33` with +0x65
+   enabled, and an object +0x88 resource. The named marker lookup at
+   `0x142c92add` must return a nonempty list. Missing these inputs skips
+   the calculation.
+   * At `0x142c92b20`, helper `0x142cd7850` samples at the first
+     marker's transformed XZ. It can return a vector and set result +8 to
+     one, including for a zero vector (`0x142cd7cb4–0x142cd7ccf`),
+     or clear +8 (`0x142cd7cd6`). Only the latter **returned** state
+     takes the Common07 branch directly (`0x142c92b25–0x142c92b4e`).
+   * Otherwise set u = unit(marker XZ − object XZ at +0x9c/+0xa4).
+     At `0x142c92bce–0x142c92c87`, d = Delta(A(u + sample), A(u)).
+     Negative selects Common07, nonnegative selects Common08. The paired
+     set and clear stores at `0x142c92cc9`, `0x142c92cf8` or
+     `0x142c92c92`, `0x142c92cbe` only run when a bit changes.
+2. **Channel.** Find `0x143668c20` via the three consecutive global fields
+   +0x110/114/118 and the octant helper below. The event filter in
+   `0x143667360` calls it at `0x1436673ad` for 0, 4, 6, 7. Its lookup
+   at `0x143668c46` jumps through a protected part. The returned +0x28
+   gate at `0x143668c57` agrees with the TileConnector reader, but that
+   getter's internal mapping is unverified. The writer scans +0x10 for the
+   first set bit among 0..4. No bit means return. The selected list comes
+   from `0x1436674d0` at `0x143668ce1`. Empty list branches at
+   `0x143668ced` to clear all three bits at `0x1436690c7`,
+   `0x1436690f6` and `0x143669128`.
+   * Otherwise v = (first cell X + 0.5, first cell Z + 0.5) − object XZ.
+     At `0x143668e17` the helper `0x142266620` computes
+     `trunc((A(v) + 0.392699093) / 0.785398185) % 8`. Find it by the
+     consecutive add and divide of these constants. Controlled runs for
+     0, 0.4, 3.1415927 and 6.2 returned 0, 1, 4 and 0. The octant
+     indexes eight float XZ direction pairs from `0x146328fc0` and
+     `0x1463293c0`, loaded at `0x143668de0` and `0x143668dee`.
+   * At `0x143668e2e–0x143668ed4` compute d = Delta(A(unit(v)),
+     A(octant direction)). At `0x143668ed8–0x143668f55` absolute d
+     strictly below 9.99999997e−7 selects Common10 (middle), otherwise
+     positive selects Common09 (right), negative Common11 (left). Each
+     path sets its own bit and clears the other two when needed, with set
+     stores at `0x143668f4c`, `0x143668f80`, `0x143669096` respectively.
+
+**Limits.** The installed and mod IFOs each expose ten boxes to Markers::read
+and agree on local waterwheel (3.5938807, 2.3093112, 1.3970709) and
+aqueduct_connector (−2,0,0), both identity rotation. Neither raw position
+is the resolved world point or cell. UNKNOWN exact per-placement inputs,
+active event timing and sample provenance. An absent scene in the browser
+does not establish a returned unavailable sample or an empty connector set.
+
+**Connector coordinates, confirmed 2027-01-02 by Drawing (Codex desktop, user
+label Astra Extra High, runtime GPT-6 family, effort unknown).** In the dummy
+resolver `0x143667560`, branch `0x1436675e3` selects the `aqueduct_connector`
+literal at `0x143667629` for index 1. For each incoming position the provisional
+cell at `0x143667a10–0x143667a43` converts X and Z separately with
+`trunc(position) − (position < 0 ? 1 : 0)`, including negative integral inputs.
+Locate the paired conversions by `C4 C1 7A 2C D7` and `C4 C1 7A 2C CE`.
+This calculation precedes candidate checks. It cannot be substituted for
+the final cell, and its input is not established for a standalone asset.
+The viewer does not use these instructions.
+
+**Viewer preview.** An explicit preview can apply the actual masks without
+simulating either writer. Scope the choices to Anno 117 AqueductProducer
+objects with both named dummies. Resolve RenderConditionIDs from the mounted
+game, retain only actual visibility gates in the loaded root CFG and read
+motion signs from the animation steps. The channel names report the three
+writer roles. This feature inspects the CFG independently of live placement
+and does not turn an asset's two Boolean switches on. Apply the choice only
+to the preview root and its hierarchy. No selection leaves playback unchanged.
+
 - Wall: 22 `MilitaryWall` + 2 `MilitaryGate` template assets plus base-chained variants; folders `wall_wood`, `wall_stone`, `wall_wood_crossing_canal`, `wall_stone_crossing_canal`, `wall_wood_crossing_river`, `wall_stone_crossing_river`, `wall_stone_crossing_river_start_end`; cfgs straights 02,05,10,14,20,28,30,40 + `v02/v03_10`, `c,t,x,y,corner_360,preview`, crossing `transition`; CrossingReplacements base walls e.g. 54986: River 54988, Street 54989, Canal 71452, Sewer 184548; 27889: River 42550, Street 27888, Canal 71453, Sewer 184549; gates `AdditionalConfigs` on 27888/54989 (`Position 0.5, Length 2, UseForUnitPlacement 1`; `gate_stone/roman_gate.cfg`, `gate_wood/roman_gate_wood_01.cfg`).
 - Canal: 4 Canal assets — 153008 Egypt active, 153009 Egypt inactive, 31120 Marsh active, 83638 Marsh inactive; active/inactive tileset folders; cfgs `01_1x1, 01_c, 01_corner_360, 01_t, 01_x, 01_y, 02/05/10/40_straight, gate_transition, v2/v3/v4_40_straight`; `Canal` property `LimitPlacementToTerrainHeight 1, MaxTerrainHeight 2` only on 153008/153009; no CrossingReplacements on canal assets (streets/walls carry Canal→bridge/crossing).
 - Hedge: 17 Hedge assets, 7 with `AdditionalConfigs` gates (`Position 0.5`, optional diagonal; no `Length`), base assets with `CrossingReplacements Street→gate` (92804→141260, 144984→144985, 144986→144987, 152981→152982, 175178→175179, 92815→92817, 92829→141370), `HasCurvedCorners` default 1 with 8 assets overriding 0; folders `hedge_01`, `colonnade_01/02`, `wall_01`, `garden_wall`, etc.; cfgs straights 02,05,07,10,14,20,28,30,40, `c,t,x,y,o,corner_360,gate,preview`. **[Job 267, 2026-12-31: one folder's list (hedge_01 18/15 suffix); per folder: roman hedge_01 18/15; roman colonnade_01 16/13 (has `colonnade_gate.cfg` unreferenced + `colonnade_o.cfg`, no corner_360, no 40); roman colonnade_02 17/14 (o, gate, no corner_360); roman wall_01 19/15 (o + corner_360); celtic colonnade_01 15/13 (40, no o/gate/corner_360); celtic wall_01 19/13 (no o/corner_360; extra unreferenced wall_10_straight_02/wall_40_straight_02/03); cdlc01 roman/celtic 19/15; cdlc02 garden_wall 23/20 (has y, v2..v6_40, gate_02); dlc03 egypt wall_01 22/17 (v1/v2_40); `*_gate.cfg` does not match 26 suffixes (gates via AdditionalConfigs, not suffix loader); slot 4 Hedge inferred; see Job 267 in ground-water-and-placement.md.]**
@@ -6998,7 +7148,7 @@ Viewer today (read-only check): `rust/app/src/desk/` has **no street code** (0 h
 - `0x1423d2ad0`'s sub-piece arguments passed to protected `0x14a7e72f0` not interpreted (only final suffix fallback and request reset read); `0x1423d5830` side-list selection details when both vectors non-empty not fully decoded; `0x1423d1f80`/`0x1423d1da0`/`0x1423d0900` full visual/sequence consumers not read whole (they do not choose pieces).
 - Shipped-count difference 87 (job 201) vs 90 (today's `117 about MeshGraphStyle`) not resolved; no runtime run, no viewer check.
 
-*Scratch files: `job218a` only; extracted street_02/quay_street_01 `.cfg` copies deleted before finishing; this answer kept at `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job218a\answer.md`.*
+*Scratch files: `job218a` only; extracted street_02/quay_street_01 `.cfg` copies deleted before finishing; this answer kept at `%TEMP%\opencode\ds\data\job218a\answer.md`.*
 
 ---
 
@@ -8099,7 +8249,7 @@ does not vary with a building's `PathLayers` (consumer elsewhere UNKNOWN). The `
   candidate winner; stretch length choice; crossings; kind 10 writer; slot 0..6 identity; global
   `0x14746f5f0+0x30`; `0x143532b00` F profiles not re-read today; no runtime run.
 
-Scratch: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job228b\` (dumps `117_142d10e90.txt`,
+Scratch: `%TEMP%\opencode\ds\data\job228b\` (dumps `117_142d10e90.txt`,
 `117_142d107e0.txt`; final `answer.md`). No repo file edited.
 
 
@@ -8302,3 +8452,98 @@ Protected / NOT read (>= `0x1478ed000`): `0x14a171ec0` (diagonal candidate rect 
 - **INFERRED (~5):** semantic names of candidate weight terms (Follow/Late/Proximity/Length by offsets + ConnectionTool reader); `t11 = 199*L2` is the literal expression and its economic meaning is unnamed; diagonal helper's `perp`/`limit` meaning; that `0x14355e2d0` preview tile records are only preview bookkeeping (not graph pieces); `Proximity/Late` default 0 because tags absent in properties.xml.
 - **UNKNOWN / NOT read:** everything >= `0x1478ed000` (list in §3); exact geometry produced by protected `0x14a171ec0`; exact `0x14835f100` role in v5=1 guard; raster byte types 1..6 of validity callbacks; commit slot 59 full semantics; mesh-graph node/edge creation and heading writer; CrossingReplacements consumer; wedge selector producer; kind-9 fan table; kind-8 bin scale; `_building_connector` emitter; cart path-layer exact value. No game frame, no runtime drag, static only.
 
+
+
+### F tools — Anno 117 target inventory and construction commands
+
+Files (Codex desktop, Astra Extra High), confirmed 2027-01-02. PROVEN for installed
+base data. `anno_research 117 copy` matched assets, properties and templates
+under data/base/config/export/ and data/base/config/game/datasets.xml.
+Stream assets.xml for Template=Target and resolve each GUID with `117 asset`.
+All 25 rows below are in **dataset 2245 file order**. XML ID and table position
+are different quantities. Columns give position, XML ID, effective TargetMode,
+asset GUID, CursorTarget and CursorDisable. Dash means no CursorTarget shown.
+
+```
+ 0  4 Default        18552   2001034 97653
+ 1 19 Attack         2001296 2001298 97653
+ 2  6 Brush          7735    -       97653
+ 3 22 CannotCollect  501679  97653   97653
+ 4 18 Collect        2001294 2001385 97653
+ 5 24 CollectOnClick 2001303 2001035 97653
+ 6  7 CoopPing       501863  501927  97653
+ 7  8 Copy           2001043 185021  97653
+ 8  5 CreatePatrol   140561  501851  97653
+ 9 28 Customize      4195    24509   97653
+10  2 Demolish       2001044 2001036 97653
+11 33 Disembark      31829   2001384 97653
+12 32 Embark         31827   129645  97653
+13 21 Escort         2001352 2001383 97653
+14 10 MoveBuilding   2001042 2001035 97653
+15 27 Downgrade      502193  502195  97653
+16 26 Upgrade        412     502405  97653
+17 11 SetRallyPoint  2001244 501558  97653
+18 13 UseItem        2001744 2001297 97653
+19 23 Walk           2001000 2001038 97653
+20 34 MoveFormation  43180   43186   97653
+21 35 CannotEmbark   131598  97653   97653
+22 37 CannotAttack   141040  97653   97653
+23 38 Note           150267  159498  159498
+24 39 MultiEmbark    152962  129645  97653
+```
+
+Delete 2001044 uses the Demolish property default. Stamp 2001043 explicitly
+uses Copy. The asset called Move 2001000 is Walk. MultiMove in BuildModeFeature
+142880 sets Enable=1, DestroyInvalidMoves=1 and MaxRectSize=80.
+
+1. Find the TargetMode reader also referencing MouseCursors. At
+   `0x142862db7..dd5` it reads the mode name. `0x142862df4..e03` passes
+   the previous +0x10 word to `0x1428e05c0` and stores the result there.
+   In the ordinary search at `0x1428e065b..6ac`, the table is
+   `0x145671090`, stride 8, limit 25. Equal comparison returns the index,
+   exhausted search returns the previous word. `bytes` on the table and
+   pointed strings verifies slots 7 Copy, 10 Demolish and 14 MoveBuilding.
+   Independently `0x142d1be87` sign extends DX, `0x142d1bf00..f0d`
+   bounds it to unsigned 0..24 for the name lookup in the same table,
+   and `0x142d1c066` compares 14. Re-find by table reference and
+   `66 83 FF 18 77 0D`. Other positions above are XML enumeration evidence.
+2. At `0x1428630ad..30fd` MouseCursors passes parent+0xf0 to
+   `0x142862740`. Re-find by CursorTarget and CursorDisable.
+   Calls at `0x142862773` and `0x14286279c` read these GUIDs at offsets
+   0 and 4 in that block. Under data/base/graphics/ui/cursors/, current
+   ImageFilename links and archive index confirm 2001203 build_possible.png,
+   2001204 animated/build.ani, 2001035 grab_active.ani, 2001036
+   distruct.ani and 97653 disabled.ani in graphics_ui.rda. For 185021,
+   animated/stamp.ani and animated/spritesheets/cursor_stamp_spritesheet.png
+   are in zz_patchfiles_300.rda. No asset 2001205 in this export.
+3. ShortcutConfig 2001271, Modern/Legacy. Target:ToggleTargetMode takes
+   2001042 G/M, 2001043 C/C or Shift+X2, 2001044 X/D or Shift+X1,
+   4195 Cosmetic Tool without local InputTypes. Quick Copy is separate
+   BuildMode:StartBuildModeFromPicking(), also without local InputTypes.
+   Selection:DestructSelected uses Delete. UpgradeSelected has Boolean
+   and RomanizationType arguments with None, Regional and Roman variants.
+   BuildMode toggles allowed rotations with Control+Comma and blueprint
+   with V. Scripts changes direction clockwise Decimal or counterclockwise
+   Comma, variation Forward with Shift+V. StartBuild targets 8541 earthen
+   road R/S or X1, 23996 paved road Shift+R/Shift+S, 3310 warehouse L/W,
+   3087 residence H/H or X2 and also a dynamic UnitCampGuid. StartBuildModule F/G.
+4. Re-find ToggleTargetMode by that literal. `0x1444ad394..3b8` installs
+   member `0x1444ade60` and registers the name with adapter `0x1444e6af0`.
+   The member's two paths call `0x1429fcf10` at `0x1444adebf` and
+   `0x1444adf62`, then load a word from result+0x10 at `0x1444adec9`
+   and `0x1444adf6c` and pass it in EDX to `0x142d1c6f0`. This jumps
+   into the protected part. The link from this call to the independent
+   table consumer in step 1 is UNKNOWN here.
+5. Separate ConstructionMode dataset 302, all XML IDs in order:
+   Default 0, Tree 5, Street 7, Aqueduct 9, Wall 10, Canal 11, Polygon 12,
+   Hedge 13, Sewer 14. Factory `0x14314e9c0` dispatches 9 compact cases,
+   `0x14314e9fc..ea18` checks unsigned index <=8 then jumps via
+   image base + dword[image base + 0x314edbc + 4 × index]. Re-find by
+   `41 83 FC 08 0F 87` and table. This confirms dispatch width, not each
+   tool's implementation.
+
+Viewer boundary: rust/app/src/desk/build_menu.rs groups catalogue entries by
+What, including buildings and helpers. No executable calls, profile changes
+or bindings installed by this work. UNKNOWN here: toolbar icon assignment,
+runtime cursor priority, per-mode completion, active profile and full placement
+rules. No live interaction or engine trace.

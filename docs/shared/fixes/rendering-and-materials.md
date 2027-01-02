@@ -2014,7 +2014,7 @@ Order of steps:
 - No protected code at/above `0x1478ed000` was read; `0x14a686520` and any target behind the render-target vtable slot are marked protected/UNKNOWN (call-site mention only).
 - `portrait_light_unrest_scene.cfg` was not extracted; only `anno_research both about` counts used.
 - `sky.fx` `csFilterReflection` lod formula comes from old doc, not re-read today.
-- No viewer run; no file outside `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job246\` was written.
+- No viewer run; no file outside `%TEMP%\opencode\ds\data\job246\` was written.
 
 
 ## Job 247 — Anno 117: where a lava river lies and how it moves (subagent 247; merged 2026-12-31)

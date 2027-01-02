@@ -1,16 +1,16 @@
-name: A wish
-description: Something the program should show, play, extract or export
+name: Request a feature
+description: Suggest a change to browsing, previewing, extracting or exporting assets.
 labels: [wish]
 body:
   - type: textarea
     id: wish
     attributes:
-      label: What should it do?
-      description: What you want to see, hear or get out of it, and for which game.
+      label: What would you like to do?
+      description: Name the game and describe the result you want.
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: What is it for?
-      description: A mod, a picture, a film, a model for Blender.
+      label: How would this help?
+      description: Describe the task and the step that is difficult today.

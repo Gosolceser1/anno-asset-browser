@@ -12,11 +12,11 @@ use crate::apart::Apart;
 use crate::breaks::{Breaks, largest_first};
 use crate::cells::Cells;
 use crate::chunks::turned;
-use crate::falling::Landing;
+use crate::falling::{Contact, Landing};
 use crate::film::{Film, Leaves};
 use crate::leaving::Core;
 use crate::outlying::Outlying;
-use crate::rigid_bodies::{Body, FRAMES, Job, KEYS, MOST};
+use crate::rigid_bodies::{Body, FRAMES, Job, KEYS, MOST, Recording};
 use crate::scene::{PULL, smooth};
 use crate::shape::{Block, Pose, STILL, Turn, UNTURNED, Way, about, axis_angle, minus, plus, then};
 use crate::sinks;
@@ -102,7 +102,7 @@ fn stands(part: &Part, pose: &Pose, size: f64, zero: Way) -> Vec<(Way, Turn)> {
 }
 
 /// By how much *later* is turned against *turn*, the shorter way: an axis as long as the angle.
-fn turned_by(turn: Turn, later: Turn) -> Way {
+pub(crate) fn turned_by(turn: Turn, later: Turn) -> Way {
     let mut between = then([-turn[0], -turn[1], -turn[2], turn[3]], later);
     if between[3] < 0.0 {
         between = between.map(|value| -value);
@@ -531,11 +531,11 @@ impl Collisions {
     }
 
     /// The *film* is there: from now on it says what hits what in the *show*.
-    pub fn ready(&mut self, show: &mut Apart, film: &Film) {
+    pub fn ready(&mut self, show: &mut Apart, film: &Film, recording: &Recording) {
         self.lower = self.sinks(film);
         for part in self.parts.iter().filter(|part| part.things.is_empty()) {
             let Some(falls) = part.falls else { continue };
-            let strikes = self.strikes(show, film, part, falls);
+            let strikes = self.strikes(show, film, recording, part, falls);
             if let Some(way) = show.flight.pieces[part.piece].way.filter(|_| !strikes.is_empty()) {
                 show.meets(way, &strikes);
             }
@@ -543,7 +543,22 @@ impl Collisions {
     }
 
     /// The hardest hits of that *part*.
-    fn strikes(&self, show: &Apart, film: &Film, part: &Part, falls: f64) -> Vec<Landing> {
+    fn strikes(
+        &self,
+        show: &Apart,
+        film: &Film,
+        recording: &Recording,
+        part: &Part,
+        falls: f64,
+    ) -> Vec<Landing> {
+        struct Strike<'a> {
+            at: f64,
+            hard: f64,
+            body: usize,
+            block: &'a Block,
+            low: bool,
+            picture: usize,
+        }
         let way = show.flight.pieces[part.piece].way.map(|way| &show.flight.ways[way]);
         let weight = way.map_or(0.0, |way| way.core().weight);
         let mut found = Vec::new();
@@ -552,27 +567,40 @@ impl Collisions {
                 let at = self.begins + picture as f64 / FRAMES as f64;
                 let low = self.is_low(film, body, block, at);
                 if at > falls + if low { 0.0 } else { INSIDE } {
-                    found.push((at, (hard / FULL).min(1.0), body, block, low));
+                    found.push(Strike {
+                        at,
+                        hard: (hard / FULL).min(1.0),
+                        body,
+                        block,
+                        low,
+                        picture,
+                    });
                 }
             }
         }
-        found.sort_by(|a, b| b.1.total_cmp(&a.1));
-        let mut kept: Vec<(f64, f64, usize, &Block, bool)> = Vec::new();
+        found.sort_by(|a, b| b.hard.total_cmp(&a.hard));
+        let mut kept: Vec<Strike<'_>> = Vec::new();
         for own in found {
-            if kept.iter().all(|other| (own.0 - other.0).abs() > SINCE) {
+            if kept.iter().all(|other| (own.at - other.at).abs() > SINCE) {
                 kept.push(own);
                 if kept.len() == HITS {
                     break;
                 }
             }
         }
-        kept.sort_by(|a, b| a.0.total_cmp(&b.0));
+        kept.sort_by(|a, b| a.at.total_cmp(&b.at));
         let reach = if part.blocks.len() == 1 { 1.0 } else { BESIDE };
-        let landing = |(at, hard, body, block, low): (f64, f64, usize, &Block, bool)| {
+        let landing = |Strike { at, hard, body, block, low, picture }| {
             let (place, turn) = film.pose(body, self.picture(at));
             let [wide, high, deep] = block.halves(turn);
             let [x, y, z] = std::array::from_fn(|axis| place[axis] * self.size + self.zero[axis]);
             Landing {
+                contact: recording.contact(picture, body).map(|(point, normal)| Contact {
+                    point: self.place_of(point),
+                    normal,
+                    floor: self.zero[1],
+                    body,
+                }),
                 at,
                 hard: weight * (0.35 + 0.65 * hard),
                 place: [x, self.zero[1].max(y - high), z],

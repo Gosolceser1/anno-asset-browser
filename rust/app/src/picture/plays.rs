@@ -20,6 +20,25 @@ use crate::ways_in::NO_ROOM;
 
 use super::Scene;
 
+/// Keep the user's pan and current film pose without baking the last impact into them.
+fn steady(
+    camera: &mut crate::camera::Camera,
+    lowered: &mut [f64; 2],
+    thud: Option<&mut anno_effects::thud::Thud>,
+    shaken: Option<&mut crate::camera_shake::CameraShake>,
+) {
+    for (axis, shift) in camera.pan.iter_mut().zip(std::mem::take(lowered)) {
+        *axis -= shift;
+    }
+    camera.turned = [0.; 2];
+    if let Some(thud) = thud {
+        *thud = Default::default();
+    }
+    if let Some(shaken) = shaken {
+        shaken.settle();
+    }
+}
+
 const NOTHING_GOES: &str = "This object has no part that such a show could move.";
 const NO_BLAST: &str = "This show needs an explosion of the game, and its files cannot be read.";
 
@@ -191,6 +210,7 @@ impl Scene {
             self.says = Some(NOTHING_GOES);
             return false;
         };
+        steady(&mut self.camera, &mut self.lowered, self.thud.as_mut(), self.shaken.as_mut());
         show.guns_tell(self.battery.tells());
         let needs = show.needs().into_iter();
         heard::needs(needs.map(|own| (self.battery.whose(own.0), own.1)).collect());
@@ -219,6 +239,7 @@ impl Scene {
             .and_then(|stuff| Raises::new(&show, &self.pieces, stuff, &self.made));
         self.swings.begins();
         self.swung = 0.0;
+        self.debris.begin_show();
         (self.show, self.air) = (Some(show), None);
         // An open model closes first.
         self.opening.does(&self.pieces.split, self.camera.yaw, Opens::Together);
@@ -271,8 +292,40 @@ impl Scene {
         let (show, collider) = (self.show.as_mut()?, self.collider.as_mut()?);
         let job = collider.job()?.clone();
         let film = collider.finish()?;
-        let found = overlaps::of(&job, &film);
+        let found = overlaps::of(&job, film.poses());
         show.filmed_falls(film);
         found
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replay_keeps_the_pan_but_not_the_impact() {
+        let mut camera = crate::camera::Camera::new([0.; 3], 1.);
+        let mut thud = anno_effects::thud::Thud::new();
+        let mut shaken = crate::camera_shake::CameraShake::new(Default::default());
+        let tick = 1. / 60.;
+        let pan = [13., -14.];
+        thud.slam(1., false);
+        let down = thud.step(tick, 2400.).unwrap();
+        for which in [Which::Anno1800, Which::Anno117] {
+            let mut lowered = if which == Which::Anno1800 { [0., down] } else { [2., -1.] };
+            camera.pan = [pan[0] + lowered[0], pan[1] + lowered[1]];
+            camera.turned = [0.02, -0.04];
+            match which {
+                Which::Anno1800 => steady(&mut camera, &mut lowered, Some(&mut thud), None),
+                Which::Anno117 => steady(&mut camera, &mut lowered, None, Some(&mut shaken)),
+            }
+            assert_eq!(camera.pan, pan);
+            assert_eq!(camera.turned, [0.; 2]);
+            assert_eq!(lowered, [0.; 2]);
+        }
+        assert_eq!(thud.step(0., 2400.), None);
+        assert_eq!(thud.step(tick, 2400.), None);
+        thud.slam(1., false);
+        assert_eq!(thud.step(tick, 2400.), Some(down));
     }
 }

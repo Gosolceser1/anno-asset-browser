@@ -2866,8 +2866,8 @@ filter — **300 PASS, 1 FINDING** (the `data/sessions/_benchmark/` fixture); se
 Tooling (prebuilt, unmodified):
 
 ```
-SequenceCore  C:\Users\vadim\AppData\Local\Temp\opencode\build-seqcore\x64\Debug\net10.0\SequenceCore.exe
-RdaConsole    C:\Users\vadim\AppData\Local\Temp\opencode\build-tool-RdaConsole\x64\Debug\net10.0\RdaConsole.exe
+SequenceCore  %TEMP%\opencode\build-seqcore\x64\Debug\net10.0\SequenceCore.exe
+RdaConsole    %TEMP%\opencode\build-tool-RdaConsole\x64\Debug\net10.0\RdaConsole.exe
 game folder   C:\Program Files (x86)\Steam\steamapps\common\Anno 1800
 ```
 

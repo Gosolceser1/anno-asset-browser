@@ -67,7 +67,7 @@ impl Settles {
         let throw = |own: &Floor| {
             let Body { pieces, block } = &self.scenery.bodies[own.body];
             let (pieces, block, under) = (pieces.clone(), *block, own.under);
-            Throw { pieces, block, under, share: 1.0, stays: false, ahead: None }
+            Throw { pieces, block, under, contact: None, share: 1.0, stays: false, ahead: None }
         };
         self.throws = lands.map(throw).collect();
         let ways: Vec<Way> = poses.iter().map(|own| own.way).collect();

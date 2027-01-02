@@ -12,7 +12,8 @@ struct Body {
     vec4 slab;          // the way through the flat piece that it is of; w: how wide that is, or 0;
                         // below 0: a chunk that tips only when it is alone
 };
-struct State { vec4 place; vec4 turn; vec4 speed; vec4 spin; };
+// place.w holds the strongest closing impulse since the preceding kept picture.
+struct State { vec4 place; vec4 turn; vec4 speed; vec4 spin; vec4 contact; };
 layout(std430, binding = 0) readonly buffer Bodies { Body bodies[]; };
 layout(std430, binding = 1) buffer Now { State now[]; };
 layout(std430, binding = 2) buffer Next { State next[]; };
@@ -45,6 +46,7 @@ const float SLIPS = 0.65;       // while it is steeper than that
 const float ROD = 8.0;          // so many times as long as thick: a rope or a rod
 const float ASIDE = 0.3;       // of the speed of what pushes it: so fast it goes aside at most
 const float FASTEST = 1.8;      // what falls from the top of a building has 1.4
+const float RESTITUTION = 0.20; // viewer rubble retains 4% of normal contact energy
 
 vec3 turned(vec4 q, vec3 way) {
     return way + 2.0 * cross(q.xyz, cross(q.xyz, way) + q.w * way);
@@ -102,6 +104,20 @@ float within(int one, vec3 place, vec4 q, vec3 point, out vec3 out_of) {
 vec3 g_moves, g_turns, g_eased;     // the last: moved only because it was in something
 float g_count;
 float g_fast, g_up;     // the speed of the fastest that pushes it, and how fast one goes up
+float g_strongest;
+vec3 g_point, g_normal;
+void struck(float impulse, vec3 point, vec3 normal) {
+    if (impulse > g_strongest) {
+        g_strongest = impulse;
+        g_point = point;
+        g_normal = normal;
+    }
+}
+// Three signed axes as a single exact integer in a float. Zero means no impact.
+float packed_normal(vec3 normal) {
+    vec3 axes = round(clamp(normal, -1.0, 1.0) * 127.0) + 127.0;
+    return 1.0 + dot(axes, vec3(1.0, 256.0, 65536.0));
+}
 void pushed_by(int other) {
     g_fast = max(g_fast, length(next[other].speed.xyz));
     g_up = max(g_up, next[other].speed.y);
@@ -124,6 +140,8 @@ void apart(int one, int other, vec3 point, vec3 normal, float deep) {
     float weights = light(one) + dot(a, lazy(one, next[one].turn, a));
     weights += light(other) + dot(b, lazy(other, next[other].turn, b));
     float push = deep / max(weights, 1e-6);
+    // Exclude correction of old penetration. Compare just the closing part of the push.
+    struck(min(deep, comes) / max(weights, 1e-6), point, normal);
     vec3 slid = gone - along * normal;
     float far = length(slid);
     vec3 all = push * normal;
@@ -168,7 +186,8 @@ void touches(int one, int other) {
 }
 
 // The ground comes last and holds whatever lies on it: *own* out of it.
-bool grounded(int one, State was, inout State own, inout vec3 eased) {
+bool grounded(int one, State was, inout State own, inout vec3 eased, out vec3 contact) {
+    contact = vec3(0.0);
     vec3 half_a = half_of(one), moves = vec3(0.0), turns = vec3(0.0);
     // What stood in the ground, a foundation, comes up out of it and does not jump.
     float since = max(u_seconds - bodies[one].speed.w, 0.0);
@@ -178,11 +197,15 @@ bool grounded(int one, State was, inout State own, inout vec3 eased) {
         vec3 arm = turned(own.turn, point_of(number) * half_a);
         float deep = level - own.place.y - arm.y;
         if (deep <= 0.0) continue;
+        contact += arm;
         vec3 a = cross(arm, vec3(0.0, 1.0, 0.0));
         float weights = light(one) + dot(a, lazy(one, own.turn, a));
         vec3 all = vec3(0.0, deep / max(weights, 1e-6), 0.0);
         vec3 slid = own.place.xyz + arm - was.place.xyz
             - turned(was.turn, point_of(number) * half_a);
+        vec3 point = own.place.xyz + arm;
+        point.y = level;
+        struck(min(deep, -slid.y) / max(weights, 1e-6), point, vec3(0.0, 1.0, 0.0));
         slid.y = 0.0;
         float far = length(slid);
         if (far > 1e-9) all -= slid / far * min(far / max(weights, 1e-6), u_holds.w * all.y);
@@ -191,6 +214,7 @@ bool grounded(int one, State was, inout State own, inout vec3 eased) {
         count += 1.0;
     }
     if (count == 0.0) return false;
+    contact /= count;
     float fell = max(0.0, was.place.y - own.place.y);
     own.place.xyz += moves / count;
     own.turn = normalize(own.turn + 0.5 * times(vec4(turns / count, 0.0), own.turn));
@@ -199,6 +223,43 @@ bool grounded(int one, State was, inout State own, inout vec3 eased) {
     own.place.y += lowest;
     eased.y += max(0.0, moves.y / count + lowest - fell);
     return true;
+}
+
+// Twice the kinetic energy per unit mass, including rotation in the box's own axes.
+float kinetic(int one, vec4 turn, vec3 speed, vec3 spin) {
+    vec3 sides = max(bodies[one].half_mass.xyz, vec3(LEAST));
+    vec3 s = sides * sides;
+    vec3 angular = turned(back(turn), spin);
+    return dot(speed, speed) + dot(angular * angular, s.yzx + s.zxy) / 3.0;
+}
+
+// The position solve has already removed penetration and applied sliding friction.
+// Restore only the outgoing normal speed still owed at an isolated ground contact.
+void rebound(int one, vec3 contact, vec4 turn, inout vec3 speed, inout vec3 spin) {
+    State incoming = next[one];
+    vec3 lever = cross(contact, vec3(0.0, 1.0, 0.0));
+    float closing = -incoming.speed.y - dot(lever, incoming.spin.xyz);
+    // No bounce from support under gravity, foundations lifting or separating faces.
+    if (incoming.speed.y >= 0.0 || closing <= 2.0 * u_pull * H) return;
+    vec3 angular = lazy(one, turn, lever) / light(one);
+    float weight = 1.0 + dot(lever, angular);
+    float leaving = speed.y + dot(lever, spin);
+    float delta = max(0.0, RESTITUTION * closing - leaving) / weight;
+    speed.y += delta;
+    spin += angular * delta;
+    // A corner can turn the body. Do not spend the same impact twice on spin and lift.
+    float before = kinetic(one, turn, incoming.speed.xyz, incoming.spin.xyz);
+    float lost = (1.0 - RESTITUTION * RESTITUTION) * closing * closing / weight;
+    float limit = max(0.0, before - lost);
+    float after = kinetic(one, turn, speed, spin);
+    if (after > limit) {
+        float scale = sqrt(limit / after);
+        speed *= scale;
+        spin *= scale;
+    }
+    float wild = length(spin);
+    if (wild > 14.0) spin *= 14.0 / wild;
+    g_up = max(g_up, speed.y);
 }
 
 // A flat piece on its edge tips over its lower side, all chunks of it together: how much faster
@@ -274,7 +335,7 @@ void main() {
         vec4 p, q;
         key_of(one, 0.0, a, p);
         now[one] = State(vec4(a, 0.0), p, vec4(0.0),
-                         vec4(0.0, 0.0, 0.0, float(bodies[one].before.w)));
+                         vec4(0.0, 0.0, 0.0, float(bodies[one].before.w)), vec4(0.0));
         next[one] = now[one];
         for (int other = 0; other < u_count; other++) {
             float deep = 0.0;
@@ -314,6 +375,7 @@ void main() {
         if (!is_free(one)) { done[one] = own; return; }
         g_moves = g_turns = g_eased = vec3(0.0);
         g_count = 0.0;
+        g_strongest = was.place.w;
         g_fast = length(own.speed.xyz);
         g_up = max(own.speed.y, 0.02);
         int bonds = int(own.spin.w + 0.5);
@@ -334,7 +396,9 @@ void main() {
         vec3 lean = g_turns / split;
         own.turn = normalize(own.turn + 0.5 * times(vec4(lean, 0.0), own.turn));
         g_eased /= split;
-        bool lies = grounded(one, was, own, g_eased) || g_count > held;
+        vec3 contact;
+        bool floor_hit = grounded(one, was, own, g_eased, contact);
+        bool lies = floor_hit || g_count > held;
         vec3 speed = (own.place.xyz - was.place.xyz - g_eased) / H;
         vec4 way = times(own.turn, back(was.turn));
         vec3 spin = 2.0 * way.xyz * (way.w < 0.0 ? -1.0 : 1.0) / H;
@@ -351,6 +415,8 @@ void main() {
             if (u_seconds > bodies[one].speed.w + CRACKS && steep(one, own) > UPRIGHT) bonds = 0;
             spin += tips(one, own, bonds == 0, pushes);
             speed += pushes;
+            if (floor_hit && g_count == 0.0 && bonds == 0)
+                rebound(one, contact, own.turn, speed, spin);
             float ends = 1.0 - 9.0 * H * smoothstep(u_end - 1.3, u_end - 0.2, u_seconds);
             speed *= ends;
             spin *= ends;
@@ -368,15 +434,22 @@ void main() {
         float hit = length(speed - next[one].speed.xyz);
         if (hit > u_holds.z) bonds = 0;
         // The others still read what was: it is taken over when all are done.
-        done[one] = State(vec4(own.place.xyz, 0.0), own.turn,
+        vec4 contact_at = was.contact;
+        if (g_strongest > was.place.w)
+            contact_at = vec4(g_point, packed_normal(g_normal));
+        done[one] = State(vec4(own.place.xyz, g_strongest), own.turn,
                           vec4(speed, was.speed.w + max(0.0, hit - 2.0 * u_pull * H)),
-                          vec4(spin, float(bonds)));
+                          vec4(spin, float(bonds)), contact_at);
     } else {
         now[one] = done[one];
         if (u_frame >= 0) {
             film[2 * (u_frame * u_count + one)] = vec4(done[one].place.xyz, done[one].speed.w);
             film[2 * (u_frame * u_count + one) + 1] = done[one].turn;
+            // One packed contact per kept body, after the unchanged two-vector poses.
+            film[2 * (film.length() / 3) + u_frame * u_count + one] = done[one].contact;
             now[one].speed.w = 0.0;
+            now[one].place.w = 0.0;
+            now[one].contact = vec4(0.0);
         }
     }
 }

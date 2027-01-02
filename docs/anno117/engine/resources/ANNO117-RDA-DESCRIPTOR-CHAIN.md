@@ -413,7 +413,7 @@ checked in under `docs\anno117\scripts\` and write only to `docs\anno117\audit\`
 `docs\` is created or modified.
 
 ```powershell
-cd C:\Users\vadim\Desktop\IslandEditor-Old
+cd %USERPROFILE%\Desktop\IslandEditor-Old
 
 # full walk of all 42 archives: chain, fields, entries, budget
 python -I docs\anno117\scripts\rda_descriptor_probe.py

@@ -23,7 +23,6 @@ const RISES: f64 = 0.05; // and so high it rises
 const MOST: usize = 24; // things that raise dust, the largest
 const TOGETHER: usize = 80; // clouds at once of the pieces,
 const WAVES: usize = 72; // and along the foot of the building
-const TREMBLES: f64 = 0.3; // out of a crack while the ground shakes: the same
 const LEAVES: f64 = 0.3; // where a piece leaves: a share of the hardest hit's clouds
 const ROLLS: f64 = 0.5; // from so hard a hit on dust rolls out along the whole foot,
 const ROLLS_LOW: f64 = 0.5; // if it is not higher than so much of the building;
@@ -90,19 +89,16 @@ pub struct Moment<'a> {
     pub home: f64,
 }
 
-/// What a floor does while the user opens or closes the model, and before a show begins.
+/// What a floor does while the user opens or closes the model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Falls {
     Leaves,
     Shut,
     Bursts,
-    /// The ground under it shakes: dust comes out of a crack at `under`.
-    Trembles,
 }
 
 /// A floor that does it: the number of its body, and how far what it stood on, or for one that
-/// bursts it itself, is from its place; for one that trembles, where the crack is from the middle
-/// of its foot.
+/// bursts it itself, is from its place.
 #[derive(Clone, Copy, Debug)]
 pub struct Floor {
     pub body: usize,
@@ -285,10 +281,8 @@ impl Dust {
                 Falls::Leaves => (&raised::BREAKS, block.low[1], LEAVES),
                 Falls::Shut => (&raised::LANDS, block.low[1], FLOOR),
                 Falls::Bursts => (&raised::LANDS, y, POPS),
-                Falls::Trembles => (&raised::BURSTS, block.low[1], TREMBLES),
             };
-            // Out of one point, or all around its foot.
-            let half = if falls == Falls::Trembles { [0.0; 2] } else { halves(block) };
+            let half = halves(block);
             let place = [x + under[0], high + under[1], z + under[2]];
             let hit = Hit { place, half, hard, tall: 0.0, mound: 0.0 };
             self.raise(scene, now, body, kind, hit, false, chance);
@@ -617,6 +611,7 @@ mod tests {
     fn after_two_hits(apart: bool, home: f64) -> [usize; 2] {
         let (scene, mut dust, mut chance) = (scenery(apart), Dust::default(), || 0.5);
         let hit = Landing {
+            contact: None,
             at: 0.0,
             hard: 1.0,
             place: [0.0; 3],
@@ -651,7 +646,15 @@ mod tests {
             turn
         };
         let place = [0.0, 6.0, 0.0];
-        let hit = Landing { at: 0.0, hard: 1.0, place, half: [5.0, 5.0], dusty: 1.0, way: None };
+        let hit = Landing {
+            contact: None,
+            at: 0.0,
+            hard: 1.0,
+            place,
+            half: [5.0, 5.0],
+            dusty: 1.0,
+            way: None,
+        };
         let now = Moment { ways: &[[0.0; 3]], faded: &[0.0], hits: &[], home: 0.0 };
         dust.pushed = dust.clock;
         dust.rolls(&scene, &now, 0, &hit, &mut chance);
@@ -666,6 +669,7 @@ mod tests {
     fn what_comes_home_shakes_the_house_but_marks_nothing() {
         let (scene, mut dust, mut chance) = (scenery(true), Dust::default(), || 0.5);
         let hit = Landing {
+            contact: None,
             at: 0.0,
             hard: 1.0,
             place: [0.0; 3],

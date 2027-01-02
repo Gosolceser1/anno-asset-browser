@@ -123,10 +123,12 @@ fn remark(option: &str, which: Which) -> Option<&'static str> {
             Some("V-sync is saved separately. Restoring quality settings keeps this choice.")
         }
         ("AntiAlias", Which::Anno117) => Some(
-            "With game lighting, temporal anti-aliasing (TAA) smooths edges across frames. \
-             Studio lighting and plain materials use the highest sample count supported by \
-             the graphics card.",
+            "Requires Lighting > Anti-aliasing. TAA needs game lighting. \
+             Studio lighting, wireframe and face highlighting use multisampling when available.",
         ),
+        ("AntiAlias", Which::Anno1800) => {
+            Some("Requires Lighting > Anti-aliasing. Turning it off keeps the selected level.")
+        }
         ("Shader", Which::Anno1800) => Some(
             "Controls highlight stability, blending between shadow cascades and dithering \
              to reduce color banding. The viewer does not render rain, drifting snow or \
@@ -684,7 +686,12 @@ mod tests {
         assert!(why_off("Water", new).unwrap().contains("Lighting Quality"));
         assert!(why_off("Texture", old).is_none() && why_off("Texture", new).is_none());
         assert!(why_off("Posteffects", old).unwrap().contains("light shafts"));
-        assert!(remark("AntiAlias", new).is_some() && remark("AntiAlias", old).is_none());
+        for game in [old, new] {
+            let help = remark("AntiAlias", game).unwrap();
+            assert!(help.contains("Requires Lighting > Anti-aliasing"));
+            assert_eq!(help.contains("TAA needs game lighting"), game == Which::Anno117);
+            assert!(why_off("AntiAlias", game).is_none());
+        }
     }
 
     #[test]

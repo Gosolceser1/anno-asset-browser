@@ -62,7 +62,7 @@ pub struct Ruins {
 }
 
 /// Its row for `Shards::at`.
-fn row(pose: &Pose) -> Row {
+pub(crate) fn row(pose: &Pose) -> Row {
     let ([x, y, z], Spin { axis: [a, b, c], pivot: [d, e, f] }) =
         (pose.way, pose.spin.unwrap_or(Spin { axis: STILL, pivot: STILL }));
     let angle = if pose.spin.is_some() { pose.angle } else { 0.0 };
@@ -136,13 +136,15 @@ impl Ruins {
         &mut self,
         show: &mut Apart,
         mut collisions: Collisions,
-        film: Vec<f32>,
+        film: crate::rigid_bodies::Recording,
         bodies: usize,
     ) -> bool {
-        let Some(own) = Film::new(&film, bodies).filter(|_| collisions.bodies() == bodies) else {
+        let Some(own) = Film::new(film.poses(), bodies).filter(|_| collisions.bodies() == bodies)
+        else {
             return false;
         };
-        collisions.ready(show, &own);
+        collisions.ready(show, &own, &film);
+        let film = film.into_poses();
         self.hits = Some(Hits { collisions, film, bodies });
         true
     }

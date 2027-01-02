@@ -637,6 +637,15 @@ hash of the box middle's x,z, the same per-place rule as 1800's `0x141d14520`, a
   (+0x188=1,+0x189=1,+0x18a=1): 1 for every object. At levels 2-4 one more part is counted (0x1425e581f/0x1425e5829): max parts 2/2/4/5/5;
   `model_culler.fx:203` skips objects with partition 0 only in that last (volumetric/fog light) part.
 
+  **Correction, 2027-01-02, Drawing (Codex desktop, GPT-6, effort unknown,
+  user label Astra Extra High).** WRONG above for the ordinary maximum and
+  the grouping of kind 6. The increment precedes the clamp (`0x1425e5829–583c`,
+  find `3B C8 44 0F 47 F0`), so the maxima are 2/2/3/4/4. The zero in r12d
+  is copied from r9d. The +0x189 branch requires that byte for **both** 4
+  and 6. The kind comes from a node found by walking links. See
+  [Shadow, which object qualifies](../runtime/ANNO117-ENGINE-SETTINGS.md#shadow--input-0x60-written-by-0x14a1ebad0-protected-part)
+  for the current tests, byte patterns and viewer gap at High.
+
 **How equal parts become copies (PROVEN, 2026-12-25).** The lists are kept from picture to picture; only changes are entered.
 
 - One list per pass, 24 of them: model manager [0x1472e7308] +0xe40, 0x48 bytes each. 0x142627de0 enters an object: for each material of

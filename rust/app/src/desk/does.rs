@@ -170,6 +170,8 @@ pub enum Does {
     Ships,
     Ship(i64),
     State(i64),
+    /// A group and one authored condition bit, or None to clear all preview choices.
+    NoriaPreview(Option<(usize, u32)>),
     /// What is left of it when it is destroyed.
     Ruin,
     /// The time line, and where its loop is.

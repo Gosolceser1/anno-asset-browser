@@ -36,6 +36,7 @@ fn inside(text: &str, lines: Vec<Line>) -> Line {
 /// How the window stands, as far as menus show it.
 #[derive(Clone, Copy, Default)]
 pub struct Now {
+    pub last_grid: Option<Look>,
     pub theme: usize,
     pub is_larger: bool,
     pub waits: VSync,
@@ -408,52 +409,68 @@ pub fn shows(now: Now) -> Vec<Line> {
 pub fn light(now: Now, at_night: usize) -> Vec<Line> {
     let own = now.wishes;
     let world = own.world();
+    let minute = clock::minute(now.on_show, &own);
+    let can_advance = minute.is_some() && clock::can_advance(now.on_show);
     let hour = |text, time| sees(text, "", own.time() == Some(time) && !own.runs, Sees::Game(time));
     // Its mark is inside: so the one in use is named outside too.
     let title = world.map_or("Studio light".into(), |own| format!("Studio light: {own}"));
     let worlds = WORLDS
         .iter()
         .map(|own| sees(own.name, "", world == Some(own.name), Sees::Studio(own.name)));
+    let profile = |name, primary| {
+        let action = Sees::InGame(primary);
+        let mut wishes = own;
+        wishes.take(action);
+        let source = if wishes.world().is_some() { "studio" } else { "game" };
+        let current = own.is_in_game() == primary;
+        sees(
+            &format!("Lighting profile {name}: {source}"),
+            if current { "" } else { "R" },
+            current,
+            action,
+        )
+    };
     let mut lines = vec![
-        sees("Game materials", "R", own.is_in_game(), Sees::InGame(true)),
-        sees("Plain materials", "R", !own.is_in_game(), Sees::InGame(false)),
+        profile("A", true),
+        profile("B", false),
         Line::Rule,
-        hour("Daylight", Time::Day),
+        hour("Day", Time::Day),
         hour("Dawn", Time::Dawn),
         hour("Dusk", Time::Dusk),
-        hour("Nighttime", Time::Night),
-        match clock::minute(now.on_show, &own) {
+        hour("Night", Time::Night),
+        match minute {
             Some(minute) => {
                 let text = format!("Time of day: {}…", clock::of_day(minute));
                 Line::new(&text, "", Does::LightSettings)
             }
             None => Line::new("Time of day…", "", Does::NotNow),
         },
-        only(
-            clock::minute(now.on_show, &own).is_some(),
-            turns(RUNS, "", own.runs && own.time().is_some(), Sees::Runs),
-        ),
+        only(can_advance, turns(RUNS, "", own.runs && can_advance, Sees::Runs)),
         inside(&title, worlds.collect()),
         Line::Rule,
     ];
     if at_night > 0 {
         // The night of the game, and back to its day.
-        let next = if own.time() == Some(Time::Night) { Time::Day } else { Time::Night };
-        let text = format!("Night: {at_night} more fires and lamps");
+        let (next, target) = if !own.runs && own.time() == Some(Time::Night) {
+            (Time::Day, "day")
+        } else {
+            (Time::Night, "night")
+        };
+        let text = format!("Switch to {target} ({at_night} night-only lights and effects)");
         lines.push(Line::new(&text, "", Does::Sees(Sees::Game(next))));
     }
     lines.extend([
         // Two options of the games themselves; the second is of Anno 1800 alone.
         turns("Lock sun position", "", own.fixed_sun, Sees::FixedSun),
         only(
-            now.which != Some(Which::Anno117),
+            now.on_show.or(now.which) == Some(Which::Anno1800),
             turns("Electricity (Anno 1800)", "", own.electric, Sees::Electric),
         ),
         Line::Rule,
         turns("Anti-aliasing", "", own.smooth, Sees::Smooth),
         v_sync(now.waits),
         turns("Depth blur and contact shadows", "", own.blurred, Sees::Blurred),
-        Line::new("Light settings…", "", Does::LightSettings),
+        Line::new("Lighting settings…", "", Does::LightSettings),
         Line::new("Graphics settings…", "", Does::GraphicsSettings),
     ]);
     lines
@@ -495,6 +512,44 @@ pub fn part(picked: &Picked, is_listed: bool) -> Vec<Line> {
     lines
 }
 
+/// These are manual alternatives, not a simulation of the aqueduct network.
+pub(super) fn noria_preview(groups: &[crate::plays::PreviewGroup], selected: u32) -> Option<Line> {
+    let mut lines = Vec::new();
+    for (index, group) in groups.iter().enumerate() {
+        if group.choices.is_empty() {
+            continue;
+        }
+        if !lines.is_empty() {
+            lines.push(Line::Rule);
+        }
+        let choice = |bit, name: &str, on| {
+            Line::choice(
+                format!("{}: {name}", group.name),
+                on,
+                Does::NoriaPreview(Some((index, bit))),
+            )
+        };
+        lines.push(choice(0, "No selection", group.select(selected, 0) == selected));
+        for (bit, name) in &group.choices {
+            lines.push(choice(*bit, name, selected & bit != 0));
+        }
+    }
+    if lines.is_empty() {
+        return None;
+    }
+    lines.push(Line::Rule);
+    lines.push(Line::new("Reset preview", "", Does::NoriaPreview(None)));
+    Some(inside("Noria preview", lines))
+}
+
+/// Use the supported grid for this picture without overwriting the stored preference.
+pub(super) fn grid_for(which: Option<Which>, look: Option<Look>) -> Option<Look> {
+    match look {
+        Some(Look::Slanted) if which != Some(Which::Anno117) => Some(Look::Game),
+        other => other,
+    }
+}
+
 /// *levels*: the detail levels to choose from; *picked*: what is chosen in the picture.
 /// *moves*: something of the object moves on joints; *has_markers*: it has an .ifo.
 /// *has_plot*: that names the ground which it takes; *has_reach*: its ground can move.
@@ -508,19 +563,21 @@ pub fn view(
     let own = now.wishes;
     let is_117 = now.on_show == Some(Which::Anno117);
     let grids = [
-        ("Off", "G", None),
-        ("Game grid", "", Some(Look::Game)),
-        ("Angled grid (Anno 117)", "", Some(Look::Slanted)),
-        ("Subtle grid", "", Some(Look::Quiet)),
-        ("High-contrast grid", "", Some(Look::Clear)),
+        ("Off", None),
+        ("Game grid", Some(Look::Game)),
+        ("Angled grid (Anno 117)", Some(Look::Slanted)),
+        ("Subtle grid", Some(Look::Quiet)),
+        ("High-contrast grid", Some(Look::Clear)),
     ];
     let speeds = speeds::all(now.on_show).into_iter();
     let speeds =
         speeds.map(|(text, pace)| sees(&text, "", own.pace == pace, Sees::Pace(pace))).collect();
-    // Anno 1800 has no slanted grid. What is on can still be seen to be.
-    let has = |look| look != Some(Look::Slanted) || is_117 || own.grid == look;
-    let grids = grids.map(|(text, key, look)| {
-        only(has(look), sees(text, key, own.grid == look, Sees::Grid(look)))
+    let current = grid_for(now.on_show, own.grid);
+    let target = current.is_none().then(|| now.last_grid.unwrap_or(Look::Game));
+    let grids = grids.map(|(text, look)| {
+        let key = if look == grid_for(now.on_show, target) { "G" } else { "" };
+        let enabled = look != Some(Look::Slanted) || is_117;
+        only(enabled, sees(text, key, current == look, Sees::Grid(look)))
     });
     let mut grids = Vec::from(grids);
     if has_plot {
@@ -798,6 +855,96 @@ mod tests {
         }
         for &(id, _) in SHOW_LABELS {
             assert!(aliases.contains(id), "{id}");
+        }
+    }
+
+    #[test]
+    fn lighting_profiles_keep_separate_sources_and_lamps_and_one_shortcut() {
+        for game in [Which::Anno117, Which::Anno1800] {
+            let mut now = Now { which: Some(game), on_show: Some(game), ..Now::default() };
+            let select = |now: &mut Now, name: &str| {
+                let lines = light(*now, 7);
+                let mut keys = 0;
+                let mut action = None;
+                for line in lines {
+                    if let Line::Does { text, key, mark, does: Does::Sees(own), .. } = line {
+                        if key == "R" {
+                            keys += 1;
+                            assert_eq!(mark, "");
+                        }
+                        if super::super::toured::same_name(&text, name) {
+                            action = Some(own);
+                        }
+                    }
+                }
+                assert_eq!(keys, 1);
+                now.wishes.take(action.unwrap_or_else(|| panic!("{name}")));
+            };
+            let lamps = now.wishes.lamps();
+            select(&mut now, "Plain materials");
+            assert!(now.wishes.world().is_some());
+            now.wishes.take(Sees::Lamps(!lamps));
+            select(&mut now, "Lighting profile A: game");
+            assert_eq!(now.wishes.lamps(), lamps);
+            select(&mut now, "Night: 7 more fires and lamps");
+            assert_eq!(now.wishes.time(), Some(Time::Night));
+            select(&mut now, "Switch to day (7 night-only lights and effects)");
+            assert_eq!(now.wishes.time(), Some(Time::Day));
+            select(&mut now, "Lighting profile B");
+            assert!(now.wishes.world().is_some());
+            assert_ne!(now.wishes.lamps(), lamps);
+            select(&mut now, "Nighttime");
+            assert_eq!(now.wishes.time(), Some(Time::Night));
+            now.wishes.take(Sees::Runs(true));
+            select(&mut now, "Switch to night (7 night-only lights and effects)");
+            assert!(!now.wishes.runs);
+            assert_eq!(now.wishes.time(), Some(Time::Night));
+        }
+    }
+
+    #[test]
+    fn grid_shortcut_and_mark_follow_the_picture_without_losing_the_117_choice() {
+        let mut now = Now { last_grid: Some(Look::Slanted), ..Now::default() };
+        for (game, chosen) in [
+            (Which::Anno117, Look::Slanted),
+            (Which::Anno1800, Look::Game),
+            (Which::Anno117, Look::Slanted),
+        ] {
+            now.on_show = Some(game);
+            for enabled in [true, false] {
+                now.wishes.take(Sees::Grid(if enabled { now.last_grid } else { None }));
+                let lines = of(now);
+                let mut keys = Vec::new();
+                let mut marks = Vec::new();
+                for line in &lines[1] {
+                    if let Line::Inside(text, sub) = line
+                        && text == "Ground grid"
+                    {
+                        for line in sub {
+                            if let Line::Does {
+                                does: Does::Sees(Sees::Grid(look)),
+                                key,
+                                mark,
+                                ..
+                            } = line
+                            {
+                                if *key == "G" {
+                                    keys.push(*look);
+                                }
+                                if *mark == "●" {
+                                    marks.push(*look);
+                                }
+                            }
+                        }
+                    }
+                }
+                assert_eq!(keys, [(!enabled).then_some(chosen)]);
+                assert_eq!(marks, [enabled.then_some(chosen)]);
+                assert_eq!(
+                    grey(&lines[1]).contains(&"Angled grid (Anno 117)"),
+                    game == Which::Anno1800
+                );
+            }
         }
     }
 

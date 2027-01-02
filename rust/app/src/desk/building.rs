@@ -924,7 +924,7 @@ impl State {
             self.building.clicked.take();
             self.building.says.take();
             self.tells_building(Plots::Shown(None));
-            let _ = self.tell.send(Told::Sees(Sees::Grid(self.now.get().wishes.grid)));
+            self.send_grid();
             self.lay_out();
         }
     }

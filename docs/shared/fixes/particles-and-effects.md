@@ -2982,7 +2982,7 @@ Anno 117 **has weather**; the word `weather` only does not stand in its settings
 ### Job 225A — Anno 117: weather data (a) and `Col Ensure Weather Root` (b), viewer-today
 
 Scope: letters (a), (b), and the viewer-today reading for those two letters. No repo file touched; scratch only
-(`C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job225a`). Only `tools\dev\anno_research.exe` used; Binary Ninja never
+(`%TEMP%\opencode\ds\data\job225a`). Only `tools\dev\anno_research.exe` used; Binary Ninja never
 opened. No Anno 117 code at/above `0x1478ed000` read or cited (protected callers named as UNKNOWN only).
 
 ## (a) Is there weather? YES — present in the shipped files; what sets what, and `EnvironmentEffectType2`
@@ -3517,7 +3517,7 @@ Scope: the `WeatherFeature` reader and every tag with its field offset; which pr
 
 ## 2. Shipped-data counts (with the commands that found them)
 
-Commands used (from repo root, scratch `$s=C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job224a`):
+Commands used (from repo root, scratch `$s=%TEMP%\opencode\ds\data\job224a`):
 - `anno_research.exe 1800 files "<steam>\Anno 1800\maindata" assets.xml --out $s\data` → 5 `assets.xml` files (main `data33.rda` 289,292,488 B + `dlc10`, `dlc11`, `dlc12`, `eoy21` scenario copies).
 - `anno_research.exe 1800 files ... templates.xml properties.xml --out $s\data2`.
 - `anno_research.exe 1800 census "<steam>\Anno 1800\maindata" $s\census.tsv` → **24,433 text files, 0 not read, 11,879 tags**.
@@ -4687,7 +4687,7 @@ For each game: creation index `n = ((live_end - live_begin) >> 3) - 1` after app
 - **Not read:** raw `code` for all key branches (today used `short` and `bytes`; raw `code` only for `0x1424c67e0` excerpt regex), bytes for B/C instructions (addresses from `short`), Anno 117 code at/above `0x1478ed000` (explicitly skipped), `0x14022f0c0` body, `0x141e7ba20` body, runtime writes (no debugger/watch), shipped `.cfg` material counts not re-counted.
 
 ## Scratch
-All work in `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job250\` (`answer.md`, temp `w4*.txt`, `funcs_shorts.txt`, `mgr_shorts.txt`). No repo files edited.
+All work in `%TEMP%\opencode\ds\data\job250\` (`answer.md`, temp `w4*.txt`, `funcs_shorts.txt`, `mgr_shorts.txt`). No repo files edited.
 
 
 

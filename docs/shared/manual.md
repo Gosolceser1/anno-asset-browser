@@ -1,4 +1,8 @@
-# Anno Asset Browser: the manual
+# Anno Asset Browser user manual
+
+This manual follows the source build. Check your version in the title bar.
+For v0.0.20, use the [matching manual](https://github.com/Gosolceser1/anno-asset-browser/blob/v0.0.20/docs/shared/manual.md).
+The [change log](../../rust/app/CHANGELOG.md) separates preview changes from releases.
 
 **Contents**
 
@@ -61,7 +65,9 @@ During a mod preview, choose *Game and mod* to include the rest of the game.
 - **Search**: a name ("Stage Theater"), a GUID ("118239"), a file name or a path, in any word order. British and American
   spellings match each other, and a misspelled name gets a "Did you mean". The first answer opens by itself.
 - **Expand or collapse a group** by selecting its name or using `→` and `←`.
-- **Choose several**: `Shift` or `Ctrl` with a click, `Shift` with the arrows, or drag. *Extract selected* saves them.
+- Click once to select one row. A preview can move the list without changing the selection.
+  To select several rows, drag or use `Shift` or `Ctrl` with a click. `Shift` with the arrows
+  extends the selection. *Extract selected* saves the files in those rows.
 - **Long names**: `Shift` with the mouse wheel moves the list sideways.
 - Choose *Filters* to narrow the list by folder, file type or archive. You can
   also hide low-detail copies, group items by *Sections*, show *File paths*
@@ -135,9 +141,12 @@ zoom. Choose *View* → *Reset camera* (`F`) to return to the starting view.
 - Each game has its own history. Opening a mod keeps the base game's
   history separate. To return to the base game, use *Close mod preview*.
 
-**The ground.** *View* → *Ground grid* (`G`): *Game grid* is the grid of the game's own build mode; a new user starts with it.
-*Angled grid (Anno 117)* is that game's second grid. *Subtle grid* and *High-contrast grid* are ours: a cell is one tile, each fifth line a
-little stronger. *Building plot* marks the ground that the building takes. *Ground height slider* moves ships and quays against the water.
+**The ground.** Choose *View* → *Ground grid*. Press `G` to hide the grid or restore it.
+The menu shows `G` beside the action it will take next. *Game grid* is the default.
+*Angled grid* is available only in Anno 117. Anno 1800 uses *Game grid* if the last
+choice was angled. *Subtle grid* and *High-contrast grid* mark one tile per cell
+and emphasize every fifth line. *Building plot* marks the space a building occupies.
+*Ground height slider* moves ships and quays relative to the water.
 *View* → *Regional terrain* lays the land of its region under what stands on plain land (on at first, and kept); quays, coast,
 beach and water have none. It is only in the picture: exports, Blender and the numbers of the card are without it.
 
@@ -183,20 +192,32 @@ different looks by themselves; places and turns stay as you laid them.
 In Anno 117 a pasture gets another look with each click, and by its tile when you lay many with `Shift`. Most crop farms of Anno
 117 cannot be laid out yet, because the game draws the border of their fields freely.
 
-**Set the time of day.** Choose *Lighting* → *Time of day…* or *Light settings…*. Enter a time such as `13:05` or drag the slider, and
-sun, sky and lamps are those of the game at that hour. A double-click on the slider goes back to the game's day.
-*Advance time of day* lets dusk, night, dawn and day follow one another; a whole day takes 24 minutes. *View* → *Playback speed*
-makes it faster and has the games' own speeds. Pause holds the day, and so does picking an hour.
+**Compare lighting.** Choose *Lighting profile A* or *Lighting profile B* from
+*Lighting*. Each remembers whether it uses game or studio lighting and whether
+the asset's own lights are on. Both share the time of day, studio sky and studio
+adjustments. Outside placement mode, press `R` to switch profiles.
 
-**Studio light.** *Lighting* → *Studio light* has eight skies. *Light settings…* then sets *Direction*, *Strength*, *Background opacity* and
-*Background blur*, and switches *Asset lights*, *Game lighting* and
-*Lock studio lighting to the scene*. *Reset* puts them back.
+**Set the time of day.** Choose *Lighting* → *Lighting settings…*. Enter a time
+such as `13:05` or drag the clock slider to hold that time. Double-click the
+slider to return to daytime. Select *Advance time of day* to resume the clock.
+Pause stops it, and *View* → *Playback speed* changes its speed. When available,
+*Switch to night* and *Switch to day* include a count of night-only lights and effects.
 
-**Graphics settings.** Open *Lighting* → *Graphics settings…*. The browser reads the game's
-`engine.ini` and saves your changes separately for each game. *Restore game quality settings*
-restores the game's quality levels. V-sync is a separate viewer setting. On a
-short screen, use the mouse wheel, the arrows or `Page Up` and `Page Down`
-to see more settings.
+**Adjust studio lighting.** Choose a sky from *Lighting* → *Studio light*, or
+clear *Game lighting* in *Lighting settings…*. Adjust *Direction*, *Strength*,
+*Background opacity* and *Background blur*. *Reset studio settings* restores
+those four controls and *Lock studio lighting to the scene*. It leaves the
+chosen sky, time of day and *Asset lights* alone.
+
+**Graphics settings.** Open *Lighting* → *Graphics settings…*. The browser reads
+the game's `engine.ini`. Changes apply immediately and the browser saves them
+separately for each game. *Restore game quality settings* returns to the preset
+and levels read from the game. It keeps the viewer's V-sync and anti-aliasing
+switches. On a short screen, scroll or use the arrow keys, `Page Up` or `Page Down`.
+
+**Anti-aliasing.** Enable *Lighting* → *Anti-aliasing* to use the quality level
+you selected. Turning the switch off leaves that level saved. In Anno 117,
+temporal anti-aliasing (TAA) also requires *Game lighting*.
 
 Both games let you change Graphics Quality, Anti-Aliasing, Texture Quality, Lighting Quality,
 Shadow Quality and View Distance. Anno 1800 also lets you change Water Quality and Shader Quality.
@@ -207,18 +228,55 @@ Changing the overall Graphics Quality preset can still change that level. The br
 when loading farm workers in both games and some street actors in Anno 117. A higher level
 does not guarantee more people on screen.
 
-**Take it apart.** *View* → *Exploded view* (`E`): a building goes up by its floors, ships and carts open outward. The slider
-sets how far, the box *Layers* the direction. Click a piece for its files: model, material, shader, textures. Double-click a part
-or floor to open it alone, `Esc` goes back; `Shift`+drag moves one by hand; `Ctrl`+`PgDn` takes the top floor off, `Ctrl`+`PgUp`
-puts it back; the percent button puts all together. *Parts* lists the building, its floors and pieces beside the picture. *Spin* (`T`)
-turns it slowly. An orange edge shows where the app itself cut a wall that is one mesh in the game. *Section cut and circular
-cutout* (`C`) cuts the model open.
+**Noria preview in Anno 117.** Open a supported Noria, then use *View → Noria preview*.
+Choose a wheel motion and a channel position to see them together. *No selection* clears
+one group. *Reset preview* restores the original view. Leaving the asset also clears the
+choices. The preview has no running water simulation or connected aqueduct to choose these
+for you. Your selections stay out of exports.
 
-**Play a show.** *Shows ▾* lets the model appear as a hologram, come together or be taken apart, in about 50 ways, with a film camera,
-dust and sound, and all is back a moment later. The pieces are as heavy as they look. `Esc` skips a show; move the view and it
-is yours again at once. New profiles open objects without a show. To play one automatically,
-turn on *Play a random show when opening an asset* in *Shows ▾* or *☰* → *Appearance*.
-The browser remembers your choice.
+### Inspect individual parts
+
+1. Press **E** to open the exploded view. Adjust **Explode** to change the spacing.
+   Choose **Layers** to inspect floors or **Outward** to spread parts around the model.
+2. Click a piece to inspect its model, material, shader and textures. Open **Parts**
+   to browse the list. Hold **Shift** and drag to move a piece.
+3. Double-click a part or floor to isolate it. The camera fits the selection
+   even at full separation. Press **Esc** to restore the previous view.
+4. Press **E** again to put the model back together.
+
+To inspect a building floor by floor, choose **Layers**. If you isolated a part,
+press **Esc** until you see the whole building. On models with removable floors,
+**Ctrl+PgDn** removes the highest visible floor and **Ctrl+PgUp** restores one.
+The bottom floor stays in place. An orange edge marks a cut through a wall.
+**C** opens the section controls and **T** toggles automatic rotation.
+
+Portrait parts follow the original meshes. One mesh can include the face, neck
+and shoulders. A single-mesh portrait uses connected regions. Changing material
+alone keeps the piece intact. Small details move with the parent until you
+isolate it. Then the browser spreads disconnected details, such as an eye or
+a lock of hair, so you can inspect them. Double-click a detail to focus on it.
+Press **Esc** to go back one level. The **Parts** list and selection card share
+a short name. Check **Mesh** on the card for the original name.
+
+### Play or stop a show
+
+1. Open a 3D model and select **Shows**. Choose an assembly or destruction effect.
+2. To keep control of the view, clear **Use cinematic camera for shows**.
+   Dragging the view during a shot also gives you control.
+3. Press **Esc** to skip the show. The browser restores the model.
+
+New profiles open assets without starting a show. If shows start automatically,
+clear **Play a random show when opening an asset** in **Shows** or **☰ → Appearance**.
+The browser remembers this setting.
+
+Try **Whirlwind assembly** on an open building such as a theatre. The camera
+rises to show the interior. Under **Destruction**, **Explosion** gives the
+flying pieces room and **Structural collapse** follows them to the ground.
+These effects run in the viewer. They leave the model and game files unchanged.
+
+The opening camera move no longer adds a tremor. Earthquakes and heavy impacts
+can still move the camera. Turn off **Dust and weight** under **Exploded view options**
+to disable those camera impulses and dust. The model still moves during the show.
 
 **Several objects.** *Compare assets…* asks for a second object and shows both side by side. A right-click on an object in
 the list has *Add to scene* and the menu *Scene*: *Arrange scene…* moves, turns and removes the objects and adds more, *Save scene…* and
@@ -481,13 +539,13 @@ shows job results and *Files* lists the files involved.
 | `E` | Exploded view |
 | `Double-click` | Exploded view: open one part or floor alone |
 | `PgUp` `PgDn` | Exploded view: next or previous part |
-| `Ctrl+PgDn` `Ctrl+PgUp` | Exploded view: take a floor off, or put it back |
+| `Ctrl+PgDn` `Ctrl+PgUp` | Remove or restore a floor in Layers after leaving isolation |
 | `Shift+drag` | Exploded view: move a part |
 | `T` | Exploded view: turn by itself |
 | `C` | Slicing plane |
 | `G` | Ground grid on or off |
 | `W` | Wireframe |
-| `R` | In-game look or plain materials |
+| `R` | Switch lighting profiles outside placement mode |
 | `L` | Next light |
 | `O` | Light and particle markers |
 
@@ -540,7 +598,9 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 
 | Under | Lines |
 |---|---|
-| the menu itself | *Game materials*, *Plain materials*, *Daylight*, *Dawn*, *Dusk*, *Nighttime*, *Time of day…*, *Advance time of day*, *Night: N more fires and lamps*, *Lock sun position*, *Electricity (Anno 1800)*, *Anti-aliasing*, *V-sync*, *Depth blur and contact shadows*, *Light settings…*, *Graphics settings…* |
+| Compare | *Lighting profile A*, *Lighting profile B*. Each shows its current source. |
+| Time | *Day*, *Dawn*, *Dusk*, *Night*, *Time of day…*, *Advance time of day*, *Switch to night* or *Switch to day* when available |
+| Options | *Lock sun position*, *Electricity (Anno 1800)*, *Anti-aliasing*, *V-sync*, *Depth blur and contact shadows*, *Lighting settings…*, *Graphics settings…* |
 | *Studio light* | *City*, *Courtyard*, *Forest*, *Interior*, *Night*, *Studio*, *Sunrise*, *Sunset* |
 
 **View**
@@ -571,8 +631,9 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 - **What can be made again** (lists, pictures of the start screen) is in `%LOCALAPPDATA%\anno-rda-extract`; *Clear caches* empties it.
 - **Extracted files** go to `AnnoRDA\1800` or `AnnoRDA\117` in your user folder until you choose another; *Open output folder* and
   *Choose output folder…* are in the *☰* menu.
-- **Online**: there is no telemetry. *Open user manual*, *Report a problem*, *View releases on GitHub* and Blender's download
-  page open in your browser, when you ask for them.
+- **Network access.** *Check for updates* contacts GitHub when you select it.
+  It reads the latest release tag without downloading an installer.
+  The user manual, issue form, releases page and Blender download page open in your web browser.
 
 ---
 

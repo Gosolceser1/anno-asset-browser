@@ -44,6 +44,18 @@ impl Sheet {
         self.every > 0.0 && seconds + after >= self.due as f64 * self.every
     }
 
+    fn frame_path(&self, seconds: f64) -> PathBuf {
+        let name = self.file.file_stem().unwrap_or_default().to_string_lossy();
+        // The recorder supplies at most one frame per 1/60 s, even for smaller intervals.
+        // A tenth of a second can give several concurrent PNG writers the same path.
+        let frame = if self.every < 0.1 {
+            format!("{name}_{seconds:07.3}.png")
+        } else {
+            format!("{name}_{seconds:05.1}.png")
+        };
+        self.file.with_file_name(frame)
+    }
+
     /// The picture at that second, if one is due.
     pub fn takes(&mut self, seconds: f64, picture: &[[u8; 4]]) -> Result<(), String> {
         if !self.is_near(seconds, 0.0) {
@@ -54,8 +66,7 @@ impl Sheet {
             self.taken.push(picture.to_vec());
             return Ok(());
         }
-        let name = self.file.file_stem().unwrap_or_default().to_string_lossy();
-        let file = self.file.with_file_name(format!("{name}_{seconds:05.1}.png"));
+        let file = self.frame_path(seconds);
         let (own, wide) = (picture.to_vec(), self.wide);
         self.packs.push(thread::spawn(move || write(&file, &[own], wide)));
         if self.packs.len() > PACKS { done(self.packs.remove(0)) } else { Ok(()) }
@@ -109,6 +120,28 @@ fn beside(taken: &[impl AsRef<[[u8; 4]]>], each: usize, columns: usize) -> (Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fast_frames_have_distinct_chronological_paths() {
+        let sheet =
+            Sheet { every: 1.0 / 60.0, file: "shots/sheet_show.png".into(), ..Sheet::default() };
+        let frames: Vec<_> = (0..=60).map(|n| sheet.frame_path(f64::from(n) / 60.0)).collect();
+        assert!(frames.windows(2).all(|pair| pair[0] < pair[1]));
+        assert_eq!(frames[0], Path::new("shots/sheet_show_000.000.png"));
+        assert_eq!(frames[1], Path::new("shots/sheet_show_000.017.png"));
+        assert_eq!(frames[59], Path::new("shots/sheet_show_000.983.png"));
+        assert_eq!(frames[60], Path::new("shots/sheet_show_001.000.png"));
+        assert!(sheet.frame_path(99.983) < sheet.frame_path(100.0));
+    }
+
+    #[test]
+    fn ordinary_frames_keep_their_tenths() {
+        for every in [0.1, 0.5, 2.0] {
+            let sheet = Sheet { every, file: "sheet_test.png".into(), ..Sheet::default() };
+            assert_eq!(sheet.frame_path(0.0), Path::new("sheet_test_000.0.png"));
+            assert_eq!(sheet.frame_path(12.66), Path::new("sheet_test_012.7.png"));
+        }
+    }
 
     #[test]
     fn they_stand_beside_each_other_from_the_top() {

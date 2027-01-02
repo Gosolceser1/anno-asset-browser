@@ -971,7 +971,7 @@ beginning: so `renderer+0x938` was `smaa+0xd0`.
     one by one. For each number that is one of a game (a formula, a limit, a size, a name of a file): where that game has it, exe address with bytes, or
     shader file with its line. The looks of our own shows, film camera and window are only counted. After each ten files write down what you have. Change no code.
     Twelve points are found already, with their places in the exes and shaders (archives helper, 2026-12-27): read
-    `C:\Users\vadim\AppData\Local\Temp\claude\s\902859928956\scratchpad\typed2\found.txt` and take them over under their files.
+    `%TEMP%\claude\s\<session>\scratchpad\typed2\found.txt` and take them over under their files.
 
 38. `[x]` (done 2026-12-27 by the renderer helper, Claude: 1.0 in the ordinary view, 2.0 with bit 35 of `[0x14746f0c8]+0x220`; store 0x14256634e in 0x142564bd0; written in `ANNO117-EFFECT-BINDING.md` 6.5) **Anno 117: who writes `cDepthBiasFactor`.** *Seen:* gravel, signs and street pictures at walls and steps show or hide as in the game. *Waits:*
     `rust/render/src/renderer.rs`, `DECAL_PULL` (typed -1 and -2 today; renderer helper, 2026-12-27). *Known:* the field is in `cbPerFrame`

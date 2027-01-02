@@ -45,6 +45,15 @@ fn covered([eye, at]: View, own: &airship::Now, ship: &Block) -> f64 {
 }
 
 #[test]
+fn the_film_arc_does_not_redirect_the_planned_pieces() {
+    for front in [0.0, 0.8, 3.5] {
+        assert_eq!(side_of("Whirlwind", front), Some(front + 0.5 * (0.4 - 0.3)));
+        assert_eq!(side_of("Blown up", front), Some(front));
+        assert_eq!(side_of("Collapsing into a heap", front), Some(front));
+    }
+}
+
+#[test]
 #[ignore = "reads the game"]
 fn the_airship_never_fills_the_picture() {
     let games = std::env::var("ANNO_GAMES").expect("ANNO_GAMES");
@@ -432,6 +441,14 @@ fn played(
             let high = weapons.volcano.map_or(0.0, |of| own.larger * of.crater[1]);
             let rock = |own: &Seen| own.flies && is_seen(eye, own.place, 2.0 * own.thick);
             let is_there = is_seen(eye, [x, y + high, z], f64::INFINITY);
+            if tells && (now * PICTURES).round() % 15.0 == 0.0 {
+                let visible = own.rocks.iter().filter(|own| rock(&own.0)).count();
+                tell!(
+                    "VOLCANO projection first={around} t={now:.2} played={:.2} \
+                     crater={is_there} rocks={visible}",
+                    own.played
+                );
+            }
             moves |= is_there || own.rocks.iter().any(|own| rock(&own.0));
             has |= is_there;
         }
@@ -530,7 +547,15 @@ fn played(
     tell!("SHOW {name}: the camera is home {:.1} s after the end", now - over);
     must(!films.film.plays(), "the camera does not come home");
     if let Plan::Apart(own) = &show.plan {
-        tell!("SHOW {name}: all lies until {:.2} s", own.times.returns);
+        let release = own.times.clock.shown(own.cut_from);
+        tell!(
+            "SHOW {name}: first release {release:.2} s, all lies until {:.2} s",
+            own.times.returns
+        );
+        if matches!(name, "Blown up" | "Collapsing into a heap") {
+            must(show.told(release) == 0.0, "shot moved before the first release");
+            must(show.told(own.times.returns) == 1.0, "shot did not settle before reversal");
+        }
     }
     let ends = last.iter().zip(stands).filter(|(own, _)| own.1 > 0.02);
     let off = ends.map(|(own, stand)| far(own.0, stand.now(&home).place) / size);
@@ -764,10 +789,19 @@ impl Stage {
             Show::new(name, &pieces, toward, &self.manner, &self.stone, self.weapons)
         };
         let mut faults = Vec::new();
-        for name in names_of(Some(self.which)).filter(|own| own.contains(only)) {
+        let selected = |name: &&str| {
+            if only.contains(';') {
+                only.split(';').any(|wanted| wanted == *name)
+            } else {
+                name.contains(only)
+            }
+        };
+        for name in names_of(Some(self.which)).filter(selected) {
             let shoots = [pace::SHELLED, pace::BOMBED, pace::ERUPTS].contains(&name);
             // What is put together is over before the camera would have been around it.
-            let both = shoots || names_of(Some(self.which)).next() == Some(name);
+            let both = shoots
+                || matches!(name, "Whirlwind" | "Blown up" | "Collapsing into a heap")
+                || names_of(Some(self.which)).next() == Some(name);
             for around in [false, true].into_iter().take(1 + usize::from(both)) {
                 let how = (room.clone(), around);
                 let stands = [&stands[..], &ground[..], &somebody[..]];
@@ -780,8 +814,8 @@ impl Stage {
 
 /// ANNO_GAMES: both. FILES: these objects, with ; between, `chain:<number>` and `farm:<file>` for a
 /// whole scene; MANY: so many of each game, and then only
-/// what is wrong is told; ONLY: a part of the name of the shows; GAME: a part of the folder of the
-/// only game.
+/// what is wrong is told; ONLY: a substring or exact titles separated by semicolons.
+/// GAME: part of the folder of the only game.
 #[test]
 #[ignore = "reads the games"]
 fn all_shows_are_played() {

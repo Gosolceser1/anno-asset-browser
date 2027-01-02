@@ -29,7 +29,7 @@ The generated tables are in `research/shared/decoded-findings/`.
 
 ## Provenance
 
-- Corpus: the original is `C:/Users/vadim/Downloads/docs/docs` (755 Markdown files). The repository's byte-identical
+- Corpus: the original is `%USERPROFILE%/Downloads/docs/docs` (755 Markdown files). The repository's byte-identical
   copy (`research/shared/decoded-findings/extraction/source/`) was verified 755/755 by SHA-256 and removed on 2026-12-05; the hashes remain in
   `research/shared/decoded-findings/extraction/source-manifest.tsv`.
 - Corpus read: 755 Markdown files, 13.6 MB, in 50 chunks of at most 320 KB.

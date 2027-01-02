@@ -1,21 +1,22 @@
-# Change log of Anno Asset Browser (the Rust program)
+# Anno Asset Browser release notes
 
-`tools\bin\anno_asset_browser.exe`. The newest version stands on top. The number is `version` in `Cargo.toml` beside this file; the
-bar of the window and `--version` show it, and Help > What's new shows this file from the first version on, as it was when that build was made (it is built into the
-program, so a line here is seen by the user: plain words, what one sees, hears or can do).
-
-**How it is kept (rule in `AGENTS.md`, section 7).** A build that goes into `tools\bin` gets the next number and its part here in
-the same step. The helpers write their lines into the entries they hand in, and the main chat puts them under "Not released yet" when it takes the work in. At the installation that part gets the
-number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, **Faster**, **Known problems**, **Checked**.
+Check the title bar or run `anno_asset_browser.exe --version` to find your version.
+**Help → What's new** shows the notes included with your build.
+Changes under **Not released yet** are available in development builds.
 
 ## Not released yet
 
 ### Added
+- In Anno 117, open **View → Noria preview** on a supported water wheel to
+  inspect wheel motion and channel position. **Reset preview** clears both
+  choices. They apply only to the preview.
 - Use **Back** and **Forward** in the asset toolbar or the **Asset** menu.
   Use **Asset → Close asset** to leave a single preview.
 - Use `--steps` to record how long the browser spends opening a mod. The
   developer tool `anno_bench mod-times` ranks the slowest steps and compares
   two runs. Normal browsing leaves this tracing off.
+- In a window tour, add `timeout 300` immediately before a slow export
+  to give that step up to five minutes. Later steps keep their usual limit.
 
 ### Faster
 - Opening a large ZIP now checks both games against the same list of references.
@@ -23,6 +24,16 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   in the background. It still verifies each file it reads.
 
 ### Changed
+- **Lighting** shows which profiles use game or studio lighting. Press **R**
+  to switch profiles when you're viewing a model. **Reset studio settings**
+  restores the studio controls without changing the time or the asset's lights.
+- **Whirlwind assembly** follows the incoming pieces in a rising arc.
+  **Explosion** holds the building in frame as it breaks apart.
+  **Structural collapse** follows the falling pieces toward the ground.
+- **Volcanic eruption** in Anno 117 goes straight to the crater approach
+  on first play. You can still take control of the camera during the show.
+- **Parts** and the selection card use the same name for each portrait
+  part. Expand the card to check the original mesh and material names.
 - Open **☰ → Mods and external files** to choose a CFG, ZIP or unpacked mod.
   The menu now names the two comparison tools and the command to close a preview.
   The extraction, game, log and help menus describe what each action does.
@@ -34,6 +45,34 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   text sizes. The new option labels keep your existing extraction settings.
 
 ### Fixed
+- Lighting diagnostics now show the correct value beside each label. Both
+  games explain when **Lighting → Anti-aliasing** overrides the selected
+  quality level. In Anno 117, TAA also requires game lighting.
+- Anno 1800 no longer inherits the angled grid from Anno 117. **G** appears
+  beside the grid option the shortcut will select next.
+- Moving through the clock field without editing it keeps the day advancing.
+  **Advance time of day** is disabled when the clock cannot run.
+- Loose fragments can bounce and turn when they hit the ground. Small
+  chips start at recorded collisions when the show has contact data.
+  Without a collision recording, falling pieces settle independently
+  instead of all turning onto their thinnest side.
+- At 100% **Explode**, double-click a part to bring it into view even
+  when zoomed in. Press **Esc** to return to your previous view.
+- In **Layers**, the floor count excludes the base, which stays in place.
+  If you have isolated a part, the browser now tells you how to return.
+  A blocked floor shortcut leaves a running show alone.
+- A slow frame between clicks no longer turns a double-click into two
+  single clicks. You can also select different part labels in quick succession.
+- Debris that finishes loading late now catches up with the show.
+  Closely spaced frames saved with `--sheet` keep distinct filenames.
+- Starting or replaying a show no longer shakes the model, flickers its
+  lights or kicks up dust while the camera moves into position. Switching
+  shows clears the previous impact. Earthquakes still shake during the action.
+- **Explode** and **Explosion** no longer slice character portraits into
+  building floors. Portraits separate along the model’s mesh boundaries.
+  Smaller details move with their parent piece.
+- Clicking an asset selects that row even if opening its preview moves the
+  list. Drag to select a range, or use Ctrl-click and Shift-click.
 - **Blender render** now belongs to the asset and game or mod that produced
   it. Closing the asset clears the preview. Switching to **Thumbnails**
   selects **Images** and keeps the render available for the same asset.

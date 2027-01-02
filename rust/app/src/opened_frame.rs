@@ -2,7 +2,7 @@
 //! picture (`_frame_camera` of app/exploded_tool.py). The model stays where the user moved it.
 use anno_crowd::boxes::Ends;
 
-use crate::camera::{Camera, DISTANCE};
+use crate::camera::{ACROSS, Camera, DISTANCE, MIN_NEAR, NEAR_SHARE};
 
 type Point = [f64; 3];
 
@@ -15,6 +15,49 @@ const MOST_STEPS: usize = 20; // to the middle of the picture: a few do
 /// How far a corner is to the right, up and nearer to the camera, from a middle.
 type Seen = [f64; 3];
 
+/// The framing only. Orbit and other camera input remain the user's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct View {
+    center: Point,
+    radius: f64,
+    zoom: f64,
+    pan: [f64; 2],
+}
+
+impl View {
+    fn of(camera: &Camera) -> Self {
+        Self { center: camera.center, radius: camera.radius, zoom: camera.zoom, pan: camera.pan }
+    }
+
+    fn set(self, camera: &mut Camera) {
+        camera.center = self.center;
+        camera.radius = self.radius;
+        camera.zoom = self.zoom;
+        camera.pan = self.pan;
+    }
+
+    fn toward(self, to: Self, share: f64) -> Self {
+        if share >= 1.0 {
+            return to;
+        }
+        let mix = |a: f64, b: f64| a + (b - a) * share;
+        let zoom = mix(self.zoom, to.zoom);
+        Self {
+            center: std::array::from_fn(|i| mix(self.center[i], to.center[i])),
+            radius: zoom * mix(self.radius / self.zoom, to.radius / to.zoom),
+            zoom,
+            pan: std::array::from_fn(|i| mix(self.pan[i], to.pan[i])),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Focus {
+    before: View,
+    from: View,
+    fitted: Option<View>,
+}
+
 /// What the open model did to the camera, and how that saw the closed one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OpenedFrame {
@@ -24,6 +67,7 @@ pub struct OpenedFrame {
     grown: f64,
     /// Pixels to the right, for what stands beside the model.
     aside: f64,
+    focus: Option<Focus>,
 }
 
 impl OpenedFrame {
@@ -34,6 +78,71 @@ impl OpenedFrame {
             shift: [0.0; 3],
             grown: 1.0,
             aside: 0.0,
+            focus: None,
+        }
+    }
+
+    /// Start from the current picture even if a previous transition was interrupted.
+    pub fn retarget(&mut self, camera: &Camera) {
+        let from = View::of(camera);
+        let before = self.focus.map_or(from, |own| own.before);
+        self.focus = Some(Focus { before, from, fitted: None });
+    }
+
+    pub fn back(&mut self, camera: &mut Camera, share: f64) -> bool {
+        let Some(focus) = self.focus else { return false };
+        focus.from.toward(focus.before, share).set(camera);
+        if share >= 1.0 {
+            self.focus = None;
+        }
+        true
+    }
+
+    /// Fit the selected corners where the renderer puts them this frame. The camera for
+    /// the entire layout is left untouched until the user leaves the selection.
+    pub fn isolate(&mut self, camera: &mut Camera, boxes: &[Ends], share: f64, taken: [f64; 2]) {
+        let Some(room) = anno_crowd::cutting::room::around(boxes) else { return };
+        if self.focus.is_none() {
+            self.retarget(camera);
+        }
+        let Some(focus) = &mut self.focus else { return };
+        let look = Looks::of(camera, taken);
+        let pan = [0.5 * (taken[0] - taken[1]), 0.0];
+        let center = anno_crowd::cutting::room::middle(&room);
+        let mut goal = View { center, radius: 0.0, pan, zoom: 1.0 };
+        goal.radius = look.fitting_radius(camera, boxes, center);
+        if let Some(last) = focus.fitted {
+            // When a moving child or the labels move, preserve zoom and pan applied
+            // since arrival instead of reapplying the automatic view.
+            for i in 0..3 {
+                camera.center[i] += goal.center[i] - last.center[i];
+            }
+            camera.pan[0] += goal.pan[0] - last.pan[0];
+            camera.radius *= goal.radius / last.radius;
+        } else {
+            let mut from = focus.from;
+            // Express the previous pan as a shift of the point we orbit. This gives the
+            // same projection at the start and prevents an old pan magnifying on approach.
+            let height = camera.size[1].max(1.0);
+            let unit = from.radius / from.zoom;
+            let pixel = if camera.is_parallel {
+                (from.radius * ACROSS + 1e-9) / (height.min(camera.size[0]).max(1.0) * from.zoom)
+            } else {
+                2.0 * DISTANCE * unit * (0.5 * camera.field).tan() / height
+            };
+            let offset =
+                look.in_model([(pan[0] - from.pan[0]) * pixel * look.square, from.pan[1] * pixel]);
+            from.center = std::array::from_fn(|i| from.center[i] + offset[i]);
+            from.pan = pan;
+            let mut view = from.toward(goal, share);
+            if share < 1.0 {
+                let required = look.fitting_radius(camera, boxes, view.center);
+                view.radius = view.radius.max(required * view.zoom);
+            }
+            view.set(camera);
+        }
+        if share >= 1.0 {
+            focus.fitted = Some(goal);
         }
     }
 
@@ -91,6 +200,20 @@ struct Looks {
 }
 
 impl Looks {
+    /// At unit zoom. Perspective also needs clearance for the near plane, particularly
+    /// when the detail itself is smaller than its minimum distance.
+    fn fitting_radius(&self, camera: &Camera, boxes: &[Ends], center: Point) -> f64 {
+        let corners = self.seen(boxes, center);
+        if camera.is_parallel {
+            let [w, h] = camera.size.map(|v| v.max(1.0));
+            let extent = corners.iter().map(|p| p[0].abs().max(p[1].abs())).fold(0.0, f64::max);
+            return (2.0 * extent * w.min(h) / (h * FILLS * ACROSS)).max(f64::EPSILON);
+        }
+        let depth = corners.iter().map(|p| p[2]).fold(0.0, f64::max);
+        let near = (depth + MIN_NEAR / FILLS).max(depth / (1.0 - NEAR_SHARE / FILLS));
+        distance_for(&corners, FILLS * (0.5 * camera.field).tan()).max(near) / DISTANCE
+    }
+
     fn of(camera: &Camera, [left, right]: [f64; 2]) -> Self {
         let [wide, high] = camera.size.map(|own| own.max(1.0));
         let square = high / (wide - left - right).max(1.0) * FILLS / FILLS_ACROSS;
@@ -199,6 +322,54 @@ mod tests {
     use crate::camera::times;
     use crate::{Event, picture};
     use anno_effects::shape::Block;
+
+    #[test]
+    fn focus_handles_zoom_pan_reselection_and_side_panels() {
+        for parallel in [false, true] {
+            for size in [[420., 900.], [3840., 2400.]] {
+                let mut cam = Camera::new([8., 2., -4.], 6.);
+                cam.is_parallel = parallel;
+                cam.size = size;
+                cam.pan = [100., -72.];
+                cam.zoom = 5.;
+                let before = View::of(&cam);
+                let mut frame = OpenedFrame::new(&cam);
+                let [w, h] = size;
+                let taken = [0.2 * w, 0.05 * w];
+                for scale in [4., 0.0001, 500.] {
+                    frame.retarget(&cam);
+                    let until = if scale == 4. { 5 } else { 10 };
+                    for step in 0..=until {
+                        let share = f64::from(step) / 10.;
+                        let room = [-scale, -scale, share, scale, scale, share + scale];
+                        frame.isolate(&mut cam, &[room], share, taken);
+                        let (projection, view) = cam.matrices();
+                        let both = times(&projection, &view);
+                        for corner in 0..8 {
+                            let row = |i: usize| {
+                                both[12 + i]
+                                    + (0..3)
+                                        .map(|j| {
+                                            both[4 * j + i] * room[j + 3 * ((corner >> j) & 1)]
+                                        })
+                                        .sum::<f64>()
+                            };
+                            assert!(row(3) > row(2).abs());
+                            let x = (1. + row(0) / row(3)) * w / 2.;
+                            let y = (1. - row(1) / row(3)) * h / 2.;
+                            assert!(
+                                (taken[0]..=w - taken[1]).contains(&x) && (0.0..=h).contains(&y),
+                                "{x} {y} {size:?} {parallel} {scale}"
+                            );
+                        }
+                    }
+                }
+                frame.retarget(&cam);
+                assert!(frame.back(&mut cam, 1.));
+                assert_eq!(before, View::of(&cam));
+            }
+        }
+    }
 
     #[test]
     fn the_open_model_fills_the_picture_and_the_closed_one_stands_as_before() {

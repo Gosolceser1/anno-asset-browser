@@ -4220,7 +4220,7 @@ Notes:
 ### Job 233 — Anno 117 build 390: BLD_MoveSuccess/BLD_Copy/BLD_Downgrade triggers and OBJ_ConnectedToStreet state bit (subagent 233)
 
 Static only, installed `Anno117.exe` build 390 below `0x1478ed000`, `anno_research 117 about/short/code/bytes/callers/refs/slots/pattern` + read-only docs/rust/game data. Nothing run, no repo file edited. Scratch:
-`C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job233\` (`143d34ea0.txt`, `143384ec0.txt`, `143d1ded0.txt`, `143d22730.txt`, this file).
+`%TEMP%\opencode\ds\data\job233\` (`143d34ea0.txt`, `143384ec0.txt`, `143d1ded0.txt`, `143d22730.txt`, this file).
 
 ## 1. Short answer
 
@@ -4414,7 +4414,7 @@ Time-boxed partial answer (2026-12-30). Read-only: docs, `rust/sound`, `tools/An
 
 ### Job 237b — all shipped banks pass (subagent 237b)
 
-Static only. Scratch: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job237b\` (extracted `.bnk`/`.xml` remain there for the parent). No repo, docs, tool, game data or Binary Ninja edit. Anno 117 exe was only asked `about`/`short` below `0x1478ed000`; no protected body read or cited.
+Static only. Scratch: `%TEMP%\opencode\ds\data\job237b\` (extracted `.bnk`/`.xml` remain there for the parent). No repo, docs, tool, game data or Binary Ninja edit. Anno 117 exe was only asked `about`/`short` below `0x1478ed000`; no protected body read or cited.
 
 ## 1. What the shipped banks say (PROVEN, read today)
 

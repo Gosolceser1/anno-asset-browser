@@ -272,7 +272,7 @@ read at 17:55 in the source of v0.0.13: the three faults of the command line (`d
 (`desk/motions.rs`), each material in Report for a bug (`desk/health.rs`, with a test), "Wind: its own" (`desk/piece.rs:375`, the
 same words as `app/clicked_facts.py:72`), the smallest window (seen later, tour x) all stand in the code; the parts tree has no tooltip in
 either program, the hint is on its button in both. The list with file and line:
-`C:/Users/vadim/.claude/projects/C--Users-vadim-Desktop-anno-rda-extract/chats/window/notes/section5-reread.md`.
+`%USERPROFILE%/.claude/projects/<project-key>/chats/window/notes/section5-reread.md`.
 
 **The rest of the asset page, 2026-12-26, in the sources, 617 tests:** A1 (Shift+arrows, choosing by dragging), A5 ("Sections" off: each file
 is a row of its own), A8 and A13 (beside the name: "Whole object (...)" for a lone .rdm, a chooser while one model is on show), A14 (no game: the

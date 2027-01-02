@@ -1249,3 +1249,50 @@ Mausoleum copies used the same scratch target name, tested separately.
 Scope excludes ModOp payload dialect changes, selector aliases for material groups,
 general XML and Anno 1800. Seven malformed pairs still failed. No installed mod was
 edited. No claim about live loader behavior, byte preservation or untested CFG forms.
+
+
+### Anno 117 Celtic Cavalry ornament and the rider's untextured material
+
+Files (Codex desktop, Astra Extra High), confirmed 2027-01-02. PROVEN for
+the inspected Azure All-in-one Decorations archive and current installed data.
+Read the ZIP directory and only the relevant entries, without extracting the mod.
+
+1. Find Celtic Cavalry in data/base/config/gui/texts_english.xml. LineId
+   1602011938 joins data/base/config/export/decorations.include.xml, GUID
+   1602011938, Athr Cavalry. Under data/azure_ornaments/modgraphics/ the first
+   variation is city/military/soldiers/athr_chavalry.cfg (63,370 bytes).
+   The other four, u1248/athr_chavalry_f52b_{ne,nw,se,sw}.cfg, each reference
+   that file. Each wrapper has a zero-byte BFG. The primary has no sibling BFG.
+2. In the rider model auxiliary_celtic, look for material 01_unit3. This mod
+   supplies ShaderID 18, Common [LowPoly], diffuse RGB (1,1,1), no diffuse
+   texture, normal texture, dye mask or dye palette. The separate shoe
+   material also uses LowPoly but supplies dark RGB. Horse, hair, accessories
+   and cloth still supply textures. No COLOR_TRANSFORM found on these CFGs.
+3. Compare with `anno_research 117 files <maindata> athr_chavalry.cfg`.
+   The 74,186-byte file under data/base/graphics/celtic/quest/units/arthr_chavalry/
+   is in zz_patchfiles_300.rda. Lines 880–904 give the same material name
+   and ShaderID 8, with skin resources m_lean_01_gray_diff, m_lean_01_norm,
+   m_lean_01_mask and skin_dye_01. The active index contains all four _0.dds
+   files. The first two are in zz_patchfiles_300.rda and the others in
+   graphics_library.rda. They are absent from this mod material's references.
+4. Re-find the model table by MODELS_117 in rust/files/src/shaders.rs and
+   `117 text model_lowpoly.fx`. The 24-byte entry at `0x146bf6808` has ID
+   18 and its pointer at +0x10 names data/shaders/fx/model_lowpoly.fx.
+   The material loader in rust/files/src/material.rs resolves the supplied
+   texture names and dye switches and reads cDiffuseColor. For this effect
+   in shaders.rda, lines 66, 70, 89 and 133 give the relevant colour path.
+   RGB starts as GetObjectColor(instanceData) × cDiffuseColor. Conditional
+   brightness boost and entity transforms can modify it before the pixel
+   shader clamps the interpolated colour to [0,1] for albedo. The white
+   material factor alone does not determine final pixel colour. The shader
+   has no skin texture lookup here. Object colour and actual draw state
+   for the reported frame remain UNKNOWN.
+
+A local comparison replaced only the single 01_unit3 material, from its
+opening Config to the matching closing Config. The 525-byte block became
+5,780 bytes. Re-reading the 68,625-byte scratch file confirmed identical
+prefix, identical installed replacement and identical suffix. This isolates
+the material for a viewer comparison. No game or ZIP edit, live rendering
+claim, assumption about author intent or automatic substitution. The CFG
+patch test above covers selection on a base CFG. It does not prove a ModOp
+can inject this block's bracketed group names into another mod.

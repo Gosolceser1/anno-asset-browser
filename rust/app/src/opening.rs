@@ -13,7 +13,7 @@ use anno_crowd::motion::named::{Key, Opened as Named};
 use anno_crowd::opening::landings::{Event, Landings};
 use anno_crowd::opening::plan::Plan;
 use anno_crowd::opening::spread::Direction;
-use anno_crowd::turning::Turn;
+use anno_crowd::turning::{Turn, ease, shift};
 use anno_effects::shape::{Block, Pose, Spin};
 
 use crate::camera::Camera;
@@ -25,11 +25,13 @@ use crate::opening_shot::OpeningShot;
 const ROUND_SECONDS: f64 = 45.0; // of the turntable
 const LONGEST_STEP: f64 = 0.1; // seconds: a slow picture does not make it jump
 
-const ONE_PIECE: &str = "This model is one single piece: there is nothing to take apart.";
-const HOW_TO: &str = "Click anything to see its files, double-click to open it alone. \
-                      On the card, a click copies a line and shows a texture large.";
-const HOW_BACK: &str = "Esc, or a double-click beside it, goes back.";
-const NO_FLOORS: &str = "Only a building in the Layers direction has floors to take off.";
+const ONE_PIECE: &str = "Exploded view needs at least two separate pieces.";
+const HOW_TO: &str = "Click a part to inspect it. Double-click to isolate it.";
+const HOW_BACK: &str = "Press Esc or double-click empty space to go back one level.";
+const NO_FLOORS: &str = "This model has no removable floors in Layers.";
+const ISOLATED: &str = "Press Esc to go back one level. Exit isolation before changing floors.";
+const BASE_ONLY: &str = "The bottom floor stays in place. Ctrl+Page Up restores a floor.";
+const ALL_SHOWN: &str = "No floors to restore. Ctrl+Page Down removes the top floor.";
 
 /// What the user does with it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -94,6 +96,9 @@ pub struct Opening {
     motion: Motion,
     landings: Landings,
     alone: Alone,
+    selected: Vec<Member>,
+    refocus: bool,
+    transition: f64,
     /// The pieces and small things that the user has hidden, and how often that has changed.
     hidden: BTreeSet<usize>,
     pub hides: u32,
@@ -128,6 +133,29 @@ fn pose(way: [f64; 3], turn: Option<Turn>, faded: f64) -> Pose {
     Pose { way, angle: turn.map_or(0.0, |own| own.angle), faded, spin }
 }
 
+/// A selected piece or one of its children, in the original model coordinates.
+struct Member {
+    number: usize,
+    host: usize,
+    room: Ends,
+}
+
+impl Member {
+    fn here(&self, motion: &Motion) -> Ends {
+        let Self { number, host, room } = *self;
+        let room = motion.rooms.get(&number).copied().unwrap_or(room);
+        let off = motion.things[number].unwrap_or_default();
+        let way = std::array::from_fn(|i| motion.offsets[host][i] + off[i]);
+        let Some(turn) = motion.turns[number].or(motion.turns[host]) else {
+            return anno_crowd::opening::spread::at(&room, way);
+        };
+        crate::follows::put(&room, |corner| {
+            let delta = shift(&turn, corner);
+            std::array::from_fn(|i| corner[i] + delta[i] + way[i])
+        })
+    }
+}
+
 impl Opening {
     /// Floors for buildings, which both games keep in folders of that name; anything else opens
     /// outward. *path*: that of its file.
@@ -146,6 +174,9 @@ impl Opening {
             motion: Motion::closed(split),
             landings: Landings::default(),
             alone: Alone::default(),
+            selected: Vec::new(),
+            refocus: false,
+            transition: 1.0,
             hidden: BTreeSet::new(),
             hides: 0,
             before: 0.0,
@@ -188,6 +219,7 @@ impl Opening {
                 let is_alone = place.is_some();
                 if let Some((plan, place)) = place {
                     self.alone.opens(&mut self.motion, split, plan, Some(place));
+                    self.selects(split);
                     self.before = before;
                 }
                 // Without it all parts are there, as they were before that.
@@ -259,6 +291,7 @@ impl Opening {
         self.landings = Landings::new(split, &plan, direction, &self.motion);
         self.plan = Some(plan);
         if was_alone {
+            self.selects(split);
             self.opens_to(self.before, false); // it shows all parts again
         }
     }
@@ -288,12 +321,15 @@ impl Opening {
     /// Do what the user wants. What there is to say about it.
     pub fn does(&mut self, split: &Split, yaw: f64, own: Opens) -> Option<String> {
         let closes = matches!(own, Opens::Turntable(_) | Opens::View(false) | Opens::Together);
-        if split.boxes.len() < 2 && !closes {
+        let floor_request = matches!(own, Opens::Floors(_));
+        if split.boxes.len() < 2 && !closes && !floor_request {
             self.is_on |= own == Opens::View(true);
             self.now.amount = 0.0;
             return Some(ONE_PIECE.into());
         }
-        if self.plan.is_none() && !matches!(own, Opens::Toward(_) | Opens::Turntable(_)) {
+        if self.plan.is_none()
+            && !matches!(own, Opens::Toward(_) | Opens::Turntable(_) | Opens::Floors(_))
+        {
             self.goes_along(split, yaw);
         }
         match own {
@@ -316,7 +352,7 @@ impl Opening {
                 self.motion.takes_off(0);
                 self.opens_to(0.0, false);
             }
-            Opens::Floors(more) => return Some(self.takes_off(more)),
+            Opens::Floors(more) => return Some(self.takes_off(split, yaw, more)),
             Opens::Toward(direction) => {
                 if direction != self.now.direction || self.plan.is_none() {
                     self.now.direction = direction;
@@ -437,9 +473,35 @@ impl Opening {
     }
 
     fn shows_only(&mut self, split: &Split, place: Option<Place>) {
+        let old = self.alone.now;
         if let Some(plan) = &self.plan {
             self.alone.opens(&mut self.motion, split, plan, place);
         }
+        if old != self.alone.now {
+            self.selects(split);
+        }
+    }
+
+    fn selects(&mut self, split: &Split) {
+        self.refocus = true;
+        self.transition = 0.0;
+        self.selected.clear();
+        let (Some(place), Some(plan)) = (self.alone.now, &self.plan) else { return };
+        let chosen: BTreeSet<_> = numbers(plan, place).into_iter().collect();
+        for &number in &chosen {
+            if let Some(&room) = split.boxes.get(number) {
+                self.selected.push(Member { number, host: number, room });
+            }
+        }
+        for (number, child) in (split.boxes.len()..).zip(&split.things) {
+            if chosen.contains(&number) || chosen.contains(&child.piece) {
+                self.selected.push(Member { number, host: child.piece, room: child.room });
+            }
+        }
+    }
+
+    pub fn children(&self) -> impl Iterator<Item = usize> + '_ {
+        self.selected.iter().filter(|own| own.number != own.host).map(|own| own.number)
     }
 
     /// Open what a double click on that *number* means alone, or go back.
@@ -494,19 +556,49 @@ impl Opening {
         Some(format!("{rank} of {many}"))
     }
 
-    fn takes_off(&mut self, more: i32) -> String {
-        let most = self.motion.most_off();
-        if most == 0 || !self.plan.as_ref().is_some_and(|own| own.floors) {
-            return NO_FLOORS.into();
+    /// Also checked before interrupting a show. A fresh view may not have a plan yet.
+    pub fn floor_block(&mut self, split: &Split, yaw: f64, more: i32) -> Option<&'static str> {
+        if self.alone.now.is_some() {
+            return Some(ISOLATED);
         }
-        let more = if self.alone.now.is_some() { 0 } else { more };
+        if split.boxes.len() < 2 {
+            return Some(ONE_PIECE);
+        }
+        if self.now.direction != Direction::Layers {
+            return Some("Choose Layers in Exploded view to change floors.");
+        }
+        if self.plan.is_none() {
+            self.goes_along(split, yaw);
+        }
+        let most = self.motion.most_off();
+        let off = self.motion.taken_off();
+        if most == 0 || !self.plan.as_ref().is_some_and(|own| own.floors) {
+            Some(NO_FLOORS)
+        } else if more > 0 && off == most {
+            Some(BASE_ONLY)
+        } else if more < 0 && off == 0 {
+            Some(ALL_SHOWN)
+        } else {
+            None
+        }
+    }
+
+    fn takes_off(&mut self, split: &Split, yaw: f64, more: i32) -> String {
+        if let Some(reason) = self.floor_block(split, yaw, more) {
+            return reason.into();
+        }
         let floors = self.motion.taken_off().saturating_add_signed(more as isize);
         let off = self.motion.takes_off(floors);
-        let all = most + 1;
-        format!(
-            "{off} of {all} floors taken off. Ctrl+Page Down takes one off, Ctrl+Page Up puts it \
-             back."
-        )
+        let most = self.motion.most_off();
+        if off == 0 {
+            return "All floors restored. Ctrl+Page Down removes the top floor.".into();
+        }
+        let hint = if off == most {
+            "Ctrl+Page Up restores a floor."
+        } else {
+            "Ctrl+Page Down removes a floor. Ctrl+Page Up restores one."
+        };
+        format!("Floors removed: {off} of {most}. {hint}")
     }
 
     /// Go on to the second *now*, and the camera with it; whether the picture is another one.
@@ -529,10 +621,11 @@ impl Opening {
             return Ok(changed);
         }
         let told = self.motion.step(now, plays, false).ok_or("the pieces cannot be placed")?;
+        self.transition = ease(told.clock.turn);
         if self.shot.step(self.motion.lifts(), films, now, camera) {
             changed = true;
         }
-        if told.moves != 0 {
+        if told.moves != 0 || self.refocus || (self.alone.now.is_some() && changed) {
             self.frames(camera);
         }
         let is_pulled = std::mem::take(&mut self.is_pulled);
@@ -551,7 +644,7 @@ impl Opening {
         }
         self.motion.rooms = rooms;
         let Some(plan) = self.plan.clone() else { return };
-        if self.alone.now.is_some_and(|own| own.thing.is_some()) {
+        if self.alone.now.is_some() {
             self.alone.follows(&self.motion, split, &plan);
             self.frames(camera);
         }
@@ -616,12 +709,248 @@ impl Opening {
     }
 
     fn frames(&mut self, camera: &mut Camera) {
-        let (Some(plan), true) = (&self.plan, self.frames_whole) else { return };
+        let Some(plan) = &self.plan else { return };
+        if std::mem::take(&mut self.refocus) {
+            self.frame.retarget(camera);
+        }
+        if self.alone.now.is_some() {
+            let bounds: Vec<_> = self
+                .selected
+                .iter()
+                .filter(|own| {
+                    !self.hidden.contains(&own.number) && !self.hidden.contains(&own.host)
+                })
+                .map(|own| own.here(&self.motion))
+                .collect();
+            self.frame.isolate(camera, &bounds, self.transition, self.room.pixels(camera.size[0]));
+            return;
+        }
+        if self.frame.back(camera, self.transition)
+            && (self.transition < 1.0 || self.motion.target() == self.before)
+        {
+            return;
+        }
+        if !self.frames_whole {
+            return;
+        }
         let open = self.motion.arranged_boxes(plan, &self.reaches);
         let open = self.alone.framed(&self.motion, open);
         let close = self.alone.close(&self.motion);
         let part = self.motion.amount() / self.at_first();
         let taken = self.room.pixels(camera.size[0]).map(|own| own * part.min(1.0));
         self.frame.frames(camera, (&self.reaches, &self.home), &open, (part, close), taken);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Event as Input, camera::times, choice::Choice, front::Front, pieces::Pieces};
+    use anno_files::game::Which;
+
+    fn tower(count: usize) -> Split {
+        use anno_crowd::cutting::split::Stories;
+        let pieces: Vec<_> = (0..count).collect();
+        let cuts = (1..count).map(|at| at as f64).collect();
+        let boxes = (0..count).map(|at| [0., at as f64, 0., 2., at as f64 + 1., 2.]).collect();
+        Split {
+            piece_of: vec![],
+            numbers: vec![],
+            parts: vec![pieces.clone()],
+            boxes,
+            spots: vec![],
+            stories: [(0, Stories { cuts, pieces })].into(),
+            plants: vec![false],
+            things: vec![],
+            ground: vec![false; count],
+            people: BTreeSet::new(),
+            copies: vec![],
+        }
+    }
+
+    #[test]
+    fn floor_shortcuts_prepare_a_fresh_plan_and_keep_the_bottom_floor() {
+        let split = tower(4);
+        let mut own = Opening::new(&split, &Camera::new([0.; 3], 4.), "");
+        assert!(own.plan.is_none());
+        assert_eq!(own.floor_block(&split, 0., 1), None);
+        assert_eq!(own.motion.most_off(), 3);
+        let mut step = |by| own.does(&split, 0., Opens::Floors(by)).unwrap();
+        assert_eq!(step(-1), ALL_SHOWN);
+        for count in 1..=3 {
+            assert!(step(1).contains(&format!("{count} of 3")));
+        }
+        assert_eq!(step(1), BASE_ONLY);
+        for count in (1..3).rev() {
+            assert!(step(-1).contains(&format!("{count} of 3")));
+        }
+        assert!(step(-1).starts_with("All floors restored."));
+        assert_eq!(step(-1), ALL_SHOWN);
+        assert_eq!(own.motion.taken_off(), 0);
+    }
+
+    #[test]
+    fn floors_wait_for_exit_from_isolation_without_moving_the_selection() {
+        let split = tower(4);
+        let mut own = Opening::new(&split, &Camera::new([0.; 3], 4.), "");
+        own.does(&split, 0., Opens::View(true));
+        own.does(&split, 0., Opens::Floors(1));
+        own.does(&split, 0., Opens::Alone(Some(1)));
+        assert!(own.alone().is_some());
+        let snapshot = |view: &Opening| {
+            (
+                view.alone(),
+                view.motion.offsets.clone(),
+                view.motion.amount(),
+                view.motion.target(),
+                view.motion.taken_off(),
+                view.selected.iter().map(|own| own.number).collect::<Vec<_>>(),
+            )
+        };
+        let before = snapshot(&own);
+        for by in [-1, 1] {
+            assert_eq!(own.does(&split, 0., Opens::Floors(by)).as_deref(), Some(ISOLATED));
+            assert_eq!(snapshot(&own), before);
+        }
+        own.does(&split, 0., Opens::Back);
+        assert!(own.alone().is_none());
+        own.does(&split, 0., Opens::Floors(1));
+        assert_eq!(own.motion.taken_off(), before.4 + 1);
+    }
+
+    #[test]
+    fn floor_shortcuts_explain_unsupported_models_and_directions() {
+        let camera = Camera::new([0.; 3], 4.);
+        let one = tower(1);
+        let mut own = Opening::new(&one, &camera, "");
+        assert_eq!(own.floor_block(&one, 0., 1), Some(ONE_PIECE));
+        let mut flat = tower(2);
+        flat.stories.clear();
+        flat.boxes[1] = [2., 0., 0., 4., 1., 2.];
+        let mut own = Opening::new(&flat, &camera, "");
+        assert_eq!(own.floor_block(&flat, 0., 1), Some(NO_FLOORS));
+        own.does(&flat, 0., Opens::Toward(Direction::Outward));
+        assert!(own.floor_block(&flat, 0., 1).unwrap().contains("Choose Layers"));
+    }
+
+    fn projected(camera: &Camera, point: [f64; 3]) -> [f64; 4] {
+        let (projection, view) = camera.matrices();
+        let both = times(&projection, &view);
+        std::array::from_fn(|i| {
+            both[i] * point[0] + both[4 + i] * point[1] + both[8 + i] * point[2] + both[12 + i]
+        })
+    }
+
+    #[test]
+    fn a_detail_tracks_its_joint_host_and_own_turn() {
+        let mut motion = Motion::new(1, 2);
+        motion.offsets = vec![[1., 0., 2.]];
+        motion.things = vec![None, Some([0., 3., 0.])];
+        let rotation =
+            Turn { axis: [0., 0., 1.], angle: std::f64::consts::FRAC_PI_2, pivot: [0.; 3] };
+        motion.turns = vec![Some(rotation), None];
+        motion.rooms.insert(1, [1., 0., 0., 2., 1., 1.]);
+        let child = Member { number: 1, host: 0, room: [0.; 6] };
+        let expected = [0., 4., 2., 1., 5., 3.];
+        for (a, b) in child.here(&motion).into_iter().zip(expected) {
+            assert!((a - b).abs() < 1e-9);
+        }
+        motion.turns[1] = Some(Turn { angle: std::f64::consts::PI, ..rotation });
+        for (a, b) in child.here(&motion).into_iter().zip([-1., 2., 2., 0., 3., 3.]) {
+            assert!((a - b).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    #[ignore = "needs both installed games: ANNO_GAMES"]
+    fn isolated_portraits_fit_after_zooming_the_exploded_view() {
+        let mut tested = [false; 2];
+        let mut failures = 0;
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = crate::shelf::Shelf::read(folder.as_ref()).unwrap();
+            let file = match shelf.game.which {
+                Which::Anno1800 => {
+                    tested[0] = true;
+                    "data/graphics/portraits/narrative/advisor_01/advisor_01.cfg"
+                }
+                Which::Anno117 => {
+                    tested[1] = true;
+                    concat!(
+                        "data/base/graphics/portrait/narrative/advisor_ben_baalion/",
+                        "advisor_ben_baalion_sick_01.cfg"
+                    )
+                }
+            };
+            let mut model = shelf.model(file, Default::default()).unwrap();
+            let choice = Choice::new(&model);
+            let pieces = Pieces::new(&mut model).unwrap();
+            let split = &pieces.split;
+            let yaw = Front::of(&model, &pieces).yaw;
+            for (i, notches) in
+                (0..split.boxes.len() + split.things.len()).flat_map(|i| [(i, 8.), (i, 12.)])
+            {
+                let mut cam = crate::picture::first_look(&pieces.reach(), yaw, None);
+                cam.size = [1600., if notches == 8. { 1000. } else { 900. }];
+                assert!(choice.whole(&cam).unwrap().fills(&mut cam));
+                let mut own = Opening::new(split, &cam, file);
+                own.does(split, yaw, Opens::View(true));
+                own.opens_to(1., true);
+                own.frames(&mut cam);
+                let (piece, room, off) = if let Some(room) = split.boxes.get(i) {
+                    (i, *room, [0.; 3])
+                } else {
+                    let child = &split.things[i - split.boxes.len()];
+                    (child.piece, child.room, own.motion.things[i].unwrap_or_default())
+                };
+                let at = |own: &Opening| {
+                    std::array::from_fn(|j| {
+                        (room[j] + room[j + 3]) * 0.5 + own.motion.offsets[piece][j] + off[j]
+                    })
+                };
+                let [x, y, _, w] = projected(&cam, at(&own));
+                let (x, y) =
+                    ((800. * (1. + x / w)).round() as i32, (450. * (1. - y / w)).round() as i32);
+                let (x, y) = if notches == 8. { (800, 500) } else { (x, y) };
+                cam.takes(Input::Wheel { notches, x, y });
+                let original = (cam.center, cam.zoom, cam.pan, cam.radius);
+                own.does(split, yaw, Opens::Alone(Some(i)));
+                assert!(own.alone().is_some());
+                let mut edge = 0.0_f64;
+                let mut depth = f64::INFINITY;
+                for step in 0..60 {
+                    own.step(f64::from(step) / 60., (true, false), &mut cam).unwrap();
+                    for n in 0..8 {
+                        let offset = own.motion.things[i].unwrap_or_default();
+                        let point = std::array::from_fn(|j| {
+                            room[j + 3 * ((n >> j) & 1)] + own.motion.offsets[piece][j] + offset[j]
+                        });
+                        let [x, y, z, w] = projected(&cam, point);
+                        depth = depth.min(w + z);
+                        edge = edge.max(x.abs().max(y.abs()) / w);
+                    }
+                }
+                println!(
+                    "{file} index {i} wheel {notches} cursor {x} {y} edge {edge:.3} near {depth:.6}"
+                );
+                failures += usize::from(edge > 1. || depth <= 0.);
+                cam.takes(Input::Wheel { notches: 1., x, y });
+                let zoomed = (cam.zoom, cam.pan);
+                own.frames(&mut cam);
+                assert_eq!(zoomed, (cam.zoom, cam.pan));
+                for step in 60..240 {
+                    if step % 60 == 0 && own.alone().is_some() {
+                        own.does(split, yaw, Opens::Back);
+                    }
+                    own.step(f64::from(step) / 60., (true, false), &mut cam).unwrap();
+                    if own.alone().is_none() && !own.motion.is_turning() {
+                        break;
+                    }
+                }
+                assert!(own.alone().is_none());
+                assert_eq!(original, (cam.center, cam.zoom, cam.pan, cam.radius));
+            }
+        }
+        assert_eq!(tested, [true; 2]);
+        assert_eq!(failures, 0);
     }
 }

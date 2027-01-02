@@ -5,6 +5,8 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use anno_crowd::cutting::split::{self, Run, Split};
+use anno_crowd::cutting::things;
+use anno_crowd::joined;
 use anno_effects::groups;
 use anno_effects::outlying::{Outlying, Thing};
 use anno_effects::shape::{Block, Way};
@@ -20,6 +22,7 @@ use crate::model::{EACH, Model, Placed};
 pub const OWN: [(u32, u8); 1] = [(9, 3)];
 
 pub struct Pieces {
+    pub portrait: bool,
     pub split: Split,
     pub blocks: Vec<Block>,
     /// With all the small things that go with each.
@@ -252,6 +255,96 @@ pub fn at_rest(model: &Model) -> Vec<[Way; 3]> {
     (0..count).map(|number| [0, 1, 2].map(|own| corner(3 * number + own))).collect()
 }
 
+/// Viewer disassembly. Keep material ranges of one portrait mesh together, with its
+/// disconnected details available for picking. Join equal positions inside each record
+/// before animation (including across UV seams), but measure bounds in the resting pose.
+fn portrait_split(
+    cut: &split::Model<'_>,
+    records: &[Range<u32>],
+    raw: &[f32],
+    stride: usize,
+) -> Option<Split> {
+    let count = records.len();
+    if count == 0 || !cut.corners.len().is_multiple_of(3) || !things::is_room(count - 1) {
+        return None;
+    }
+    let bounds = |triangles: &[u32]| {
+        let mut ends = [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ];
+        for &index in triangles {
+            let point = cut.numbers.get(index as usize * cut.each..)?.get(..3)?;
+            for axis in 0..3 {
+                let value = f64::from(point[axis]);
+                ends[axis] = ends[axis].min(value);
+                ends[3 + axis] = ends[3 + axis].max(value);
+            }
+        }
+        Some(ends)
+    };
+    let [x, y, z] =
+        [0, 1, 2].map(|axis| raw.chunks_exact(stride).map(|p| p[axis]).collect::<Vec<_>>());
+    let mut boxes = Vec::with_capacity(count);
+    let mut spots = Vec::with_capacity(count);
+    let mut things = Vec::new();
+    let mut piece_of = Vec::with_capacity(cut.corners.len() / 3);
+    let mut numbers = Vec::with_capacity(cut.corners.len() / 3);
+    for (piece, record) in records.iter().enumerate() {
+        if record.start as usize != piece_of.len() || record.is_empty() {
+            return None;
+        }
+        let corners = cut.corners.get(3 * record.start as usize..3 * record.end as usize)?;
+        let room = bounds(corners)?;
+        boxes.push(room);
+        spots.push(split::Spot { room, piece, placement: None });
+        piece_of.resize(record.end as usize, piece as u32);
+        numbers.resize(record.end as usize, piece as u32);
+        let mesh = joined::Mesh { x: &x, y: &y, z: &z, corners, first: record.start };
+        let groups = joined::find(&[mesh], None)?;
+        let ranges = std::iter::once(0)
+            .chain(groups.ends.iter().copied())
+            .zip(groups.ends.iter().copied())
+            .map(|(start, end)| start as usize..end as usize);
+        let main = ranges.clone().max_by_key(|own| own.len())?;
+        for group in ranges.filter(|own| *own != main) {
+            let number = count + things.len();
+            if !things::is_room(number) {
+                return None;
+            }
+            let triangles = groups.triangles[group].to_vec();
+            let mut indices = Vec::with_capacity(triangles.len() * 3);
+            for &triangle in &triangles {
+                numbers[triangle as usize] = number as u32;
+                let start = triangle as usize * 3;
+                indices.extend_from_slice(&cut.corners[start..start + 3]);
+            }
+            let room = bounds(&indices)?;
+            things.push(things::Thing { piece, triangles, room, base: room, like: None });
+        }
+    }
+    if piece_of.len() * 3 != cut.corners.len() {
+        return None;
+    }
+    Some(Split {
+        piece_of,
+        numbers,
+        boxes,
+        spots,
+        things,
+        parts: (0..count).map(|piece| vec![piece]).collect(),
+        plants: vec![false; count],
+        ground: vec![false; count],
+        people: BTreeSet::new(),
+        stories: BTreeMap::new(),
+        copies: Vec::new(),
+    })
+}
+
 impl Pieces {
     /// Those of the *model*, whose corners on two pieces it doubles; None: it has none.
     pub fn new(model: &mut Model) -> Option<Self> {
@@ -288,7 +381,30 @@ impl Pieces {
             crowd: &crowd,
             cutouts: &model.holes,
         };
-        let mut split = split::split_on(&cut, laid, &wholes)?;
+        let portrait = model.plays.portrait;
+        let mut split = if portrait {
+            let complete = model.blocks.iter().all(|block| {
+                block.corners.is_empty()
+                    || block.corners.start.is_multiple_of(3) && block.corners.end.is_multiple_of(3)
+            });
+            (complete && model.records.len() > 1)
+                .then(|| portrait_split(&cut, &model.records, &model.numbers, model.each))
+                .flatten()
+                .or_else(|| {
+                    // With one authored mesh, separate existing connected sections instead.
+                    // Use the same path if the record metadata is absent or incomplete.
+                    if !complete || model.records.len() != 1 {
+                        crate::window::say(concat!(
+                            "NOT FOUND: complete portrait mesh records for Explode. ",
+                            "Using the original parts without floor cuts."
+                        ));
+                    }
+                    let uncut = runs.iter().map(|run| run.part).collect::<Vec<_>>();
+                    split::split_on(&cut, laid, &uncut)
+                })?
+        } else {
+            split::split_on(&cut, laid, &wholes)?
+        };
         if model.plays.stands.len() > 1 {
             let paved = paved(&model.runs, &split.numbers, split.boxes.len());
             let low = split.boxes.iter().map(|own| own[4] <= STEP);
@@ -358,6 +474,7 @@ impl Pieces {
             count.into_iter().collect()
         });
         Some(Self {
+            portrait,
             shares: shares.collect(),
             bodies,
             people,
@@ -520,6 +637,125 @@ fn corners(model: &mut Model, numbers: &[u32]) -> (Vec<f32>, Vec<(u32, u32)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn portrait_records_keep_seams_and_separate_coincident_meshes() {
+        let mut raw = Vec::new();
+        for x in [0., 1., 2., 2., 3., 4., 6., 7., 8.] {
+            raw.push(x);
+            raw.resize(raw.len() + EACH - 1, 0.);
+        }
+        let cut = split::Model {
+            numbers: &raw,
+            each: EACH,
+            corners: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 2],
+            runs: &[],
+            crowd: &[],
+            cutouts: &[],
+        };
+        let split = portrait_split(&cut, &[0..3, 3..4], &raw, EACH).unwrap();
+        assert_eq!(split.piece_of, [0, 0, 0, 1]);
+        assert_eq!(split.numbers, [0, 0, 2, 1]);
+        assert_eq!(split.things[0].piece, 0);
+        assert!(split.stories.is_empty());
+        for bad in [&[0..2, 3..4], &[0..3, 2..4], &[0..2, 2..3], &[0..3, 3..5]] {
+            assert!(portrait_split(&cut, bad, &raw, EACH).is_none());
+        }
+    }
+
+    #[test]
+    #[ignore = "needs both installed games: ANNO_GAMES"]
+    fn portrait_records_open_and_move_in_both_games() {
+        use anno_crowd::opening::{plan::Plan, spread::Direction};
+        use anno_effects::{manner::Manner, stone};
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let mut checked = [false; 2];
+        for folder in games.split(';') {
+            let shelf = crate::shelf::Shelf::read(folder.as_ref()).unwrap();
+            let (file, stone) = match shelf.game.which {
+                Which::Anno1800 => {
+                    checked[0] = true;
+                    ("data/graphics/portraits/narrative/advisor_01/advisor_01.cfg", stone::OF_1800)
+                }
+                Which::Anno117 => {
+                    checked[1] = true;
+                    let file = concat!(
+                        "data/base/graphics/portrait/narrative/advisor_ben_baalion/",
+                        "advisor_ben_baalion_sick_01.cfg"
+                    );
+                    (file, stone::OF_117)
+                }
+            };
+            let mut model = shelf.model(file, Default::default()).unwrap();
+            println!(
+                "PORTRAIT {file} template {:?}, {} records, {} triangles",
+                shelf.catalogue.template_of(file),
+                model.records.len(),
+                model.first_like.len() / 3
+            );
+            let original = model.first_like.clone();
+            let pieces = Pieces::new(&mut model).unwrap();
+            let split = &pieces.split;
+            println!(
+                "{} pieces + {} details; stories {}",
+                pieces.blocks.len(),
+                split.things.len(),
+                split.stories.len()
+            );
+            assert!(pieces.portrait);
+            assert_eq!(original, model.first_like);
+            assert!(pieces.blocks.len() > 1);
+            assert!(split.stories.is_empty());
+            if shelf.game.which == Which::Anno117 {
+                assert_eq!(pieces.blocks.len(), model.records.len());
+                assert_eq!((pieces.blocks.len(), split.things.len()), (8, 6));
+            }
+            let plan = Plan::new(split, Direction::Outward, [1., 0., 0.]);
+            assert!(plan.parts_move || plan.pieces_move);
+            let mut motion = anno_crowd::motion::Motion::closed(split);
+            let mut alone = anno_crowd::motion::alone::Alone::default();
+            assert!(motion.is_home());
+            motion.goes_along(split, &plan);
+            motion.open_to(1., None, true);
+            assert!(!motion.is_home());
+            let first = alone.next(&motion, split, &plan, Some(0)).unwrap();
+            alone.opens(&mut motion, split, &plan, Some(first));
+            assert_eq!(alone.now, Some(first));
+            alone.opens(&mut motion, split, &plan, None);
+            if !split.things.is_empty() {
+                let detail = pieces.blocks.len();
+                let pick = alone.next(&motion, split, &plan, Some(detail)).unwrap();
+                assert_eq!(pick.thing, Some(detail));
+            }
+            motion.open_to(0., None, true);
+            assert_eq!(motion.amount(), 0.);
+            let crate::thrown::Thrown { throws, floor_by_floor } = model.thrown;
+            let manner = match shelf.game.which {
+                Which::Anno1800 => Manner::of_1800(throws, floor_by_floor),
+                Which::Anno117 => Manner::of_117(throws),
+            };
+            let mut show = crate::show::Show::new(
+                "Blown up",
+                &pieces,
+                [0.6, 0.8],
+                &manner,
+                &stone,
+                Default::default(),
+            )
+            .unwrap();
+            assert!(show.ruins.breaks.pieces.is_empty());
+            let mut poses = Vec::new();
+            let mut moved = 0;
+            for tick in 0..300 {
+                show.at(f64::from(tick) / 30., &[], &mut poses);
+                assert!(show.ruins.beside.is_empty());
+                moved = moved.max(poses.iter().filter(|own| own.way != [0.; 3]).count());
+            }
+            println!("Blown up moved {moved}");
+            assert_eq!(moved, pieces.blocks.len());
+        }
+        assert_eq!(checked, [true, true]);
+    }
 
     /// What is cloth is known as that, and no show cuts it into the stories of a house.
     #[test]

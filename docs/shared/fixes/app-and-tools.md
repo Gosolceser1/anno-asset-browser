@@ -518,6 +518,207 @@ User: "we need to polish our UI", clean, user friendly, easy to use.
   - The menu uses the names of the Extract and Tools tabs, in groups. Right-click: extracting first, scene commands in their own submenu.
   - The scene's status line gives assets and triangles; the viewer's limits only from 80 % on.
 
+## Selecting a row while the preview loads
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+
+In Anno 117, opening **Wet Mud** in Azure 1.1.0 moved the visible list while
+the mouse button was down. The viewer treated the row under the pointer on
+release as the end of a drag. It selected 71 files across three groups.
+
+After `c1f6b664`, a stationary click and a one-pixel movement each selected the
+21 files in **Wet Mud**. Deliberately dragging from row 29 to row 27 still
+selected 71 files. A click on **Noria (Floodplains)** selected its three files.
+The hidden-window tour used the original ZIP. Row numbers depend on window
+size, so reproduce with the asset names and check the extraction count.
+
+## Portrait parts in the Rust viewer
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+
+**Symptom.** In Anno 117, **Advisor Character (Ben Baalion) Campaign Act 2 Portrait**
+opened with horizontal cuts through the face, sleeves and tunic. Setting the direction
+to **Outward** still left the cuts. The viewer had treated parts of a person as floors.
+
+**What changed.** Drawing preserved the mesh records in `6cc32fe2`. Shows uses the
+catalogue's `Portrait` template in `79be3c95` to keep those boundaries, including where
+two records touch or one record uses several materials. Within each record the largest
+connected section carries the smaller details. A single-record portrait uses connected
+regions without floor cuts. The explosion moves the pieces with their attached details
+and skips the extra stone fractures. This is a viewer effect. The archived model is unchanged.
+
+| Installed control | Main pieces | Attached details | Triangles |
+|---|---:|---:|---:|
+| Anno 117 · [Ben Baalion, Act 2](../../anno117/engine/resources/ANNO117-MODEL-RESOLVER.md#explode-survey--ben-baalion-and-three-other-narrative-portraits) | 8 | 6 | 28,755 |
+| Anno 1800 · `portraits/narrative/advisor_01/advisor_01.cfg` | 15 | 56 | 22,312 |
+
+**Checks.** Shows tested opening, isolation, closing and 300 explosion samples per
+portrait. All main pieces moved. Checks reviewed both changes. Main compared three
+3840 × 2400 views of each intact model before and after integration. All Anno 1800
+pixels matched. On Ben, 59 of 27,648,000 pixels differed, by at most 8 of 255.
+All six opened views also rendered. The head and tunic now stay whole.
+
+**Limits.** The count describes mesh boundaries, not anatomical parts. Separate eye
+geometry can still move away from the head. The Anno 1800 control still reports seven
+triangles with invalid bone references. A police flag support also receives a floor
+cut outside the portrait path. Those cases need separate checks.
+
+**Survey.** Main counted 76,549 RDM files in both installations and Azure 1.1.0.
+Of those, 71,922 contained geometry, 4,624 contained animation only and three failed
+to parse. The survey counted levels of detail separately. It found 1,524 files with
+multiple mesh records. In 44,688 files, connected sections outnumbered the large
+pieces in the older single-placement test with floor cuts disabled. Those sections
+can include seams and tiny details. The counts cannot predict how many useful parts
+an assembled building has.
+
+## Lighting profiles and ground grid
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02. Shows implemented
+`35e41ed4`, reviewed by Checks. Files reported input and grid edge cases.
+
+**Lighting.** In `rust/app/src/wishes.rs`, `R` chooses a slot for the light source
+and asset lights. Both slots use the same clock, sky choice and studio settings.
+The old *Game materials* and *Plain materials* labels implied that this replaced
+materials. *Lighting profile A* and *Lighting profile B* now show the actual
+source. The shortcut appears on the other profile. Placement still uses `R`
+to rotate. The settings panel explains how to enable studio controls.
+
+**Input.** The clock field records the minute displayed when editing begins.
+Leaving it alone no longer commits an older minute over a running clock.
+A missing clock step disables advance and removes its Tab stop. The user can
+still set a time when the game supplies the clock. Strength adjustments use
+saturating arithmetic at the integer limit. Reset affects only studio controls.
+
+**Grid.** The earlier Windows tour selected the angled grid on the Anno 117
+Replica Sphinx Shrine, then opened the Anno 1800 Weapon Factory. Two presses of
+`G` restored the unsupported angled grid in Anno 1800. Now the display uses
+the standard game grid there, keeps the angled preference for the return to
+Anno 117 and suppresses the ordinary grid while either placement tool is active.
+
+**Verification.** Main ran 69 and 55 steps in two hidden Windows tours of
+those assets. Both finished with zero failed steps. Logs show the expected
+game, angled, subtle and high-contrast grids, the two profile changes and the
+legacy command aliases. On the shrine, pressing Esc closed the settings panel.
+Entering 13:05 stopped the advancing clock and double-clicking it returned to
+12:00. Reset changed direction from −153° to 0° and strength from 300% to
+100%. Main inspected both panel modes at normal and larger text size. The
+339 automated checks covered input and placement, with 34 ignored. No physical
+mouse, separate Windows scaling setting, full island or engine lighting match
+was tested here.
+
+**Reading the lighting log.** Main (Codex desktop, GPT-6.3 Astra, Extra High),
+2027-01-02. The Anno 1800 test window showed 13:00 for *Time of day*.
+The old `panel tells` log paired it with *Background blur* and put 0° next to
+the clock. The panel drew the clock first while the log read its handle last.
+Shows `5c62743a` and `d996d828`, reviewed by Checks, use the display order
+for both. Existing tours can still write fields 1–4 for the studio sliders
+and field 5 for the clock. A disabled clock in studio mode has a blank value.
+
+**Anti-aliasing.** Both games have a quality level and a separate viewer switch.
+With *Lighting → Anti-aliasing* off, changing the level still updates the saved
+selection. The graphics log identifies the selected levels before viewer
+overrides. In Anno 117, selecting TAA also requires game lighting for temporal
+smoothing. Wireframe and face highlighting can still change which method runs.
+
+**Replay on `88761b67`.** Main compared 17 readings from a 53-step Anno 1800
+tour. All 85 values matched the earlier inputs after accounting for the old
+field order. Right moved direction to 1°, Ctrl+Right to 11°, Home to −180°
+and End to 180°. An 82-step tour switched from the shrine to the factory
+and back with both text sizes. The factory kept the chosen 4× and then 2×
+levels with anti-aliasing off. Lighting quality changed to Low and back to
+Very High. The switch returned to on and the shrine recovered its angled
+grid. Both tours finished with zero failed steps. The tests checked settings
+and labels. They did not measure edge smoothing on the GPU.
+
+On the Anno 117 shrine, a separate 78-step tour made 33 level selections
+across the preset, anti-aliasing, texture, lighting, shadow and view distance
+rows. It returned each row to its earlier level. TAA and 2×, 4× and 8× MSAA
+remained selectable with the viewer switch off. The log recorded the switch
+turning on again. All steps passed. The [Anno 117 settings notes](../../anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md)
+explain the remaining High shadow quality issue with game lighting.
+The log also recorded seven skipped decals for `impact_ground_big_01.cfg`.
+
+## Framing and naming isolated parts
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+At full separation, zooming the camera changed the view after the browser had
+saved its reference distance. An isolated part could advance past the near
+plane. Drawing changed the framing in `ba61c17c` to fit the moving selection
+using the current view. **Esc** restores the saved view. The tests use projected
+bounds. Bounds for articulated details are approximate.
+
+Drawing and Checks counted 79 clipped selections out of 85 at 12 wheel steps,
+including 29 near-plane crossings. After the change both portraits passed at
+8 and 12 steps, 170 selections with 60 samples each. The maximum absolute
+projected coordinate was 0.940. Main used the unpacked application to open Ben,
+zoom eight steps, double-click the head, return with **Esc** and close with **E**.
+The old isolation cropped the head and neck. The new isolation showed both.
+Two additional attempts failed to isolate a part despite a successful tour exit.
+Check the isolation message and the actual image before accepting a tour.
+
+Files changed the labels in `22d46e4c`. The short title comes from a single
+identified mesh record. When triangles refer to several records or a record
+is missing, the name falls back to the available evidence. Details keep numbers
+where no specific name is available. The list and selection card agreed on 72
+rows for the Anno 1800 advisor and 14 for Ben. All 14 Ben copies retained the
+original mesh names. The counts include groups and details.
+
+Drawing repeated the projection and return check for both Outward and Layers.
+All 340 cases passed across the two portraits and two zoom levels, with the
+original camera restored. Main counted 340 returns in the comparison log.
+The label check covered 174 rows across these layouts, 72 and 72 in Anno 1800
+and 14 and 16 in Anno 117. This test exercises the camera after selection.
+Whether two mouse releases actually reach isolation is a separate check.
+
+**Following up the two misses.** Drawing replayed the coordinates and found
+the clicks hit the background after the labels moved. The correct position
+hit piece 6. A separate timing problem could lose a valid double-click when
+drawing the first selection took too long. In `23108170`, the window thread
+timestamps releases before sending them to the renderer. A second label
+click is suppressed only for the same label. A new scene clears the history.
+With an artificial delay the window received two releases 32.7 microseconds
+apart and the renderer handled them 864.1454 milliseconds apart. The old
+counter returned one click, the new one returned two and opened the selected
+part. Drawing ran the instrumented Anno 117 test and 15 focused tests.
+Checks verified the logs. Main did not repeat the temporary instrumentation.
+
+**Unpacked preview.** Main checked both portraits at full Outward separation
+after eight zoom steps. In a 1600 × 1000 window, the picture was 1584 × 857
+with the asset list hidden and 1140 × 857 with it open. The same fractional
+coordinate missed Ben's head after the width changed. Targeting the visible head
+in each layout produced the isolation hint and a framed head. The second tour
+after the mod closed also captured the full model again after Esc.
+
+On Hannah Goode in Anno 1800, selecting the head opened a group containing
+the shoulders. The full group fit the view and Esc returned to the portrait.
+An eye and hair were visibly separated. Drawing traced the isolated detail
+handling and Main checked `rust/crowd/src/motion/alone.rs`. When there is one
+host, `ways_off` moves disconnected details by 0.2 times its diagonal. This is
+a viewer choice. The tour does not identify the clicked triangle. The seven
+triangles with invalid bone references still appear in the Anno 1800 log.
+
+**Changing floors during isolation.** Main (Codex desktop, GPT-6.3 Astra,
+Extra High), 2027-01-02. Checks isolated the Anno 1800 Heavy Weapons Factory's
+ground and then its top floor with Page Down and Page Up. Ctrl+Page Down
+reported zero of four floors removed and advised pressing the same keys
+again. Isolation prevented the action, and the base could never be removed.
+Positive requests could also stop a show before the floor check.
+
+Shows `788e4534`, reviewed by Checks, tests availability in `picture/opened.rs`
+before stopping a show. In `opening.rs` the test distinguishes isolation,
+model support, direction and both limits. Five focused tests passed. Main's
+29-step tour of `1a16e7f5` saw the Esc hint for both isolated selections,
+then counted one, two and three floors removed after leaving isolation.
+The next shortcut kept the base. Restoring all three and trying once more
+reported no floors to restore. No tour step failed.
+
+On Ben Baalion in Anno 117, Main played Whirlwind assembly in Outward mode.
+Ctrl+Page Down displayed the Layers hint. Four renderer images showed the
+initial portrait, the camera moving back after the shortcut, separated pieces
+in the dust and the whole portrait after Esc. Ordinary window captures showed
+the controls with an old loading message behind them. Use the tour's `picture`
+command to verify the 3D content. No physical keyboard or island was tested.
+
 ## Exploded view (2026-12-23)
 
 User: "Exploded 3D view", modern, both games. E or View > Exploded view; off by default. It is a viewer's tool, not a game rule: every number in it is the viewer's choice, and nothing is worked out before it is switched on.

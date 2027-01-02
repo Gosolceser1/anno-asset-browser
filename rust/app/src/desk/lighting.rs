@@ -1,4 +1,4 @@
-//! The panel "Light settings": the light of a studio as Blender's viewport lets one set it, and
+//! The panel "Lighting settings": the light of a studio as Blender's viewport lets one set it, and
 //! whether the lamps and the light of the game shine (app/studio_controls.py).
 use std::cell::{Cell, RefCell};
 use std::ptr::null_mut;
@@ -25,7 +25,8 @@ const ESCAPE: usize = 0x1B;
 const SPACE: usize = 0x20;
 const SLIDER: i32 = 180;
 const DIGITS: i32 = 7;
-const WHY_OFF: [&str; 2] = ["Switch to studio lighting to", "adjust these settings."];
+const WHY_OFF: [&str; 2] = ["Clear Game lighting to", "adjust studio settings."];
+const RESET: &str = "Reset studio settings";
 /// Also in the Light menu.
 pub(super) const RUNS: &str = "Advance time of day";
 const BACK: &str = "Double-click to reset";
@@ -50,10 +51,11 @@ enum Stop {
 }
 
 /// Where Tab stops, from the top; what is off is left out, as Tk does.
-fn stops(is_studio: bool, is_usual: bool, has_clock: bool) -> Vec<Stop> {
+fn stops(is_studio: bool, is_usual: bool, has_clock: bool, can_advance: bool) -> Vec<Stop> {
     let mut all = vec![Stop::Of(Act::Lamps), Stop::Of(Act::World)];
     if has_clock {
-        all.extend([Stop::Of(Act::Slide(CLOCK)), Stop::Field(CLOCK), Stop::Of(Act::Runs)]);
+        all.extend([Stop::Of(Act::Slide(CLOCK)), Stop::Field(CLOCK)]);
+        all.extend(can_advance.then_some(Stop::Of(Act::Runs)));
     }
     if is_studio {
         all.push(Stop::Of(Act::Stays));
@@ -98,8 +100,8 @@ fn keyed(slider: &Slider, now: i32, key: usize, is_far: bool) -> Option<i32> {
     let to = match key {
         HOME => least,
         END => most,
-        own if own == ARROWS[0] || own == ARROWS[1] => now - by,
-        own if own == ARROWS[2] || own == ARROWS[3] => now + by,
+        own if own == ARROWS[0] || own == ARROWS[1] => now.saturating_sub(by),
+        own if own == ARROWS[2] || own == ARROWS[3] => now.saturating_add(by),
         _ => return None,
     };
     // What was typed beyond the slider's end stays there when a key adds to it.
@@ -123,6 +125,11 @@ const SLIDERS: [Slider; 4] = [
 const CLOCK: usize = SLIDERS.len();
 const FIELDS: usize = CLOCK + 1;
 const CLOCK_NAME: &str = "Time of day";
+
+/// The clock is drawn first, but remains field 5 for panel writes.
+fn displayed_fields() -> impl Iterator<Item = usize> {
+    std::iter::once(CLOCK).chain(0..SLIDERS.len())
+}
 const LAST_MINUTE: u16 = 1439;
 /// So often the panel looks whether the day has gone on.
 const LOOKS: usize = 0xDA7;
@@ -165,6 +172,15 @@ fn typed(text: &str) -> Option<f64> {
     own.parse().ok().filter(|own: &f64| own.is_finite()).map(|own| own * 100.0)
 }
 
+/// The running clock can move while its edit still shows the minute at focus.
+/// Tab and focus loss may commit the same edit in succession.
+fn edited_minute(field: &Cell<Option<u16>>, text: &str, now: u16) -> Option<u16> {
+    let value = clock::typed(text);
+    let changed = value.filter(|&at| at != now && field.get() != Some(at));
+    field.set(Some(changed.unwrap_or(now)));
+    changed
+}
+
 pub struct Lighting {
     window: Cell<Pointer>,
     letters: RefCell<Option<Letters>>,
@@ -173,6 +189,8 @@ pub struct Lighting {
     near: Cell<Option<usize>>,
     /// What the clock showed when it was laid last.
     shown: Cell<Option<u16>>,
+    /// Minute actually written to the field (not advanced underneath an edit).
+    field_minute: Cell<Option<u16>>,
     /// The slider whose knob is held.
     held: Cell<Option<usize>>,
     /// What was pressed last or reached with Tab, while no field has the keys: the arrows move it
@@ -193,6 +211,7 @@ impl Default for Lighting {
             parts: RefCell::default(),
             near: Cell::new(None),
             shown: Cell::new(None),
+            field_minute: Cell::new(None),
             held: Cell::new(None),
             at: Cell::new(None),
             has_frame: Cell::new(false),
@@ -202,6 +221,17 @@ impl Default for Lighting {
 }
 
 impl Lighting {
+    fn clear_edits(&self) {
+        self.held.set(None);
+        self.field_minute.set(None);
+        self.shown.set(None);
+        self.near.set(None);
+        self.has_frame.set(false);
+        self.at.set(None);
+        self.fields.set([null_mut(); FIELDS]);
+        self.parts.take();
+    }
+
     pub fn is(&self, window: Pointer) -> bool {
         self.is_open() && self.window.get() == window
     }
@@ -246,10 +276,10 @@ impl State {
         let owner = self.window.get();
         {
             ClientToScreen(owner, &mut at);
-            let title = "Light settings";
+            let title = "Lighting settings";
             let window = makes_window(&class, title, [0, PANEL], [at.x, at.y, 10, 10], owner);
             if window.is_null() {
-                return self.say(crate::window::failed("the light settings"));
+                return self.say(crate::window::failed("the lighting settings"));
             }
             own.window.set(window);
             let is_dark = i32::from(self.theme().name != "light");
@@ -285,7 +315,12 @@ impl State {
     fn stops(&self) -> Vec<Stop> {
         let now = self.wishes();
         let is_usual = now.controls == Controls::default();
-        stops(now.world().is_some(), is_usual, self.minute().is_some())
+        stops(
+            now.world().is_some(),
+            is_usual,
+            self.minute().is_some(),
+            clock::can_advance(self.game_shown()),
+        )
     }
 
     /// The day has gone on, or a clock was found meanwhile.
@@ -315,24 +350,28 @@ impl State {
 
     fn shuts_light(&self) {
         let window = self.lighting.window.replace(null_mut());
-        self.lighting.held.set(None);
-        self.lighting.at.set(None);
-        self.lighting.parts.take();
+        self.lighting.rests.ends(window);
+        self.lighting.clear_edits();
         forgets_state(window);
         DestroyWindow(window);
     }
 
     pub(super) fn does_light(&self, act: Act) {
-        let own = self.wishes();
+        if let Some(change) = Self::lighting_action(self.wishes(), act) {
+            self.does(Does::Sees(change));
+        }
+    }
+
+    fn lighting_action(own: Wishes, act: Act) -> Option<Sees> {
         let controls = own.controls;
-        self.does(Does::Sees(match act {
+        Some(match act {
             Act::Lamps => Sees::Lamps(!own.lamps()),
             Act::World => Sees::GameLight(own.world().is_some()),
             Act::Runs => Sees::Runs(!own.runs),
             Act::Stays => Sees::Controls(Controls { stays: !controls.stays, ..controls }),
             Act::Reset => Sees::Controls(Controls::default()),
-            Act::Slide(_) => return,
-        }));
+            Act::Slide(_) => return None,
+        })
     }
 
     fn sets_control(&self, number: usize, value: f64) {
@@ -376,7 +415,9 @@ impl State {
 
     /// A tour: every part of the panel in a line, the fields with what stands in them.
     pub(super) fn tells_light(&self) -> Vec<String> {
-        let (own, mut fields) = (&self.lighting, self.lighting.fields.get().into_iter());
+        let own = &self.lighting;
+        let handles = own.fields.get();
+        let mut fields = displayed_fields().map(|at| handles[at]);
         let parts = own.parts.borrow();
         let line = |own: &Part| match own.kind {
             Kind::Field => format!("[field] {}", fields.next().map(text_of).unwrap_or_default()),
@@ -393,6 +434,7 @@ impl State {
     /// is off.
     pub(super) fn presses_light(&self, name: &str) -> bool {
         let own = &self.lighting;
+        let name = if name == "Reset" { RESET } else { name };
         let is_it = |own: &&Part| {
             super::toured::same_name(&own.text, name) && matches!(own.does, Some(Does::Lighting(_)))
         };
@@ -420,15 +462,12 @@ impl State {
         let (own, field) = (&self.lighting, self.lighting.fields.get()[number]);
         if own.is_open() && number == CLOCK {
             let (Some(now), text) = (self.minute(), text_of(field)) else { return };
-            return match clock::typed(&text) {
-                // Whoever only looked at the field does not stop a day that runs.
-                Some(own)
-                    if own == now
-                        || text == clock::of_day(self.lighting.shown.get().unwrap_or(now)) => {}
-                Some(own) => self.sets_clock(own),
-                // The field keeps the keys, so that it is not filled anew by itself.
-                None => labels(field, &clock::of_day(now)),
-            };
+            let change = edited_minute(&own.field_minute, &text, now);
+            labels(field, &clock::of_day(change.unwrap_or(now)));
+            if let Some(at) = change {
+                self.sets_clock(at);
+            }
+            return;
         }
         if !own.is_open() || self.wishes().world().is_none() {
             return;
@@ -456,7 +495,9 @@ impl State {
         let names = SLIDERS.iter().map(|own| own.name).chain([CLOCK_NAME]);
         let label = names.map(wide_of).max().unwrap_or(0);
         let number = DIGITS * wide_of("0") + 12;
-        let end = pad + label + 8 + SLIDER + 8 + number;
+        let width = wide_of(RESET) + 24;
+        let hint = WHY_OFF.into_iter().map(wide_of).max().unwrap_or_default();
+        let end = (pad + label + 8 + SLIDER + 8 + number).max(pad + hint + gap + width);
         let line = |row: i32, left, right| {
             let top = pad + row * (high + gap);
             Rect { left, top, right, bottom: top + high }
@@ -464,11 +505,12 @@ impl State {
         let does = |act, is: bool| Some(if is { Does::Lighting(act) } else { Does::NotNow });
         let stays = "Lock studio lighting to the scene";
         let minute = self.minute();
+        let can_advance = minute.is_some() && clock::can_advance(self.game_shown());
         own.shown.set(minute);
         let checks = [
             (0, "Asset lights", now.lamps(), Act::Lamps, true),
             (1, "Game lighting", !is_studio, Act::World, true),
-            (3, RUNS, now.runs && !is_studio, Act::Runs, minute.is_some()),
+            (3, RUNS, now.runs && can_advance, Act::Runs, can_advance),
             (4, stays, now.controls.stays, Act::Stays, is_studio),
         ];
         let mut parts = Vec::new();
@@ -486,18 +528,23 @@ impl State {
             parts.push(Part::new(place, Kind::Field, "", None));
             self.fills_light(at, place, text, is_on, letters);
         };
-        let share = f64::from(minute.unwrap_or(0)) / f64::from(LAST_MINUTE);
-        let text = minute.map_or(String::new(), clock::of_day);
-        slides(2, CLOCK, CLOCK_NAME, share, text, minute.is_some());
-        for (at, slider) in SLIDERS.iter().enumerate() {
+        for at in displayed_fields() {
+            if at == CLOCK {
+                let share = f64::from(minute.unwrap_or(0)) / f64::from(LAST_MINUTE);
+                let text = minute.map_or(String::new(), clock::of_day);
+                slides(2, CLOCK, CLOCK_NAME, share, text, minute.is_some());
+                continue;
+            }
+            let slider = &SLIDERS[at];
             let [least, most] = slider.ends.map(f64::from);
             let share = (f64::from(slider.value(now.controls)) - least) / (most - least);
             slides(at as i32 + 5, at, slider.name, share, slider.text(now.controls), is_studio);
         }
-        let last = line(9, end - wide_of("Reset") - 24, end);
+        // Keep the studio hint clear of the disabled reset button at large text sizes.
+        let last = line(9, end - width, end);
         let is_usual = now.controls == Controls::default();
         let resets = does(Act::Reset, is_studio && !is_usual);
-        parts.push(Part::new(last, Kind::Button, "Reset", resets));
+        parts.push(Part::new(last, Kind::Button, RESET, resets));
         own.parts.replace(parts);
         let window = own.window.get();
         {
@@ -522,6 +569,9 @@ impl State {
             SetWindowPos(field, null_mut(), left, top, across, letters.line, how);
             // A day that runs does not take away what is being typed.
             let is_typed = at == CLOCK && GetFocus() == field;
+            if at == CLOCK && !is_typed {
+                self.lighting.field_minute.set(self.lighting.shown.get());
+            }
             if text_of(field) != text && !is_typed {
                 labels(field, &text);
             }
@@ -738,6 +788,54 @@ mod tests {
     use super::*;
 
     #[test]
+    fn panel_reads_clock_first_and_keeps_disabled_fields_in_write_order() {
+        for clock in ["13:00", ""] {
+            let writes = ["0°", "100%", "80%", "30%", clock];
+            let rows = displayed_fields()
+                .map(|at| {
+                    let label = SLIDERS.get(at).map_or(CLOCK_NAME, |slider| slider.name);
+                    (label, writes[at])
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                rows,
+                [
+                    ("Time of day", clock),
+                    ("Direction", "0°"),
+                    ("Strength", "100%"),
+                    ("Background opacity", "80%"),
+                    ("Background blur", "30%"),
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn the_panel_forgets_edits_but_reset_only_changes_studio_controls() {
+        let lighting = Lighting::default();
+        lighting.field_minute.set(Some(450));
+        lighting.held.set(Some(CLOCK));
+        lighting.at.set(Some(Act::Lamps));
+        lighting.clear_edits();
+        assert_eq!(lighting.field_minute.get(), None);
+        assert_eq!(lighting.held.get(), None);
+        assert_eq!(lighting.at.get(), None);
+        let mut own = Wishes::default();
+        own.take(Sees::Game(Time::Night));
+        own.take(State::lighting_action(own, Act::World).unwrap());
+        own.take(State::lighting_action(own, Act::Lamps).unwrap());
+        let lamps = own.lamps();
+        let world = own.world().unwrap();
+        own.take(State::lighting_action(own, Act::Stays).unwrap());
+        assert_ne!(own.controls, Controls::default());
+        own.take(State::lighting_action(own, Act::Reset).unwrap());
+        assert_eq!(own.controls, Controls::default());
+        assert_eq!((own.lamps(), own.world()), (lamps, Some(world)));
+        own.take(State::lighting_action(own, Act::World).unwrap());
+        assert_eq!(own.time(), Some(Time::Night));
+    }
+
+    #[test]
     fn the_keys_move_a_slider_by_a_degree_or_a_per_cent() {
         let (turn, strong) = (&SLIDERS[0], &SLIDERS[1]);
         assert_eq!(keyed(turn, 0, ARROWS[2], false), Some(100));
@@ -749,6 +847,23 @@ mod tests {
         assert_eq!(keyed(strong, 10000, ARROWS[2], true), Some(11000));
         assert_eq!(keyed(strong, 30000, ARROWS[2], false), Some(30000));
         assert_eq!(keyed(strong, 30000, 0x41, false), None);
+        let largest = strong.value(strong.with(Controls::default(), typed("3e7").unwrap()));
+        assert_eq!(largest, i32::MAX);
+        assert_eq!(keyed(strong, largest, ARROWS[2], true), Some(largest));
+        assert_eq!(keyed(strong, largest, ARROWS[0], false), Some(largest - 100));
+    }
+
+    #[test]
+    fn tab_and_focus_loss_do_not_seek_a_running_clock_unless_edited() {
+        let field = Cell::new(Some(1439));
+        // It is past midnight now but the focused field still shows the old minute.
+        assert_eq!(edited_minute(&field, "23:59", 1), None);
+        assert_eq!(field.get(), Some(1));
+        assert_eq!(edited_minute(&field, "00:01", 2), None);
+        assert_eq!(edited_minute(&field, "01:30", 3), Some(90));
+        assert_eq!(edited_minute(&field, "01:30", 90), None);
+        assert_eq!(edited_minute(&field, "wrong", 91), None);
+        assert_eq!(field.get(), Some(91));
     }
 
     #[test]
@@ -762,7 +877,7 @@ mod tests {
 
     #[test]
     fn tab_goes_through_all_that_is_on() {
-        let own = stops(true, false, false);
+        let own = stops(true, false, false, false);
         assert_eq!(own.len(), 3 + 2 * SLIDERS.len() + 1);
         assert_eq!(own[3..5], [Stop::Of(Act::Slide(0)), Stop::Field(0)]);
         let (first, reset) = (Stop::Of(Act::Lamps), Stop::Of(Act::Reset));
@@ -771,10 +886,13 @@ mod tests {
         assert_eq!(next(&own, Some(first), true), Some(reset));
         assert_eq!(next(&own, Some(Stop::Field(0)), false), Some(Stop::Of(Act::Slide(1))));
         // In the light of the game only two boxes are on, and "Reset" not when all is as usual.
-        assert_eq!(stops(false, false, false), [first, Stop::Of(Act::World)]);
-        assert_eq!(stops(false, false, true).len(), 5);
-        assert!(!stops(true, true, false).contains(&reset));
-        assert_eq!(next(&stops(true, true, false), Some(reset), false), Some(first));
+        assert_eq!(stops(false, false, false, false), [first, Stop::Of(Act::World)]);
+        assert_eq!(stops(false, false, true, true).len(), 5);
+        let manual = stops(false, false, true, false);
+        assert!(manual.contains(&Stop::Field(CLOCK)));
+        assert!(!manual.contains(&Stop::Of(Act::Runs)));
+        assert!(!stops(true, true, false, false).contains(&reset));
+        assert_eq!(next(&stops(true, true, false, false), Some(reset), false), Some(first));
     }
 
     #[test]

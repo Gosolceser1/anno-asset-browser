@@ -5255,10 +5255,10 @@ from saved island space to the flat chain preview remain unresolved.
 - every code quote from `decompile`/`disasm` on demand). `role` was not used as evidence anywhere. — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2226
 - RM: `ghproj_anim` (first pass) and `ghproj_water_refl` (private, symbol-annotated) for disassembly; — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2227
 - both 1-byte-stub projects. `info`: `functions 213160`, `symbols 214522`, image base `0x140000000`. — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2228
-- Cross-references: `C:\Users\vadim\Desktop\anno-editor-trunk\work\INVENTORY-1800.md` (pass list), — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2229
+- Cross-references: `%USERPROFILE%\Desktop\anno-editor-trunk\work\INVENTORY-1800.md` (pass list), — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2229
 - `work\captures\anno1800_frame100367.rdc.{draws,blocks,resources}.jsonl`, — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2230
 - `reference\shaders\1800\data\shaders\**` (shipped `.fx`/`.fxh`). — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2231
-- Captures (`C:\Users\vadim\Desktop\anno-editor-trunk\work\captures\`): `anno1800_frame100367` — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2232
+- Captures (`%USERPROFILE%\Desktop\anno-editor-trunk\work\captures\`): `anno1800_frame100367` — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2232
 - (events 16115 reflection / 16710 main), `anno1800_frame125265` (17161/24225), `m01_frame18345` — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2233
 - (8986/12794). Matrices are the flat 16 floats as the extractor prints them = engine layout — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2234
 - (row-vector, `clip = p · M`, translation in row 3), verified numerically (B4.3). — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:2235
@@ -7619,7 +7619,7 @@ from saved island space to the flat chain preview remain unresolved.
 
 #### C9. Waterfalls: shipped data / C9.8 Reading it
 - # every waterfall config + particle document, the population counts, and a CSV — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5397
-- $exe = "C:\Users\vadim\AppData\Local\Temp\opencode\fall-bin\x64\Debug\net10.0\SequenceCore.exe" — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5398
+- $exe = "$env:TEMP\opencode\fall-bin\x64\Debug\net10.0\SequenceCore.exe" — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5398
 - & $exe --waterfalls "C:\Program Files (x86)\Steam\steamapps\common\Anno 1800" "$env:TEMP\waterfalls.csv" — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5399
 - using GameFileDatabase database = GameFileDatabase.Open(maindata); — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5403
 - RdaFileSystem index = RdaFileSystem.FromFileDatabase(database); — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5404
@@ -7642,7 +7642,7 @@ from saved island space to the flat chain preview remain unresolved.
 #### C10. Waterfalls: engine path
 - Game **Anno 1800** (`Anno1800.exe`, sha256 `c323fd6b…50da1e7`, image base `0x140000000`). Ghidra project — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5434
 - `ghproj_water_fall` (private clone, transient). Data `<game>\maindata` via `RdaConsole`. Frame: — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5435
-- `C:\Users\vadim\Desktop\anno-editor-trunk\work\captures\anno1800_frame100367.rdc.*` (`CATALOG.json` — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5436
+- `%USERPROFILE%\Desktop\anno-editor-trunk\work\captures\anno1800_frame100367.rdc.*` (`CATALOG.json` — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5436
 - `"features": ["rivers", "waterfalls", …]`). Analysis only (2026-11-13). — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5437
 - | tag | meaning | — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5439
 - | **VERIFIED** | address **and** instruction (or shipped bytes) named; `verify`/`const` output, or a decompiled statement with all operands shown | — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:5441
@@ -9755,7 +9755,7 @@ from saved island space to the flat chain preview remain unresolved.
 - Cheapest fixes needing no new resource: gamma-decode the two colours; `nightFactor` + `shadowFinal` from values the pass already has; gradient lerp by `WaterInfos.r` plus the `|N.y|` reflection factor. — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8058
 
 #### D7. Cross-reference: delivery chain, per-feature audit, inland accounting / D7.4 Inland water: every declared river and lake accounted for (CROSSREF-1800)
-- Sources: `SequenceCore --water-audit` (301 islands), the viewer's build accounting, `C:\Users\vadim\AppData\Local\Temp\opencode\water-crossref-1800.csv` (pre-change join). — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8062
+- Sources: `SequenceCore --water-audit` (301 islands), the viewer's build accounting, `%TEMP%\opencode\water-crossref-1800.csv` (pre-change join). — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8062
 - What was wrong: pre-change join showed 536 rivers declared / 509 built, 6 lakes declared / 2 built. 25 of 27 missing rivers printed `carry no WaterColor`; the rest were silent (degenerate spline, or knots without `<Width>`, dropped without a line). `colony01_c_01` (48 declared / 47 built, 0 no-colour): one river vanished with no reason. — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8064
 - `RiverMesh.Build` now counts every `River`/`Lake` spline and records exactly one reason per unbuilt one: — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8066
 - | reason | meaning | — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8068
@@ -9926,11 +9926,11 @@ from saved island space to the flat chain preview remain unresolved.
 - | 2026-11-24 | `moderate_river_topdown_frame41422` | Old World, river top-down (blocky squares) | yes | `rd_water`: 378 of 2718 water events | — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8289
 - | 2026-11-24 | `moderate_topdown_coast_river_1_frame41060` / `_2_frame43061` | Old World, beach + river, two frames apart | yes | `rd_water`: 213 of 1731 / 174 of 1082 water events | — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8290
 - | 2026-11-24 | `trade_routes_ui_frame12410` | UI map (control frame) | yes | `rd_water`: 0 of 204 (no water pass under the UI) water events | — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8291
-- 2026-11-24 files: `C:\Users\vadim\Desktop\IslandEditor-Old-data\anno1800-water-captures\` (raw `*.water.jsonl` next to each `.rdc`; per-capture inventories in `docs/audit/captures1800/`). — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8293
+- 2026-11-24 files: `%USERPROFILE%\Desktop\IslandEditor-Old-data\anno1800-water-captures\` (raw `*.water.jsonl` next to each `.rdc`; per-capture inventories in `docs/audit/captures1800/`). — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8293
 - Taken through the launch shim `tools/rdc/anno1800/` (procedure: `docs/anno1800/tools/RENDERDOC-CAPTURE.md`). — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8294
 - These are **Old World** values only. Trace plan: §P; results go here and in §X, not in new files. — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8295
 
-#### K.P. The captures (`C:\Users\vadim\Desktop\IslandEditor-Old-data\anno1800-water-captures\`)
+#### K.P. The captures (`%USERPROFILE%\Desktop\IslandEditor-Old-data\anno1800-water-captures\`)
 - | capture | what it shows | primary use | — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8301
 - | `moderate_wormways_topdown_sea_frame51914` | small island, open sea all round, top-down, surf ring | **reference frame**: FFT, patches, surf, colour | — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8303
 - | `moderate_unsettled_coast_z0_frame27184` | close shoreline, wet rock, shallow water | surf, wetness, shallow colour, detail normals | — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8304
@@ -9983,14 +9983,14 @@ from saved island space to the flat chain preview remain unresolved.
 #### K.E0. Reproduction
 - RenderDoc `QRenderDoc v1.47 (b0e1370309f7d7bf986a73830446ca39d9b8c1fd)`, replay only — game not launched. — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8360
 - `tools/rdc/rd_water.py`: every event binding a water block, with named values. `tools/rdc/rd_event.py`: one event in full (stages, shader ids, blocks with values, targets). Both end in `os._exit(0)`, so qrenderdoc never opens a window. — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8361
-- Captures: `C:\Users\vadim\Desktop\anno-editor-trunk\work\captures` (`CATALOG.json` there; most entries `UNKNOWN` for region/island). — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8362
+- Captures: `%USERPROFILE%\Desktop\anno-editor-trunk\work\captures` (`CATALOG.json` there; most entries `UNKNOWN` for region/island). — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8362
 
 #### K.E0. Reproduction / K.0.1 Step 1 — every water event, per capture
 - $caps = @("anno1800_frame12456","day_frame14099","m01_frame18345","m01_frame21198", — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8367
 - "m01_frame41884","anno1800_frame125265","anno1800_frame155420","anno1800_frame136537") — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8368
 - foreach ($c in $caps) { — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8369
-- $env:RD_CAPTURE = "C:\Users\vadim\Desktop\anno-editor-trunk\work\captures\$c.rdc" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8370
-- $env:RD_OUT     = "C:\Users\vadim\AppData\Local\Temp\opencode\rdc-$c" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8371
+- $env:RD_CAPTURE = "$HOME\Desktop\anno-editor-trunk\work\captures\$c.rdc" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8370
+- $env:RD_OUT     = "$env:TEMP\opencode\rdc-$c" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8371
 - & "C:\Program Files\RenderDoc\qrenderdoc.exe" --python tools\rdc\rd_water.py — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8372
 - One qrenderdoc at a time. Output in `%TEMP%\opencode\rdc-<stem>\`: — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8376
 - | file | contents | — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8378
@@ -10018,8 +10018,8 @@ from saved island space to the flat chain preview remain unresolved.
 - @{c="m01_frame18345"; e="12036,9453"},        @{c="m01_frame21198"; e="12060,9142"}, — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8407
 - @{c="m01_frame41884"; e="11295,9127"},        @{c="anno1800_frame100367"; e="18847,16669"} — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8408
 - foreach ($j in $jobs) { — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8410
-- $env:RD_CAPTURE = "C:\Users\vadim\Desktop\anno-editor-trunk\work\captures\$($j.c).rdc" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8411
-- $env:RD_OUT     = "C:\Users\vadim\AppData\Local\Temp\opencode\rdc-$($j.c)" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8412
+- $env:RD_CAPTURE = "$HOME\Desktop\anno-editor-trunk\work\captures\$($j.c).rdc" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8411
+- $env:RD_OUT     = "$env:TEMP\opencode\rdc-$($j.c)" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8412
 - $env:RD_EVENT   = $j.e — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8413
 - & "C:\Program Files\RenderDoc\qrenderdoc.exe" --python tools\rdc\rd_event.py — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8414
 - Output: `%TEMP%\opencode\rdc-<stem>\<stem>.rdc.event-<id>.json` (34–43 s per capture). Event ids from step 1: the first draw binding `cbWater`+`cbOceanFFT` in **both** VS and PS (the surface draw), and the `cbWaterReflection` event. `anno1800_frame12456` has no such draw (§E1.1). — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8418
@@ -10371,7 +10371,7 @@ from saved island space to the flat chain preview remain unresolved.
 - Extracted **without running the game**: RenderDoc (`C:\Program Files\RenderDoc`, v1.47) replays stored `.rdc` files; tools in `tools/rdc/`. — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8858
 
 #### K.X0. How to reproduce
-- $env:RD_CAPTURE = "C:\Users\vadim\Desktop\anno-editor-trunk\work\captures\anno1800_frame100367.rdc" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8863
+- $env:RD_CAPTURE = "$HOME\Desktop\anno-editor-trunk\work\captures\anno1800_frame100367.rdc" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8863
 - $env:RD_OUT     = "$env:TEMP\opencode\rdc100367" — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8864
 - # every water event with its constant-block values (resumable, minutes for a 2.4 GB capture) — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8865
 - & "C:\Program Files\RenderDoc\qrenderdoc.exe" --python tools\rdc\rd_water.py — [SUSPECT (capture)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:8866
@@ -11422,7 +11422,7 @@ inish-gates.ps1`, `gate1800\gate-omissions.ps1`, `post-gates.ps1`; all reports `
 - `ghidra.ps1 disasm 141daaf70 141dab470` (constant fill), `141daa5b0 141daa610` (clock), `141d1aa10 141d1b6f7` (surface draw), `141d19000 141d191e7` — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:10578
 - (WaterInfos), `141e684d0 141e68520` + `141e679a0 141e67b30` (cbPerFrame), `141ec3ce0 141ec3d60` (reflection); `const 0x14550d46c 0x14550d580 0x14550da78 — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:10579
 - 0x14550ded0 0x14550df10 0x14550e1b0`; `find waves_small/foam01/perlin_noise/ViewDepth`. Batched `py-query` scripts were throwaway — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:10580
-- (`C:\Users\vadim\AppData\Local\Temp\opencode\water_probe*.py`). XR ranked list (gamma → nightFactor/shadow → detail normals → C2/H5 → foam → mips → — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:10581
+- (`%TEMP%\opencode\water_probe*.py`). XR ranked list (gamma → nightFactor/shadow → detail normals → C2/H5 → foam → mips → — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:10581
 - crop → caustics → perlin → sky cube → scattering → patch geometry → stencil (`NO_POST_COLORIZATION`, `APPLY_SSAO` also unimplemented) → stale text): — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:10582
 - historical; current status D8. — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/water/ANNO1800-WATER.md:10583
 

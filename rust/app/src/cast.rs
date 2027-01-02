@@ -143,6 +143,8 @@ pub fn draws_the_same(game: &Game) {
 /// An object as it appears.
 #[derive(Default)]
 pub struct Opening {
+    pub portrait: bool,
+    pub preview: Vec<crate::plays::PreviewGroup>,
     /// The assets that show its file.
     pub assets: Vec<i64>,
     /// The sequence that it plays: what its .fc orders the object itself, or what its asset names
@@ -229,7 +231,23 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
             before.filter(|own| *own != picks.sequence.or(starts)).map(Turns::From)
         }
     };
+    let template = catalogue.template_of(&file);
+    let preview =
+        crate::plays::PreviewGroup::noria(game, &file, template, &root).unwrap_or_else(|why| {
+            say(&why);
+            Vec::new()
+        });
+    let mut picks = picks;
+    let requested = picks.preview;
+    picks.preview = 0;
+    for group in &preview {
+        let selected = group.choices.iter().filter(|item| item.0 & requested != 0);
+        let bits = selected.fold(0, |mask, item| mask | item.0);
+        picks.preview = group.select(picks.preview, bits);
+    }
     Opening {
+        portrait: template == Some("Portrait"),
+        preview,
         assets,
         starts,
         flags,

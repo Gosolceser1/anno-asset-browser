@@ -10,6 +10,11 @@ Sections are in the order they were written; a later one can correct an earlier 
 ## Contents
 
 - [Open issues](#open-issues)
+- [Directing assembly and damage](#directing-assembly-and-damage)
+- [Editing a motion in two poses](#editing-a-motion-in-two-poses)
+- [Disaster effects in the installed games](#disaster-effects-in-the-installed-games)
+- [Impact physics in the viewer](#impact-physics-in-the-viewer)
+- [Starting and replaying shows](#starting-and-replaying-shows)
 - [The director's rules, for every effect](#the-directors-rules-for-every-effect)
 - [A. What does not take part (all effects, worst first)](#a-what-does-not-take-part-all-effects-worst-first)
 - [B. Holograms](#b-holograms)
@@ -934,6 +939,10 @@ faults a show whose last piece has less than 3 seconds left. Dust and cracks lie
 
 ## What the games ship that no show uses (2026-12-27; the user chooses, nothing is built before)
 
+Historical leads. The [January inventory](#disaster-effects-in-the-installed-games)
+checks current files and identifies several resources shared with existing shows.
+Treat older counts and estimates of readiness as unconfirmed.
+
 User, 17:18: "or keep searching in the gamefiles what other shows can be added". Counted over every file as the game sees it: Anno 1800
 7,927 `.cfg` and assets.xml, Anno 117 19,444 `.cfg` and assets.xml. Only files were read here, no exe; "decoded" names the doc where a rule
 stands already. The page of the archives chat (720 effect files, we use about 35) is in it. The first of each table shows the most.
@@ -1204,7 +1213,265 @@ high pieces were. Smoke of a ruin is no fire of ours: "Burning down" keeps its o
   `sails_of_anno_117_stay_full_in_slow_motion`. `ship_02` of Anno 117: 1.16 to 1.30 m, 1.32 at full speed.
   At 34 s of "Shelled from far away", in the blast, the sails are slacker than at 30 s: probably the air that the blast pushes at them (`air.rs`), NOT proven. At 160 pictures a second the steps are short too, in the games as here: left as it is.
 
+## Directing assembly and damage
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+These are creative choices for the viewer's shows. The game configuration
+and the model's own animation stay unchanged.
+
+| Shot | What the viewer should see | What to check |
+|---|---|---|
+| Whirlwind assembly | Incoming pieces cross at different depths. The camera rises with the structure, then settles low enough to show its full height. | Play from a fresh asset and replay from the opposite side. Look for an empty opening, a clipped roof or a long orbit. Check a theatre interior at the top of the arc. |
+| Explosion | The building stays readable at the instant it breaks. The camera pulls back to give the flying pieces room. | Compare camera movement with the first actual release. Check the user can take control halfway through. |
+| Structural collapse | Keep the centre of the collapse in view, descend with the weight and allow the dust to settle. | Follow the released pieces to ground contact. Check the rubble remains visible before the scene resets. |
+
+**Why those choices.** [Tony Zhou's analysis of Michael Bay](https://www.youtube.com/watch?v=2THVvshvq0Q)
+and [Fast Company's discussion](https://www.fastcompany.com/3032705/why-do-we-love-michael-bays-cinematic-bayhem)
+explain how motion at several depths gives a shot scale. [John Seale on George Miller's framing](https://theasc.com/video/john-seale-asc-acs-framing-mad-max-fury-road/)
+explains how keeping the subject near centre helps the eye follow fast action.
+[ILM's effects breakdown](https://www.fxguide.com/fxfeatured/age-of-extinction-ilm-turns-up-its-transformers-toolset/)
+separates primary motion, travelling pieces and secondary effects at contact.
+For users sensitive to motion, keep [camera control](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/117)
+available during the shot.
+
+**Whirlwind timing.** In `879c7155`, the camera follows a quadratic curve.
+For the shot's eased progress `p` from 0 to 1 and starting, control and ending
+rigs `A`, `B` and `C`, each component is
+`(1 − p)² A + 2(1 − p)p B + p² C`. The safety check samples the same path.
+An open room gets a higher middle view. Shows measured a 1.6 s approach in six
+first-play and replay checks on Heavy 04, the bakery and the theatre. The theatre's
+interior stayed visible for 3.6 s. Both closed models briefly left the projected
+view for 0.12 s, with up to 51% of the bakery outside the frame during entry.
+These figures describe the projection test. They do not establish pixel coverage.
+
+**Impact timing.** In `ee014494`, the debris loader retains contacts received
+before it is ready. Each event keeps its original time and pane position. Expired
+chips stay expired. A new show clears pending contacts. Drawing checked both games
+with forced delays, interruption and failed loading. Normal recorded shots preload
+these resources, so a film alone cannot measure the frequency of this issue.
+
+**Destruction camera.** Shows aligned the first pullback to the actual first
+release in `8304fb36`. The shot keeps the original side used to plan the action.
+`96ce74bc` measures yaw modulo a full turn in the test. Checks reviewed 18
+first plays and replays of the three shots on Heavy 04, the bakery and theatre.
+The first release in the two damage shows ranged from 0.81 to 1.05 seconds.
+The tests found no camera jump. A camera move alone cannot add missing geometry.
+
+**Volcanic eruption in Anno 117.** In `d273ea1f`, Shows used the eruption's
+camera path on first play as well as replay. The old opening circled the
+building and even toured the inside of the theatre while the eruption waited.
+The installed theatre test at front 0.8 reached the end of the wait in 7.8 s
+instead of 36.7 s. Its first rock launched at 10.8 s, previously 39.8 s.
+Checks found the projected crater centre inside the frame for all 107 samples
+per run from 8 through 34.5 s. The late shot still lost up to 26% of the
+projected building samples. The camera tests include manual interruption.
+
+Main compared two 3840 × 2400 recordings of the theatre with 235 rendered
+frames per run, saving 19 views each at two-second intervals. At 16 seconds
+the earlier shot faced the seating. The new shot showed the crater, falling
+rocks and theatre. The model preview still has a dark gap between the isolated
+mountain and building, and some impacts appear suspended. Shows measured
+3,523 of 49,935 opaque or cutout corners at or below the foot before scaling.
+This does not establish a continuous terrain surface. The renderer also logs
+a skipped decal on `impact_ground_big_01.cfg`. No island or terrain comparison
+was made. Do not move the mountain down on the evidence of this shot.
+
+## Editing a motion in two poses
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02. Design proposal
+only. A first editor could let someone change an assembly without learning
+a full animation package.
+
+1. Pick a rigid part or camera. Set a start time and save its position and rotation.
+2. Move the playhead, move the part and save the second pose. Play the range.
+3. Choose constant speed, ease in or ease out. Drag either key to retime it.
+4. Save an edit file alongside the project with the game, asset, part identity,
+   time and transform of each key. Keep the original animation available for
+   comparison. Disabling a track should immediately restore it.
+
+This follows the [keyframe workflow in Blender](https://docs.blender.org/manual/en/latest/animation/keyframes/editing.html).
+Begin with a door, roof, camera or an existing clip's playback speed. A face or
+rider needs the original skeleton, joint hierarchy, bind transforms and vertex
+weights. [Khronos explains how those inputs deform a mesh](https://github.khronos.org/glTF-Tutorials/gltfTutorial/gltfTutorial_020_Skins.html).
+The editor would also need to check a saved part still exists when detail levels
+or mods change. If the match is ambiguous, leave the track disabled and ask for
+a new target. Writing game-ready animation files would need separate validation.
+
+## Disaster effects in the installed games
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), confirmed 2027-01-02.
+These counts describe files, their contents and standalone viewer previews.
+They do not establish the games' runtime triggers or solver implementations.
+
+### What the viewer can show
+
+| Candidate | Installed evidence | Current limit or suggested use |
+|---|---|---|
+| Anno 1800 industrial damage | `impact_brick.cfg` emits a grey puff. `impact_metal.cfg` throws sparks. Both were visible at one second. | The viewer uses a brick emitter in `dusty.rs`. A metal response needs reliable identification of the surface that was hit. |
+| Anno 1800 ship fire and city incidents | `ship_vehicle_fire`, `shot_flamethrower_01` and `ci_plague_green_01` showed fire, a directional jet and mist. | Confirm attachment points and stop conditions on the host before combining them. |
+| Anno 1800 riot | `chair_out_the_window_01.cfg` has a model, an animation and three particle entries. Sequence 0 moves the model from 0 to 1999 ms. | The original close view missed it. Wider views showed the chair separating. The host still needs a window and direction. |
+| Anno 117 sandstorm | `sand_storm_01` and `dust_devil_big_01` both showed visible dust. The former names one RDP twice. | A show needs a travelling front, a view of the building through the dust and a clear ending. |
+| Anno 117 volcanic eruption | `lava_fountain_01a` and `lava_explosion_huge_colliding_01` showed particles. The latter and `volcano_main_performance_01.cfg` both reference `lava_explosion_huge_colliding_05.rdp`. | `volcano.rs` already reads the scene and asks for its played emitters. Check timing and avoid adding the same emitter twice. Crater lights remain outside this route. |
+| Anno 117 stone impact and fire | `impact_stone_mid_01` showed fragments and smoke. `fire_burst_01` and `miasma_burst_01` both showed particles and have sound tracks. | Pair the burst with a confirmed hit. Previewing particles does not test the light or sound. |
+| Anno 117 water | `ocean_water_boiling_big_01` showed steam but logged two omitted water materials. `ocean_wave_huge_01` logged one omitted material. | All five wave PNGs at 1, 5 and 17 seconds were byte-identical and blank. The standalone renderer needs the water pass. A longer timeline did not solve it. |
+
+The menu already includes **Structural collapse**, **Explosion**, **Earthquake**,
+**Storm damage** and **Artillery strike**. `show.rs::names_of` filters **Airship
+bombing** to Anno 1800 and **Volcanic eruption** to Anno 117 when a game is known.
+The commands for testing use the internal names in `desk/menus.rs`.
+
+### Counting effects
+
+Use `anno_research <game> files <maindata> .cfg .rdp .rdm --limit 300000`.
+Keep live CFG paths with an `effects` or `particles` directory, including DLC
+and deprecated paths. Request those exact paths with `files --out` in batches.
+All 602 selected files were read. Count each file once per kind of ConfigType.
+The last two columns count files with a Type 3 entry first in a TrackElement
+and a literal full CFG path in `rust/app/src` or `rust/effects/src`.
+
+| Game | All CFGs | In scope | Particle | Model | Light | Decal | File | Sequence | Type 3 | Literal path |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1800 | 7,927 | 383 | 206 | 144 | 50 | 52 | 50 | 248 | 27 | 17 |
+| 117 | 19,444 | 219 | 200 | 37 | 33 | 4 | 12 | 61 | 2 | 18 |
+
+A match can be a test or an unrelated use. An unmatched path can be loaded
+through an asset, sequence or child file. The 35 literal matches give no count
+of active show effects. The local inventory in `reports/show-effects-2027-01-02`
+identifies direct references and all 16 sampled paths. At 3840 × 2400, 14 gave
+visible output without a logged omission, one showed steam only and one was blank.
+The other 586 were inspected as data only.
+
+The companion `asset-links.tsv` locates literal references in the installed
+`assets.xml` for 260 of the Anno 1800 files and 116 of the Anno 117 files.
+Join on game and path. The first line number and example tag are search aids.
+Nested dependencies and matches built at runtime need separate checks.
+
+For Anno 117, markers 182651, 182950 and 184622 refer to the sandstorm,
+sand gust and dust devil variants, respectively. Visual effect 149397 names
+three lava explosions in phase 144837 with start time 30000. Its sound 147880
+resolves to `evt_env_spt_lava_spout` (Wwise 2277152325). The boiling water
+effect 149370 in that phase starts at 213000 and references sound 152745
+(Wwise 141132955). In Anno 1800, visual object 102404 names the flamethrower
+shot. These are configuration links. The viewer still needs to choose a
+host, schedule each cue and stop looping audio when playback ends.
+
+### Sequence, light and sound
+
+The seven suggested visual layers are an art checklist. Files choose different
+combinations and timings. The following facts come from live archive data.
+
+* Anno 1800 has 15 CFGs under `data/graphics/effects/military/explosions/`.
+  All have particles. Three contain a light and none has a MODEL or DECAL node.
+  `explosion_01_land.cfg` has three particle entries and sequence 0 with
+  `Looped=1` and starts of 54, 0 and 0 ms. `harbor_generic_xpl_01.cfg` has
+  two references to dense particles, a planks emitter and a light. Its four
+  starts are 0, 83, 273 and 83 ms, with `Looped=0`. A sequence flag alone
+  does not tell us how long the host keeps the effect alive.
+* Anno 117 has 14 `impact_*.cfg` files in the sampled library effects folders.
+  Eight have models, three have decals and one has a light. The small explosive
+  impact has two particles and a point light at local Y 0.117283. Sequence
+  100690433 starts all three at zero and ends them at 2400, 2166 and 2400 ms.
+  Neither a default flash colour nor a universal 120 ms scorch delay follows.
+* The Anno 117 Torch projectile (31820) points to this impact for five surface
+  entries and supplies sound 44509 separately under `OBJ_ProjectileImpact`.
+  The Anno 117 `fire_burst_01.cfg` has a Type 3 element on track 4 with GUID
+  41895. Its entry in `audio_generated.xml` names `evt_sfx_inc_fire_burst`,
+  Wwise ID 393419743. The CFG supplies the cue and the audio asset names the event.
+* In Anno 1800, `heavy_04.cfg` track 10 carries sound 214687 at 659 ms.
+  A separate `IncidentSounds/ExplosionOneShots` entry in `assets.xml`
+  references 203849, `wwe_sfx_aui_destroy_small`, Wwise ID 1910451933.
+  The two examples serve different events. The viewer collects sequence
+  GUIDs in `files/src/sequence.rs` and resolves them in `sound/src/library.rs`.
+  Files traced these joins and Main checked the cited data. Playback and
+  simultaneous voice limits were outside the archive check.
+
+**Playback and export.** In `app/src/show.rs`, Explosion schedules an
+explosion cue and Structural collapse schedules a ruin cue. Simulated contacts
+can add knocks and landings. Volcanic eruption schedules launch and impact
+cues for individual rocks. Files traced the live sound path and Main checked
+the cue selection, tour volume and exporter. Tours force the volume to zero
+in `desk/sounds.rs`. The separate `anno_film` encoder joins images into a
+silent MP4. For audible playback, test with sounds enabled in the interactive
+viewer. No speaker output or event coverage was measured here.
+
+## Impact physics in the viewer
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+The optional shows combine authored motion with a rigid-body simulation.
+These are choices made by the viewer. No game executable behavior is inferred.
+
+| Behavior | Present in the viewer | Limit to keep visible |
+|---|---|---|
+| Launch | `leaving/blast.rs` directs pieces away from the centre or along a hit. `scene.rs` scales the throw by `1 / (1 + MASS × weight)`. `thrown.rs` reads separate source animations for each game. | Weight is a proxy. The function does not solve blast pressure. |
+| Flight | `rigid_bodies.glsl` integrates vertical acceleration and orientation, then resolves contacts. Positions use model lengths. | The viewer value of 0.95 lengths per second squared cannot be replaced by metres per second squared without defining scale. |
+| Air and spin | Free bodies turn and spin decays. `particles.vert` applies wind displacement that depends on particle age. | No general shape-dependent drag for planks or fluid simulation for hot gas was established. |
+| Contact | The GPU checks neighbours and floor support. In `6dfb7f76`, a new rebound uses closing velocity at the contact, offset from the centre and inverse inertia. | Applies to free, unbonded ground impacts without competing contacts. The solver uses fitted boxes. |
+| Settling | The controlled block fell 0.904 model lengths. Its first rebound rose from zero to 0.03572 lengths, or 3.95% of its drop. The next rebound was under a tenth of the first. | One body in each of three building tracks still moved over 0.001 lengths on its last step. Check these separately from a single block. |
+
+**Where the chips start.** Shows recorded the solver's impact point, normal
+and other body in `629fb6eb`. Drawing used this point for secondary debris in
+`c32782ec`. In the two damage shows, Heavy 04 had contact data for 80 of 205
+and 12 of 98 events. The theatre had 18 of 40 and 7 of 20. Of 363 events,
+117 had a contact, including 62 ground contacts. The extra recording cost
+was 471,040 to 1,069,056 bytes per test. For events without usable data,
+Drawing found all 14,400 fallback matrices unchanged. Main read the four
+contact counts from the installed-asset test log. The largest residual movement
+in the final step was 0.003599 model lengths.
+
+**Without a recording.** The CPU path in `2a4aa18e` gives falling pieces their
+own rotation and landing arcs on a single support plane. It can replay a given
+time without advancing through earlier frames. It does not solve collisions
+between pieces. Checks ran 15 focused tests and 18 installed numeric cases.
+Main compared two views per building before and after the changes, then ran
+131 frames each of Explosion on the theatre and Structural collapse on Heavy 04.
+In the latter shot, dust masks most of the debris around four seconds. The
+captured frames establish playback and visibility, not which solver ran.
+These were isolated models, with no islands loaded.
+
+**Fracture geometry.** Drawing measured ten CPU runs covering Explosion and
+Structural collapse on three Anno 1800 buildings and two Anno 117 buildings.
+Of 2,646 edge-connected components, six were closed with nonzero volume.
+Four crossed the proposed cut and none also had a single opaque material.
+Main did not rerun this scratch survey. It tests only those five assets.
+The shader masks the exterior of large fragments. An open wall can look hollow.
+Small chips already have faces on all sides. Automatic caps on arbitrary open
+geometry remain unresolved. [SideFX material fracture](https://www.sidefx.com/docs/houdini/nodes/sop/rbdmaterialfracture.html)
+and [debris dust](https://www.sidefx.com/docs/houdini/shelf/spyro_debrisdust)
+provide useful design references for separating material fracture from secondary dust.
+
+## Starting and replaying shows
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-02.
+
+**S18 superseded in the Rust viewer.** The former waiting cue moved the building,
+camera, dust and lamps before the first impact. The signal started after 0.10 s,
+peaked at 0.50 s and faded by 2.60 s or earlier if the action started. A second
+problem carried the previous hit into the next shot when a show was interrupted.
+
+Shows removed the cue in `ea34bb67`. After a successful show change,
+`rust/app/src/picture/plays.rs` removes the previous pan offset, clears the
+rotation offset and resets both impact handlers. The user’s own pan stays in place.
+The shot can still travel. The earthquake and collision events still drive motion.
+
+Shows ran `the_approach_is_steady_even_after_an_interrupted_earthquake` on
+Anno 1800 `heavy_04` and Anno 117 `food_bakery`. Checks reviewed the patch and
+the two logs. Both controls had the same results in the first 60 simulation steps.
+
+| Action | Frames with a camera impulse before | After |
+|---|---:|---:|
+| Start Explosion with the film camera | 23 | 0 |
+| Restart an interrupted Earthquake with the film camera | 53 | 0 |
+| Switch from Earthquake to Explosion with the film camera | 53 | 0 |
+| Earthquake in progress, film camera off, Dust and weight on | 59 | 59 |
+| Earthquake in progress, film camera off, Dust and weight off | 0 | 0 |
+
+The test measures camera impulses and piece translations in `Scene::step`. It
+does not measure the speed of the opening camera move or compare rendered pixels.
+
 ## Every show gives a sign soon after the click (S18, 2026-12-29)
+
+Historical behavior. See [Starting and replaying shows](#starting-and-replaying-shows)
+for the current approach.
 
 With the film camera on, a show that takes the object apart waits until the camera stands right, and the FIRST show on an object waits for the whole calm round ("Show 360 first").
 So for seconds nothing happened at the building, and a new user thought the click was lost. Now, while a show waits, the building gives a sign: it trembles once (the top the

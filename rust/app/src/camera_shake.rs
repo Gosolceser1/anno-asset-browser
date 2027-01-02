@@ -53,6 +53,12 @@ impl CameraShake {
         self.rumbles = hard.min(1.0) * if apart { SOFTER } else { 1.0 };
     }
 
+    /// A different show starts. Keep the game's noise and the clock, but no old impulses.
+    pub fn settle(&mut self) {
+        self.hits.clear();
+        self.rumbles = 0.0;
+    }
+
     /// Go on by so many *seconds*: what the shakes do now to a camera at *place*, *far* from what
     /// shakes. None: it stands still.
     pub fn step(&mut self, seconds: f64, place: Point, far: f64) -> Option<Shaken> {
@@ -86,6 +92,20 @@ impl CameraShake {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_show_forgets_the_last_impact_but_can_still_shake() {
+        let mut own = CameraShake::new(Shakes::default());
+        own.hit(1.0, false);
+        own.rumble(1.0, true);
+        own.step(0.25, [0.; 3], 1.0);
+        assert!(!own.hits.is_empty() && own.rumbles > 0.);
+        own.settle();
+        assert!(own.hits.is_empty());
+        assert_eq!(own.rumbles, 0.);
+        own.hit(1., false);
+        assert_eq!(own.hits, [(0.25, 1.)]);
+    }
 
     #[test]
     fn without_the_games_own_numbers_it_stays() {

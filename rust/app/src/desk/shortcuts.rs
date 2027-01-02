@@ -77,7 +77,7 @@ const GROUPS: [Group; 5] = [
             ("C", "Section cut and circular cutout"),
             ("G", "Toggle ground grid"),
             ("W", "Wireframe"),
-            ("R", "Switch between game and plain materials"),
+            ("R", "Switch lighting profiles"),
             ("L", "Next lighting preset"),
             ("O", "Light and particle markers"),
         ],

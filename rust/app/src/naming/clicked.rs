@@ -485,7 +485,13 @@ impl About<'_> {
         let many =
             if pieces.len() > 1 { format!(" in {} pieces", pieces.len()) } else { "".into() };
         found.push(Fact::new("Triangles", triangles + &many));
-        found.push(first("Materials", numbers.iter().map(|&own| self.called.name(own).into())));
+        found.push(first(
+            "Materials",
+            numbers.iter().map(|&own| {
+                let raw = &self.clues.looks[own].name;
+                if raw.is_empty() { self.called.name(own).to_owned() } else { raw.clone() }
+            }),
+        ));
         found.push(first(
             "Textures",
             looks().map(|own| own.textures.first().map(|own| stem_of(own)).unwrap_or_default()),
@@ -573,6 +579,9 @@ impl About<'_> {
         let Some(click) = click else {
             found.file = self.called.file_of(&pieces).into();
             found.measures = walls.into_iter().collect();
+            if let Some(raw) = self.called.mesh(&pieces) {
+                found.measures.push(Fact::new("Mesh", raw.to_owned()));
+            }
             found.facts = self.facts(&pieces);
             for material in self.materials(&pieces) {
                 let own = self.clues.textures(material).first();
@@ -602,16 +611,19 @@ impl About<'_> {
             click.number.checked_sub(split.boxes.len()).and_then(|own| split.things.get(own));
         if let Some(thing) = thing {
             let floor = [thing.piece];
-            found.title = called.title_on(material, &floor);
+            found.title = called.title_on(material, &floor, click.number, split);
             found.within = words::on(&found.title, places);
             (walls, here, own) = (None, thing.triangles.len(), Some(thing.room));
         } else {
-            if !file.is_empty() && file != called.file_of(pieces) {
+            if let Some(title) = called.mesh_title(&[click.number]) {
+                found.title = title.to_owned();
+                found.within = words::on(&found.title, places);
+            } else if !file.is_empty() && file != called.file_of(pieces) {
                 found.title = called.title_of_file(file);
                 found.within = words::on(&found.title, places);
             }
             let surface = called.title_of_surface(material, pieces, &found.title);
-            if !surface.is_empty() {
+            if !surface.is_empty() && called.mesh_title(&[click.number]).is_none() {
                 (here, own) = (self.triangles_with(material, pieces), None);
                 let mut all = places.to_vec();
                 if !called.is_object(&found.title) {
@@ -623,6 +635,9 @@ impl About<'_> {
         }
         found.measures.extend(own.map(|own| size(&own, 2)));
         found.measures.extend(walls);
+        if let Some(raw) = called.mesh(&[thing.map_or(click.number, |own| own.piece)]) {
+            found.measures.push(Fact::new("Mesh", raw.to_owned()));
+        }
         let look = &self.clues.looks[material];
         found.textures.clone_from(&look.textures);
         let path = self.clues.files[material].clone();

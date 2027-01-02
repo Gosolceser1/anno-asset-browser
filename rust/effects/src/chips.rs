@@ -4,6 +4,7 @@
 use std::f64::consts::TAU;
 
 use crate::debris::Bit;
+use crate::falling::Contact;
 use crate::shape::Way;
 use crate::shards;
 
@@ -110,12 +111,13 @@ pub fn fitting(kinds: &[Kind], fits: impl Fn(usize) -> bool) -> Vec<usize> {
     found
 }
 
-/// Where bits come loose: the *height* that the piece stands on, how far it is moved, the diagonal
-/// of the building, whose ground is at 0, and when.
+/// With a solver contact its point and floor are already in scene units. Otherwise the pieces
+/// stand at *height* and move by *under*, with the original ground at or below zero.
 #[derive(Clone, Copy)]
 pub struct Site {
     pub height: f64,
     pub under: Way,
+    pub contact: Option<Contact>,
     pub diagonal: f64,
     pub starts: f64,
 }
@@ -133,7 +135,13 @@ pub fn thrown(
     if walls.is_empty() || numbers.is_empty() {
         return Vec::new();
     }
-    let Site { height, under, diagonal, starts } = site;
+    let Site { height, under, diagonal, starts, contact } = site;
+    let contact = contact.filter(|hit| {
+        hit.point.into_iter().all(f64::is_finite)
+            && hit.floor.is_finite()
+            && hit.normal.into_iter().all(f64::is_finite)
+            && hit.normal != [0.0; 3]
+    });
     let one = |_| {
         let wall = &walls[one_of(walls.len(), chance)];
         let (a, b) = (chance(), chance());
@@ -146,9 +154,20 @@ pub fn thrown(
             [feel.out, ASIDE, feel.up].map(|span| diagonal * within(span, chance));
         let axis = [0; 3].map(|_| spread(chance) + 1e-6);
         let long = axis.iter().map(|own| own * own).sum::<f64>().sqrt();
-        let place = [x + under[0], height + under[1], z + under[2]];
+        // Sample the wall even for a solver hit. Every later chip keeps its random draws.
+        let (place, floor, [across, deep], up) = if let Some(hit) = contact {
+            let [x, y, z] = hit.point;
+            let [nx, ny, nz] = hit.normal;
+            let flat = nx.hypot(nz);
+            let outwards = if flat > 0.0 { [nx / flat, nz / flat] } else { wall.out };
+            // At an overhang limit the rise so the push cannot point back into the surface.
+            let rise = if ny < 0.0 { up.min(out * flat / -ny) } else { up };
+            ([x, y.max(hit.floor), z], hit.floor, outwards, rise)
+        } else {
+            ([x + under[0], height + under[1], z + under[2]], height.min(0.0), wall.out, up)
+        };
         let size = diagonal * (SIZE[0] + (SIZE[1] - SIZE[0]) * chance().powi(2));
-        let way = (place[1] - height.min(0.0) - 0.2 * size).max(0.0);
+        let way = (place[1] - floor - 0.2 * size).max(0.0);
         let pull = feel.pull * diagonal;
         let falls = (up + (up * up + 2.0 * pull * way).sqrt()) / pull;
         let kind = numbers[one_of(numbers.len(), chance)];
@@ -156,7 +175,6 @@ pub fn thrown(
         if stays && chance() < LATER {
             starts += within(LATE, chance);
         }
-        let [across, deep] = wall.out;
         let bit = Bit {
             place,
             push: [out * across - side * deep, up, out * deep + side * across],
@@ -241,13 +259,69 @@ mod tests {
     const WALL: [Way; 3] = [[2.0, 0.0, -1.0], [2.0, 0.0, 1.0], [2.0, 4.0, 0.0]];
 
     #[test]
+    fn contacts_keep_the_seed_and_launch_above_the_floor_away_from_the_obstacle() {
+        let walls = seam(&[WALL], [-2.0, 0.0, -1.0], [2.0, 4.0, 1.0]);
+        let kinds = [Kind { long: 1.0, middle: [0.0; 3], is_tile: false }];
+        let hit =
+            Contact { point: [-5.0, 7.0, 4.0], normal: [0.0, 0.0, -1.0], floor: 3.0, body: 2 };
+        for feel in [&TIMBER, &STONES] {
+            let launch = |contact| {
+                let site = Site {
+                    height: -1.0,
+                    under: [3.0, 4.0, 5.0],
+                    diagonal: 10.0,
+                    starts: 1.0,
+                    contact,
+                };
+                thrown(&walls, (&kinds, &[0]), 16, site, (feel, true), &mut dice())
+            };
+            let old = launch(None);
+            assert_eq!(old.len(), 16);
+            for bad in [
+                Contact { normal: [0.0; 3], ..hit },
+                Contact { point: [f64::NAN; 3], ..hit },
+                Contact { floor: f64::INFINITY, ..hit },
+            ] {
+                for (a, b) in launch(Some(bad)).iter().zip(&old) {
+                    assert_eq!(b.bit.place[..2], [5.0, 3.0]);
+                    assert_eq!(a.bit.stands(1.1, 10.0, 0.0), b.bit.stands(1.1, 10.0, 0.0));
+                }
+            }
+            for own in [
+                hit,
+                Contact { normal: [0.6, -0.8, 0.0], ..hit },
+                Contact { normal: [0.0, -1.0, 0.0], ..hit },
+                Contact { normal: [0.0, 1.0, 0.0], point: [1.0, 2.9, 3.0], ..hit },
+            ] {
+                let chips = launch(Some(own));
+                assert_eq!(chips.len(), old.len());
+                for (chip, other) in chips.iter().zip(&old) {
+                    let bit = chip.bit;
+                    let [x, y, z] = own.point;
+                    assert_eq!(bit.place, [x, y.max(own.floor), z]);
+                    assert_eq!(bit.starts, other.bit.starts);
+                    assert_eq!(bit.axis, other.bit.axis);
+                    assert_eq!(bit.size, other.bit.size);
+                    let dot: f64 = bit.push.iter().zip(own.normal).map(|(v, n)| v * n).sum();
+                    assert!(dot >= -1e-12 && bit.push[1] >= 0.0);
+                    for step in 0..=10 {
+                        let now = bit.starts + bit.falls * f64::from(step) / 10.0;
+                        assert!(bit.stands(now, 10.0, 0.0)[13] >= own.floor - 1e-12);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn bits_fly_out_of_the_wall_and_vanish() {
         let floor = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
         let walls = seam(&[WALL, floor], [-2.0, 0.0, -1.0], [2.0, 4.0, 1.0]);
         assert_eq!(walls.len(), 1);
         assert_eq!(walls[0].out, [1.0, 0.0]);
         let kinds = [Kind { long: 1.0, middle: [0.0; 3], is_tile: false }];
-        let site = Site { height: 0.0, under: [0.0; 3], diagonal: 10.0, starts: 1.0 };
+        let site =
+            Site { height: 0.0, under: [0.0; 3], contact: None, diagonal: 10.0, starts: 1.0 };
         let feel = (&STONES, false);
         let mut found = thrown(&walls, (&kinds, &[0]), 5, site, feel, &mut dice());
         assert!(found.iter().all(|own| own.bit.push[0] >= 1.0 && own.bit.place[0] == 2.0));
@@ -261,7 +335,8 @@ mod tests {
     fn rubble_stays_until_it_is_released() {
         let walls = seam(&[WALL], [-2.0, 0.0, -1.0], [2.0, 4.0, 1.0]);
         let kinds = [Kind { long: 1.0, middle: [0.0; 3], is_tile: true }];
-        let site = Site { height: 0.0, under: [0.0; 3], diagonal: 10.0, starts: 0.0 };
+        let site =
+            Site { height: 0.0, under: [0.0; 3], contact: None, diagonal: 10.0, starts: 0.0 };
         let feel = (&TIMBER, true);
         let mut found = thrown(&walls, (&kinds, &[0]), 2 * MOST, site, feel, &mut dice());
         left(&mut found, 50.0);

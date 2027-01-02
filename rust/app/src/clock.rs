@@ -96,6 +96,11 @@ pub fn begins(which: Option<Which>, wishes: &Wishes) {
     }
 }
 
+/// The manual clock can still be set if the viewer could not read the tick interval.
+pub(crate) fn can_advance(which: Option<Which>) -> bool {
+    day_of(which).is_some_and(|day| day.step.is_some())
+}
+
 /// The same as the minute of a day of 24 hours.
 pub fn minute(which: Option<Which>, wishes: &Wishes) -> Option<u16> {
     let day = day_of(which)?;

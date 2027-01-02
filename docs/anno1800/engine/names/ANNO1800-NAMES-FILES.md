@@ -441,7 +441,7 @@ Files that the code names: shipped ones, shaders, and source files of the develo
 | `C:\Projects\Anno7\Source\ExternalComponents\Storm\SDKs\Private\External\Speex\win\src\preprocess.c` | 0x144f2be90 | 0x144736c00 0x144737000 |  |
 | `C:\Projects\Anno7\Source\ExternalComponents\Storm\SDKs\Private\External\Speex\win\src\resample.c` | 0x144f2bda0 | 0x144731790 0x1447318c0 0x144732270 |  |
 | `C:\Projects\Anno7\Source\ExternalComponents\Storm\SDKs\Private\External\Speex\win\src\smallft.c` | 0x144f2bfe0 | 0x14473e760 0x14473e800 |  |
-| `C:\Users\mtillmann\.nuget\packages\tgdpdeck\3.3.5\build\native\src\source\tgdp_deck_implementation.cpp` | 0x1454bd720 | 0x1441a4920 |  |
+| `C:\Users\<build-user>\.nuget\packages\tgdpdeck\3.3.5\build\native\src\source\tgdp_deck_implementation.cpp` | 0x1454bd720 | 0x1441a4920 |  |
 | `C:\Windows\System32\notepad.exe` | 0x1450537b0 | 0x1400d3ca0 |  |
 | `Capture/Capture_%04d_%02d_%02d__%02d_%02d` | 0x1450c5bc0 | 0x140722df0 |  |
 | `Category/English` | 0x1450517b8 | 0x1400b7960 |  |

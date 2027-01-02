@@ -91,7 +91,7 @@ Done so far: files/src/occlusion_1800.rs (piece a, 40 read-without-look addresse
 
 ### files/src/occlusion_1800.rs — piece (a): the 40 "read without a look" addresses (Anno 1800)
 
-List: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job308_parent\list_a.txt` (40 rows, all Anno1800, all in `rust/files/src/occlusion_1800.rs`).
+List: `%TEMP%\opencode\ds\data\job308_parent\list_a.txt` (40 rows, all Anno1800, all in `rust/files/src/occlusion_1800.rs`).
 Read on 2027-01-01, read-only: `rust/files/src/occlusion_1800.rs` + `rust/files/src/occlusion.rs`, and the exe with
 `tools\dev\anno_research.exe 1800 code|short|bytes|floats` (today's exe has all targets and all `PLACES`/`MORE_PLACES` anchors at the
 listed addresses, no shift). No Rust file was edited.
@@ -660,7 +660,7 @@ deepseek's subagent (of DeepSeek V4.1 Flash, Max), 2027-01-01
 
 ### sound/src — piece (b): 87 comment/rule addresses across 4 source files (deepseek's subagent (of DeepSeek V4.1 Flash, Max), 2027-01-01; not read again by deepseek)
 
-Source list: `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job308_parent\list_sound.txt` (87 rows).
+Source list: `%TEMP%\opencode\ds\data\job308_parent\list_sound.txt` (87 rows).
 Read with `tools\dev\anno_research.exe <game> short <address>` and `code <address>`; our files only read, not changed.
 Game: the file name and the words around the line (`rules_117.rs` = Anno 117, `rules_1800.rs` / `cone.rs` / `side.rs` = Anno 1800). No address beyond the place itself (no callers, no tree).
 Order: files with the most addresses first — `rules_1800.rs` (41), `rules_117.rs` (28), `side.rs` (14), `cone.rs` (4).

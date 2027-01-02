@@ -22,7 +22,7 @@ pub struct Follows {
 }
 
 /// The box around the corners of *own* after *put*.
-fn put(own: &Ends, put: impl Fn([f64; 3]) -> [f64; 3]) -> Ends {
+pub(crate) fn put(own: &Ends, put: impl Fn([f64; 3]) -> [f64; 3]) -> Ends {
     let corner = |at: usize| {
         put(std::array::from_fn(|axis| own[if at >> axis & 1 == 0 { axis } else { axis + 3 }]))
     };

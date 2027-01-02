@@ -1,12 +1,12 @@
-# Questions to Binary Ninja
+# Inspect game code with Binary Ninja
 
-`tools/dev/bn.exe` asks the open Binary Ninja about the exes of this project. Everything here is Rust; there are no
-Python scripts any more. It works on `tools/Anno1800.exe` and `tools/Anno117.exe` and the databases made from them, and
-refuses every other file (AGENTS.md, section 7).
+Use `tools/dev/bn.exe` to query an open Binary Ninja analysis of `tools/Anno1800.exe`,
+`tools/Anno117.exe` or their databases. The tool accepts only these project targets.
+See the [project instructions](../../../AGENTS.md#7-running-and-building) before starting.
 
-What needs only the exe, asks `tools/dev/anno_research.exe` (first `both about <name>`, then text, refs, field, floats,
-readers, storers, writers, slots, tag, schema, pattern, number, class, twin and more): it is faster, needs no Binary Ninja and no memory. Use `bn.exe` for what the analysis
-knows: Pseudo Rust, values, callers, names, tables.
+Start with `tools/dev/anno_research.exe both about <name>`. It can read the executable
+without opening Binary Ninja. Use `bn.exe` when you need the database's names, types
+or Pseudo Rust. Verify the relevant instructions in the current executable.
 
 ## How it works
 
@@ -288,7 +288,7 @@ Tested on 2026-12-25 with 400 random functions of the database of the **older** 
   older build: look the code up again in `tools\Anno117.exe` before you use it.
 - Binary Ninja must be running with your game open before any exe tracing. If it is not, start it with the database, or
   with the exe while there is no database yet, as in
-  `& "C:\Program Files\Vector35\BinaryNinja\binaryninja.exe" "C:\Users\vadim\Desktop\anno-rda-extract\tools\Anno1800.exe"`
+  `& "C:\Program Files\Vector35\BinaryNinja\binaryninja.exe" (Resolve-Path 'tools\Anno1800.exe')`
   (dismiss a welcome dialog yourself with computer use if one appears). Open one game at a time: two do not fit into
   memory. Wait until the MCP lists the view, then select it (`bn_binary_view_list` -> `bn_binary_view_set_active`) and
   check that its path is in this project's `tools`. A first analysis takes long; only one agent runs it, with a watch

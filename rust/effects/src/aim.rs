@@ -235,7 +235,7 @@ impl Aim {
             let away = if far == 0.0 { 2.0 * self.stage.block.diagonal() } else { far };
             far = f64::NEG_INFINITY;
             for view in 0..VIEWS {
-                let rig = shot.begins.toward(&shot.ends, view as f64 / (VIEWS - 1) as f64);
+                let rig = shot.at(view as f64 / (VIEWS - 1) as f64);
                 let axes = axes(self.faces + rig.around, self.pitch(&rig, away));
                 for &corner in &corners {
                     let [x, y, near] = along(corner, axes);
