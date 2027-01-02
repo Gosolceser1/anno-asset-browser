@@ -106,6 +106,8 @@ pub(super) struct Carts {
 /// A chain of the build menu that is the scene, as long as nothing of it is changed.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Chain {
+    /// Scene-only switch. Keep the user's single-object field selection intact.
+    area: Option<bool>,
     name: String,
     lacks: Vec<String>,
     /// The kind of the building in its middle, when nothing of the game says it.
@@ -128,7 +130,7 @@ impl Chain {
             }
         }
         let guess = said.iter().find_map(|own| own.strip_prefix(GUESSED)).map(str::to_owned);
-        Self { name, lacks: all, guess, asked: None }
+        Self { name, lacks: all, guess, asked: None, area: None }
     }
 }
 
@@ -141,6 +143,25 @@ pub(super) fn short(which: Which) -> &'static str {
 }
 
 impl Scenes {
+    pub(super) fn area(&self) -> Option<bool> {
+        self.chain.borrow().as_ref()?.area
+    }
+
+    pub(super) fn sets_area(&self, on: bool) {
+        if let Some(chain) = self.chain.borrow_mut().as_mut() {
+            chain.area = Some(on);
+        }
+    }
+
+    pub(super) fn with(&self, otherwise: super::farms::With) -> super::farms::With {
+        use super::farms::With;
+        match self.area() {
+            Some(true) => With::Area,
+            Some(false) => With::Nothing,
+            None => otherwise,
+        }
+    }
+
     pub(super) fn chain(&self) -> Option<Chain> {
         self.chain.borrow().clone()
     }
@@ -543,7 +564,7 @@ impl State {
             fresh: self.scenes.fresh(which),
             carts: self.scenes.carts(),
             is_wider,
-            with: super::farms::With::of(&self.now.get().wishes),
+            with: self.scenes.with(super::farms::With::of(&self.now.get().wishes)),
         });
     }
 
@@ -605,7 +626,8 @@ impl State {
         self.scenes.takes_all(shelf.which(), all, (streets, trees), LOADS);
         match read {
             Ok((own, _)) => {
-                let its = Chain { asked: Some(chain), ..Chain::of(name, &own.said) };
+                let area = crate::areas::chain_area(shelf, &own.stands);
+                let its = Chain { asked: Some(chain), area, ..Chain::of(name, &own.said) };
                 self.scenes.chain.replace(Some(its));
                 let carts = Carts { goes: own.goes, tour: own.tour };
                 self.scenes.carts.replace(Some(Arc::new(carts)));
@@ -637,10 +659,11 @@ impl State {
             Err(why) => return self.say(format!("The chain cannot be shown: {why}")),
         };
         let is_chain = !name.ends_with(BESIDE);
+        let area = is_chain.then(|| crate::areas::chain_area(&shelf, &stands)).flatten();
         self.rounds.set(!is_chain);
         let what = if is_chain { format!("Show the chain {name}") } else { name.clone() };
         self.scenes.takes_all(shelf.which(), stands, (streets, Planted::new()), &what);
-        let its = Chain { asked: chain, ..Chain::of(name, &said) };
+        let its = Chain { asked: chain, area, ..Chain::of(name, &said) };
         self.scenes.chain.replace(Some(its));
         self.scenes.carts.replace(Some(Arc::new(Carts { goes, tour })));
         self.shows_scene(true);
@@ -775,6 +798,25 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chain_can_show_its_woods_without_changing_the_field_view() {
+        use super::super::farms::With;
+        let scenes = Scenes::default();
+        for current in [With::Nothing, With::Modules, With::Laid, With::Area] {
+            assert_eq!(scenes.with(current), current);
+            let mut chain = Chain::of("chain".into(), &[]);
+            chain.area = Some(true);
+            scenes.chain.replace(Some(chain));
+            assert_eq!(scenes.with(current), With::Area);
+            scenes.sets_area(false);
+            assert_eq!(scenes.with(current), With::Nothing);
+            scenes.sets_area(true);
+            assert_eq!(scenes.with(current), With::Area);
+            scenes.ends_chain();
+            assert_eq!(scenes.with(current), current);
+        }
+    }
 
     #[test]
     fn what_changes_nothing_is_no_step_to_undo() {

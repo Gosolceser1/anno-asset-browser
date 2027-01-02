@@ -3568,6 +3568,8 @@ impl State {
                 if file == SCENE { self.stands() } else { self.plays.borrow().stands.to_vec() };
             let carts = self.scenes.carts().filter(|_| file == SCENE);
             let floor = if file == SCENE { self.floor() } else { scenes::Floor::default() };
+            let with = farms::With::of(&self.now.get().wishes);
+            let with = if file == SCENE { self.scenes.with(with) } else { with };
             let fresh = self.scenes.fresh(shelf.which());
             let _ = self.wants.send(Wanted {
                 shelf,
@@ -3580,7 +3582,7 @@ impl State {
                 fresh,
                 carts,
                 is_wider,
-                with: farms::With::of(&self.now.get().wishes),
+                with,
             });
         }
     }
@@ -4421,6 +4423,11 @@ impl State {
             {
                 self.does(Does::Sees(Sees::Game(time)));
             }
+            Does::Sees(Sees::Area(on)) if self.is_scene() && self.scenes.area().is_some() => {
+                self.scenes.sets_area(on);
+                let picks = self.plays.borrow().picks;
+                self.reads_as(picks, !self.laying.is_on());
+            }
             Does::Sees(own) => {
                 if own == Sees::Runs(true) {
                     clock::begins(self.game_shown(), &now.wishes);
@@ -4526,6 +4533,7 @@ impl State {
             Does::Show(name) => tells(Told::Plays(name)),
             Does::Shot(number) => tells(Told::Films(number)),
             Does::LookMenu => {
+                let now = self.view_of(now);
                 let picked = self.picked.borrow().clone();
                 self.asks(does, &menus::view(now, self.level_lines(), &picked, self.has_lines()));
             }
@@ -5091,6 +5099,16 @@ impl State {
         told + &plays.timing.as_ref().map(bars::timed).unwrap_or_default()
     }
 
+    /// A chain can show its working trees alongside its built-in fields.
+    fn view_of(&self, mut now: menus::Now) -> menus::Now {
+        if self.is_scene()
+            && let Some(on) = self.scenes.area()
+        {
+            now.wishes.area = on;
+        }
+        now
+    }
+
     /// Ctrl+K: any object of the game and any command of the menus.
     /// The menus as they are now, with what they are called.
     fn menus(&self) -> Vec<(&'static str, Vec<Line>)> {
@@ -5100,7 +5118,8 @@ impl State {
             all.push(("Show", menus::shows(now)));
             all.push(("Light", menus::light(now, self.plays.borrow().at_night)));
             let (levels, has_lines) = (self.level_lines(), self.has_lines());
-            all.push(("View", menus::view(now, levels, &self.picked.borrow(), has_lines)));
+            let view = menus::view(self.view_of(now), levels, &self.picked.borrow(), has_lines);
+            all.push(("View", view));
             let (saves, rare) = (self.picture_lines(), self.sounds.rare());
             let more = menus::more(now, saves, self.model_lines(), rare);
             all.push(("This object", more));
