@@ -23,6 +23,7 @@ use crate::journal::tells;
 use crate::model::{Model, is_mirrored};
 use crate::plays::Picks;
 use crate::shelf::{Beside, Shelf};
+use crate::streets::{Streets, Tiles};
 use crate::woodcutters::{self, Felled, Hut};
 use crate::{free_area, grove_117, grove_1800, hunt, land};
 
@@ -54,6 +55,38 @@ fn driven(goes: &[(Actor, Place)]) -> Vec<[f64; 2]> {
         }
     }
     found.into_iter().map(|own| own.map(|own| own as f64 * STEP)).collect()
+}
+
+/// The viewer stores street centers in quarter tiles with X mirrored, in both games.
+/// Recover the grid origin as in streets::lay_beside. Its whole-tile offset cancels
+/// when looking up both roads and work-area points on the same grid (desk::streets::tiles).
+fn laid_on(
+    which: Which,
+    streets: &Tiles,
+    blocks: impl Fn(i64) -> Option<bool>,
+) -> impl Fn([f64; 2]) -> bool {
+    let center = |[x, z]: [i64; 2]| [-(x as f64) / 4.0, z as f64 / 4.0];
+    let first = streets.keys().next().copied().map(center);
+    let tile = move |point: [f64; 2]| {
+        first.map(|origin| [0, 1].map(|i| (point[i] - origin[i] + 0.5).floor() as i64))
+    };
+    let mut occupied = BTreeSet::new();
+    if which == Which::Anno1800 {
+        let mut unknown = BTreeSet::new();
+        for (&at, &guid) in streets {
+            match blocks(guid) {
+                Some(true) => occupied.extend(tile(center(at))),
+                Some(false) => {}
+                None => {
+                    unknown.insert(guid);
+                }
+            }
+        }
+        for guid in unknown {
+            tells(&format!("NOT FOUND: whether street {guid} blocks a work area"));
+        }
+    }
+    move |point| tile(point).is_some_and(|at| occupied.contains(&at))
 }
 
 /// Whether the tile about *at* lies on one of these *ways*.
@@ -335,6 +368,7 @@ fn taken(game: &Game, stand: &Stand, middle: &Stand) -> impl Fn([f64; 2]) -> boo
 pub fn in_scene(
     shelf: &Shelf,
     all: &mut [(Stand, Opening)],
+    streets: &Tiles,
     goes: &[(Actor, Place)],
 ) -> Vec<(Actor, Place)> {
     let game = &shelf.game;
@@ -351,12 +385,17 @@ pub fn in_scene(
     }
     let one = |(at, stand)| Fells::of(game, areas, at, stand);
     let fells: Vec<Fells> = there_are.iter().enumerate().filter_map(one).collect();
-    let streets = driven(goes);
+    let on_street = laid_on(game.which, streets, |guid| match shelf.streets()? {
+        Streets::Anno1800(own) => own.blocks_work_area(guid),
+        Streets::Anno117(_) => None,
+    });
+    let ways = driven(goes);
+    let blocked = |at| on_street(at) || is_on(&ways, at);
     let mut goes = Vec::new();
     for own in &fells {
         let middle = &there_are[own.at];
         let mut free = beside(&own.markers, &own.tiles);
-        free.retain(|tile| !is_on(&streets, there(middle, tile.middle)));
+        free.retain(|tile| !blocked(there(middle, tile.middle)));
         for (_, other) in there_are.iter().enumerate().filter(|one| one.0 != own.at) {
             let is_taken = taken(game, other, middle);
             free.retain(|tile| !is_taken(tile.middle));
@@ -406,8 +445,7 @@ pub fn in_scene(
         let taken: Vec<_> = others().map(|own| taken(game, own, middle)).collect();
         let mut free = beside(&markers, &areas.tiles(area, whole));
         free.retain(|tile| {
-            let is_street = is_on(&streets, there(middle, tile.middle));
-            !is_street && !taken.iter().any(|own| own(tile.middle))
+            !blocked(there(middle, tile.middle)) && !taken.iter().any(|own| own(tile.middle))
         });
         let near = |own: &Stand| {
             Some(Near {
@@ -484,7 +522,7 @@ mod tests {
     use anno_files::whole_chain::Chains;
 
     use super::*;
-    use crate::chain_scene::with_carts;
+    use crate::chain_scene::with_streets;
     use crate::field_workers::around;
 
     // woodcutters::of emits one timeline per worker in order when all are available.
@@ -606,7 +644,7 @@ mod tests {
                 let there_are = [stand(40.0, -30.0, 90.0), stand(48.0, -30.0, 0.0)];
                 let none = |own: &Stand| (own.clone(), Opening::default());
                 let mut all: Vec<_> = there_are.iter().map(none).collect();
-                let goes = in_scene(&shelf, &mut all, &[]);
+                let goes = in_scene(&shelf, &mut all, &Tiles::new(), &[]);
                 let mut trees: Vec<[f64; 2]> = Vec::new();
                 for (stand, opening) in &all {
                     // One tile has many in turn: a tree, its stump and the next one.
@@ -650,7 +688,9 @@ mod tests {
             let chains = Chains::read(&shelf.game).unwrap();
             let (mut with_trees, mut nearest, mut longest) = (0, f64::INFINITY, 0.0_f64);
             for own in chains.all() {
-                let Ok(whole) = with_carts(&shelf, &chains, own.guid, Added::default()) else {
+                let Ok((whole, streets)) =
+                    with_streets(&shelf, &chains, own.guid, Added::default())
+                else {
                     continue;
                 };
                 let from = std::time::Instant::now();
@@ -658,7 +698,7 @@ mod tests {
                 longest = longest.max(from.elapsed().as_secs_f64() * 1000.0);
                 let none = |own: &Stand| (own.clone(), Opening::default());
                 let mut all: Vec<_> = whole.stands.iter().map(none).collect();
-                in_scene(&shelf, &mut all, &whole.goes);
+                in_scene(&shelf, &mut all, &streets, &whole.goes);
                 let trees = all.iter().flat_map(|(stand, own)| {
                     let at = |mount: &Mount| {
                         let [x, _, z] = mount.place.position;
@@ -681,6 +721,70 @@ mod tests {
             println!("whether a scene has any took up to {longest:.1} ms");
             assert!(with_trees > 0 && nearest > 0.2, "{nearest}");
         }
+    }
+
+    /// With no carts, the hut must still leave a laid road free. Count each location once,
+    /// even if it has several trees in succession.
+    #[test]
+    #[ignore = "needs the installed Anno 1800: ANNO_GAMES"]
+    fn a_lumberjacks_hut_leaves_a_road_free_without_carts() {
+        let folders = std::env::var("ANNO_GAMES").unwrap();
+        let shelf = folders
+            .split(';')
+            .map(|folder| Shelf::read(folder.as_ref()).unwrap())
+            .find(|own| own.game.which == Which::Anno1800)
+            .unwrap();
+        let areas = shelf.areas().unwrap();
+        let hut = areas.all.iter().find(|own| own.guid == 1010266).unwrap();
+        let stand = Stand { cfg: hut.files[0].clone(), ..Stand::default() };
+        let positions = |streets: &Tiles| {
+            let mut all = [(stand.clone(), Opening::default())];
+            in_scene(&shelf, &mut all, streets, &[]);
+            let position = |own: &Mount| {
+                let [x, _, z] = own.place.position;
+                there(&stand, [x, z]).map(f64::to_bits)
+            };
+            all[0].1.mounts.iter().map(position).collect::<BTreeSet<_>>()
+        };
+        let road: Tiles = (-34..=34).step_by(4).map(|x| ([x, 10], 101308)).collect();
+        let bare = positions(&Tiles::new());
+        let beside = positions(&road);
+        println!("{} trees before the road, {} after", bare.len(), beside.len());
+        assert_eq!((bare.len(), beside.len()), (196, 180));
+        assert!(beside.is_subset(&bare));
+        assert_eq!(positions(&Tiles::new()), bare);
+    }
+
+    #[test]
+    fn laid_roads_block_1800_work_tiles_without_carts_but_decals_do_not() {
+        let streets = Tiles::from([([6, -10], 1), ([2, -10], 2), ([-2, -10], 1)]);
+        let blocks = laid_on(Which::Anno1800, &streets, |guid| Some(guid == 1));
+        assert!(blocks([-1.5, -2.5]));
+        assert!(blocks([-2.0, -3.0]));
+        assert!(!blocks([-1.0, -2.5]));
+        assert!(!blocks([-0.5, -2.5]));
+        assert!(blocks([0.5, -2.5]));
+        assert!(!blocks([0.5, -1.5]));
+        let hut = Stand { x: 1.5, z: -3.5, turn: 90.0, ..Stand::default() };
+        assert!(blocks(there(&hut, [1.0, 0.0])));
+        assert!(!blocks(there(&hut, [1.0, 1.0])));
+    }
+
+    #[test]
+    fn street_grid_follows_the_scene_offset_and_removal() {
+        let mut streets = Tiles::from([([-1, 3], 1), ([3, 3], 1)]);
+        let at = [0.25, 0.75];
+        assert!(laid_on(Which::Anno1800, &streets, |_| Some(true))(at));
+        streets.remove(&[-1, 3]);
+        assert!(!laid_on(Which::Anno1800, &streets, |_| Some(true))(at));
+        assert!(!laid_on(Which::Anno1800, &Tiles::new(), |_| unreachable!())(at));
+    }
+
+    #[test]
+    fn streets_in_117_do_not_use_the_1800_work_area_rule() {
+        let streets = Tiles::from([([6, -10], 1)]);
+        let blocks = laid_on(Which::Anno117, &streets, |_| unreachable!());
+        assert!(!blocks([-1.5, -2.5]));
     }
 
     #[test]
