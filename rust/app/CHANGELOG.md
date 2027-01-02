@@ -11,14 +11,22 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
-- The Anno 1800 Electricity chain lays tracks between the Small Oil
-  Harbour, refineries and power plant. Info reports missing train dispatch.
+- Anno 1800 chain layouts can add Small Warehouses. Info lists the
+  number of producers that can reach one by road. The log lists their costs.
+- In an Anno 1800 scene, Info checks whether painted rails connect a
+  station to another stop. A gap can break a route even if both ends fit.
+- With terrain off, the full Anno 1800 Electricity chain lays tracks between
+  the Small Oil Harbour, refineries and power plant.
 - With terrain visible, choose View > Use another island's ground to try a
   different island in the same region. Turn it off to return to the first.
 - The log now reports missing island tint pages and names the first file
   that could not be read.
 
 ### Changed
+- On dry ground, generated Anno 1800 chains leave out stages that require
+  a shore or water and explain why. Turn off terrain for the full layout.
+- Loading a manual Anno 1800 scene clears the previous chain's carts and
+  warehouse report even when the buildings and streets match.
 - In automatic Anno 1800 layouts, a cart needs a road within its producer's
   reach. The viewer tries a shorter connection and reports missing trips
   in Info. It checks where the road touches the building's occupied
@@ -31,6 +39,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
+- The Anno 1800 preview checks grass and flower clumps for overlap with
+  streets and tracks at each available level of detail.
 - The Anno 1800 chain preview checks the island under ordinary buildings,
   fields and streets. If the layout crosses unsuitable cells, the viewer
   looks for a place on the same island where these footprints fit.
@@ -59,12 +69,12 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Chain terrain checks cover construction areas, height and rivers.
   Special slots, coastlines, occupancy and street permissions remain open.
   When the viewer cannot find suitable ground it leaves the grid visible.
-- A moving cart shows a supply route. The preview does not check whether
-  the final goods can reach storage or simulate train dispatch.
+- A moving cart shows a supply route. Road reach does not check stock,
+  loading ramps or delivery orders. Train dispatch is still missing.
 - The planting preview covers 30 minutes. The workers' planting animations
   are missing.
 - The Anno 1800 mine preview lacks the separate gallery and the curved
-  track up to it. Coastal buildings can still have dry ground under their piers.
+  track up to it. Hand-built and saved layouts can still have dry piers.
 - In Anno 117, 26 default production chains use 13 farms whose fields the
   automatic preview still omits. You can draw the fields on the individual
   farms in build mode. Chain previews do not use these personal layouts.

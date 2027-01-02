@@ -161,6 +161,17 @@ The view camera advances while it settles, so use the final clock in the log.
   are dry, one quay prop is missing and trains do not run. The driver
   reported undefined texture units.
 
+### Railway status in a loaded scene
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+In a window tour of `7c0a3191` I loaded the same harbour and refinery
+with 14 track tiles twice. Info reported 1/1 connected with all 13 joins
+and 0/1 with one stop on separate tracks with the middle join removed.
+Both ends still touched their buildings. The tour reported zero failed
+steps. I verified the panel text from the control log. Initial screenshots
+still showed loading, so the separate 4K renders above remain the visual
+comparison. No timetable, order or train movement was tested.
+
 ### Producer reach in the Toys layout
 
 Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
@@ -184,6 +195,75 @@ trips now begin on a shared edge and run half a tile to the road centre.
 These counts cover planned routes on one road type. They exclude vehicle
 lane offsets, warehouse queues and stock. See the
 [road calculation](../../anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md#warehouse-reach-and-production-in-the-old-world).
+
+### Where warehouses fit
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+In the full Anno 1800 Toys diagram, Shows and Checks measured four
+Small Warehouses covering 15 of 15 producers after `d4370b18`. One new
+road tile linked the orchard. All 499 original objects and 356 street
+tiles kept their positions. The four work areas retained 86, 84, 89
+and 84 percent free space against 80 required. Nine producers send
+direct carts. All 15 producers are within road range of storage.
+The preview uses the recipe region's warehouse. Its road calculation
+alone cannot verify supply, a free loading ramp or live stock.
+
+### Dry ground and road access
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+I checked the CPU logs from Shows for `3007dc3d`, `3afbc540` and
+`b70e0c5f`. Each row was run with all bonuses off and again with them
+on. The fractions count producers in street range of storage. The
+warehouse count is for the dry preview. Electricity uses a separate
+rail network.
+
+| Anno 1800 chain | Full diagram | Dry ground | Warehouses | Left off dry ground |
+|---|---:|---:|---:|---|
+| Cotton Fabric | 3/3 | 3/3 | 1 | None |
+| Toys | 15/15 | 14/14 | 5 | Sand Mine |
+| Advanced Weapons | 8/8 | 7/7 | 3 | Saltpetre Works |
+| Light Bulbs | 5/5 | 4/4 | 2 | Sand Mine |
+| Electricity | 49 rail tiles | 0 rail tiles | 0 | Small Oil Harbour and Oil Store |
+
+The dry Toys layout needs six extra street tiles to reach one more
+producer. Cotton Fabric joins two road sections with two tiles. The
+warehouse placement search can miss alternatives. It keeps the direct
+cart trips chosen before adding these links. These checks do not model
+the island economy or guarantee that every building belongs in the same
+region. No legal shoreline is generated. Switching off terrain opens
+the complete inspection layout. Explicitly loading a manual scene
+clears inherited automatic state, even for identical geometry.
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+I rendered Toys at 179 seconds on Colony01 M 03 from `7c0a3191`.
+All 1,350 ordinary cells passed at [160, 160]. The scene had 503
+objects, 338 street tiles and five Small Warehouses. All 14 producers
+had a road to storage, nine to the same nearest warehouse. Five longer
+direct cart trips exceeded their producers' limits. The Sand Mine
+was omitted. Four planting areas had 84, 83, 89 and 83 percent free
+against 80 required. Street clearance excluded 239 of 952 plant clumps,
+six only at coarser detail. At 3840 × 2400 the renderer drew 4,164 of
+4,164 parts with graphics error zero. The log still lists missing farm
+fence props. Only this island was rendered after extending the roads.
+
+### Plants crossing streets and tracks
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+The roots were clear, but plant triangles could still cross a tile.
+Drawing checked the available mesh detail levels in `cda028e1`.
+I compared the resulting frames with earlier pictures at 3840 × 2400
+on two islands before changing the warehouse and coastline layouts.
+
+| Anno 1800 scene | Transport tiles | Plant clumps excluded | Parts drawn | Different pixels | Largest channel difference |
+|---|---:|---:|---:|---:|---:|
+| Electricity, Moderate L 08 | 67 | 51 of 194 | 412 of 412 | 270,366 | 204/255 |
+| Toys, Colony01 M 03 | 356 | 285 of 1,105 | 3,922 of 3,922 | 619,101 | 170/255 |
+
+Seven Toys clumps overlapped only at a coarser level. Both renders
+reported graphics error zero. The pixel comparison includes animation
+and shadows. Drawing separately measured zero remaining static overlaps.
+This is viewer clearance before wind and alpha testing. It excludes
+planted trees, work trees and Anno 117.
 
 ### Which chains need a slot
 

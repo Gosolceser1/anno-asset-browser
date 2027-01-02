@@ -182,6 +182,30 @@ exact runtime variant and effort unknown. Earlier assignments stay open.
   migrations and report actual XML effects and uncertain matches.
   Keep all repairs on isolated test copies outside the installed mods.
   Checks reviews the results and main verifies them before handoff.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  scene rail status `9a74e57f`, the mine alignment check `cf5a2b34` and
+  plant clearance `cda028e1`. Main (Codex desktop, GPT-6.3 Astra, Extra
+  High), 2027-01-01, compared two 4K scenes before the warehouse change.
+  See [street clearance](../fixes/ground-water-and-placement.md#plants-crossing-streets-and-tracks).
+  The Iron dummy still misses by 0.082669 m at the saved deposit pose.
+  The Info tour showed 1/1 connected and 0/1 after breaking the middle
+  join. The occupied mine and train dispatch remain open.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  storage `d4370b18`, dry layouts `3007dc3d` after the identical-load
+  correction `3afbc540`, and street links `b70e0c5f`. Main (Codex
+  desktop, GPT-6.3 Astra, Extra High), 2027-01-01, checked the
+  [20 CPU layouts](../fixes/ground-water-and-placement.md#dry-ground-and-road-access).
+  The 4K Toys render on M 03 had 14/14 producers in range. Coastal
+  placement, live orders, mixed road costs and warehouse stock remain open.
+- [x] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  the isolated Anno 117 example `cdc075db` and archive tests `26fcf959`.
+  Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01, checked
+  the local reports and a separate sidebar design. Of 72 XML cases,
+  66 failed after migration including 12 silent mismatches. Repairs
+  on 36 disposable cases were checked and reversed. Ten archive layers
+  supplied additional samples. The full Mausoleum CFG remains unreadable
+  by the generic XML reader. No arbitrary mod rewrites or game runs.
+  See [the method](../../anno117/engine/resources/ANNO117-05-CONFIG.md#anno-117-modops-across-four-xml-exports).
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.
