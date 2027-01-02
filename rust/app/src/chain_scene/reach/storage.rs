@@ -116,6 +116,75 @@ struct Site {
     costs: Vec<Option<u32>>,
 }
 
+fn square(at: Point) -> Ground {
+    shift(Ground { x: [-0.5, 0.5], z: [-0.5, 0.5] }, at)
+}
+
+/// Viewer layout. A street island can end between two plots with no
+/// warehouse space. Try the fewest additional tiles from the reachable
+/// part of the street first. A new store still stays outside work areas.
+fn extend(
+    reached: &BTreeMap<Point, u32>,
+    (limit, cost): (u32, u32),
+    reserved: &[Ground],
+    occupied: &[Ground],
+    (edge, size): (&Plot, Ground),
+    existing: &[Point],
+    delivery: &BTreeMap<Point, u32>,
+) -> Option<(Vec<Point>, Option<Point>)> {
+    let span = occupied
+        .iter()
+        .chain(reserved)
+        .fold(Ground::NONE, |area, g| area.with([g.x[0], g.z[0]]).with([g.x[1], g.z[1]]));
+    let mut queue = VecDeque::new();
+    let mut best = reached.clone();
+    for (&p, &spent) in reached {
+        queue.push_back((p, spent, Vec::new()));
+    }
+    while let Some((p, spent, mut path)) = queue.pop_front() {
+        let Some(next) = spent.checked_add(cost) else { continue };
+        if limit != 0 && next > limit {
+            continue;
+        }
+        for q in neighbours(p) {
+            // Stay within the existing preview, even for unbounded producers.
+            if !overlaps(square(q), span)
+                || best.get(&q).is_some_and(|&n| n <= next)
+                || occupied.iter().any(|&g| overlaps(square(q), g))
+            {
+                continue;
+            }
+            best.insert(q, next);
+            path.push(q);
+            if existing.iter().any(|a| edge.contains(&[q[0] - a[0], q[1] - a[1]]))
+                || neighbours(q).iter().any(|t| {
+                    delivery.get(t).is_some_and(|&rest| {
+                        limit == 0
+                            || next
+                                .checked_add(cost)
+                                .and_then(|n| n.checked_add(rest))
+                                .is_some_and(|total| total <= limit)
+                    })
+                })
+            {
+                return Some((path, None));
+            }
+            for &[x, z] in edge {
+                let at = [q[0] - x, q[1] - z];
+                let area = shift(size, at);
+                if !reserved.iter().chain(occupied).any(|&g| overlaps(area, g))
+                    && !path.iter().any(|&tile| overlaps(area, square(tile)))
+                {
+                    return Some((path, Some(at)));
+                }
+            }
+            queue.push_back((q, next, path.clone()));
+            path.pop();
+        }
+    }
+    None
+}
+
 /// The viewer prefers the most newly served producers, then the lowest
 /// total street cost. Ties keep the first coordinate in scene order.
 fn choose(sites: &mut Vec<Site>, missing: &[bool]) -> Option<Site> {
@@ -140,7 +209,7 @@ pub(in crate::chain_scene) fn place(
     (chain, region): (&Chain, &str),
     kinds: &[Kind],
     places: &[Vec<Vec<Stand>>],
-    roads: &Tiles,
+    (roads, shares): (&mut Tiles, &mut Vec<crate::chain_land::Free>),
     said: &mut Vec<String>,
 ) -> Vec<Stand> {
     let game = &shelf.game;
@@ -152,6 +221,7 @@ pub(in crate::chain_scene) fn place(
         return Vec::new();
     };
     let mut routes = Vec::new();
+    let mut suppliers = Vec::new();
     let mut taken = Vec::new();
     for (kind, group) in kinds.iter().zip(places) {
         let source = chain.stages.get(kind.stage);
@@ -178,6 +248,7 @@ pub(in crate::chain_scene) fn place(
                 continue;
             };
             routes.push((id, distances(roads, &foot, cost)));
+            suppliers.push((foot, cost));
         }
     }
     if routes.is_empty() {
@@ -196,17 +267,18 @@ pub(in crate::chain_scene) fn place(
         return Vec::new();
     };
     let size = Ground::of_all(std::slice::from_ref(&store), game);
+    let reserved = std::mem::take(&mut taken);
     for stand in places.iter().flatten().flatten() {
         taken.push(Ground::of_all(std::slice::from_ref(stand), game));
     }
-    taken.extend(roads.keys().map(|&p| shift(Ground { x: [-0.5, 0.5], z: [-0.5, 0.5] }, p)));
+    taken.extend(roads.keys().copied().map(square));
     let edge = rim(&own);
     let offsets: Plot =
         roads.keys().flat_map(|&[x, z]| edge.iter().map(move |&[a, b]| [x - a, z - b])).collect();
     let mut sites = Vec::new();
     for at in offsets {
         let area = shift(size, at);
-        if taken.iter().any(|&g| overlaps(area, g)) {
+        if reserved.iter().chain(&taken).any(|&g| overlaps(area, g)) {
             continue;
         }
         let points: Vec<_> = edge
@@ -220,21 +292,94 @@ pub(in crate::chain_scene) fn place(
             .collect();
         sites.push(Site { at, area, costs });
     }
-    let mut stores = Vec::new();
+    let mut offsets = Vec::new();
     let mut missing = vec![true; routes.len()];
-    let mut nearest = vec![None; routes.len()];
     while let Some(site) = choose(&mut sites, &missing) {
-        let [x, z] = centre(site.at);
-        stores.push(Stand { x: store.x + x, z: store.z + z, ..store.clone() });
+        offsets.push(site.at);
+        taken.push(site.area);
         for (i, own) in site.costs.iter().enumerate() {
-            if let Some(cost) = *own {
+            if own.is_some() {
                 missing[i] = false;
-                let candidate = (cost, stores.len());
-                nearest[i] = Some(nearest[i].map_or(candidate, |old| candidate.min(old)));
             }
         }
     }
-    let uncovered = missing.iter().filter(|&&v| v).count();
+    let closest = |costs: &BTreeMap<Point, u32>, offsets: &[Point]| {
+        offsets
+            .iter()
+            .enumerate()
+            .filter_map(|(i, a)| {
+                let cost =
+                    edge.iter().filter_map(|p| costs.get(&[p[0] + a[0], p[1] + a[1]])).min()?;
+                Some((*cost, i))
+            })
+            .min()
+    };
+    for (index, (source, bounds)) in suppliers.iter().enumerate() {
+        if !missing[index] {
+            continue;
+        }
+        let reachable = distances(roads, source, *bounds);
+        if closest(&reachable, &offsets).is_some() {
+            continue;
+        }
+        let plots: Plot = offsets
+            .iter()
+            .flat_map(|a| own.iter().map(move |p| [a[0] + p[0], a[1] + p[1]]))
+            .collect();
+        let delivery = distances(roads, &plots, *bounds);
+        let Some((path, extra)) =
+            extend(&reachable, *bounds, &reserved, &taken, (&edge, size), &offsets, &delivery)
+        else {
+            continue;
+        };
+        if !reserved.is_empty()
+            && path.iter().any(|&q| reserved.iter().any(|&g| overlaps(square(q), g)))
+        {
+            let Ok(areas) = shelf.areas() else { continue };
+            let lands: Vec<_> = kinds
+                .iter()
+                .zip(places)
+                .filter_map(|(k, g)| Some((k.land?, g)))
+                .flat_map(|(l, g)| g.iter().map(move |one| (l, [one[0].x, one[0].z])))
+                .collect();
+            let all: Vec<_> = places.iter().flatten().flatten().collect();
+            let ways: Vec<_> = roads.keys().chain(&path).map(|&q| vec![centre(q); 2]).collect();
+            let free = crate::chain_land::counted(shelf, areas, &lands, &all, &ways);
+            if free.len() != lands.len() || !free.iter().all(crate::chain_land::Free::is_enough) {
+                said.push(format!(
+                    "Warehouse road for {} rejected to protect the work area",
+                    routes[index].0
+                ));
+                continue;
+            }
+            *shares = free;
+        }
+        if let Some(at) = extra {
+            offsets.push(at);
+            taken.push(shift(size, at));
+        }
+        said.push(format!(
+            "Warehouse access for {} adds {} street tiles",
+            routes[index].0,
+            path.len()
+        ));
+        for p in path {
+            roads.insert(p, street);
+            taken.push(square(p));
+        }
+    }
+    let stores: Vec<_> = offsets
+        .iter()
+        .map(|&at| {
+            let [x, z] = centre(at);
+            Stand { x: store.x + x, z: store.z + z, ..store.clone() }
+        })
+        .collect();
+    let nearest: Vec<_> = suppliers
+        .iter()
+        .map(|(source, bounds)| closest(&distances(roads, source, *bounds), &offsets))
+        .collect();
+    let uncovered = nearest.iter().filter(|v| v.is_none()).count();
     let n = routes.len();
     said.push(format!(
         "Warehouse access: {} × {}. {}/{n} producers in road range. No orders simulated.",
@@ -244,7 +389,7 @@ pub(in crate::chain_scene) fn place(
     ));
     for (i, target) in nearest.into_iter().enumerate() {
         if let Some((cost, index)) = target {
-            let (x, z) = (stores[index - 1].x, stores[index - 1].z);
+            let (x, z) = (stores[index].x, stores[index].z);
             said.push(format!(
                 "Warehouse {} at ({x},{z}), supplier {} via {cost} street cost units",
                 name.guid, routes[i].0
@@ -278,6 +423,28 @@ mod tests {
         assert_eq!(sites.len(), 1);
         assert_eq!(sites[0].at, [3, 0]);
         assert!(choose(&mut sites, &[false, false]).is_none());
+    }
+
+    #[test]
+    fn a_gap_to_an_existing_warehouse_counts_both_sides_and_checks_obstacles() {
+        let reached = BTreeMap::from([([2, 2], 12)]);
+        let delivery = BTreeMap::from([([14, 2], 24)]);
+        let mut occupied = vec![square([2, 2]), square([14, 2])];
+        let try_gap = |limit, blocked: &[Ground]| {
+            extend(
+                &reached,
+                (limit, 12),
+                &[],
+                blocked,
+                (&Plot::new(), Ground::NONE),
+                &[],
+                &delivery,
+            )
+        };
+        assert_eq!(try_gap(72, &occupied), Some((vec![[6, 2], [10, 2]], None)));
+        assert!(try_gap(71, &occupied).is_none());
+        occupied.push(square([10, 2]));
+        assert!(try_gap(0, &occupied).is_none());
     }
 
     #[test]

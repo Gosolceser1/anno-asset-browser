@@ -5147,6 +5147,39 @@ kept its 49 external rails, zero warehouses and zero carts. Loading the
 two older road layouts reproduced the original buildings without adding
 warehouses. No loaded or hand-built layout is rewritten.
 
+Shows (Codex desktop, Astra, Extra High), confirmed 2027-01-01. After
+excluding shoreline stages on unverified ground, an existing street can
+still reach no free warehouse site. The viewer now searches outwards
+from that producer's reachable road tiles, fewest new tiles first, within
+the existing layout bounds. It can join a road to an existing warehouse
+or fit another one outside work areas. Entered cost is charged through
+the whole new path, including the last step onto an existing street plus
+its remaining cost to storage. New roads avoid occupied outlines and
+warehouse plots. A road entering a work area must leave every area with
+its required free share and no overlapping work tiles. All producer
+distances are recalculated on the resulting street graph. A candidate
+that fails the share check is discarded. The search is a preview layout
+choice and may miss alternative sites.
+
+Installed CPU probe, ordinary layout and all three bonus switches enabled
+separately from the all-off run. Each pair gave the same results below.
+Full means inspecting without ground. Land means the dry preview.
+Counts are warehouses, road tiles, producers within static range.
+
+| Chain | Full | Land | Extra road to close the gap |
+|---|---|---|---|
+| Cotton Fabric 124742 | 1, 28, 3/3 | 1, 28, 3/3 | 2 tiles for hut 1010266, cost 240, 82% free |
+| Toys 137596 | 4, 357, 15/15 | 5, 338, 14/14 | 6 on land for hut 101260, cost 72, minimum 83% free |
+| Advanced Weapons 500029 | 3, 68, 8/8 | 3, 51, 7/7 | 1 in full for Coal Mine 1010304, cost 60 |
+| Light Bulbs 500017 | 1, 27, 5/5 | 2, 24, 4/4 | None |
+
+Each chose the first menu region Moderate and warehouse 1010371, including
+Toys, whose production stages include Colony01 assets. This is not an
+inter-island transfer. Info gives the total and the log lists individual
+costs. Electricity 500506 still had 49 external rail tiles in full and
+none on land, with no warehouse or train in either case. No UI or actual
+game island was tested by this probe.
+
 
 Read 2026-12-30 in the installed `Anno1800.exe` (`tools/dev/anno_research.exe 1800`, `short`/`code`/`bytes`/`callers`/`about`) and shipped data via `about` of the tags. **Anno 1800 only; nothing here is taken from Anno 117.** Evidence labels: PROVEN unless marked. Scratch: `C:/Users/vadim/AppData/Local/Temp/opencode/ds/data/job227d/` (short dumps).
 
