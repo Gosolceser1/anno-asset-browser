@@ -5874,3 +5874,23 @@ peaks ranged from -16 to -10 dB after compensation for the test gain. The exampl
 gave -13 dB. No device playback or audio export. Full durations, the other
 languages' decoded samples and the game's choice of expression for a line were
 not checked.
+
+**Wider name search.** Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01.
+In Anno 1800 the installed soundbanksinfo.json StreamedFiles table has 255 distinct
+ShortNames containing `01AARHA_`, including all 24 direct portrait matches. Each
+has four different language-specific media IDs. All 1,020 names, languages and IDs
+matched the corresponding event's streamed file in soundbanksinfo.xml and all
+1,020 paths existed in the four language archives. In the viewer, include WEM
+files and search for `01AARHA_`. The code path is `sound/src/names.rs::Names::of`
+(numeric WEM filename to ShortName), `app/src/shelf.rs::sound_name` and
+`desk/leads.rs::answers` (lowercase query match). Filters and other text matches
+can change the displayed count. No UI run for this check.
+
+All 255 event names and Wwise IDs matched Audio assets in main assets.xml.
+For 254, an AudioText referenced the audio GUID and its LineID matched the numeric
+suffix. All 254 AudioText GUIDs had text in the English, German, French and Russian
+GUI tables. The remaining Audio asset 274536 (1687847–1687878), event 2427006764,
+suffix 15518, has recordings but no corresponding AudioText link found in that file.
+GUID 15518 belongs to an unrelated Text asset at 5077530. The suffix alone cannot
+supply a subtitle. These wider matches establish name and file relationships only.
+Only the earlier 24-line subset was tested for nonzero English samples.
