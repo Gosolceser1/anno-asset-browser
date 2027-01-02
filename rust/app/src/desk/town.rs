@@ -69,6 +69,8 @@ use crate::laid_grid;
 pub struct Thing {
     /// 0: a file by itself.
     pub guid: i64,
+    /// Anno 1800 work grid of each look, in map tiles.
+    pub work_radii: Vec<Option<f64>>,
     pub name: String,
     /// Each with its file. None: that one is not shipped, or names no ground.
     pub looks: Vec<Option<(String, Arc<Piece>)>>,
@@ -304,6 +306,7 @@ pub struct Town {
     asks: Option<Option<Stand>>,
     pub(super) is_new: bool,
     is_grid_new: bool,
+    last_work: Option<([f64; 2], f64)>,
     /// Those that the module in hand can belong to, and what stood there when they were looked up.
     near: (Vec<Stand>, Vec<Near>),
     /// What a click with a group in the hand was answered.
@@ -365,6 +368,7 @@ impl Town {
             asks: None,
             is_new: true,
             is_grid_new: true,
+            last_work: None,
             pulled: None,
             near: Default::default(),
             chosen: Default::default(),
@@ -1463,9 +1467,15 @@ impl Town {
     /// The grid of the game around what is in hand, when it has to be laid anew. *side*: which way
     /// the x of the picture goes on the map.
     pub fn grid(&mut self, side: f64) -> Option<laid_grid::Site> {
-        if !std::mem::take(&mut self.is_grid_new) {
+        let work = self
+            .thing()
+            .and_then(|own| *own.work_radii.get(self.look)?)
+            .zip(self.waiting())
+            .map(|(radius, own)| (own.place, radius));
+        if !std::mem::take(&mut self.is_grid_new) && self.last_work == work {
             return None;
         }
+        self.last_work = work;
         let whole = |own: Vec<Quarter>| {
             let all: BTreeSet<Quarter> = own.into_iter().collect();
             let is_whole = |tile: [i64; 2]| (0..4).all(|own| all.contains(&(tile, own)));
@@ -1478,15 +1488,16 @@ impl Town {
             [least as f64, most as f64]
         };
         let ends = [ends(0), ends(1)];
+        let (middle, around) = match work {
+            Some((place, radius)) => (place, Around::Area(radius)),
+            None => (ends.map(|[low, high]| (low + high) / 2.0), Around::Building),
+        };
         let column = |own: i64| if side < 0.0 { -own - 1 } else { own };
         Some(laid_grid::Site {
-            middle: [
-                side * ((ends[0][0] + ends[0][1]) / 2.0 - self.off[0]),
-                (ends[1][0] + ends[1][1]) / 2.0 - self.off[1],
-            ],
+            middle: [side * (middle[0] - self.off[0]), middle[1] - self.off[1]],
             size: ends.map(|own| own[1] - own[0]),
             start: [-side * self.off[0], -self.off[1]],
-            around: Around::Building,
+            around,
             taken: taken.iter().map(|&[x, z]| [column(x) as i32, z as i32]).collect(),
             slanted: self.turn % 2 != 0,
         })

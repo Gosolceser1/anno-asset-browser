@@ -4470,6 +4470,10 @@ impl State {
             }
             Does::Explode | Does::Slice | Does::Ground => {}
             Does::LevelGround => self.grounds(0),
+            Does::OtherIsland => {
+                crate::land::switch_island();
+                self.reads_as(self.plays.borrow().picks, !self.laying.is_on());
+            }
             Does::HasGround => {
                 now.has_ground = !now.has_ground;
                 self.now.set(now);

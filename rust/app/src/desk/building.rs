@@ -189,6 +189,15 @@ impl Book {
         let read = |guid| modules::pieces(&shelf.game, guid);
         let named = own.lead.guid.map_or(Ok(Vec::new()), read)?;
         let is_of = named.first().is_some_and(|its| its.looks.contains(&own.file));
+        // As in on_ground::work, resolve the actual look. More than one asset can name
+        // the same file with a different radius, and the scene stores only that file.
+        let areas = if shelf.which() == Which::Anno1800 {
+            let fails = |why: &&str| journal::tells(&format!("NOT FOUND: the work areas: {why}"));
+            shelf.areas().inspect_err(fails).ok()
+        } else {
+            None
+        };
+        let radius = |file: &String| areas?.of(file).map(|area| area.radius);
         if !is_of {
             // A file that no building names as its look: it stands there by itself.
             let piece = self.piece(shelf, 0, &own.file);
@@ -196,6 +205,7 @@ impl Book {
                 piece.ok_or("its file names no ground, as with streets; Add to scene takes it")?;
             let thing = Thing {
                 guid: 0,
+                work_radii: vec![radius(&own.file)],
                 name: own.lead.name.clone(),
                 looks: vec![Some((own.file.clone(), piece))],
                 needs: String::new(),
@@ -229,6 +239,7 @@ impl Book {
                 if at == 0 { &own.lead.name } else { name.map_or(&its.name, |own| &own.name) };
             all.push(Arc::new(Thing {
                 guid: its.guid,
+                work_radii: its.looks.iter().map(radius).collect(),
                 name: name.clone(),
                 looks,
                 needs: self.needs(its.guid),
@@ -885,6 +896,56 @@ mod tests {
     use super::super::list::Chosen;
     use super::*;
     use crate::desk::acts::Act;
+
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn work_grid_follows_the_snapped_hut_in_1800() {
+        use anno_files::build_grid::Around;
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let book = Book::read(&shelf).unwrap();
+            let areas = shelf.areas().unwrap();
+            let area = areas
+                .all
+                .iter()
+                .find(|area| match shelf.which() {
+                    Which::Anno1800 => area.guid == 1010266,
+                    Which::Anno117 => {
+                        area.cuts && area.files.iter().any(|cfg| shelf.is_for_land(cfg))
+                    }
+                })
+                .unwrap();
+            let cfg = area.files.iter().find(|cfg| shelf.is_for_land(cfg)).unwrap();
+            let stand = Stand { cfg: cfg.clone(), x: -3.0, z: 7.0, ..Stand::default() };
+            let things = book.stood(&shelf, &stand, &[]).unwrap();
+            println!("{}: held GUID {}, work GUID {}", cfg, things[0].guid, area.guid);
+            let mut town = book.town(&shelf, vec![stand], &Default::default());
+            let before = town.grid(-1.0).unwrap();
+            assert_eq!(before.around, Around::Building);
+            town.does(Order::Holds(things));
+            town.goes(Some([40.1, 0.1]));
+            let first = town.grid(-1.0).unwrap_or_else(|| before.clone());
+            println!("{:?} {} {:?} {:?}", shelf.which(), area.guid, first.around, first.middle);
+            assert_eq!(first.taken, before.taken);
+            assert!(town.grid(-1.0).is_none());
+            town.goes(Some([50.1, -4.9]));
+            let next = town.grid(-1.0);
+            if shelf.which() == Which::Anno117 {
+                assert_eq!(first, before);
+                assert!(next.is_none());
+                continue;
+            }
+            assert_eq!(first.around, Around::Area(area.radius));
+            let next = next.unwrap();
+            assert_eq!(next.middle, [first.middle[0] - 10.0, first.middle[1] - 5.0]);
+            assert_eq!(next.taken, before.taken);
+            town.does(Order::Turns(1));
+            let turned = town.grid(-1.0).unwrap_or(next);
+            assert_eq!(turned.around, first.around);
+            town.does(Order::Drops);
+            assert_eq!(town.grid(-1.0).unwrap(), before);
+        }
+    }
 
     /// Each building of the build menu's list in turn: it goes into the hand beside itself.
     #[test]
