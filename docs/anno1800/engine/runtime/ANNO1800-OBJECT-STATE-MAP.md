@@ -747,11 +747,11 @@ manager (`0x140872800`, `0x140872be0`); what the numbers 1 to 4 of the colours m
 ## Modules of a building (job 96, Anno 1800, 2026-12-28)
 
 confirmed 2026-12-28 by `checks`, read again in today's exe:
-- (e) 0x140ca60e0 picks the look of a placed object: look = list[v mod N] for the skin 0, v taken without a sign, N the number of `Object/Variations` (0x140ca617f to 0x140ca6187); an empty list
+- (e) **[confirmed 2027-01-01, files (Codex desktop, Astra, Extra High), default selector only. WRONG for current viewer, Layout::file wraps too.]** 0x140ca60e0 picks the look of a placed object: look = list[v mod N] for the skin 0, v taken without a sign, N the number of `Object/Variations` (0x140ca617f to 0x140ca6187); an empty list
   gives none. Our program: `rust/files/src/layouts.rs` takes the same place in the list, but leaves a number past the end out where the game wraps it. Found again by `F7 F1` after `C1 F9 03`.
 - (f) 0x140b453e0 sets down what a stamp holds. t = Direction of the base - turn of the stamp (radians); x = sx cos t - sz sin t + bx + 0.5; z = sz cos t + sx sin t + bz + 0.5 (tiles);
   turn = floor((wrap(t + Dir) + pi/4) / (pi/2)) * pi/2, kept in 0 to 2 pi. Ours: `Layout::beside` for the fields of a farm. Found again by the two numbers at 0x140b45ad6.
-- (g) 0x140b33930 chooses the look of a field that a player lays: h = mix32(x + z * 65536 + 0xB0BF), look = h mod N; the turn from mix32(x + z * 65536 + 0x1617E) in quarters. Not used by us: our layouts come from shipped files.
+- (g) **[confirmed 2027-01-01, files (Codex desktop, Astra, Extra High), conditions below. WRONG for current viewer, FieldLooks now uses this.]** 0x140b33930 chooses the look of a field that a player lays: h = mix32(x + z * 65536 + 0xB0BF), look = h mod N; the turn from mix32(x + z * 65536 + 0x1617E) in quarters. Not used by us: our layouts come from shipped files.
 - (h) 0x14108e6d0 gives the limit of the main modules: limit + sum of the bonuses * limit / 100, whole numbers (144 + 50 % = 216). 0x140beec00 says how many tractors and people drive and walk
   on the fields: both formulas stand below as in the exe, with 20 fields as the least for a vehicle. Not used by us yet.
 - (a) only `HardFarmsConfig` at +0x90 (0x1422c973f). Not read again: the rest of (a), (b) to (d), the fence, the spawners of (h).
@@ -6250,10 +6250,76 @@ a nonempty varied container with valid shader chance data keeps exactly
 `main.rs:327–329` fixes props and casting for `--check`. An ignored test entering
 `show_numbers.rs` directly does not go through this switch.
 
-**UNKNOWN.** No game-code proof here for the two inherited slots, actual chain
+**UNKNOWN.** [Inherited slots resolved below, files (Codex desktop, Astra, Extra High), 2027-01-01.] No game-code proof here for the two inherited slots, actual chain
 reachability, island layouts or game choice of random seed. The viewer's Owner
 stores limits, radius and full-productivity count. It does not carry HardFarmsConfig,
 Shift AddModuleLimit (default 100, zero on 101269, 101272 and 5457), the eight
 irrigation profiles or the orientation adjustment specified for 100655, 1010264,
 1010265, 1010330, 1010331 and 101263. No validation of dynamic production, BFG
 execution, texture conversion, saves, rendered frames or equivalence to the game.
+
+### Anno 1800 farm slots, saved objects and dragged fields
+
+**PROVEN, confirmed 2027-01-01, files (Codex desktop, Astra, Extra High).**
+Checked the installed executable with `both about BuildModeRandomRotation`,
+`1800 short`, `code`, `floats` and focused `run` calls. Scope is the normal skin.
+The byte sequences below locate the cited operations inside their tag or caller paths.
+
+1. **The ordered list.** In the BaseAssetGUID reader 0x142034350 the nonzero
+   GUID read at 0x1420345ce leads to the lookup. On a hit, 0x142034717
+   (`48 8B 5A 28 48 85 DB`) obtains the parent. The constructor call at
+   0x142034520 passes it in RDX to 0x141fea4b0. Its call at 0x141fea50d
+   initializes the link at asset+0x40 (`48 89 41 40` at 0x141fea916).
+   In Object reader 0x1422fe460, 0x1422fe499 (`E8 32 0A 00 00 48 89 45 60`)
+   gets the base Object via 0x1422feed0, following that link at 0x1422feef3
+   (`48 8B 48 40`). For each Variations item, InheritedIndex at 0x1422fe920
+   supplies i. Skip -1 and a missing base. For a base vector [begin,end) at
+   +0x18,+0x20, accept unsigned i < (end−begin)/8 and select begin + 8i
+   (`48 C1 F8 03 48 3B D0 73 06 48 8D 04 D1` at 0x1422fe9ba).
+   The copy at 0x1422fe9df (`E8 FC 9C D6 FF 48 83 47 20 08`) appends
+   that string, with a growth path at 0x1422fe9f5. Only a matching Filename
+   child at 0x1422fea20 clears the slot (`48 C7 46 F8 00 00 00 00` at
+   0x1422fea87) and replaces it at 0x1422feaa7. No implied index by position.
+
+   For 101281 the installed data gives two explicit paths followed by indices
+   1 and 2 into 1010271. A scratch Rust probe using the viewer's
+   `Assets::whole` on Object/Variations and `items` on the result changes
+   just the two blanks to `agriculture_02_field_02.cfg` and
+   `agriculture_02_field_03.cfg` under `data/graphics/buildings/production/agriculture_02/`.
+   Both files were extracted. Controls 101283, 1010561, 1010270, 1010334
+   and 114496 retain all 5, 1, 10, 18 and 7 entries respectively.
+   At 8440a7b0 `modules.rs` still reads the unmerged list.
+
+2. **Saved object.** At 0x140c102a0 the Variation reader addresses +0x38
+   (`48 8D 5E 38` at 0x140c102f2). A failed skin mapping can clear both
+   fields at 0x140c10b24 (`44 89 6E 3C 44 89 2B`). Direction read at
+   0x140c10c90 passes through 0x14072bc00, adding context+0x20 radians
+   (`F3 0F 58 41 20`) and wrapping before storage at +0x4c
+   (`F3 0F 11 46 4C` at 0x140c10ce7). For the normal skin selector
+   0x140ca60e0, empty gives no entry. Otherwise use unsigned Variation
+   modulo N, directly when already below N (`3B C8 77 12 33 D2 F7 F1`
+   at 0x140ca617f). This agrees with `layouts.rs::file`. No tile reroll
+   in this selection. This check excludes stamp Dir and later UI regrouping.
+
+3. **Dragging.** 0x140b2d7a5 (`E8 86 61 00 00`) calls 0x140b33930 with
+   integer tile x,z. Replace the incoming variation only for empty neighbours
+   and BuildModeStartVariation = −1 (`48 8B 48 40 48 39 48 38 75 4B 83 B8
+   24 01 00 00 FF` at 0x140b33995). The wrapping hash above is confirmed
+   with starts 0xb0bf for variation and 0x1617e for turn (`8D 95 BF B0 00 00`
+   and `8D 8D 7E 61 01 00`). Building+0x6c gives the degree step
+   (`41 8B 50 6C` at 0x140b33a01). Zero leaves the angle alone.
+   Otherwise with q = 1.57079637 radians and h = turn hash AND 3,
+   calculate `a = wrap(old + h * q * step / 90)`, then
+   `angle = wrap(floor((a + 0.785398185) / q) * q)`. Wrap takes the
+   floating remainder by 6.28318548 radians, adds one turn to negative
+   results and folds a rounded full turn to zero. See the mask at
+   0x140b33a5e (`83 E0 03`), incoming angle at 0x140b33a7d
+   (`F3 0F 58 43 6C`), floor at 0x140b33aad (`E8 96 74 0D 04`) and
+   store at 0x140b33adf (`F3 0F 11 43 6C`). The count helper 0x140ab31e0
+   called at 0x140b33aed uses N = (end−begin)/8 for the normal skin
+   (`48 8B 40 20 48 2B 41 18 48 C1 F8 03`). Store unsigned variation
+   modulo N in command+0xa4 (`F7 F1 89 93 A4 00 00 00` at 0x140b33b01),
+   or zero for N = 0. The viewer's `field_looks.rs` and `desk/plot.rs`
+   add quarter steps to the held direction. That comparison assumes an
+   already quarter-aligned input. Non-aligned input and rounding at exact
+   boundaries remain unverified. No rendered frame or island tested.
