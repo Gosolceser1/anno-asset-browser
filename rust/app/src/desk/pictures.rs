@@ -1,4 +1,4 @@
-//! "Only its images": the textures of the object on show as PNG, JPG or BMP files in the folder
+//! "Images only": the textures of the object on show as PNG, JPG or BMP files in the folder
 //! of the Extract page (export_images in app/anno_asset_browser.py).
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
@@ -242,7 +242,7 @@ impl State {
             (Some(own), _) if is_model(&own) => Of::Object(own),
             _ if self.has_thumbs.get() && !seen.is_empty() => Of::Files(seen),
             (Some(own), _) => Of::Folder(above(&own).into()),
-            _ => return self.say("Select a file or a folder first".into()),
+            _ => return self.say("Select a file or folder first.".into()),
         };
         let Some(shelf) = self.ready() else { return };
         let to = self.saves_to(shelf.which());

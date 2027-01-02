@@ -171,7 +171,7 @@ impl State {
         };
         let file = own.and_then(owner);
         let Some(file) = file.filter(|own| own.to_lowercase().ends_with(".cfg")) else {
-            return self.say("No object uses this file; select an object".into());
+            return self.say("Select an asset with a .cfg file to view a debug report.".into());
         };
         // The sequence of the player bar belongs to the object on show.
         let picked = self.plays.borrow().picks.sequence;
@@ -204,7 +204,7 @@ impl State {
     }
 
     fn checks_folder(&self) {
-        let Some(folder) = self.asks_folder("Folder to verify") else { return };
+        let Some(folder) = self.asks_folder("Choose extracted folder to verify") else { return };
         let own = folder.display().to_string();
         self.job("verify", ("folder", &[&own]), move |shelf, works| {
             asked::folder(shelf, works, &folder, &About::default())
@@ -212,8 +212,8 @@ impl State {
     }
 
     fn compares_folders(&self) {
-        let Some(newer) = self.asks_folder("Newer extracted folder to check") else { return };
-        let title = "Older extracted folder to compare against";
+        let Some(newer) = self.asks_folder("Choose newer extracted folder") else { return };
+        let title = "Choose older extracted folder";
         let Some(older) = self.asks_folder(title) else { return };
         self.extract.shows_files.set(false);
         let own = [&newer, &older].map(|own| own.display().to_string());
@@ -224,7 +224,7 @@ impl State {
     }
 
     fn checks_names(&self) {
-        let Some(folder) = self.asks_folder("Blender extraction to check") else { return };
+        let Some(folder) = self.asks_folder("Choose Blender extraction folder") else { return };
         let own = folder.display().to_string();
         self.job("Blender check", ("named", &[&own]), move |shelf, works| {
             asked::named(shelf, works, &folder)
@@ -232,10 +232,10 @@ impl State {
     }
 
     fn writes_sums(&self) {
-        let title = format!("Folder to write {SUMS} in");
+        let title = format!("Choose destination for {SUMS}");
         let Some(folder) = self.asks_folder(&title) else { return };
         if self.shelves_hold(&folder) {
-            return self.say("Nothing is written into the folder of the game".into());
+            return self.say("Choose a destination outside the game folder.".into());
         }
         self.extract.shows_files.set(false);
         let line = self.line_of("write-sums", &[&folder.display().to_string()]);
@@ -245,7 +245,7 @@ impl State {
     }
 
     fn verifies_sums(&self) {
-        let title = format!("Extracted folder containing {SUMS}");
+        let title = format!("Choose extracted folder containing {SUMS}");
         let Some(folder) = self.asks_folder(&title) else { return };
         let mut sums = folder.join(SUMS);
         if !sums.is_file() {

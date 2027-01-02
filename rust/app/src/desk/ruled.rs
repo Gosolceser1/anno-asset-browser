@@ -139,7 +139,7 @@ pub(super) fn changes(
             game.archives().iter().any(|a| a.name.eq_ignore_ascii_case(source))
         });
         let about = if word.is_empty() { String::new() } else { format!(": \"{word}\"") };
-        let title = format!("{}: what changed in its settings{about}", is(shelf.which()));
+        let title = format!("{} · Settings changes{about}", is(shelf.which()));
         let text = match is_data(to) {
             true => ruled::file(&own, &between),
             false => ruled::page(&own, &between, &title, &saved::stamp()),

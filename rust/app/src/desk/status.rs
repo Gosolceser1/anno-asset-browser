@@ -2,14 +2,14 @@
 //! (app/status_line.py), with the errors of Windows in plain words (app/plain_error.py).
 pub const SHOWN_MS: u32 = 8000;
 /// A click on this one lists them.
-pub const LOST: &str = "Some parts are missing. Click to see which";
+pub const LOST: &str = "Missing parts detected. View dependencies.";
 
-const DENIED: &str = "Windows does not allow access to {it}. Choose another folder, or close the \
-                      program that uses it.";
+const DENIED: &str = "Windows denied access to {it}. Choose another folder or close any program \
+                      using the file.";
 const MISSING: &str = "{it} was not found.";
 const FULL: &str = "The disk is full. Free some space or choose another drive.";
-const IN_USE: &str = "Another program is using {it}. Close it and try again.";
-const NAME: &str = "{it} is not a name Windows accepts.";
+const IN_USE: &str = "Another program is using {it}. Close the program and try again.";
+const NAME: &str = "Invalid Windows file name: {it}.";
 const LONG: &str = "The path is too long for Windows. Choose a folder with a shorter path.";
 /// What Rust writes behind an error of Windows.
 const NUMBER: &str = " (os error ";

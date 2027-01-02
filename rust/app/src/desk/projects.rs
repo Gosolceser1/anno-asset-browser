@@ -21,8 +21,8 @@ impl State {
         };
         let own = Project::of(&blend);
         if !own.game.is_empty() && own.game != short(which) {
-            let text = "this project belongs to Anno";
-            return self.say(format!("{text} {}: choose that game first", own.game));
+            let text = "To open the project, select Anno";
+            return self.say(format!("{text} {}.", own.game));
         }
         let warned = |text: String| {
             if own.warning.is_empty() { text } else { format!("{text} · {}", own.warning) }
@@ -30,7 +30,7 @@ impl State {
         if !own.glb.is_file() {
             let name = own.name();
             self.say(warned(format!(
-                "{name}: no preview GLB yet (save it once in Blender); opening it in Blender"
+                "Opening {name} in Blender. Save the project to create a GLB preview."
             )));
             return self.goes_on(own.blend);
         }

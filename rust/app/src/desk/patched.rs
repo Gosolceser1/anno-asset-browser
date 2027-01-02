@@ -208,9 +208,9 @@ fn for_sharing(
     if !own.is_short {
         return own.page(game, &minutes());
     }
-    let what = patch.map_or_else(|| "the patches".into(), |s| format!("\"{}\"", shared_label(s)));
-    let about = word.map_or(String::new(), |s| format!(" of \"{}\"", shared_label(s)));
-    let title = format!("{game}: all that {what} changed{about}");
+    let source = patch.map_or(String::new(), |s| format!(" · Archive: {}", shared_label(s)));
+    let about = word.map_or(String::new(), |s| format!(" · Search: {}", shared_label(s)));
+    let title = format!("{game} · Patch changes{source}{about}");
     own.whole_page(&title, &minutes())
 }
 
@@ -240,7 +240,7 @@ impl State {
         let Some(shelf) = self.ready() else { return };
         let number = is(shelf.which()).split([' ', ':']).nth(1).unwrap_or_default();
         let Some(folder) = journal::beside("reports") else {
-            return self.say("There is no folder for reports".into());
+            return self.say("Reports folder unavailable.".into());
         };
         let to = folder.join(format!("patched-{number}-{}.html", as_name(shared_label(&word))));
         self.extract.shows_files.set(false);
@@ -262,7 +262,7 @@ impl State {
             return;
         };
         if self.shelves_hold(&to) {
-            return self.say("Nothing is written into the folder of the game".into());
+            return self.say("Choose a destination outside the game folder.".into());
         }
         self.extract.shows_files.set(false);
         let line = self.line_of("overwrites", &[&to.display().to_string()]);
