@@ -20,6 +20,133 @@ struct Worker {
     goes_to: Option<usize>,
 }
 
+/// A new, unmodified plantation with no existing wood or clearing queue.
+/// The show starts at CreateWorker, without a construction delay or tick rounding.
+/// See docs/anno1800/gameplay/free-area.md, First dispatch.
+pub struct Planting {
+    pub workers: usize,
+    pub base: usize,
+    pub target: usize,
+    pub stagger: f64,
+    pub trip: f64,
+    /// Placement time on the scene clock, in seconds. Negative when loading older trees.
+    pub placed: f64,
+}
+
+impl Planting {
+    /// Below target they seek bare ground. After that the game also accepts a tree.
+    /// Tree choice uses the viewer's dice. No felling clip is used to represent planting.
+    pub fn first(
+        &self,
+        tiles: usize,
+        works: Works,
+        rule: Felling,
+        task: Does,
+        dice: &Dice,
+    ) -> Grove {
+        let draw =
+            |upper: f64| ((u64::from(dice.roll()) * (u64::from(upper as u32) + 1)) >> 32) as f64;
+        let pause = works.pause;
+        let half = (pause / 2.0).trunc();
+        let start = |i| self.stagger * i as f64 + draw(pause);
+        let mut ready: Vec<_> = (0..self.workers.min(tiles)).map(start).collect();
+        let mut reserved = vec![0.0; tiles];
+        let mut wood: Vec<Option<Life>> = vec![None; tiles];
+        let (mut lives, mut rounds) = (Vec::new(), Vec::new());
+        while let Some(worker) = (0..ready.len()).min_by(|a, b| ready[*a].total_cmp(&ready[*b])) {
+            let leaves = ready[worker];
+            if leaves >= LASTS {
+                break;
+            }
+            let present = |tree: &Life| tree.planted.is_some_and(|at| at <= leaves);
+            let below = wood.iter().flatten().filter(|tree| present(tree)).count() < self.target;
+            if !below && worker >= self.base {
+                ready[worker] = f64::INFINITY;
+                continue;
+            }
+            let free = |&at: &usize| reserved[at] <= leaves && (!below || wood[at].is_none());
+            let choices: Vec<_> = (0..tiles).filter(free).collect();
+            if choices.is_empty() {
+                ready[worker] = reserved
+                    .iter()
+                    .copied()
+                    .filter(|time| *time > leaves)
+                    .fold(f64::INFINITY, f64::min);
+                continue;
+            }
+            let tile = choices[draw((choices.len() - 1) as f64) as usize];
+            let arrives = leaves + self.trip;
+            let at = arrives + half;
+            let rest = || rule.rest + draw(pause - rule.rest);
+            let planted = if let Some(mut life) = wood[tile] {
+                if life.grows.is_some_and(|[start, duration]| arrives < start + duration) {
+                    ready[worker] = at + rest();
+                    reserved[tile] = at;
+                    continue;
+                }
+                let home = at + half + self.trip;
+                rounds.push(Round { worker, tile, leaves, arrives, works: Some(at), home });
+                if task == Does::Gathers {
+                    reserved[tile] = home;
+                    ready[worker] = home + rest();
+                    continue;
+                }
+                let side = std::f64::consts::TAU * f64::from(dice.roll()) / f64::from(u32::MAX);
+                life.cut = Some(Cut { at, side, falls: Falls::Of1800(rule) });
+                life.cleared = Some(at + half);
+                lives.push(Stands { tile, is_stump: false, life });
+                at + half
+            } else {
+                at
+            };
+            let began = planted - draw(works.growing / 2.0);
+            let takes = works.growing + draw(works.growing / 2.0);
+            let [small, big] = rule.sizes;
+            let size = small + (big - small) * f64::from(dice.roll()) / f64::from(u32::MAX);
+            let life = Life {
+                planted: Some(planted),
+                grows: Some([began, takes]),
+                ..Life::still(size, f64::INFINITY)
+            };
+            wood[tile] = Some(life);
+            reserved[tile] = planted + self.trip;
+            ready[worker] = reserved[tile] + rest();
+        }
+        for (tile, tree) in wood.into_iter().enumerate() {
+            if let Some(life) = tree {
+                lives.push(Stands { tile, is_stump: false, life });
+            }
+        }
+        on_scene_clock(Grove::told_from_0(lives, rounds, LASTS), self.placed)
+    }
+}
+
+/// A later placement starts at the current animation second. A loaded site can be older
+/// than the current scene, so its origin can be before zero.
+fn on_scene_clock(mut story: Grove, placed: f64) -> Grove {
+    let by = placed * 1000.0;
+    for tree in &mut story.lives {
+        let life = &mut tree.life;
+        life.planted = life.planted.map(|at| at + by);
+        life.cleared = life.cleared.map(|at| at + by);
+        if let Some(grows) = &mut life.grows {
+            grows[0] += by;
+        }
+        if let Some(cut) = &mut life.cut {
+            cut.at += by;
+        }
+    }
+    for round in &mut story.rounds {
+        round.leaves += by;
+        round.arrives += by;
+        round.works = round.works.map(|at| at + by);
+        round.home += by;
+    }
+    story.rounds.retain(|round| round.home > 0.);
+    story.lasts += by.max(0.);
+    story
+}
+
 /// *tiles*: how many are for a tree. Each has one when it begins. Who gathers takes as long as who
 /// fells (0x140d5fce3, 0x140d5ff90), and leaves the tree as it is.
 pub fn of(
@@ -92,11 +219,32 @@ mod tests {
     use anno_files::game::Game;
 
     #[test]
+    fn placing_in_a_running_scene_and_reopening_it_keep_the_same_growth() {
+        let story = |placed| {
+            let life = Life {
+                planted: Some(40_000.),
+                grows: Some([30_000., 100_000.]),
+                ..Life::still(1., f64::INFINITY)
+            };
+            let tree = Stands { tile: 0, is_stump: false, life };
+            let story = Grove::told_from_0(vec![tree], Vec::new(), LASTS);
+            on_scene_clock(story, placed).lives[0].life
+        };
+        let late = story(500.);
+        assert_eq!(late.stands(500.), GONE);
+        assert_eq!(late.stands(539.999), GONE);
+        assert_eq!(late.stands(540.)[5], 0.1);
+        assert_eq!(late.stands(560.), story(-60.).stands(0.));
+        assert_eq!(late.stands(560.)[5], 0.3);
+        assert_eq!(late.stands(630.)[5], 1.);
+    }
+
+    #[test]
     #[ignore = "needs the installed game: ANNO_1800"]
     fn a_tile_has_one_tree_at_a_time_and_a_felled_one_grows_again() {
         let game = Game::open(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
         let felling = Felling::read(&game).unwrap();
-        let works = Works { growing: 480_000.0, pause: 10_000.0, workers: 3 };
+        let works = Works { growing: 480_000.0, pause: 10_000.0, workers: 3, forestation: None };
         let own = of(150, 9.0, &works, felling, Does::Fells, &Dice::fixed("grove"));
         println!("{}; {} lives", own.told(), own.lives.len());
         assert!(own.lives.iter().filter(|own| own.life.is_moving()).count() > 60);

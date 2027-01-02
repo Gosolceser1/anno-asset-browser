@@ -453,7 +453,7 @@ struct Wanted {
     /// Streets and painted trees from the same edit as the stands.
     floor: scenes::Floor,
     /// Which sites the user placed on bare ground in Build.
-    fresh: Vec<bool>,
+    fresh: Vec<Option<f64>>,
     /// What drives between them, if they are a chain.
     carts: Option<Arc<scenes::Carts>>,
     /// Something came to that scene.

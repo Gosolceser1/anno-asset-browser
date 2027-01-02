@@ -56,7 +56,7 @@ pub enum Act {
 }
 
 /// The objects of a scene, all of one game, and the streets between them.
-type Scene = (Which, Vec<Stand>, Floor, Vec<bool>);
+type Scene = (Which, Vec<Stand>, Floor, Vec<Option<f64>>);
 /// The streets and the trees between them.
 pub type Floor = (Laid, Planted);
 
@@ -170,7 +170,7 @@ impl Scenes {
     }
 
     /// Which sites started on bare ground in Build, in the same order as the stands.
-    pub(super) fn fresh(&self, which: Which) -> Vec<bool> {
+    pub(super) fn fresh(&self, which: Which) -> Vec<Option<f64>> {
         let now = self.now.borrow();
         now.as_ref().filter(|own| own.0 == which).map_or(Vec::new(), |own| own.3.clone())
     }
@@ -178,24 +178,24 @@ impl Scenes {
     /// It is so from now on; *what* names the change. Where nothing is another one there is
     /// nothing to undo.
     fn takes(&self, which: Which, all: Vec<Stand>, what: &str) {
-        self.edits(which, all, self.floor(which), what, false);
+        self.edits(which, all, self.floor(which), what, None);
     }
 
     /// A complete scene from a file or chain has no history of local placements.
     fn takes_all(&self, which: Which, all: Vec<Stand>, laid: Floor, what: &str) {
-        let fresh = vec![false; all.len()];
+        let fresh = vec![None; all.len()];
         self.records(which, all, laid, what, fresh);
     }
 
     /// Build adds new sites. A turn, street or paint edit leaves an existing site in place.
-    fn edits(&self, which: Which, all: Vec<Stand>, laid: Floor, what: &str, builds: bool) {
+    fn edits(&self, which: Which, all: Vec<Stand>, laid: Floor, what: &str, builds: Option<f64>) {
         let old = self.now.borrow();
         let previous = old.as_ref().filter(|own| own.0 == which);
-        let mut fresh = vec![builds && which == Which::Anno1800; all.len()];
+        let mut fresh = vec![builds.filter(|_| which == Which::Anno1800); all.len()];
         if let Some((Which::Anno1800, before, _, was)) = previous {
             // Pulling and editing coordinates preserve rows even when two huts exchange places.
             // Build can append a moved group at the end. Reserve the unchanged sites first.
-            if !builds
+            if builds.is_none()
                 && before.len() <= all.len()
                 && before.iter().zip(&all).all(|(a, b)| a.cfg == b.cfg)
             {
@@ -227,7 +227,14 @@ impl Scenes {
         self.records(which, all, laid, what, fresh);
     }
 
-    fn records(&self, which: Which, all: Vec<Stand>, laid: Floor, what: &str, fresh: Vec<bool>) {
+    fn records(
+        &self,
+        which: Which,
+        all: Vec<Stand>,
+        laid: Floor,
+        what: &str,
+        fresh: Vec<Option<f64>>,
+    ) {
         let (old, lay) = (self.stands(which), self.floor(which));
         let was = self.fresh(which);
         let is_same = old == all && fresh == was;
@@ -335,6 +342,11 @@ impl State {
         self.object.borrow().as_ref().is_some_and(|own| own.file == SCENE)
     }
 
+    /// The renderer publishes this clock after pause, speed changes and seeking.
+    fn scene_time(&self) -> f64 {
+        if self.is_scene() { crate::clock::shown() } else { 0.0 }
+    }
+
     /// What Ctrl+Z would undo; None: nothing.
     pub(super) fn undoes(&self) -> Option<String> {
         self.scenes.last(self.which.get()?)
@@ -419,7 +431,8 @@ impl State {
     pub(super) fn changes_scene(&self, all: Vec<Stand>, laid: Floor, what: &str) {
         let Some(which) = self.which.get() else { return };
         let is_same = self.stands() == all && self.floor() == laid;
-        self.scenes.edits(which, all, laid, what, true);
+        let now = self.scene_time();
+        self.scenes.edits(which, all, laid, what, Some(now));
         if is_same {
             return self.lay_out(); // nothing of the picture is another one
         }
@@ -683,7 +696,15 @@ impl State {
         let chain = self.scenes.chain().and_then(|own| own.asked);
         let game = short(which).into();
         let (streets, trees) = self.floor();
-        let own = Kept { game, stands, chain, streets, trees, joins: None };
+        let now = self.scene_time();
+        let ages = self
+            .scenes
+            .fresh(which)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(at, start)| Some((at, (now - start?).max(0.0))))
+            .collect();
+        let own = Kept { game, stands, ages, chain, streets, trees, joins: None };
         match std::fs::write(&to, own.text()) {
             Ok(()) => self.saved("Scene saved", &to),
             Err(why) => self.tells("The scene was not saved", &format!("{}: {why}", to.display())),
@@ -700,7 +721,7 @@ impl State {
         };
         let read = std::fs::read_to_string(&file);
         let read = read.map_err(|own| format!("{}: {own}", file.display()));
-        let Kept { game, stands: mut all, chain, streets, trees, .. } =
+        let Kept { game, stands: mut all, ages, chain, streets, trees, .. } =
             match read.and_then(|own| Kept::read(&own)) {
                 Ok(own) => own,
                 Err(why) => return self.tells("The scene was not opened", &why),
@@ -711,10 +732,15 @@ impl State {
             return self.tells(&title, what);
         }
         let mut missing: Vec<String> = Vec::new();
+        let mut fresh = Vec::new();
+        let now = self.scene_time();
         all.retain(|own| {
             let has = shelf.game.has(&own.cfg);
             if !has {
                 missing.push(leads::of(&shelf, &own.cfg).name);
+            } else {
+                let age = ages.get(&(missing.len() + fresh.len()));
+                fresh.push(age.filter(|_| which == Which::Anno1800).map(|age| now - age));
             }
             has
         });
@@ -734,7 +760,7 @@ impl State {
             own.cfg = named(which, &own.cfg, |name| shelf.game.has(name));
         }
         let Some(chain) = chain else {
-            self.scenes.takes_all(which, all, (streets, trees), LOADS);
+            self.scenes.records(which, all, (streets, trees), LOADS, fresh);
             return self.shows_scene(true);
         };
         let chains = {
@@ -774,19 +800,19 @@ mod tests {
         let scenes = Scenes::default();
         let hut = |x| Stand { cfg: "hut.cfg".into(), x, ..Stand::default() };
         scenes.takes_all(game, vec![hut(0.), hut(40.)], Floor::default(), LOADS);
-        scenes.edits(game, vec![hut(0.), hut(20.), hut(40.)], Floor::default(), "Build", true);
+        scenes.edits(game, vec![hut(0.), hut(20.), hut(40.)], Floor::default(), "Build", Some(51.));
         scenes.takes(game, vec![hut(0.), hut(10.), hut(40.)], "Move");
-        assert_eq!(scenes.fresh(game), [false, true, false]);
+        assert_eq!(scenes.fresh(game), [None, Some(51.), None]);
         scenes.takes(game, vec![hut(-10.), hut(10.), hut(40.)], "Move");
-        assert_eq!(scenes.fresh(game), [false, true, false]);
+        assert_eq!(scenes.fresh(game), [None, Some(51.), None]);
         let mut all = scenes.stands(game);
         all[1].turn = 90.;
         all.push(hut(60.));
-        scenes.edits(game, all, Floor::default(), "Copy", true);
-        assert_eq!(scenes.fresh(game), [false, true, false, true]);
+        scenes.edits(game, all, Floor::default(), "Copy", Some(72.));
+        assert_eq!(scenes.fresh(game), [None, Some(51.), None, Some(72.)]);
         let before = scenes.before.borrow_mut().pop().unwrap();
         scenes.now.replace(Some(before.scene));
-        assert_eq!(scenes.fresh(game), [false, true, false]);
+        assert_eq!(scenes.fresh(game), [None, Some(51.), None]);
         assert_eq!(scenes.stands(game), [hut(-10.), hut(10.), hut(40.)]);
     }
 
@@ -796,20 +822,20 @@ mod tests {
             let scenes = Scenes::default();
             let old = Stand { cfg: "hut.cfg".into(), ..Stand::default() };
             let new = Stand { x: 10.0, ..old.clone() };
-            let first = game == Which::Anno1800;
+            let first = (game == Which::Anno1800).then_some(51.);
             let floor = Floor::default();
             scenes.takes_all(game, vec![old.clone()], floor.clone(), LOADS);
-            scenes.edits(game, vec![old.clone(), new.clone()], floor.clone(), "Build", true);
-            assert_eq!(scenes.fresh(game), [false, first]);
+            scenes.edits(game, vec![old.clone(), new.clone()], floor.clone(), "Build", Some(51.));
+            assert_eq!(scenes.fresh(game), [None, first]);
             let more = vec![new, old.clone(), Stand { x: 20.0, ..old }];
-            scenes.edits(game, more.clone(), floor.clone(), "Build", true);
-            assert_eq!(scenes.fresh(game), [first, false, first]);
+            scenes.edits(game, more.clone(), floor.clone(), "Build", Some(51.));
+            assert_eq!(scenes.fresh(game), [first, None, first]);
             let painted = (Laid::new(), Planted::from([([6, 2], 8)]));
-            scenes.edits(game, more.clone(), painted, "Plant", true);
-            assert_eq!(scenes.fresh(game), [first, false, first]);
+            scenes.edits(game, more.clone(), painted, "Plant", Some(93.));
+            assert_eq!(scenes.fresh(game), [first, None, first]);
             scenes.takes_all(game, more, floor, LOADS);
-            assert_eq!(scenes.fresh(game), [false; 3]);
-            assert_eq!(scenes.before.borrow().last().unwrap().scene.3, [first, false, first]);
+            assert_eq!(scenes.fresh(game), [None; 3]);
+            assert_eq!(scenes.before.borrow().last().unwrap().scene.3, [first, None, first]);
         }
     }
 

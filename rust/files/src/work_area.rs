@@ -112,6 +112,8 @@ pub struct Works {
     pub pause: f64,
     /// `MaxWorkerAmount`: so many are at work at 100 % (0x140d5f3c0).
     pub workers: usize,
+    /// Anno 1800, before the forest is established. Extra workers and initial cover percent.
+    pub forestation: Option<[usize; 2]>,
 }
 
 /// A tile, or a part of it, in the area.
@@ -408,10 +410,22 @@ impl Areas {
                 Which::Anno117 => own.number("neededarea").map(Needed::Tiles),
             };
             let works = || {
-                let [growing, pause, workers] = ["growingtime", "workerpause", "maxworkeramount"].map(|name| own.number(name));
-                Some(Works { growing: growing?, pause: pause?, workers: workers? as usize })
+                let [growing, pause, workers] =
+                    ["growingtime", "workerpause", "maxworkeramount"].map(|name| own.number(name));
+                let forestation = || {
+                    let extra = own.value("additionalworkerforforestation").trim().parse().ok()?;
+                    let cover =
+                        own.value("initializeforestmintreeareapercent").trim().parse().ok()?;
+                    Some([extra, cover])
+                };
+                Some(Works {
+                    growing: growing?,
+                    pause: pause?,
+                    workers: workers? as usize,
+                    forestation: forestation(),
+                })
             };
-            let works = works().filter(|_| game.which == Which::Anno1800);
+            let works = (game.which == Which::Anno1800).then(works).flatten();
             let cycle = makes.as_ref().and_then(|own| own.of(&mut assets, &line));
             let cycle = cycle.and_then(|own| own.number("cycletime")).filter(|own| *own > 0.0);
             let of = building.of(&mut assets, &line);

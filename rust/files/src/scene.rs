@@ -237,6 +237,8 @@ pub struct Kept {
     /// "1800" or "117".
     pub game: String,
     pub stands: Vec<Stand>,
+    /// Seconds since each new site was placed in Build. Omitted rows are established.
+    pub ages: BTreeMap<usize, f64>,
     /// The building whose whole production chain this is, as the program laid it, and what helps
     /// there. With it the carts come back: they belong to the chain and stand nowhere.
     pub chain: Option<(i64, Added)>,
@@ -255,7 +257,7 @@ const HELPS: [&str; 3] = ["module", "fertilizer", "power"];
 impl Kept {
     /// The text, as the Python program writes it. That one reads it, too, and passes over the chain.
     pub fn text(&self) -> String {
-        let one = |own: &Stand| {
+        let one = |(at, own): (usize, &Stand)| {
             let cfg = Json::from(own.cfg.as_str());
             let [x, z, turn] = [own.x, own.z, own.turn].map(|own| format!("{own:?}"));
             let farm = if own.farm > 0 {
@@ -263,11 +265,14 @@ impl Kept {
             } else {
                 String::new()
             };
+            let age = self.ages.get(&at).filter(|age| age.is_finite() && **age >= 0.0);
+            let age =
+                age.map_or(String::new(), |age| format!(",\n      \"buildSeconds\": {age:?}"));
             format!(
-                "    {{\n      \"cfg\": {cfg},\n      \"x\": {x},\n      \"z\": {z},\n      \"turn\": {turn}{farm}\n    }}"
+                "    {{\n      \"cfg\": {cfg},\n      \"x\": {x},\n      \"z\": {z},\n      \"turn\": {turn}{farm}{age}\n    }}"
             )
         };
-        let all: Vec<String> = self.stands.iter().map(one).collect();
+        let all: Vec<String> = self.stands.iter().enumerate().map(one).collect();
         let all = if all.is_empty() { "[]".into() } else { format!("[\n{}\n  ]", all.join(",\n")) };
         let chain = self.chain.map(|(building, with)| {
             let with = HELPS.iter().zip([with.module, with.fertilizer, with.power]);
@@ -354,8 +359,18 @@ impl Kept {
             Some(Json::List(all)) => Some(all.iter().filter_map(join).collect()),
             _ => None,
         };
-        let stands = all.iter().filter_map(one).collect();
-        Ok(Self { game: of("game").into(), stands, chain, streets, joins, trees })
+        let mut stands = Vec::new();
+        let mut ages = BTreeMap::new();
+        for row in all {
+            let Some(stand) = one(row) else { continue };
+            if let Some(value) = row.get("buildSeconds") {
+                let valid = value.number().filter(|age| age.is_finite() && *age >= 0.0);
+                let age = valid.ok_or("invalid placement age in scene")?;
+                ages.insert(stands.len(), age);
+            }
+            stands.push(stand);
+        }
+        Ok(Self { game: of("game").into(), stands, ages, chain, streets, joins, trees })
     }
 }
 
@@ -453,6 +468,19 @@ mod tests {
         let wrong = read(&text.replace("\"farm\": 1", "\"farm\": -1.5")).unwrap().1;
         assert_eq!(wrong[1].farm, 0);
         assert!(!kept("117", &[house]).contains("farm"));
+    }
+
+    #[test]
+    fn build_ages_stay_with_their_own_stands_and_are_optional() {
+        let stands = vec![stand(1., 0., 0.), stand(5., 0., 90.)];
+        let ages = BTreeMap::from([(1, 25.75)]);
+        let own = Kept { game: "1800".into(), stands, ages, ..Kept::default() };
+        let text = own.text();
+        assert_eq!(Kept::read(&text).unwrap(), own);
+        assert!(Kept::read(&text.replace("25.75", "-1")).is_err());
+        let old = kept("1800", &own.stands);
+        assert!(!old.contains("buildSeconds"));
+        assert!(Kept::read(&old).unwrap().ages.is_empty());
     }
 
     #[test]

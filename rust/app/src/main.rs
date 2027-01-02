@@ -354,7 +354,11 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             }
             let text = std::fs::read_to_string(&name).map_err(|why| format!("{name}: {why}"))?;
             let own = scene::Kept::read(&text)?;
-            shelf.scene_with_trees(&own.stands, (&own.streets, &own.trees), &[], picks)
+            let mut starts = vec![None; own.stands.len()];
+            for (at, age) in own.ages {
+                starts[at] = Some(-age);
+            }
+            shelf.edited_scene(&own.stands, (&own.streets, &own.trees), &starts, &[], picks)
         }
         _ => Ok(stand_in::model()),
     }

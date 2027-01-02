@@ -102,6 +102,51 @@ when below target. In the viewer `app/src/areas.rs` distinguishes new Build
 sites from the established forest preview. The trigger relative to placement,
 the exact tick spacing and initial world tree map remain UNKNOWN.
 
+**From new ground to normal work, confirmed 2027-01-01 by shows (Codex desktop,
+Astra, Extra High).** On the ordinary path without item bonuses or a world
+override, `InitializeForestMinTreeAreaPercent` at +0x38 sets a threshold,
+not a limit. Find its reader from that name at 0x142247696, after
+`4D 8D 45 38`. At 0x140d5debe–0x140d5dedc (`F3 0F 2C C8 0F AF 4B 38`)
+the threshold is the integer quotient of
+`trunc(NeededAreaPercent) × InitializeForestMinTreeAreaPercent × circle tile count`
+by 10000. This counts the full circle, including the building. The path through
+0x140d5deb8 (`45 89 75 20`) can instead zero the threshold if setup +0x93
+is set. That setup is absent from the viewer's scene.
+
+CreateWorker rounds the product of worker count and productivity up at
+0x140d5f453, takes at least zero, then adds AdditionalWorkerForForestation
+(setting +0x2c, `41 03 4F 2C` at 0x140d5f46d) while below the threshold.
+At 0x140d5f794 and 0x140d5f7d0 it clears worker +0x10 within the required
+count and sets it on excess workers (`43 C6 44 08 10 01`). This stops new
+dispatches for the extras. No clearing queue is supplied in the new-ground
+preview. At or above the threshold, the picker branches at 0x140d60c0b
+straight to 0x140d60c89, which returns the selected location. It no longer
+checks for a tree there. At the destination, 0x140d60750 calls the tree map
+(`E8 4B 38 B7 FF`). An empty eligible slot still admits planting. A tree
+instead goes through the growing check at 0x140d60762 (`E8 69 5B B7 FF`).
+
+In the viewer's `grove_1800.rs` the time origin is creation of the workers
+on the scene animation clock. From their initial deadlines, an outbound trip
+takes T = trunc(f32(f32(radius / speed) × milliseconds per second)) + overhead.
+Find the division and multiplication after `F3 0F 10 40 10` at 0x140d613be.
+`felling_1800.rs` reads these operands and the initial stagger from the exe.
+At an empty slot, state 5 (`C7 07 05 00 00 00` at 0x140d607b3) waits
+trunc(P / 2) ms. State 6 (`C7 07 06 00 00 00` at 0x140d60827) then permits
+PlantTree. The call at 0x140d60187 (`E8 14 43 B7 FF`) supplies the GrowingTime
+G and a zero sixth argument. The zero branch at 0x1408d47c0 (`74 1D`) uses
+start = planting time − draw(0, trunc(G / 2)), duration = G + a second such
+draw. Before planting, the tree is hidden. After planting its scale is
+final size × clamp((now − start) / duration, 0, 1). The return takes T again,
+followed by a rest drawn from the exe minimum through P.
+
+**Preview limitations.** The session seed, choice among available slots,
+overlap partition, absence of map trees and the half-hour schedule are show
+choices. The viewer makes no claim to game tick alignment, saved-game replay
+or planting clips. It shows the tree appearing and growing and schedules
+the existing felling clips separately. After the schedule the last trees
+continue to grow. The scene's optional `buildSeconds` stores elapsed preview
+time. It does not describe an Anno save file.
+
 ## Simple worker (`TickWorkerSimple` 0x140d5f820)
 
 1. Pick a tile: one queued in the free-tile list, otherwise `sub_140d60a00`; walk there (trip time below).

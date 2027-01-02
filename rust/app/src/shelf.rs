@@ -496,7 +496,7 @@ impl Shelf {
         &self,
         stands: &[Stand],
         (streets, trees): (&Tiles, &Trees),
-        fresh: &[bool],
+        fresh: &[Option<f64>],
         goes: &[(Actor, Place)],
         picks: Picks,
     ) -> Result<Model, String> {
