@@ -171,8 +171,18 @@ makes it faster and has the games' own speeds. Pause holds the day, and so does 
 *Background blur*, and switches *The object's own lamps*, *The game's own light* and
 *Light stays in place when the view turns*. *Reset* puts them back.
 
-**Graphics settings.** *Light* → *Graphics settings…* is laid out like the game's own menu and starts with what the game's
-`engine.ini` says; that file is only read. A change is seen at once. A grey option says why our pictures do not use it.
+**Graphics settings.** Open *Light* → *Graphics settings…*. The browser reads the game's
+`engine.ini` and saves your changes separately for each game. *As in the game* restores
+the game's quality levels. V-Sync is a separate viewer setting.
+
+Both games let you change Graphics Quality, Anti-Aliasing, Texture Quality, Lighting Quality,
+Shadow Quality and View Distance. Anno 1800 also lets you change Water Quality and Shader Quality.
+The other rows are read-only. Some Anno 117 rows appear only for a particular graphics option.
+
+*Feedback Quality* in Anno 1800 and *Crowds* in Anno 117 are read-only rows with five levels.
+Changing the overall Graphics Quality preset can still change that level. The browser uses it
+when loading farm workers in both games and some street actors in Anno 117. A higher level
+does not guarantee more people on screen.
 
 **Take it apart.** *View* → *Exploded view* (`E`): a building goes up by its floors, ships and carts open outward. The slider
 sets how far, the box *Layers* the direction. Click a piece for its files: model, material, shader, textures. Double-click a part

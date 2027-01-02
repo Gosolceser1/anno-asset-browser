@@ -68,7 +68,8 @@ Turn off terrain to inspect the full chain, including the Electricity railway.
 Info checks painted rail connections and reports how many producers can reach
 a warehouse by road. The viewer checks grass and flowers against streets and rails.
 Mine slots, actual shores, train dispatch and warehouse stock remain incomplete.
-Try another island's ground from View. Build mode reuses the preview reader
+Change Ground while an Anno 1800 chain loads to keep that chain on the
+new ground. Try another island from View. Build mode reuses the preview reader
 when you place several buildings. The sidebar identifies an open mod or file
 and offers **Back to game**. Larger scenes can play sounds beyond the fourth
 building, including separate loops for nearby copies in Anno 1800.

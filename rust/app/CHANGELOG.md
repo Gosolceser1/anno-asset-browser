@@ -48,6 +48,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
+- In Anno 1800, switching Ground while a chain loads keeps the latest
+  chain and its chosen ground. An older result can no longer replace a
+  newer scene or appear after you switch games.
 - In Anno 1800 shows, the attacking airship, guns and rubble now receive
   the scene's sky lighting and surface settings. The airship over the
   Hospital could appear almost black.
