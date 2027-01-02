@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use crate::assets::{self, Entry, Reading, Wanted};
 use crate::catalogue;
 use crate::cfg::{Node, resolved};
-use crate::game::Game;
+use crate::game::{Game, Which};
 use crate::parts::gather;
 use crate::ships::{down, merged};
 
@@ -31,6 +31,41 @@ fn items(list: Option<&Node>) -> Vec<String> {
 }
 
 impl<'a> Assets<'a> {
+    /// Normal module skin only. Anno 1800 copies the indexed base slot before reading
+    /// Filename, even if an explicit Filename will clear it. See the object state map,
+    /// "Anno 1800 farm slots, saved objects and dragged fields".
+    pub fn module_looks(&mut self, line: &[i64], which: Which) -> Vec<String> {
+        let path = &["values", "object", "variations"];
+        let mut looks = self.first(line, |own| items(down(own, path)));
+        if which != Which::Anno1800 || !looks.iter().any(String::is_empty) {
+            return looks;
+        }
+        // Only the direct parent case is verified. Leave longer chains untouched.
+        let [child, _] = line else { return looks };
+        let Some(list) = self.node(*child).and_then(|own| down(own, path)) else {
+            return looks;
+        };
+        let indexed: Vec<_> = list
+            .children
+            .iter()
+            .filter(|own| own.name == "item")
+            .map(|own| {
+                own.child("filename").is_none()
+                    && down(own, &["vectorelement", "inheritedindex"]).is_some()
+            })
+            .collect();
+        if indexed.contains(&true) {
+            let whole = self.whole(line, &path[1..], &HashMap::new());
+            let files = items(whole.as_ref());
+            for ((slot, inherit), file) in looks.iter_mut().zip(indexed).zip(files) {
+                if inherit {
+                    *slot = file;
+                }
+            }
+        }
+        looks
+    }
+
     /// The looks of the asset that a *line* begins with: the list of its own (`Object/Variations`), then that of each of its
     /// skins (`SkinVariations`). The number of a building's look counts in the one that is used: 0x140c0d0c0, 0x140ca60e0,
     /// read by `checks`, 2026-12-28.
@@ -167,6 +202,36 @@ pub(crate) fn files(asset: &Node, game: &Game) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_1800_modules_inherit_indexed_filenames_in_place() {
+        let text = br#"<Asset><Values><Standard><GUID>1</GUID></Standard>
+            <Object><Variations><Item><Filename>a.cfg</Filename></Item>
+            <Item><Filename>b.cfg</Filename></Item></Variations></Object></Values></Asset>
+            <Asset><BaseAssetGUID>1</BaseAssetGUID><Values><Standard><GUID>2</GUID></Standard>
+            <Object><Variations>
+            <Item><VectorElement><InheritedIndex>1</InheritedIndex></VectorElement></Item>
+            <Item><VectorElement><InheritedIndex>0</InheritedIndex></VectorElement>
+            <Filename>c.cfg</Filename></Item>
+            <Item><VectorElement><InheritedIndex>0</InheritedIndex></VectorElement>
+            <Filename /></Item>
+            <Item><VectorElement><InheritedIndex>9</InheritedIndex></VectorElement></Item>
+            <Item><VectorElement><InheritedIndex>-1</InheritedIndex></VectorElement></Item>
+            <Item />
+            <Item><VectorElement><InheritedIndex>1</InheritedIndex></VectorElement></Item>
+            <Item><VectorElement><InheritedIndex>0</InheritedIndex></VectorElement></Item>
+            </Variations></Object></Values></Asset>"#;
+        let mut assets = Assets::read(text, b"<Object>").unwrap();
+        let line = assets.line(2);
+        assert_eq!(
+            assets.module_looks(&line, Which::Anno1800),
+            ["b.cfg", "c.cfg", "", "", "", "", "b.cfg", "a.cfg"]
+        );
+        let plain = ["", "c.cfg", "", "", "", "", "", ""];
+        assert_eq!(assets.module_looks(&line, Which::Anno117), plain);
+        assert_eq!(assets.looks(&line)[0], plain);
+        assert_eq!(assets.module_looks(&line[..1], Which::Anno1800), plain);
+    }
 
     #[test]
     fn an_asset_has_what_its_base_has() {
