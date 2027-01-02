@@ -1884,6 +1884,120 @@ No hit means no qualifying triangle intersected that center ray. Other direction
 material transparency, shader deformation and the final pixels remain unchecked.
 The variation between runs is unexplained. The test still fails.
 
+### Which farm the viewer constructs
+
+**Confirmed in the viewer by shows (Codex desktop, Astra, Extra High), 2027-01-01.**
+On `c31b0723`, three fresh test processes chose the same shipped placements for
+each farm. The geometry varied with ordinary random choices enabled. This does
+not isolate the source of a particular flythrough failure.
+
+`fields::Farm::of` uses `chain_scene::arrangement`. For the requested building
+cfg, `Layouts::of` takes the first nonempty source among stamps, cities and
+islands. Owners can share a cfg. `arranged::chosen` ranks the alternatives by
+module entries, closeness to the main limit and outline. For a placed module
+`Layout::file` resolves the variation against the owner's list and checks the
+file. For a drawn field `Farm::made` looks up the module by the layout's owner
+and field GUID, chooses the diagonal files for a directed diagonal field when
+available, then asks `Folder::laid` to cover its grid. Fences are separate.
+`Layout::beside` takes the owner's yaw a out of the horizontal offsets (x,z),
+giving (x cos a + z sin a, z cos a − x sin a), and subtracts a from the turn.
+The viewer flattens the height. `stand` and `Stand::place` reverse X twice.
+
+* **117 wheat 2693** used one of 28 candidates, from `benchmark2.a8s` at
+  (2201, 3.4140625, 1611.5), yaw π. The 560 covered quarters were 140 full
+  tiles. Twelve 1×1, twelve 2×2 and five 4×4 pieces covered all 140 exactly
+  once. With the house, turns 0°, 90°, 180°, 270° occurred 11, 4, 9, 6 times.
+  The other 19 stands had no building outline and were excluded from this
+  overlap check.
+* **1800 potato 1010265** used its only candidate, the `potato_farm` default
+  stamp at (−10, 0, 0), yaw 0. All 72 placed files resolved. All 72 centers
+  matched their source offsets with zero error and no duplicates. Including
+  the house, 36 stands faced 0° and 37 faced 180°.
+
+To repeat the temporary test, compare the non-fence covered tile centers or
+placed offsets with the unit cells of each rectangular `BUILDS` marker. Transform
+the cells by the stand's turn and position back to the source grid, rounding
+to the nearest half tile. Both farms had zero extra cells, omissions, doubled
+cells and intersections with the house. This checks these footprints only.
+
+For each process hash the ordered stand cfg and X, Z and turn bits before
+`fields::opened` with default picks. The hashes agreed across all three runs.
+Two runs used both `dice::same_in_every_run` and `cast::draws_the_same` as in
+`--check`. Their `pieces::at_rest` coordinates hashed identically per farm.
+Triangle counts were 119,788 for wheat and 98,430 for potato. Without those
+calls, as in the numeric show test, the counts were 119,866 and 106,375.
+This comparison does not separate casting from model variation or test pixels.
+
+### The same building in build mode and a production chain
+
+**Viewer discrepancy confirmed by shows (Codex desktop, Astra, Extra High),
+2027-01-01.** On the first building cfg of each owner with a main module,
+compare `chain_scene::furnished` with the existing ignored placement test
+`desk::plot::tests::each_game_lays_and_refuses_by_its_own_rules`. These are
+the inputs to scene creation. No rendered output or game placement policy
+is inferred from the counts.
+
+* The Modules preview in `desk/farms.rs` opens the building alone if the
+  game supplies no matching layout. Direct `--fields` reports NOT FOUND.
+  A layout counts as a match even when another owner shares the same cfg.
+* In build mode, `Site::read` and `Kind::read` treat a module with a folder
+  as a drawable field. The test drags from beside the house, checking that
+  the house stays clear, the field connects, and another tile is refused at
+  the limit. `plot::laid_for` feeds a user-drawn grid to `Farm::of_drawn`.
+  It takes separately placed objects from their variation and local position.
+* In a chain, a shipped arrangement takes priority. Without one, `furnished`
+  tries the first non-added module of each kind. It needs an individual
+  file with a building outline and a count. The count is the positive
+  full-productivity requirement if smaller than the limit or if no limit
+  exists, otherwise the limit. The positions come from the viewer's block
+  packing. The filter `module.folder.is_none()` excludes drawn fields before
+  that placement. The resulting generic NOT DRAWN message does not say which
+  input failed.
+
+**Anno 117.** The probe called `furnished` with each owner's GUID and its
+first cfg before `Site::read`. All 45 owners with a main module and a file
+passed the build-mode test. Of the 24 without a matching layout, 19 returned
+the house alone. Their manual trials each dragged a 20×20 rectangle from
+the tile beside the house. All reached their asset limit. Counting one
+successful drag per owner gives 2,010 tiles. The five others used individual
+modules. The chain placed 3, 5, 3, 5 and 5 for 152012, 152107, 152256, 152257
+and 152259 respectively.
+
+| Anno 117 owner | Field | Manual tiles / limit | Chain modules |
+| --- | --- | ---: | ---: |
+| 23723 | Roman Celtic grapes | 100 / 100 | 0 |
+| 2799 | Celtic barley | 120 / 120 | 0 |
+| 151993 | Egyptian barley | 120 / 120 | 0 |
+| 152142 | Egyptian flax | 120 / 120 | 0 |
+| 151994 | Egyptian sesame | 100 / 100 | 0 |
+| 151997 | Egyptian riverbank reed | 100 / 100 | 0 |
+| 155404 | Egyptian riverbank barley | 80 / 80 | 0 |
+| 155405 | Egyptian riverbank flax | 80 / 80 | 0 |
+| 155406 | Egyptian riverbank sesame | 70 / 70 | 0 |
+| 152141 | Greco Roman grapes | 100 / 100 | 0 |
+| 152143 | Greco Roman wheat | 140 / 140 | 0 |
+| 152144 | Greco Roman hemp | 80 / 80 | 0 |
+| 152151 | Greco Roman oats | 80 / 80 | 0 |
+| 152152 | Greco Roman lavender | 180 / 180 | 0 |
+| 152153 | Greco Roman olives | 160 / 160 | 0 |
+| 152145 | Greco Roman pomegranate | 160 / 160 | 0 |
+| 155409 | Greco Roman riverbank oats | 60 / 60 | 0 |
+| 155408 | Greco Roman riverbank hemp | 60 / 60 | 0 |
+| 155407 | Greco Roman riverbank wheat | 100 / 100 | 0 |
+
+The manual count is the occupied quarter count divided by four. The chain
+count is the number of extra stands. A single stand can cover several tiles.
+This test did not convert these 19 manual grids to geometry, test heights or
+terrain, verify riverbank access, or show that every owner occurs in a chain.
+No automatic layout has been established from these trials.
+
+**Anno 1800 controls.** Without a matching layout, the chain produced 144
+grain fields for 1010262, four pastures for 1010263 and 96 hop fields for
+1010264. The manual test tried each kind separately in a 41×41 scan at
+quarter-tile offsets, starting at turn zero. Its main module counts agreed
+in these three cases. This compares counts only. Tile positions, turns,
+appearances and productivity can differ.
+
 ## S323 · Anno 117 figure visibility during a sequence
 
 **PROVEN, confirmed 2027-01-01 by shows (Codex desktop, Astra, Extra High).**
