@@ -206,6 +206,8 @@ pub enum Does {
     LevelGround,
     /// The slider of the ground's height is there, or not.
     HasGround,
+    /// Session choice of another island for the ground of the region.
+    OtherIsland,
     /// Its slider; all together again; the list of directions and one of them; the turntable.
     Explode,
     Together,

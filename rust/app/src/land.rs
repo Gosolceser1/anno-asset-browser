@@ -23,6 +23,7 @@
 //! session; and the decals and props of the island.
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::cfg::{Node, Place};
@@ -40,6 +41,17 @@ use anno_render::ground::Cover;
 use anno_render::unpacked::{Pixels, as_file};
 
 use crate::nothing::own_box;
+
+/// View menu preference for this session. Each ground takes one snapshot for all its caches.
+static OTHER_ISLAND: AtomicBool = AtomicBool::new(false);
+
+pub fn other_island() -> bool {
+    OTHER_ISLAND.load(Relaxed)
+}
+
+pub fn switch_island() {
+    OTHER_ISLAND.fetch_xor(true, Relaxed);
+}
 
 /// Not finer than the games bake it: 512 pixels for the 4 metres of the smallest piece that they draw.
 const FINEST: usize = 128;
@@ -611,11 +623,11 @@ impl Piece {
 pub struct Pieces {
     /// By their regions, and how wide they were asked for. Err: no island there has so much, which is not looked for
     /// again either.
-    lands: Kept<(String, u64), Result<Land, String>, REGIONS>,
+    lands: Kept<(String, bool, u64), Result<Land, String>, REGIONS>,
     /// By the same.
-    whole: Kept<(String, u64), Piece>,
+    whole: Kept<(String, bool, u64), Piece>,
     /// The grounds of single buildings, by the region, the tiles and the rim.
-    laid: Kept<(String, Vec<u64>), Laid>,
+    laid: Kept<(String, bool, Vec<u64>), Laid>,
 }
 
 /// So many of each are kept: 52 MB for a piece of `KEPT`, 134 MB for one of a scene, about 47 MB for a ground of 19
@@ -665,10 +677,11 @@ impl Pieces {
         is_of: impl Fn(&str) -> bool,
     ) {
         // What is not there is told with the first object that wants it.
+        let choice = (region, other_island());
         if number < MOST {
-            let _ = self.piece(game, region, KEPT, is_of);
+            let _ = self.piece(game, choice, KEPT, is_of);
         } else {
-            let _ = self.land(game, region, KEPT, is_of);
+            let _ = self.land(game, choice, KEPT, is_of);
         }
     }
 
@@ -676,12 +689,12 @@ impl Pieces {
     fn piece(
         &self,
         game: &Game,
-        region: &str,
+        (region, other): (&str, bool),
         wide: f64,
         is_of: impl Fn(&str) -> bool,
     ) -> Result<Arc<Piece>, String> {
-        self.whole.get((region.to_owned(), wide.to_bits()), || {
-            let land = self.land(game, region, wide, is_of)?;
+        self.whole.get((region.to_owned(), other, wide.to_bits()), || {
+            let land = self.land(game, (region, other), wide, is_of)?;
             Piece::of(game, (region, &land), wide, None)
         })
     }
@@ -691,14 +704,14 @@ impl Pieces {
     fn land(
         &self,
         game: &Game,
-        region: &str,
+        (region, other): (&str, bool),
         wide: f64,
         is_of: impl Fn(&str) -> bool,
     ) -> Result<Arc<Result<Land, String>>, String> {
         let get = |wide: f64| {
             let begins = std::time::Instant::now();
-            self.lands.get((region.to_owned(), wide.to_bits()), || {
-                let own = Land::of(game, region, wide, &is_of);
+            self.lands.get((region.to_owned(), other, wide.to_bits()), || {
+                let own = Land::selected(game, region, wide, &is_of, usize::from(other));
                 let island = own.as_ref().map_or_else(String::as_str, |own| &own.island);
                 let took = begins.elapsed().as_millis();
                 crate::journal::tells(&format!(
@@ -719,6 +732,26 @@ pub fn laid(
     game: &Game,
     pieces: &Pieces,
     region: &str,
+    under: (&[Tile], Rim),
+    whose: Whose,
+    is_of: impl Fn(&str) -> bool,
+) -> Result<Laid, String> {
+    let other = other_island();
+    let choice = if other { "alternate" } else { "default" };
+    let laid = laid_for(game, pieces, (region, other), under, whose, is_of)
+        .map_err(|why| format!("{choice} ground of {region}: {why}"))?;
+    let land = Result::as_ref(&laid.island.0)?;
+    crate::journal::tells(&format!(
+        "{choice} ground of {region}: {} from {:?}, {} m, model centre {:?}",
+        land.island, land.start, land.wide, laid.island.1
+    ));
+    Ok(laid)
+}
+
+fn laid_for(
+    game: &Game,
+    pieces: &Pieces,
+    (region, other): (&str, bool),
     (tiles, rim): (&[Tile], Rim),
     whose: Whose,
     is_of: impl Fn(&str) -> bool,
@@ -739,7 +772,7 @@ pub fn laid(
             whole *= 2.0;
         }
         let from = start.map(|own| own + whole / 2.0);
-        pieces.piece(game, region, whole, &is_of)?.cut(game, &inside, wide, from)
+        pieces.piece(game, (region, other), whole, &is_of)?.cut(game, &inside, wide, from)
     };
     if whose == Whose::Scene {
         return of_kept(OF_SCENE);
@@ -750,11 +783,11 @@ pub fn laid(
     };
     let rim = [rim.grown, rim.half].map(f64::to_bits);
     let key = rim.into_iter().chain(tiles.iter().flat_map(bits)).collect();
-    let own = pieces.laid.get((region.to_owned(), key), || {
+    let own = pieces.laid.get((region.to_owned(), other, key), || {
         if 2.0 * far <= KEPT {
             return of_kept(KEPT);
         }
-        let land = pieces.land(game, region, wide, &is_of)?;
+        let land = pieces.land(game, (region, other), wide, &is_of)?;
         Piece::of(game, (region, &land), wide, Some(&inside))?.cut(game, &inside, wide, [0.0; 2])
     })?;
     Ok(Laid::clone(&own))
@@ -921,6 +954,36 @@ fn of_the_island(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "reads the games: ANNO_GAMES"]
+    fn ground_choice_survives_edits_and_switches_back() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let region = match game.which {
+                Which::Anno1800 => "Moderate",
+                Which::Anno117 => "Roman",
+            };
+            let pieces = Pieces::default();
+            let ground = |other, whose, x| {
+                let tile = Tile { middle: [x, 0.5], quarters: [true; 4] };
+                let laid =
+                    laid_for(&game, &pieces, (region, other), (&[tile], OF_PLOT), whose, |_| false)
+                        .unwrap();
+                let (selected, centre) = laid.island;
+                let land = Result::as_ref(&selected).unwrap();
+                println!("{region} {other} {whose:?} {} at {centre:?}", land.island);
+                (land.island.clone(), centre)
+            };
+            let first = ground(false, Whose::Own, 0.5);
+            let other = ground(true, Whose::Own, 0.5);
+            assert_ne!(first.0, other.0);
+            assert_eq!(other, ground(true, Whose::Scene, 0.5));
+            assert_eq!(other, ground(true, Whose::Scene, -4.5));
+            assert_eq!(first, ground(false, Whose::Scene, -4.5));
+            assert_eq!(first, ground(false, Whose::Own, 0.5));
+        }
+    }
 
     /// Who opens an object while the land of another region is looked for does not wait for that.
     #[test]

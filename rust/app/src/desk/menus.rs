@@ -478,6 +478,15 @@ pub fn view(
         Line::Rule,
         inside("Ground grid", grids),
         turns("Ground of its region", "", own.land, Sees::Land),
+        only(
+            own.land,
+            Line::switch(
+                "Use another island's ground",
+                "",
+                crate::land::other_island(),
+                Does::OtherIsland,
+            ),
+        ),
         if has_reach {
             Line::switch("Ground height", "", now.has_ground, Does::HasGround)
         } else {
@@ -635,6 +644,16 @@ mod tests {
         let both = [clock[0], clock[1], "With electricity (Anno 1800)"];
         assert_eq!(grey(&of(Which::Anno117)), both);
         assert_eq!(grey(&of(Which::Anno1800)), clock);
+    }
+
+    #[test]
+    fn changing_the_island_needs_ground() {
+        for land in [false, true] {
+            let mut now = Now::default();
+            now.wishes.take(Sees::Land(land));
+            let lines = view(now, vec![], &Picked::default(), [false; 4]);
+            assert_eq!(grey(&lines).contains(&"Use another island's ground"), !land);
+        }
     }
 
     #[test]
