@@ -1987,33 +1987,64 @@ successful drag per owner gives 2,010 tiles. The five others used individual
 modules. The chain placed 3, 5, 3, 5 and 5 for 152012, 152107, 152256, 152257
 and 152259 respectively.
 
-| Anno 117 owner | Field | Manual tiles / limit | Chain modules |
-| --- | --- | ---: | ---: |
-| 23723 | Roman Celtic grapes | 100 / 100 | 0 |
-| 2799 | Celtic barley | 120 / 120 | 0 |
-| 151993 | Egyptian barley | 120 / 120 | 0 |
-| 152142 | Egyptian flax | 120 / 120 | 0 |
-| 151994 | Egyptian sesame | 100 / 100 | 0 |
-| 151997 | Egyptian riverbank reed | 100 / 100 | 0 |
-| 155404 | Egyptian riverbank barley | 80 / 80 | 0 |
-| 155405 | Egyptian riverbank flax | 80 / 80 | 0 |
-| 155406 | Egyptian riverbank sesame | 70 / 70 | 0 |
-| 152141 | Greco Roman grapes | 100 / 100 | 0 |
-| 152143 | Greco Roman wheat | 140 / 140 | 0 |
-| 152144 | Greco Roman hemp | 80 / 80 | 0 |
-| 152151 | Greco Roman oats | 80 / 80 | 0 |
-| 152152 | Greco Roman lavender | 180 / 180 | 0 |
-| 152153 | Greco Roman olives | 160 / 160 | 0 |
-| 152145 | Greco Roman pomegranate | 160 / 160 | 0 |
-| 155409 | Greco Roman riverbank oats | 60 / 60 | 0 |
-| 155408 | Greco Roman riverbank hemp | 60 / 60 | 0 |
-| 155407 | Greco Roman riverbank wheat | 100 / 100 | 0 |
+| Anno 117 owner | Field | Manual tiles / limit | Chain modules | Crop GUID (pieces + fence) | Dry GUID (pieces + fence) |
+| --- | --- | ---: | ---: | --- | --- |
+| 23723 | Roman Celtic grapes | 100 / 100 | 0 | 23743 (52 + 14) | — |
+| 2799 | Celtic barley | 120 / 120 | 0 | 2803 (15 + 0) | — |
+| 151993 | Egyptian barley | 120 / 120 | 0 | 151995 (15 + 0) | 154068 (15 + 0) |
+| 152142 | Egyptian flax | 120 / 120 | 0 | 152148 (15 + 0) | 154069 (15 + 0) |
+| 151994 | Egyptian sesame | 100 / 100 | 0 | 151996 (25 + 0) | 154070 (25 + 0) |
+| 151997 | Egyptian riverbank reed | 100 / 100 | 0 | 152002 (25 + 0) | — |
+| 155404 | Egyptian riverbank barley | 80 / 80 | 0 | 155577 (5 + 0) | — |
+| 155405 | Egyptian riverbank flax | 80 / 80 | 0 | 155578 (5 + 0) | — |
+| 155406 | Egyptian riverbank sesame | 70 / 70 | 0 | 155579 (19 + 0) | — |
+| 152141 | Greco Roman grapes | 100 / 100 | 0 | 152147 (52 + 0) | 154039 (25 + 0) |
+| 152143 | Greco Roman wheat | 140 / 140 | 0 | 152146 (35 + 14) | 154056 (35 + 14) |
+| 152144 | Greco Roman hemp | 80 / 80 | 0 | 152149 (5 + 0) | 154057 (5 + 0) |
+| 152151 | Greco Roman oats | 80 / 80 | 0 | 152154 (5 + 0) | 153555 (5 + 0) |
+| 152152 | Greco Roman lavender | 180 / 180 | 0 | 152157 (30 + 0) | 154040 (30 + 0) |
+| 152153 | Greco Roman olives | 160 / 160 | 0 | 152158 (10 + 0) | 154058 (10 + 0) |
+| 152145 | Greco Roman pomegranate | 160 / 160 | 0 | 152150 (10 + 0) | 154041 (10 + 0) |
+| 155409 | Greco Roman riverbank oats | 60 / 60 | 0 | 155413 (30 + 0) | — |
+| 155408 | Greco Roman riverbank hemp | 60 / 60 | 0 | 155575 (30 + 12) | — |
+| 155407 | Greco Roman riverbank wheat | 100 / 100 | 0 | 155576 (25 + 14) | — |
 
 The manual count is the occupied quarter count divided by four. The chain
 count is the number of extra stands. A single stand can cover several tiles.
-This test did not convert these 19 manual grids to geometry, test heights or
-terrain, verify riverbank access, or show that every owner occurs in a chain.
-No automatic layout has been established from these trials.
+
+**Manual grid to scene inputs, confirmed by shows (Codex desktop, Astra,
+Extra High), 2027-01-01.** The last two columns count stands after the house
+for each selectable field in a second Anno 117 test. The dash means no
+second dry option was exercised. Repeat the drag above for each allowed
+drawn kind of the 19 owners. Before removing it, keep `plot.all()` in memory
+with `keeps`, call `laid_for`, then clear that in-memory entry. Compare the
+entire ordered stand list with `Farm::of_drawn` using the same grid, owner
+and origin from `Ground::is_on_line` (0 on a line, otherwise 0.5 on that axis).
+All 29 lists matched, including positions, turns and cfg names. No layouts
+were written to disk.
+
+* Across the 19 crop and 10 dry trials the drags covered 3,250 tiles.
+  The viewer placed 583 field pieces from 88 distinct cfgs and 68 fence
+  pieces from seven cfgs. Every extra stand matched exactly one of the
+  module's file lists taken together or the fence list for its GUID.
+  The 24 trials with zero fences had no listed fence files. Every cfg
+  including each house passed `Game::has`. All `Farm::lacks` and tested
+  `Module::lost` lists were empty.
+* In viewer stand coordinates the 52 grape pieces for 23723 spanned centers
+  X −22 to −3, Z −1.5 to 2.5, with 25 at 0° and 27 at 180°. Both wheat
+  options for 152143 spanned X −21.5 to −2.5, Z 0.5 to 5. Each had 11, 6,
+  9 and 9 pieces at 0°, 90°, 180° and 270°. Each of these three trials
+  added 14 fence stands. All placements were finite. No two extra stands
+  in one trial had identical X and Z bits. The largest deviation from
+  a quarter turn was under 0.000006°.
+* The ten second choices used files under `dry_field`. Eight pairs matched
+  in centers and turns. Lavender 152152 matched centers but differed in
+  turns. Grapes 152141 used 25 dry pieces versus 52 grape pieces on 100
+  tiles. A different file choice does not prove an irrigation transition.
+
+The comparison stops at scene inputs. Mesh loading, footprint overlaps,
+heights, riverbank access, pixels and whether every owner occurs in a chain
+remain unchecked. No automatic layout has been established from these trials.
 
 **Anno 1800 controls.** Without a matching layout, the chain produced 144
 grain fields for 1010262, four pastures for 1010263 and 96 hop fields for
