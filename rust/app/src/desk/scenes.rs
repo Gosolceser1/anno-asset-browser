@@ -547,6 +547,7 @@ impl State {
         let lead = Lead { name, files: vec![SCENE.into()], ..Lead::default() };
         let (which, file, why) = (shelf.which(), SCENE.to_owned(), String::new());
         self.object.replace(Some(Object { which, lead, file: file.clone(), is_shown, why }));
+        self.plays.borrow_mut().rails = None;
         self.lay_out();
         journal::begins(&file);
         let picks = is_same.then(|| self.plays.borrow().picks);

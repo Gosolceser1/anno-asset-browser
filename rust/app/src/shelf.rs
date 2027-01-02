@@ -545,6 +545,14 @@ impl Shelf {
         model.grid = stands.first().and_then(|own| self.grid(&own.cfg));
         model.day = stands.first().and_then(|own| self.light(&own.cfg, None));
         model.plays.region = stands.first().and_then(|own| self.region(&own.cfg));
+        if !picks.chain_ground
+            && let Some(ref tracks) = tracks
+            && let Some(Streets::Anno1800(types)) = self.streets()
+        {
+            model.plays.rails = Some(tracks.status(|i| {
+                types.is_train_station(self.catalogue.assets_of(&stands[i].cfg.to_lowercase()))
+            }));
+        }
         if let Some(day) = &mut model.day {
             day.falls_on(&model.looks, &self.game);
         }
