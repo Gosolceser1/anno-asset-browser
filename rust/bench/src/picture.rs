@@ -113,6 +113,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn compare_counts_png_color_key_changes_as_opacity_only() {
+        use crate::compare::difference;
+
+        let rgb = [12, 20, 90, 12, 20, 91, 12, 20, 90, 13, 20, 90, 12, 19, 90, 12, 20, 90];
+        let mut png = png::packed(&rgb, 3, 3).unwrap();
+        let opaque = Picture::of_png(&png).unwrap();
+        // Insert the complete key for RGB (12, 20, 90) after IHDR, including its CRC.
+        let key = b"\0\0\0\x06tRNS\0\x0c\0\x14\0\x5a\x3b\xc7\x59\xd6";
+        png.splice(33..33, key.iter().copied());
+        let keyed = Picture::of_png(&png).unwrap();
+        assert_eq!(keyed.pixels, opaque.pixels);
+        assert_eq!(difference(&keyed, &opaque).unwrap().any, 3);
+        let explicit = Picture { alpha: Some(vec![0, 255, 0, 255, 255, 0]), ..opaque };
+        assert_eq!(difference(&keyed, &explicit).unwrap().any, 0);
+    }
+
+    #[test]
     fn opacity_follows_row_order_and_ignores_tga_padding() {
         let mut tga = vec![0; 18];
         (tga[2], tga[12], tga[14], tga[16]) = (2, 1, 2, 32);
