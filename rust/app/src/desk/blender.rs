@@ -62,10 +62,10 @@ impl Programs {
         let own = self.places[tool].as_ref();
         let folder = own.and_then(|own| own.parent()?.file_name()).unwrap_or_default();
         let text = match tool {
-            0 if own.is_none() => "To open objects in it".into(),
+            0 if own.is_none() => "Open assets in Blender".into(),
             0 => folder.to_string_lossy().into_owned(),
-            1 => "For models in Blender".into(),
-            2 => "For textures in Blender".into(),
+            1 => "Convert models".into(),
+            2 => "Convert textures".into(),
             _ => ".prp, .a7m".into(),
         };
         // This program itself works without any of them.
@@ -83,7 +83,7 @@ impl Programs {
     /// How the add-on stands, and in which colour.
     pub fn addon(&self, theme: &Theme) -> (String, u32) {
         if self.places[0].is_none() {
-            return ("Launch Blender offers the download page".into(), theme.warns);
+            return ("Launch Blender to open the download page.".into(), theme.warns);
         }
         let version = self.places[0].as_deref().and_then(version).unwrap_or_default();
         let own = match self.addon {
@@ -92,10 +92,10 @@ impl Programs {
                 return (format!("Add-on up to date for Blender {version}"), theme.fine);
             }
             Some(Addon::Outdated) => ("Add-on is updated when Blender starts", theme.warns),
-            Some(Addon::NotThere) => ("Add-on is added when Blender starts", theme.warns),
+            Some(Addon::NotThere) => ("Add-on installs at Blender startup", theme.warns),
             Some(Addon::Damaged) => ("Add-on cannot be checked: use Set up add-on", theme.fails),
             Some(Addon::NoSource) => ("The app's add-on files are missing", theme.fails),
-            _ => ("Add-on is checked when Blender starts", theme.soft),
+            _ => ("Add-on checked at Blender startup", theme.soft),
         };
         (own.0.into(), own.1)
     }
@@ -224,7 +224,7 @@ fn hands_over(
 ) -> Result<End, String> {
     let blender = programs.places[0].as_deref().ok_or("Blender was not found")?;
     if what != What::Checks && is_in_game(to, &shelf.game.folder) {
-        return Err("Nothing is written into the folder of the game".into());
+        return Err("Choose a destination outside the game folder.".into());
     }
     let staged = staging()?;
     let begins = || {
@@ -353,9 +353,9 @@ impl State {
         if let Some(own) = &self.programs().places[0] {
             return Some(own.clone());
         }
-        let buttons = ["Locate Blender…", "Open the download page", "Cancel"];
-        let text = "Only opening objects in Blender and its still pictures need it; everything else works \
-                    without. Blender is free, and this app does not install it.";
+        let buttons = ["Locate Blender…", "Open download page", "Cancel"];
+        let text = "Blender is optional. Install Blender to open assets or render still images. \
+                    Anno Asset Browser does not install Blender.";
         match self.chooses("Blender was not found", text, &buttons) {
             Some(0) => self.locates(0),
             Some(1) => self.opens_folder(Path::new(PAGE)),
@@ -410,11 +410,11 @@ impl State {
             return self.goes_on(own.blend);
         }
         let Some(Object { which, lead, file, .. }) = self.object.borrow().clone() else {
-            return self.say("Select an object with a 3D model first".into());
+            return self.say("Select an asset with a 3D model first.".into());
         };
         let file = file.to_lowercase();
         if !file.ends_with(".cfg") && !file.ends_with(".rdm") {
-            return self.say("Select an object with a 3D model first".into());
+            return self.say("Select an asset with a 3D model first.".into());
         }
         if self.ready().is_none() || self.blender().is_none() {
             return;
@@ -477,16 +477,16 @@ mod tests {
     #[test]
     fn the_page_says_what_is_there() {
         let mut own = Programs::default();
-        assert_eq!(own.line(0), ("To open objects in it".into(), "Optional"));
+        assert_eq!(own.line(0), ("Open assets in Blender".into(), "Optional"));
         assert_eq!(own.line(3), (".prp, .a7m".into(), "Optional"));
         assert_eq!(own.lacks().as_deref(), Some("rdm4 and texconv"));
         own.places[1] = Some("rdm4-bin.exe".into());
         assert_eq!(own.lacks().as_deref(), Some("texconv"));
         own.places[2] = Some("texconv.exe".into());
         assert_eq!(own.lacks(), None);
-        assert_eq!(own.addon(&THEMES[0]).0, "Launch Blender offers the download page");
+        assert_eq!(own.addon(&THEMES[0]).0, "Launch Blender to open the download page.");
         own.places[0] = Some(r"C:\Blender Foundation\Blender 5.3\blender.exe".into());
-        assert_eq!(own.addon(&THEMES[0]).0, "Add-on is checked when Blender starts");
+        assert_eq!(own.addon(&THEMES[0]).0, "Add-on checked at Blender startup");
         own.addon = Some(Addon::Current);
         assert_eq!(own.line(0), ("Blender 5.3".into(), "Ready"));
         assert_eq!(own.addon(&THEMES[0]).0, "Add-on up to date for Blender 5.3");

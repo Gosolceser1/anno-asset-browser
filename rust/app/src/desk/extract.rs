@@ -48,8 +48,14 @@ const NAMES: [&str; 4] = [
     "extract everything for Blender",
     "extract my own selection",
 ];
-pub const EXISTING: [&str; 3] =
+// Older settings files store these exact strings. Display captions can change independently.
+const EXISTING: [&str; 3] =
     ["always (overwrite)", "never (skip existing / resume)", "newer (if archive is newer)"];
+pub(super) const EXISTING_LABELS: [&str; EXISTING.len()] =
+    ["Overwrite all", "Skip existing", "Replace older files"];
+pub(super) const PAGE_ALPHA_LABELS: [&str; PAGE_ALPHAS.len()] = ["Keep", "Separate", "Premultiply"];
+const ALPHA_LABELS: [&str; ALPHAS.len()] =
+    ["Discard alpha", "Save alpha separately", "Premultiply alpha"];
 pub const PICTURES: [(&str, Pictures); 4] = [
     ("Textures: full size", Pictures::Full),
     ("Textures: medium", Pictures::Medium),
@@ -65,7 +71,7 @@ pub const DELETES: usize = 4;
 pub const LISTS: usize = 5;
 pub const MAPS_XML: usize = 6;
 /// The textures of an extraction stay as they are.
-pub const STAYS: &str = "keep .dds";
+pub const STAYS: &str = "Keep .dds";
 pub(super) const DEPTH: usize = 2; // of the folders whose sizes are told
 pub(super) const MOST: usize = 30;
 const LISTED: usize = 3000; // files, the last ones
@@ -145,7 +151,7 @@ pub struct Extract {
     pub pictures: Cell<usize>,
     pub shows_files: Cell<bool>,
     pub wraps_lines: Cell<bool>,
-    /// "Only its images": whether, and numbers among `KINDS` and `ALPHAS`.
+    /// "Images only": whether, and numbers among `KINDS` and `ALPHAS`.
     pub only_images: Cell<bool>,
     pub format: Cell<usize>,
     pub alpha: Cell<usize>,
@@ -616,8 +622,8 @@ impl State {
     /// Whether the program may end; a job is stopped for it when the user says so.
     pub(super) fn may_close(&self) -> bool {
         if let Some(name) = self.jobs.name() {
-            let text = format!("{name} is not finished. Closing the app stops it.");
-            let buttons = ["Keep it running", "Stop it and close"];
+            let text = format!("Closing the app will stop the current job: {name}.");
+            let buttons = ["Continue job", "Stop job and exit"];
             if self.chooses("A job is still running", &text, &buttons) != Some(1) {
                 return false;
             }
@@ -667,13 +673,13 @@ impl State {
     /// The game on show, when it is read and nothing else runs.
     pub(super) fn ready(&self) -> Option<Arc<Shelf>> {
         if self.jobs.runs() {
-            self.say("A job is running; press Stop (Esc) first".into());
+            self.say("Wait for the current job to finish or press Esc to stop.".into());
             return None;
         }
         let has_game = !self.installs.borrow().is_empty();
         if !has_game {
             let (title, text) =
-                ("No game folder is chosen yet", "It is the folder of the installed game.");
+                ("No game selected", "Choose the installation folder for Anno 117 or Anno 1800.");
             if self.chooses(title, text, &["Choose game folder…", "Cancel"]) == Some(0) {
                 self.takes_folder();
             }
@@ -681,7 +687,7 @@ impl State {
         }
         let shelf = self.shelf();
         if shelf.is_none() {
-            self.say("The files of the game are not read yet".into());
+            self.say("Game files are not ready yet.".into());
         }
         shelf
     }
@@ -697,7 +703,7 @@ impl State {
     ) {
         if self.jobs.runs() {
             // A second one would take its place, and nothing could stop the first any more.
-            return self.say("A job is running; press Stop (Esc) first".into());
+            return self.say("Wait for the current job to finish or press Esc to stop.".into());
         }
         self.keeps_extract();
         self.extract.has_told.set(false);
@@ -781,7 +787,8 @@ impl State {
                 format!(" Drive {drive} has {} free.", report::size(free))
             });
             let text = format!(
-                "The whole game: this is very large and takes a while.{free}\n\nInto:\n{}",
+                "A full extraction can take time and use considerable disk space.{free}\n\n\
+                 Output folder:\n{}",
                 to.display()
             );
             if self.chooses(&title, &text, &["Extract", "Cancel"]) != Some(0) {
@@ -809,7 +816,7 @@ impl State {
     /// The object on show with all models and textures that it needs.
     fn extracts_object(&self) {
         let Some(own) = self.object.borrow().clone() else {
-            return self.say("Select an object first".into());
+            return self.say("Select an asset first.".into());
         };
         if self.ready().is_none() {
             return;
@@ -841,8 +848,11 @@ impl State {
         };
         let mut to = self.saves_to(own.which);
         loop {
-            let text = format!("With all models and textures it needs, into:\n{}", to.display());
-            match self.chooses(&name, &text, &["Extract", "Other folder…", "Cancel"]) {
+            let text = format!(
+                "Include required models and textures.\n\nOutput folder:\n{}",
+                to.display()
+            );
+            match self.chooses(&name, &text, &["Extract", "Choose output folder…", "Cancel"]) {
                 Some(0) => break,
                 Some(1) => self.browses(),
                 _ => return,
@@ -907,7 +917,7 @@ impl State {
     fn browses(&self) {
         let Some(which) = self.which.get() else { return };
         let from = self.saves_to(which);
-        if let Some(own) = dialog::folder(self.window.get(), "Extract into…", &from) {
+        if let Some(own) = dialog::folder(self.window.get(), "Choose output folder", &from) {
             self.entries.set(Field::SaveTo, &own.display().to_string());
             self.keeps_extract();
         }
@@ -949,8 +959,8 @@ impl State {
         let made = is_export.then(|| match &ended {
             Ok(own) if own.is_stopped => None,
             Ok(own) if !own.tells => None, // the line at the bottom says it
-            Ok(own) => Some(("The model is exported", own.lines.join("\n"))),
-            Err(why) => Some(("The model was not exported", why.clone())),
+            Ok(own) => Some(("Model exported", own.lines.join("\n"), true)),
+            Err(why) => Some(("Model export failed", why.clone(), false)),
         });
         let unopened = ended.as_ref().err().filter(|_| name == LAUNCH_JOB).cloned();
         if name == LAUNCH_JOB {
@@ -990,11 +1000,10 @@ impl State {
             self.chooses(unopened_title(&why), &why, &["Close"]);
         }
         if let Some(why) = undrawn {
-            let told = format!("{why}\n\nThe live 3D view still shows it.");
-            self.chooses("Blender could not render this", &told, &["Close"]);
+            let told = format!("{why}\n\nThe asset remains available in the 3D view.");
+            self.chooses("Blender rendering failed", &told, &["Close"]);
         }
-        if let Some((title, told)) = made.flatten() {
-            let has_file = title == "The model is exported";
+        if let Some((title, told, has_file)) = made.flatten() {
             let buttons = if has_file { &["Open folder", "Close"][..] } else { &["Close"] };
             if self.chooses(title, told.trim(), buttons) == Some(0) && has_file {
                 self.opens_made();
@@ -1041,7 +1050,7 @@ impl State {
         let own = &self.extract;
         match asked {
             Asked::Existing => {
-                EXISTING.into_iter().enumerate().map(line(own.existing.get())).collect()
+                EXISTING_LABELS.into_iter().enumerate().map(line(own.existing.get())).collect()
             }
             Asked::Profile => {
                 let names = PROFILES.iter().map(|own| (own.name, own.about));
@@ -1065,11 +1074,11 @@ impl State {
                 names.enumerate().map(line(own.converts.get())).collect()
             }
             Asked::PageAlpha => {
-                let names = PAGE_ALPHAS.iter().map(|own| own.0);
+                let names = PAGE_ALPHA_LABELS.into_iter();
                 names.enumerate().map(line(own.page_alpha.get())).collect()
             }
             Asked::Alpha => {
-                let names = ALPHAS.iter().map(|own| own.0);
+                let names = ALPHA_LABELS.into_iter();
                 names.enumerate().map(line(own.alpha.get())).collect()
             }
         }
@@ -1081,8 +1090,8 @@ impl State {
         let only = own.only_images.get();
         let act = |act| Does::Extract(act);
         let mut lines = vec![
-            Line::choice("Object with models and textures", !only, act(Act::OnlyImages(false))),
-            Line::choice("Only its images", only, act(Act::OnlyImages(true))),
+            Line::choice("Asset with models and textures", !only, act(Act::OnlyImages(false))),
+            Line::choice("Images only", only, act(Act::OnlyImages(true))),
             Line::Rule,
         ];
         if !only {
@@ -1094,7 +1103,7 @@ impl State {
         lines.extend(self.lines_of(Asked::Alpha));
         lines.push(Line::Rule);
         let deletes = own.deletes_dds.get();
-        let text = "Delete the .dds files afterwards";
+        let text = "Delete .dds files after conversion";
         lines.push(Line::switch(text, "", deletes, act(Act::DeletesDds)));
         lines
     }
@@ -1157,7 +1166,7 @@ impl State {
         let own = self.jobs.saved.borrow().clone();
         if !own.is_file() {
             self.jobs.shuts();
-            return self.say("The file is no longer there".into());
+            return self.say("The file is no longer available.".into());
         }
         let own = own.display().to_string().replace('/', "\\");
         if tour::instead("opens the folder with", &own) {
@@ -1181,12 +1190,12 @@ impl State {
         let reports = journal::beside("reports").filter(|own| std::fs::create_dir_all(own).is_ok());
         let folder = reports.unwrap_or_else(|| usual_folder(which));
         let to = folder.join(format!("{what}-{}.log", short(which)));
-        let title = "Save log as";
+        let title = "Save log";
         let Some(to) = dialog::save(self.window.get(), title, &to, "Log files", "log") else {
             return;
         };
         if self.shelves_hold(&to) {
-            return self.say("Nothing is written into the folder of the game".into());
+            return self.say("Choose a destination outside the game folder.".into());
         }
         let written = std::fs::write(&to, self.entries.text(self.log()));
         match written {
@@ -1242,7 +1251,7 @@ impl State {
                 if !to.as_os_str().is_empty() && to.is_dir() {
                     self.opens_folder(&to);
                 } else {
-                    self.say("No output folder yet; the first extraction makes it".into());
+                    self.say("The first extraction creates the output folder.".into());
                 }
             }
             Act::Asks(asked) => {
@@ -1336,6 +1345,36 @@ const SWITCHES: [(usize, &str); 7] = [
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_labels_keep_the_saved_extraction_choices() {
+        use anno_export::images::Alpha;
+
+        assert_eq!(
+            EXISTING_LABELS.into_iter().zip(EXISTING).collect::<Vec<_>>(),
+            [
+                ("Overwrite all", "always (overwrite)"),
+                ("Skip existing", "never (skip existing / resume)"),
+                ("Replace older files", "newer (if archive is newer)"),
+            ]
+        );
+        assert_eq!(
+            PAGE_ALPHA_LABELS.into_iter().zip(PAGE_ALPHAS).collect::<Vec<_>>(),
+            [
+                ("Keep", ("none", Alpha::Kept)),
+                ("Separate", ("separate", Alpha::Apart)),
+                ("Premultiply", ("premultiply", Alpha::MultipliedIn)),
+            ]
+        );
+        assert_eq!(
+            ALPHA_LABELS.into_iter().zip(ALPHAS).collect::<Vec<_>>(),
+            [
+                ("Discard alpha", ("Leave alpha out", Alpha::LeftOut)),
+                ("Save alpha separately", ("Alpha as a file of its own", Alpha::Apart)),
+                ("Premultiply alpha", ("Alpha multiplied in", Alpha::MultipliedIn)),
+            ]
+        );
+    }
 
     #[test]
     fn the_folder_that_opens_is_that_of_the_object() {

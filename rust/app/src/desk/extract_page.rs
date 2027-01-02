@@ -5,13 +5,14 @@ use anno_files::game::Which;
 
 use super::does::Does;
 use super::extract::{
-    Act, Asked, DELETES, EXISTING, Extract, ISLANDS, MAPS_XML, OWN, STAYS, TRIAL, VERIFIES, folders,
+    Act, Asked, DELETES, EXISTING_LABELS, Extract, ISLANDS, MAPS_XML, OWN, PAGE_ALPHA_LABELS,
+    STAYS, TRIAL, VERIFIES, folders,
 };
 use super::fields::Field;
 use super::look::Font;
 use super::pages::Page;
 use super::part::{Kind, Part, Side, inner};
-use super::pictures::{FORMATS, PAGE_ALPHAS};
+use super::pictures::FORMATS;
 use crate::system::Rect;
 
 const EXTRACTS: [(&str, &str); 4] = [
@@ -196,7 +197,12 @@ impl Page<'_> {
         let mut place = Self::inside(card);
         let aside = letters.wide("Convert textures", Font::Usual) + 10;
         let existing = act(Act::Asks(Asked::Existing));
-        self.choice(place, aside, "Existing files", (EXISTING[own.existing.get()], existing));
+        self.choice(
+            place,
+            aside,
+            "Existing files",
+            (EXISTING_LABELS[own.existing.get()], existing),
+        );
         place.top += step;
         let converts = own.converts.get().checked_sub(1);
         let alpha = letters.wide("Alpha", Font::Usual) + 6;
@@ -206,7 +212,7 @@ impl Page<'_> {
         self.choice(left, aside, "Convert textures", (text, act(Act::Asks(Asked::Converts))));
         let right = Rect { left: place.right - wide, ..place };
         let does = converts.and(act(Act::Asks(Asked::PageAlpha)));
-        self.choice(right, alpha, "Alpha", (PAGE_ALPHAS[own.page_alpha.get()].0, does));
+        self.choice(right, alpha, "Alpha", (PAGE_ALPHA_LABELS[own.page_alpha.get()], does));
         place.top += step + 8;
         let half = (place.right - place.left) / 2;
         for (number, name) in SWITCHES.iter().enumerate() {

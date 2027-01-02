@@ -406,11 +406,11 @@ impl State {
 
     pub(super) fn exports_object(&self) {
         let Some(own) = self.object.borrow().clone() else {
-            return self.say("Select an object with a 3D model first".into());
+            return self.say("Select an asset with a 3D model first.".into());
         };
         let file = own.file.to_lowercase();
         if !file.ends_with(".cfg") && !file.ends_with(".rdm") {
-            return self.say("Select an object with a 3D model first".into());
+            return self.say("Select an asset with a 3D model first.".into());
         }
         if self.ready().is_none() {
             return;
@@ -421,10 +421,10 @@ impl State {
         let window = self.window.get();
         // In the folder of the last time, as the Python window; "Save to" only the first time.
         let kind = ("Binary glTF", "glb");
-        let to = dialog::save_where_last(window, "Export GLB model", &to, kind.0, kind.1);
+        let to = dialog::save_where_last(window, "Export model as GLB", &to, kind.0, kind.1);
         let Some(to) = to else { return };
         if self.shelves_hold(&to) {
-            return self.say("Nothing is written into the folder of the game".into());
+            return self.say("Choose a destination outside the game folder.".into());
         }
         self.extract.shows_files.set(false);
         let Some(folder) = to.parent().map(Path::to_path_buf) else { return };
