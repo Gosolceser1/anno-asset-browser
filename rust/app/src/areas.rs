@@ -389,6 +389,17 @@ pub fn has_any(shelf: &Shelf, stands: &[Stand]) -> bool {
     shelf.areas().is_ok_and(is_one)
 }
 
+/// A completed Anno 1800 production chain shows its working woods alongside the
+/// supplied fields. Opening a single building or placing one in Build is separate.
+pub fn chain_area(shelf: &Shelf, stands: &[Stand]) -> Option<bool> {
+    if shelf.game.which != Which::Anno1800 {
+        return None;
+    }
+    let areas = shelf.areas().ok()?;
+    let works = |stand: &Stand| areas.of(&stand.cfg).and_then(task).is_some();
+    stands.iter().any(works).then_some(true)
+}
+
 /// The ground that a *stand* takes, as one sees it who stands in *middle*; a piece of a drawn field
 /// says it by its name.
 fn taken(game: &Game, stand: &Stand, middle: &Stand) -> impl Fn([f64; 2]) -> bool + use<> {
@@ -741,6 +752,63 @@ mod tests {
     }
 
     /// All chains of both games: the trees keep off the ways of the carts.
+    #[test]
+    #[ignore = "needs installed Anno 1800"]
+    fn cotton_fabric_shows_the_huts_growing_wood_and_keeps_roads_free() {
+        let shelf = Shelf::read(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
+        let chains = Chains::read(&shelf.game).unwrap();
+        let areas = shelf.areas().unwrap();
+        let hut = areas.all.iter().find(|own| own.guid == 1010266).unwrap();
+        assert_eq!(hut.radius, 9.0);
+        for added in [Added::default(), Added { module: true, fertilizer: true, power: true }] {
+            let (scene, streets) = with_streets(&shelf, &chains, 124742, added).unwrap();
+            assert_eq!(chain_area(&shelf, &scene.stands), Some(true));
+            let mut all: Vec<_> =
+                scene.stands.iter().cloned().map(|s| (s, Opening::default())).collect();
+            let at = all.iter().position(|(s, _)| hut.files.contains(&s.cfg)).unwrap();
+            let actors = in_scene(&shelf, &mut all, &streets, &[], &scene.goes);
+            let (stand, opening) = &all[at];
+            let road = laid_on(shelf.game.which, &streets, |guid| match shelf.streets()? {
+                Streets::Anno1800(own) => own.blocks_work_area(guid),
+                Streets::Anno117(_) => None,
+            });
+            let places = opening
+                .mounts
+                .iter()
+                .map(|own| {
+                    let [x, _, z] = own.place.position;
+                    let point = there(stand, [x, z]);
+                    assert!(!road(point), "{point:?} on street");
+                    point.map(f64::to_bits)
+                })
+                .collect::<BTreeSet<_>>();
+            let mut grows = 0;
+            for seconds in [0., 60., 171., 359.] {
+                let mut up = 0;
+                let mut growing = 0;
+                for life in opening.lives.values() {
+                    let pose = life.stands(seconds);
+                    if pose != crate::figure::GONE {
+                        up += 1;
+                        if life.stands(seconds + 1.)[5] > pose[5] {
+                            growing += 1;
+                        }
+                    }
+                }
+                grows += growing;
+                println!(
+                    "{added:?} {} stands, {} streets, {} tree sites, {} actors, \
+                     {seconds}s {up} active transforms, {growing} growing",
+                    all.len(),
+                    streets.len(),
+                    places.len(),
+                    actors.len()
+                );
+            }
+            assert!(!places.is_empty() && grows > 0);
+        }
+    }
+
     #[test]
     #[ignore = "needs the installed games: ANNO_GAMES"]
     fn no_tree_stands_where_a_cart_drives() {

@@ -969,7 +969,7 @@ mod tests {
             let mut files = shelf.catalogue.things.iter().flat_map(|own| &own.files);
             let house = files.find(|own| shelf.modules().unwrap().of(own).is_some()).unwrap();
             let there = vec![Stand { cfg: house.clone(), ..Stand::default() }];
-            let laid = ([([-122, 2], 7)].into(), Default::default());
+            let laid = ([([-122, 2], 7)].into(), Default::default(), None);
             let (woods, _) = book.trees(&shelf, None).unwrap();
             println!("{:?}: {} kinds", shelf.which(), woods.len());
             for (at, kind) in woods.iter().enumerate() {
@@ -1004,7 +1004,8 @@ mod tests {
                 assert!(wood.values().all(|own| *own == kind.guid));
                 assert!(says.starts_with(&format!("{} trees", wood.len() - 1)), "{says}");
                 // As the file has it, on the same tiles.
-                let mut again = book.town(&shelf, there.clone(), &(laid.0.clone(), wood.clone()));
+                let mut again =
+                    book.town(&shelf, there.clone(), &(laid.0.clone(), wood.clone(), None));
                 again.does(Order::Drops);
                 assert_eq!(again.news().unwrap().floor.1, wood);
                 // A building in the middle of the wood takes its place.
@@ -1208,7 +1209,7 @@ mod tests {
             let house = files.find(|own| shelf.modules().unwrap().of(own).is_some()).unwrap();
             let there = vec![Stand { cfg: house.clone(), ..Stand::default() }];
             // On the map one lies at 30, 0 and one at 0, 200.
-            let laid = ([([-122, 2], 7), ([-2, 802], 7)].into(), Default::default());
+            let laid = ([([-122, 2], 7), ([-2, 802], 7)].into(), Default::default(), None);
             let mut town = book.town(&shelf, there.clone(), &laid);
             let town = &mut town;
             frames(town, [29.6, -0.6], [31.6, 0.9]);

@@ -15,6 +15,10 @@ opened in the Old World build menu and matched to the viewer log.
 | Light Bulbs 500017 | Five objects and 27 street tiles. The Sand Mine conveyors lead down an exposed bank into empty space. The Coal Mine has a flat backdrop. | Water reaches the conveyors, the yard stays accessible and the Coal Mine has its own matching slot. |
 | Advanced Weapons 500029 | Thirteen objects and 67 street tiles. Saltpetre Works, iron and coal mines share ground with a pig farm. | Keep the water at the works. Check both mines. The pig pens also use the fence system and must stay dry. |
 | Electricity 500506 | Nine objects, 57 street tiles and two quay footprints. Railway was skipped for lack of a building file. | Separate the Oil Store and Small Oil Harbour from inland ground. Trace the railway and its train separately from cart traffic. |
+| Cotton Fabric 124742 | Six objects and 26 street tiles. The hut reports 82% free, but the scene opens with no forest. | Check the hut at 171 seconds, with farm modules and electricity selected. Keep the road outside the trees. |
+| Toys 137596 | 499 objects, 356 street tiles and 14 senders. The longest cart trip is 62 tiles. | Check the workshops, direct supply, storage access and what stops if the final goods cannot leave. |
+| Violins 137598 | 179 objects and 220 street tiles. The longest cart trip is 57 tiles. | Check the rock under ordinary buildings and streets, both mines and the Sand Mine separately. |
+| Typewriters 137600 | 183 objects and 304 street tiles. The longest cart trip is 83 tiles. | Compare the rock patch with Violins at the same island coordinates and check every field tile. |
 
 The viewer's `on_ground::with_all_between` fills between land plots and
 streets. A building omitted from the list of land plots can still be inside
@@ -34,6 +38,40 @@ the connecting path, terrain, cutouts, props and materials. Check the
 entrance and road from both sides after rotation. Compare a standalone
 object, a saved scene and the production chain. Keep river and oil slots
 as controls and verify Anno 117 separately. These checks remain open.
+
+### The same rock under two chains
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+With all three bonuses selected, both Violins and Typewriters reuse a
+168-module corn layout. Both logs report 31 height differences omitted.
+On v0.0.20 the vegetation counts include 737 ground samples classified as
+`None` for Violins and 1,055 for Typewriters. These are grass classifications.
+They cannot establish the number of blocked construction tiles.
+`land::laid_for` doubles the side of the cached square until the scene fits.
+`land_place::best` scores the dry square by material frequency and discounts
+steep ground. It never tests construction permissions against the footprints.
+Check the actual translated island coordinates and all covered tiles, including
+the outermost field pieces. A larger square can contain a mountain even when
+the portion needed by the buildings could fit elsewhere.
+
+### Work trees and deliveries
+
+Main (Codex desktop, GPT-6.3 Astra, Extra High), 2027-01-01.
+I checked `Chains::whole_with` and `Carts::of` against installed Old World
+data. Cotton Fabric supplies the Advanced Cotton Mill (124739) with wool
+and wood. Hut 1010266 reports a nine-tile radius, 80% free area for full
+production and a growing time of 480,000 ms. The Build preview assigns
+nine extra workers during initial planting. With 256 sites its threshold
+is floor(256 × 0.80 × 0.20) = 40 sites. Trees continue growing after this.
+
+Toys has 15 production stages. The workshop (135669) has a warehouse
+transporter (1010105, or 120027 with electricity). The preview currently
+builds trips to consumers from recipe links. It does not maintain a local
+stock ledger or calculate a warehouse trip for the final product.
+The cart animation cannot establish that the workshop can keep producing.
+Files and Checks traced the stock and dispatch gates separately in
+[Warehouse reach and production](../../anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md#warehouse-reach-and-production-in-the-old-world).
+I verified the assets and preview path, leaving the executable checks to them.
 
 ### Which chains need a slot
 
@@ -3424,6 +3462,36 @@ Scope: Anno 1800 only, installed `Anno1800.exe` (`about`/`short`/`code`/`bytes`/
 (Parts (a)-(g), gaps and counts below — filled from the 9 subagent reports.)
 
 ### (f) What stands ON rails (rails inside buildings, vehicles, train; subagent job272_f + root, merged)
+
+**Anno 1800 manual joins, confirmed 2027-01-01 by shows (Codex desktop, Astra, Extra High).**
+In the installed 430808600-byte executable dated 2026-11-26 the logistic node reads
+`railroadbase01` via the load at `0x1410f1ca2` (48 8D 05 17 BC 05 04) and dummy lookup
+at `0x1410f1cd9`. Success enables the node at `0x1410f1ceb` (C6 83 E1 00 00 00 01).
+The exit reader loads the prefix `railroad0` at `0x1410f2190` (F2 0F 10 05 18 B7 05 04)
+and appends the index beginning at 1 (`0x1410f216a` 41 8D 7F 01), through 4 inclusive
+(`0x1410f2326` 83 FF 04 7F 4C). A failed lookup exits the loop at `0x1410f2291`.
+`quay_1800/streets.rs` reads both names and bounds using the instruction signatures.
+The paired cvttss2si instructions at `0x1410f1ce5/1cf9` and `0x1410f2297/229c`
+truncate world X and Z to integral positive-map tiles. For a scene whose first street
+center is (a,b) in mirrored quarter tiles, the equivalent center of game point (x,z)
+is (a − 4 floor(x + a/4 + 0.5), b + 4 floor(z − b/4 + 0.5)). Use the stand transform
+on each local marker before mapping to tiles.
+
+In the internal connection routine below, the edge lookup at `0x1410f248a` (E8 91 58 6F FF)
+tests the actual exit. The one-tile adjustment below writes the stack copy at
+`0x1410f2558` (41 89 02). The call at `0x1410f2570` builds the inside path. A null edge
+at `0x1410f2701` (4D 85 E4 0F 84 45 02 00 00) skips the last link at `0x1410f2720`.
+The loop at `0x1410f2963` (E8 58 18 6D FF) calls UpdateTileRendering then steps toward
+the base and repeats at `0x1410f29fa`. Find this from the exit loop's final jump or
+the text `rdgs::CAreaRailwayManager::UpdateTileRendering`.
+
+**Viewer scope, CLOSE.** `app/src/streets.rs` derives connected straight segments
+for the scene picture only. It uses the connected track's asset or a plain rail with
+the same CFG for a crossing. This regional choice is a viewer approximation.
+No external edge means no added tiles in this overlay. The game can still build
+the inside section alone. An isolated tile, a missing marker and a diagonal do not
+supply a link. The result feeds street decals and ground masking and is discarded
+when the scene changes. No train dispatch, path timing or cargo state is derived here.
 
 **Rails inside buildings — laid on the rail graph, not a model of the building.** Slots 30/31/32/34 of `CLogisticNode` read `.ifo` rail dummies and build real nodes/edges of the island rail graph `q[island+0x40]` between the building's base tile and each dummy tile, then call `CAreaRailwayManager::UpdateTileRendering 0x1407c41c0` on every tile of that internal path, so internal tiles are drawn by the same rail decal pipeline as free rails. Nothing in the building cfgs checked (`heavy_10.cfg`, `harbor_12.cfg`) names a rail mesh/model (whether `.rdm` meshes contain baked rail geometry not inspected → UNKNOWN). Dummies counted today: `railroadbase01` 24 files/24 occurrences (e.g. heavy_10 `(0,0,0)`, harbor_12 `(0.5,0,0)`); `railroad01` 24/24; `railroad02` 9/9; `railroad03` 0; `railroad04` 0 (old note "16 shipped .ifo" refined/WRONG). Code: `0x1410f1c60` (207 B, slot 30): working building `b[obj+0x58]&1` + comp 274 → dummy lookup `0x140c1c8c0` of `railroadbase01` (`0x14514d8c0`) at `0x1410f1cd9`; sets `b[node+0xe1]=1`, stores dummy world tile ints at `node+0xa4` (`0x1410f1d0e`), calls `0x1410f2130`. `0x1410f2130` (631 B): clears tile vector `node+0xc0..+0xc8`; loops i=1..4 names `railroad0<digit>` (`0x140051260`, base `0x14514d8b0`), dummy lookup `0x1410f2288`, pushes 8-B `(int x,int z)` to `+0xc0..+0xc8`. `0x1410f23b0` (1665 B): internal rail connection: exits if ref null / comp 292 record `b[r2+0xb9]==0` / area rail manager `q[TLS[0x15a8]+0x108]` null; loops each dummy tile; stops if `b[node+0xf1]==0`; finds edge covering tile `0x1407e7d20(graph,&edge,&tile)` at `0x1410f248a`; reads fixed anchor pair `node+0xb4/+0xb8` (never writes them; refute) and copies dummy tile to stack, nudges stack copy one tile toward anchor when same row/col: `diff=anchor−copy; step=min(|diff|,1); copy+= (anchor>copy?+step:−step)` (`0x1410f2550`); calls `0x1407d8200(graph,&path,node+0xb4,&copy,1)` at `0x1410f2570` (arg5=1 splits); walks 16-B shared_ptr path entries (pointed objects are edges), node lookups `0x1407d7c00(graph,&node,edge+8/edge+0x10)` at `0x1410f25ec`, sets `b[edge+0x30]=1` (`0x1410f262d`, edge not node), calls `0x1407f3a10(graph,&out,&node,1)` at `0x1410f28d9` (1001 B: requires 2 incident edges same axis class, 0x1407f3a81 checks count2, node lookups `0x1407f3b2c/41`), clears `b[node+0x20]=0`; second `0x1407d8200(...,1)` at `0x1410f2720` when edge existed at dummy tile; finally calls `0x1407c41c0(railMgr,&stackTile,0,1,0)` at `0x1410f2963` and steps pair again (`0x1410f29f0`). `0x1410f1d30` (307 B, slot 31) rail-capable test: working, `b[node+0xe1]`, non-empty route vector `node+0xb0..+0xb8`, `0x140c0fe70` working query, FactoryBase `0x14202a490`, and either product asset word `w[product+0x2a]==5` (`0x1410f1de7 66 83 78 2A 05`/`0x1410f1e26`) or property 795 TrainStation (`0x1410f1e40`). `0x1410f1e70` (8 B, slot32) returns pointer to `node+0xa4` base tile. `0x1410f1e80` (42 B) if vt31 true calls `0x1410f23b0`. `0x1410f1eb0` (315 B, slot34) if vt31 calls node lookup `0x1407d7c00(q[railMgr+0x40],&node,node+0xa4)` at `0x1410f1f16` then `0x1407e6e20(node,&handler)` at `0x1410f1f78` (handler vtable `0x14514a770`). `0x1410f2c70` (657 B) footprint cleanup: property 274, comp 292 `+0xb9!=0`, area rail manager; iterates footprint tiles `0x140cb1850(t6+0x90,...)` at `0x1410f2da6`; per dummy node `0x1407d7c00`, clears `b[node+0x20]=0`, `0x1407f3a10`. **1010584 RailsUnderBuilding** (assets.xml L517611–517640): `InternalID 7`, HidePropsAfterBuilding/WhileBuilding 1, IsLogicRoad 0, IsRailway 1, IsGroundDecal 1, CanBuildOnShore 1, IsRenderedExternally 1, IsDeletable 0, AdaptGroups Rail_And_RailUnderBuilding, NeighborsThatMakeUsAdapt Crossing_Rail_Street;Rail_And_RailUnderBuilding, no CfgFileName/DecalMapping; **placer NOT FOUND** (no exe immediate GUID, no XML referrer; internal building rails are graph edges of above, drawn by UpdateTileRendering). **101409 RailsNonblockingDeko** (L517683–517725): CfgFileName earth_street_03.cfg, InternalID 8, IsLogicRoad 0, IsRenderedExternally 1, **no IsRailway**, no mapping; exe uses its GUID `0x18C21` once at `0x140c6811e` in region coast palette `0x140c67c60`; per-tile placer NOT FOUND.
 

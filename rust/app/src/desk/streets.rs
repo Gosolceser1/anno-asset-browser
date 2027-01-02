@@ -18,8 +18,10 @@
 //!
 //! A laid street is drawn by the picture (`crate::streets`); until that was read anew one sees its
 //! border (`shape`).
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
+
+use anno_files::scene::Joins;
 
 use super::acts::Act;
 use super::field::Rect;
@@ -50,6 +52,10 @@ pub struct Hold {
 pub struct Streets {
     pub hand: Option<Hold>,
     all: BTreeMap<Tile, i64>,
+    /// Old scenes had no pull history. Only their pre-existing neighbours are
+    /// inferred when the first new railway is pulled.
+    edges: Option<BTreeSet<[Tile; 2]>>,
+    pulled: BTreeSet<[Tile; 2]>,
     /// Those whose pieces the picture has: they need no lines.
     drawn: BTreeMap<Tile, i64>,
     /// Where the pulled one begins.
@@ -67,12 +73,23 @@ pub(super) fn middle(own: Tile) -> [f64; 2] {
     own.map(|own| f64::from(own) + 0.5)
 }
 
+fn on_map(own: [i64; 2], off: [f64; 2]) -> Tile {
+    let [x, z] = own.map(|own| own as f64 / 4.0);
+    [off[0] - x, off[1] + z].map(|own| own.floor() as i32)
+}
+
+fn in_scene(own: Tile, off: [f64; 2]) -> [i64; 2] {
+    let [x, z] = middle(own);
+    [off[0] - x, z - off[1]].map(|own| (4.0 * own).round() as i64)
+}
+
+fn edge(a: Tile, b: Tile) -> Option<[Tile; 2]> {
+    let near = a[0].abs_diff(b[0]).checked_add(a[1].abs_diff(b[1])) == Some(1);
+    near.then_some([a.min(b), a.max(b)])
+}
+
 pub(super) fn tiles(laid: &Laid, off: [f64; 2]) -> BTreeMap<Tile, i64> {
-    let at = |own: &[i64; 2]| {
-        let [x, z] = own.map(|own| own as f64 / 4.0);
-        [off[0] - x, off[1] + z].map(|own| own.floor() as i32)
-    };
-    laid.iter().map(|(own, guid)| (at(own), *guid)).collect()
+    laid.iter().map(|(own, guid)| (on_map(*own, off), *guid)).collect()
 }
 
 impl Streets {
@@ -82,6 +99,24 @@ impl Streets {
         Self { drawn: all.clone(), all, ..Self::default() }
     }
 
+    pub fn with_joins(mut self, joins: Option<&Joins>, off: [f64; 2]) -> Self {
+        let pair = |pair: &[[i64; 2]; 2]| {
+            let [a, b] = pair.map(|tile| on_map(tile, off));
+            edge(a, b).filter(|p| p.iter().all(|t| self.all.contains_key(t)))
+        };
+        self.edges = joins.map(|all| all.iter().filter_map(pair).collect());
+        self
+    }
+
+    pub fn joins(&self, off: [f64; 2]) -> Option<Joins> {
+        let pair = |pair: &[Tile; 2]| {
+            // X reverses at this boundary. Kept::read accepts the lower end first.
+            let [a, b] = pair.map(|tile| in_scene(tile, off));
+            [a.min(b), a.max(b)]
+        };
+        Some(self.edges.as_ref()?.iter().map(pair).collect())
+    }
+
     /// The picture was read with these.
     pub fn are_drawn(&mut self, laid: &Laid, off: [f64; 2]) {
         self.drawn = tiles(laid, off);
@@ -89,11 +124,7 @@ impl Streets {
 
     /// All that lies there, for the scene.
     pub fn laid(&self, off: [f64; 2]) -> Laid {
-        let at = |own: Tile| {
-            let [x, z] = middle(own);
-            [off[0] - x, z - off[1]].map(|own| (4.0 * own).round() as i64)
-        };
-        self.all.iter().map(|(own, guid)| (at(*own), *guid)).collect()
+        self.all.iter().map(|(own, guid)| (in_scene(*own, off), *guid)).collect()
     }
 
     /// The ground was read anew: the one in hand stays there.
@@ -122,6 +153,7 @@ impl Streets {
 
     /// The pulled one is not laid.
     pub fn ends(&mut self) {
+        self.pulled.clear();
         self.from = None;
         self.points.clear();
         self.way.begins();
@@ -172,6 +204,7 @@ impl Streets {
 
     /// Look again which way it takes.
     pub fn looks(&mut self, taken: &HashSet<Tile>) {
+        self.pulled.clear();
         self.waits.clear();
         self.refused.clear();
         let (Some(hold), Some(to)) = (self.hand.clone(), self.over) else { return };
@@ -182,6 +215,10 @@ impl Streets {
         self.way = way;
         let mut all: Vec<Tile> =
             self.points.iter().flat_map(|own| &own.1).copied().chain(on).collect();
+        // Keep the route before deduplication. Retracing a tile can form a junction.
+        if hold.kind.is_rail && !hold.kinds.by_steps {
+            self.pulled.extend(all.windows(2).filter_map(|p| edge(p[0], p[1])));
+        }
         let mut seen = HashSet::new();
         all.retain(|own| seen.insert(*own));
         let may = |own: &Tile| {
@@ -237,10 +274,39 @@ impl Streets {
     }
 
     fn lays(&mut self, taken: &HashSet<Tile>) -> bool {
-        let Some(guid) = self.hand.as_ref().map(|own| own.kind.guid) else { return false };
+        let Some(hold) = &self.hand else { return false };
+        let guid = hold.kind.guid;
         let waits = std::mem::take(&mut self.waits);
         let is_new = |own: &Tile| self.all.get(own) != Some(&guid);
-        let is_laid = waits.iter().any(is_new);
+        let mut is_laid = waits.iter().any(is_new);
+        if hold.kind.is_rail && !hold.kinds.by_steps && !waits.is_empty() {
+            let edges = self.edges.get_or_insert_with(|| {
+                let mut old = BTreeSet::new();
+                for &tile in self.all.keys() {
+                    for axis in 0..2 {
+                        let mut next = tile;
+                        let Some(n) = next[axis].checked_add(1) else { continue };
+                        next[axis] = n;
+                        if self.all.contains_key(&next) {
+                            old.insert([tile, next]);
+                        }
+                    }
+                }
+                old
+            });
+            // Do not turn an inherited road edge into a railway beside the new pull.
+            let replaced: HashSet<_> = waits.iter().copied().filter(is_new).collect();
+            edges.retain(|pair| pair.iter().all(|t| !replaced.contains(t)));
+            let accepted: HashSet<_> = waits.iter().copied().collect();
+            for &pair in &self.pulled {
+                if pair.iter().all(|at| accepted.contains(at)) {
+                    is_laid |= edges.insert(pair);
+                }
+            }
+        } else if let Some(edges) = &mut self.edges {
+            let gone: HashSet<_> = waits.iter().copied().filter(is_new).collect();
+            edges.retain(|pair| pair.iter().all(|t| !gone.contains(t)));
+        }
         self.all.extend(waits.into_iter().map(|own| (own, guid)));
         self.ends();
         self.looks(taken);
@@ -249,7 +315,10 @@ impl Streets {
 
     /// Take the tile under the mouse away; whether one lay there.
     pub fn takes(&mut self, at: [f64; 2]) -> bool {
-        self.all.remove(&at.map(|own| own.floor() as i32)).is_some()
+        let tile = at.map(|own| own.floor() as i32);
+        let was = self.all.contains_key(&tile);
+        self.leaves([&tile]);
+        was
     }
 
     /// What lies in that frame, tile by tile.
@@ -262,6 +331,35 @@ impl Streets {
     pub fn leaves<'a>(&mut self, all: impl IntoIterator<Item = &'a Tile>) {
         for own in all {
             self.all.remove(own);
+        }
+        if let Some(edges) = &mut self.edges {
+            edges.retain(|pair| pair.iter().all(|t| self.all.contains_key(t)));
+        }
+    }
+
+    /// A moved group only brings the edges whose two ends made it to free tiles.
+    pub fn group(&mut self, from: &[(Tile, i64)], to: &[Option<Tile>], moving: bool) {
+        let mapped: BTreeMap<_, _> = from
+            .iter()
+            .zip(to)
+            .filter_map(|((tile, _), at)| {
+                let at = (*at)?;
+                let free = !self.all.contains_key(&at) || moving && from.iter().any(|s| s.0 == at);
+                free.then_some((*tile, at))
+            })
+            .collect();
+        let pair = |[a, b]: &[Tile; 2]| edge(*mapped.get(a)?, *mapped.get(b)?);
+        let more: Vec<_> = self.edges.iter().flatten().filter_map(pair).collect();
+        if moving {
+            self.leaves(from.iter().map(|s| &s.0));
+        }
+        for ((_, guid), at) in from.iter().zip(to) {
+            if let Some(tile) = at {
+                self.puts(*tile, *guid);
+            }
+        }
+        if let Some(edges) = &mut self.edges {
+            edges.extend(more);
         }
     }
 
@@ -372,6 +470,70 @@ mod tests {
         assert!(own.lines(-1.0, off).is_empty());
         own.all.insert([5, 5], 2);
         assert_eq!(own.lines(-1.0, off).len(), 1, "another street lies there now");
+    }
+
+    #[test]
+    fn railway_pulls_keep_parallel_lines_separate_across_scene_reload_and_removal() {
+        use anno_files::scene::{Kept, Stand};
+        let none = HashSet::new();
+        let off = [1.25, -0.75];
+        let mut hand = held(1).unwrap();
+        Arc::make_mut(&mut hand.kind).is_rail = true;
+        let pull = |own: &mut Streets, start, end| {
+            own.holds(Some(hand.clone()));
+            own.goes(Some(start), &none);
+            assert_eq!(own.clicks(&none, false), Some(Act::Point));
+            own.goes(Some(end), &none);
+            assert!(own.lets_go(&none));
+        };
+        let mut own = Streets::default();
+        pull(&mut own, [0.5, 0.5], [3.5, 0.5]);
+        pull(&mut own, [0.5, 1.5], [3.5, 1.5]);
+        let saved = Kept {
+            game: "1800".into(),
+            stands: vec![Stand { cfg: "test.cfg".into(), ..Stand::default() }],
+            streets: own.laid(off),
+            joins: own.joins(off),
+            ..Kept::default()
+        };
+        let saved = Kept::read(&saved.text()).unwrap();
+        let mut copy = Streets::new(&saved.streets, off).with_joins(saved.joins.as_ref(), off);
+        assert_eq!(copy.edges, own.edges);
+        let edges = copy.edges.as_ref().unwrap();
+        assert_eq!(edges.len(), 6);
+        assert!(edges.iter().all(|[a, b]| a[1] == b[1]));
+        pull(&mut copy, [1.5, 0.5], [1.5, 1.5]);
+        assert_eq!(copy.edges.as_ref().unwrap().len(), 7);
+        assert!(copy.takes([1.5, 0.5]));
+        assert_eq!(copy.edges.as_ref().unwrap().len(), 4);
+        copy.puts([1, 0], 1);
+        assert_eq!(copy.edges.as_ref().unwrap().len(), 4);
+
+        let source = [([0, 1], 1), ([1, 1], 1), ([2, 1], 1)];
+        copy.group(&source, &[Some([8, 1]), Some([8, 2]), Some([8, 3])], true);
+        let moved = copy.edges.as_ref().unwrap();
+        assert!(moved.contains(&[[8, 1], [8, 2]]));
+        assert!(moved.contains(&[[8, 2], [8, 3]]));
+        assert_eq!(moved.len(), 3);
+    }
+
+    #[test]
+    fn old_scenes_infer_only_earlier_rails_and_roads_stay_ordinary() {
+        let off = [0.5, 0.5];
+        let laid = Laid::from([([0, 0], 1), ([-4, 0], 1)]);
+        let mut own = Streets::new(&laid, off);
+        let none = HashSet::new();
+        assert!(own.joins(off).is_none());
+        own.holds(held(1));
+        own.waits = vec![[5, 5]];
+        assert!(own.lays(&none));
+        assert!(own.joins(off).is_none());
+        let mut hand = held(1).unwrap();
+        Arc::make_mut(&mut hand.kind).is_rail = true;
+        own.holds(Some(hand));
+        own.waits = vec![[2, 0]];
+        assert!(own.lays(&none));
+        assert_eq!(own.edges, Some([[[0, 0], [1, 0]]].into()));
     }
 
     #[test]
