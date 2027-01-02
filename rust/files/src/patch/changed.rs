@@ -78,6 +78,10 @@ fn options(id: &str, about: Option<&Json>) -> Vec<(String, String)> {
     all.iter().filter_map(one).collect()
 }
 
+fn base_tree(which: Which, name: &str, first: Vec<u8>) -> Result<Tree, String> {
+    Tree::base(first, which == Which::Anno117 && name.ends_with(".cfg"))
+}
+
 impl Changed {
     pub fn name(&self) -> &str {
         &self.entry.name
@@ -90,7 +94,7 @@ impl Changed {
     fn makes(&self) -> Result<Made, String> {
         let first = self.first()?;
         let size = first.len();
-        let mut tree = Tree::read(first)?;
+        let mut tree = base_tree(self.all.which, self.name(), first)?;
         let one = |own: &List| {
             let around = Around {
                 which: self.all.which,
@@ -220,6 +224,45 @@ mod tests {
     use crate::mods;
     use std::collections::BTreeMap;
     use std::time::Instant;
+
+    #[test]
+    fn paired_material_names_belong_only_to_117_cfg_bases() {
+        let text =
+            b"<Config><Common [A]></Common [A]><Common [B]>Common [B]</Common [B]><X/></Config>";
+        let read = |which, name| base_tree(which, name, text.to_vec());
+        assert!(read(Which::Anno1800, "a.cfg").is_err());
+        assert!(read(Which::Anno117, "a.cfg.xml").is_err());
+        assert!(read(Which::Anno117, "a.fc").is_err());
+        assert!(Tree::read(text.to_vec()).is_err());
+        let mut own = read(Which::Anno117, "a.cfg").unwrap();
+        let root = own.first(tree::TOP).unwrap();
+        let a = own.child(root, b"Common [A]").unwrap();
+        let b = own.child(root, b"Common [B]").unwrap();
+        assert_ne!(a, b);
+        assert!(own.attributes(a).is_empty());
+        own.goes(own.child(root, b"X").unwrap());
+        let bytes = tree::together(text, &own.pieces()).unwrap();
+        let result = String::from_utf8(bytes).unwrap();
+        assert!(result.contains("<Common [A]></Common [A]>"));
+        assert!(result.contains("<Common [B]>Common [B]</Common [B]>"));
+        assert!(!result.contains("<X"));
+        assert!(own.adds(text.to_vec()).is_err());
+    }
+
+    #[test]
+    fn malformed_cfg_names_still_fail() {
+        for bad in [
+            "<Common [A]></Common [B]>",
+            "<Common [A]></Other [A]>",
+            "<Common [A]></Common>",
+            "<Common []></Common []>",
+            "<Common [A></Common [A>",
+            "<Common [A B]></Common [A B]>",
+            "<Config></Other>",
+        ] {
+            assert!(base_tree(Which::Anno117, "a.cfg", bad.as_bytes().to_vec()).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     #[ignore = "needs the games, and mods in them"]

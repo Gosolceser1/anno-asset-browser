@@ -160,8 +160,25 @@ fn attributes(tag: &[u8]) -> Attributes {
     found
 }
 
+/// Anno 117 material markers have paired names such as "Common [TerrainDecal]".
+/// Preserve the entire spelling so that different classes cannot alias one another.
+/// See ANNO117-05-CONFIG.md, Egypt decal and Mausoleum.
+fn material_marker(tag: &[u8], bare: usize) -> bool {
+    let identifier =
+        |s: &[u8]| !s.is_empty() && s.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'_');
+    identifier(&tag[..bare])
+        && tag[bare..]
+            .strip_prefix(b" [")
+            .and_then(|tail| tail.strip_suffix(b"]"))
+            .is_some_and(identifier)
+}
+
 impl Tree {
     pub fn read(text: Vec<u8>) -> Result<Self, String> {
+        Self::base(text, false)
+    }
+
+    pub(super) fn base(text: Vec<u8>, cfg_117: bool) -> Result<Self, String> {
         let top = Node {
             kind: Kind::Top,
             is_changed: true,
@@ -186,7 +203,7 @@ impl Tree {
             jumbled: HashSet::new(),
             assets: None,
         };
-        let roots = own.adds(text)?;
+        let roots = own.parse(text, cfg_117)?;
         let first = roots.first().ok_or("no element")?;
         own.prologue = own.nodes[*first as usize].from as usize;
         for root in roots {
@@ -197,6 +214,10 @@ impl Tree {
 
     /// Read one more *text*. Its outermost elements, which are nowhere in the tree yet.
     pub fn adds(&mut self, text: Vec<u8>) -> Result<Vec<Place>, String> {
+        self.parse(text, false)
+    }
+
+    fn parse(&mut self, text: Vec<u8>, cfg_117: bool) -> Result<Vec<Place>, String> {
         let number = u32::try_from(self.texts.len()).map_err(|_| "too many texts")?;
         if u32::try_from(text.len()).is_err() {
             return Err("larger than 4 GB".into());
@@ -262,6 +283,8 @@ impl Tree {
                 }
                 let is_name = |own: &u8| !is_space(*own) && !matches!(own, b'/' | b'>');
                 let name = rest[1..].iter().take_while(|own| is_name(own)).count();
+                let tag = &text[at + 1..end];
+                let name = if cfg_117 && material_marker(tag, name) { tag.len() } else { name };
                 let size = u16::try_from(name).map_err(|_| "a name without an end")?;
                 let own = self.makes(Kind::Element, number, [at, end + 1, end + 1], size);
                 match open.last() {
