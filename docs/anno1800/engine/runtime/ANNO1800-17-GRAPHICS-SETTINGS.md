@@ -779,6 +779,34 @@ first read); the consumer `0x141ebc2d8` reads `+0x180` after testing `0x40`, so 
 
 ### 3.3 Option 0 — Water, `+0x4c`, max 2
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800 data33.rda
+main assets.xml `[Options Water]`, English headline 10226 Water Quality, infotip
+501610, restart 1, 10174/10175/10176 Low/Medium/High.
+
+1. Verified the slot write at `0x141c35953` and call at `0x141c359aa` to the thunk
+   below. Confirmed every tier value in the first table with the current instructions
+   and `1800 run 0x14f8dc270 rcx=@a a+0x4c=0,1,2:i32 a+0xec=-1:i16 a+0xf0=-1:f32
+   a+0xf4=-1:i16 a+0xf8=-1:i32 a+0xfc=-1:i32 a+0x100=-1:f32 a+0x1b0=0:i32`.
+   All three produced change bit 2. WRONG below about an extra comparison at
+   `0x14f8dc324`. That is a word store. Three 8-byte comparisons at
+   `0x14f8dc362–389` test the record.
+2. Confirmed `0x141ec3b94–b9f` calls physical waves setup when +0xf5 is set.
+   Its `RT_PHYSICAL_WAVES_0` path copies +0xf8 to both dimensions at
+   `0x141ec4587–591`. Either +0xec or +0xed admits reflection target preparation
+   at `0x141ec3ba6–bb8`. Both Medium and High pass. The two-component scale is
+   +0xf0 for `RT_REFLECTION_MAP_COLOR` and `RT_REFLECTION_MAP_DEPTH`
+   at `0x141ec3ce5–cf5` and `0x141ec3d50–d5f`. Confirmed the square allocation
+   at `0x141ec29e2–9f8`, 8 × (n + 1)² bytes for n from +0xfc.
+3. Only High of the three calls `0x141e4b9e0` here (`SSR_MainColor`,
+   `SSR_MainGloss`). The branch at `0x141e4a36e` skips that call alone.
+   All three reach the shader path string at `0x141e4a379`.
+
+Viewer. `rust/files/src/mirror_rules.rs::is_on` reads the High threshold at
+`83 78 4c 02 7c 05 e8` for `rust/app/src/model.rs` when water exists. A missing
+level or failed threshold read enables this check by default. It cannot represent
+the independent Medium reflection and waves gates. UNKNOWN here are final target
+dimensions, per-frame dispatch and visual output. No shader or viewer test.
+
 Body `0x14f8dc270` (thunk `0x141c35dc0`), reads `+0x4c` at `0x14f8dc295`.
 
 | field | tier 0 | tier 1 | tier 2 | written at |
@@ -1144,6 +1172,38 @@ the LOD ladder `+0xc0…+0xe0`; the slot itself is read at `0x141da0fe5` (Object
 
 #### 3.9.1 Texture → which `_N.dds` is loaded
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01, Anno 1800.
+Installed main assets.xml in data33.rda gives `[Options Texture]`, headline 10221
+(Texture Quality), infotip 501606, restart 1. Entries 10174/10175/10176 are Low/Medium/High.
+
+1. PROVEN. The applier at `0x141c3587f–88b` takes signed min(input dword at +0x1c, 2)
+   and copies it at `0x141c35968–96b` to +0x5c. Confirmed the three stores below.
+   Negative input reaching this switch skips all stores. The change flag depends on
+   the old and new first size differing.
+2. Address precision for the earlier text and C7. `0x141ebc2df` tests flag 0x40 at
+   settings +0x1b0 and skips this update when clear. The actual load of +0x180
+   and write to manager +0x48 are `0x141ebc2ff–305` (`8B 88 80 01 00 00 41 89 4E 48`).
+   The calls at `0x141ebc3cb/3dd` and `0x141ec0f99/fb0` choose between the same two
+   functions. Confirmed the gates below at `0x141ebc390–3b3` and `0x141ec0f5f–f82`.
+3. WRONG to identify `0x141ec1810` below as the start of the settings route.
+   The two route entries are `0x141ec1750` and `0x141ec1830`. Both test the byte
+   mask below at `0x141ec177b` and `0x141ec1877`. Confirmed the downward search
+   for the first nonzero byte at asset +0x38 + index, with indices limited to 0…4.
+   Find the filename formatter from `%ls_%u.dds` at `0x141ec1297`.
+   The pseudocode below covers the first selection only. The settings route also
+   initializes a second candidate to 2 at `0x141ec1891`. Each failed first probe
+   copies its decremented index to that candidate at `0x141ec18b4–b9`. After a
+   successful first selection the second loop at `0x141ec1920–941` reuses the first
+   path on equal indices or can format another available size at `0x141ec19ae`.
+   For example, if High finds both 0 and 2 immediately, these are distinct paths.
+   UNKNOWN here which path is resident for a given frame, and the mask's origin.
+
+Viewer. `rust/files/src/coarser.rs` reads the three immediate values. Both
+`rust/app/src/early_pictures.rs` and `shipped.rs` apply that first search to
+`_0.dds` names. They retain the original name if no other candidate exists.
+The reader also returns 0 if the executable read fails. The engine gates, second
+path and residency changes are missing from this selection. No visual parity claim.
+
 ```
 141c359bc  MOV EDX,dword ptr [RBX + 0x5c]        ; the Texture tier (0..2)
 141c359bf  MOV EAX,dword ptr [RBX + 0x180]       ; old value, for the change test
@@ -1185,6 +1245,38 @@ setting (reachable only through the per-asset start level). The texture-manager 
 | Low (0) | 2 | `_2` (else `_1`, `_0`) | 256² | 512² |
 
 #### 3.9.2 PostEffects — a six-byte feature bundle
+
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800, installed
+`[Options Posteffects]` in data33.rda main assets.xml, English 10227 Post-Processing,
+10174 Low and 10176 High, infotip 501611, restart 1.
+
+1. The applier takes signed min(input +0x2c, 1) at `0x141c358aa–8c3`, copies to +0x6c
+   at `0x141c35978–97f`, then stores one byte per feature, each equal to
+   `tier != 0`, at `0x141c35a04–a3c`. A change to any of the six bytes sets bit
+   0x200 of +0x1b0 at `0x141c35a54`.
+2. Confirmed the five masks in the table below in `0x141d9edb9–ee21`. This handler
+   skips +0x188. Reproduce after the global settings load with `1800 run 0x141d9edb7
+   rcx=@a rdx=@b b+0x1b0=512:i32 b+0x184=0:i32 b+0x188=0:i16 a+0xf8=23:i32`.
+   Low changed the sentinel to 16430 (0x402e). High with 16843009 and 257 in the two
+   input words gave 0. The word disables features. High alone requests none.
+3. WRONG to attribute the additional bit to the hour at the cited instructions below.
+   `0x141d9ed53–d9c` copies +0xf8 to +0xfc and, if bit 14 is clear, sets it when
+   `abs(camera[+0x3c]) > 0.550000012` or a byte at `[[0x1462bc7d0]+0x4d60]+0x4cf9`
+   is nonzero. Find by `bt edx,0Eh`, sign removal with 0x7fffffff and `bts edx,0Eh`.
+   Meaning of that byte is UNKNOWN. `cMirage` maps to +0xa0 at `0x141d9fce1–cfb`.
+4. The active loop at `0x141ee7996`, `0x141ee79ed–7a5e` writes 1.0 or 0.0 for
+   bits 0…15 of `requested & ~frameDisable`, using IDs at +0x68 + 4*i.
+   `cGodRays` is ID slot +0x7c at `0x141d9fb73–b8d`. Confirmed the ambient initial
+   0x20 at `0x141dbb0b1` and the further veto at `0x141ee7c2e–cb4`. For finite
+   inputs, retaining requested bit 5 requires a true virtual call at +8 and
+   `(-L.y * F.y - L.x * F.x) + (-L.z * F.z) > 1 - 0.5 * camera[+0x13c]`
+   with L from +0x78c/+0x790/+0x794 and F from camera +0x38/+0x3c/+0x40.
+   Otherwise the writer overrides this slot with 0.0.
+
+Viewer. `rust/app/src/desk/graphics.rs::why_off` disables this control. Reproducing
+the game requires independent effect requests, the mask and per-frame gates. The
+normal-play exclusivity claim, virtual target binding and final shaders are outside
+this check. No evidence here for toggling bloom with this option.
 
 ```
 141d9edb0  MOV RDX,qword ptr [0x1462bc5e8]
