@@ -434,6 +434,9 @@ impl State {
             What::Draws => (format!("{DRAW}{} in Blender", lead.name), Some(made)),
             What::Checks => (format!("check {} in Blender", lead.name), None),
         };
+        if what == What::Draws {
+            self.still.borrow_mut().request(&shelf, &file);
+        }
         self.starts(&name, "", made, move |works| {
             hands_over(&shelf, (&file, (&of, picks), what), &programs, &to, works)
         });
