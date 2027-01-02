@@ -1829,3 +1829,61 @@ at +8 equals the requested WorkArea GUID and the comparison byte equals
 the caller's fourth byte argument. These live inputs are unavailable to
 WorkAreas::candidate. No interpretation of the two flags as game states
 is needed for the authored lookup.
+
+## Colony01 sparse construction areas, Anno 1800
+
+files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. **PROVEN**
+for five installed square maps. The Toys preview previously skipped these
+islands because `build_area_1800.rs` accepted only dense AreaIDs.
+`Areas::read` now expands the native sparse layout before serving the same
+area and land queries. This does not establish that an entire chain fits.
+
+1. Follow `1800 text AreaIDs` to the reader at `0x140b53720` described
+   above. Its SparseEnabled reader tests the byte at `0x140b6c55d`.
+   Nonzero selects `0x140b6d130` at `0x140b6c569`. Absent or zero goes
+   to the dense path at `0x140b6c58e`. Require a single byte when present.
+   The sparse reader takes x and y as grid dimensions, then a sequence
+   of block records via `0x140b6d4df`.
+2. Find the block decoder by the mode tag at `0x140b7901f`.
+   `41 B1 03` at `0x140b79019` supplies mode 3 when omitted.
+   The two word calls at `0x140b79048/5e` have zero defaults for x and y.
+   Mode 3 selects values at `0x140b79080`, other nonzero modes use
+   default at `0x140b794c7`. The y field is the z coordinate on the island.
+3. Mode 1 is the header. The reader takes x as the page width at
+   `0x140b6d51a` and initializes all pages to the default u16 at
+   `0x140b6d528..55e`. A missing page therefore retains that word.
+   Mode 2 sets one page's constant word at `0x140b6daa3`. Mode 3 copies
+   the values at `0x140b6dc34`. Mode 0 exits at `0x140b6d50c`.
+   For native pages the comparison `41 83 FD 10` at `0x140b6dbe5`
+   gives width B = 16, read from the installed program. The shifts at
+   `0x140b6dbeb..bfd` select page (x / B, y / B) in integer tile units.
+   All sampled origins are aligned. At local column i and row j, source
+   word j * B + i goes to island index (y+j) * side + x+i. The footprint
+   lookup `0x140b1e145..158` reads that u16 or the page constant.
+4. The reader verifies square dimensions and actual height and river
+   lengths before expanding pages. It rejects malformed payloads,
+   repeated origins, missing end markers, unaligned or out-of-range
+   pages and unknown modes. **UNKNOWN** for non-native widths, partial
+   edge pages and non-square layouts. No changes to Anno 117.
+
+### Installed checks
+
+The independent Rust probe keyed raw pages by their origin, then looked
+up each tile without expanding a flat grid. Compare with `cargo test
+--offline -p anno_files build_area_1800 -- --include-ignored` and the
+installed Anno 1800 folder in ANNO_1800. Each map had one header with
+zero default, one terminator and every page present. Height maps had
+(2 * side + 1) squared signed words and river grids side squared bits.
+The last column restricts the land count to x > z to detect transposition.
+
+| Colony01 | Side | Constant pages | Values pages | Area passes | After height | River bits | Land | Land x > z |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| l_01_river_01 | 320 | 110 | 290 | 33409 | 26349 | 3023 | 23778 | 4553 |
+| l_03_river_01 | 384 | 102 | 474 | 34255 | 28255 | 3306 | 25124 | 13843 |
+| l_05 | 320 | 319 | 81 | 35023 | 28004 | 0 | 28004 | 14785 |
+| DLC12 l_07 | 320 | 75 | 325 | 25279 | 20881 | 0 | 20881 | 6139 |
+| DLC12 s_05 | 192 | 8 | 136 | 7665 | 5260 | 0 | 5260 | 1486 |
+
+Synthetic tests cover omitted pages with a nonzero header default,
+omitted coordinates, ordering, malformed records and explicit dense mode.
+The two Moderate dense cases above remain separate regression tests.
