@@ -1107,6 +1107,18 @@ other document were left untouched.
    unique). The error path at `0x14040b425` names `Error writing to %ls`.
    This establishes a text link only. No download mechanism was verified.
    The viewer does not use that string to detect archives.
+
+   **Viewer installed-list correction.** Files (Codex desktop, Astra, Extra
+   High), 2027-01-02. The difference described above applies to the earlier
+   viewer. `mods_on::every` and installed dependency suggestions now exclude
+   loose Anno 117 ZIP candidates before opening them, including archives under
+   an ordinary collection. They report each omission. `mods::read` still accepts
+   an explicit archive or folder. An installed parent with its own data plus
+   a child ZIP exposes a second issue. The old `--mods all` and installed-name
+   paths passed only the parent path through `modded::laid` and `mods::wants`.
+   `Game::opens` then used the explicit reader, which also finds that child.
+   The installed-program test `installed_zip_candidates_and_explicit_previews`
+   reproduces both results with scratch fixtures.
 5. **Game-folder `modinfo.json` at the top of the game folder:** the installed game folder does contain `modinfo.json` (213 bytes, read today): `{ "Anno": 7, "ModID": "anno-117-pax-romana", "Version": "1.0.0", "ModName": {"English": "anno-117-pax-romana"}, "Category": {"English": "Misc"}, "Description": {"English": ""} }` — note it declares `"Anno": 7`, not 8, and its ModID is the game's product id. `0x1404023a0` only joins the Documents mods path with `mod-loader.log`; the readable loader strings `"{}: modinfo.json: {}"` / `"modinfo.json"` belong to `0x14044ba70`/`0x14044ce80`/`0x14045eba0` (per-mod file under `mods/<mod>/modinfo.json`); the `"modinfo.json"` text at `0x14544259a` is the tail of the error message `... Expected "Anno": 8 in modinfo.json` (`0x145442560`), referenced by the 86 KB function `0x147fc16f6` (protected/not understood). No readable loader code reads `<game>/modinfo.json`; its purpose is UNKNOWN / NOT FOUND in readable exe (likely packaging/mod-manager metadata; an old schema `Anno 7` gameplay mod cannot be the loader's own root since the loader requires 8).
 
 ### (b) `modinfo.json` every field read (`0x14045d2e0`; called from `0x14044ce80` on each mod record)
