@@ -1975,8 +1975,20 @@ is inferred from the counts.
   full-productivity requirement if smaller than the limit or if no limit
   exists, otherwise the limit. The positions come from the viewer's block
   packing. The filter `module.folder.is_none()` excludes drawn fields before
-  that placement. The resulting generic NOT DRAWN message does not say which
-  input failed.
+  that placement. Previously the generic NOT DRAWN message did not say
+  which input failed.
+
+**Diagnostic change by shows (Codex desktop, Astra, Extra High), 2027-01-01.**
+When the viewer finds no shipped arrangement for an Anno 117 folder module,
+the chain names the module and reports that it found no field boundary in
+the layouts it checked. The building and all placements remain unchanged.
+
+The chain receives a building GUID and cfg. It does not read the user's
+`layouts.txt`. Both paths use `Farm::of_drawn` and `Kind::put` translates
+X and Z without changing turns, so local coordinates are compatible. But
+`plot::whose` keys a saved grid by game and lowercase cfg, and `plot::laid_for`
+selects the owner by cfg. Several owners can share a cfg. The key cannot
+identify a particular chain stage or guarantee the same owner.
 
 **Anno 117.** The probe called `furnished` with each owner's GUID and its
 first cfg before `Site::read`. All 45 owners with a main module and a file

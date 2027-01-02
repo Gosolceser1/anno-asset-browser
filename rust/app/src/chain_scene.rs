@@ -10,7 +10,7 @@ use std::collections::{BTreeSet, HashMap};
 use anno_effects::chain_ride::{Ride, Stop};
 use anno_files::cfg::Place;
 use anno_files::field_looks::FieldLooks;
-use anno_files::game::Game;
+use anno_files::game::{Game, Which};
 use anno_files::helps::Added;
 use anno_files::layouts::{Layout, Layouts};
 use anno_files::markers::{BUILDS, Markers};
@@ -281,6 +281,16 @@ fn built(most: Option<u32>, for_full: Option<u32>) -> Option<(u32, &'static str)
     best.or(most.map(|own| (own, "the most that the game allows")))
 }
 
+/// Only used after the chain found no shipped arrangement for this building.
+fn missing_module(which: Which, module: &Module) -> String {
+    let why = if which == Which::Anno117 && module.folder.is_some() {
+        "no field boundary found in the layouts checked for this chain"
+    } else {
+        "no ground, no file or no number of its own"
+    };
+    format!("NOT DRAWN: {}: {why}", module.name)
+}
+
 /// One building with what is built for it, and what is to be said of that.
 fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<String>), String> {
     let owners = shelf.modules()?;
@@ -305,7 +315,7 @@ fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<St
         let taken = taken.and_then(|markers| Ground::of(&markers, Some(BUILDS), &own));
         let taken = taken.filter(|own| own.size().iter().all(|own| *own > 0.0));
         let (Some(taken), Some((many, why))) = (taken, built(limit, for_full)) else {
-            said.push(format!("NOT DRAWN: {name}: no ground, no file or no number of its own"));
+            said.push(missing_module(shelf.which(), module));
             continue;
         };
         said.push(format!("{many} x {name}, {why}; their places are ours"));
@@ -645,6 +655,51 @@ mod tests {
             assert_eq!(many(Some(6), full), Some(6));
         }
         assert_eq!([many(None, None), many(None, Some(0))], [None; 2]);
+    }
+
+    #[test]
+    fn only_a_drawn_module_in_117_needs_a_field_boundary() {
+        let mut module = Module { name: "crop".into(), ..Module::default() };
+        let original = "NOT DRAWN: crop: no ground, no file or no number of its own";
+        assert_eq!(missing_module(Which::Anno117, &module), original);
+        assert_eq!(missing_module(Which::Anno1800, &module), original);
+        module.folder = Some("pieces".into());
+        assert_eq!(missing_module(Which::Anno1800, &module), original);
+        assert_eq!(
+            missing_module(Which::Anno117, &module),
+            "NOT DRAWN: crop: no field boundary found in the layouts checked for this chain"
+        );
+    }
+
+    #[test]
+    #[ignore = "needs both installed games: ANNO_GAMES"]
+    fn only_drawn_fields_without_a_layout_report_a_missing_boundary() {
+        let mut tested = BTreeSet::new();
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(Path::new(folder)).unwrap();
+            let owners = shelf.modules().unwrap();
+            // Roman Celtic grapes, Greco Roman wheat, Roman wheat and camels.
+            // Anno 1800 grain has individual modules, potato has a shipped stamp.
+            let cases = match shelf.which() {
+                Which::Anno117 => &[(23723, 0), (152143, 0), (2693, 48), (152012, 3)][..],
+                Which::Anno1800 => &[(1010262, 144), (1010265, 72)][..],
+            };
+            for &(guid, count) in cases {
+                let cfg = &owners.numbered(guid).unwrap().files[0];
+                let (stands, notes) = furnished(&shelf, guid, cfg).unwrap();
+                assert_eq!(stands.len(), count + 1, "{guid}: {notes:?}");
+                assert_eq!(&stands[0].cfg, cfg);
+                let missing = notes.iter().filter(|line| line.starts_with("NOT DRAWN:"));
+                let missing: Vec<_> = missing.collect();
+                assert_eq!(missing.len(), usize::from(count == 0), "{guid}: {notes:?}");
+                if count == 0 {
+                    assert!(missing[0].contains("no field boundary found"));
+                }
+                println!("FARM {guid} {count} modules: {notes:?}");
+                tested.insert(guid);
+            }
+        }
+        assert_eq!(tested.len(), 6);
     }
 
     /// ANNO_GAMES: both. Every building of Anno 1800 that says with how many modules it is at its best.
