@@ -1034,9 +1034,44 @@ tag occurs in the templates. The Polygon default in properties.xml supplies
 AutoFillMaxArea = 144. The reader calls at `0x14276f5ed` (`E8 5E 0D C9 FD`,
 boolean +0x2e) and `0x14276f613` (`E8 68 2B C9 FD`, integer +0x30) can be
 found by those tag names. Neither supplies an origin, outline or orientation
-for `chain_scene::furnished`. The runtime fill operation remains UNKNOWN.
+for `chain_scene::furnished`. The first runtime consumer is below.
 For all 19 owners the manual path produced scene inputs with the base
 choice and ten dry alternatives. All 583 crop and 68 fence stands had files.
+
+**AutoFill consumer, confirmed 2027-01-01 by drawing (Codex desktop,
+Astra, Extra High, user label).** The placement tool supplies a point.
+This branch grows a set from that point. It needs no complete input polygon
+and supplies no farm layout from an asset alone. Unused by
+`rust/app/src/chain_scene.rs`, where an absent layout gives no such point.
+
+1. `0x14351139f` (`E8 BC D5 FF FF`) calls the placement routine with tool
+   state and a position. It looks up the asset from tool +8 and asks for
+   Polygon at `0x14350ea10` (getter constant 426 at `0x14c55290f` (protected part),
+   `B8 AA 01 00 00`). At `0x14350ea1d` (`80 78 2E 00`), zero
+   AutoFillEnabled clears the eligibility flag. Additional checks can also
+   clear it. At `0x14350eb63` (`45 84 E4`) a clear flag skips the fill call.
+2. On the enabled path `0x14350ea3a` reads Polygon +0x30. The signed
+   limit is min(AutoFillMaxArea, 500) (`41 BF F4 01 00 00` then
+   `44 0F 4C F8` at `0x14350ea5c–65`). The tool's stored X,Z floats at
+   +0x44,+0x4c go to the point packer at `0x14350ea92` (`E8 19 C1 F9 FE`).
+   The call at `0x14350ebf1` (`E8 1A 6B D6 FE`) inserts that key into the
+   local set at stack base +0x360. A separate search box around the supplied
+   position uses (x−20,z−20,x+20,z+20), with x,z truncated to integer grid
+   coordinates and 20 from the displacements at `0x14350eb96–a4`
+   (`8D 43 EC`, `83 6D 34 14`, `83 45 38 14`, `83 45 3C 14`).
+3. `0x14350ec2f` (`E8 2C 22 02 00`) passes the set, limit and box to
+   the fill wrapper. `0x14353107e` (`E8 ED C8 D3 FE`) passes them on to
+   the search. After a candidate passes its predicate, `0x14226dc6e`
+   (`49 39 45 10`) compares the set size with the sign-extended limit.
+   Equality returns false via `0x14226dedd` (`40 32 FF`) before insertion
+   at `0x14226dc83` (`E8 88 7A 00 00`). The normal exit tests for a
+   nonempty set at `0x14226dee2` (`49 83 7D 10 00`). Thus 144 limits a
+   count of keys. It does not establish side lengths or how many whole tiles
+   those keys represent.
+
+UNKNOWN: the complete eligibility and candidate predicates, how filled keys
+become final boundaries and whether another tool supplies an automatic
+placement for any of the 19 farms. No claim that these farms enable this path.
 
 ### Earlier D13 details
 
@@ -1203,7 +1238,8 @@ building here, as Anno 1800 has it. **[Job 171, confirmed 2026-12-29: re-read 0x
 5. Step 3 once more, when step 4 took something away (`0x142c779a8`).
 
 **Not used, and not built:** the slanted rectangle; the ground (water, slope, fertile soil: `0x14352e250`), for the scene of the viewer has none; the click
-without pulling, which fills a gap up to `AutoFillMaxArea` by itself (`0x143530e60`, read only in part); what a click on a field that is there does to it.
+without pulling (see **AutoFill consumer** above for the point and count limit,
+confirmed 2027-01-01 by drawing, Codex desktop, Astra, Extra High); what a click on a field that is there does to it.
 Right-click takes away the whole field that was drawn in one go: **ours**.
 
 **UNKNOWN, not followed:** slot 20 of mode 0 (`0x1434fd460`, goes on to `0x14f905140`) and slot 0 (`0x14f903290`): the code there is scrambled and `short`
