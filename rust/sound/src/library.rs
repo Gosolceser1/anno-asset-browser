@@ -84,9 +84,6 @@ pub struct Somebody {
     pub who: usize,
 }
 
-/// So many objects of a scene are heard. A choice of the viewer, no rule of the games.
-const OF_SCENE: usize = 4;
-
 /// What of an object is on show.
 #[derive(Clone, Debug, Default)]
 pub struct Asked {
@@ -480,7 +477,7 @@ impl Library {
         found
     }
 
-    /// Of a scene its first objects, each as it sounds alone. *around*: where and when that is.
+    /// Every object contributes its own sounds, apart from loops already gathered into clusters.
     pub fn sets(self: &Arc<Self>, asked: &[Asked], around: &Around) -> Set {
         let mut all = Set::default();
         let gathered = self.gathered(asked, around, &mut all);
@@ -491,15 +488,9 @@ impl Library {
             self.surrounds(asked, around, &mut own);
             return own;
         }
-        let first = asked.iter().take(OF_SCENE);
-        first.for_each(|own| all.takes(self.set_without(own, around, &gathered)));
-        let silent = asked.iter().skip(OF_SCENE);
-        let told = |own: &Asked| {
-            let but =
-                if gathered.is_empty() { "" } else { ", but for what sounds as one with others" };
-            format!("{}: silent (a scene plays the first {OF_SCENE} assets{but})", own.cfg)
-        };
-        all.notes.extend(silent.map(told));
+        for own in asked {
+            all.takes(self.set_without(own, around, &gathered));
+        }
         self.murmurs(asked, around, &mut all);
         self.surrounds(asked, around, &mut all);
         all
@@ -708,6 +699,32 @@ mod tests {
     use crate::curves::{self, Drives};
     use crate::shape::{drawn, shape};
     use anno_files::clock::{Part, Period};
+
+    #[test]
+    #[ignore = "reads installed Anno 1800 sound banks via ANNO_1800"]
+    fn the_power_plant_contributes_after_four_other_buildings() {
+        let folder = std::env::var("ANNO_1800").unwrap();
+        let library = Arc::new(Library::open(Path::new(&folder)).unwrap());
+        let buildings = [
+            "production/heavy_10/heavy_10",
+            "special/harbor_14/harbor_14_01",
+            "special/harbor_15/harbor_15",
+            "special/harbor_14/harbor_14_02",
+            "public/electricity_01/electricity_01",
+        ];
+        let asked = buildings.map(|file| Asked {
+            cfg: format!("data/graphics/buildings/{file}.cfg"),
+            ..Default::default()
+        });
+        let around = Around::default();
+        let alone = library.sets(&asked[4..], &around);
+        let before = library.sets(&asked[..4], &around);
+        let together = library.sets(&asked, &around);
+        let unique: Vec<_> = alone.names.iter().filter(|n| !before.names.contains(n)).collect();
+        println!("Power plant events {unique:?}");
+        assert!(!unique.is_empty());
+        assert!(unique.iter().all(|n| together.names.contains(n)));
+    }
 
     /// The middle of each part of the day.
     fn periods() -> [Period; 4] {
