@@ -1445,6 +1445,37 @@ and its +0x24 (quality) to +0x31C; a level beyond the list changes nothing. The 
 
 #### 3.9.4 Shader — `SHADER_QUALITY` define
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-02. Installed Anno 1800
+main assets.xml `[Options Shader]`, English headline 10222 Shader Quality, infotip
+501607 and restart 1. Three values Low, Medium, High.
+
+1. The upper bound is 2 at `0x141c35845`. The signed clamp at `0x141c358af–b8`
+   applies to input +0x28. A change at +0x68 sets bit 0x100 at `0x141c35905–0b`
+   before the store at `0x141c3597b`. The test at `0x141e9867a` reads this bit.
+   Both named define values go through the same helper at `0x141e98741` and
+   `0x141e987a3`. At `0x141e98777–86` the shift count uses an unsigned minimum.
+   These valid levels emit sample counts 1, 2 and 4.
+2. Installed data1.rda `data/shaders/include/defines.fxh` lines 54–55 and 364–380
+   force one sample without ENABLE_SHADER_AA and supply offsets in pixel units.
+   Low samples the centre. Medium uses (0.25,0.25) and (−0.25,−0.25). High uses
+   (−0.125,−0.375), (0.375,−0.125), (−0.375,0.125) and (0.125,0.375).
+   `model_common.fxh` lines 402–448 form each UV offset as x·DdX + y·DdY
+   and divide gloss and glow sums by the count.
+3. WRONG below to call the resolved normal the mean of all normals.
+   `functions.fxh::ResolveShaderAANormal` lines 782–818 return the single
+   normal unchanged for one sample. Otherwise let lo and hi be component-wise
+   minima and maxima of the tangent-space normals. The output is
+   `normalize(hi + lo)`. With d = (hi − lo)/2, gloss becomes
+   `min(gloss, 1 − abs((d.x+d.y+d.z)/3)^0.4)`.
+4. `rust/files/src/smooth_shine.rs::count_1800` reads the two immediates,
+   using the maximum when the level is absent. `surface_rules.rs` loads the
+   result. `rust/app/src/shown.rs` binds the settings through `anno_render`.
+   `looks.rs` sets u_shine per surface. `shaders/scene.frag` lines 2214–2250
+   implement the extrema formula and apply the gloss bound for normal-alpha
+   gloss. Confirmed the separate Medium-or-higher guards in installed
+   `functions_shadow.fxh:14` and `functions_pbr_lighting.fxh:108`.
+   Other shader families, effective material coverage and GPU output remain open.
+
 `0x141e98723 MOV EBX,dword ptr [RAX + 0x68]` (`RAX = [0x1462bc5e8]`) in `BuildShaderDefines`;
 `0x141e98726 LEA RDX,[0x14520be90]` = `"SHADER_QUALITY"`, `0x141e98737 MOV R8D,EBX`, `0x141e98741 CALL
 0x141e997c0` (`_itoa_s(v, buf, 0x32, 10)`), `0x141e9874b CALL 0x14004f180` (emit). Its effect is what
@@ -2457,6 +2488,13 @@ enginesettings LODDistances`; when the chosen level has no mesh page it falls ba
 level and prints that.
 
 ### 6.4 Per-row viewer status
+
+**Historical C# viewer.** Files (Codex desktop, Astra, Extra High), 2027-01-02.
+The C# rows and proposed fixes in §§6.4–6.5 describe the former viewer. For this
+repository use the Rust snapshot at §6.5.1 and the later individual checks in
+§§3.3–3.9. In particular, the current Rust viewer reads more than the six settings
+in the old Graphics Quality row. Verified consumer paths and gaps are recorded
+separately for each control. No complete preset or rendering parity claim.
 
 | menu row | status | where the viewer does it | what is missing / reason |
 |---|---|---|---|
