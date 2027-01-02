@@ -65,6 +65,14 @@ pub struct Outside {
     reached: Option<Arc<Reached>>,
 }
 
+/// Only the selected game has this source. A catalogue entry can still belong to the base game.
+pub(super) fn source(own: Option<&Outside>, which: Option<Which>) -> Option<(String, String)> {
+    let own = own.filter(|own| Some(own.which) == which)?;
+    let path = own.from.display().to_string();
+    let name = own.from.file_name().unwrap_or(own.from.as_os_str()).to_string_lossy();
+    Some((format!("Source · {name}"), path))
+}
+
 /// "From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere".
 /// Both numbers: a mod whose .cfg uses only files of the game names none of its own.
 fn line(brings: usize, named: &Reached) -> String {
@@ -505,6 +513,34 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_source_names_the_selection_only_for_its_game() {
+        for which in [Which::Anno1800, Which::Anno117] {
+            for name in ["[Content] Quays", "Quays.zip", "quay.cfg"] {
+                let from = Path::new("mods").join(name);
+                let path = from.display().to_string();
+                let own = Outside {
+                    which,
+                    from,
+                    opens: Some("data/another.cfg".into()),
+                    has_area: false,
+                    is_alone: false,
+                    is_read: true,
+                    said: Vec::new(),
+                    brings: 0,
+                    reached: None,
+                };
+                assert_eq!(
+                    source(Some(&own), Some(which)),
+                    Some((format!("Source · {name}"), path))
+                );
+                assert_eq!(source(Some(&own), Some(other(which))), None);
+                assert_eq!(source(Some(&own), None), None);
+                assert_eq!(source(None, Some(which)), None);
+            }
+        }
+    }
 
     #[test]
     fn a_mod_of_settings_says_what_it_changes() {

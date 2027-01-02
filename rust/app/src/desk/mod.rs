@@ -1414,6 +1414,14 @@ fn list_width(wide: i32) -> i32 {
     (wide as f32 * 0.28).clamp(386.0, 760.0) as i32
 }
 
+fn source_row(line: &mut bars::Line<'_>, title: &str, path: &str, color: u32) {
+    line.end(Kind::Button, "Back to game", Some(Does::Outside(outside::Act::Back)));
+    let label = Kind::Label(Font::Usual, color, Side::Left);
+    let (top, left) = (line.top, line.left);
+    let place = Rect { left, top, right: line.right - 6, bottom: top + line.letters.high };
+    line.parts.push(Part::new(place, label, title, None).hinted(path));
+}
+
 impl State {
     fn theme(&self) -> &'static Theme {
         &THEMES[self.now.get().theme]
@@ -2384,6 +2392,12 @@ impl State {
         parts.push(Part::new(rule, Kind::Fill(theme.line), "", None));
         let (left, right, high) = (whole.left + 8, whole.right - 8, letters.high);
         let mut line = bars::Line { parts, letters, left, right, top: whole.top + 7 };
+        let source = outside::source(self.outside.borrow().as_ref(), self.which.get());
+        if let Some((title, path)) = &source {
+            source_row(&mut line, title, path, theme.text);
+            line.top += high + 4;
+            line.right = right;
+        }
         let shut = line.letters(2, 22);
         line.end_wide(Kind::Button, "×", Some(Does::List), shut);
         if let Some(own) = line.parts.last_mut() {
@@ -2399,7 +2413,8 @@ impl State {
             let own = built.iter().find(|own| Some(own.0) == which);
             build_menu::waits(which, own.map(|own| &own.1)).into()
         } else if is_there || !self.list.is_empty() {
-            self.list.counted()
+            let count = self.list.counted();
+            if source.is_some() { format!("Catalog · {count}") } else { count }
         } else if is_unread {
             "the game's files could not be read".into()
         } else {
@@ -2409,7 +2424,12 @@ impl State {
                 |(_, done, all)| format!("reading the game's files: {done} of {all}…"),
             )
         };
-        line.put(Kind::Label(Font::Usual, theme.soft, Side::Left), &says, None);
+        let label = Kind::Label(Font::Usual, theme.soft, Side::Left);
+        if source.is_some() {
+            line.put_wide(label, &says, None, line.right - line.left - 4);
+        } else {
+            line.put(label, &says, None);
+        }
         line.top += high + 6;
         (line.left, line.right) = (left, right);
         if !self.asked().is_empty() {
@@ -5667,6 +5687,30 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_sources_leave_the_return_button_clear_at_the_narrowest_width() {
+        let right = list_width(1060) - 8;
+        let title = format!("Source · {}", "very long folder ".repeat(10));
+        let path = format!("mods/{title}");
+        for dpi in [96, 144] {
+            for larger in [false, true] {
+                let letters = Letters::new(dpi, larger);
+                let mut parts = Vec::new();
+                let mut row =
+                    bars::Line { parts: &mut parts, letters: &letters, left: 8, right, top: 0 };
+                source_row(&mut row, &title, &path, 0);
+                parts.iter_mut().for_each(|own| own.fits(&letters));
+                let [back, source] = &parts[..] else { panic!("missing source row") };
+                assert_eq!(back.does, Some(Does::Outside(outside::Act::Back)));
+                assert_eq!(back.place.right, right);
+                assert!(source.place.right < back.place.left);
+                assert!(source.text.starts_with("Source"));
+                assert!(source.text.ends_with('…'));
+                assert_eq!(source.hint.as_deref(), Some(path.as_str()));
+            }
+        }
+    }
 
     #[test]
     fn random_shows_require_a_saved_opt_in_for_every_launch_mode() {
