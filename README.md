@@ -59,8 +59,10 @@ What changed in each version: [the change log](rust/app/CHANGELOG.md).
 Daylight keeps moving at 0.1× speed in both games.
 In the source build, painted trees reach the 3D scene and the ground extends
 under work areas. Anno 1800 roads keep generated trees off their tiles even without carts.
-Newly placed woodcutters grow trees over time. Try another island's ground from View.
-Larger scenes can play sounds beyond
+Newly placed woodcutters grow trees over time. Anno 1800 chains with working
+woods open with them visible. Build mode keeps the rail connections you draw
+when you save and reopen a scene. Train dispatch is still missing.
+Try another island's ground from View. Larger scenes can play sounds beyond
 the fourth building. If audio output fails, toggle Play sounds to retry.
 The source build also reads PNG transparency keys. The [benchmark guide](tools/dev/README.md)
 explains how this affects picture comparisons after v0.0.20.

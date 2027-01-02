@@ -13,15 +13,22 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Added
 - With terrain visible, choose View > Use another island's ground to try a
   different island in the same region. Turn it off to return to the first.
+- The log now reports missing island tint pages and names the first file
+  that could not be read.
 
 ### Changed
 - In Anno 1800 Build mode, a newly placed woodcutter now starts with clear
   ground. Trees appear as time passes. Saving the scene keeps their age.
+- Anno 1800 production chains with working woods open with the trees
+  visible. Switch them off or on under View > Work area and trees.
 - When an Anno 117 production chain cannot find a matching field boundary,
   the log now names the field module and explains why the crop is missing.
 
 ### Fixed
 - The Anno 1800 work grid follows the building in your hand as you move it.
+- In Anno 1800 Build mode, tracks drawn to a matching entrance continue
+  inside the building. Separate parallel tracks keep their connections
+  when moved, rotated or saved. Drag across existing rails to join them.
 - Buildings after the fourth can contribute their own sounds to a scene.
 - If sound output fails, the viewer reports the failure. Turn Play sounds
   off and back on to retry without reopening the scene.
