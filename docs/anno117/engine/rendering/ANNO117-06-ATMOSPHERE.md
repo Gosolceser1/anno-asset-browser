@@ -862,6 +862,8 @@ sequence and a resolved number. Otherwise Winter and Bloom disappear before
 Phases::playing can look anything up. **UNKNOWN** here are the effective runtime
 parent for each phase, any further template or mod overrides, all vector merge modes,
 the complete curve calculation and the material pass. No viewer or build run.
+Update by Drawing (Codex desktop, Astra, Extra High), 2027-01-01. For the
+three installed phase inputs, see D317 effective owner below.
 
 ### D317 phase source and transition input, Anno 117
 
@@ -935,6 +937,97 @@ for rust/render, identify the writer of the factory owner's +0x40 pointer and
 the property 1053 registration on each candidate at read time, including
 the case of no match. Those targets remain UNKNOWN for Eruption, Winter and
 Bloom. No new archive extraction, live phase or material pass check.
+
+### D317 effective owner and omitted strengths for the three shipped ash phases
+
+Drawing (Codex desktop, Astra, Extra High), confirmed 2027-01-01. PROVEN for the
+unmodified export path below. This resolves the +0x40 writer and property 1053
+question above for the successful XML load. The runtime property object used
+as a parent is independent of which phase previously ran in the simulation.
+
+1. **Defaults owner D.** Find the loader by `data/base/config/export/properties.xml`
+   and `templates.xml` at `0x142a3292d` and `0x142a3293f`. It saves data B
+   at loader+0x40 (`0x142a327c3`). At `0x142a326d0–6eb` it constructs D at
+   B+0x148 with a null parent and vtable `0x145687a00`. At `0x142a3272c`
+   (`49 89 B6 A8 01 00 00`) it saves D at B+0x1a8, i.e. template map+0x18.
+   See [kind 0 dispatch](../data-loading-speed.md) for the path to D's slot 1.
+   In the protected part `0x14c8c140d–143c` loops over keys 0 to 1056, calls
+   the property factory with D and that key and inserts the result at D+8.
+   Find `Properties` just after `81 FE 21 04 00 00 7C D2`. The call at
+   `0x14c8c1474` (protected part) enters `0x142a308e0`, which routes
+   `DefaultContainerValues` at `0x142a3099d` and `DefaultValues` at
+   `0x142a309e8`. These are different input trees.
+2. **Why 1053.** In `0x1429d2100` the name map at `0x1472eef20` is filled
+   from `0x14568f7e0` (load at `0x1429d2163`). The ordinal starts at zero,
+   is stored at map node+0x40 and advances once per 16-byte entry up to
+   `cmp esi,421h` (`0x1429d2151/0x1429d21dd/0x1429d2389–23a0`).
+   `117 text VolcanoPhase` finds the 12-byte name at `0x14563f1e0`.
+   Table row 1053 at `0x1456939b0` points there. The factory at
+   `0x1429c8720` first looks up a property at owner+8. On a miss it uses
+   RVA table `0x1429d1070` (`8B 8C 82 70 10 9D 02` at `0x1429c87ac`).
+   Entry 1053 at `0x1429d20e4` has bytes `72 0f 9d 02` and selects the
+   0x268-byte phase allocation at `0x1429d0f72`. The constructor at
+   `0x142bceb90` receives this owner at `0x1429d0f86` and sets phase+8.
+   The tables' node+0x40 and the owner's +0x40 are different fields.
+3. **Template T.** The Templates reader calls `0x142a30e90` with B+0x190
+   at `0x142a2e936`. The recursive call at `0x142a30f77` preserves the map.
+   At `0x142a30fac–fc3` the constructor takes map+0x18's D and copy flag
+   zero. The store `48 89 71 40` at `0x1429c76df` sets T+0x40 to D
+   **before** the copy-flag check at `0x1429c774c–74f`. The vtable
+   `0x1456879b0` slot 1 reads Name and Properties (`0x142a30c7e–cca`)
+   using `0x1429d24d0`. In this reader the found ordinal at `0x1429d25f7`
+   goes into the factory at `0x1429d2601`. The returned pointer goes into
+   the owner's map at `0x1429d261d–622` before reading the node via slot 1
+   at `0x1429d2656`. Installed templates.xml lines 26385–26399 declare
+   VolcanoPhase in Properties, with only FadeInNextPhaseWhenTimeLeft = 10000
+   under EnvironmentSettings. At `0x142a31117` the named map node receives T.
+4. **Phase asset A.** In `0x142a2d5f0` find Template before BaseAssetGUID.
+   The map search at `0x142a2d682` returns the node's +0x40 (`0x142a30e6d`).
+   A hit jumps at `0x142a2d699` past base lookup. The call at `0x142a2d923`
+   builds A with T and copy flag 1, using the same +0x40 store. During the
+   property copy, `0x1429c7c10–c33` passes A to slot 8, then inserts the copy
+   under the original ordinal. For the phase this is `0x142bd1aa0` in table
+   `0x1456a3930`, which forwards A to the phase constructor. The Values call
+   at `0x142a2d98d` uses `0x145687af0` slot 1, the same overlay reader as T.
+   Thus the first 1053 lookup at `0x142bd1a41` finds T's phase for A and
+   D's phase for T. The second probe is unnecessary in these cases. The
+   getter at `0x142a2cea3–eb8` loads `B8 1D 04 00 00` and searches owner+8.
+5. **Ash defaults.** Confirmed the constructor, settings and missing-float
+   paths above. D's constructor initializes phase+0x88 at `0x142bcebfd`.
+   Find `BA 28 00 00 00 41 B8 03 00 00 00` at `0x142bcc2db`. It makes
+   three 0x28-byte records with `0x142bcbbf0` (zero scalar fields and empty
+   vector) and runs the shared initializer at `0x142bcc2ef`. In the defaults
+   registrar `0x1429da511–534` uses the same VolcanoPhase name row. The
+   EnvironmentSettings gate at `0x142bce6d9–0x142bce70a` and EnvironmentEffect gate
+   at `0x142bcd383–3a7` must be reached for a shared effect override.
+   Installed properties.xml lines 10657–10695 have neither environment
+   subtree under VolcanoPhase. The template does not override ash either.
+   In `0x142bcf1b0`, the selection at `0x142bcf1f5` supplies parent+0x88 at
+   `0x142bcfe6f`, copied before the XML overlay. At `0x142bcca36–ad1`,
+   `0x145659a30` selects the name AshDensity. Missing floats retain the
+   seeded values. With no VectorElement, `0x142bcbe2a` takes the default
+   point branch. Both append routes at `0x142bcc0e8–0x142bcc10b` initialize the
+   point before `0x142bcc11b` reads its fields. Thus an omitted strength
+   in these **installed inputs** resolves to zero. There is no general
+   instruction to turn a missing field into zero.
+
+Reproduce with `117 asset <GUID> --only VolcanoPhase` for each row plus the
+installed export templates and properties. Times below are raw file values.
+All three are active with maximum 1. All points use absolute time and omit
+AtPhasePercentage. A star marks a resolved omission in the ash inputs.
+
+| Phase | Start | End | (AtPhaseTime, Strength) | FadeInNextPhaseWhenTimeLeft |
+|---|---:|---:|---|---:|
+| Eruption 144837 | 0\* | 0.4 | (330000, 0\*), (480000, 0.4) | 20000 own |
+| Winter 145212 | 0.4 | 1 | (420000, 1) | 10000 template |
+| Bloom 145213 | 1 | 0\* | (60000, 0\*) | 10000 template |
+
+**Viewer MISSING.** These addresses are not used by `rust/files/src/phases.rs`.
+Keep authored omissions distinguishable through overlay resolution, identify
+ash by GUID before the sequence check and scope the reader to EnvironmentEffect
+then AshDensity. For example Bloom's next point with percentage 0.08 belongs
+to RainDensity. UNKNOWN for mods, other vector modes, active phase pairing,
+curve and pass integration. No live or visual claim.
 
 ### D317 curve inputs and transition order, Anno 117
 
