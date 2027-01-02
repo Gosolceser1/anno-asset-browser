@@ -588,7 +588,7 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
 
     use anno_files::helps::Added;
     use anno_files::whole_chain::Chains;
@@ -757,56 +757,82 @@ mod tests {
     fn cotton_fabric_shows_the_huts_growing_wood_and_keeps_roads_free() {
         let shelf = Shelf::read(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
         let chains = Chains::read(&shelf.game).unwrap();
+        for added in [Added::default(), Added { module: true, fertilizer: true, power: true }] {
+            let (scene, streets) = with_streets(&shelf, &chains, 124742, added).unwrap();
+            cotton_growth(&shelf, &scene, &streets, added);
+        }
+    }
+
+    pub(crate) fn cotton_growth(
+        shelf: &Shelf,
+        scene: &crate::chain_scene::Whole,
+        streets: &Tiles,
+        added: Added,
+    ) {
         let areas = shelf.areas().unwrap();
         let hut = areas.all.iter().find(|own| own.guid == 1010266).unwrap();
         assert_eq!(hut.radius, 9.0);
-        for added in [Added::default(), Added { module: true, fertilizer: true, power: true }] {
-            let (scene, streets) = with_streets(&shelf, &chains, 124742, added).unwrap();
-            assert_eq!(chain_area(&shelf, &scene.stands), Some(true));
-            let mut all: Vec<_> =
-                scene.stands.iter().cloned().map(|s| (s, Opening::default())).collect();
-            let at = all.iter().position(|(s, _)| hut.files.contains(&s.cfg)).unwrap();
-            let actors = in_scene(&shelf, &mut all, &streets, &[], &scene.goes);
-            let (stand, opening) = &all[at];
-            let road = laid_on(shelf.game.which, &streets, |guid| match shelf.streets()? {
-                Streets::Anno1800(own) => own.blocks_work_area(guid),
-                Streets::Anno117(_) => None,
-            });
-            let places = opening
-                .mounts
-                .iter()
-                .map(|own| {
-                    let [x, _, z] = own.place.position;
-                    let point = there(stand, [x, z]);
-                    assert!(!road(point), "{point:?} on street");
-                    point.map(f64::to_bits)
-                })
-                .collect::<BTreeSet<_>>();
-            let mut grows = 0;
-            for seconds in [0., 60., 171., 359.] {
-                let mut up = 0;
-                let mut growing = 0;
-                for life in opening.lives.values() {
-                    let pose = life.stands(seconds);
-                    if pose != crate::figure::GONE {
-                        up += 1;
-                        if life.stands(seconds + 1.)[5] > pose[5] {
-                            growing += 1;
-                        }
+        assert_eq!(chain_area(shelf, &scene.stands), Some(true));
+        let mut all: Vec<_> =
+            scene.stands.iter().cloned().map(|s| (s, Opening::default())).collect();
+        let at = all.iter().position(|(s, _)| hut.files.contains(&s.cfg)).unwrap();
+        let actors = in_scene(shelf, &mut all, streets, &[], &scene.goes);
+        let (stand, opening) = &all[at];
+        let work = Fells::of(&shelf.game, areas, at, stand).unwrap();
+        let road = laid_on(shelf.game.which, streets, |guid| match shelf.streets()? {
+            Streets::Anno1800(own) => own.blocks_work_area(guid),
+            Streets::Anno117(_) => None,
+        });
+        let places = opening
+            .mounts
+            .iter()
+            .map(|own| {
+                let [x, _, z] = own.place.position;
+                let point = there(stand, [x, z]);
+                assert!(!road(point), "{point:?} on street");
+                point.map(f64::to_bits)
+            })
+            .collect::<BTreeSet<_>>();
+        let mut grows = 0;
+        for seconds in [0., 60., 171., 359.] {
+            let mut up = 0;
+            let mut growing = 0;
+            let mut inside = 0;
+            let mut growing_inside = 0;
+            for (&index, life) in &opening.lives {
+                let pose = life.stands(seconds);
+                if pose != crate::figure::GONE {
+                    let [x, _, z] = opening.mounts[index].place.position;
+                    let near = x.hypot(z) <= hut.radius;
+                    inside += usize::from(near);
+                    up += 1;
+                    if life.stands(seconds + 1.)[5] > pose[5] {
+                        growing += 1;
+                        growing_inside += usize::from(near && life.grows.is_some());
                     }
                 }
-                grows += growing;
+            }
+            if seconds == 171.0 {
                 println!(
-                    "{added:?} {} stands, {} streets, {} tree sites, {} actors, \
-                     {seconds}s {up} active transforms, {growing} growing",
-                    all.len(),
-                    streets.len(),
-                    places.len(),
-                    actors.len()
+                    "hut at ({}, {}), {} work tiles, radius {} at {seconds}s: \
+                        {inside} active, {growing_inside} growing inside, no sites on roads",
+                    stand.x,
+                    stand.z,
+                    work.tiles.len(),
+                    hut.radius
                 );
             }
-            assert!(!places.is_empty() && grows > 0);
+            grows += growing;
+            println!(
+                "{added:?} {} stands, {} streets, {} tree sites, {} actors, \
+                     {seconds}s {up} active transforms, {growing} growing",
+                all.len(),
+                streets.len(),
+                places.len(),
+                actors.len()
+            );
         }
+        assert!(!places.is_empty() && grows > 0);
     }
 
     #[test]

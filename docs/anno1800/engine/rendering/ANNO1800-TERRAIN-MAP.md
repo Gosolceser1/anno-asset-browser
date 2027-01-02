@@ -4520,3 +4520,84 @@ and 417..524 respectively. The hull counts include more work tiles than
 the baseline above. Two mine sites for Violins, four for Typewriters
 and one coastal site on each were excluded from the ordinary checks.
 This test verifies CPU baking and sample locations only.
+
+### Rail links and regional ground when a large dry square is unavailable
+
+Drawing (Codex desktop, Astra, Extra High), 2027-01-01. Installed CPU
+check with default bonuses. The ordinary footprint count includes each
+completed street or rail cell as a separate check. In the table, the
+cell total counts all checked cells and the blocked count counts whole
+footprints before moving. These three use Moderate_l_08.
+
+| Chain | Outside → linked street cells | Ordinary cells | Blocked before | Old → new island centre | Separate placement |
+|---|---:|---:|---:|---|---|
+| Electricity 500506 | 49 → 67 | 167 | 1 | [128,125] → [130,123] | Three pump slots, Oil Store, Small Oil Harbour |
+| Light Bulbs 500017 | 27 → 27 | 129 | 0 | [155,95] unchanged | Coal Mine and Sand Mine |
+| Advanced Weapons 500029 | 67 → 67 | 266 | 37 | [128,125] → [128,114] | Iron Mine, Coal Mine, Saltpetre Works |
+
+The test runs streets::tracks as Shelf::edited_scene does and checks each
+expanded cell in the ordinary footprint list. All 67 Electricity rails
+sample area 8193. Seven of its 399 hull cells are area 1, outside the
+checked footprints. Light Bulbs and Advanced Weapons each sample 8193
+throughout their 202 and 614 hull cells respectively. No inference about
+building on water or about the legal operation of a railway follows.
+
+On Toys 137596, Colony01, a request for a 128 m dry cache failed before
+the footprint checks. For this missing-cache path only, the automatic
+Anno 1800 preview tries normal RandomIsland assets in that exact region.
+In the installed assets.xml, Colony01 has seven IslandType values of
+Normal and 36 of Normal;Starter. The latter supply medium and large maps.
+An exact-string test omitted them. The new search splits flags on
+semicolons and requires the Normal token. It excludes the 20 Decoration
+maps and the single PirateIsland and ThirdParty maps. The original
+cache policy stays unchanged. The chain search takes candidates in assets.xml
+order and stops at the first supported fit, or second distinct fit
+for alternate ground. Applying the old dry-cache sampling stride here
+skipped all three supported dense large maps (Colony01 L01, L02, L03).
+Those maps have 320, 384 and 384 cells per side. The sampled large
+maps instead had SparseEnabled 1 with 402 or 578 AreaIDs blocks.
+Their data was present but unsupported by the dense reader.
+The new search checks the actual padded crop, without requiring
+the unused cache area to be dry. In asset order the viewer considers
+each island's centre, then translations nearest it with the same z, x
+tie order as above. Alternate ground excludes the first suitable island
+or the ordinary cached source if available. With no supported candidate
+the program reports the unsuccessful checks and shows the neutral grid.
+The search order and crop are viewer choices. Neither changes the static
+land checks, and neither applies to Anno 117.
+
+Cotton control, all three bonuses, one CPU run at 171 seconds. Hut 1010266
+at (-3,3) had 256 work tiles and 171 distinct mount sites, none on the
+26 street cells. Of 74 active animated tree or stump transforms,
+73 mount centres had local hypot(x,z) <= 9. Within that geometric radius
+20 had a growth interval and an increasing vertical scale over the next
+second. Membership of a planted tile and the radial distance of a tree
+placed within it are different measurements. Static mounts are outside
+the animated count. Random growth and felling can change these counts.
+
+Toys installed CPU run before sparse support. With all bonuses enabled
+and again with defaults, 499 stands and 356 street cells gave the same
+Colony01 crop. The first fitting supported source in asset order was
+colony01_l_01.a7m. The 92 m crop started at approximately [108,121].
+At the island centre [160,160], 234 of the 854 groups were blocked.
+At [144,167], all 1243 checked cells passed, including 356 street cells
+on ID 8193. The hull still contained 51 cells of ID 1 outside those checks.
+Sand Mine placement was explicitly excluded. Earlier candidates with
+sparse grids need a new run after their reader changes.
+
+Confirmed 2027-01-01, drawing (Codex desktop, Astra, Extra High).
+After sparse support and producer reach, the installed test passed all
+seven chains. The six Moderate centres and checked counts stayed the same.
+The Cotton rerun had 67 active transforms inside the radius, 15 growing.
+Toys now reaches Colony01 M03 before L01 in both bonus configurations.
+All 854 groups (1243 cells) passed at [160,160] with no translation,
+giving a 92 m crop near [124,114] and 23 materials. In an isolated
+alternate-ground run with bonuses, M05 had 202 blocked groups at
+[160,160] and passed at [145,196], crop near [109,150], 21 materials.
+The two CPU bakes took 1806 and 1846 ms respectively on this machine.
+An independent lookup in the saved AreaIDs pages found 8193 on all
+3686 hull cells on each island, including all 356 streets. Land::ground
+returned an empty material ground label on 32 M03 hull cells (five on
+streets) and one M05 hull cell (off streets). These labels are distinct
+from the literal None. Their cause and visible effect remain UNKNOWN.
+No GPU test, coastal placement or slot checks are implied.
