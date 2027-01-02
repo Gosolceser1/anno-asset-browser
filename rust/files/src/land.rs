@@ -235,12 +235,42 @@ impl Land {
         Err(why.into_iter().find_map(Result::err).unwrap_or_else(lacks))
     }
 
-    fn cut(game: &Game, island: String, file: &[u8], start: [f64; 2], wide: f64) -> Result<Self, String> {
+    /// Read the material and tint data under a known Anno 1800 site, in island metres.
+    /// No dry-land search or recentering. Elevation comes from the separate terrain mesh.
+    pub fn island_1800(
+        game: &Game,
+        island: &str,
+        start: [f64; 2],
+        wide: f64,
+    ) -> Result<Self, String> {
+        if game.which != Which::Anno1800 || !island.ends_with(".a7m") {
+            return Err(format!("expected an Anno 1800 island, got {island}"));
+        }
+        let file = land_file(game, island)?;
+        Self::cut(game, island.to_owned(), &file, start, wide)
+    }
+
+    fn cut(
+        game: &Game,
+        island: String,
+        file: &[u8],
+        start: [f64; 2],
+        wide: f64,
+    ) -> Result<Self, String> {
         let all = filedb::read(file).ok_or("the ground of an island")?;
         let own = filedb::child(&all, "Terrain").ok_or("Terrain of an island")?;
         let lacks = |name: &str| format!("{name} of {island}");
         let of = |name: &str| number(own, name).ok_or_else(|| lacks(name));
         let (size, unit) = metres(own).ok_or_else(|| lacks("GridWidth"))?;
+        if game.which == Which::Anno1800 {
+            let height = of("GridHeight")? as f64 * unit;
+            let valid = |(lo, end): (f64, f64)| {
+                end.is_finite() && lo >= 0.0 && lo < lo + wide && lo + wide <= end
+            };
+            if !start.into_iter().zip([size, height]).all(valid) {
+                return Err(format!("invalid ground bounds {start:?} of {wide} m on {island}"));
+            }
+        }
         let (folder, file) = island.rsplit_once('/').ok_or_else(|| lacks("the folder"))?;
         let beside = format!("{folder}/_gamedata/{}", file.trim_end_matches(".a7m"));
         let (side, block) = (of("MaterialMapWidth")?, of("MaterialIDBlockSize")?);
@@ -420,6 +450,34 @@ fn seen_of(game: &Game, bytes: &[u8]) -> Result<Seen, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "reads two installed Anno 1800 islands and checks the Anno 117 guard"]
+    fn ground_at_a_known_mine() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            for (name, start) in [("moderate_l_08", [160., 192.]), ("moderate_l_11", [112., 176.])]
+            {
+                let island = format!("data/sessions/islands/pool/moderate/{name}/{name}.a7m");
+                let read = |at, wide| Land::island_1800(&game, &island, at, wide);
+                if game.which == Which::Anno117 {
+                    assert!(matches!(read(start, 32.), Err(s) if s.contains("Anno 1800")));
+                    continue;
+                }
+                let land = read(start, 32.).unwrap();
+                assert_eq!(land.island, island);
+                assert_eq!(land.start, start);
+                assert_eq!(land.wide, 32.);
+                assert!(!land.paints.is_empty() && !land.pages.is_empty());
+                let size = land.side as f64 * land.texel;
+                assert!(read([size - 1.; 2], 1.).is_ok());
+                assert!(read([size - 1.; 2], 2.).is_err());
+                assert!(read([0., -1.], 2.).is_err());
+                assert!(read(start, f64::NAN).is_err());
+                assert!(read(start, 0.).is_err());
+            }
+        }
+    }
 
     #[test]
     #[ignore = "reads the games: ANNO_GAMES"]
