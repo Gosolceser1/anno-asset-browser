@@ -1218,6 +1218,38 @@ setting (reachable only through the per-asset start level). The texture-manager 
 
 #### 3.9.2 PostEffects — a six-byte feature bundle
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-01. Anno 1800, installed
+`[Options Posteffects]` in data33.rda main assets.xml, English 10227 Post-Processing,
+10174 Low and 10176 High, infotip 501611, restart 1.
+
+1. The applier takes signed min(input +0x2c, 1) at `0x141c358aa–8c3`, copies to +0x6c
+   at `0x141c35978–97f`, then stores one byte per feature, each equal to
+   `tier != 0`, at `0x141c35a04–a3c`. A change to any of the six bytes sets bit
+   0x200 of +0x1b0 at `0x141c35a54`.
+2. Confirmed the five masks in the table below in `0x141d9edb9–ee21`. This handler
+   skips +0x188. Reproduce after the global settings load with `1800 run 0x141d9edb7
+   rcx=@a rdx=@b b+0x1b0=512:i32 b+0x184=0:i32 b+0x188=0:i16 a+0xf8=23:i32`.
+   Low changed the sentinel to 16430 (0x402e). High with 16843009 and 257 in the two
+   input words gave 0. The word disables features. High alone requests none.
+3. WRONG to attribute the additional bit to the hour at the cited instructions below.
+   `0x141d9ed53–d9c` copies +0xf8 to +0xfc and, if bit 14 is clear, sets it when
+   `abs(camera[+0x3c]) > 0.550000012` or a byte at `[[0x1462bc7d0]+0x4d60]+0x4cf9`
+   is nonzero. Find by `bt edx,0Eh`, sign removal with 0x7fffffff and `bts edx,0Eh`.
+   Meaning of that byte is UNKNOWN. `cMirage` maps to +0xa0 at `0x141d9fce1–cfb`.
+4. The active loop at `0x141ee7996`, `0x141ee79ed–7a5e` writes 1.0 or 0.0 for
+   bits 0…15 of `requested & ~frameDisable`, using IDs at +0x68 + 4*i.
+   `cGodRays` is ID slot +0x7c at `0x141d9fb73–b8d`. Confirmed the ambient initial
+   0x20 at `0x141dbb0b1` and the further veto at `0x141ee7c2e–cb4`. For finite
+   inputs, retaining requested bit 5 requires a true virtual call at +8 and
+   `(-L.y * F.y - L.x * F.x) + (-L.z * F.z) > 1 - 0.5 * camera[+0x13c]`
+   with L from +0x78c/+0x790/+0x794 and F from camera +0x38/+0x3c/+0x40.
+   Otherwise the writer overrides this slot with 0.0.
+
+Viewer. `rust/app/src/desk/graphics.rs::why_off` disables this control. Reproducing
+the game requires independent effect requests, the mask and per-frame gates. The
+normal-play exclusivity claim, virtual target binding and final shaders are outside
+this check. No evidence here for toggling bloom with this option.
+
 ```
 141d9edb0  MOV RDX,qword ptr [0x1462bc5e8]
 141d9edb9  TEST dword ptr [RDX + 0x1b0],0x200
