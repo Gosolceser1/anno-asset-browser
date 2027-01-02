@@ -97,10 +97,13 @@ impl Line<'_> {
         self.left = left + 1 + after;
     }
 
+    fn segment_width(&self, own: &[(&str, Does, bool)]) -> i32 {
+        own.iter().map(|own| self.width(Kind::Segment(own.2), own.0) + 1).sum::<i32>() + 1
+    }
+
     /// Several that belong together, one of which is chosen, in one frame.
     pub fn segments(&mut self, own: &[(&str, Does, bool)], frame: u32) {
-        let wide: i32 =
-            own.iter().map(|own| self.width(Kind::Segment(own.2), own.0) + 1).sum::<i32>() + 1;
+        let wide = self.segment_width(own);
         let (top, bottom) = (self.top - 1, self.top + self.letters.high + 1);
         let place = Rect { left: self.left, top, right: self.left + wide, bottom };
         self.parts.push(Part::new(place, Kind::Fill(frame), "", None));
@@ -232,43 +235,62 @@ pub fn object(
         line.put_wide(Kind::Fill(theme.panel), "", None, ICON + 5);
         line.parts.last_mut().expect("it was just put there").icon = icon;
     }
-    line.put(Kind::Label(Font::Bold, theme.text, Side::Left), name, None);
-    line.parts.last_mut().expect("it was just put there").hint = Some(file.into());
-    line.left += 10;
-    let has_model = !has_images && text.is_none();
-    let model = if has_model && still != Some(true) { Does::ResetCamera } else { Does::Model };
+    let still = still.map(|on| on && text.is_none());
+    let has_images = has_images && text.is_none() && still != Some(true);
+    let has_model = !has_images && text.is_none() && still != Some(true);
+    let model = if has_model { Does::ResetCamera } else { Does::Model };
     let mut all = if is_only_text {
         Vec::new()
     } else {
-        let name = plays_only_effects.map(|own| if own { "3D (effects)" } else { "3D" });
+        let live = plays_only_effects.or(still.map(|_| false));
+        let name = live.map(|own| if own { "3D (effects)" } else { "3D" });
         let mut all: Vec<_> = name.map(|name| (name, model, has_model)).into_iter().collect();
         all.push(("Images", Does::Images, has_images));
+        if let Some(selected) = still {
+            all.push(("Blender render", Does::Still, selected));
+        }
         all
     };
     // Opened from the menu More; it is there only while it is on show.
     all.extend(text.filter(|_| !is_only_text).map(|own| (own.title(), Does::Text(own), true)));
+    let (text, act) =
+        if only_images { ("Export images", Act::Images) } else { ("Extract", Act::Object) };
+    let controls = line.width(Kind::Accent, text)
+        + line.width(Kind::Button, "Asset ▾")
+        + line.width(open(has_info), "Info")
+        + 10;
+    let room = line.right - controls - line.left - line.segment_width(&all) - 10;
+    let label = Kind::Label(Font::Bold, theme.text, Side::Left);
+    let title = line.width(label, name);
+    let extra = of.as_ref().map_or(0, |(_, name, _)| {
+        let available = room - title.min(room / 2) - 6;
+        (line.wide(name) + 35).min(line.letters(34, 35)).min(available.max(0))
+    });
+    let width = title.min((room - extra - 6).max(0));
+    line.put_wide(label, name, None, width);
+    line.parts.last_mut().expect("it was just put there").hint = Some(file.into());
+    line.left += 10;
     if !all.is_empty() {
+        let start = line.parts.len();
         line.segments(&all, theme.line);
+        if let Some(button) = line.parts[start..].iter_mut().find(|part| part.does == Some(model)) {
+            button.hint = Some(
+                if has_model {
+                    "Reset the 3D camera (F)."
+                } else {
+                    "Return to 3D to rotate, zoom and play animations."
+                }
+                .into(),
+            );
+        }
     }
     if let Some((kind, name, does)) = of {
         line.left += 6;
-        let most = line.letters(34, 35);
-        let width = (line.wide(&name) + 35).min(most);
-        line.put_wide(kind, &name, does, width);
+        line.put_wide(kind, &name, does, extra);
         if name == ALONE {
             line.parts.last_mut().expect("it was just put there").hint = Some(ALONE_HINT.into());
         }
     }
-    if let Some(is_seen) = still {
-        line.left += 6;
-        let own = [("Live 3D", Does::Model, !is_seen), ("Blender render", Does::Still, is_seen)];
-        line.segments(&own, theme.line);
-        for own in line.parts.iter_mut().rev().filter(|own| own.does == Some(Does::Model)).take(1) {
-            own.hint = Some("Rotate, zoom and play animations in 3D.".into());
-        }
-    }
-    let (text, act) =
-        if only_images { ("Export images", Act::Images) } else { ("Extract", Act::Object) };
     line.end(Kind::Accent, text, Some(Does::Extract(act)));
     line.right -= 5;
     line.end(Kind::Button, "Asset ▾", Some(Does::More));
@@ -629,6 +651,51 @@ pub fn least_size(free: &Rect, dpi: i32) -> [i32; 2] {
 mod tests {
     use super::super::look::THEMES;
     use super::*;
+
+    #[test]
+    fn asset_views_select_one_tab_and_only_the_active_3d_tab_resets_the_camera() {
+        for (dpi, wide) in [(96, 1080), (144, 1286)] {
+            let letters = Letters::new(dpi, true);
+            for (asset, effects) in [("Anno 1800 Hospital", false), ("Anno 117 effects", true)] {
+                let live = if effects { "3D (effects)" } else { "3D" };
+                let source = What::Source;
+                for (images, still, text, active) in [
+                    (false, None, None, live),
+                    (false, Some(true), None, "Blender render"),
+                    (true, Some(false), None, "Images"),
+                    (false, Some(false), Some(source), source.title()),
+                    (false, Some(false), None, live),
+                ] {
+                    let mut parts = Vec::new();
+                    object(
+                        &mut parts,
+                        (&letters, &THEMES[0]),
+                        (wide, 0),
+                        (&asset.repeat(15), "object.cfg", None),
+                        ((true, true, images), false),
+                        ((text, false), (Some(effects), still)),
+                        (None, [true, true]),
+                    );
+                    let selected: Vec<_> = parts
+                        .iter()
+                        .filter(|p| p.kind == Kind::Segment(true))
+                        .map(|p| p.text.as_str())
+                        .collect();
+                    assert_eq!(selected, [active]);
+                    assert!(!parts.iter().any(|p| p.text == "Live 3D"));
+                    let button = parts.iter().find(|p| p.text == live).unwrap();
+                    let action = if active == live { Does::ResetCamera } else { Does::Model };
+                    assert_eq!(button.does, Some(action));
+                    assert!(button.hint.is_some());
+                    let mut places: Vec<_> =
+                        parts.iter().filter(|p| !p.text.is_empty()).map(|p| p.place).collect();
+                    places.sort_by_key(|p| p.left);
+                    assert!(places.iter().all(|p| p.left < p.right && p.right <= wide));
+                    assert!(places.windows(2).all(|p| p[0].right <= p[1].left));
+                }
+            }
+        }
+    }
 
     #[test]
     fn what_the_details_bar_cuts_is_told_by_its_hint() {
