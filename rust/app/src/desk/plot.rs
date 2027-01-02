@@ -60,9 +60,10 @@ pub(super) const MAY_NOT: [f32; 3] = [1.0, 0.25, 0.2];
 /// `BuildModeRandomRotation` of what may lie in any quarter.
 const QUARTER: i32 = 90;
 
-const HOW: &str = "Click lays · Shift+drag lays many · Right-click takes away · R turns";
+const HOW: &str =
+    "Click to place · Shift+drag to place several · Right-click to remove · R to rotate";
 const DRAWS: &str =
-    "Shift+drag draws a field · Click lays one tile · Right-click takes a field away";
+    "Shift+drag to draw a field · Click to place one tile · Right-click to remove a field";
 const BORDER: &str = "how the game draws it beside others was not read";
 const ADDED: &str = "the game adds it itself";
 const NEVER: &str = "the game lets it stand neither straight nor slanted";
@@ -1344,10 +1345,10 @@ impl Laying {
         let mut line = Row { parts, letters, left: 8, right: wide - 8, top: top + 5 };
         let does = |own| Some(Does::Plot(own));
         line.end(Shape::Button, "Done", does(Act::Done));
-        line.end(Shape::Button, "Take all away", does(Act::Clears));
+        line.end(Shape::Button, "Clear layout", does(Act::Clears));
         let is_drawn = site.kinds.get(self.held.get()).is_some_and(|own| own.is_drawn);
         if !is_drawn {
-            line.end(Shape::Button, "Turn (R)", does(Act::Turns));
+            line.end(Shape::Button, "Rotate (R)", does(Act::Turns));
         }
         if let Some(own) = site.kinds.get(self.held.get()).filter(|own| site.is_picked(own)) {
             let text = match own.looks.len() {

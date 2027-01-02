@@ -39,15 +39,15 @@ pub enum What {
     Category,
     Chain,
     Building,
-    /// Helps the chain and delivers nothing.
+    /// Supports production without delivering goods.
     Helper,
 }
 
 /// What the hint of a street says. The entries without a file, by name (both games, 2026-12-30):
 /// streets, rails, quays, canals, sewers, and the greenery and lakes of Anno 1800.
-const NO_FILE: &str = "\nThe game's data names no single model for it. Streets, rails, quays and \
-    canals are pulled tile by tile: Scene > Build on one ground, then click here.";
-const NO_TREES: &str = "\nA click shows it. With Scene > Build on one ground it is planted.";
+const NO_FILE: &str = "\nNo standalone model. To place streets, rails, quays or \
+    canals, enable Scene > Build mode and select this item.";
+const NO_TREES: &str = "\nClick to preview. Use Scene > Build mode to plant trees.";
 
 impl Branch {
     /// Whether it is one tree or plant of the games' own kind of file.
@@ -62,8 +62,8 @@ impl Branch {
     /// What its icon says: its name, and what it is when that is no building that opens.
     pub fn hint(&self, at: usize) -> String {
         let more = match self.is {
-            What::Chain => "\nA chain: click to see who delivers to whom.",
-            What::Helper => "\nHelps the chain and delivers nothing.",
+            What::Chain => "\nClick to view the production chain and deliveries.",
+            What::Helper => "\nSupports production without delivering goods.",
             _ if self.has_no_model() || self.file.is_none() && !self.has_rows(at) => NO_FILE,
             _ if self.is_tree() => NO_TREES,
             _ => "",

@@ -25,11 +25,10 @@ const ESCAPE: usize = 0x1B;
 const SPACE: usize = 0x20;
 const SLIDER: i32 = 180;
 const DIGITS: i32 = 7;
-const WHY_OFF: [&str; 2] =
-    ["These are for studio light. Switch off", "the game's own light to use them."];
+const WHY_OFF: [&str; 2] = ["Switch to studio lighting to", "adjust these settings."];
 /// Also in the Light menu.
-pub(super) const RUNS: &str = "The day goes on by itself";
-const BACK: &str = "Double-click: back to the usual value";
+pub(super) const RUNS: &str = "Advance time of day";
+const BACK: &str = "Double-click to reset";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act {
@@ -111,7 +110,12 @@ fn keyed(slider: &Slider, now: i32, key: usize, is_far: bool) -> Option<i32> {
 const SLIDERS: [Slider; 4] = [
     Slider { name: "Direction", ends: [-18000, 18000], most: 18000, of: |own| &mut own.rotation },
     Slider { name: "Strength", ends: [0, 20000], most: i32::MAX, of: |own| &mut own.strength },
-    Slider { name: "Background", ends: [0, 10000], most: 10000, of: |own| &mut own.opacity },
+    Slider {
+        name: "Background opacity",
+        ends: [0, 10000],
+        most: 10000,
+        of: |own| &mut own.opacity,
+    },
     Slider { name: "Background blur", ends: [0, 10000], most: 10000, of: |own| &mut own.blur },
 ];
 
@@ -389,7 +393,9 @@ impl State {
     /// is off.
     pub(super) fn presses_light(&self, name: &str) -> bool {
         let own = &self.lighting;
-        let is_it = |own: &&Part| own.text == name && matches!(own.does, Some(Does::Lighting(_)));
+        let is_it = |own: &&Part| {
+            super::toured::same_name(&own.text, name) && matches!(own.does, Some(Does::Lighting(_)))
+        };
         let Some(place) = own.parts.borrow().iter().find(is_it).map(|own| own.place) else {
             return false;
         };
@@ -456,12 +462,12 @@ impl State {
             Rect { left, top, right, bottom: top + high }
         };
         let does = |act, is: bool| Some(if is { Does::Lighting(act) } else { Does::NotNow });
-        let stays = "Light stays in place when the view turns";
+        let stays = "Lock studio lighting to the scene";
         let minute = self.minute();
         own.shown.set(minute);
         let checks = [
-            (0, "The object's own lamps", now.lamps(), Act::Lamps, true),
-            (1, "The game's own light", !is_studio, Act::World, true),
+            (0, "Asset lights", now.lamps(), Act::Lamps, true),
+            (1, "Game lighting", !is_studio, Act::World, true),
             (3, RUNS, now.runs && !is_studio, Act::Runs, minute.is_some()),
             (4, stays, now.controls.stays, Act::Stays, is_studio),
         ];

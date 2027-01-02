@@ -45,16 +45,18 @@ pub const TYPES: &str =
 /// What it says about what a click there does; "": nothing.
 pub fn about(does: Does) -> &'static str {
     match does {
-        Does::Menu => "Menu: output folder, extraction, programs, appearance, help (Alt+F).",
+        Does::Menu => {
+            "Open the main menu (Alt+F) for mods, extraction, tools, appearance, logs and help."
+        }
         Does::Open(Page::Assets) => "",
-        Does::Games => "Choose the game folder under ☰ > Games and tools.",
+        Does::Games => "Use Games and tools > Choose game folder…",
         Does::List => {
             "Show or hide the asset list (Ctrl+B). Closing returns full width to the preview."
         }
         Does::ClearSearch => "Clear the search (Esc).",
-        Does::Kinds => "Which kind of file to list.",
+        Does::Kinds => "Choose the file types to display.",
         Does::Builds(false) => "List assets using the current filters.",
-        Does::Builds(true) => "What a player can build, in the order of the game's own menu.",
+        Does::Builds(true) => "Browse buildings and production chains in game order.",
         Does::Outside(super::outside::Act::IncludeGame(false)) => {
             "Show only files and assets added or changed by the active mods."
         }
@@ -62,32 +64,30 @@ pub fn about(does: Does) -> &'static str {
             "Include the game's assets while keeping the mods active."
         }
         Does::Outside(super::outside::Act::File) => {
-            "Preview a .cfg file or a packed .zip mod using the game's resources."
+            "Preview a model (.cfg) or mod archive (.zip) with game resources."
         }
-        Does::Outside(super::outside::Act::Folder) => {
-            "Preview the mod folder until you close the mod preview."
-        }
+        Does::Outside(super::outside::Act::Folder) => "Preview a mod from an unpacked folder.",
         Does::Outside(super::outside::Act::Beside) => {
-            "One ground, one light: between the buildings of the game that are nearest to it."
+            "Preview the selected asset with similar game buildings under the same lighting."
         }
         Does::Outside(super::outside::Act::Style) => {
-            "What will not work, what stands out and what fits: only the mod's own files are judged."
+            "Compare mod assets with base game buildings and report potential style issues."
         }
-        Does::Outside(super::outside::Act::Copies) => "The last comparison as text, to send it on.",
+        Does::Outside(super::outside::Act::Copies) => {
+            "Copy the latest style comparison to the clipboard."
+        }
         Does::Outside(super::outside::Act::Back) => "Close mod preview and show the base game.",
         Does::Building(super::building::Act::Shown) => {
-            "What you choose in the list hangs on the mouse, over the tiles of the game: a click \
-             builds it. What stands there is the scene: Save, Undo and Arrange go with it."
+            "Select a building and click the grid to place it. Use the Scene menu to save, \
+             arrange or undo changes."
         }
-        Does::Building(super::building::Act::Done) => {
-            "The tiles go; what you built stays, as the scene."
-        }
-        Does::Plot(super::plot::Act::Clears) => "Take away all that you laid here",
-        Does::Plot(super::plot::Act::Done) => "The tiles go; what you laid stays and is kept.",
-        Does::Plot(super::plot::Act::Kinds) => "Which module you lay, and how many the game allows",
-        Does::BuildsIcons(true) => "With the icons of the game's build menu.",
-        Does::BuildsIcons(false) => "As a list of names that open row by row.",
-        Does::Regions => "The region whose build menu is shown.",
+        Does::Building(super::building::Act::Done) => "Exit build mode and keep the scene.",
+        Does::Plot(super::plot::Act::Clears) => "Remove all modules from this layout.",
+        Does::Plot(super::plot::Act::Done) => "Finish editing and keep this layout.",
+        Does::Plot(super::plot::Act::Kinds) => "Choose a module and check its placement limit.",
+        Does::BuildsIcons(true) => "Display build options as icons.",
+        Does::BuildsIcons(false) => "Display build options as a list.",
+        Does::Regions => "Choose a region for the build menu.",
         Does::Choices(super::filters::FOLDER) => {
             "Choose a detected folder path (including descendants), or type a custom path prefix.\n\
              Type a part of the name, then press ↓ to choose or Enter to use it."
@@ -113,46 +113,44 @@ pub fn about(does: Does) -> &'static str {
             "What the game says about this object: cost, production, region, and where its goods \
              come from (I)."
         }
-        Does::Models => "The model of the object that is on show, or all of it.",
-        Does::More => "Open in Blender, export, what Extract saves, show one model, inspect.",
+        Does::Models => "Preview one model or the full asset.",
+        Does::More => "Inspect, compare, export or extract the current asset.",
         Does::Play => "Play or pause (Space).",
-        Does::Frame(_) => "One step on, and hold there (Right; back: Left).",
-        Does::Goto => "Where the animation is; pull it to another moment.",
-        Does::Sequences => "What the object plays.",
-        Does::States => "What its people and animals do, or what is left of it as a ruin.",
-        Does::Ships => {
-            "What it can be: a ship or skin built on this hull, or a troop of this soldier."
-        }
+        Does::Frame(_) => "Step forward (Right) or back (Left) and pause.",
+        Does::Goto => "Drag to seek through the animation.",
+        Does::Sequences => "Select an animation sequence.",
+        Does::States => "Choose a state for the building, its people and animals.",
+        Does::Ships => "Choose a ship, skin or troop variant.",
         Does::Ground => {
-            "How high the ground under the object lies. It keeps its own height; its foundation and \
-             outer stairs are built for lower ground."
+            "Adjust the terrain height without moving the model. Lower the terrain to reveal \
+             foundations and steps."
         }
-        Does::LevelGround => "The ground at the height of the object again.",
+        Does::LevelGround => "Reset ground height.",
         Does::Explode => {
             "Take the model apart. Where it has several parts, they move apart first, then each \
              opens into its floors or pieces. E opens and closes it."
         }
         Does::Directions => DIRECTIONS,
-        Does::Together => "Put the model together again.",
-        Does::Turntable => "Turn the model slowly by itself (T). It waits while you drag.",
+        Does::Together => "Reassemble the model.",
+        Does::Turntable => "Toggle automatic rotation (T). Drag to pause rotation.",
         Does::Slice => slice_tool::TIP,
         Does::FlipSlice => slice_tool::FLIP_TIP,
         Does::SlicesWith => slice_tool::DIRECTION_TIP,
         Does::Shows => {
-            "Play an effect: the model appears as a hologram, is put together piece by piece, or \
-             is taken apart. A film camera goes along. Esc skips it."
+            "Play a construction, assembly or destruction effect, or choose a camera move. \
+             Press Esc to skip."
         }
         Does::Tree(super::tree::Act::Shows) => {
             "List the building, its floors, pieces and small things. Click a row to find it in \
              the picture, double-click to open it alone."
         }
-        Does::LightMenu => "How the object is lit.",
-        Does::Compares => "The scene saved in Blender, or the object that it was made of.",
-        Does::Text(What::Changes) => "What was changed in Blender.",
-        Does::SoundMenu => "The sounds that the object makes in the game.",
-        Does::LookMenu => "Camera, detail, parts and inspection, with their keys.",
+        Does::LightMenu => "Adjust lighting, time of day and graphics settings.",
+        Does::Compares => "Switch between the Blender scene and the original asset.",
+        Does::Text(What::Changes) => "Inspect Blender changes.",
+        Does::SoundMenu => "Enable sound, set the volume or preview a sound.",
+        Does::LookMenu => "Adjust the camera, playback, terrain and inspection overlays.",
         Does::FullScreen => "Full screen (F11, Esc to leave).",
-        Does::Keys => "Mouse and keyboard: turn, move, zoom and the rest (?).",
+        Does::Keys => "Show mouse controls and keyboard shortcuts (?).",
         Does::Extract(act) => of_extract(act),
         Does::Arrange(super::arrange::Act::LineUp) => {
             "Put all objects in one row, from left to right."
@@ -180,25 +178,22 @@ fn of_task(task: Task) -> &'static str {
         Task::Order => "Show archive load order and live/deleted counts from the game index.",
         Task::Index => "Compare layered load order against the game index path by path.",
         Task::InPatches => {
-            "What did the patches change in the files with this in their name, or, with nothing \
-             here, in all? As a page."
+            "Show patch changes for matching file names. Leave the search blank for all files."
         }
-        Task::InAssets => "Search for this on the Assets page.",
-        Task::Named => "Has every .cfg of an extracted folder the files it names?",
+        Task::InAssets => "Search for matching files in Assets.",
+        Task::Named => "Check extracted .cfg files for missing dependencies.",
         Task::Budget => "Audit the 32-byte descriptor chain and byte budget across archives.",
         Task::WritesSums => "Create _checksums.sha1 in an extracted folder.",
         Task::VerifiesSums => "Verify an extracted folder against its _checksums.sha1 file.",
         Task::Opens(Log::Everything) => "Open logs/debug.log.",
-        Task::Opens(Log::LastObject) => {
-            "The last opened object's trace: problems first, then every step."
-        }
+        Task::Opens(Log::LastObject) => "Open the last asset log with problems listed first.",
         Task::ReportsFolder => "Saved reports.",
         Task::CacheFolder => "The local index and preview cache.",
         Task::ClearsCaches => {
             "Clear archive indexes, material maps, converted previews and the pictures of the \
              start screen. They are rebuilt when needed."
         }
-        Task::LooksAgain => "Look for Blender and the converters again.",
+        Task::LooksAgain => "Rescan for Blender and file converters.",
         _ => "",
     }
 }

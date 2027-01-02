@@ -33,39 +33,41 @@ const CLEAR: &str = "Clear";
 const WRAP: i32 = 560;
 const BAR: i32 = 280; // how wide the bar of what is read is, at 100 %
 
+// Measure the same padded widths that Line::put will use, including the gaps.
+fn button_rows<const N: usize>(room: i32, mut used: i32, widths: [i32; N]) -> [i32; N] {
+    let mut row = 0;
+    widths.map(|width| {
+        if used > 0 && used + width > room {
+            row += 1;
+            used = 0;
+        }
+        used += width + 5;
+        row
+    })
+}
 /// A line of a card: a name, what it does, the button for it, and what that does.
 type Tool = (&'static str, &'static str, &'static str, Task);
 /// A button that is only there with "More tools".
 type More = (&'static str, Task);
 const CHECKS: [Tool; 4] = [
-    ("The game's own files", "Complete and readable? Nothing is extracted.", "Check", Task::Game),
-    (
-        "Files that patches replaced",
-        "A report with images of before and after.",
-        "Report…",
-        Task::Patched,
-    ),
-    ("An extracted folder", "Is it the same as the installed game?", "Check…", Task::Folder),
-    (
-        "Two extracted folders",
-        "What is new, changed or gone between them?",
-        "Compare…",
-        Task::Folders,
-    ),
+    ("Game files", "Check for unreadable archives.", "Verify", Task::Game),
+    ("Patch changes", "Save a visual HTML report.", "Report…", Task::Patched),
+    ("Extracted files", "Compare with installed files.", "Verify…", Task::Folder),
+    ("Extracted folders", "Compare folder contents.", "Compare…", Task::Folders),
 ];
 const REPAIRS: [Tool; 2] = [
-    ("Test the app", "Its programs, the game's files, 3D view and sound.", "Test", Task::Program),
-    ("Write a report", "Saves what is needed to find the fault.", "Write", Task::Report),
+    ("App diagnostics", "Check tools, games, 3D and sound.", "Run", Task::Program),
+    ("Diagnostic report", "Save app settings and activity.", "Save", Task::Report),
 ];
 const MORE_CHECKS: [More; 4] = [
-    ("Check for missing Blender files…", Task::Named),
-    ("Audit descriptor chains", Task::Budget),
+    ("Missing Blender files…", Task::Named),
+    ("Audit descriptors", Task::Budget),
     ("Write checksums…", Task::WritesSums),
     ("Verify checksums…", Task::VerifiesSums),
 ];
 const MORE_REPAIRS: [More; 5] = [
     ("Open debug log", Task::Opens(Log::Everything)),
-    ("Open last object trace", Task::Opens(Log::LastObject)),
+    ("Open last asset log", Task::Opens(Log::LastObject)),
     ("Open reports folder", Task::ReportsFolder),
     ("Open cache folder", Task::CacheFolder),
     ("Clear caches", Task::ClearsCaches),
@@ -89,7 +91,7 @@ impl Tools {
     /// What the button for *own* does; None: nothing now.
     fn does(&self, own: Task) -> Option<Does> {
         match own {
-            // "If something goes wrong" is there during a job too: then one wants to see the log.
+            // "Diagnostics" is there during a job too: then one wants to see the log.
             own if own.is_free() => look(own),
             _ if self.is_busy => None,
             own => look(own),
@@ -168,7 +170,7 @@ impl Page<'_> {
                 let right = left + letters.wide(CLEAR, Font::Usual) + 20;
                 let place = Rect { left, top: up, right, bottom: up + letters.high };
                 let clear = Part::new(place, Kind::Button, CLEAR, Some(Does::ClearRecent));
-                self.parts.push(clear.hinted("Empty this list; favorites stay"));
+                self.parts.push(clear.hinted("Clear history and keep favorites"));
             }
             top += line + 4;
             let mut left = left;
@@ -304,11 +306,19 @@ impl Page<'_> {
         let mut fields = Page { parts: &mut parts, letters, theme }.tools(whole, now);
         // The first two are at the foot of the page.
         let end = parts.iter().skip(2).map(|own| own.place.bottom).max().unwrap_or(0);
-        let over = (end + letters.high + 28 - whole.bottom).max(0);
+        let mut over = (end + letters.high + 28 - whole.bottom).max(0);
+        let bar = Rect { left: whole.right - letters.scaled(8), ..whole };
+        if over > 0 && now.has_more {
+            // The scrollbar may push another button onto the next row.
+            parts.clear();
+            Page { parts: &mut parts, letters, theme }
+                .tools(Rect { right: bar.left, ..whole }, now);
+            let end = parts.iter().skip(2).map(|own| own.place.bottom).max().unwrap_or(0);
+            over = (end + letters.high + 28 - whole.bottom).max(0);
+        }
         let down = down.min(over);
         if over > 0 {
             parts.clear();
-            let bar = Rect { left: whole.right - letters.scaled(8), ..whole };
             let top = whole.top - down;
             let sheet = Rect { top, bottom: whole.bottom - down + over, right: bar.left, ..whole };
             fields = Page { parts: &mut parts, letters, theme }.tools(sheet, now);
@@ -372,17 +382,17 @@ impl Page<'_> {
         let unless_busy = |own| if now.is_busy { None } else { look(own) };
         line.put(Kind::Accent, "Set up add-on", unless_busy(Task::SetsUpAddon));
         line.left += 6;
-        line.put(Kind::Button, "Look again", look(Task::LooksAgain));
+        line.put(Kind::Button, "Rescan tools", look(Task::LooksAgain));
         line.end(Kind::Button, "Launch Blender", unless_busy(Task::LaunchesBlender));
         let more = |own: &'static [More]| if has_more { own } else { &[] };
-        // As in the Python window it is the last line inside "Check files".
-        let text = "Also read sample files when checking the game files";
+        // As in the Python window it is the last line inside "File verification".
+        let text = "Read sample files during verification";
         let samples = has_more.then(|| (text, now.tries_files, look(Task::Samples)));
         let checks = more(&MORE_CHECKS);
-        let end = self.tools_card(right, "Check files", &CHECKS, checks, now, samples);
+        let end = self.tools_card(right, "File verification", &CHECKS, checks, now, samples);
         let below = Rect { top: end + 12, ..right };
         let repairs = more(&MORE_REPAIRS);
-        self.tools_card(below, "If something goes wrong", &REPAIRS, repairs, now, None);
+        self.tools_card(below, "Diagnostics", &REPAIRS, repairs, now, None);
         if !has_more {
             return Vec::new();
         }
@@ -392,40 +402,63 @@ impl Page<'_> {
     fn archives(&mut self, whole: Rect, now: &Tools) -> Vec<(Field, Rect)> {
         let (letters, theme) = (self.letters, self.theme);
         let step = letters.high + 8;
-        let high = self.head_of_card() + 27 + 4 * step;
-        let card =
-            self.card(Rect { bottom: whole.top + high, ..whole }, "Look inside the archives");
-        let mut place = Self::inside(card);
-        let mut line = self.line(place.left, place.right, place.top);
         let unless_busy = |own| if now.is_busy { None } else { Some(Does::Extract(own)) };
-        for (name, does) in [
+        let actions = [
             ("Load order", unless_busy(Act::Looks(Task::Order))),
             ("Profile sizes", unless_busy(Act::ProfileSizes)),
             ("Folder sizes", unless_busy(Act::FolderSizes)),
-            ("Compare with index", unless_busy(Act::Looks(Task::Index))),
-        ] {
+            ("Check index", unless_busy(Act::Looks(Task::Index))),
+        ];
+        let search = [
+            ("Find in Assets", Task::InAssets),
+            ("Find patch changes", Task::InPatches),
+            ("Find", Task::File),
+        ];
+        let aside =
+            letters.wide("File layers", Font::Usual).max(letters.wide("Find a file", Font::Usual))
+                + 8;
+        let inner = Self::inside(whole);
+        let room = inner.right - inner.left;
+        let measure = self.line(inner.left, inner.right, inner.top);
+        let button = |name: &str| measure.width(Kind::Button, name);
+        let rows = button_rows(room, 0, actions.each_ref().map(|(name, _)| button(name)));
+        let preset = Kind::Label(Font::Usual, theme.soft, Side::Left);
+        let presets =
+            button_rows(room, measure.width(preset, "Presets:") + 6, now.usual.map(button));
+        // Keep room to type a filename. Move the secondary searches together.
+        let search_width = search.iter().map(|(name, _)| button(name) + 5).sum::<i32>();
+        let split = aside + measure.letters(12, 0) + search_width > room;
+        let secondary = button_rows(room, 0, [button(search[0].0), button(search[1].0)]);
+        let search_rows = if split { 1 + secondary[1] } else { 0 };
+        let extra = rows[3] + presets[2] + search_rows;
+        let high = self.head_of_card() + 27 + (4 + extra) * step;
+        let card = self.card(Rect { bottom: whole.top + high, ..whole }, "Archives");
+        let mut place = Self::inside(card);
+        let mut line = self.line(place.left, place.right, place.top);
+        for ((name, does), row) in actions.into_iter().zip(rows) {
+            if line.top != place.top + row * step {
+                line.top = place.top + row * step;
+                line.left = place.left;
+            }
             line.put(Kind::Button, name, does);
             line.left += 5;
         }
-        place.top += step + 6;
-        let aside = letters.wide("Show layers of", Font::Usual) + 8;
+        place.top = line.top + step + 6;
         let mut fields = Vec::new();
         for (field, name, buttons) in [
-            (
-                Field::FindFile,
-                "Find a file",
-                &[
-                    ("Show in Assets", Task::InAssets),
-                    ("In patches", Task::InPatches),
-                    ("Find", Task::File),
-                ][..],
-            ),
-            (Field::Layers, "Show layers of", &[("Show", Task::Layers)][..]),
+            (Field::FindFile, "Find a file", &search[..]),
+            (Field::Layers, "File layers", &[("Show", Task::Layers)][..]),
         ] {
             let own = Rect { bottom: place.top + letters.high, ..place };
             self.label(own, Font::Usual, theme.soft, name);
             let mut line = self.line(place.left, place.right, place.top);
-            for &(button, own) in buttons {
+            let stacked = split && field == Field::FindFile;
+            for (index, &(button, own)) in buttons.iter().enumerate() {
+                let row = if stacked && own != Task::File { 1 + secondary[index] } else { 0 };
+                if line.top != place.top + row * step {
+                    line.top = place.top + row * step;
+                    line.right = place.right;
+                }
                 let does = if own == Task::InAssets { look(own) } else { now.does(own) };
                 line.end(Kind::Button, button, does);
                 line.right -= 5;
@@ -434,15 +467,74 @@ impl Page<'_> {
             let own = Rect { left: own.left + aside, right, ..own };
             self.field(own, "");
             fields.push((field, own));
-            place.top += step;
+            place.top += if stacked { (1 + search_rows) * step } else { step };
         }
         let mut line = self.line(place.left, place.right, place.top);
-        line.put(Kind::Label(Font::Usual, theme.soft, Side::Left), "Presets:", None);
+        line.put(preset, "Presets:", None);
         line.left += 6;
         for (at, name) in now.usual.into_iter().enumerate() {
+            if line.top != place.top + presets[at] * step {
+                line.top = place.top + presets[at] * step;
+                line.left = place.left;
+            }
             line.put(Kind::Button, name, look(Task::Usual(at)));
             line.left += 5;
         }
         fields
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{checks, look::THEMES};
+    use super::*;
+    use anno_files::game::Which;
+
+    #[test]
+    fn archive_buttons_leave_space_for_file_names() {
+        for larger in [false, true] {
+            let letters = Letters::new(96, larger);
+            for game in [Which::Anno117, Which::Anno1800] {
+                let now = Tools {
+                    has_more: true,
+                    is_busy: false,
+                    tries_files: false,
+                    usual: checks::usual(Some(game)).map(|item| item.0),
+                    programs: Programs::default(),
+                };
+                for width in [740, 800, 1024, 1600] {
+                    let [card, _] =
+                        Page::columns(Rect { left: 0, top: 0, right: width - 8, bottom: 900 });
+                    let mut parts = Vec::new();
+                    let mut page = Page { parts: &mut parts, letters: &letters, theme: &THEMES[0] };
+                    let fields = page.archives(card, &now);
+                    assert_eq!(fields.len(), 2);
+                    for (_, field) in fields {
+                        assert!(field.right - field.left >= 12 * letters.wide("0", Font::Usual));
+                    }
+                    let controls: Vec<_> = parts
+                        .iter()
+                        .filter(|p| matches!(p.kind, Kind::Button | Kind::Field))
+                        .collect();
+                    assert_eq!(controls.len(), 13);
+                    for (at, part) in controls.iter().enumerate() {
+                        let a = part.place;
+                        assert!(a.left >= card.left && a.right <= card.right);
+                        for other in &controls[..at] {
+                            let b = other.place;
+                            assert!(
+                                a.right <= b.left
+                                    || b.right <= a.left
+                                    || a.top >= b.bottom
+                                    || b.top >= a.bottom,
+                                "{} overlaps {}",
+                                part.text,
+                                other.text
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 }

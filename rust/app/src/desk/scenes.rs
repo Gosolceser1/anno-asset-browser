@@ -1,4 +1,4 @@
-//! Several objects side by side: "Compare with another…" and the menu "Scene" of the Python window
+//! Several objects side by side: "Compare assets…" and the menu "Scene" of the Python window
 //! (app/anno_asset_browser.py from `_scene_entries` to `open_scene`).
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -36,7 +36,7 @@ const LACKS: &str = "NOT DRAWN: ";
 pub(super) const GUESSED: &str = "GUESSED: ";
 /// The step that opens a file, for "Undo".
 const LOADS: &str = "Load scene";
-const EMPTY: &str = "The scene is empty. More > Compare with another… puts two objects in it";
+const EMPTY: &str = "Empty scene. Choose Asset > Compare assets… to add two assets.";
 
 /// What a scene is changed by.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -486,13 +486,13 @@ impl State {
         let many = self.stands().len();
         let mut lines = Vec::new();
         if many > 0 {
-            lines.push(line("Show", "", Act::Show));
-            lines.push(line("Arrange…", "", Act::Arrange));
-            lines.push(line("Save…", "", Act::Save));
+            lines.push(line("Show scene", "", Act::Show));
+            lines.push(line("Arrange scene…", "", Act::Arrange));
+            lines.push(line("Save scene…", "", Act::Save));
         }
-        lines.push(line("Load…", "", Act::Load));
+        lines.push(line("Load scene…", "", Act::Load));
         if many > 0 {
-            lines.push(line("Clear", "", Act::Clear));
+            lines.push(line("Clear scene", "", Act::Clear));
         }
         if let Some(what) = self.undoes() {
             lines.push(Line::Rule);
@@ -635,7 +635,7 @@ impl State {
         let look = (self.theme(), &self.own_letters());
         let does =
             if beside.is_some() { "shows it beside this one" } else { "adds it to the scene" };
-        let foot = format!("Type an object · ↑ ↓ choose · Enter {does} · Esc closes");
+        let foot = format!("Search assets · ↑ ↓ select · Enter {does} · Esc closes");
         let taken = find::ask(self.window.get(), (&all, &first), look, &icon, &foot);
         if let Some(Runs::Opens(file)) = taken {
             self.joins(&file, beside.as_deref());
@@ -734,7 +734,7 @@ impl State {
         chain: (i64, Added),
         loaded: Option<(Vec<Stand>, Floor)>,
     ) {
-        self.say("Working out where the buildings of the chain stand…".into());
+        self.say("Preparing production chain layout…".into());
         let (number, reporter) = (self.asks_no_more(), self.reporter.clone());
         let saved = loaded.as_ref().map(|(stands, _)| stands.clone());
         let land = super::HAS_LAND.load(std::sync::atomic::Ordering::Relaxed);
@@ -877,7 +877,7 @@ impl State {
         let to = super::extract::usual_folder(which).join(format!("scene{SUFFIX}"));
         let Some(to) = dialog::save(window, "Save scene", &to, KIND, &SUFFIX[1..]) else { return };
         if self.shelves_hold(&to) {
-            return self.say("Nothing is written into the folder of the game".into());
+            return self.say("Choose a destination outside the game folder.".into());
         }
         let chain = self.scenes.chain().and_then(|own| own.asked);
         let game = short(which).into();

@@ -257,7 +257,7 @@ impl State {
         let folder = journal::beside("reports").unwrap_or_default();
         let _ = std::fs::create_dir_all(&folder); // without it the window begins somewhere else
         let usual = folder.join(format!("overwrites-{number}.html"));
-        let title = "Save the overwrite report as";
+        let title = "Save patch report";
         let Some(to) = dialog::save(self.window.get(), title, &usual, "HTML report", "html") else {
             return;
         };

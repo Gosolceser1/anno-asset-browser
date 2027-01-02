@@ -1175,7 +1175,7 @@ impl Desk {
                 LEFT => state.does(Does::Neighbour(false)),
                 RIGHT => state.does(Does::Neighbour(true)),
                 _ if key == usize::from(b'F') => state.does(Does::Menu),
-                _ if key == usize::from(b'R') => state.opens_menu("Extract and check"),
+                _ if key == usize::from(b'R') => state.opens_menu(menus::EXTRACTION),
                 _ if key == usize::from(b'V') => state.opens_menu("Appearance"),
                 // With a model on show, Alt+H brings back what is hidden.
                 _ if key == usize::from(b'H') && !state.sees_model() => state.opens_menu("Help"),
@@ -1574,7 +1574,7 @@ impl State {
         self.search.set(own);
         self.fields.set([self.make_field()?, self.make_field()?, self.make_field()?]);
         self.show_filters();
-        hints(own, "Search name or GUID");
+        hints(own, "Search by name or GUID");
         self.letter_search();
         Ok(())
     }
@@ -1831,10 +1831,10 @@ impl State {
         if !self.texts.is_there() {
             let words = match what {
                 What::Source => "Loading the file…",
-                What::Needs { .. } => "Collecting the files it needs…",
-                What::Changes => "Comparing it with the original…",
-                What::Kit => "Reading what the buildings of the game are made of…",
-                What::Users => "Looking for the buildings that use it…",
+                What::Needs { .. } => "Collecting asset dependencies…",
+                What::Changes => "Comparing with the original asset…",
+                What::Kit => "Loading shared regional files…",
+                What::Users => "Finding buildings that use this file…",
             };
             let kind = Kind::Label(Font::Bold, theme.text, Side::Middle);
             parts.push(Part::new(free, kind, words, None));
@@ -2116,7 +2116,7 @@ impl State {
             (at, parts.iter_mut().rfind(|own| own.does == Some(Does::Games)))
         {
             let (which, folder) = &self.installs.borrow()[at];
-            let other = "Choose another folder under ☰ > Games and tools.";
+            let other = "Use Games and tools > Choose game folder… to select another installation.";
             own.hint = Some(format!("{}\n{}\n{other}", is(*which), folder.display()).into());
         }
         let whole = Rect { top, ..inside };
@@ -2172,15 +2172,15 @@ impl State {
             };
             let of_scene = self.scene_told();
             let hint = match self.has_text.get() {
-                Some(What::Source) => "The object's .cfg file as the game reads it",
-                Some(What::Changes) => "What was changed in Blender",
+                Some(What::Source) => "Asset configuration (.cfg)",
+                Some(What::Changes) => "Blender changes",
                 Some(What::Kit) if self.texts.is_table() => {
-                    "What the game's buildings of this region share, the most used first · \
-                     Double-click a file to see it"
+                    "Shared regional files, most used first · \
+                     Double-click a file to preview it"
                 }
                 Some(What::Users) if self.texts.is_table() => "Double-click a building to open it",
-                Some(_) if self.texts.is_table() => "Double-click a file to see it",
-                Some(_) => "Every file this object needs, and the archive it comes from",
+                Some(_) if self.texts.is_table() => "Double-click a file to preview it",
+                Some(_) => "Asset dependencies and source archives",
                 None if picture.is_some() => "",
                 None if self.sees_images() => "Click an image to see it in full size",
                 None if is_seen && !picked.says.is_empty() => picked.says.as_str(),
@@ -2323,12 +2323,12 @@ impl State {
             } else if nothing::is_animation(&own.why) {
                 "Animation clip".into()
             } else {
-                format!("{} has nothing to see in 3D", own.lead.name)
+                format!("No 3D preview for {}", own.lead.name)
             };
             let clip = self.clip_on.borrow();
             let leads = clip.as_ref().filter(|_| !own.why.is_empty()).map(|on| {
                 let name = on.0.rsplit('/').next().unwrap_or_default();
-                (Kind::Accent, format!("Play it on {name}"), Does::OpenOwner)
+                (Kind::Accent, format!("Play on {name}"), Does::OpenOwner)
             });
             if own.why.is_empty() {
                 page.waits(free, &title, self.step.borrow().as_ref());
@@ -2338,18 +2338,18 @@ impl State {
             return Vec::new();
         }
         if self.installs.borrow().is_empty() {
-            let detail = "Choose the folder of Anno 117 or Anno 1800: the one with \"maindata\" \
-                          in it.\nIn Steam: right-click the game, Manage, Browse local files.\n\
-                          In Ubisoft Connect: the game, Properties, Open folder.";
+            let detail = "Select the Anno 117 or Anno 1800 folder that contains \"maindata\".\n\
+                          In Steam, right-click the game and choose Manage > Browse local files.\n\
+                          In Ubisoft Connect, select the game and choose Properties > Open folder.";
             let choose = (Kind::Accent, "Choose game folder…".into(), Does::GameFolder);
             page.start(free, ("No game found", detail), &[choose], &[]);
             return Vec::new();
         }
         let is_listed = self.is_listed.get();
         let detail = if is_listed {
-            "Pick a building, ship or prop from the list on the left."
+            "Select a building, ship or prop in the asset list to preview it in 3D."
         } else {
-            "Pick a building, ship or prop to see it in 3D."
+            "Browse assets to preview buildings, ships and props in 3D."
         };
         let shelf = self.shelf();
         let size = letters.scaled(pages::TILE_ICON);
@@ -2426,12 +2426,12 @@ impl State {
                 format!("Mod only · {count}")
             }
         } else if is_unread {
-            "the game's files could not be read".into()
+            "Unable to read game files".into()
         } else {
             let far = self.far.get().filter(|own| Some(own.0) == self.which.get());
             far.map_or_else(
-                || "reading the game's files…".into(),
-                |(_, done, all)| format!("reading the game's files: {done} of {all}…"),
+                || "Reading game files…".into(),
+                |(_, done, all)| format!("Reading game files ({done} of {all})…"),
             )
         };
         let label = Kind::Label(Font::Usual, theme.soft, Side::Left);
@@ -3875,7 +3875,7 @@ impl State {
     fn stars(&self) {
         let own = self.object.borrow().clone();
         let Some(own) = own else {
-            return self.say("Open an object first; then Ctrl+D makes it a favorite".into());
+            return self.say("Open an asset and press Ctrl+D to add it to favorites".into());
         };
         if own.file == SCENE {
             return self.say("A scene is kept with Scene > Save…".into());
@@ -3885,7 +3885,7 @@ impl State {
         }
         if self.has_outside(Some(own.which)) {
             return self
-                .say("Go back to the game as it is first: a favorite is of the game".into());
+                .say("Close the mod preview before adding a game asset to favorites".into());
         }
         if !own.file.ends_with(".cfg") {
             return self.say("Only an object with a .cfg can be a favorite".into());
@@ -4248,7 +4248,7 @@ impl State {
             Does::ClearRecent => {
                 self.keeps(&self.marked(RECENT).0, "");
                 self.lay_out();
-                self.say("The recent objects are forgotten; favorites stay".into());
+                self.say("Recent assets cleared. Favorites kept.".into());
             }
             Does::Star => self.stars(),
             Does::Scene(own) => self.does_scene(own),
@@ -4334,7 +4334,7 @@ impl State {
                 None if what == journal::Log::Problems => {
                     self.say("No problems logged yet".into());
                 }
-                None => self.say("Nothing is logged yet: open an object first".into()),
+                None => self.say("Open an asset to create a log".into()),
             },
             Does::FullReport => {
                 self.texts.is_report.set(true);
@@ -5286,14 +5286,14 @@ impl State {
         let now = self.now();
         let mut all = vec![("Menu", menus::main(now))];
         if self.object.borrow().is_some() {
-            all.push(("Show", menus::shows(now)));
-            all.push(("Light", menus::light(now, self.plays.borrow().at_night)));
+            all.push(("Shows", menus::shows(now)));
+            all.push(("Lighting", menus::light(now, self.plays.borrow().at_night)));
             let (levels, has_lines) = (self.level_lines(), self.has_lines());
             let view = menus::view(self.view_of(now), levels, &self.picked.borrow(), has_lines);
             all.push(("View", view));
             let (saves, rare) = (self.picture_lines(), self.sounds.rare());
             let more = menus::more(now, saves, self.model_lines(), rare);
-            all.push(("This object", more));
+            all.push(("Asset", more));
         }
         all
     }
@@ -5309,7 +5309,7 @@ impl State {
         };
         let (mut commands, mut viewing) = (Vec::new(), Vec::new());
         for (place, all) in self.menus() {
-            let is_seen = matches!(place, "Show" | "Light" | "View");
+            let is_seen = matches!(place, "Shows" | "Lighting" | "View");
             let to = if is_seen { &mut viewing } else { &mut commands };
             to.extend(find::of_menu(all, place));
         }
@@ -5786,7 +5786,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
                 state.lay_out();
                 state.keeps(CARD_SECTIONS, &state.card.opened());
                 if state.card.is_too_low_for(section) {
-                    state.flashes(&format!("The window is too low to open {section} here."));
+                    state.flashes(&format!("Increase the window height to open {section}."));
                 }
             }
             Some(Press::Enlarges(number)) => state.enlarges(number),

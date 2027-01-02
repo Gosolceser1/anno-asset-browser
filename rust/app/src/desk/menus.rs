@@ -133,8 +133,8 @@ fn star(now: Now) -> Line {
 }
 
 const MODULES: &str = "Fields and modules";
-const LAY_OUT: &str = "Lay out its modules";
-const LAID: &str = "As I laid it out";
+const LAY_OUT: &str = "Edit module layout";
+const LAID: &str = "Use custom layout";
 const AREA: &str = "Work area and trees";
 
 /// Whether the user can lay its modules: what the game ships with it does not matter for that.
@@ -150,8 +150,10 @@ fn lay_out(now: Now) -> Line {
 
 fn surprise(now: Now) -> Line {
     let is_on = now.wishes.surprises;
-    turns("Random show on open", "", is_on, Sees::Surprise)
+    turns("Play a random show when opening an asset", "", is_on, Sees::Surprise)
 }
+
+pub(super) const EXTRACTION: &str = "Extraction and verification";
 
 /// The pages of the project that Help opens in the browser.
 pub const MANUAL: &str =
@@ -165,7 +167,7 @@ pub fn main(now: Now) -> Vec<Line> {
     let themes =
         themes.map(|own| Line::choice(own.1.title, now.theme == own.0, Does::Theme(own.0)));
     vec![
-        Line::new("Search objects and commands…", "Ctrl+K", Does::Find),
+        Line::new("Search assets and commands…", "Ctrl+K", Does::Find),
         Line::Rule,
         act("Open output folder", "", Act::OpenFolder),
         act("Choose output folder…", "", Act::Browse),
@@ -173,24 +175,20 @@ pub fn main(now: Now) -> Vec<Line> {
         inside(
             "Mods and external files",
             vec![
-                Line::new("Open file (.cfg or .zip)…", "", Does::Outside(outside::Act::File)),
+                Line::new("Open model or mod…", "", Does::Outside(outside::Act::File)),
                 Line::new("Open mod folder…", "", Does::Outside(outside::Act::Folder)),
                 Line::Rule,
                 only(
                     now.is_modded,
                     Line::new(
-                        "Show beside game buildings",
+                        "Preview with similar buildings",
                         "",
                         Does::Outside(outside::Act::Beside),
                     ),
                 ),
                 only(
                     now.is_outside,
-                    Line::new(
-                        "Compare style with base game",
-                        "",
-                        Does::Outside(outside::Act::Style),
-                    ),
+                    Line::new("Analyze mod style", "", Does::Outside(outside::Act::Style)),
                 ),
                 only(
                     now.has_style,
@@ -204,7 +202,7 @@ pub fn main(now: Now) -> Vec<Line> {
         ),
         Line::Rule,
         inside(
-            "Extract and check",
+            EXTRACTION,
             vec![
                 act("Extract all files", "F5", Act::Everything),
                 act("Extract files changed by patches", "", Act::Changed),
@@ -217,9 +215,9 @@ pub fn main(now: Now) -> Vec<Line> {
                 act("Save patch report…", "F8", Act::Looks(Task::Patched)),
                 act("Check model in Blender", "", Act::Looks(Task::Blender(Gives::Checks))),
                 Line::Rule,
-                act("Folder sizes", "F9", Act::FolderSizes),
-                act("Archive load order", "", Act::Looks(Task::Order)),
-                act("Extraction profile sizes", "", Act::ProfileSizes),
+                act("View folder sizes", "F9", Act::FolderSizes),
+                act("View archive load order", "", Act::Looks(Task::Order)),
+                act("View profile sizes", "", Act::ProfileSizes),
                 act("Audit archive descriptors", "", Act::Looks(Task::Budget)),
             ],
         ),
@@ -243,33 +241,33 @@ pub fn main(now: Now) -> Vec<Line> {
                 Line::Rule,
                 surprise(now),
                 Line::Rule,
-                Line::new("Reset window position", "", Does::ResetWindow),
+                Line::new("Reset window size and position", "", Does::ResetWindow),
             ],
         ),
         inside(
             "Logs",
             vec![
-                act("Extraction and check log", "", Act::Details),
+                act("View extraction and verification log", "", Act::Details),
                 act("Copy last command", "", Act::CopiesLast),
                 Line::Rule,
-                Line::new("Warnings and errors", "", Does::Opens(Log::Problems)),
-                Line::new("Debug log", "", Does::Opens(Log::Everything)),
-                Line::new("Last object log", "", Does::Opens(Log::LastObject)),
-                Line::new("Open object logs folder", "", Does::Opens(Log::Objects)),
+                Line::new("Open warnings and errors log", "", Does::Opens(Log::Problems)),
+                Line::new("Open debug log", "", Does::Opens(Log::Everything)),
+                Line::new("Open last asset log", "", Does::Opens(Log::LastObject)),
+                Line::new("Open asset logs folder", "", Does::Opens(Log::Objects)),
             ],
         ),
         inside(
             "Help",
             vec![
-                Line::new("User manual", "F1", Does::Web(MANUAL)),
+                Line::new("Open user manual", "F1", Does::Web(MANUAL)),
                 Line::new("Keyboard shortcuts", "?", Does::Keys),
                 Line::Rule,
-                act("Run diagnostics", "", Act::Looks(Task::Program)),
+                act("Run app diagnostics", "", Act::Looks(Task::Program)),
                 act("Save diagnostic report", "", Act::Looks(Task::Report)),
                 Line::new("Report a problem", "", Does::Web(PROBLEM)),
                 Line::Rule,
                 Line::new("What's new", "", Does::Changes),
-                Line::new("Check for updates…", "", Does::CheckForUpdates),
+                Line::new("Check for updates", "", Does::CheckForUpdates),
                 Line::new("View releases on GitHub", "", Does::Web(VERSIONS)),
                 Line::new("About", "", Does::About),
             ],
@@ -288,55 +286,117 @@ pub fn more(now: Now, saves: Vec<Line>, models: Vec<Line>, rare: Line) -> Vec<Li
     vec![
         // Only what has a .cfg can be a favorite, as in the Python window.
         of_cfg(star(now)),
-        through("Previous object", "Alt+Left", now.trail[0], false),
-        through("Next object", "Alt+Right", now.trail[1], true),
-        of_cfg(Line::new("Compare with another…", "", Does::Scene(scenes::Act::Compare))),
+        through("Previous asset", "Alt+Left", now.trail[0], false),
+        through("Next asset", "Alt+Right", now.trail[1], true),
+        of_cfg(Line::new("Compare assets…", "", Does::Scene(scenes::Act::Compare))),
         Line::Rule,
         of_model(act("Open in Blender", "", Act::Looks(Task::Blender(Gives::Opens)))),
         of_model(act("Export GLB…", "", Act::ExportGlb)),
-        of_object(act("Still picture (Blender)", "", Act::Looks(Task::Blender(Gives::Draws)))),
-        inside("What Extract saves", saves),
+        of_object(act("Render still in Blender", "", Act::Looks(Task::Blender(Gives::Draws)))),
+        inside("Extraction options", saves),
         Line::Rule,
         if models.is_empty() {
-            Line::new("Show one model", "", Does::NotNow) // it has only one
+            Line::new("Isolate model", "", Does::NotNow) // it has only one
         } else {
-            inside("Show one model", models)
+            inside("Isolate model", models)
         },
         inside(
             "Inspect",
             vec![
                 of_cfg(Line::new("Dependencies", "", Does::Text(What::Needs { deep: now.deep }))),
                 of_cfg(Line::new("Source XML", "", Does::Text(What::Source))),
-                of_cfg(Line::new("The game's kit of its region", "", Does::Text(What::Kit))),
-                of_object(Line::new("Buildings that use this file", "", Does::Text(What::Users))),
-                act("Debug report", "", Act::Looks(Task::Object)),
+                of_cfg(Line::new("Shared regional files", "", Does::Text(What::Kit))),
+                of_object(Line::new("Buildings using this file", "", Does::Text(What::Users))),
+                act("Asset diagnostics", "", Act::Looks(Task::Object)),
                 rare,
                 Line::Rule,
-                Line::switch("List props inside props too", "", now.deep, Does::Deep),
+                Line::switch("Include nested props", "", now.deep, Does::Deep),
                 Line::switch("Details bar", "", now.has_details, Does::Details),
             ],
         ),
     ]
 }
 
+/// The left side is also used by scripts and the animation code.
+/// Keep it as the action ID and only change the text displayed in the menu.
+pub(super) const SHOW_LABELS: &[(&str, &str)] = &[
+    ("Planned, then built", "Build from blueprint"),
+    ("Upgraded", "Building upgrade"),
+    ("Blueprint from side to side", "Blueprint sweep"),
+    ("Energy shield from the middle", "Expanding energy shield"),
+    ("Falling code from the top down", "Falling code"),
+    ("Faulty signal", "Signal interference"),
+    ("Forged from glowing metal", "Molten metal"),
+    ("Beamed in as golden dust", "Golden dust"),
+    ("From the middle outwards", "Assemble from center"),
+    ("From the outside in", "Assemble from edges"),
+    ("Floor by floor from the sky", "Lower floors into place"),
+    ("Raining down, tumbling", "Tumbling pieces"),
+    ("Growing out of the ground", "Rise from the ground"),
+    ("Wave from one end to the other", "Assembly wave"),
+    ("Whirlwind", "Whirlwind assembly"),
+    ("Orbit, docking one by one", "Orbit into place"),
+    ("Magnet, floating pieces snap in", "Magnetic assembly"),
+    ("Rebuilt from its ruin", "Rebuild from ruins"),
+    ("Folding up like a pop-up card", "Pop-up assembly"),
+    ("Clockwork, screwed out of the ground", "Clockwork spiral"),
+    ("Explosion running backwards", "Reverse explosion"),
+    ("Out of an explosion", "Emerging from a blast"),
+    ("Blast after blast", "Successive blasts"),
+    ("Blown up", "Explosion"),
+    ("Blown up in slow motion", "Slow-motion explosion"),
+    ("Shaken down by an earthquake", "Earthquake"),
+    ("Lifted and slammed by gravity", "Gravity slam"),
+    ("Collapsing into a heap", "Structural collapse"),
+    ("Felled like a tree", "Topple like a tree"),
+    ("Torn away by a storm", "Storm damage"),
+    ("Carried off by a whirlwind", "Whirlwind destruction"),
+    ("Losing its weight, then crashing down", "Weightless collapse"),
+    ("Into a black hole", "Black hole"),
+    ("Swallowed by the ground", "Sink into the ground"),
+    ("Lifted off piece by piece", "Lift away in pieces"),
+    ("Blown up, bullet time: once around it", "Bullet time: orbit"),
+    ("Blown up, bullet time: flown through", "Bullet time: fly-through"),
+    ("Blown up, bullet time: under fire", "Bullet time: under fire"),
+    ("Shelled from far away", "Artillery strike"),
+    ("Bombed from an airship", "Airship bombing"),
+    ("Under an erupting volcano", "Volcanic eruption"),
+    ("Into it and through it", "Fly through the model"),
+    ("Once around it, low", "Low orbit"),
+    ("Up from the street to the roof", "Rise from street to roof"),
+    ("Slowly closer, from below", "Low-angle approach"),
+    ("From high above down to the street", "Descend to street level"),
+    ("Away from close by", "Pull back from close-up"),
+    ("Straight from the front", "Front view"),
+    ("Past it, sideways", "Side pass"),
+    ("With the carts, from the first to the last", "Follow production chain carts"),
+];
+
+fn show_label(name: &'static str) -> &'static str {
+    SHOW_LABELS.iter().find_map(|&(id, label)| (id == name).then_some(label)).unwrap_or(name)
+}
+
 /// The effects.
 pub fn shows(now: Now) -> Vec<Line> {
+    let effect = |name| Line::new(show_label(name), "", Does::Show(name));
     let names = show::names_of(now.which);
-    let names: Vec<_> = names.map(|own| Line::new(own, "", Does::Show(own))).collect();
+    let names: Vec<_> = names.map(effect).collect();
     let mut together = names;
     let apart = together.split_off(show::together());
-    let holograms =
-        hologram::STYLES.iter().map(|own| Line::new(own.name, "", Does::Show(own.name)));
-    let planned = planned::NAMES.into_iter().map(|own| Line::new(own, "", Does::Show(own)));
-    let shots = ALONE.iter().enumerate().map(|own| Line::new(own.1.0, "", Does::Shot(own.0)));
+    let holograms = hologram::STYLES.iter().map(|own| effect(own.name));
+    let planned = planned::NAMES.into_iter().map(effect);
+    let shots = ALONE
+        .iter()
+        .enumerate()
+        .map(|(index, (name, _))| Line::new(show_label(name), "", Does::Shot(index)));
     vec![
-        inside("Blueprints of the game", planned.collect()),
+        inside("Construction", planned.collect()),
         inside("Holograms", holograms.collect()),
-        inside("Assemble", together),
-        inside("Take apart", apart),
-        inside("Camera", shots.collect()),
+        inside("Assembly", together),
+        inside("Destruction", apart),
+        inside("Camera moves", shots.collect()),
         Line::Rule,
-        turns("Film camera in the effects", "", now.wishes.filmed, Sees::Filmed),
+        turns("Use cinematic camera for shows", "", now.wishes.filmed, Sees::Filmed),
         surprise(now),
     ]
 }
@@ -352,13 +412,13 @@ pub fn light(now: Now, at_night: usize) -> Vec<Line> {
         .iter()
         .map(|own| sees(own.name, "", world == Some(own.name), Sees::Studio(own.name)));
     let mut lines = vec![
-        sees("In-game look", "R", own.is_in_game(), Sees::InGame(true)),
+        sees("Game materials", "R", own.is_in_game(), Sees::InGame(true)),
         sees("Plain materials", "R", !own.is_in_game(), Sees::InGame(false)),
         Line::Rule,
-        hour("Game day", Time::Day),
-        hour("Game dawn", Time::Dawn),
-        hour("Game dusk", Time::Dusk),
-        hour("Game night", Time::Night),
+        hour("Daylight", Time::Day),
+        hour("Dawn", Time::Dawn),
+        hour("Dusk", Time::Dusk),
+        hour("Nighttime", Time::Night),
         match clock::minute(now.on_show, &own) {
             Some(minute) => {
                 let text = format!("Time of day: {}…", clock::of_day(minute));
@@ -381,13 +441,13 @@ pub fn light(now: Now, at_night: usize) -> Vec<Line> {
     }
     lines.extend([
         // Two options of the games themselves; the second is of Anno 1800 alone.
-        turns("Fix Sun Position", "", own.fixed_sun, Sees::FixedSun),
+        turns("Lock sun position", "", own.fixed_sun, Sees::FixedSun),
         only(
             now.which != Some(Which::Anno117),
-            turns("With electricity (Anno 1800)", "", own.electric, Sees::Electric),
+            turns("Electricity (Anno 1800)", "", own.electric, Sees::Electric),
         ),
         Line::Rule,
-        turns("Edge smoothing", "", own.smooth, Sees::Smooth),
+        turns("Anti-aliasing", "", own.smooth, Sees::Smooth),
         v_sync(now.waits),
         turns("Depth blur and contact shadows", "", own.blurred, Sees::Blurred),
         Line::new("Light settings…", "", Does::LightSettings),
@@ -415,9 +475,9 @@ pub fn part(picked: &Picked, is_listed: bool) -> Vec<Line> {
         vec![
             Line::new(picked.row.as_str(), "", Does::NotNow),
             Line::Rule,
-            with_part("Zoom to it", ".", true, Part::Zoom),
-            with_part("Hide it", "H", true, Part::Hide),
-            with_part("Show only it", "/", true, Part::Alone),
+            with_part("Zoom to selected part", ".", true, Part::Zoom),
+            with_part("Hide selected part", "H", true, Part::Hide),
+            with_part("Isolate selected part", "/", true, Part::Alone),
         ]
     };
     if !picked.hidden.is_empty() {
@@ -426,8 +486,8 @@ pub fn part(picked: &Picked, is_listed: bool) -> Vec<Line> {
     lines.extend([
         Line::switch("Parts and materials", "N", is_listed, Does::Parts),
         Line::Rule,
-        Line::new("Copy picture", "Ctrl+C", Does::CopyPicture),
-        Line::new("Save picture (PNG)", "F12", Does::SavePicture),
+        Line::new("Copy image", "Ctrl+C", Does::CopyPicture),
+        Line::new("Save image as PNG", "F12", Does::SavePicture),
     ]);
     lines
 }
@@ -446,10 +506,10 @@ pub fn view(
     let is_117 = now.on_show == Some(Which::Anno117);
     let grids = [
         ("Off", "G", None),
-        ("As in the game", "", Some(Look::Game)),
-        ("As in Anno 117, slanted", "", Some(Look::Slanted)),
-        ("Quiet", "", Some(Look::Quiet)),
-        ("Clear", "", Some(Look::Clear)),
+        ("Game grid", "", Some(Look::Game)),
+        ("Angled grid (Anno 117)", "", Some(Look::Slanted)),
+        ("Subtle grid", "", Some(Look::Quiet)),
+        ("High-contrast grid", "", Some(Look::Clear)),
     ];
     let speeds = speeds::all(now.on_show).into_iter();
     let speeds =
@@ -473,25 +533,25 @@ pub fn view(
             inside("Detail level", levels)
         },
         Line::Rule,
-        inside("Speed", speeds),
-        only(now.has_time, Line::new("One frame back", "Left", Does::Frame(false))),
-        only(now.has_time, Line::new("One frame on", "Right", Does::Frame(true))),
+        inside("Playback speed", speeds),
+        only(now.has_time, Line::new("Previous frame", "Left", Does::Frame(false))),
+        only(now.has_time, Line::new("Next frame", "Right", Does::Frame(true))),
         Line::Rule,
         inside("Ground grid", grids),
-        turns("Ground of its region", "", own.land, Sees::Land),
+        turns("Regional terrain", "", own.land, Sees::Land),
         only(
             own.land,
             Line::switch(
-                "Use another island's ground",
+                "Switch island terrain",
                 "",
                 crate::land::other_island(),
                 Does::OtherIsland,
             ),
         ),
         if has_reach {
-            Line::switch("Ground height", "", now.has_ground, Does::HasGround)
+            Line::switch("Ground height slider", "", now.has_ground, Does::HasGround)
         } else {
-            Line::new("Ground height", "", Does::NotNow)
+            Line::new("Ground height slider", "", Does::NotNow)
         },
         beside(MODULES, now.farm.why_not(), own.modules, Sees::Modules),
         lay_out(now),
@@ -503,23 +563,23 @@ pub fn view(
             Line::switch("Exploded view", "E", now.is_exploded, Does::Exploded),
         ),
         inside(
-            "Exploded view shows",
+            "Exploded view options",
             vec![
-                turns("Names and lines", "", own.names, Sees::Names),
-                turns("Facts", "", own.facts, Sees::Facts),
+                turns("Part labels and guides", "", own.names, Sees::Names),
+                turns("Part details", "", own.facts, Sees::Facts),
                 turns("Dust and weight", "", own.dust, Sees::Dust),
-                turns("Film camera", "", own.filmed, Sees::Filmed),
-                turns("Parts tree", "", own.tree, Sees::Tree),
+                turns("Cinematic camera", "", own.filmed, Sees::Filmed),
+                turns("Part hierarchy", "", own.tree, Sees::Tree),
             ],
         ),
         only(
             now.has_mesh || now.has_object && now.is_sliced,
-            Line::switch("Slicing plane and round hole", "C", now.is_sliced, Does::Slicing),
+            Line::switch("Section cut and circular cutout", "C", now.is_sliced, Does::Slicing),
         ),
         Line::Rule,
-        with_part("Zoom to the selected part", ".", is, Part::Zoom),
-        with_part("Hide the selected part", "H", is, Part::Hide),
-        with_part("Show only the selected part", "/", is, Part::Alone),
+        with_part("Zoom to selected part", ".", is, Part::Zoom),
+        with_part("Hide selected part", "H", is, Part::Hide),
+        with_part("Isolate selected part", "/", is, Part::Alone),
         with_part("Show all parts", "Alt+H", !picked.hidden.is_empty(), Part::All),
         Line::Rule,
         inside(
@@ -538,18 +598,18 @@ pub fn view(
                 } else {
                     Line::new("Dummies, blockers and lights", "", Does::NotNow)
                 },
-                turns("Front and back of surfaces", "", own.sides, Sees::Sides),
+                turns("Highlight front and back faces", "", own.sides, Sees::Sides),
                 sharpness,
                 brightness,
-                turns("Walls seen from inside", "", own.inside, Sees::Inside),
-                Line::switch("Times over the picture", "", now.counts, Does::Counts),
+                turns("Interior walls", "", own.inside, Sees::Inside),
+                Line::switch("Frame timing overlay", "", now.counts, Does::Counts),
                 Line::switch("Trace slow frames", "", now.watches, Does::Watches),
-                Line::new("Find what slows it down", "", Does::FindsLimit),
+                Line::new("Identify performance bottlenecks", "", Does::FindsLimit),
             ],
         ),
         Line::Rule,
-        Line::new("Save picture (PNG)", "F12", Does::SavePicture),
-        Line::new("Copy picture", "Ctrl+C", Does::CopyPicture),
+        Line::new("Save image as PNG", "F12", Does::SavePicture),
+        Line::new("Copy image", "Ctrl+C", Does::CopyPicture),
     ]
 }
 
@@ -563,12 +623,12 @@ pub fn object(
 ) -> Vec<Line> {
     let is_model = file.ends_with(".cfg") || file.ends_with(".rdm");
     let mut lines = vec![
-        act("Extract the object", "", Act::Object),
-        act("Extract only the selected files", "", Act::Selected),
+        act("Extract asset", "", Act::Object),
+        act("Extract selected files", "", Act::Selected),
     ];
     if let Some(own) = owner {
         let name = own.rsplit('/').next().unwrap_or(own);
-        let text = format!("Open the whole object ({name})");
+        let text = format!("Open parent asset ({name})");
         lines.insert(0, Line::new(&text, "", Does::OpenOwner));
     }
     if is_model {
@@ -582,7 +642,7 @@ pub fn object(
     lines.extend([
         Line::Rule,
         Line::new("Show only this folder", "", Does::OnlyFolder),
-        Line::new("Use this folder on the Extract page", "", Does::TakesFolder),
+        Line::new("Use folder for extraction", "", Does::TakesFolder),
         Line::new("Copy name", "", Does::CopyName),
         Line::new("Copy path", "", Does::CopyPath),
     ]);
@@ -604,7 +664,7 @@ pub fn text(link: Option<&str>, has_marked: bool) -> Vec<Line> {
     if let Some(link) = link {
         let name = link.rsplit('/').next().unwrap_or(link);
         lines.push(Line::new(format!("Open {name}"), "", Does::OpenLink));
-        lines.push(Line::new("Copy its path", "", Does::CopyLink));
+        lines.push(Line::new("Copy linked file path", "", Does::CopyLink));
         lines.push(Line::Rule);
     }
     let does = if has_marked { Does::CopyMarked } else { Does::NotNow };
@@ -683,8 +743,51 @@ mod tests {
         assert!(help.windows(3).any(|items| matches!(items,
             [Line::Does { does: Does::Changes, .. },
              Line::Does { text, does: Does::CheckForUpdates, .. },
-             Line::Does { does: Does::Web(VERSIONS), .. }] if text == "Check for updates…"
+             Line::Does { does: Does::Web(VERSIONS), .. }] if text == "Check for updates"
         )));
+    }
+
+    #[test]
+    fn display_names_keep_the_action_and_game_for_every_show_and_camera() {
+        let mut aliases = std::collections::BTreeSet::new();
+        for game in [Which::Anno117, Which::Anno1800] {
+            let now = Now { which: Some(game), ..Now::default() };
+            let mut names = std::collections::BTreeSet::new();
+            let mut actions = Vec::new();
+            let mut shots = Vec::new();
+            for group in shows(now) {
+                let Line::Inside(_, items) = group else { continue };
+                for line in items {
+                    let Line::Does { text, does, .. } = line else { panic!() };
+                    let id = match does {
+                        Does::Shot(i) => {
+                            shots.push(i);
+                            ALONE[i].0
+                        }
+                        Does::Show(name) => {
+                            actions.push(name);
+                            name
+                        }
+                        _ => panic!(),
+                    };
+                    assert!(names.insert(text.clone()), "{text}");
+                    assert!(super::super::toured::same_name(&text, id), "{id}");
+                    if text != id {
+                        aliases.insert(id);
+                    }
+                }
+            }
+            let expected: Vec<_> = planned::NAMES
+                .into_iter()
+                .chain(hologram::STYLES.iter().map(|own| own.name))
+                .chain(show::names_of(Some(game)))
+                .collect();
+            assert_eq!(actions, expected);
+            assert_eq!(shots, (0..ALONE.len()).collect::<Vec<_>>());
+        }
+        for &(id, _) in SHOW_LABELS {
+            assert!(aliases.contains(id), "{id}");
+        }
     }
 
     #[test]
@@ -692,7 +795,7 @@ mod tests {
         let of = |which| light(Now { which: Some(which), ..Now::default() }, 0);
         // Of a game whose clock is not known there is none to set, and no day goes on.
         let clock = ["Time of day…", RUNS];
-        let both = [clock[0], clock[1], "With electricity (Anno 1800)"];
+        let both = [clock[0], clock[1], "Electricity (Anno 1800)"];
         assert_eq!(grey(&of(Which::Anno117)), both);
         assert_eq!(grey(&of(Which::Anno1800)), clock);
     }
@@ -703,7 +806,7 @@ mod tests {
             let mut now = Now::default();
             now.wishes.take(Sees::Land(land));
             let lines = view(now, vec![], &Picked::default(), [false; 4]);
-            assert_eq!(grey(&lines).contains(&"Use another island's ground"), !land);
+            assert_eq!(grey(&lines).contains(&"Switch island terrain"), !land);
         }
     }
 
@@ -740,10 +843,10 @@ mod tests {
 
     #[test]
     fn what_can_do_nothing_is_grey() {
-        const FILES: [&str; 3] = ["Compare with another…", "Dependencies", "Source XML"];
+        const FILES: [&str; 3] = ["Compare assets…", "Dependencies", "Source XML"];
         const MODEL: [&str; 2] = ["Open in Blender", "Export GLB…"];
-        const APART: [&str; 2] = ["Exploded view", "Slicing plane and round hole"];
-        const TIME: [&str; 2] = ["One frame back", "One frame on"];
+        const APART: [&str; 2] = ["Exploded view", "Section cut and circular cutout"];
+        const TIME: [&str; 2] = ["Previous frame", "Next frame"];
         let has = |[more, view]: &[Vec<Line>; 2], own: &[&str]| {
             let all = [grey(more), grey(view)].concat();
             let many = own.iter().filter(|own| all.contains(own)).count();
@@ -764,6 +867,6 @@ mod tests {
         let found = [&FILES[..], &MODEL, &APART, &TIME].map(|own| has(&lines, own));
         assert_eq!(found, [true, false, false, true]);
         // Without anything, what is wrong can still be reported.
-        assert!(!has(&of(Now::default()), &["Debug report"]));
+        assert!(!has(&of(Now::default()), &["Asset diagnostics"]));
     }
 }

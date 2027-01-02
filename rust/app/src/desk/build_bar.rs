@@ -71,7 +71,7 @@ pub fn chain(all: &[Branch], stands: Option<usize>) -> Option<usize> {
 }
 
 /// What the button says that shows the open chain.
-pub const SHOWS: &str = "Show this chain on the ground";
+pub const SHOWS: &str = "Preview chain in 3D";
 
 struct Laid<'a> {
     all: &'a [Branch],
@@ -272,7 +272,7 @@ pub fn lay(
                 last.into_iter().for_each(|own| laid.graph(own, open));
                 laid.counts(counted, letters);
                 if !help.is_empty() {
-                    laid.name("Helps the chain");
+                    laid.name("Support buildings");
                     help.into_iter().for_each(|own| laid.graph(own, open));
                 }
                 break;
@@ -325,7 +325,7 @@ mod tests {
         let own = told(&all, Some(at(&all, "Pier")));
         assert_eq!(own[5..], ["*Harbour", "[Harbour]", "*Pier"]);
         let own = told(&all, Some(at(&all, "Mill")));
-        let chain = ["[Bread]", "Farm", "*Mill", "Bakery", "[Helps the chain]", "Silo"];
+        let chain = ["[Bread]", "Farm", "*Mill", "Bakery", "[Support buildings]", "Silo"];
         assert_eq!(own[4..][..1], ["*Bread"]);
         assert_eq!(own[6..], chain);
     }
