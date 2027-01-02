@@ -589,9 +589,12 @@ impl Images {
         };
         if cards.is_empty() {
             let words = if self.title.borrow().is_empty() {
-                ["This object has no images", "Its .cfg names none that the game holds."]
+                [
+                    "No images for this asset",
+                    "No images referenced by this CFG were found in the game files.",
+                ]
             } else {
-                ["No images", "The list holds no images."]
+                ["No images", "The current list contains no images."]
             };
             return middle(parts, words);
         }
@@ -668,7 +671,7 @@ impl Images {
         if !title.is_empty() {
             let place = Rect { left, top, bottom: top + letters.high, ..room };
             let kind = Kind::Label(Font::Usual, theme.soft, Side::Left);
-            let text = format!("{title}   ·   Click an image to see it in full size.");
+            let text = format!("{title}   ·   Click an image to enlarge it.");
             parts.push(Part::new(place, kind, text, None));
         }
     }
@@ -729,7 +732,7 @@ impl Images {
             });
             if facts.is_none() {
                 let name = card.file.rsplit('/').next().unwrap_or_default();
-                let text = format!("No image of {name} could be read: {}", own.why);
+                let text = format!("Unable to load {name}: {}", own.why);
                 let kind = Kind::Label(Font::Usual, theme.soft, Side::Middle);
                 parts.push(Part::new(place, kind, text, None));
             }
@@ -748,7 +751,7 @@ impl Images {
         parts.push(Part::new(place, Kind::Accent, text, Some(does)));
         left = right + 6;
         if !self.is_of_part() {
-            let text = "Find in the list";
+            let text = "Find in asset list";
             let right = left + letters.wide(text, Font::Usual) + 22;
             let place = Rect { left, top, right, bottom };
             parts.push(Part::new(place, Kind::Button, text, Some(Does::InList)));
@@ -778,9 +781,9 @@ impl Images {
         let whole = self.whole.borrow();
         Some(match &whole.as_ref()?.picture {
             None => "loading…".into(),
-            Some(Picture { from, pixels: None, .. }) => format!("{from}   |   it does not read"),
+            Some(Picture { from, pixels: None, .. }) => format!("{from}   |   Image unavailable"),
             Some(Picture { from, size: [wide, high], .. }) => {
-                format!("{from}   |   source {wide}x{high}")
+                format!("{from}   |   Source {wide}×{high}")
             }
         })
     }

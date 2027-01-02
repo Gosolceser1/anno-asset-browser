@@ -113,7 +113,7 @@ fn summary(all: &[Group]) -> String {
         all.iter().filter(|own| own.is_lost() == is_lost).map(|own| own.files.len()).sum()
     };
     if all.is_empty() {
-        return "Nothing found".into();
+        return "No matches".into();
     }
     let (files, lost) = (count(false), count(true));
     let mut text = format!("{} file{}", thousands(files), if files == 1 { "" } else { "s" });
@@ -472,7 +472,7 @@ mod tests {
         assert_eq!(titles, [(NOT_FOUND, 1), ("Models", 1), ("Textures", 2), (OTHER, 1)]);
         assert_eq!(all[2].files[0].path, "b/a.DDS");
         assert!(summary(&all).starts_with("4 files · 1 not found · "));
-        assert_eq!(summary(&narrowed(&all, "nothing")), "Nothing found");
+        assert_eq!(summary(&narrowed(&all, "nothing")), "No matches");
         assert_eq!(narrowed(&all, "dds B/").len(), 1);
     }
 

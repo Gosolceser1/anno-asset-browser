@@ -18,7 +18,7 @@ const HIGH: i32 = ICON + 4; // of a row
 const COLUMNS: [i32; 3] = [330, 210, 70]; // the name, where it is, its key
 const PAD: i32 = 11; // with the line round it
 const BELOW_TOP: i32 = 90;
-pub const FOOT: &str = "Type an object or a command · ↑ ↓ choose · Enter opens · Esc closes";
+pub const FOOT: &str = "Search assets and commands · ↑ ↓ Select · Enter Confirm · Esc Close";
 const LINES: [usize; 2] = [0x26, 0x28]; // the keys up and down
 const ENTER: usize = 0x0D;
 const ESCAPE: usize = 0x1B;
@@ -120,7 +120,7 @@ impl Finder<'_> {
             let names = near(&query, self.entries.iter().map(|own| own.name.as_str()));
             let of = |name: &str| self.entries.iter().find(|own| own.name == name);
             hits = names.into_iter().filter_map(of).collect();
-            self.note.set("Did you mean this?");
+            self.note.set("Suggested matches");
         }
         self.hits.replace(hits);
         self.choose(0);
@@ -173,7 +173,7 @@ impl Finder<'_> {
         }
         if hits.is_empty() && !self.asked().is_empty() {
             let row = Rect { left: rows.left + ICON + 10, bottom: rows.top + HIGH, ..rows };
-            brush.text("Nothing found", row, Font::Usual, theme.text, Side::Left);
+            brush.text("No matches", row, Font::Usual, theme.text, Side::Left);
         }
         let foot =
             Rect { left: PAD, top: rows.bottom + 6, right: wide, bottom: whole.bottom - PAD };

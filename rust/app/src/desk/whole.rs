@@ -30,19 +30,19 @@ pub(super) fn apart(kind: &str) -> String {
 }
 
 pub(super) fn spot(own: &Stand) -> String {
-    format!("a spot of the island: {}", apart(&own.kind))
+    format!("Island slot: {}", apart(&own.kind))
 }
 
 fn ground(own: &Area) -> String {
     let needed = match own.needed {
         None => String::new(),
-        Some(Needed::Percent(many)) => format!(", {many} % of it free"),
-        Some(Needed::Tiles(many)) => format!(", {many} tiles of it free"),
+        Some(Needed::Percent(many)) => format!(", {many}% free space required"),
+        Some(Needed::Tiles(many)) => format!(", {many} free tiles required"),
     };
     // The orchard that is planted with nothing yet has the word None there.
     let kind = Some(apart(&own.kind)).filter(|own| own != "None" && !own.is_empty());
     let kind = kind.map_or_else(String::new, |own| format!(" ({own})"));
-    format!("radius {} tiles{needed}{kind}", own.radius)
+    format!("Radius {} tiles{needed}{kind}", own.radius)
 }
 
 /// What the building makes of its ground when it stands there alone. None: the asset does not say how
@@ -55,21 +55,21 @@ fn alone(area: &Area, areas: &Areas, game: &Game) -> Option<Counted> {
     areas.counted(area, own.is_on_line, is_own, &[])
 }
 
-/// "alone: 240 of 256 tiles free, 205 needed, 100 %".
+/// "100% in isolation · 240 of 256 tiles free · 205 required".
 fn productive(own: &Counted, kind: &str, which: Which) -> String {
     let percent = (own.productivity * 100.0).round();
     let [free, all, needed] = [own.free.floor(), own.all, own.needed.ceil()];
     // Under these a tile stays free for a beekeeper of Anno 117 (`Areas::leaves_free`).
     let has_meadows = which == Which::Anno117 && kind.eq_ignore_ascii_case("beehive");
-    let more = if has_meadows { "; fields with flowers for the bees take none away" } else { "" };
-    format!("alone: {free} of {all} tiles free, {needed} needed, {percent} %{more}")
+    let more = if has_meadows { ". Fields with flowers count as free space" } else { "" };
+    format!("{percent}% in isolation · {free} of {all} tiles free · {needed} required{more}")
 }
 
 /// What stands apart from the building: its name is one of the makers' own, and only copied.
 fn second(label: &'static str, own: &Piece) -> Line {
     let mut copies = vec![own.name.clone(), format!("GUID {}", own.guid)];
     copies.extend(own.files.iter().cloned());
-    let text = "a second part that stands apart from it".into();
+    let text = "Separate building component".into();
     Line { label, text, copies: Some(copies.join("\n")) }
 }
 
@@ -77,9 +77,9 @@ fn lines(own: &Whole, productivity: Option<String>) -> Vec<Line> {
     let mut found = Vec::new();
     let says = |label, text| Line { label, text, copies: None };
     if let Some(stand) = own.stands_on {
-        found.push(says("Stands on", spot(stand)));
-        found.extend(stand.second.as_ref().map(|own| second("Comes with", own)));
-        found.extend(stand.on_volcano.as_ref().map(|own| second("On a volcano", own)));
+        found.push(says("Required site", spot(stand)));
+        found.extend(stand.second.as_ref().map(|own| second("Companion asset", own)));
+        found.extend(stand.on_volcano.as_ref().map(|own| second("Volcanic variant", own)));
     }
     let mut spots: Vec<String> = Vec::new();
     for own in own.modules.iter().filter_map(|own| own.1).map(spot) {
@@ -88,7 +88,7 @@ fn lines(own: &Whole, productivity: Option<String>) -> Vec<Line> {
         }
     }
     if !spots.is_empty() {
-        found.push(says("Modules on", spots.join(", ")));
+        found.push(says("Module sites", spots.join(", ")));
     }
     if let Some(area) = own.area {
         found.push(says("Work area", ground(area)));
@@ -130,8 +130,8 @@ mod tests {
         let all_told = lines(&own, None);
         let told: Vec<_> = all_told.iter().map(|own| (own.label, own.text.as_str())).collect();
         let all = [
-            ("Stands on", "a spot of the island: Gold ore"),
-            ("Comes with", "a second part that stands apart from it"),
+            ("Required site", "Island slot: Gold ore"),
+            ("Companion asset", "Separate building component"),
         ];
         assert_eq!(told, all);
         assert_eq!(all_told[1].copies.as_deref(), Some("Gallery\nGUID 7"));
@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn what_a_building_makes_of_its_ground_is_told() {
         let own = Counted { free: 180.5, all: 256.0, needed: 204.8, productivity: 0.881 };
-        let told = "alone: 180 of 256 tiles free, 205 needed, 88 %";
+        let told = "88% in isolation · 180 of 256 tiles free · 205 required";
         assert_eq!(productive(&own, "Lumberjack", Which::Anno117), told);
         let bees = productive(&own, "Beehive", Which::Anno117);
         assert!(bees.starts_with(told) && bees.contains("flowers"));
@@ -179,7 +179,7 @@ mod tests {
                 }
             }
             println!("{:?} in {:.1?}: {kinds:#?}", shelf.which(), clock.elapsed());
-            assert!(kinds.contains_key("Stands on") && kinds.contains_key("Work area"));
+            assert!(kinds.contains_key("Required site") && kinds.contains_key("Work area"));
             println!("productivity: {} of {}", kinds["Productivity"].0, kinds["Work area"].0);
         }
     }

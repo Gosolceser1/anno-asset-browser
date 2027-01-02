@@ -37,7 +37,7 @@ const BELOW_CAPTION: f32 = 1.5;
 const SECTIONS: [&str; 5] = ["Asset", "Model", "Files", "Material", "Placement"];
 /// The line under the files of a mod.
 const STYLE: &str = "Compare style with base game";
-const NO_ENTRY: &str = "assets.xml does not name this file";
+const NO_ENTRY: &str = "No entry in assets.xml for this file";
 
 /// What a click does.
 #[derive(Clone, PartialEq, Debug)]
@@ -566,7 +566,7 @@ impl<'a> Rows<'a> {
                 let (text, is_bright) = (String::new(), false);
                 if is_picture {
                     let hint = if press.is_some() {
-                        format!("{file}\nClick to see it large")
+                        format!("{file}\nClick to enlarge the image")
                     } else {
                         file.to_string()
                     };

@@ -224,7 +224,7 @@ fn is_home(entry: &Node) -> bool {
 fn pictures(files: &[String], game: &Game, block: &str, is_same_kind: bool) -> Line {
     if files.is_empty() {
         let has_none = !block.is_empty() && !names_a_picture(block);
-        let text = if has_none { "none in the game's file, only a color" } else { "" };
+        let text = if has_none { "Solid color only" } else { "" };
         return Line::Fact(Fact::new("Textures", text.into()));
     }
     let strip = Strip::new(files.to_vec(), game, is_same_kind);
@@ -265,14 +265,14 @@ fn as_named(files: &[String], text: &str) -> Vec<String> {
 /// What the part does where the ground is not level; None: its entry is not known.
 fn on_a_slope(clicked: &Surface, entry: Option<&Node>) -> Option<&'static str> {
     if clicked.is_on_ground {
-        return Some("lies on the ground");
+        return Some("Ground level");
     }
     let adapts = !matches!(entry?.value("adaptterrainheight"), "" | "0");
     Some(match clicked.follow {
-        Some(own) if own.is_weighted => "partly follows the ground",
-        Some(_) => "bends to the ground",
-        None if adapts => "moves with the ground below it",
-        None => "keeps the object's height",
+        Some(own) if own.is_weighted => "Weighted terrain deformation",
+        Some(_) => "Follows terrain contours",
+        None if adapts => "Adjusts to terrain height",
+        None => "Fixed at object height",
     })
 }
 
@@ -282,7 +282,7 @@ fn lods(path: &str, game: &Game) -> Fact {
     let numbers = numbers.join(", ");
     let text = match all.len() {
         0 => String::new(),
-        1 => format!("only lod{numbers}"),
+        1 => format!("LOD {numbers} only"),
         many => format!("{many} files: {numbers}"),
     };
     let copies = all.into_iter().map(|own| own.1).collect::<Vec<_>>().join("\n");
@@ -346,7 +346,7 @@ fn of_clicked(own: &Piece, clicked: &Surface, game: &Game) -> Lines {
     top.extend(size.into_iter().map(Line::Fact));
     top.push(Line::Fact(Fact::new("Triangles", clicked.triangles.clone())));
     if !block.is_empty() {
-        let text = format!("Copy this material for a CFG ({} lines)", block.lines().count());
+        let text = format!("Copy CFG material ({} lines)", block.lines().count());
         top.push(Line::Action { text, copies: block.clone() });
     }
     let clip = match clips.as_slice() {
@@ -368,15 +368,15 @@ fn of_clicked(own: &Piece, clicked: &Surface, game: &Game) -> Lines {
     let vertices = between(&block, "vertexformat").unwrap_or_default().trim();
     let mut model = vec![
         lods(&clicked.path, game),
-        Fact::new("Vertices", vertices.into()),
+        Fact::new("Vertex format", vertices.into()),
         Fact { label: "Animations", text: clip, copies: clips.join("\n") },
     ];
     model.extend(measures);
     let blows = clicked.placed.as_ref().is_some_and(|own| own.blows_itself);
-    let wind = if blows { "its own (RENDERFLAG_TRANSFORM)" } else { "" };
+    let wind = if blows { "Local (RENDERFLAG_TRANSFORM)" } else { "" };
     model.push(Fact::new("Wind", wind.into()));
     let slope = on_a_slope(clicked, entry).unwrap_or_default();
-    model.push(Fact::new("On a slope", slope.into()));
+    model.push(Fact::new("Slope alignment", slope.into()));
     let named = Some(&clicked.material).filter(|own| !own.starts_with("anno_"));
     let look = vec![
         Fact::new("Material", named.cloned().unwrap_or_default()),
@@ -391,10 +391,10 @@ fn of_clicked(own: &Piece, clicked: &Surface, game: &Game) -> Lines {
         placing.extend(position(entry).filter(|_| holder.is_none() || !is_home(entry)));
         let name = container.map_or("", |own| own.value("name"));
         placing.push(Fact::new("Container", unescaped(name)));
-        placing.extend(holder.map(|own| Fact { label: "Container at", ..own }));
+        placing.extend(holder.map(|own| Fact { label: "Container position", ..own }));
     }
-    let times = if clicked.times > 1 { format!("{} times", clicked.times) } else { String::new() };
-    placing.push(Fact::new("Used here", times));
+    let times = if clicked.times > 1 { clicked.times.to_string() } else { String::new() };
+    placing.push(Fact::new("Instances", times));
     let facts = |own: Vec<Fact>| own.into_iter().map(Line::Fact).collect::<Vec<_>>();
     let (model, look, placing) = (facts(model), facts(look), facts(placing));
     let placing = ("Placement", placing);

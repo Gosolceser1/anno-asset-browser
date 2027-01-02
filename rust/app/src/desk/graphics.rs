@@ -33,11 +33,11 @@ const PRESET: &str = "GraphicsQuality";
 const DOES: [&str; 5] = ["ViewDistance", "Shadow", "Lighting", "AntiAlias", "Texture"];
 const DOES_1800: [&str; 2] = ["Water", "Shader"];
 
-const READS: &str = "Reading the options of the game …";
+const READS: &str = "Loading graphics settings…";
 const NO_GAME: &str = "Choose a game first.";
-const RESET: &str = "As in the game";
-const START: &str = "Changes apply only to this app. Grey settings cannot be adjusted individually. \
-                     Point to a setting to see how the app uses it.";
+const RESET: &str = "Restore game settings";
+const START: &str = "Settings apply only to the viewer. Unavailable options are read-only. \
+                     Hover over a setting for details.";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act {
@@ -95,13 +95,13 @@ fn why_off(option: &str, which: Which) -> Option<&'static str> {
     } else if option == "Terrain" {
         "The app does not use Terrain Quality when drawing the ground."
     } else if is_one(&["reflex", "xell", "antilag"]) {
-        "The app does not support this low latency mode."
+        "This low-latency mode is unavailable in the viewer."
     } else if is_one(&["framegen"]) {
         "The app draws each frame itself without frame generation."
     } else if is_one(&["dlss", "xess", "fsr", "upscaling"]) {
         "The app draws at full size without upscaling."
     } else if is_one(&["raytracing"]) {
-        "This app has no ray tracing."
+        "The viewer does not support ray tracing."
     } else if own == "posteffects" && which == Which::Anno1800 {
         "The app does not use Post-Processing to switch light shafts on or off."
     } else if is_one(&["windowmode"]) {
@@ -117,14 +117,14 @@ fn why_off(option: &str, which: Which) -> Option<&'static str> {
 fn remark(option: &str, which: Which) -> Option<&'static str> {
     match (option, which) {
         ("AntiAlias", Which::Anno117) => Some(
-            "TAA smooths over several pictures as in the game, while the light of the game is on. \
-             In a studio light and with plain materials the edges get as many samples as the \
-             graphics card can do instead.",
+            "With game lighting, temporal anti-aliasing (TAA) smooths edges across frames. \
+             Studio lighting and plain materials use the highest sample count supported by \
+             the graphics card.",
         ),
         ("Shader", Which::Anno1800) => Some(
-            "Changes here how calm small highlights are, how the parts of the sun's shadow meet and \
-             the noise against bands of color. Rain, drifting snow and the smoke over industry, \
-             which it changes too, are not drawn.",
+            "Controls highlight stability, blending between shadow cascades and dithering \
+             to reduce color banding. The viewer does not render rain, drifting snow or \
+             industrial smoke.",
         ),
         _ => None,
     }
