@@ -1,4 +1,4 @@
-//! "Test the app" and "Write a report" (system_health_check and report of app/debug_tools.py):
+//! "Run diagnostics" and "Save diagnostic report" (system_health_check and report of app/debug_tools.py):
 //! how the parts of the program stand, and a file with all that is needed to find a fault.
 use std::fmt::Write;
 
@@ -150,7 +150,7 @@ impl State {
         }
         let installs = self.installs.borrow();
         if installs.is_empty() {
-            rows.push(row("Games", Status::Bad, "none was found; ☰ > Games and programs"));
+            rows.push(row("Games", Status::Bad, "No games found. Go to ☰ > Games and tools."));
         }
         for (which, folder) in installs.iter() {
             let folder = folder.display();

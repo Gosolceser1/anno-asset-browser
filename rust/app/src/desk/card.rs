@@ -36,7 +36,7 @@ const BELOW_CAPTION: f32 = 1.5;
 /// All that can be opened, for the settings.
 const SECTIONS: [&str; 5] = ["Asset", "Model", "Files", "Material", "Placement"];
 /// The line under the files of a mod.
-const STYLE: &str = "Compare its style with the game's";
+const STYLE: &str = "Compare style with base game";
 const NO_ENTRY: &str = "assets.xml does not name this file";
 
 /// What a click does.

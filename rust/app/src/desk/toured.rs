@@ -252,6 +252,54 @@ fn is_called(own: &str, asked: &str) -> bool {
     asked.strip_suffix('*').map_or(own == asked, |begins| own.starts_with(begins))
 }
 
+// Stored tours address menu items by their displayed text. Resolve the earlier
+// names only on input, keeping menu listings and recorded actions current.
+const MENU_NAMES: &[(&str, &str)] = &[
+    ("Find anything…", "Search objects and commands…"),
+    ("Open from outside the game", "Mods and external files"),
+    ("A file…", "Open file (.cfg or .zip)…"),
+    ("A folder…", "Open mod folder…"),
+    ("Stand it beside the game's", "Show beside game buildings"),
+    ("Compare its style with the game's", "Compare style with base game"),
+    ("Copy the report", "Copy comparison report"),
+    ("Back to the game as it is", "Close mod preview"),
+    ("Extract everything", "Extract all files"),
+    ("Extract what patches changed", "Extract files changed by patches"),
+    ("Extract everything for Blender", "Extract all Blender assets"),
+    ("My own selection…", "Custom extraction…"),
+    ("Trial run", "Preview extraction"),
+    ("Check the game files", "Verify game files"),
+    ("Check an extraction…", "Verify extracted files…"),
+    ("Patched files…", "Save patch report…"),
+    ("Check the object in Blender", "Check model in Blender"),
+    ("Load order", "Archive load order"),
+    ("Profile sizes", "Extraction profile sizes"),
+    ("Audit descriptor chains", "Audit archive descriptors"),
+    ("Games and programs", "Games and tools"),
+    ("Find installed games again", "Rescan for games"),
+    ("A random show for each object I open", "Random show on open"),
+    ("Extractions and checks", "Extraction and check log"),
+    ("Everything (debug log)", "Debug log"),
+    ("The last opened object", "Last object log"),
+    ("Folder of all objects opened", "Open object logs folder"),
+    ("Read the manual", "User manual"),
+    ("Test the app", "Run diagnostics"),
+    ("Write a report", "Save diagnostic report"),
+    ("Download the newest version", "View releases on GitHub"),
+];
+
+fn earlier(text: &str) -> Option<&'static str> {
+    MENU_NAMES.iter().find_map(|&(old, new)| (new == text).then_some(old))
+}
+
+fn same_name(text: &str, asked: &str) -> bool {
+    text == asked || earlier(text) == Some(asked)
+}
+
+fn menu_match(text: &str, asked: &str) -> bool {
+    is_called(text, asked) || earlier(text).is_some_and(|old| is_called(old, asked))
+}
+
 impl State {
     pub(super) fn begins_tour(&self) {
         if tour::is_on() {
@@ -426,13 +474,15 @@ impl State {
         }
         // "Studio light: City" is "Studio light" with what is on.
         let plain = |place: &str| place.split_once(": ").is_some_and(|own| own.0 == wanted);
-        found.retain(|own| wanted == "all" || own.1 == wanted || plain(&own.1));
+        found.retain(|own| wanted == "all" || same_name(&own.1, wanted) || plain(&own.1));
         found
     }
 
     fn takes_each(&self, of: &str) {
         let skipped = self.toured.skipped.borrow();
-        let is_left = |own: &String| !skipped.contains(own);
+        let is_left = |own: &String| {
+            !skipped.contains(own) && !earlier(own).is_some_and(|old| skipped.contains(old))
+        };
         let steps: Vec<String> = match of {
             "part" => {
                 let parts = self.parts.borrow();
@@ -481,7 +531,7 @@ impl State {
         match word {
             "do" => {
                 let (name, place) = rest.split_once(" @ ").unwrap_or((rest, "all"));
-                match self.of_menu(place).into_iter().find(|own| own.0 == name) {
+                match self.of_menu(place).into_iter().find(|own| same_name(&own.0, name)) {
                     Some(own) => self.does(own.2),
                     None => fails("there is no such command, or it is grey"),
                 }
@@ -529,7 +579,7 @@ impl State {
                 Some(all) => all.iter().for_each(|own| tells(&format!("  {own}"))),
                 None => fails("Arrange scene is not open, or has no such thing"),
             },
-            "card" if self.card.presses(|own| is_called(own, rest)) => {}
+            "card" if self.card.presses(|own| menu_match(own, rest)) => {}
             "card" => fails("the card has no such line that can be pressed"),
             // A click in the 3D picture, by shares of its width and height.
             "click" => {
@@ -637,7 +687,7 @@ impl State {
             }
             "choose" => {
                 let own =
-                    self.toured.menu.borrow().iter().find(|own| is_called(&own.0, rest)).cloned();
+                    self.toured.menu.borrow().iter().find(|own| menu_match(&own.0, rest)).cloned();
                 own.map_or_else(|| fails("the menu has no such line"), |own| self.does(own.1));
             }
             "each" => self.takes_each(rest),
@@ -874,6 +924,31 @@ mod tests {
         assert_eq!(key("f"), Some((0x46, [false; 3])));
         assert_eq!(key("+"), Some((0xBB, [false; 3])));
         assert_eq!(key("nothing"), None);
+    }
+
+    #[test]
+    fn stored_tour_names_still_select_the_current_menu() {
+        fn collect(menu: &[Line], names: &mut Vec<String>) {
+            for line in menu {
+                match line {
+                    Line::Inside(title, items) => {
+                        names.push(title.clone());
+                        collect(items, names);
+                    }
+                    Line::Does { text, .. } => names.push(text.clone()),
+                    Line::Rule => {}
+                }
+            }
+        }
+        let mut names = Vec::new();
+        collect(&super::super::menus::main(Default::default()), &mut names);
+        for &(old, new) in MENU_NAMES {
+            assert_eq!(names.iter().filter(|name| same_name(name, old)).count(), 1, "{old}");
+            assert!(same_name(new, new) && menu_match(new, old));
+            assert!(!names.iter().any(|name| name == old));
+        }
+        assert!(menu_match("Open file (.cfg or .zip)…", "A file*"));
+        assert!(!same_name("Open mod folder…", "A file…"));
     }
 
     #[test]
