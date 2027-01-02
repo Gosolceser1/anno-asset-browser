@@ -66,7 +66,29 @@ pub struct Outside {
     /// How many files the mods bring.
     brings: usize,
     reached: Option<Arc<Reached>>,
-    report_when_ready: bool,
+    report_when_ready: Option<PreviewReport>,
+}
+
+/// A settings change can open an existing asset without supplying any whole models.
+/// Keep that choice until the dependency counts arrive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PreviewReport {
+    KeepAsset,
+    ShowOutput,
+}
+
+impl PreviewReport {
+    fn for_selection(opens: bool, whole: usize) -> Option<Self> {
+        match (opens, whole) {
+            (false, _) => Some(Self::ShowOutput),
+            (true, 0) => Some(Self::KeepAsset),
+            (true, _) => None,
+        }
+    }
+
+    fn keep_page(self, requested_from: Option<Page>, current: Page) -> bool {
+        self == Self::KeepAsset || requested_from.is_none() || current != Page::Assets
+    }
 }
 
 impl Outside {
@@ -411,7 +433,7 @@ fn chosen(
         said: Vec::new(),
         brings: 0,
         reached: None,
-        report_when_ready: false,
+        report_when_ready: None,
     };
     Ok(Chosen { which, folder, with, own })
 }
@@ -622,7 +644,7 @@ impl State {
         let Some(said) = self.cache_outside(shelf) else { return };
         crate::journal::tells(&format!("{FROM}: {said}"));
         // Many mods bring no object and only change those of the game.
-        let asks = opens.is_none() || many == 0;
+        let report = PreviewReport::for_selection(opens.is_some(), many);
         if let Some(file) = &opens {
             if has_area {
                 self.ends_area(file); // that of a mod before
@@ -636,9 +658,9 @@ impl State {
             self.load_selection(file, false);
         }
         steps.mark("handoff", || format!("model={} whole={many}", opens.is_some()));
-        if !asks {
+        let Some(report) = report else {
             return self.say(summed(&said, &[], true, many));
-        }
+        };
         let opens = opens.is_some();
         let Some(list) = &shelf.mod_list else { return };
         let changed = list.touched.as_deref().unwrap_or_else(|why| {
@@ -653,9 +675,9 @@ impl State {
             // The shelf reader sends its dependency counts after the shelf. Waiting here would
             // either block the window or produce a report with zero missing files by mistake.
             if shelf.game.mods().is_empty() {
-                self.preview_report(opens);
+                self.preview_report(report);
             } else if let Some(own) = self.outside.borrow_mut().as_mut() {
-                own.report_when_ready = true;
+                own.report_when_ready = Some(report);
             }
         }
         self.say(summed(&said, changed, opens, many));
@@ -681,18 +703,22 @@ impl State {
             let mut outside = self.outside.borrow_mut();
             let Some(own) = outside.as_mut().filter(|own| own.which == which) else { return };
             own.reached = Some(Arc::new(reached));
-            std::mem::take(&mut own.report_when_ready)
+            own.report_when_ready.take()
         };
-        if report && self.which.get() == Some(which) {
-            self.preview_report(false);
+        if let Some(report) = report
+            && self.which.get() == Some(which)
+        {
+            self.preview_report(report);
         }
         self.lay_out();
     }
 
-    fn preview_report(&self, keep_asset: bool) {
+    fn preview_report(&self, report: PreviewReport) {
         let page = self.page.get();
+        // Read this at delivery, since an explicit tab choice can follow the shelf result.
+        let from = self.outside.borrow().as_ref().and_then(|own| own.requested_from);
         self.lists_nowhere();
-        if keep_asset || matches!(page, Page::Tools | Page::Extract) {
+        if report.keep_page(from, page) {
             self.page.set(page);
         }
     }
@@ -900,6 +926,23 @@ mod tests {
     }
 
     #[test]
+    fn deferred_report_preserves_changed_asset_and_explicit_page_choices() {
+        let changed = PreviewReport::for_selection(true, 0).unwrap();
+        assert!(changed.keep_page(Some(Page::Assets), Page::Assets));
+        assert!(changed.keep_page(Some(Page::Tools), Page::Assets));
+        assert_eq!(PreviewReport::for_selection(true, 1), None);
+
+        let settings = PreviewReport::for_selection(false, 0).unwrap();
+        // An explicit Tools → Assets selection clears requested_from via stays_on_page.
+        assert!(settings.keep_page(None, Page::Assets));
+        assert!(settings.keep_page(Some(Page::Assets), Page::Tools));
+        assert!(settings.keep_page(Some(Page::Assets), Page::Extract));
+        // With no intervening navigation the report remains the intended result.
+        assert!(!settings.keep_page(Some(Page::Tools), Page::Assets));
+        assert!(!settings.keep_page(Some(Page::Assets), Page::Assets));
+    }
+
+    #[test]
     fn background_preview_failure_restores_only_the_inactive_game_history() {
         use super::super::trail::Trails;
         for inactive in [Which::Anno117, Which::Anno1800] {
@@ -944,7 +987,7 @@ mod tests {
                     said: Vec::new(),
                     brings: 0,
                     reached: None,
-                    report_when_ready: false,
+                    report_when_ready: None,
                 };
                 assert_eq!(
                     source(Some(&own), Some(which)),
