@@ -132,6 +132,11 @@ exact runtime variant and effort unknown. Earlier assignments stay open.
   and keeps rail joins across scene edits. Check road access separately
   from work radius. Verify train availability and actual orders before
   showing a departure. Checks returned `4ceb4f76` for malformed coordinates.
+- [>] Checks (Codex desktop, Astra, Extra High), 2027-01-01, approved
+  the rail correction `c0f01d55`, saved joins `24ad5bd3` and automatic
+  chain woods `f950e329`. Recheck the entrance geometry with plot bounds
+  and verify Cotton Fabric growth in the viewer. Automatic Electricity
+  routing and the dispatch simulation remain separate tasks.
 
 The scheduled run resumed the four Codex roles above. Each reported the same
 harness and model family. The user supplied the Astra, Extra High label.
