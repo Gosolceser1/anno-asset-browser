@@ -1848,6 +1848,42 @@ with the original 2.97 s until 16.05 s, one fault on one farm. Set `GAME=117`,
   `v0020_rc3_wheat_tick1048.png`. The exact numeric camera was not rendered.
   Occlusion on the other box hits and continuous visibility remain open.
 
+**Center-ray check by shows (Codex desktop, Astra, Extra High), 2027-01-01.**
+Two more runs on `ca93b3e4` used the same ignored test and filters above. The
+temporary test probe left the original point test and failure thresholds intact.
+The scene can vary between runs. Do not apply a count or an image from one run
+to another.
+
+To repeat the geometry check in `show_numbers::played`, capture `pieces::at_rest`
+before `Pieces::new` and keep the triangle indices. Just after `in_picture` in the
+active show, for each tick with `!has && !shows(building)`, use that tick's
+`eye` position and forward vector. For each triangle use `split.piece_of` and
+`split.numbers` (a small thing if the latter is at least the block count).
+Move each corner with `Stand::on(...).now(&moved)`. Include triangles with all
+three shares above 0.1. Intersect the forward ray with either side, using the
+barycentric test in `film_ways::crosses` with a unit direction and depth at least
+`max(0.01, 0.02 × camera.eye().away)` as in `Camera::matrices_of`. Record the
+nearest depth if any. The second run also checked action tick 873 (14.55 s).
+
+- Run A failed for 66 ticks at 11.31667–12.40 s. Of 649 points, one qualified
+  on three ticks and two on 63. The center ray missed on all 66 ticks, testing
+  121,588 triangles before the share filter each time. At the first miss the
+  eye was (0.35846, 1.68225, 1.89700), looking along (−0.46051, 0.40708,
+  −0.78880), with camera distance 1.85057 and near plane 0.03701.
+- Run B failed for 178 ticks at 13.10–16.05 s. This reproduces the older interval
+  in a separate run. Of 649 points, one qualified on 75 ticks and two on 103.
+  The center ray missed on all 178 ticks with 116,589 triangles before filtering.
+  At 14.55 s (23.88333 s playback) one point qualified. The eye was at
+  (0.63721, 4.03760, 0.39290), looking along (0.11336, −0.32673, 0.93829),
+  with distance 1.85057 and near plane 0.03701.
+- Main's uninstrumented run on `34b27196` failed for 1.15 s until 12.42 s.
+  I checked its log. It lists 138 parts, compared with 137 in A and 134 in B.
+  All three runs had 649 points, 86 pieces and 35 ground pieces.
+
+No hit means no qualifying triangle intersected that center ray. Other directions,
+material transparency, shader deformation and the final pixels remain unchecked.
+The variation between runs is unexplained. The test still fails.
+
 ## S323 · Anno 117 figure visibility during a sequence
 
 **PROVEN, confirmed 2027-01-01 by shows (Codex desktop, Astra, Extra High).**
