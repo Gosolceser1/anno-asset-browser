@@ -158,9 +158,29 @@ fn paints(game: &Game, set: &str) -> Result<Vec<Paint>, String> {
 impl Land {
     /// A piece of *wide* metres of the ground of that *region*. *is_of*: whether the path of a map names it.
     /// Err: what was NOT FOUND.
-    pub fn of(game: &Game, region: &str, wide: f64, is_of: impl Fn(&str) -> bool) -> Result<Self, String> {
+    pub fn of(
+        game: &Game,
+        region: &str,
+        wide: f64,
+        is_of: impl Fn(&str) -> bool,
+    ) -> Result<Self, String> {
+        Self::selected(game, region, wide, is_of, 0)
+    }
+
+    /// Viewer choice, starting at zero for the usual island. Later choices require
+    /// distinct normal islands named by the region's assets. No folder fallback for those.
+    pub fn selected(
+        game: &Game,
+        region: &str,
+        wide: f64,
+        is_of: impl Fn(&str) -> bool,
+        choice: usize,
+    ) -> Result<Self, String> {
+        if region.trim().is_empty() || !wide.is_finite() || wide <= 0.0 || choice >= PATIENCE {
+            return Err(format!("invalid ground choice {choice} in {region} for {wide} m"));
+        }
         // Not the first ones: they are all small, with rivers and rocks everywhere.
-        let all = islands(game, region, is_of)?;
+        let all = islands(game, region, |name| choice == 0 && is_of(name))?;
         let some = all.len().min(PATIENCE);
         let names: Vec<String> = (0..some).map(|own| all[own * all.len() / some].clone()).collect();
         let look = |name: &String| {
@@ -180,15 +200,36 @@ impl Land {
         let all: Vec<_> = all.into_iter().flatten().collect();
         let mut common = Common::default();
         all.iter().for_each(|own| common.adds(&own.2));
-        let broad = wide.max(BROAD);
-        for broad in [broad, wide] {
-            let places = all.iter().filter_map(|own| Some((own, own.2.best(&common, broad)?)));
-            // Of equal ones the first.
-            let best = places.reduce(|one, next| if next.1.1 > one.1.1 { next } else { one });
-            if let Some(((name, file, _), (at, _))) = best {
+        let mut previous = Vec::new();
+        let widths = [Some(wide.max(BROAD)), (wide < BROAD).then_some(wide)];
+        for broad in widths.into_iter().flatten() {
+            // Stable order keeps the first island on a tie, as for the original choice.
+            let mut places: Vec<_> = all
+                .iter()
+                .filter_map(|(name, file, seen)| {
+                    let (at, score) = seen.best(&common, broad)?;
+                    Some((name, file, at, score))
+                })
+                .collect();
+            places.sort_by(|a, b| b.3.total_cmp(&a.3));
+            for (name, file, at, _) in places {
+                if previous.contains(&name) {
+                    continue;
+                }
+                if previous.len() < choice {
+                    previous.push(name);
+                    continue;
+                }
                 let start = at.map(|own| own as f64 + ((broad - wide) / 2.0).floor());
                 return Self::cut(game, name.clone(), file, start, wide);
             }
+        }
+        if choice != 0 {
+            let reason = why.into_iter().find_map(Result::err);
+            let detail = reason.map(|why| format!(" ({why})")).unwrap_or_default();
+            return Err(format!(
+                "no dry island for ground choice {choice} in {region} at {wide} m{detail}"
+            ));
         }
         let lacks = || format!("an island of the region {region} with dry land of {wide} m");
         Err(why.into_iter().find_map(Result::err).unwrap_or_else(lacks))
@@ -379,6 +420,36 @@ fn seen_of(game: &Game, bytes: &[u8]) -> Result<Seen, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "reads the games: ANNO_GAMES"]
+    fn alternate_ground() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let region = match game.which {
+                Which::Anno1800 => "Moderate",
+                Which::Anno117 => "Roman",
+            };
+            let select = |wide, choice| Land::selected(&game, region, wide, |_| false, choice);
+            for bad in [f64::NAN, f64::INFINITY, -1.0, 0.0] {
+                assert!(select(bad, 1).is_err());
+            }
+            assert!(select(BROAD, usize::MAX).is_err());
+            assert!(Land::selected(&game, "missing region", BROAD, |_| true, 1).is_err());
+            let first = Land::of(&game, region, BROAD, |_| false).unwrap();
+            let other = select(BROAD, 1).unwrap();
+            let again = select(BROAD, 1).unwrap();
+            assert_ne!(first.island, other.island);
+            assert_eq!(other.island, again.island);
+            assert_eq!(other.start, again.start);
+            let normal = islands(&game, region, |_| false).unwrap();
+            for ground in [first, other] {
+                assert!(normal.contains(&ground.island));
+                assert!(!ground.paints.is_empty() && !ground.pages.is_empty());
+                println!("{region}: {} at {:?}", ground.island, ground.start);
+            }
+        }
+    }
 
     #[test]
     #[ignore = "reads the games: ANNO_GAMES"]
