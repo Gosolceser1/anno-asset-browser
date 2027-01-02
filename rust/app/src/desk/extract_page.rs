@@ -24,14 +24,17 @@ const EXTRACTS: [(&str, &str); 4] = [
     ),
     ("Custom extraction", "Choose folders, file types or a ready-made profile."),
 ];
-const SWITCHES: [&str; 7] = [
-    "Open output folder when finished",
-    "Preview only (count files without saving)",
-    "Verify extracted files",
-    "Unpack .a7m islands",
-    "Delete .dds files after conversion",
-    "Log every file",
-    "Export island XML for Blender (large)",
+const SWITCHES: [(&str, &str); 7] = [
+    ("Open folder when done", "Open the output folder when extraction finishes."),
+    ("Preview only", "Count matching files without saving them."),
+    ("Verify extracted files", "Compare extracted files with the installed game."),
+    ("Unpack .a7m islands", "Extract the contents of island archives."),
+    (
+        "Delete .dds files after conversion",
+        "Remove extracted .dds files after converting textures.",
+    ),
+    ("Log every file", "List each file in the extraction log."),
+    ("Export island XML", "Export island data as XML for Blender. The files can be large."),
 ];
 const SELECTION: &str = "Choose a profile or specify folders (one per line) and file types.";
 
@@ -191,11 +194,28 @@ impl Page<'_> {
 
     fn options(&mut self, whole: Rect, own: &Extract) {
         let (letters, step) = (self.letters, self.letters.high + 8);
-        let rows = (SWITCHES.len() as i32 + 1) / 2;
-        let high = self.head_of_card() + 24 + 2 * step + rows * (letters.line + 10);
+        let inside = Self::inside(whole);
+        let room = inside.right - inside.left;
+        let measure = self.line(inside.left, inside.right, inside.top);
+        let fits =
+            |(name, _): &(&str, &str)| measure.width(Kind::Check(false), name) <= room / 2 - 8;
+        let columns = if SWITCHES.iter().all(fits) { 2 } else { 1 };
+        let rows = SWITCHES.len().div_ceil(columns) as i32;
+        let aside = letters.wide("Convert textures", Font::Usual) + 10;
+        let alpha = letters.wide("Alpha", Font::Usual) + 6;
+        // Keep both drop-downs readable with the longest choice selected.
+        let wide = alpha
+            + PAGE_ALPHA_LABELS
+                .iter()
+                .map(|label| letters.wide(label, Font::Usual))
+                .max()
+                .unwrap_or(0)
+            + 35;
+        let split = aside + letters.wide(STAYS, Font::Usual) + 35 + 10 + wide > room;
+        let high =
+            self.head_of_card() + 24 + (2 + i32::from(split)) * step + rows * (letters.line + 10);
         let card = self.card(Rect { bottom: whole.top + high, ..whole }, "More options");
         let mut place = Self::inside(card);
-        let aside = letters.wide("Convert textures", Font::Usual) + 10;
         let existing = act(Act::Asks(Asked::Existing));
         self.choice(
             place,
@@ -205,27 +225,36 @@ impl Page<'_> {
         );
         place.top += step;
         let converts = own.converts.get().checked_sub(1);
-        let alpha = letters.wide("Alpha", Font::Usual) + 6;
-        let wide = alpha + 11 * letters.wide("0", Font::Usual) + 35;
-        let left = Rect { right: place.right - wide - 10, ..place };
+        let left = if split { place } else { Rect { right: place.right - wide - 10, ..place } };
         let text = converts.map_or(STAYS, |at| FORMATS[at].0);
         self.choice(left, aside, "Convert textures", (text, act(Act::Asks(Asked::Converts))));
-        let right = Rect { left: place.right - wide, ..place };
+        let right = if split {
+            place.top += step;
+            place
+        } else {
+            Rect { left: place.right - wide, ..place }
+        };
         let does = converts.and(act(Act::Asks(Asked::PageAlpha)));
-        self.choice(right, alpha, "Alpha", (PAGE_ALPHA_LABELS[own.page_alpha.get()], does));
+        self.choice(
+            right,
+            if split { aside } else { alpha },
+            "Alpha",
+            (PAGE_ALPHA_LABELS[own.page_alpha.get()], does),
+        );
         place.top += step + 8;
-        let half = (place.right - place.left) / 2;
-        for (number, name) in SWITCHES.iter().enumerate() {
-            let (row, column) = (number as i32 / 2, number as i32 % 2);
-            let (left, top) = (place.left + column * half, place.top + row * (letters.line + 10));
-            let place = Rect { left, top, right: left + half - 8, bottom: top + letters.line + 6 };
+        let cell = room / columns as i32;
+        for (number, &(name, hint)) in SWITCHES.iter().enumerate() {
+            let (row, column) = ((number / columns) as i32, (number % columns) as i32);
+            let (left, top) = (place.left + column * cell, place.top + row * (letters.line + 10));
+            let place = Rect { left, top, right: left + cell - 8, bottom: top + letters.line + 6 };
             let does = match number {
                 VERIFIES if !own.can_verify() => None,
                 MAPS_XML if !own.is_on(ISLANDS) => None,
                 DELETES if converts.is_none() || own.is_on(TRIAL) => None,
                 _ => act(Act::Switch(number)),
             };
-            self.add(place, Kind::Check(own.is_on(number)), name, does);
+            self.parts
+                .push(Part::new(place, Kind::Check(own.is_on(number)), name, does).hinted(hint));
         }
     }
 
@@ -342,5 +371,46 @@ impl Page<'_> {
         let log = Rect { top: strip.bottom + 1, bottom: foot.top, ..whole };
         self.add(log, Kind::Fill(theme.field), "", None);
         vec![(own, log), (Field::Find, find)]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::look::{Letters, THEMES};
+    use super::*;
+
+    #[test]
+    fn all_extraction_settings_fit_with_larger_text() {
+        let options = Extract::new();
+        options.existing.set(2);
+        options.page_alpha.set(2);
+        for larger in [false, true] {
+            let letters = Letters::new(96, larger);
+            for width in [740, 800, 1064, 1600] {
+                let [card, _] = Page::columns(Rect { left: 0, top: 0, right: width, bottom: 900 });
+                let mut parts = Vec::new();
+                let mut page = Page { parts: &mut parts, letters: &letters, theme: &THEMES[0] };
+                page.options(card, &options);
+                let mut count = 0;
+                for part in &parts {
+                    let padding = match part.kind {
+                        Kind::Check(_) => {
+                            assert!(part.hint.is_some());
+                            1 + letters.line * 4 / 5 + letters.line / 3
+                        }
+                        Kind::Choice => 31,
+                        _ => continue,
+                    };
+                    let room = part.place.right - part.place.left - padding;
+                    assert!(
+                        letters.wide(&part.text, Font::Usual) <= room,
+                        "{width}: {}",
+                        part.text
+                    );
+                    count += 1;
+                }
+                assert_eq!(count, SWITCHES.len() + 3);
+            }
+        }
     }
 }
