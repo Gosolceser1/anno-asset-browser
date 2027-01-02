@@ -12,6 +12,7 @@ use anno_files::inspect::spared::{mods_folders, spares};
 
 use super::is;
 use super::job::End;
+use super::patched::shared_label;
 use crate::graphics::documents;
 use crate::saved;
 use crate::shelf::Shelf;
@@ -93,6 +94,21 @@ fn lists(game: &Game, [old, new]: [&str; 2]) -> Vec<List> {
     })
 }
 
+/// Either source can be local, including the right side of archive..folder.
+/// Keep archive dates but never put a local folder name in a report.
+fn shared_sources(
+    sources: [&str; 2],
+    mut labels: [String; 2],
+    is_archive: impl Fn(&str) -> bool,
+) -> [String; 2] {
+    for (source, label) in sources.into_iter().zip(&mut labels) {
+        if !is_archive(source) {
+            *label = "local settings file".into();
+        }
+    }
+    labels
+}
+
 /// *older*: one version, or two as `data10.rda..data11.rda`; *word*: only what has it. *page* and *folder*: where the
 /// page and the mod that takes it back are written.
 pub(super) fn changes(
@@ -118,6 +134,10 @@ pub(super) fn changes(
     let mut lines = vec![format!("{}: what changed in its settings", is(shelf.which()))];
     lines.extend(ruled::lines(&own, &between));
     if let Some(to) = page {
+        let word = shared_label(word);
+        let between = shared_sources(pair.into(), between.clone(), |source| {
+            game.archives().iter().any(|a| a.name.eq_ignore_ascii_case(source))
+        });
         let about = if word.is_empty() { String::new() } else { format!(": \"{word}\"") };
         let title = format!("{}: what changed in its settings{about}", is(shelf.which()));
         let text = match is_data(to) {
@@ -134,4 +154,38 @@ pub(super) fn changes(
     }
     let has_problems = !own.problems.is_empty();
     Ok(End { lines, has_problems, opens: page.map(Path::to_path_buf), ..End::default() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anno_files::game::Which;
+
+    #[test]
+    fn either_settings_source_can_be_local_in_html_and_json() {
+        let own = anno_files::inspect::settings::Settings::default();
+        for game in [Which::Anno1800, Which::Anno117] {
+            let archive = "config.rda";
+            let local = r"X:\Users\ProbeIdentity";
+            for pair in [[archive, local], [local, archive], [archive, archive]] {
+                let labels = pair.map(|s| {
+                    if s == local { "ProbeIdentity" } else { "config.rda (today)" }.to_string()
+                });
+                let shared = shared_sources(pair, labels, |s| s.eq_ignore_ascii_case(archive));
+                for (source, label) in pair.into_iter().zip(&shared) {
+                    assert_eq!(
+                        label,
+                        if source == local { "local settings file" } else { "config.rda (today)" }
+                    );
+                }
+                for report in
+                    [ruled::page(&own, &shared, is(game), "today"), ruled::file(&own, &shared)]
+                {
+                    assert!(!report.contains("ProbeIdentity"));
+                    assert!(report.contains("config.rda (today)"));
+                    assert_eq!(report.contains("local settings file"), pair.contains(&local));
+                }
+            }
+        }
+    }
 }
