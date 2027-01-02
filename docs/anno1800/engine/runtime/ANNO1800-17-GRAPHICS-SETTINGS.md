@@ -1554,6 +1554,33 @@ the shipped `.fx` reads from `SHADER_QUALITY`.
 
 #### 3.9.5 Upscaling / FSR 1.0 (`+0x7c`, max 5)
 
+Files (Codex desktop, Astra, Extra High), confirmed 2027-01-02. Installed Anno 1800
+main assets.xml `[Options Upscaling]`, English 23864 FidelityFX Super Resolution 1.0,
+infotip 114823 and restart 1. In menu order the five labels are Off (114817),
+Ultra Quality (23869), Quality (23868), Balanced (23867), Performance (23866).
+
+1. Confirmed the factor table with `1800 run 0x141ee320a rcx=0,1,2,3,4,5,6`
+   starting immediately after the +0x7c load. Results 1, 1.3, 1.5, 1.7, 2, 1, 1.
+   Width and height use separate jump tables below. Indices 1…4 divide each
+   dimension by the selected float and round up at `0x141c41165–169` and
+   `0x141c411b2–1b6`. Indices 0 and 5 bypass the division.
+2. The factor and bias stores below **start** at `0x141e683a7` and
+   `0x141e683dc`. Verified the bias formula, including the post manager's
+   initial multiplier 0.5 at `0x141e8411f`. Thus mode 5, like 0, has zero
+   bias. It still passes the positive-mode tests at `0x141e84a13–18` and
+   `0x141ee62eb–ef`. Find the former via `CPostCAS_ResultTex`. This is not
+   evidence of a sixth visible menu choice or proof of shader execution.
+3. A changed value sets bit 0x8000 at `0x141c35942` before the +0x7c write
+   at `0x141c35992`. The test below triggers four ordered loops over non-null
+   pointers in the object at `[0x1462d7748]`. First 26 entries at +0x230,
+   slot 5 (`0x141e854eb`), then 40 at +0xf0, slot 6 (`0x141e8551b`), then
+   the same 40, slot 7 (`0x141e8554b`), finally the first 26, slot 6
+   (`0x141e8557a`). The concrete implementations remain UNKNOWN.
+
+Viewer. `rust/files/src/options_menu.rs` maps the names. The full-size route
+in `rust/app/src/desk/graphics.rs` disables this control. The complete pass,
+resource lifetime, sharpness and user reachability of mode 5 remain open.
+
 | claim | address | proving line |
 |---|---|---|
 | enum `0..5`; `>5` falls through to off | `0x141ee3207` | `mov ecx,[rax+0x7c]`; `cmp ecx,5`; `ja 0x141ee3246`; jump table `0x141ee3250` |
