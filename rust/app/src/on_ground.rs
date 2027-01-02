@@ -44,32 +44,56 @@ pub fn built(shelf: &Shelf, stands: &[Stand]) -> Vec<[f64; 2]> {
     plots(shelf, &all).into_iter().map(|own| own.1.middle).collect()
 }
 
-/// The middles of the tiles that the buildings among *all* keep free of small plants (Anno 1800, `Area::hides_grass`), in the
-/// space of the game.
-fn hidden(shelf: &Shelf, all: &[(&str, Place)]) -> Vec<[f64; 2]> {
-    if shelf.game.which != Which::Anno1800 {
-        return Vec::new();
+/// Scene work areas use the same grid as the trees in `areas::in_scene`.
+/// The soil extends under every tile. Only HideGrassInRange clears small plants.
+#[derive(Default)]
+struct Work {
+    under: Vec<Tile>,
+    hidden: Vec<[f64; 2]>,
+}
+
+impl Work {
+    fn add(&mut self, place: Place, tiles: Vec<Tile>, cover: bool, hide: bool) {
+        for mut tile in tiles {
+            let [x, z] = tile.middle;
+            let mut at = place;
+            at.then(Place { position: [x, 0.0, z], ..Place::default() });
+            tile.middle = [at.position[0], at.position[2]];
+            if cover {
+                self.under.push(tile);
+            }
+            if hide {
+                self.hidden.push(tile.middle);
+            }
+        }
+    }
+}
+
+fn work(shelf: &Shelf, all: &[(&str, Place)], enabled: bool, painted: bool) -> Work {
+    let mut found = Work::default();
+    let hides = shelf.game.which == Which::Anno1800;
+    if !(enabled || hides && painted) {
+        return found;
     }
     let areas = match shelf.areas() {
         Ok(own) => own,
         Err(why) => {
-            tells(&format!("NOT FOUND, small plants stay in every work area: {why}"));
-            return Vec::new();
+            tells(&format!("NOT FOUND, no ground beyond the plots for work areas: {why}"));
+            return found;
         }
     };
-    let mut found = Vec::new();
     for (cfg, place) in all {
-        let Some(area) = areas.of(cfg).filter(|own| own.hides_grass) else { continue };
+        let Some(area) = areas.of(cfg) else { continue };
+        let cover = enabled && shelf.is_for_land(cfg);
+        let hide = hides && area.hides_grass && (painted || cover);
+        if !cover && !hide {
+            continue;
+        }
         let Some(whole) = is_whole(&Markers::read(cfg, &shelf.game)) else {
-            tells(&format!("NOT FOUND: the tiles of {cfg}; small plants stay in its work area"));
+            tells(&format!("NOT FOUND: the work tiles of {cfg}; its plot alone is used"));
             continue;
         };
-        found.extend(areas.tiles(area, whole).iter().map(|own| {
-            let [x, z] = own.middle;
-            let mut at = *place;
-            at.then(Place { position: [x, 0.0, z], ..Place::default() });
-            [at.position[0], at.position[2]]
-        }));
+        found.add(*place, areas.tiles(area, whole), cover, hide);
     }
     found
 }
@@ -112,6 +136,15 @@ fn with_all_between(tiles: &[Tile]) -> Vec<Tile> {
     between.map(|middle| Tile { middle, quarters: [true; 4] }).collect()
 }
 
+/// Street origins can lie on quarter tiles. Match the grid of Streets::lay_beside
+/// instead of rounding road centres onto the half-tile building grid.
+fn on_street(streets: &[[f64; 2]]) -> impl Fn([f64; 2]) -> bool {
+    let off = streets.first().map_or([0.0; 2], |at| at.map(|v| (v - 0.5).rem_euclid(1.0)));
+    let tiles: HashSet<_> =
+        streets.iter().map(|at| [0, 1].map(|i| (at[i] - 0.5 - off[i]).round() as i64)).collect();
+    move |at| tiles.contains(&[0, 1].map(|i| (at[i] - off[i]).floor() as i64))
+}
+
 /// The tiles that are taken, by twice their middle: some lie half a tile beside the others.
 struct Built(HashSet<[i64; 2]>);
 
@@ -142,21 +175,28 @@ pub struct Stood<'a> {
 /// takes a second or two. The region is that of the first.
 /// On what is left free grow the small plants of the region, not where a plot or a street is, whose tiles have their
 /// middle at *streets*, and thicker beside the *trees*.
-pub fn paints(
+pub fn paints(shelf: &Shelf, stood: Stood, whose: Whose, gives: Sender<Laid>) {
+    paint(shelf, stood, whose, Work::default(), gives);
+}
+
+fn paint(
     shelf: &Shelf,
     Stood { all, streets, trees }: Stood,
     whose: Whose,
+    work: Work,
     gives: Sender<Laid>,
 ) {
     let mut tiles = plots(shelf, all);
-    let built = Built::of(tiles.iter().map(|own| own.1.middle).chain(streets.iter().copied()));
+    let built = Built::of(tiles.iter().map(|own| own.1.middle));
+    let road = on_street(streets);
     let any = !tiles.is_empty();
     tiles.retain(|own| shelf.is_for_land(all[own.0].0));
     let mut tiles: Vec<Tile> = tiles.into_iter().map(|own| own.1).collect();
     if whose == Whose::Scene {
-        if !tiles.is_empty() {
+        if !tiles.is_empty() || (all.is_empty() && !trees.is_empty()) {
             let one = |own: &[f64; 2]| Tile { middle: *own, quarters: [true; 4] };
             tiles.extend(streets.iter().map(one));
+            tiles.extend(work.under);
             let under = |own: &Mount| {
                 let [x, _, z] = own.place.position;
                 [x, z].map(|own| own.floor() + 0.5)
@@ -165,16 +205,30 @@ pub fn paints(
         }
         tiles = with_all_between(&tiles);
     }
-    let Some((cfg, _)) = all.first().filter(|_| !tiles.is_empty()) else {
+    let cfg = if let Some((cfg, _)) = all.first() {
+        *cfg
+    } else if !trees.is_empty() {
+        let known = trees.iter().find(|tree| {
+            shelf.placed(&tree.cfg).is_some_and(|(_, why)| why != anno_files::regions::Why::First)
+        });
+        let Some(tree) = known else {
+            return tells("NOT FOUND: a region for the painted trees, no ground is laid");
+        };
+        &tree.cfg
+    } else {
+        return tells("no ground is laid: the scene has no building or tree");
+    };
+    if tiles.is_empty() {
         let why = if any { "it is not made for plain land" } else { "it has no plot" };
         return tells(&format!("no ground is laid: {why}"));
-    };
+    }
     match shelf.land(cfg, (&tiles, OF_PLOT), whose) {
         Ok(mut own) => {
-            // OURS: without the trees that take its place in the game the grass stays, or the field would be empty.
-            let hidden = if trees.is_empty() { Vec::new() } else { hidden(shelf, all) };
-            let hidden = Built::of(hidden.into_iter());
-            let bare = Bare { is_built: &|at| built.is_on(at), is_hidden: &|at| hidden.is_on(at) };
+            let hidden = Built::of(work.hidden.into_iter());
+            let bare = Bare {
+                is_built: &|at| built.is_on(at) || road(at),
+                is_hidden: &|at| hidden.is_on(at),
+            };
             own.grows(&shelf.game, (&tiles, OF_PLOT), trees, bare);
             drop(gives.send(own));
         }
@@ -187,18 +241,100 @@ pub fn paints_scene(
     shelf: &Shelf,
     stands: &[Stand],
     (streets, trees): (&Tiles, &[Mount]),
+    enabled: bool,
     gives: Sender<Laid>,
 ) {
     let all: Vec<_> = stands.iter().map(|own| (own.cfg.as_str(), own.place())).collect();
     // The picture has x the other way round.
     let streets: Vec<_> =
         streets.keys().map(|[x, z]| [-*x as f64 / 4.0, *z as f64 / 4.0]).collect();
-    paints(shelf, Stood { all: &all, streets: &streets, trees }, Whose::Scene, gives);
+    let work = work(shelf, &all, enabled, !trees.is_empty());
+    paint(shelf, Stood { all: &all, streets: &streets, trees }, Whose::Scene, work, gives);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn streets_keep_their_own_grid_across_zero() {
+        for centre in [[-1.25, 0.75], [-0.5, 0.5], [0.0, -1.0], [1.25, -0.75]] {
+            let row = [centre];
+            let road = on_street(&row);
+            assert!(road(centre));
+            for axis in 0..2 {
+                for (step, taken) in [(-0.501, false), (-0.5, true), (0.499, true), (0.5, false)] {
+                    let mut at = centre;
+                    at[axis] += step;
+                    assert_eq!(road(at), taken, "{centre:?} at {at:?}");
+                }
+            }
+        }
+        assert!(!on_street(&[])([0.0; 2]));
+    }
+
+    #[test]
+    fn a_turned_work_area_extends_the_scene_even_without_painted_trees() {
+        let tile = |middle| Tile { middle, quarters: [true; 4] };
+        let mut work = Work::default();
+        let local = vec![tile([0.5, 0.5]), tile([2.5, 0.5])];
+        work.add(Place::default(), local.clone(), true, true);
+        let one = with_all_between(&work.under);
+        assert_eq!(one.len(), 3);
+        let turned = Stand { x: -1.0, turn: 90.0, ..Stand::default() };
+        work.add(turned.place(), local, true, false);
+        let both = with_all_between(&work.under);
+        assert!(both.contains(&tile([0.5, 2.5])));
+        assert!(one.iter().all(|at| both.contains(at)));
+        assert_eq!(work.hidden, [[0.5, 0.5], [2.5, 0.5]]);
+    }
+
+    #[test]
+    #[ignore = "reads the games: ANNO_GAMES"]
+    fn the_scene_covers_one_and_two_work_areas() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let areas = shelf.areas().unwrap();
+            let game = shelf.game.which;
+            let area = areas
+                .all
+                .iter()
+                .find(|area| match game {
+                    Which::Anno1800 => area.guid == 1010266,
+                    Which::Anno117 => {
+                        area.cuts && area.files.iter().any(|cfg| shelf.is_for_land(cfg))
+                    }
+                })
+                .unwrap();
+            let cfg = area.files.iter().find(|cfg| shelf.is_for_land(cfg)).unwrap().as_str();
+            let whole = is_whole(&Markers::read(cfg, &shelf.game)).unwrap();
+            let count = areas.tiles(area, whole).len();
+            let turned = Stand { x: 2.0, z: -2.0, turn: 90.0, ..Stand::default() };
+            let both = [(cfg, Place::default()), (cfg, turned.place())];
+            assert!(work(&shelf, &both, false, false).under.is_empty());
+            for n in 1..=2 {
+                let all = &both[..n];
+                let work = work(&shelf, all, true, false);
+                assert_eq!(work.under.len(), count * n);
+                assert_eq!(work.hidden.len(), if game == Which::Anno1800 { count * n } else { 0 });
+                let mut tiles: Vec<_> = plots(&shelf, all).into_iter().map(|(_, t)| t).collect();
+                let plot = tiles.len();
+                tiles.extend_from_slice(&work.under);
+                let hull = with_all_between(&tiles);
+                let covered = Built::of(hull.iter().map(|tile| tile.middle));
+                assert!(work.under.iter().all(|tile| covered.is_on(tile.middle)));
+                assert!(hull.len() > plot);
+                if n == 2 {
+                    assert!(hull.len() < count * n);
+                }
+                println!(
+                    "{game:?} {} x {n}: plot {plot}, work {count}, hull {}",
+                    area.guid,
+                    hull.len()
+                );
+            }
+        }
+    }
 
     #[test]
     fn a_tile_on_either_grid_is_taken_as_far_as_it_goes() {
