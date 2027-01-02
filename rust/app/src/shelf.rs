@@ -79,12 +79,16 @@ pub struct ModList {
 }
 
 impl ModList {
-    pub fn read(game: &Game) -> Self {
+    pub(crate) fn read(game: &Game, steps: &mut crate::opening_times::ModSteps) -> Self {
         let touched = anno_files::touched::touched(game);
+        steps.mark("changes", || {
+            format!("ok={} touched={}", touched.is_ok(), touched.as_ref().map_or(0, Vec::len))
+        });
         if let Err(why) = &touched {
             say(&format!("Cannot list changed assets: {why}"));
         }
         let scope = Scope::read(game, touched.as_deref().unwrap_or_default());
+        steps.mark("scope", || format!("mods={}", game.mods().len()));
         Self { scope, touched, ready: OnceLock::new() }
     }
 }
@@ -157,8 +161,26 @@ impl Shelf {
     /// The same for the window; *told* hears how many of the game's archives are read, of how many
     /// (`Game::anew_told`). Which files the objects name is read beside the rest: the list asks
     /// `whose` at once.
-    pub fn read_told(folder: &Path, told: &anno_files::archive::Told) -> Result<Self, String> {
-        Self::made(Game::anew_told(folder, told)?, true)
+    pub(crate) fn read_told(
+        folder: &Path,
+        told: &anno_files::archive::Told,
+        listed: bool,
+        steps: &mut crate::opening_times::ModSteps,
+    ) -> Result<Self, String> {
+        let game = Game::anew_told(folder, told).inspect_err(|_| steps.failed("mount"))?;
+        steps.game(game.which);
+        steps.mark("mount", || {
+            format!("mods={} archives={}", game.mods().len(), game.archives().len())
+        });
+        let shelf = Self::made(game, listed).inspect_err(|_| steps.failed("catalogue"))?;
+        steps.mark("catalogue", || {
+            format!(
+                "things={} others={}",
+                shelf.catalogue.things.len(),
+                shelf.catalogue.others.len()
+            )
+        });
+        Ok(shelf)
     }
 
     fn made(game: Arc<Game>, is_listed: bool) -> Result<Self, String> {

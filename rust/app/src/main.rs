@@ -312,14 +312,18 @@ pub fn stays(what: &str) -> bool {
 fn chosen(
     known: &mut Option<shelf::Shelf>,
     request: Option<&(PathBuf, String)>,
+    steps: &mut opening_times::ModSteps,
 ) -> Result<model::Model, String> {
     match request {
         Some((folder, name)) => {
             let shelf = match known {
                 Some(own) => own,
                 None => {
-                    let own = known.insert(shelf::Shelf::read(folder)?);
-                    modded::tells(&own.game);
+                    *steps = steps.worker("cli");
+                    let own =
+                        known.insert(shelf::Shelf::read_told(folder, &|_, _| (), false, steps)?);
+                    modded::tells(&own.game, steps);
+                    steps.mark("handoff", || "model=true".into());
                     own
                 }
             };
@@ -370,7 +374,8 @@ fn run(checks: bool) -> Result<String, String> {
     let (tell, told) = mpsc::channel();
     // The desk is the window with the list beside the picture; a check has none.
     let test = if checks { None } else { test_place::Place::wanted() };
-    let request = modded::asks_early();
+    let mut steps = opening_times::ModSteps::default();
+    let request = modded::asks_early(&mut steps);
     let desk = if checks { None } else { Some(desk::Desk::open(tell.clone())?) };
     let window = Window::open(tell, desk.as_ref().map(desk::Desk::window))?;
     let place = window.place();
@@ -390,12 +395,12 @@ fn run(checks: bool) -> Result<String, String> {
             let mut shelf = None;
             if checks {
                 return check::check(place, || {
-                    let mut own = chosen(&mut shelf, request.as_ref())?;
+                    let mut own = chosen(&mut shelf, request.as_ref(), &mut steps)?;
                     style_view::told(shelf.as_ref(), &mut own)?;
                     Ok(own)
                 });
             }
-            let model = chosen(&mut shelf, request.as_ref())?;
+            let model = chosen(&mut shelf, request.as_ref(), &mut steps)?;
             drop(shelf); // the window reads its own
             let says = |what| reporter.iter().for_each(|own| own.says(String::clone(&what)));
             let measured = |own: [String; 2]| {
