@@ -961,6 +961,121 @@ fn of_the_island(
 mod tests {
     use super::*;
 
+    /// Test an explicit crop and node, independent of the level a live session selects.
+    /// Marker models are inspected separately, never inserted as occupied buildings.
+    #[test]
+    #[ignore = "needs the game: ANNO_1800"]
+    fn installed_mine_inputs_share_the_same_island_frame() {
+        use crate::model::Model;
+        use anno_files::{cfg, holes, island_slots_1800, land::mesh, modules};
+
+        let folder = std::env::var("ANNO_1800").unwrap();
+        let game = Game::open(folder.as_ref()).unwrap();
+        let island = "data/sessions/islands/pool/moderate/moderate_l_08/moderate_l_08.a7m";
+        let saved = island_slots_1800::read(&game, island).unwrap();
+        let group = saved.groups.iter().find(|g| g.name == b"New Group 1").unwrap();
+        let sites: Vec<_> =
+            group.ids.iter().map(|id| saved.sites.iter().find(|s| s.id == *id).unwrap()).collect();
+        assert_eq!(sites.len(), 3);
+        let mine = sites.iter().find(|s| s.guid == 1000029).unwrap();
+        assert!(mine.variation.is_none());
+        let origin = mine.position.map(f64::from);
+        let local = |p: [f64; 3]| [0, 1, 2].map(|i| p[i] - origin[i]);
+        let start = [160., 192.];
+        let wide = 32.;
+        let end = start.map(|x| x + wide);
+        let land = Land::island_1800(&game, island, start, wide).unwrap();
+        let square = Square { start, wide };
+        let baker = Baker::new(&game, &land, square, FINEST as f64).unwrap();
+        let page = mesh::Page::read_1800(&game, island, 2, [1, 1]).unwrap();
+        let tris = page.crop(start, end).unwrap();
+        let grass = island_grass::of(&game, island, start, wide).unwrap();
+        assert_eq!(grass.iter().map(|kind| kind.plants.len()).sum::<usize>(), 15);
+        let mut colors = HashSet::new();
+        for corner in tris.iter().flat_map(|t| t.corners) {
+            let [x, _, z] = corner.position;
+            let at = [x, z];
+            assert!(land.may_be(at) != 0 && baker.tint(at).is_some());
+            let paint = baker.paints(at);
+            assert!(paint.color.iter().all(|v| v.is_finite()) && paint.height.is_finite());
+            colors.insert(paint.color.map(f64::to_bits));
+        }
+        assert!(colors.len() > 1);
+        println!(
+            "{} triangles, {} paints, {} vertex colours",
+            tris.len(),
+            baker.all.len(),
+            colors.len()
+        );
+        let mut cuts = Vec::new();
+        for site in sites {
+            let offset = local(site.position.map(f64::from));
+            let rotation = cfg::unit(site.orientation.unwrap().map(f64::from));
+            let direction = f64::from(site.direction.unwrap());
+            let [dx, _, dz] = cfg::rotated(rotation, [1., 0., 0.]);
+            assert!((dx - direction.cos()).abs() < 1e-6);
+            assert!((dz - direction.sin()).abs() < 1e-6);
+            // A rigid coordinate frame only. No inferred scale or variation for the hidden markers.
+            assert!(site.scale.is_none());
+            let frame = Place { position: offset, rotation, ..Place::default() };
+            let [x, _, z] = site.position.map(f64::from);
+            let mut heights = Vec::new();
+            for tri in &tris {
+                let [a, b, c] = tri.corners.map(|v| v.position);
+                let cross =
+                    |p: [f64; 3], q: [f64; 3]| (p[0] - x) * (q[2] - z) - (p[2] - z) * (q[0] - x);
+                let weights = [cross(b, c), cross(c, a), cross(a, b)];
+                let sum = weights.iter().sum::<f64>();
+                if sum != 0. && weights.iter().all(|w| w / sum >= 0.) {
+                    let y = (weights[0] * a[1] + weights[1] * b[1] + weights[2] * c[1]) / sum;
+                    heights.push(y);
+                }
+            }
+            assert!(!heights.is_empty());
+            println!("{} local {offset:?}, page surface y {heights:?}", site.guid);
+            let assets = modules::pieces(&game, site.guid).unwrap();
+            for cfg in &assets[0].files {
+                let model = Model::of(&game, cfg, &Default::default()).unwrap();
+                assert!(!model.runs.is_empty());
+                println!("{cfg} runs {} cuts {}", model.runs.len(), model.holes.len());
+                cuts.push((site.guid, model.holes.len()));
+                if model.holes.is_empty() {
+                    continue;
+                }
+                // Model::cuts already mirrored X. Undo it before applying the saved frame.
+                let projected: Vec<_> = model
+                    .holes
+                    .iter()
+                    .map(|tri| {
+                        tri.map(|[x, z]| {
+                            let mut point = frame;
+                            point.then(Place { position: [-x, 0., z], ..Place::default() });
+                            let [x, _, z] = point.position;
+                            [x, z]
+                        })
+                    })
+                    .collect();
+                let half = wide / 2.;
+                let patch = Place {
+                    position: local([start[0] + half, origin[1], start[1] + half]),
+                    scale: [half, 1., half],
+                    ..Place::default()
+                };
+                let left = holes::left_of(&patch.matrix(), 1., &projected);
+                if site.guid == 1000253 {
+                    // The two mountain triangles stand vertically. Each loses a dimension
+                    // in the flat ground projection, so neither can cut this square.
+                    assert!(projected.iter().all(|&[a, b, c]| a == b || b == c || a == c));
+                    assert!(left.is_none());
+                } else {
+                    assert!(left.is_some());
+                }
+            }
+        }
+        cuts.sort_unstable();
+        assert_eq!(cuts, [(100419, 825), (1000029, 0), (1000029, 0), (1000029, 0), (1000253, 2)]);
+    }
+
     #[test]
     #[ignore = "reads the games: ANNO_GAMES"]
     fn ground_choice_survives_edits_and_switches_back() {
