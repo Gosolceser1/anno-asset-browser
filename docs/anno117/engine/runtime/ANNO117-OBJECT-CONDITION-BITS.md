@@ -1046,7 +1046,7 @@ and supplies no farm layout from an asset alone. Unused by
 
 1. `0x14351139f` (`E8 BC D5 FF FF`) calls the placement routine with tool
    state and a position. It looks up the asset from tool +8 and asks for
-   Polygon at `0x14350ea10` (getter constant 426 at `0x14c55290f`,
+   Polygon at `0x14350ea10` (getter constant 426 at `0x14c55290f` (protected part),
    `B8 AA 01 00 00`). At `0x14350ea1d` (`80 78 2E 00`), zero
    AutoFillEnabled clears the eligibility flag. Additional checks can also
    clear it. At `0x14350eb63` (`45 84 E4`) a clear flag skips the fill call.
@@ -1066,7 +1066,8 @@ and supplies no farm layout from an asset alone. Unused by
    Equality returns false via `0x14226dedd` (`40 32 FF`) before insertion
    at `0x14226dc83` (`E8 88 7A 00 00`). The normal exit tests for a
    nonempty set at `0x14226dee2` (`49 83 7D 10 00`). Thus 144 limits a
-   count of keys. It gives neither side lengths nor an area in whole tiles.
+   count of keys. It does not establish side lengths or how many whole tiles
+   those keys represent.
 
 UNKNOWN: the complete eligibility and candidate predicates, how filled keys
 become final boundaries and whether another tool supplies an automatic
