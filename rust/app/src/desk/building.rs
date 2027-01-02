@@ -397,6 +397,40 @@ pub enum Read {
 
 pub type Answer = (u32, Arc<Shelf>, Arc<Book>, Read);
 
+pub(super) struct HandModel {
+    cfg: String,
+    session: Arc<()>,
+    model: Result<Box<crate::model::Model>, String>,
+}
+
+/// A failed preview waits for an explicit choice, even when the mouse keeps moving.
+#[derive(Default)]
+struct HandReads {
+    shelf: std::sync::Weak<Shelf>,
+    session: Arc<()>,
+    busy: HashSet<String>,
+    failed: HashSet<String>,
+}
+
+impl HandReads {
+    fn begin(&mut self, cfg: &str) -> Option<Arc<()>> {
+        if self.failed.contains(cfg) || !self.busy.insert(cfg.to_owned()) {
+            return None;
+        }
+        Some(self.session.clone())
+    }
+
+    fn finish(&mut self, cfg: &str, session: &Arc<()>, failed: bool) -> bool {
+        if !Arc::ptr_eq(session, &self.session) || !self.busy.remove(cfg) {
+            return false;
+        }
+        if failed {
+            self.failed.insert(cfg.to_owned());
+        }
+        true
+    }
+}
+
 /// What the window knows of it.
 #[derive(Default)]
 pub struct Building {
@@ -424,8 +458,7 @@ pub struct Building {
     /// What it brings, as far as that was counted.
     output: RefCell<output::Output>,
     says: RefCell<String>,
-    /// The files whose models are being read for the mouse, and those that cannot be.
-    reads: Arc<Mutex<Vec<String>>>,
+    reads: RefCell<HandReads>,
 }
 
 impl Building {
@@ -496,6 +529,9 @@ impl Building {
 
 impl State {
     pub(super) fn does_building(&self, own: Act) {
+        if matches!(own, Act::Looks(_)) {
+            self.retry_hand();
+        }
         match own {
             Act::Shown if !self.building.is_on() => self.begins_building(),
             Act::Shown | Act::Done => self.ends_building(),
@@ -689,6 +725,7 @@ impl State {
                 }
             }
             Read::Holds(things, first) => {
+                self.retry_hand();
                 self.say(String::new());
                 own.street.take();
                 own.trees.take();
@@ -700,6 +737,7 @@ impl State {
                 }
             }
             Read::Stood(things, stand, moves) => {
+                self.retry_hand();
                 self.say(String::new());
                 own.street.take();
                 own.trees.take();
@@ -765,6 +803,7 @@ impl State {
         if self.building.is_on() {
             self.pauses_building(true);
             self.building.on.set(None);
+            self.forget_hand();
             self.building.is_there.set(false);
             self.building.is_coming.set(false);
             self.building.waits.take();
@@ -838,33 +877,45 @@ impl State {
         });
     }
 
+    pub(super) fn retry_hand(&self) {
+        self.building.reads.borrow_mut().failed.clear();
+    }
+
+    pub(super) fn forget_hand(&self) {
+        self.building.reads.take();
+    }
+
     /// Read the model of that file for the mouse; until it is there the frame shows where it goes.
     pub(super) fn reads_hand(&self, cfg: String) {
         let Some(shelf) = self.shelf() else { return };
-        let reads = self.building.reads.clone();
-        fn known(own: &Mutex<Vec<String>>) -> std::sync::MutexGuard<'_, Vec<String>> {
-            own.lock().unwrap_or_else(PoisonError::into_inner)
+        let mut reads = self.building.reads.borrow_mut();
+        let source = Arc::downgrade(&shelf);
+        if !reads.shelf.ptr_eq(&source) {
+            *reads = HandReads { shelf: source, ..HandReads::default() };
         }
-        if known(&reads).contains(&cfg) {
-            return;
-        }
-        known(&reads).push(cfg.clone());
-        let tell = self.tell.clone();
+        let Some(session) = reads.begin(&cfg) else { return };
+        let reporter = self.reporter.clone();
         std::thread::spawn(move || {
             let clock = std::time::Instant::now();
-            match shelf.model(&cfg, Picks::default()) {
-                Ok(model) => {
-                    journal::notes(&format!(
-                        "for the mouse: {cfg} read in {:.0?}",
-                        clock.elapsed()
-                    ));
-                    // Before it is sent: the picture may ask for it anew right after.
-                    known(&reads).retain(|own| *own != cfg);
-                    let _ = tell.send(Told::Plots(Plots::Hand(cfg, Box::new(model))));
-                }
-                Err(why) => journal::tells(&format!("NOT DRAWN in the hand: {cfg}: {why}")),
+            let model = shelf.model(&cfg, Picks::default()).map(Box::new);
+            if model.is_ok() {
+                journal::notes(&format!("for the mouse: {cfg} read in {:.0?}", clock.elapsed()));
             }
+            reporter.tell(News::Hand(HandModel { cfg, session, model }));
         });
+    }
+
+    pub(super) fn hears_hand(&self, HandModel { cfg, session, model }: HandModel) {
+        let mut reads = self.building.reads.borrow_mut();
+        if !reads.finish(&cfg, &session, model.is_err())
+            || !self.shelf().is_some_and(|own| reads.shelf.ptr_eq(&Arc::downgrade(&own)))
+        {
+            return;
+        }
+        match model {
+            Ok(model) => self.tells_building(Plots::Hand(cfg, model)),
+            Err(why) => journal::tells(&format!("NOT DRAWN in the hand: {cfg}: {why}")),
+        }
     }
 
     /// The clicks paused, or it ends: the scene is made anew with what was built.
@@ -896,6 +947,26 @@ mod tests {
     use super::super::list::Chosen;
     use super::*;
     use crate::desk::acts::Act;
+
+    #[test]
+    fn a_failed_hand_waits_for_a_choice_and_old_answers_cannot_finish_new_reads() {
+        let mut reads = HandReads::default();
+        let first = reads.begin("house").unwrap();
+        assert!(reads.begin("house").is_none());
+        assert!(reads.finish("house", &first, true));
+        assert!(reads.busy.is_empty());
+        assert!(reads.begin("house").is_none());
+        reads.failed.clear();
+        let retry = reads.begin("house").unwrap();
+        assert!(reads.finish("house", &retry, false));
+        let old = reads.begin("house").unwrap();
+        reads = HandReads::default();
+        let new = reads.begin("house").unwrap();
+        assert!(!reads.finish("house", &old, true));
+        assert!(reads.begin("house").is_none());
+        assert!(reads.finish("house", &new, false));
+        assert!(reads.begin("house").is_some());
+    }
 
     #[test]
     #[ignore = "needs the games: ANNO_GAMES"]

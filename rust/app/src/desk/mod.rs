@@ -349,6 +349,7 @@ enum News {
     Site(String, Result<Arc<plot::Site>, String>),
     /// A building for the hand, or the ground that it goes on.
     Building(Box<Result<building::Answer, String>>),
+    Hand(building::HandModel),
     /// What the player of that game can build.
     BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
     Chains(Arc<Shelf>, Result<Arc<anno_files::whole_chain::Chains>, String>),
@@ -3151,6 +3152,7 @@ impl State {
                 }
                 News::Site(file, own) => self.hears_site(&file, own),
                 News::Building(own) => self.hears_building(*own),
+                News::Hand(own) => self.hears_hand(own),
                 News::Timed(Timed::Plot(own)) => match *own {
                     in_hand::Shown::Modules(own) => self.hears_plot(own),
                     in_hand::Shown::Town(own) => self.hears_town(own),

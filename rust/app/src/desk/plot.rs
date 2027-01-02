@@ -1396,11 +1396,15 @@ impl State {
                 self.asks(Does::Plot(Act::Kinds), &lines);
             }
             Act::Hold(own) => {
+                self.retry_hand();
                 laying.held.set(own);
                 self.tells_plot(Plots::Modules(Order::Holds(own)));
                 self.lay_out();
             }
-            Act::Looks(by) => self.tells_plot(Plots::Modules(Order::Looks(by))),
+            Act::Looks(by) => {
+                self.retry_hand();
+                self.tells_plot(Plots::Modules(Order::Looks(by)));
+            }
             Act::Turns => self.tells_plot(Plots::Modules(Order::Turns)),
             Act::Clears => self.tells_plot(Plots::Modules(Order::Clears)),
         }
@@ -1458,6 +1462,7 @@ impl State {
     pub(super) fn ends_plot(&self) {
         if self.laying.is_on() {
             self.pauses_plot(true);
+            self.forget_hand();
             self.laying.site.take();
             self.tells_plot(Plots::Shown(None));
             self.shows_grid_again();
@@ -1469,6 +1474,7 @@ impl State {
     pub(super) fn leaves_plot(&self) {
         if self.laying.is_on() {
             self.pauses_plot(false);
+            self.forget_hand();
             self.laying.site.take();
             self.shows_grid_again();
         }
