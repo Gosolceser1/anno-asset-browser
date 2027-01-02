@@ -14,7 +14,7 @@ use crate::bank::{Bank, Source};
 use crate::books;
 use crate::chance::Engine;
 use crate::clip::{Clip, RATE};
-use crate::crowd::{Crowd, Seat};
+use crate::crowd::{Crowd, Seat, Source as SeatSource};
 use crate::cues::{self, Acting, Cue};
 use crate::curves::Values;
 use crate::ear::{Ears, Hearing, Stands, View};
@@ -565,7 +565,9 @@ impl Library {
     fn gathered(self: &Arc<Self>, asked: &[Asked], around: &Around, set: &mut Set) -> HashSet<i64> {
         let index = self.rules.index();
         let mut found = HashSet::new();
-        if asked.iter().map(|own| 1 + own.also.len()).sum::<usize>() < 2 || index.gathers.is_empty()
+        if self.game.which != Which::Anno1800
+            || asked.iter().map(|own| 1 + own.also.len()).sum::<usize>() < 2
+            || index.gathers.is_empty()
         {
             return found;
         }
@@ -592,23 +594,41 @@ impl Library {
             let rule = index.gathers[&guid];
             let crowd = Crowd::of(rule, places.iter().map(|own| own.0).collect());
             let Some(crowd) = crowd.map(Arc::new) else { continue };
-            let mut begins = |guid: i64, values: &Values, group: Option<usize>, list: String| {
+            // Stage the entire event before suppressing its independent fallback. A failed
+            // cluster or member must not leave partial timelines in the result.
+            let mut staged = Set::default();
+            let mut begins = |guid: i64,
+                              values: &Values,
+                              source: SeatSource,
+                              owner: usize,
+                              list: String| {
                 let Some(own) = self.event(guid, &self.told(values, around), &mut set.notes) else {
                     return false;
                 };
-                set.names.push((own.name.clone(), list));
-                let cfg = &asked[places[0].1].cfg;
-                set.ambient.push(self.makes(&own, cfg, Seat { crowd: crowd.clone(), group })(0.0));
+                staged.names.push((own.name.clone(), list));
+                let cfg = &asked[owner].cfg;
+                staged
+                    .ambient
+                    .push(self.makes(&own, cfg, Seat { crowd: crowd.clone(), source })(0.0));
                 true
             };
             let together = crowd.groups().iter().enumerate().all(|(number, own)| {
                 let all: Vec<&Values> = own.iter().map(|&own| &values[places[own].1]).collect();
                 let list = format!("ClusterEvent of {}", all.len());
-                begins(rule.event, &self.rules.together(&all), Some(number), list)
+                begins(
+                    rule.event,
+                    &self.rules.together(&all),
+                    SeatSource::Group(number),
+                    places[own[0]].1,
+                    list,
+                )
             });
-            // Without the sound for all of them each is heard as before.
-            if together {
-                begins(guid, &values[places[0].1], None, String::new());
+            if together
+                && places.iter().enumerate().all(|(i, &(_, owner))| {
+                    begins(guid, &values[owner], SeatSource::Member(i), owner, String::new())
+                })
+            {
+                set.takes(staged);
                 found.insert(guid);
             }
         }
@@ -729,11 +749,28 @@ mod tests {
         let separate = library.sets(&[left.clone(), right.clone()], &around);
         assert_eq!(set.ambient.len(), separate.ambient.len());
         assert!(!set.names.iter().any(|(_, list)| list.starts_with("ClusterEvent")));
+        let mut sample = placement_blocks(&library, set, &left, &right, 3., 4.);
+        assert!(sample(-11.)[0] > 0);
+        let centre = sample(0.);
+        assert!(centre[2] > 0 && centre[3] > 0);
+        assert!(sample(11.)[1] > 0);
+        assert!(sample(100.)[3] < 12);
+        assert!(sample(-11.)[0] > 0);
+    }
+
+    fn placement_blocks<'a>(
+        library: &'a Library,
+        set: Set,
+        left: &'a Asked,
+        right: &'a Asked,
+        y: f64,
+        z: f64,
+    ) -> impl FnMut(f64) -> [usize; 4] + 'a {
         let mut mix = crate::mixer::Mixer::new(set.ambient, library.ears());
         mix.trace_direct();
-        let mut sample = |x| {
+        move |x| {
             library.looks(View {
-                place: [x, 3., 4.],
+                place: [x, y, z],
                 ahead: [0., -0.6, -0.8],
                 edges: Some([1., 0.6]),
             });
@@ -749,13 +786,29 @@ mod tests {
             }
             println!("listener x={x}, blocks [left, right, both, output] {counts:?}");
             counts
+        }
+    }
+
+    #[test]
+    #[ignore = "reads installed Anno 1800 sound banks via ANNO_1800"]
+    fn scene_cluster_members() {
+        let folder = std::env::var("ANNO_1800").unwrap();
+        let library = Arc::new(Library::open(Path::new(&folder)).unwrap());
+        let left = Asked {
+            cfg: "data/graphics/buildings/production/heavy_04/heavy_04.cfg".into(),
+            place: [-4., 0., 0.],
+            ..Default::default()
         };
-        assert!(sample(-11.)[0] > 0);
-        let centre = sample(0.);
+        let right = Asked { place: [4., 0., 0.], ..left.clone() };
+        let mut both = left.clone();
+        both.also.push((right.place, 0.));
+        both.also.extend([30., 36.].map(|x| ([x, 0., 0.], 0.)));
+        let around = Around::default();
+        let set = library.sets(&[both], &around);
+        println!("events {:?}", set.names);
+        assert!(set.names.iter().any(|(_, list)| list.starts_with("ClusterEvent")));
+        let centre = placement_blocks(&library, set, &left, &right, 1.5, 2.)(0.);
         assert!(centre[2] > 0 && centre[3] > 0);
-        assert!(sample(11.)[1] > 0);
-        assert!(sample(100.)[3] < 12);
-        assert!(sample(-11.)[0] > 0);
     }
 
     #[test]
